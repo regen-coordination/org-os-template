@@ -6,7 +6,7 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run]\n       portal new <name> --starter project [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run] [--index index.sqlite]\n       portal new <name> --starter project [--repo dir]'
 
 export interface NewArgs { command: 'new'; name: string; starter: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts). */
@@ -27,7 +27,7 @@ export function parseNewArgs(rest: string[]): NewArgs {
   return { command: 'new', name, starter, repo }
 }
 
-export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean } | NewArgs {
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string } | NewArgs {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   const [command, ...rest] = argv
   if (command === 'new') return parseNewArgs(rest)
@@ -42,6 +42,7 @@ export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish';
     else if (a === '--config') r.config = value()
     else if (a === '--out') r.out = value()
     else if (a === '--dry-run') r.dryRun = true
+    else if (a === '--index') r.index = value() // the network's index file, for a wall's latest board
     else if (a.startsWith('--')) fail(`unknown flag ${a}`)
     else if (r.name === undefined) r.name = a
     else fail(`unexpected argument ${JSON.stringify(a)}`)
@@ -87,7 +88,9 @@ async function main(): Promise<void> {
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-portal-'))
   const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
   const config = configFor(args)
-  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, appDist, out })
+  const index = args.index ? resolve(args.index) : undefined
+  const { readLatest } = await import('../server/portal/v2/sources/index.ts')
+  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, appDist, out, ...(index ? { index: (spec: { limit: number; subject?: string }) => readLatest(index, spec) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)
   console.log(`cleaned: ${r.stats.blankedSources} sources blanked, ${r.stats.droppedSources} sources dropped, ${r.stats.droppedGroup.length} entries dropped`)
