@@ -82,6 +82,8 @@ export function assembleSite(opts: { json: string; audience: Audience; preview?:
   let page = readFileSync(join(appDist, 'index.html'), 'utf8')
   // `scriptless`: a page drawn whole on the server and served as plain HTML (a wall): the app's scripts are left out
   if (opts.scriptless) page = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>\s*/g, '')
+  // the instance's own skin is linked by addInstanceLook when a page wears it, never left pointing at nothing
+  if (opts.scriptless) page = page.replace(/<!--[^>]*instance's own skin[\s\S]*?-->\s*/g, '').replace(/<link\b[^>]*href="\/instance-skin\.css"[^>]*>\s*/g, '')
   // a preview is never indexed: its page says so too (`_headers` says it only where the server reads it)
   if (head || opts.preview) page = writeHead(page, { ...head, ...(opts.preview ? { noindex: true } : {}) }, ogName)
   if (body !== undefined) {

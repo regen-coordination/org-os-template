@@ -22,7 +22,7 @@ function setup(wall = WALL()) {
   mkdirSync(join(appDist, 'assets'))
   writeFileSync(join(appDist, 'assets', 'index-abc.css'), 'body{}')
   writeFileSync(join(appDist, 'assets', 'index-abc.js'), 'console.log(1)')
-  writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>org-os admin</title><script type="module" crossorigin src="/assets/index-abc.js"></script><link rel="stylesheet" crossorigin href="/assets/index-abc.css"></head><body><div id="root"></div></body></html>')
+  writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>org-os admin</title><link rel="stylesheet" href="/instance-skin.css" /><script type="module" crossorigin src="/assets/index-abc.js"></script><link rel="stylesheet" crossorigin href="/assets/index-abc.css"></head><body><div id="root"></div></body></html>')
   const out = join(mkdtempSync(join(tmpdir(), 'portal-out-')), 'o')
   return { repo, appDist, out }
 }
@@ -42,6 +42,7 @@ describe('portal build, for a wall', () => {
     expect(html).toContain('If you fund')
     expect(html).toContain('href="/assets/index-abc.css"')
     expect(html).not.toContain('<script')
+    expect(html).not.toContain('instance-skin.css') // only a wall in the instance's own theme links it
     expect(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')).boards).toHaveLength(2)
   })
 

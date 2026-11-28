@@ -72,7 +72,7 @@ function NewPortal({ starters, taken }: { starters: { id: string; sentence: stri
   return (
     <Section label="New portal">
       <form onSubmit={e => void submit(e)}>
-        <FieldTable>
+        <FieldTable label="New portal">
           <FieldRow label="Name" htmlFor="wall-name" help="Lowercase letters, digits and hyphens: the file is portals/<name>.yaml.">
             <input id="wall-name" className="input mono-in" value={name} spellCheck={false} autoComplete="off" onChange={e => setName(e.target.value.trim())} />
           </FieldRow>
@@ -102,7 +102,7 @@ function Plan({ name, manifest, error, busy }: { name: string; manifest?: WallPl
       {manifest && (
         <>
           <Note state={manifest.named ? 'notYet' : 'unavailable'}>{manifest.note}</Note>
-          <FieldTable>
+          <FieldTable label="Where it would go">
             <FieldRow label="Target">{manifest.target}</FieldRow>
             <FieldRow label="Repository"><code>{manifest.repo}</code> · {manifest.branch}</FieldRow>
             <FieldRow label="Address"><code>{manifest.url}</code></FieldRow>

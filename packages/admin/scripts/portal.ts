@@ -27,12 +27,11 @@ export function parseNewArgs(rest: string[]): NewArgs {
   return { command: 'new', name, starter, repo }
 }
 
-export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string } | NewArgs {
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string } {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   const [command, ...rest] = argv
-  if (command === 'new') return parseNewArgs(rest)
   if (command !== 'build' && command !== 'publish') return fail(`unknown command ${JSON.stringify(command ?? '')}`)
-  const r: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs> = { command, audience: 'members', preview: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
+  const r: ReturnType<typeof parsePortalArgs> = { command, audience: 'members', preview: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!
     const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
@@ -62,7 +61,7 @@ export function configFor(args: { config?: string | undefined; name?: string | u
   return parsePortalConfig(readFileSync(file, 'utf8'), args.name ?? basename(file).replace(/\.ya?ml$/, ''), args.config)
 }
 
-async function publish(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs>): Promise<void> {
+async function publish(args: ReturnType<typeof parsePortalArgs>): Promise<void> {
   // a wall (portal: 2) publishes to GitHub Pages; only its dry run is built (slice 3's first part)
   if (args.name && !args.config) {
     const { readPortalFile } = await import('../server/portal/config.ts')
@@ -84,7 +83,7 @@ async function publish(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs
 
 /** A wall's publish: the dry run only. It builds the wall, stages what would leave for GitHub Pages and writes the
  *  manifest; it pushes nothing and creates no repository. A real publish is a later step and the operator's word. */
-async function publishWall(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs>): Promise<void> {
+async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<void> {
   if (!args.dryRun) { console.error('a wall publishes to GitHub Pages, and only its dry run is built: run with --dry-run (nothing leaves)'); process.exit(1) }
   const { dryRunWall } = await import('../server/portal/v2/publishWall.ts')
   const { openIndex } = await import('../server/portal/v2/sources/index.ts')
@@ -98,12 +97,14 @@ async function publishWall(args: Exclude<ReturnType<typeof parsePortalArgs>, New
 }
 
 async function main(): Promise<void> {
-  const args = parsePortalArgs(process.argv.slice(2))
-  if (args.command === 'new') {
+  const argv = process.argv.slice(2)
+  if (argv[0] === 'new') {
+    const n = parseNewArgs(argv.slice(1))
     const { newPortal } = await import('../server/portal/v2/new.ts')
-    console.log(`wrote ${newPortal(resolve(args.repo), args.name, args.starter)}: every board in it is yours to change`)
+    console.log(`wrote ${newPortal(resolve(n.repo), n.name, n.starter)}: every board in it is yours to change`)
     return
   }
+  const args = parsePortalArgs(argv)
   if (args.command === 'publish') return publish(args)
   const { buildPortalSite } = await import('../server/portal/site.ts')
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-portal-'))

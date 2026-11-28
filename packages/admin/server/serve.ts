@@ -346,7 +346,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     // The portals screen's reads (portal: 2 walls; slice 5): the list, a starter's file for New to stage, a preview, the
     // GitHub Pages dry run's manifest. The network's index and co-fund's dataset only when named (ORG_OS_NETWORK_INDEX,
     // ORG_OS_COFUND_DATASET); a board that reads one not named says which.
-    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch, ...wallSources() })
+    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, ...wallSources() })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).

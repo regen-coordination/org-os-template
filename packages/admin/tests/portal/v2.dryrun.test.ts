@@ -21,6 +21,7 @@ describe('portal publish --dry-run, for a wall', () => {
     const { repo, appDist, out } = setup('publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n')
     const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: offline })
     expect(m.files.map(f => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'robots.txt'])
+    expect(m.leftOut.map(l => l.path)).toEqual(['_headers', 'api/portal.json'])
     const page = readFileSync(join(out, 'dry', 'pages', 'index.html'), 'utf8')
     expect(page).toContain('data-skin="plain"'); expect(page).toContain('Your structure.'); expect(page).not.toContain('<script')
     expect(existsSync(join(out, 'dry', 'manifest.json'))).toBe(true)

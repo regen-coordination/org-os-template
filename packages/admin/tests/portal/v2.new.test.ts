@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parsePortalArgs } from '../../scripts/portal.ts'
+import { parseNewArgs, parsePortalArgs } from '../../scripts/portal.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 
@@ -45,8 +45,10 @@ describe('portal new', () => {
     expect(existsSync(join(repo, 'portals', 'Seed Bank.yaml'))).toBe(false)
   })
   it('the command reads new <name> --starter <kind>', () => {
-    expect(parsePortalArgs(['new', 'seed-bank', '--starter', 'project', '--repo', '/tmp/x'])).toMatchObject({ command: 'new', name: 'seed-bank', starter: 'project', repo: '/tmp/x' })
-    expect(() => parsePortalArgs(['new', '--starter', 'project'])).toThrow('new needs a portal name')
-    expect(() => parsePortalArgs(['new', 'seed-bank'])).toThrow('--starter')
+    expect(parseNewArgs(['seed-bank', '--starter', 'project', '--repo', '/tmp/x'])).toEqual({ command: 'new', name: 'seed-bank', starter: 'project', repo: '/tmp/x' })
+    expect(() => parseNewArgs(['--starter', 'project'])).toThrow('new needs a portal name')
+    expect(() => parseNewArgs(['seed-bank'])).toThrow('--starter')
+    // build and publish read as before: `new` is its own command, parsed before them
+    expect(() => parsePortalArgs(['new', 'seed-bank'])).toThrow('unknown command "new"')
   })
 })

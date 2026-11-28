@@ -29,6 +29,25 @@ function walk(dir: string, rel = ''): string[] {
   })
 }
 
+/** The site's files the page uses: what its HTML links or loads under /assets, and what those stylesheets point to
+ *  (fonts, images), followed until nothing new is found. A wall loads no script, so the app's bundle stays behind. */
+function usedBy(site: string): Set<string> {
+  const used = new Set<string>()
+  const todo = [readFileSync(join(site, 'portal.html'), 'utf8')]
+  const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
+  while (todo.length) {
+    const text = todo.pop()!
+    const refs = [...text.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...text.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...text.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
+    for (const ref of refs) {
+      const rel = asset(ref)
+      if (!rel || used.has(rel) || !existsSync(join(site, rel))) continue
+      used.add(rel)
+      if (rel.endsWith('.css')) todo.push(readFileSync(join(site, rel), 'utf8'))
+    }
+  }
+  return used
+}
+
 export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
   const { wall, site, out } = opts
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
@@ -41,8 +60,10 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const pages = join(out, 'pages')
   mkdirSync(pages, { recursive: true })
   const leftOut: PagesManifest['leftOut'] = []
+  const used = usedBy(site)
   for (const rel of walk(site).sort()) {
     if (LEAVE_OUT[rel]) { leftOut.push({ path: rel, why: LEAVE_OUT[rel]! }); continue }
+    if (rel.startsWith('assets/') && !used.has(rel)) { leftOut.push({ path: rel, why: 'the page does not use it' }); continue }
     const to = rel === 'portal.html' ? 'index.html' : rel
     mkdirSync(join(pages, to, '..'), { recursive: true })
     cpSync(join(site, rel), join(pages, to))

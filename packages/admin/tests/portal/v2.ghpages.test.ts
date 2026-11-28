@@ -11,8 +11,11 @@ const wall = (extra = '') => parseWallConfig(`portal: 2\nstarter: project\ntheme
 function site() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-built-'))
   mkdirSync(join(dir, 'assets')); mkdirSync(join(dir, 'api'))
-  writeFileSync(join(dir, 'portal.html'), '<!doctype html><title>org-os</title><p>the wall</p>')
-  writeFileSync(join(dir, 'assets', 'index-abc.css'), 'body{}')
+  writeFileSync(join(dir, 'portal.html'), '<!doctype html><title>org-os</title><link rel="stylesheet" crossorigin href="/assets/index-abc.css"><p>the wall</p>')
+  writeFileSync(join(dir, 'assets', 'index-abc.css'), '@font-face{font-family:G;src:url(/assets/g.woff2) format("woff2")}body{}')
+  writeFileSync(join(dir, 'assets', 'g.woff2'), 'font')
+  writeFileSync(join(dir, 'assets', 'index-abc.js'), 'console.log(1)')
+  writeFileSync(join(dir, 'assets', 'unused.woff2'), 'font')
   writeFileSync(join(dir, 'api', 'portal.json'), '{"boards":[]}')
   writeFileSync(join(dir, '_headers'), '/*\n  Referrer-Policy: no-referrer\n')
   writeFileSync(join(dir, 'robots.txt'), 'User-agent: *\nAllow: /\n')
@@ -26,8 +29,11 @@ describe('the github-pages target, a dry run', () => {
     const o = out()
     const m = stageGithubPages({ wall: wall('publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n'), site: site(), out: o, now: '2026-11-28T05:00:00Z' })
     expect(m).toMatchObject({ target: 'github-pages', portal: 'org-os', repo: 'example/org-os-portal', branch: 'gh-pages', url: 'https://example.github.io/org-os-portal/', named: true, dryRun: true, at: '2026-11-28T05:00:00Z' })
-    expect(m.files.map(f => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'robots.txt'])
-    expect(m.leftOut).toEqual([{ path: '_headers', why: 'GitHub Pages does not read it' }, { path: 'api/portal.json', why: 'the page already holds what it says' }])
+    expect(m.files.map(f => f.path)).toEqual(['.nojekyll', 'assets/g.woff2', 'assets/index-abc.css', 'index.html', 'robots.txt'])
+    expect(m.leftOut).toEqual([
+      { path: '_headers', why: 'GitHub Pages does not read it' }, { path: 'api/portal.json', why: 'the page already holds what it says' },
+      { path: 'assets/index-abc.js', why: 'the page does not use it' }, { path: 'assets/unused.woff2', why: 'the page does not use it' },
+    ])
     for (const f of m.files) { expect(f.sha256).toBe(sha(join(o, 'pages', f.path))); expect(f.bytes).toBe(readFileSync(join(o, 'pages', f.path)).length) }
     expect(readFileSync(join(o, 'pages', 'index.html'), 'utf8')).toContain('the wall')
     expect(JSON.parse(readFileSync(join(o, 'manifest.json'), 'utf8'))).toEqual(m)
