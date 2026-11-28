@@ -14,7 +14,10 @@ export function readPortals(repo: string, names: string[], self: string): Admitt
     const read = readPortalFile(repo, name)
     if (read.shape !== 2) throw new PortalConfigError(`${file} is not a portal: 2 file; a portals source shows walls only`)
     const w = read.wall
-    if (w.audience !== 'public') throw new PortalConfigError(`${file} is a members portal; a public page cannot point to it`)
-    return admit<WallItem>({ title: w.copy.title, text: w.copy.headline, href: w.publish?.url ?? `../${name}/` }, 'a published portal')
+    let out: Admitted<WallItem> | null
+    try { out = admit('a published portal', { name, audience: w.audience, title: w.copy.title, headline: w.copy.headline, ...(w.publish ? { url: w.publish.url } : {}) }) } catch (e) { throw new PortalConfigError((e as Error).message) }
+    // a portal of this instance not yet published sits beside this one: a link built from its checked name
+    if (out && !w.publish) (out as WallItem).href = `../${name}/`
+    return out!
   })
 }

@@ -8,7 +8,8 @@ export const STANDINGS = ['idea', 'built', 'in-first-use', 'open'] as const
 export type Standing = typeof STANDINGS[number]
 
 /** Why an item may be shown: each source names its own reason when it admits one. */
-export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal' | 'published to the index'
+export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
+  | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }

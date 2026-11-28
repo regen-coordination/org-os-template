@@ -18,20 +18,10 @@ export async function readRepository(slug: string, fetchFn: typeof fetch): Promi
   const r = await get(api)
   if (r.status === 403 || r.status === 429) bad('GitHub refused for now (rate limit); build again later')
   if (r.status !== 200) bad(`${slug} does not answer as a public repository (${r.status}); a private one is never shown`)
-  const repo = await r.json() as { html_url?: string; full_name?: string; private?: boolean; license?: { spdx_id?: string | null } | null }
+  const repo = await r.json() as Record<string, any>
   if (repo.private !== false || typeof repo.html_url !== 'string') bad('not a public repository')
-  const why = 'a public repository' as const
-  const spdx = repo.license?.spdx_id
-  const items: Admitted<WallItem>[] = [
-    admit<WallItem>({ title: 'Repository', text: repo.full_name ?? slug, href: repo.html_url! }, why),
-    admit<WallItem>({ title: 'Licence', text: spdx && spdx !== 'NOASSERTION' ? spdx : 'no licence file' }, why),
-  ]
   const rel = await get(`${api}/releases/latest`)
-  if (rel.status === 200) {
-    const x = await rel.json() as { tag_name?: string; published_at?: string; html_url?: string }
-    if (typeof x.tag_name === 'string') {
-      items.push(admit<WallItem>({ title: 'Latest release', text: x.tag_name, ...(x.published_at ? { date: x.published_at.slice(0, 10) } : {}), ...(typeof x.html_url === 'string' && x.html_url.startsWith('https://') ? { href: x.html_url } : {}) }, why))
-    }
-  }
-  return items
+  const release = rel.status === 200 ? await rel.json() as Record<string, unknown> : undefined
+  const why = 'a public repository' as const
+  return (['address', 'licence', 'release'] as const).map(field => admit(why, { field, repo, ...(release ? { release } : {}) })).filter((x): x is Admitted<WallItem> => x !== null)
 }

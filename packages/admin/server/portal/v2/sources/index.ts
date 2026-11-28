@@ -7,36 +7,27 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../../config.ts'
-import { admit } from '../membrane.ts'
+import { admit, dateOfRecord } from '../membrane.ts'
 
 const NOT_NOTES = /^org\.orgosnetwork\.|^app\.certified\.actor\.organization$|^org\.hypercerts\.context\.attachment$/
-const KIND_WORDS: Record<string, string> = {
-  'xyz.regencoordination.kb.claimEvidence': 'claim', 'xyz.regencoordination.kb.conceptLineage': 'lineage', 'xyz.regencoordination.kb.encyclopediaEntry': 'entry',
-}
-const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
-const kindOf = (c: string) => KIND_WORDS[c] ?? (c.split('.').pop() ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
-const word = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-const dateOf = (r: Record<string, unknown>) => { for (const k of ['createdAt', 'last_reviewed']) { const v = word(r[k]); if (v && ISO.test(v) && !Number.isNaN(Date.parse(v))) return v } return null }
 
 export function readLatest(dbPath: string, spec: { limit: number; subject?: string }): Admitted<WallItem>[] {
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${dbPath}: a latest board reads the network's index (npm run index:rebuild there)`)
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    const names = new Map((db.prepare('SELECT name, did FROM members').all() as { name: string; did: string | null }[]).filter(m => m.did).map(m => [m.did!, m.name]))
+    const members = new Map((db.prepare('SELECT name, did FROM members').all() as { name: string; did: string | null }[]).filter(m => m.did).map(m => [m.did!, { name: m.name, did: m.did! }]))
     const rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as { uri: string; did: string; collection: string; record_json: string }[]
     const notes = rows.flatMap(r => {
-      const who = names.get(r.did)
-      if (!who || NOT_NOTES.test(r.collection)) return []
-      let rec: Record<string, unknown>
-      try { rec = JSON.parse(r.record_json) as Record<string, unknown> } catch { return [] }
-      const date = dateOf(rec)
-      if (!date) return []
-      if (spec.subject && word(rec.domain) !== spec.subject) return []
-      const title = word(rec.title) ?? word(rec.name) ?? word(rec.displayName)
-      const url = word(rec.url)
-      return [{ uri: r.uri, date, item: { title: kindOf(r.collection), ...(title ? { text: title } : {}), meta: who, date: date.slice(0, 10), ...(url && url.startsWith('https://') ? { href: url } : {}) } }]
+      if (NOT_NOTES.test(r.collection)) return []
+      let record: Record<string, unknown>
+      try { record = JSON.parse(r.record_json) as Record<string, unknown> } catch { return [] }
+      const date = dateOfRecord(record)
+      if (!date || (spec.subject && record.domain !== spec.subject)) return []
+      return [{ uri: r.uri, date, raw: { member: members.get(r.did), collection: r.collection, uri: r.uri, record } }]
     })
     notes.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.uri.localeCompare(b.uri)))
-    return notes.slice(0, spec.limit).map(n => admit<WallItem>(n.item, 'published to the index'))
+    const out: Admitted<WallItem>[] = []
+    for (const n of notes) { if (out.length >= spec.limit) break; const a = admit('published to the index', n.raw); if (a) out.push(a) }
+    return out
   } finally { db.close() }
 }
