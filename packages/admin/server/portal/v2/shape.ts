@@ -3,9 +3,9 @@
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
 import { PortalConfigError } from '../config.ts'
-import { BOARD_KINDS, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+import { BOARD_KINDS, VARIANTS_OF, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
-export { BOARD_KINDS, type BoardKind }
+export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
 export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
@@ -28,7 +28,7 @@ export type SourceSpec =
   | { account: { did: string; collection: string; limit: number } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
-export interface BoardSpec { kind: BoardKind; source: SourceSpec; heading?: string; lead?: string; today?: string[]; next?: string[] }
+export interface BoardSpec { kind: BoardKind; source: SourceSpec; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -45,7 +45,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience']
-const BOARD = ['kind', 'source', 'heading', 'lead', 'today', 'next']
+const BOARD = ['kind', 'source', 'variant', 'heading', 'lead', 'today', 'next']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
 
 /** Whether a file is in this shape: its top mapping has `portal`. A file that is not YAML is not. */
@@ -137,6 +137,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const b = mapping(v, at, BOARD)
     const kind = oneOf(b.kind, BOARD_KINDS, `${at}.kind`)
     const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind) }
+    if (b.variant !== undefined) out.variant = oneOf(b.variant, VARIANTS_OF[kind], `${at}.variant`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
     for (const k of ['today', 'next'] as const) {

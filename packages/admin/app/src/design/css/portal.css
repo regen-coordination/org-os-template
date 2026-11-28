@@ -351,6 +351,23 @@
 .wall-link:hover { text-decoration: underline; }
 .wall-link:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+/* A wall's board in its frame: it folds (details), and a switch shows one drawing at a time (no script). */
+.wall-board { margin-block-end: var(--sp-12); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-board-h { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-8); align-items: baseline; padding: var(--sp-12); cursor: pointer; list-style: none; }
+.wall-board-h::-webkit-details-marker { display: none; }
+.wall-board-h::after { content: '\25BE'; color: var(--faint); }
+.wall-board:not([open]) > .wall-board-h::after { content: '\25B8'; }
+.wall-board-h:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+.wall-board-h h2 { margin: 0; }
+.wall-board-b { display: grid; gap: var(--sp-12); min-inline-size: 0; padding: 0 var(--sp-12) var(--sp-12); }
+.wall-variants { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: 0; border: 0; color: var(--mute); font-size: var(--fs-meta); }
+.wall-variants label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
+.wall-pane { min-inline-size: 0; }
+@supports selector(:has(*)) {
+  .wall-board:has(.wall-v-rows:checked) .wall-pane:not(.wall-pane-rows),
+  .wall-board:has(.wall-v-cards:checked) .wall-pane:not(.wall-pane-cards),
+  .wall-board:has(.wall-v-map:checked) .wall-pane:not(.wall-pane-map) { display: none; }
+}
 /* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
 .wall-map { display: grid; gap: var(--sp-8); margin: 0; }
 .wall-map svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }

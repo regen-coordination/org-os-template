@@ -1,16 +1,12 @@
 import type { BoardModel, Standing, WallModel } from './wall.model.ts'
-import { STANDINGS } from './wall.model.ts'
+import { STANDINGS, VARIANTS_OF } from './wall.model.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
-import { PortalSection } from '../PortalSection.tsx'
 import { PortalTop } from '../PortalTop.tsx'
 
 const STEP: Record<Standing, string> = { idea: 'idea', built: 'built', 'in-first-use': 'in first use', open: 'open' }
 const boardId = (i: number) => `board-${i + 1}`
-/** The boards drawn as ledger rows (a line each, its date at the end); the rest are cards. */
-const LEDGER = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites'])
-
 /** A wall (spec 2026-11-27 §3; LD-2026-051): the portal's top, the hero from the file's copy, then its boards in the
- *  file's order, each a numbered band of the Hub's portal with its heading and lead. Draws admitted items only. */
+ *  file's order, each a framed board that folds, with its heading and lead. Draws admitted items only. */
 export function WallPage({ model }: { model: WallModel }) {
   const { copy, boards } = model
   return (
@@ -27,9 +23,7 @@ export function WallPage({ model }: { model: WallModel }) {
             <div>{copy.description && <p className="portal-desc">{copy.description}</p>}</div>
           </div>
           {boards.map((b, i) => (
-            <PortalSection key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} name={b.heading} lead={b.lead ?? ''}>
-              <Board board={b} />
-            </PortalSection>
+            <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} />
           ))}
         </main>
       </div>
@@ -37,7 +31,35 @@ export function WallPage({ model }: { model: WallModel }) {
   )
 }
 
-function Board({ board }: { board: BoardModel }) {
+/** The kinds drawn one way only have no switch. */
+const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map' }
+
+/** A board in its frame (spec §11.1; LD-2026-054): it folds (a `details`, so no script), and where its kind has more
+ *  than one drawing a switch of radio inputs shows one pane at a time by CSS (`:has`). Each pane draws the same admitted
+ *  items. Without `:has` every pane shows. */
+function WallBoard({ id, no, board }: { id: string; no: string; board: BoardModel }) {
+  const all = VARIANTS_OF[board.kind]
+  return (
+    <details className="wall-board" id={id} open>
+      <summary className="wall-board-h">
+        <span className="portal-sec-no" aria-hidden="true">{no}</span>
+        <h2 className="portal-sec-t">{board.heading}</h2>
+      </summary>
+      <div className="wall-board-b">
+        {board.lead && <p className="portal-lead">{board.lead}</p>}
+        {all.length > 1 && (
+          <fieldset className="wall-variants">
+            <legend className="portal-sec-no">Draw as</legend>
+            {all.map(v => <label key={v}><input type="radio" className={`wall-v-${v}`} name={`variant-${id}`} value={v} defaultChecked={v === board.variant} />{VARIANT_WORDS[v] ?? v}</label>)}
+          </fieldset>
+        )}
+        {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board board={board} variant={v} /></div>)}
+      </div>
+    </details>
+  )
+}
+
+function Board({ board, variant }: { board: BoardModel; variant: string }) {
   const { kind, items } = board
   if (kind === 'picture') {
     return <>{items.map((it, i) => (
@@ -65,8 +87,8 @@ function Board({ board }: { board: BoardModel }) {
       </>
     )
   }
-  if (kind === 'map') return <MapBoard items={items} />
-  if (LEDGER.has(kind)) {
+  if (variant === 'map') return <MapBoard items={items} />
+  if (variant === 'rows') {
     return (
       <ul className="portal-ledger">
         {items.map((it, i) => (

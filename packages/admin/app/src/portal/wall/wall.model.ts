@@ -8,6 +8,14 @@ export const BOARD_KINDS = [
   'libraries', 'notes', 'cites', 'add', 'pools', // Shelf (funding: pools)
 ] as const
 export type BoardKind = typeof BOARD_KINDS[number]
+/** The ways a board can draw the same admitted items (spec §11.1; LD-2026-054). The first is the one a file gets when
+ *  it names none. A variant changes the drawing, never what may be shown. */
+const ROWS = ['rows', 'cards'] as const, CARDS = ['cards', 'rows'] as const
+export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
+  picture: ['picture'], standing: ['standing'], map: ['map', 'rows'],
+  build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS,
+  offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS,
+}
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
 export const STANDINGS = ['idea', 'built', 'in-first-use', 'open'] as const
 export type Standing = typeof STANDINGS[number]
@@ -23,6 +31,8 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
+  /** The drawing it opens with, one of VARIANTS_OF[kind]. */
+  variant: string
   items: Admitted<WallItem>[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
