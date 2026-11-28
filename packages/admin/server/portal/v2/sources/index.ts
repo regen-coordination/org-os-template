@@ -4,6 +4,7 @@
  *  a commons record only with a public_use the commons gives for the open). What a board counts or joins (a member's
  *  card, a topic, an edge) is built only from records the rule admitted. Nothing is copied but titles, dates, counts
  *  and links. */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,7 +13,9 @@ import { PortalConfigError } from '../../config.ts'
 import { admit, dateOfRecord, NETWORK, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
-export type IndexReader = (kind: BoardKind, spec: IndexSpec) => Admitted<WallItem>[]
+/** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first
+ *  reading knows nothing of the order things were published in). */
+export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallItem>[]) & { reading?: { readAt: string; firstReading: boolean } }
 interface Member { name: string; did: string; connect?: boolean }
 
 const NOT_NOTES = /^org\.orgosnetwork\.|^app\.certified\.actor\.organization$|^org\.hypercerts\.context\.attachment$/
@@ -20,8 +23,27 @@ const words = (s: string) => s.replace(/[-_]+/g, ' ').trim()
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
 
-/** An index folder (members.json and data/index.sqlite, as the network repository keeps it) or the sqlite file. */
+/** A snapshot folder as the network tab writes one (snapshot.json: the accounts, the reading and a sha256 per
+ *  file; records/<collection>.json): every file checked against its sum before anything is read. */
+function readSnapshot(dir: string) {
+  const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
+  const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
+  for (const [rel, sum] of Object.entries(meta.files ?? {})) {
+    if (rel.includes('..') || rel.startsWith('/')) throw new PortalConfigError(`snapshot ${dir}: ${rel} is not a file inside it`)
+    const text = readFileSync(join(dir, rel), 'utf8')
+    if (createHash('sha256').update(text).digest('hex') !== sum) throw new PortalConfigError(`snapshot ${dir}: ${rel} does not match its sum in snapshot.json; read the network again rather than keep this copy`)
+    if (!rel.startsWith('records/')) continue
+    const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
+    for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
+  }
+  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false ? { connect: false } : {}) }))
+  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true } }
+}
+
+/** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
+ *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string): IndexReader {
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return readerOf(s.roster, s.rows, s.reading) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
@@ -35,6 +57,10 @@ export function openIndex(path: string): IndexReader {
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
+  return readerOf(rosterRows, rows)
+}
+
+function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading?: { readAt: string; firstReading: boolean }): IndexReader {
   // the roster in its order; a member without an account is listed with an empty DID and reads nothing
   const roster: Member[] = rosterRows.map(m => ({ name: m.name, did: m.did ?? '', ...(m.connect === false ? { connect: false } : {}) }))
   const byDid = new Map(roster.filter(m => m.did).map(m => [m.did, m]))
@@ -48,7 +74,7 @@ export function openIndex(path: string): IndexReader {
     .sort((x, y) => { const a = dateOfRecord(x.raw.record)!, b = dateOfRecord(y.raw.record)!; return a < b ? 1 : a > b ? -1 : x.raw.uri.localeCompare(y.raw.uri) })
   const visible = roster.filter(m => m.connect !== false)
 
-  return (kind, spec) => {
+  const read: IndexReader = (kind, spec) => {
     if (kind === 'latest' || kind === 'notes') return notes(spec).slice(0, spec.limit).map(n => n.a)
     if (kind === 'asks' || kind === 'needs') return admitted.filter(({ raw }) => (raw.collection === `${NETWORK}.need` || (kind === 'asks' && raw.collection === `${NETWORK}.offer`)) && (!spec.member || raw.member?.did === spec.member)).slice(0, spec.limit).map(n => n.a)
     if (kind === 'members') {
@@ -101,6 +127,8 @@ export function openIndex(path: string): IndexReader {
     // cites: the lines where one group cites another need the commons' citation records, not read yet
     return []
   }
+  if (reading) read.reading = reading
+  return read
 }
 
 /** The newest notes (the `latest` board): kept for callers that hold only the sqlite file. */

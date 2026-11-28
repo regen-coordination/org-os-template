@@ -24,6 +24,10 @@ export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "28 Nov 2026, 04:22 UTC" from an ISO time. */
+const readDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? 'date unknown' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC` }
+
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = []
   for (const b of config.boards) {
@@ -37,6 +41,9 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else if ('index' in s) {
       if (!deps.index) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
       board = { ...base, items: deps.index(b.kind, s.index) }
+      // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
+      const r = deps.index.reading
+      if (b.kind === 'latest' && r?.firstReading) board.lead = [`This is the first reading of the network (${readDay(r.readAt)}): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.`, b.lead].filter(Boolean).join(' ')
     }
     else if ('funding' in s) {
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
