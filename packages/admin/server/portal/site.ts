@@ -162,7 +162,8 @@ export async function buildPortalSite(opts: { repo: string; name?: string; confi
   const { json, stats } = sanitise(model, peopleFile, { ...(strict ? { peopleNone: true } : {}), ...(resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}) })
   // the head: only for a portal that names a skin or its own title; its files are checked before anything is written
   let head: SiteHead | undefined
-  if (resolved && (resolved.settings.skin || resolved.copy.title || resolved.copy.headline || resolved.copy.description || resolved.mark || resolved.ogImage)) {
+  // a commons portal keeps the app's page and takes only its title (below): the head is rc-public's, for a canon portal
+  if (!model.commons && resolved && (resolved.settings.skin || resolved.copy.title || resolved.copy.headline || resolved.copy.description || resolved.mark || resolved.ogImage)) {
     const file = (key: string, rel: string | undefined, ok: RegExp, what: string): string | undefined => {
       if (rel === undefined) return undefined
       const abs = join(repo, rel)
@@ -196,9 +197,9 @@ export async function buildPortalSite(opts: { repo: string; name?: string; confi
   }
   const realm = `${model.org.name} portal${audience === 'members' && !model.commons ? ' (members preview)' : ''}`
   assembleSite({ json, audience, preview, appDist: opts.appDist, out: opts.out, realm, ...(head ? { head } : {}), ...(body !== undefined ? { body } : {}), ...(check ? { check } : {}), ...(profile !== undefined ? { profile } : {}) })
-  // the instance's own look beside the page, and the org's name as the page's title from the first byte
+  // the instance's own look beside the page; a commons portal's title is the org's name from the first byte
   addInstanceLook(repo, opts.out)
-  titlePage(opts.out, model.org.name)
+  if (model.commons) titlePage(opts.out, model.org.name)
   const files = listFiles(opts.out).sort()
   // the line-length warnings (R2) are for the builder's console: never part of the published files
   const warnings = portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })

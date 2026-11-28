@@ -124,8 +124,9 @@ describe('the hero (§12.2)', () => {
   })
 
   it('does not print the description again when it is the tagline', () => {
-    const line = 'Regenerative finance, practised together.'
-    portal({ ...PORTAL_PUBLIC, org: { ...PORTAL_PUBLIC.org, tagline: line, description: line } })
+    // the fixture's own tagline, with its phrase inside it (main's fixture since 0.7: the growers' cooperative)
+    const line = PORTAL_PUBLIC.org.tagline
+    portal({ ...PORTAL_PUBLIC, org: { ...PORTAL_PUBLIC.org, description: line } })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(line)
     expect(document.querySelector('.portal-desc')).toBeNull()
   })
