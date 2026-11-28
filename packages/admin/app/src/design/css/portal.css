@@ -336,3 +336,13 @@
 [data-skin="rc"] .portal-sub { margin: var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-d-body); line-height: var(--lh-d-body); }
 [data-skin="rc"] .portal-hero-mark { display: block; inline-size: var(--sp-17); block-size: auto; margin-block-end: var(--sp-8); }
 @media (max-width: 899px) { [data-skin="rc"] .portal-hero-mark { inline-size: var(--sp-16); } }
+
+/* A wall's boards (portal: 2, app/src/portal/wall/WallPage.tsx): the picture, the standing's four-word scale, and a
+   card's points. Everything else is the portal's own cards and ledger rows. */
+.wall-picture { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-picture img { display: block; max-inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-scale { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
+.wall-scale li { padding: var(--sp-4) var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--faint);
+  font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--mono); }
+.wall-scale li[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
