@@ -53,7 +53,9 @@ export function openIndex(path: string): IndexReader {
     if (kind === 'asks' || kind === 'needs') return admitted.filter(({ raw }) => (raw.collection === `${NETWORK}.need` || (kind === 'asks' && raw.collection === `${NETWORK}.offer`)) && (!spec.member || raw.member?.did === spec.member)).slice(0, spec.limit).map(n => n.a)
     if (kind === 'members') {
       return visible.map(m => {
+        // its own words: the network's profile record, else its Certified organisation profile
         const profile = admitted.find(({ raw }) => raw.member === m && raw.collection === `${NETWORK}.profile`)
+          ?? admitted.find(({ raw }) => raw.member === m && raw.collection === 'app.certified.actor.organization')
         if (profile) return profile.a
         const n = admitted.filter(({ raw }) => raw.member === m).length
         return synth(m, 'member', { title: m.name, text: !m.did ? 'no account yet' : n ? 'publishing · nothing in its own words yet' : 'account · nothing published yet' })

@@ -17,6 +17,13 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 export const PUBLIC_USE = ['ok', 'ok-with-caveat', 'reviewed-for-explanation']
 export const NETWORK = 'org.orgosnetwork'
 
+/** The first sentences of a long text, up to about `max` characters, never cut inside a word. */
+const firstSentences = (text: string, max: number): string => {
+  const para = text.split(/\n\s*\n/)[0]!.replace(/\s+/g, ' ').trim()
+  if (para.length <= max) return para
+  const cut = para.slice(0, max), end = cut.lastIndexOf('. ')
+  return end > max / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`
+}
 const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
 const day = (v: unknown): string | undefined => { const s = word(v); return s && ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s.slice(0, 10) : undefined }
@@ -47,8 +54,11 @@ function publicRecord(raw: RawRecord): WallItem | null {
   // fields only, the publisher still one the index reads
   if (collection.startsWith('index#')) return item(record)
   if (record.public_use !== undefined && !PUBLIC_USE.includes(String(record.public_use))) return null
-  if (collection === `${NETWORK}.profile` || collection === 'app.certified.actor.organization') {
-    return item({ title: word(record.name) ?? word(record.displayName) ?? member.name, text: word(record.description) ?? word(record.shortDescription), href: record.homepage ?? record.website, meta: member.name })
+  if (collection === `${NETWORK}.profile`) return item({ title: word(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
+  if (collection === 'app.certified.actor.organization') {
+    const long = word((record.longDescription as { value?: unknown } | undefined)?.value) ?? word(record.longDescription)
+    const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))
+    return item({ title: word(record.displayName) ?? word(record.name) ?? member.name, text: word(record.shortDescription) ?? word(record.description) ?? (long ? firstSentences(long, 280) : undefined), href: site, meta: 'its Certified profile' })
   }
   if (collection === `${NETWORK}.link`) {
     const rel = word(record.relation)
@@ -70,7 +80,8 @@ function fundingEntry(raw: RawFunding): WallItem | null {
   const src = https(e.source)
   const meta = ['read', src ? `from ${new URL(src).host}` : undefined, day(e.retrieved_at)].filter(Boolean).join(' · ')
   const closes = day(e.closes)
-  return item({ title: word(e.name) ?? word(e.title), text: raw.kind === 'call' ? (closes ? `closes ${closes}` : 'open call') : raw.kind, meta, href: e.url ?? e.homepage })
+  const what = raw.kind === 'call' ? (closes ? `open call, closes ${closes}` : 'open call') : raw.kind
+  return item({ title: word(e.name) ?? word(e.title), meta: `${what} · ${meta}`, href: e.url ?? e.homepage })
 }
 
 const RULES: { [W in Why]: (raw: any) => object | null } = {

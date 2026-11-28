@@ -48,7 +48,7 @@ describe('the membrane', () => {
   })
   it('a funding entry is always read, with its source and day, and never an address or a reviewer', () => {
     const r = admit('read from public pages', { kind: 'pool', entry: { name: 'Seed pool', source: 'https://data.example/x.csv', retrieved_at: '2026-10-16', status: 'reviewed', reviewed_by: M, addresses: [`0x${'a'.repeat(40)}`], recipients: [{ name: M }] } })
-    expect(r).toEqual({ title: 'Seed pool', text: 'pool', meta: 'read · from data.example · 2026-10-16' })
+    expect(r).toEqual({ title: 'Seed pool', meta: 'pool · read · from data.example · 2026-10-16' })
     expect(JSON.stringify(r)).not.toContain(M)
     expect(admit('read from public pages', { kind: 'funder', entry: { name: 'Old', status: 'draft' } })).toBeNull()
   })

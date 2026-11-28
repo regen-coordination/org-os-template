@@ -67,9 +67,9 @@ describe('the funding source', () => {
   writeFileSync(path, JSON.stringify(dataset))
   it('funders, pools and open calls, each read, never a person, a reviewer or an address', () => {
     const read = openFunding(path)
-    expect(read({ show: 'funders', limit: 10 })).toEqual([{ title: 'Seed Fund', text: 'funder', meta: 'read · from data.example · 2026-10-16' }])
+    expect(read({ show: 'funders', limit: 10 })).toEqual([{ title: 'Seed Fund', meta: 'funder · read · from data.example · 2026-10-16' }])
     expect(read({ show: 'pools', limit: 10 }).map(i => i.title)).toEqual(['Seed Fund (Dec)'])
-    expect(read({ show: 'calls', limit: 10 })).toEqual([{ title: 'Wishlists', text: 'open call', meta: 'read · from grants.example · 2026-10-16', href: 'https://grants.example' }])
+    expect(read({ show: 'calls', limit: 10 })).toEqual([{ title: 'Wishlists', meta: 'open call · read · from grants.example · 2026-10-16', href: 'https://grants.example' }])
     for (const show of ['funders', 'pools', 'calls'] as const) {
       const out = JSON.stringify(read({ show, limit: 10 }))
       expect(out).not.toContain(M); expect(out).not.toMatch(/0x[0-9a-f]{40}/i)
