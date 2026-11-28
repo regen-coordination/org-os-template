@@ -10,6 +10,20 @@ import { parseWallConfig, STARTERS } from './shape.ts'
 export const WRITTEN = ['project', 'group', 'network', 'shelf'] as const
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 
+/** The whole file a starter writes for `name`, checked to read; refuses a name a portal cannot have, a starter there
+ *  is none of, and a portal that is already there. Writes nothing (the Hub's New stages it in the change tray). */
+export function starterText(repo: string, name: string, starter: string): { path: string; text: string } {
+  if (!NAME.test(name)) throw new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)
+  if (!(STARTERS as readonly string[]).includes(starter)) throw new PortalConfigError(`no starter "${starter}" (${STARTERS.join(', ')})`)
+  if (!(WRITTEN as readonly string[]).includes(starter)) throw new PortalConfigError(`the ${starter} starter is not written yet`)
+  const path = `${PORTALS_DIR}/${name}.yaml`
+  if (existsSync(join(repo, path))) throw new PortalExists(`${path} is already there: a starter never writes over a portal`)
+  const text = readFileSync(fileURLToPath(new URL(`./starters/${starter}.yaml`, import.meta.url)), 'utf8').replaceAll('{{name}}', name)
+  parseWallConfig(text, name, path) // a starter that does not read is a bug here, not the group's to find
+  return { path, text }
+}
+export class PortalExists extends PortalConfigError {}
+
 export function newPortal(repo: string, name: string, starter: string): string {
   if (!NAME.test(name)) throw new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)
   if (!(STARTERS as readonly string[]).includes(starter)) throw new PortalConfigError(`no starter "${starter}" (${STARTERS.join(', ')})`)

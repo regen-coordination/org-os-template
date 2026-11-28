@@ -43,6 +43,10 @@ import { mountFederation } from './federation/routes.ts'
 import { mountKnowledge } from './knowledge/routes.ts'
 import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from './operations/catalogue.ts'
 import { mountPortal } from './portal/routes.ts'
+import { mountWalls } from './portal/v2/hubRoutes.ts'
+import { fileURLToPath } from 'node:url'
+import { openIndex } from './portal/v2/sources/index.ts'
+import { openFunding } from './portal/v2/sources/funding.ts'
 import { parseRpcConfig } from './systems/chains.ts'
 import { SystemReader, READ_TTL_MS } from './systems/reader.ts'
 import { FAILED_READ_TTL_MS, type FetchLike } from './systems/driver.ts'
@@ -179,6 +183,16 @@ export interface Running {
 /** The API plus the built UI on one port, bound to 127.0.0.1 only. Kept apart
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
+/** The walls' outside sources, opened once when named; one that cannot be opened is said once and left out. */
+function wallSources(): { index?: ReturnType<typeof openIndex>; funding?: ReturnType<typeof openFunding> } {
+  const out: { index?: ReturnType<typeof openIndex>; funding?: ReturnType<typeof openFunding> } = {}
+  const open = <T>(name: string, f: () => T): T | undefined => { try { return f() } catch (e) { console.error(`${name}: ${(e as Error).message}`); return undefined } }
+  const ix = process.env.ORG_OS_NETWORK_INDEX, fd = process.env.ORG_OS_COFUND_DATASET
+  if (ix) { const r = open('ORG_OS_NETWORK_INDEX', () => openIndex(ix)); if (r) out.index = r }
+  if (fd) { const r = open('ORG_OS_COFUND_DATASET', () => openFunding(fd)); if (r) out.funding = r }
+  return out
+}
+
 export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites }: ServeOptions): Promise<Running> {
   // Read once, before anything listens: the trunk must not follow a later checkout.
   // (A directory that is not a git repository has none; the server still serves what it can.)
@@ -329,6 +343,10 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     mountKnowledge(a, { repo, jobs, withLock: ctx.withLock })
     // The portal's model from the canon (network-map pack); the members' preview is guarded as /api/knowledge is.
     mountPortal(a, { repo })
+    // The portals screen's reads (portal: 2 walls; slice 5): the list, a starter's file for New to stage, a preview, the
+    // GitHub Pages dry run's manifest. The network's index and co-fund's dataset only when named (ORG_OS_NETWORK_INDEX,
+    // ORG_OS_COFUND_DATASET); a board that reads one not named says which.
+    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch, ...wallSources() })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).
