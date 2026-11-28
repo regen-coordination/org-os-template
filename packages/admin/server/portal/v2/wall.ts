@@ -3,7 +3,7 @@
 import { VARIANTS_OF, type Admitted, type BoardKind, type BoardModel, type WallItem, type WallModel } from '../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../config.ts'
 import { readList } from './membrane.ts'
-import type { WallConfig } from './shape.ts'
+import { drawsReadGroups, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
@@ -21,7 +21,7 @@ export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
   facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
   calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-  record: 'The record', collections: 'Collections', globe: 'Where they are',
+  record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
   libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
 }
 
@@ -59,5 +59,5 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) boards.push(board)
   }
-  return { name: config.name, theme: config.theme, copy: config.copy, boards }
+  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}) }
 }

@@ -370,6 +370,7 @@
   .wall-board:has(.wall-v-globe:checked) .wall-pane:not(.wall-pane-globe),
   .wall-board:has(.wall-v-flat:checked) .wall-pane:not(.wall-pane-flat) { display: none; }
 }
+.wall-leave { margin: var(--sp-12) 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* Where the groups are: a flat map of points, and the globe the script draws from them (its canvas reads these tokens). */
 .wall-land-defs { position: absolute; }
 .wall-places { display: grid; gap: var(--sp-8); margin: 0; }

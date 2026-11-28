@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
-import type { WallConfig } from '../shape.ts'
+import { drawsReadGroups, type WallConfig } from '../shape.ts'
 
 export interface PagesManifest {
   target: 'github-pages'; portal: string; dryRun: true; at: string
@@ -53,6 +53,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const { wall, site, out } = opts
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
   if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file} publishes to ${wall.publish.target}, not github-pages`)
+  if (drawsReadGroups(wall) && !wall.leaveOff) throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it: it is published only with a leave_off, the page where a group asks not to be shown`)
   if (!existsSync(join(site, 'portal.html'))) throw new PortalConfigError(`${site} holds no portal.html: build the wall first`)
   if (existsSync(out) && readdirSync(out).length > 0) throw new PortalConfigError(`${out} is not empty: a dry run stages into a folder of its own`)
   const named = wall.publish !== undefined

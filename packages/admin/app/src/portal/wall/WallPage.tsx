@@ -29,6 +29,7 @@ export function WallPage({ model }: { model: WallModel }) {
           {boards.map((b, i) => (
             <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} />
           ))}
+          {model.leaveOff && <p className="wall-leave">Is your group here and would rather not be? <a href={model.leaveOff}>Ask to be left off this page.</a></p>}
         </main>
         {globe && <script src="assets/wall-globe.js" defer />}
       </div>

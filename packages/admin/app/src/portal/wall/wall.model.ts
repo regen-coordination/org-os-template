@@ -6,7 +6,7 @@ export const BOARD_KINDS = [
   'facts', 'work', 'networks', 'needs', 'calls', 'calendar', 'joining', // Group
   'map', 'members', 'knows', 'asks', // Network
   'libraries', 'notes', 'cites', 'add', 'pools', // Shelf (funding: pools)
-  'record', 'collections', 'globe', // what groups and libraries published, read from the network's snapshot (§11.4)
+  'record', 'collections', 'globe', 'runs', // what groups and libraries published, read from the network's snapshot (§11.4)
 ] as const
 export type BoardKind = typeof BOARD_KINDS[number]
 /** The ways a board can draw the same admitted items (spec §11.1; LD-2026-054). The first is the one a file gets when
@@ -15,7 +15,7 @@ const ROWS = ['rows', 'cards'] as const, CARDS = ['cards', 'rows'] as const
 export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
   picture: ['picture'], standing: ['standing'], map: ['map', 'rows'], globe: ['globe', 'flat', 'cards', 'rows'],
   build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS, record: ROWS, collections: ROWS,
-  offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS,
+  offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS, runs: CARDS,
 }
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
 export const STANDINGS = ['idea', 'built', 'in-first-use', 'open'] as const
@@ -42,4 +42,8 @@ export interface BoardModel {
   standing?: Admitted<{ word: Standing; layer: string }>
   today?: string[]; next?: string[]
 }
-export interface WallModel { name: string; theme: string; copy: WallCopy; boards: BoardModel[] }
+export interface WallModel {
+  name: string; theme: string; copy: WallCopy; boards: BoardModel[]
+  /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
+  leaveOff?: string
+}

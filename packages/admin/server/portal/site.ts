@@ -12,6 +12,7 @@ import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import type { WallConfig } from './v2/shape.ts'
+import { drawsReadGroups } from './v2/shape.ts'
 import { GLOBE_PATH, globeScript, loadsGlobe } from './v2/globe.ts'
 import { buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { middlewareSource } from './middleware.ts'
@@ -169,7 +170,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
   titlePage(opts.out, wall.copy.title)
-  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [] }
+  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [] }
 }
 
 export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {

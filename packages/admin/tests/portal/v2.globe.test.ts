@@ -85,7 +85,7 @@ describe('the globe script', () => {
 describe('publishing a globe', () => {
   it('the dry run lists the script and the page loads nothing else', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-gp-')), appDist = mkdtempSync(join(tmpdir(), 'portal-gd-'))
-    mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), FILE(LINKS))
+    mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), `${FILE(LINKS)}leave_off: "https://example.org/leave"\n`)
     mkdirSync(join(appDist, 'assets')); writeFileSync(join(appDist, 'assets', 'index-abc.js'), 'x'); writeFileSync(join(appDist, 'assets', 'index.css'), '')
     writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>org-os admin</title><script type="module" src="/assets/index-abc.js"></script><link rel="stylesheet" href="/assets/index.css"></head><body><div id="root"></div></body></html>')
     const out = join(mkdtempSync(join(tmpdir(), 'portal-go-')), 'o')

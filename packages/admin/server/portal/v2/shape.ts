@@ -17,7 +17,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list'], calendar: ['calendar', 'list'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
-  record: ['certified'], collections: ['library'], globe: ['certified'],
+  record: ['certified'], collections: ['library'], globe: ['certified'], runs: ['list'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
@@ -39,6 +39,8 @@ export interface WallConfig {
   boards: BoardSpec[]
   publish?: { target: 'github-pages'; repo: string; url: string }
   audience: 'public' | 'members'
+  /** An https page where a group asks not to be shown. Never an address or a number (LD-2026-054 item 5). */
+  leaveOff?: string
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -47,9 +49,12 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience']
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off']
 const BOARD = ['kind', 'source', 'variant', 'heading', 'lead', 'today', 'next']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
+
+/** Whether a wall draws groups the page read for itself (Certified's), who never asked to be on it. */
+export const drawsReadGroups = (w: WallConfig): boolean => w.boards.some(b => 'certified' in b.source)
 
 /** Whether a file is in this shape: its top mapping has `portal`. A file that is not YAML is not. */
 export function isWallFile(text: string): boolean {
@@ -173,5 +178,8 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
   const about = top.about === undefined ? undefined : text1(top.about, 'about')
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience }
+  let leaveOff: string | undefined
+  if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); if (!HTTPS.test(u)) bad(`leave_off ${show(u)} must be an https:// page where a group can ask not to be shown`); leaveOff = u }
+
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}) }
 }

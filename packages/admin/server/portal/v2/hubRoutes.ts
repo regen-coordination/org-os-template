@@ -23,7 +23,7 @@ import { buildWall } from './wall.ts'
 export const STARTER_WORDS = [
   { id: 'project', sentence: 'A project: what it gives a group, where it stands, the other tools, if you build, if you fund.' },
   { id: 'group', sentence: 'A group: at a glance, what it works on, its networks, what it needs, calls and joining. Names no person.' },
-  { id: 'network', sentence: 'A network: its members in their own words, the map, what they know, asks, published lately, joining.' },
+  { id: 'network', sentence: 'A network: what its groups posted lately, what they know, asks, where they are, the map, what it runs on, joining.' },
   { id: 'shelf', sentence: 'A shelf: one subject, the libraries on it and their notes, each in its own library, and how to add.' },
 ] as const
 
