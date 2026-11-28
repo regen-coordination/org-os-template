@@ -78,7 +78,7 @@ entries:
     predicate: collaborates_with
     object: organization/home-b
     additional_provenance:
-      source: refi-dao-os 261104 Private Meeting Title
+      source: rede-dao-os 261104 Private Meeting Title
     direction: directed
     maturity: draft
     public_use: requires-community-consent

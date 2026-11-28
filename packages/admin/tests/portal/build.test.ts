@@ -219,7 +219,7 @@ describe('buildPortalModel', () => {
     // The preview keeps a text citation (the record's private additional_provenance.source), never a corpus path.
     const members = await build('members')
     expect(project(members, 'iota')!.connections.map(c => c.source)).toEqual([
-      'lf-work-os data/projects.yaml#x (note)', 'refi-dao-os 261104 Private Meeting Title', 'https://src.example/n',
+      'lf-work-os data/projects.yaml#x (note)', 'rede-dao-os 261104 Private Meeting Title', 'https://src.example/n',
     ])
   })
 

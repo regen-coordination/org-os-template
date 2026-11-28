@@ -26,7 +26,7 @@ const project = (slug: string, over: Partial<PortalProject>): PortalProject => (
   links: [], linear: [], connections: [], lastChecked: '2026-11-05', sources: [], confirmed: true, ...over,
 })
 
-const REFI = { id: 'organization/refi-dao', name: 'ReFi DAO', linked: true }
+const REFI = { id: 'organization/rede-dao', name: 'Rede DAO', linked: true }
 const RC = { id: 'organization/regen-coordination', name: 'Regen Coordination', linked: true }
 const RIFAI = { id: 'organization/rifai-sicilia', name: 'Rifai Sicilia', linked: true }
 const BLOCKSCIENCE = { id: 'organization/blockscience', name: 'BlockScience', linked: true }

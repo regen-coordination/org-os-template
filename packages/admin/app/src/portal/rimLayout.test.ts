@@ -37,11 +37,11 @@ describe('rimLayout: the half-arch (iteration 4k; its people on rim 1, both rims
     // the row bows down in its middle: the people and the fundraising lower than its ends (room for "proposed in")
     expect(at(PEOPLE_ID).y).toBeGreaterThan(at('organization/regen-coordination').y)
     expect(at('joint').y).toBeGreaterThan(at('organization/regen-commons').y)
-    for (const id of ['organization/refi-dao', 'organization/greenpill', 'organization/bread-cooperative']) expect(at(id).x, id).toBeLessThan(centre.x + 1)
+    for (const id of ['organization/rede-dao', 'organization/greenpill', 'organization/bread-cooperative']) expect(at(id).x, id).toBeLessThan(centre.x + 1)
     for (const id of ['project/weave', 'project/funding-commons', 'organization/metagov']) expect(at(id).x, id).toBeGreaterThan(centre.x - 1)
     expect(l.rims[2]).toHaveLength(rim.rim2.length)
     // a quiet link runs below the arc and is not counted at rest; the people's lines are marked theirs
-    expect(l.links.filter(k => k.quiet).map(k => k.id)).toEqual(['organization/refi-dao>organization/metagov'])
+    expect(l.links.filter(k => k.quiet).map(k => k.id)).toEqual(['organization/rede-dao>organization/metagov'])
     expect(l.links.filter(k => k.person).map(k => k.from)).toEqual(expect.arrayContaining([PEOPLE_ID]))
   })
 
@@ -70,18 +70,18 @@ describe('rimLayout: the half-arch (iteration 4k; its people on rim 1, both rims
     expect(l.nodes).toEqual({})
     expect(l.groups.map(g => g.bridge)).toEqual(['organization/regen-coordination', PEOPLE_ID, 'joint', 'organization/regen-commons'])
     const group = (b: string) => l.groups.find(g => g.bridge === b)!
-    expect(group('organization/regen-coordination').ids).toEqual(['organization/refi-dao', 'organization/greenpill', 'organization/bread-cooperative'])
+    expect(group('organization/regen-coordination').ids).toEqual(['organization/rede-dao', 'organization/greenpill', 'organization/bread-cooperative'])
     expect(group('joint').ids).toEqual(['project/funding-commons', 'project/weave'])
     expect(group('organization/regen-commons').ids).toEqual(['organization/metagov'])
     // the people's: what only they reach (SuperBenefit), then, as rows, what they carry that another group holds
     expect(group(PEOPLE_ID).ids).toEqual(['organization/superbenefit'])
-    expect(group(PEOPLE_ID).carried!.sort()).toEqual(['organization/bread-cooperative', 'organization/greenpill', 'organization/refi-dao', 'project/funding-commons', 'project/weave'])
+    expect(group(PEOPLE_ID).carried!.sort()).toEqual(['organization/bread-cooperative', 'organization/greenpill', 'organization/rede-dao', 'project/funding-commons', 'project/weave'])
     expect(l.rims[2].length).toBe(rim.rim2.length)
   })
 
   it('a rim with a single bridge or none is laid out too, and the layout is the same every time', () => {
     const rim = rimModel(PORTAL_RIM_MEMBERS)
-    const one = { ...rim, rim1: rim.rim1.slice(0, 1), rim2: rim.rim2.filter(n => n.id === 'organization/refi-dao'), links: rim.links.filter(k => k.id.includes('regen-coordination') && k.id.includes('refi')) }
+    const one = { ...rim, rim1: rim.rim1.slice(0, 1), rim2: rim.rim2.filter(n => n.id === 'organization/rede-dao'), links: rim.links.filter(k => k.id.includes('regen-coordination') && k.id.includes('refi')) }
     const l = rimLayout(one, 1440)
     expect(faults(l)).toEqual({ overlaps: 0, crossings: 0, hits: 0, carried: 0 })
     const none = rimLayout({ ...rim, rim1: [], rim2: [], links: [] }, 1440)

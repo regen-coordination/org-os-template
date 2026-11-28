@@ -10,7 +10,7 @@ const ref = (slug: string, name: string): PortalRef => ({ id: `organization/${sl
 const RC = ref('regen-coordination', 'Regen Coordination')
 const RKC = ref('regen-knowledge-commons', 'Regen Knowledge Commons')
 const COMMONS = ref('regen-commons', 'Regen Commons')
-const REFI = ref('refi-dao', 'ReFi DAO')
+const REFI = ref('rede-dao', 'Rede DAO')
 const GREENPILL = ref('greenpill', 'Greenpill Network')
 const METAGOV = ref('metagov', 'Metagov')
 const BLOCKSCIENCE = ref('blockscience', 'BlockScience')
@@ -37,9 +37,9 @@ const project = (slug: string, name: string, home: PortalProject['home'], over: 
 const p = (slug: string, name: string) => ({ id: `project/${slug}`, name, linked: true })
 
 export const RIM_PROJECTS: PortalProject[] = [
-  project('refi-dao-knowledge-commons', 'ReFi DAO Knowledge Commons', REFI, { lead: as(LU, 'lead'), confirmed: true,
+  project('rede-dao-knowledge-commons', 'Rede DAO Knowledge Commons', REFI, { lead: as(LU, 'lead'), confirmed: true,
     connections: [{ kind: 'uses', to: p('org-os', 'org-os'), source: '' }, { kind: 'uses', to: p('koi', 'KOI'), source: '' }] }),
-  project('refi-dao-members-hub', 'ReFi DAO members hub', REFI, { lead: as(LU, 'lead'), confirmed: true }),
+  project('rede-dao-members-hub', 'Rede DAO members hub', REFI, { lead: as(LU, 'lead'), confirmed: true }),
   project('org-os', 'org-os', RC, { lead: as(LU, 'lead'), confirmed: true }),
   project('co-fund', 'co-fund', INDEPENDENT, { lead: as(LU, 'lead'), confirmed: true, status: 'early' }),
   project('growfi', 'GrowFi', REFI, { lead: as(TEO, 'lead'), participants: [as(LU, 'participant')], cameFrom: RIFAI,
@@ -52,8 +52,8 @@ export const RIM_PROJECTS: PortalProject[] = [
   project('collegiate-standard', 'Collegiate standard', INDEPENDENT, { lead: as(DEV, 'lead') }),
   project('superbenefit-local-ai', 'SuperBenefit local AI', SUPERBENEFIT, { participants: [as(RAE, 'participant')] }),
   project('bread-solidarity-fund', 'Bread solidarity fund', BREAD),
-  project('refi-dao-koi-node', 'ReFi DAO KOI node', REFI, { lead: as(LU, 'lead'), confirmed: true,
-    connections: [{ kind: 'part_of', to: p('refi-dao-knowledge-commons', 'ReFi DAO Knowledge Commons'), source: '' }] }),
+  project('rede-dao-koi-node', 'Rede DAO KOI node', REFI, { lead: as(LU, 'lead'), confirmed: true,
+    connections: [{ kind: 'part_of', to: p('rede-dao-knowledge-commons', 'Rede DAO Knowledge Commons'), source: '' }] }),
   // the centre's projects relate as the demo's do (iteration 4i: rim 1's links): kms is part of org-os, the portal uses
   // both, the garden uses the topic space, the pipeline the ontology
   project('org-os-kms', 'org-os-kms', RKC, { lead: as(LU, 'lead'), confirmed: true, connections: [{ kind: 'part_of', to: p('org-os', 'org-os'), source: '' }] }),
@@ -77,9 +77,9 @@ const org = (r: PortalRef, line: string, extra: Partial<NonNullable<PortalModel[
 
 const people: PortalMember[] = [
   { id: 'person-1', name: 'Lu', confirmed: true, active: true, memberOf: [REFI.id, BREAD.id], roles: [
-    ...['refi-dao-knowledge-commons', 'refi-dao-members-hub', 'org-os', 'co-fund'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
+    ...['rede-dao-knowledge-commons', 'rede-dao-members-hub', 'org-os', 'co-fund'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
     { on: 'project/growfi', role: 'participant' },
-    ...['refi-dao-koi-node', 'org-os-kms', 'rkc-portal'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
+    ...['rede-dao-koi-node', 'org-os-kms', 'rkc-portal'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
     { on: 'project/org-os', role: 'brings' }, // the project he brings to the network (iteration 4h, as the demo)
   ] },
   { id: 'person-2', name: 'Ada', confirmed: false, active: true, memberOf: [GREENPILL.id, COMMONS.id], roles: [
@@ -161,7 +161,7 @@ export const PORTAL_RIM_MEMBERS: PortalModel = {
     { from: GREENPILL.id, to: RC.id, kind: 'member_of', confirmed: true },
     { from: BREAD.id, to: RC.id, kind: 'collaborates_with', confirmed: true },
     { from: COMMONS.id, to: METAGOV.id, kind: 'collaborates_with', confirmed: false },
-    { from: REFI.id, to: METAGOV.id, kind: 'collaborates_with', through: ['project/koi', 'project/refi-dao-koi-node'], confirmed: false },
+    { from: REFI.id, to: METAGOV.id, kind: 'collaborates_with', through: ['project/koi', 'project/rede-dao-koi-node'], confirmed: false },
   ],
   people,
   // RC's two funds: the pool is the operator's to review; the Safe is reviewed (an invented address and page)

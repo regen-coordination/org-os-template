@@ -22,7 +22,7 @@ const dim = () => [...document.querySelectorAll<HTMLButtonElement>('button.rim-n
 const RKC_PROJECTS = ['org-os-kms', 'Regen Knowledge Commons portal', 'Knowledge Commons topic space (Geo)', 'Regen Knowledge Garden (Geo)', 'Regen Knowledge Commons Toolkit master doc',
   'V1 · Commons Pipeline: Hub to Surfaces', 'Ontology v1 candidate', 'Toolkit AI writing pipeline']
 const RIM1 = ['Regen Coordination', 'People of the RKC', 'Joint fundraising', 'Regen Commons']
-const RIM2 = ['Bread Cooperative', 'Funding Commons', 'Greenpill Network', 'Metagov', 'ReFi DAO', 'SuperBenefit DAO', 'Weave']
+const RIM2 = ['Bread Cooperative', 'Funding Commons', 'Greenpill Network', 'Metagov', 'Rede DAO', 'SuperBenefit DAO', 'Weave']
 const PEOPLE = 'rkc-people'
 /** The people's lines drawn, by the node they reach; the words on them. */
 const carried = () => drawn().filter(id => id.startsWith(`${PEOPLE}>`) && id !== `${PEOPLE}>organization/regen-knowledge-commons`)
@@ -53,7 +53,7 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
     expect(sub('Joint fundraising')).toBe('1 proposal')
     expect(sub('Regen Commons')).toBe('proposed container')
     expect(sub('Greenpill Network')).toBe('no projects on record')
-    expect(sub('ReFi DAO')).toBe('4 projects')
+    expect(sub('Rede DAO')).toBe('4 projects')
     expect(sub('Weave')).toBe('early')
     expect(sub('Metagov')).toBe('1 project')
     expect([...net.querySelectorAll('button.rim-node .hnode-f')].map(f => f.textContent).join('|')).not.toMatch(/also via|\b(Lu|Ada|Max|Rae)\b/)
@@ -72,9 +72,9 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
     expect(cls('joint>organization/regen-commons')).toContain('is-dash')
     expect(cls('joint>project/weave')).not.toContain('is-person')
     // the people's lines: one, dotted, to each node an active person carries
-    expect(carried().sort()).toEqual(['organization/bread-cooperative', 'organization/greenpill', 'organization/refi-dao', 'organization/superbenefit', 'project/funding-commons', 'project/weave'].map(id => `${PEOPLE}>${id}`))
+    expect(carried().sort()).toEqual(['organization/bread-cooperative', 'organization/greenpill', 'organization/rede-dao', 'organization/superbenefit', 'project/funding-commons', 'project/weave'].map(id => `${PEOPLE}>${id}`))
     for (const id of carried()) expect(cls(id), id).toContain('is-person')
-    expect(document.querySelector('[data-link="organization/refi-dao>organization/metagov"]')).toBeNull()
+    expect(document.querySelector('[data-link="organization/rede-dao>organization/metagov"]')).toBeNull()
     const legend = document.querySelector('.rim-legend')!
     expect(legend.textContent).toContain('Inclusion is not endorsement.')
     expect([...legend.querySelectorAll('.rim-key')].map(k => k.textContent)).toEqual(['from the records', 'proposed or draft, or not yet confirmed', 'carried by a person'])
@@ -82,27 +82,27 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
 
   it('pointing at a node lights it, its ties and what they reach, and fades the rest; a quiet line shows while an end is pointed at', () => {
     page()
-    act(() => { fireEvent.mouseEnter(node('ReFi DAO')) })
-    // ReFi DAO: its ties — Regen Coordination, its people and (by the quiet record) Metagov — and what RC and Metagov reach
+    act(() => { fireEvent.mouseEnter(node('Rede DAO')) })
+    // Rede DAO: its ties — Regen Coordination, its people and (by the quiet record) Metagov — and what RC and Metagov reach
     // (never through the people, who carry most)
     expect(lit()).toEqual(['Bread Cooperative', 'Greenpill Network', 'Metagov', 'People of the RKC', 'Regen Commons', 'Regen Coordination', 'Regen Knowledge Commons'])
     expect(dim()).toEqual(['Funding Commons', 'Joint fundraising', 'SuperBenefit DAO', 'Weave'])
     // its people's line is lit, with whose it is
-    expect(lineCls(`${PEOPLE}>organization/refi-dao`)).toContain('is-on')
+    expect(lineCls(`${PEOPLE}>organization/rede-dao`)).toContain('is-on')
     expect(words()).toContain('Lu')
-    expect(drawn()).toContain('organization/refi-dao>organization/metagov')
+    expect(drawn()).toContain('organization/rede-dao>organization/metagov')
     expect(words()).toContain('works with')
-    expect(document.querySelector('[data-link="organization/refi-dao>organization/regen-coordination"]')!.getAttribute('class')).toContain('is-on')
-    act(() => { fireEvent.mouseLeave(node('ReFi DAO')) })
+    expect(document.querySelector('[data-link="organization/rede-dao>organization/regen-coordination"]')!.getAttribute('class')).toContain('is-on')
+    act(() => { fireEvent.mouseLeave(node('Rede DAO')) })
     expect(lit()).toEqual([])
     expect(dim()).toEqual([])
-    expect(drawn()).not.toContain('organization/refi-dao>organization/metagov')
+    expect(drawn()).not.toContain('organization/rede-dao>organization/metagov')
     // focus does the same; open, it stays
     act(() => { node('Metagov').focus() })
-    expect(drawn()).toContain('organization/refi-dao>organization/metagov')
+    expect(drawn()).toContain('organization/rede-dao>organization/metagov')
     act(() => { node('Metagov').blur(); fireEvent.click(node('Joint fundraising'), { detail: 1 }) })
     // the fundraising: its container, its projects and who carries them (its people) lit
-    expect(dim()).toEqual(['Bread Cooperative', 'Greenpill Network', 'ReFi DAO', 'Regen Coordination', 'SuperBenefit DAO'])
+    expect(dim()).toEqual(['Bread Cooperative', 'Greenpill Network', 'Rede DAO', 'Regen Coordination', 'SuperBenefit DAO'])
   })
 
   it('one tab stop per rim: ← → move along it, ↓ to the next rim, Enter opens, Escape closes and gives focus back', () => {
@@ -203,8 +203,8 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
     expect((document.getElementById('project-org-os-kms') as HTMLDetailsElement).open).toBe(true)
     act(() => { window.location.hash = '#project-weave'; fireEvent(window, new HashChangeEvent('hashchange')) })
     expect(shown()).toEqual(['project/weave'])
-    act(() => { window.location.hash = '#org-refi-dao'; fireEvent(window, new HashChangeEvent('hashchange')) })
-    expect(shown()).toEqual(['organization/refi-dao'])
+    act(() => { window.location.hash = '#org-rede-dao'; fireEvent(window, new HashChangeEvent('hashchange')) })
+    expect(shown()).toEqual(['organization/rede-dao'])
     act(() => { window.location.hash = '#rim-panel-person-3'; fireEvent(window, new HashChangeEvent('hashchange')) })
     expect(shown()).toEqual(['person-3'])
     for (const p of PORTAL_RIM_MEMBERS.projects!) expect(document.querySelectorAll(`#project-${p.slug}`), p.slug).toHaveLength(1)
@@ -272,10 +272,10 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
     page(PORTAL_RIM_PUBLIC)
     const net = document.getElementById('network')!
     expect(rimNames(net, 'Rim 1, through')).toEqual(RIM1)
-    expect(rimNames(net, 'Rim 2, it reaches').sort()).toEqual(['Bread Cooperative', 'Greenpill Network', 'ReFi DAO'])
+    expect(rimNames(net, 'Rim 2, it reaches').sort()).toEqual(['Bread Cooperative', 'Greenpill Network', 'Rede DAO'])
     // its people count only who said yes (Lu), and carry only Lu's
     expect(node('People of the RKC').querySelector('.hnode-f')!.textContent).toBe('1 active')
-    expect(carried().sort()).toEqual([`${PEOPLE}>organization/bread-cooperative`, `${PEOPLE}>organization/refi-dao`])
+    expect(carried().sort()).toEqual([`${PEOPLE}>organization/bread-cooperative`, `${PEOPLE}>organization/rede-dao`])
     expect(node('Greenpill Network').querySelector('.hnode-f')!.textContent).toBe('no projects on record') // never "2 others"
     expect(net.querySelector('[data-link*="metagov"]')).toBeNull()
     expect(net.textContent).not.toMatch(/\b(Ada|Teo|Dev|Max|Rae|Kai|Lee|Hana)\b|not yet confirmed|a member/)
@@ -349,7 +349,7 @@ describe('the radial on the page (iteration 4k: the bridges and what they reach;
     act(() => { fireEvent.focus(named('Rae')) })
     expect(words()).toEqual(expect.arrayContaining(['Rae']))
     expect(lineCls(`${PEOPLE}>organization/superbenefit`)).toContain('is-on')
-    expect(lineCls(`${PEOPLE}>organization/refi-dao`)).toContain('is-dim')
+    expect(lineCls(`${PEOPLE}>organization/rede-dao`)).toContain('is-dim')
     act(() => { fireEvent.blur(named('Rae')) })
     // someone who carries nothing out there (Dev) lights no line
     act(() => { fireEvent.mouseEnter(named('Dev')) })
@@ -397,22 +397,22 @@ describe('on a narrow stage', () => {
       const groups = [...net.querySelectorAll<HTMLElement>('.rim-rows-g')]
       expect(groups.map(g => g.getAttribute('aria-label'))).toEqual(RIM1.map(n => `${n}, and what it reaches`))
       const names = (g: HTMLElement) => [...g.querySelectorAll('button.rim-node')].map(fullName)
-      expect(names(groups[0]!)).toEqual(['Regen Coordination', 'ReFi DAO', 'Greenpill Network', 'Bread Cooperative'])
+      expect(names(groups[0]!)).toEqual(['Regen Coordination', 'Rede DAO', 'Greenpill Network', 'Bread Cooperative'])
       expect(names(groups[2]!)).toEqual(['Joint fundraising', 'Funding Commons', 'Weave'])
       expect(names(groups[3]!)).toEqual(['Regen Commons', 'Metagov'])
       const sub = (name: string) => node(name).querySelector('.hnode-f')!.textContent
-      expect(sub('ReFi DAO')).toBe('member · 4 projects')
+      expect(sub('Rede DAO')).toBe('member · 4 projects')
       expect(sub('Bread Cooperative')).toBe('works with · 1 project')
       expect(sub('Weave')).toBe('with · early')
       // the people's group: what only they reach, a button; then each network they carry, a row with whose it is
       expect(names(groups[1]!)).toEqual(['People of the RKC', 'SuperBenefit DAO'])
       expect(sub('SuperBenefit DAO')).toBe('via Rae · 1 project')
       const rows = [...groups[1]!.querySelectorAll('.rim-rows-carried li')].map(li => li.textContent)
-      expect(rows).toEqual(['ReFi DAO via Lu', 'Bread Cooperative via Lu, Rae', 'Greenpill Network via Ada, Max', 'Funding Commons via Ada', 'Weave via Ada'])
+      expect(rows).toEqual(['Rede DAO via Lu', 'Bread Cooperative via Lu, Rae', 'Greenpill Network via Ada, Max', 'Funding Commons via Ada', 'Weave via Ada'])
       // still one tab stop per rim, and a node opens its panel
-      expect([...net.querySelectorAll<HTMLButtonElement>('button.rim-node')].filter(b => b.tabIndex === 0).map(fullName)).toEqual(['Regen Knowledge Commons', 'Regen Coordination', 'ReFi DAO'])
-      act(() => { node('ReFi DAO').click() })
-      expect(shown()).toEqual(['organization/refi-dao'])
+      expect([...net.querySelectorAll<HTMLButtonElement>('button.rim-node')].filter(b => b.tabIndex === 0).map(fullName)).toEqual(['Regen Knowledge Commons', 'Regen Coordination', 'Rede DAO'])
+      act(() => { node('Rede DAO').click() })
+      expect(shown()).toEqual(['organization/rede-dao'])
     } finally { Object.defineProperty(Element.prototype, 'getBoundingClientRect', W) }
   })
 })

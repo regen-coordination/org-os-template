@@ -69,7 +69,7 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
     const b = board(PORTAL_RIM_MEMBERS)
     expect(b.frames.map(f => [f.label, f.place])).toEqual([
       ['Regen Coordination', 'host'], ['Regen Knowledge Commons', 'core'], ['People', 'people'], [BOARD_LABEL.also, 'also'],
-      ['Regen Commons', 'container'], ['ReFi DAO', 'home'], ['Metagov', 'home'], ['Gaia AI', 'home'], ['SuperBenefit DAO', 'home'],
+      ['Regen Commons', 'container'], ['Rede DAO', 'home'], ['Metagov', 'home'], ['Gaia AI', 'home'], ['SuperBenefit DAO', 'home'],
       ['Bread Cooperative', 'home'], ['Greenpill Network', 'home'], [BOARD_LABEL.calls, 'extra'], [BOARD_LABEL.docs, 'extra'],
     ])
     expect(frame(b, 'Regen Knowledge Commons')).toMatchObject({ inside: 'Regen Coordination', tag: 'part of Regen Coordination', head: RKC.id })
@@ -158,9 +158,9 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
   it('every other home is open at rest, a frame of its own card and its projects; Greenpill, with nothing on record, its card alone', () => {
     const b = atRest(PORTAL_RIM_MEMBERS)
     expect(b.folds.map(f => f.id)).toEqual([ALSO])
-    expect(frame(b, 'ReFi DAO').ids).toEqual(['organization/refi-dao', 'project/refi-dao-knowledge-commons', 'project/refi-dao-members-hub', 'project/growfi', 'project/refi-dao-koi-node'])
+    expect(frame(b, 'Rede DAO').ids).toEqual(['organization/rede-dao', 'project/rede-dao-knowledge-commons', 'project/rede-dao-members-hub', 'project/growfi', 'project/rede-dao-koi-node'])
     expect(frame(b, 'Gaia AI').ids).toEqual(['organization/gaia-ai', 'project/regen-koi'])
-    for (const label of ['ReFi DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative']) expect(frame(b, label), label).toMatchObject({ place: 'home' })
+    for (const label of ['Rede DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative']) expect(frame(b, label), label).toMatchObject({ place: 'home' })
     expect(b.items.some(d => d.toggle !== undefined && d.item.id !== ALSO)).toBe(false)
     expect(frame(b, 'Greenpill Network')).toMatchObject({ ids: ['organization/greenpill'], bare: true })
     expect(node(b, 'organization/greenpill')).toMatchObject({ facts: 'no projects on record', href: '#org-greenpill' })
@@ -174,7 +174,7 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
     const b = board(PORTAL_RIM_MEMBERS)
     expect([
       node(b, 'project/rkc-portal').facts, node(b, 'project/growfi').facts, node(b, 'project/toolkit-writing-pipeline').facts,
-      node(b, 'organization/refi-dao').facts, node(b, RKC.id).facts, node(b, 'organization/gaia-ai').facts,
+      node(b, 'organization/rede-dao').facts, node(b, RKC.id).facts, node(b, 'organization/gaia-ai').facts,
       node(b, 'call/regen-knowledge-commons-sync').facts, node(b, 'fund/rc-safe').facts, node(b, 'proposal/mozilla-local-ai-proposal').facts,
       node(b, 'opportunity/mozilla-local-ai-call').facts,
     ]).toEqual(['early', 'active', 'paused', '4 projects', '8 projects', '1 project', 'Every two weeks', 'Safe multisig', 'idea', 'A foundation'])
@@ -227,7 +227,7 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
   it('in public: only the named (Lu, with co-fund), nothing unconfirmed, Regen Commons still dashed', () => {
     const b = board(PORTAL_RIM_PUBLIC)
     expect(b.frames.map(f => f.label)).toEqual([
-      'Regen Coordination', 'Regen Knowledge Commons', 'People', 'Regen Commons', 'ReFi DAO', 'Greenpill Network', 'Bread Cooperative', BOARD_LABEL.calls, BOARD_LABEL.docs,
+      'Regen Coordination', 'Regen Knowledge Commons', 'People', 'Regen Commons', 'Rede DAO', 'Greenpill Network', 'Bread Cooperative', BOARD_LABEL.calls, BOARD_LABEL.docs,
     ])
     expect(frame(b, 'People').ids).toEqual(['person-1', 'project/co-fund'])
     expect(frame(b, 'Regen Commons').ids).toEqual(['organization/regen-commons'])
@@ -272,20 +272,20 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
     const b = atRest(PORTAL_RIM_MEMBERS)
     expect(drawn(b).sort()).toEqual([
       'organization/bread-cooperative>organization/regen-coordination', 'organization/greenpill>organization/regen-coordination',
-      'organization/refi-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov',
+      'organization/rede-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov',
       'person-1>project/co-fund', 'person-2>project/weave', 'person-4>project/collegiate-standard', 'person-4>project/dimensional-frame-harness', 'person-4>project/polymathy',
-      'project/refi-dao-koi-node>project/refi-dao-knowledge-commons', 'project/regen-knowledge-garden>project/kc-topic-space',
+      'project/rede-dao-koi-node>project/rede-dao-knowledge-commons', 'project/regen-knowledge-garden>project/kc-topic-space',
       'project/rkc-portal>project/org-os-kms', 'project/v1-commons-pipeline>project/ontology-v1',
       'proposal/mozilla-local-ai-proposal>opportunity/mozilla-local-ai-call',
     ])
     expect([...b.rest].sort()).toEqual(drawn(b).filter(k => k.startsWith('organization/') || k.startsWith('person-')).sort())
     // across the nesting (kms in the RKC, org-os in RC's own cards), a person's to anything else, an organisation's between
-    // two other homes (ReFi DAO and Metagov, through KOI): quiet
-    for (const k of ['project/org-os-kms>project/org-os', 'person-1>project/org-os', 'person-1>organization/refi-dao', 'person-2>organization/greenpill', 'organization/refi-dao>organization/metagov'])
+    // two other homes (Rede DAO and Metagov, through KOI): quiet
+    for (const k of ['project/org-os-kms>project/org-os', 'person-1>project/org-os', 'person-1>organization/rede-dao', 'person-2>organization/greenpill', 'organization/rede-dao>organization/metagov'])
       expect(b.quiet.has(k), k).toBe(true)
     // in the records' words, the draft dashed
     const link = (k: string) => b.links.find(l => linkKey(l) === k)!
-    expect(link('organization/refi-dao>organization/regen-coordination')).toEqual({ from: 'organization/refi-dao', to: RC, label: 'member' })
+    expect(link('organization/rede-dao>organization/regen-coordination')).toEqual({ from: 'organization/rede-dao', to: RC, label: 'member' })
     expect(link('organization/regen-commons>organization/metagov')).toMatchObject({ label: 'works with', dashed: true })
     // "Also connected" closed: its people's lines are the card's, quiet; opened, theirs, quiet
     expect(drawn(b).some(k => k.includes(ALSO))).toBe(false)
@@ -297,7 +297,7 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
   it('links: projects’ connections in the page’s words, people to what they lead, take part in or bring, organisations, each proposal to its call', () => {
     const b = board(PORTAL_RIM_MEMBERS)
     expect(b.links).toEqual(expect.arrayContaining([
-      { from: 'project/refi-dao-knowledge-commons', to: 'project/org-os', label: 'uses' },
+      { from: 'project/rede-dao-knowledge-commons', to: 'project/org-os', label: 'uses' },
       { from: 'project/funding-commons', to: 'project/weave', label: 'uses' },
       { from: 'person-1', to: 'project/org-os', label: 'lead · brings' },
       { from: 'person-2', to: 'proposal/mozilla-local-ai-proposal', label: 'proposer · contributor' },
@@ -312,8 +312,8 @@ describe('boardOf (iteration 4m): RC ⊃ RKC, People, Regen Commons, the other h
 
   it('cards lead to records: a project to its row, a person to their panel, an organisation to its node, a call to Ways to participate', () => {
     const b = board(PORTAL_RIM_MEMBERS)
-    expect([node(b, 'project/org-os').href, node(b, 'person-8').href, node(b, 'organization/refi-dao').href, node(b, 'call/regen-knowledge-commons-sync').href, node(b, RKC.id).href])
-      .toEqual(['#project-org-os', '#rim-panel-person-8', '#org-refi-dao', '#call-regen-knowledge-commons-sync', '#org-regen-knowledge-commons'])
+    expect([node(b, 'project/org-os').href, node(b, 'person-8').href, node(b, 'organization/rede-dao').href, node(b, 'call/regen-knowledge-commons-sync').href, node(b, RKC.id).href])
+      .toEqual(['#project-org-os', '#rim-panel-person-8', '#org-rede-dao', '#call-regen-knowledge-commons-sync', '#org-regen-knowledge-commons'])
   })
 
   it('each card carries its kind’s glyph, never the generic file', () => {
@@ -378,9 +378,9 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
     expect(gutterAt(W[1440])).toBeGreaterThanOrEqual(96)
   })
 
-  it('1440 (4o): placed by relation — RC ⊃ RKC, People under it with room above; the homes tied to RC beside it, ReFi DAO level with its card; Regen Commons top-right, Metagov just under its card, Gaia AI under Metagov (KOI); SuperBenefit level with whom it is reached through', () => {
+  it('1440 (4o): placed by relation — RC ⊃ RKC, People under it with room above; the homes tied to RC beside it, Rede DAO level with its card; Regen Commons top-right, Metagov just under its card, Gaia AI under Metagov (KOI); SuperBenefit level with whom it is reached through', () => {
     const lay = page(rest(), W[1440])
-    const [rc, rkc, people, commons, refi, metagov, bread, gaia, sb, greenpill] = ['Regen Coordination', 'Regen Knowledge Commons', 'People', 'Regen Commons', 'ReFi DAO', 'Metagov', 'Bread Cooperative', 'Gaia AI', 'SuperBenefit DAO', 'Greenpill Network'].map(l => box(lay, l))
+    const [rc, rkc, people, commons, refi, metagov, bread, gaia, sb, greenpill] = ['Regen Coordination', 'Regen Knowledge Commons', 'People', 'Regen Commons', 'Rede DAO', 'Metagov', 'Bread Cooperative', 'Gaia AI', 'SuperBenefit DAO', 'Greenpill Network'].map(l => box(lay, l))
     const g = gutterAt(W[1440])
     const { gutter, pad } = BOARD_SPACE.wide
     const cw = cardWidth(W[1440])!
@@ -392,10 +392,10 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
     // sized to what they hold: People two cards wide, narrower than RC's frame round the RKC's; no frame stretched
     expect(people!.w).toBeLessThan(rc!.w)
     for (const f of [commons, refi, metagov, bread, gaia, sb]) expect(f!.w, f!.label).toBe(cw + 2 * pad)
-    // the homes tied to RC in a column beside it, a wide gutter between: ReFi DAO's card level with RC's (a straight line)
+    // the homes tied to RC in a column beside it, a wide gutter between: Rede DAO's card level with RC's (a straight line)
     expect(refi!.x - (rc!.x + rc!.w)).toBe(g)
     for (const f of [bread, greenpill]) expect(f!.x, f!.label).toBe(refi!.x)
-    expect(at(lay, 'organization/refi-dao').y).toBe(at(lay, RC).y)
+    expect(at(lay, 'organization/rede-dao').y).toBe(at(lay, RC).y)
     expect(bread!.y - (refi!.y + refi!.h)).toBe(gutter)
     // Regen Commons top-right, its own card last so its line to Metagov just under is short and straight
     expect(commons!.y).toBe(rc!.y)
@@ -459,16 +459,16 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
     expect(at(boardLayout(b, W[1440]), RKC.id).w).toBe(cw)
   })
 
-  it('1024 (4o): the same idea in one column beside — the homes tied to RC first (ReFi DAO level with its card), then Regen Commons, Metagov and Gaia AI; SuperBenefit under the people', () => {
+  it('1024 (4o): the same idea in one column beside — the homes tied to RC first (Rede DAO level with its card), then Regen Commons, Metagov and Gaia AI; SuperBenefit under the people', () => {
     const lay = page(rest(), W[1024])
-    const [rc, people, commons, metagov, refi, bread, greenpill, gaia, sb] = ['Regen Coordination', 'People', 'Regen Commons', 'Metagov', 'ReFi DAO', 'Bread Cooperative', 'Greenpill Network', 'Gaia AI', 'SuperBenefit DAO'].map(l => box(lay, l))
+    const [rc, people, commons, metagov, refi, bread, greenpill, gaia, sb] = ['Regen Coordination', 'People', 'Regen Commons', 'Metagov', 'Rede DAO', 'Bread Cooperative', 'Greenpill Network', 'Gaia AI', 'SuperBenefit DAO'].map(l => box(lay, l))
     const g = gutterAt(W[1024])
     const { gutter } = BOARD_SPACE.two
     expect(g).toBeGreaterThanOrEqual(96)
     expect(people!.x).toBe(rc!.x)
     expect(refi!.x - (rc!.x + rc!.w)).toBe(g)
     for (const f of [bread, greenpill, commons, metagov, gaia]) expect(f!.x, f!.label).toBe(refi!.x)
-    expect(at(lay, 'organization/refi-dao').y).toBe(at(lay, RC).y)
+    expect(at(lay, 'organization/rede-dao').y).toBe(at(lay, RC).y)
     const ys = [refi, bread, greenpill, commons, metagov, gaia].map(f => f!.y)
     expect(ys).toEqual([...ys].sort((a, b) => a - b))
     expect(metagov!.y - (commons!.y + commons!.h)).toBe(gutter)
@@ -481,7 +481,7 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
 
   it('390: one column, in order — RC ⊃ RKC, People, Regen Commons, the other homes; its links between frames rest unseen there', () => {
     const lay = page(rest(), W[390])
-    const order = ['Regen Coordination', 'People', 'Regen Commons', 'ReFi DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative', 'Greenpill Network']
+    const order = ['Regen Coordination', 'People', 'Regen Commons', 'Rede DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative', 'Greenpill Network']
     const ys = order.map(l => box(lay, l))
     expect(new Set(ys.map(f => f.x)).size).toBe(1)
     expect(ys.map(f => f.y)).toEqual([...ys.map(f => f.y)].sort((a, b) => a - b))
@@ -489,7 +489,7 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
     for (const f of lay.frames!) expect(f.x + f.w).toBeLessThanOrEqual(W[390])
     // an organisation's line would run the board's height: hushed; the people's short ones stay
     expect([...lay.hush!].sort()).toEqual(['organization/bread-cooperative>organization/regen-coordination', 'organization/greenpill>organization/regen-coordination',
-      'organization/refi-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov'])
+      'organization/rede-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov'])
     expect(page(rest(), W[1440]).hush).toBeUndefined()
   })
 
@@ -516,7 +516,7 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
       const b = showing(board(PORTAL_RIM_MEMBERS), NONE)
       const { lay, cards, byId, route } = routes(b, width)
       const lit = (id: string) => b.links.filter(k => k.from === id || k.to === id)
-      const sets = [b.links.filter(k => !b.quiet.has(linkKey(k))), ...b.items.filter(d => d.item.kind === 'person' || d.item.id === ALSO).map(d => lit(d.item.id)), lit('organization/refi-dao')]
+      const sets = [b.links.filter(k => !b.quiet.has(linkKey(k))), ...b.items.filter(d => d.item.kind === 'person' || d.item.id === ALSO).map(d => lit(d.item.id)), lit('organization/rede-dao')]
       expect(sets.length).toBe(9)
       for (const links of sets) {
         for (const k of links) {
@@ -532,10 +532,10 @@ describe('boardLayout (iteration 4n; placed by relation, 4o): a canvas with fram
     }
   })
 
-  it('the organisations’ lines at rest run card to card through the gutters: RC’s to ReFi DAO straight across, to Bread and Greenpill down the gutter beside it', () => {
+  it('the organisations’ lines at rest run card to card through the gutters: RC’s to Rede DAO straight across, to Bread and Greenpill down the gutter beside it', () => {
     const { lay, byId, route } = routes(rest(), W[1440])
-    const [rc, refi] = [byId.get(RC)!, byId.get('organization/refi-dao')!]
-    expect(route('organization/refi-dao', RC)).toEqual([{ x: refi.x, y: refi.y + refi.h / 2 }, { x: rc.x + rc.w, y: rc.y + rc.h / 2 }])
+    const [rc, refi] = [byId.get(RC)!, byId.get('organization/rede-dao')!]
+    expect(route('organization/rede-dao', RC)).toEqual([{ x: refi.x, y: refi.y + refi.h / 2 }, { x: rc.x + rc.w, y: rc.y + rc.h / 2 }])
     const gutter = box(lay, 'Regen Coordination').x + box(lay, 'Regen Coordination').w + gutterAt(W[1440]) / 2
     for (const home of ['organization/bread-cooperative', 'organization/greenpill']) {
       const pts = route(home, RC)

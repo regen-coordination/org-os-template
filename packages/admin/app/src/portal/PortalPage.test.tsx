@@ -998,7 +998,7 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
     expect(commons.dataset.kind).toBe('organisation')
     expect(rows.every(r => r.querySelector('.drow-end')!.textContent === 'Join')).toBe(true)
     // an organisation with a site and no way in is not a way in
-    expect(group(/^Ways in/).textContent).not.toMatch(/ReFi DAO|Regen Coordination|Site\b/)
+    expect(group(/^Ways in/).textContent).not.toMatch(/Rede DAO|Regen Coordination|Site\b/)
     // one tab stop for the list, ↓ to the next
     expect(rows.filter(r => r.tabIndex === 0)).toHaveLength(1)
   })
@@ -1019,7 +1019,7 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
     // the six organisations the demo's public model lists: homes of what is shown, the proposed container, the named
     // person's organisations and the reviewed links' ends; none that only an unnamed person or a draft link brings
     expect(PORTAL_RIM_PUBLIC.organisations!.map(o => o.name)).toEqual(
-      ['Regen Coordination', 'Regen Knowledge Commons', 'Regen Commons', 'ReFi DAO', 'Greenpill Network', 'Bread Cooperative'])
+      ['Regen Coordination', 'Regen Knowledge Commons', 'Regen Commons', 'Rede DAO', 'Greenpill Network', 'Bread Cooperative'])
     // of those, the one with a way in of its own
     expect([...group(/^Ways in/).querySelectorAll('a.drow .drow-t')].map(t => t.textContent)).toEqual(['Regen Commons'])
     // public: the RKC is public, so its "not defined yet" row is drawn
@@ -1077,7 +1077,7 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
       await waitFor(() => expect(closedFolds().length).toBe(n - 1))
     }
   }
-  const HOMES = ['ReFi DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative']
+  const HOMES = ['Rede DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative']
   const ACTIVE = ['person-1', 'person-2', 'person-4', 'person-5', 'person-6', 'person-7']
 
   it('opens with Regen Coordination’s frame and the RKC’s nested in it, People, Regen Commons and every other home, open; the confirm line', async () => {
@@ -1097,14 +1097,14 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(rkc.y + rkc.h).toBeLessThan(rc.y + rc.h)
     expect(edges().some(e => e.startsWith('organization/regen-knowledge-commons>organization/regen-coordination'))).toBe(false)
     expect(within_('project/org-os', 'Regen Coordination')).toBe(true)
-    // People under RC's; beside them two columns of homes: the ones RC has a link with (ReFi DAO first, beside RC's own
+    // People under RC's; beside them two columns of homes: the ones RC has a link with (Rede DAO first, beside RC's own
     // card), and Regen Commons at the top of the outer one, Metagov (its partner) under it
     expect(frameBox('People').x).toBe(rc.x)
     expect(frameBox('People').y).toBeGreaterThan(rc.y + rc.h)
     expect(frameBox('Regen Commons').y).toBe(rc.y)
-    expect(frameBox('ReFi DAO').y).toBe(rc.y)
-    expect(frameBox('ReFi DAO').x).toBeGreaterThan(rc.x + rc.w)
-    expect(frameBox('Regen Commons').x).toBeGreaterThan(frameBox('ReFi DAO').x + frameBox('ReFi DAO').w)
+    expect(frameBox('Rede DAO').y).toBe(rc.y)
+    expect(frameBox('Rede DAO').x).toBeGreaterThan(rc.x + rc.w)
+    expect(frameBox('Regen Commons').x).toBeGreaterThan(frameBox('Rede DAO').x + frameBox('Rede DAO').w)
     expect(frameBox('Metagov').x).toBe(frameBox('Regen Commons').x)
     expect(frameBox('Metagov').y).toBeGreaterThan(frameBox('Regen Commons').y)
     // RC's own card ends its frame's first row (across it, when its name does not fit a cell): its lines leave into the gutter
@@ -1149,8 +1149,8 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
     expect(nodeIds()).toEqual(expect.arrayContaining(['project/growfi', 'project/regen-koi', 'project/koi', 'project/superbenefit-local-ai', 'project/bread-solidarity-fund']))
-    expect(card('organization/refi-dao').querySelector('.hnode-f')!.textContent).toBe('4 projects')
-    expect(card('organization/refi-dao').parentElement!.querySelector('.hnode-fold')).toBeNull()
+    expect(card('organization/rede-dao').querySelector('.hnode-f')!.textContent).toBe('4 projects')
+    expect(card('organization/rede-dao').parentElement!.querySelector('.hnode-fold')).toBeNull()
     for (const label of HOMES) expect(frames(), label).toContain(label)
     // names short where a short one exists, whole in their accessible name and title
     // (this plate's cards are 198 wide, a letter short of "Knowledge Garden (Geo)": its tag goes, no word is cut)
@@ -1198,9 +1198,9 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     await drawn()
     expect(edges().sort()).toEqual([
       'organization/bread-cooperative>organization/regen-coordination', 'organization/greenpill>organization/regen-coordination',
-      'organization/refi-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov',
+      'organization/rede-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov',
       'person-1>project/co-fund', 'person-2>project/weave', 'person-4>project/collegiate-standard', 'person-4>project/dimensional-frame-harness', 'person-4>project/polymathy',
-      'project/refi-dao-koi-node>project/refi-dao-knowledge-commons', 'project/regen-knowledge-garden>project/kc-topic-space',
+      'project/rede-dao-koi-node>project/rede-dao-knowledge-commons', 'project/regen-knowledge-garden>project/kc-topic-space',
       'project/rkc-portal>project/org-os-kms', 'project/v1-commons-pipeline>project/ontology-v1',
       'proposal/mozilla-local-ai-proposal>opportunity/mozilla-local-ai-call',
     ])
@@ -1210,7 +1210,7 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     // a draft's line (Regen Commons — Metagov) is dashed
     const pathOf = (id: string) => plate().querySelector(`[data-testid="rf__edge-${id}"] path.hedge`)!
     expect(pathOf('organization/regen-commons>organization/metagov').getAttribute('class')).toContain('is-dash')
-    expect(pathOf('organization/refi-dao>organization/regen-coordination').getAttribute('class')).not.toContain('is-dash')
+    expect(pathOf('organization/rede-dao>organization/regen-coordination').getAttribute('class')).not.toContain('is-dash')
     for (const p of plate().querySelectorAll('.react-flow__edge path.hedge')) {
       const n = (p.getAttribute('d')!.match(/-?[\d.]+/g) ?? []).map(Number)
       for (let i = 2; i < n.length; i += 2) expect(n[i] === n[i - 2] || n[i + 1] === n[i - 1]).toBe(true)
@@ -1218,9 +1218,9 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     const lu = plate().querySelector<HTMLElement>('.react-flow__node[data-id="person-1"]')!
     fireEvent.mouseEnter(lu)
     await waitFor(() => expect(edges().filter(e => e.startsWith('person-1>')).sort()).toEqual([
-      'person-1>organization/bread-cooperative', 'person-1>organization/refi-dao',
-      'person-1>project/co-fund', 'person-1>project/growfi', 'person-1>project/org-os', 'person-1>project/org-os-kms', 'person-1>project/refi-dao-knowledge-commons',
-      'person-1>project/refi-dao-koi-node', 'person-1>project/refi-dao-members-hub', 'person-1>project/rkc-portal',
+      'person-1>organization/bread-cooperative', 'person-1>organization/rede-dao',
+      'person-1>project/co-fund', 'person-1>project/growfi', 'person-1>project/org-os', 'person-1>project/org-os-kms', 'person-1>project/rede-dao-knowledge-commons',
+      'person-1>project/rede-dao-koi-node', 'person-1>project/rede-dao-members-hub', 'person-1>project/rkc-portal',
     ]))
     const labels = [...plate().querySelectorAll('.hlabel.is-on')].map(l => l.textContent)
     expect(labels).not.toContain('lead')
@@ -1231,15 +1231,15 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     ]))
   })
 
-  it('an organisation link between two other homes rests until either end is reached: ReFi DAO and Metagov, through KOI', async () => {
+  it('an organisation link between two other homes rests until either end is reached: Rede DAO and Metagov, through KOI', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
     expect(edges()).toContain('organization/bread-cooperative>organization/regen-coordination')
-    expect(edges()).not.toContain('organization/refi-dao>organization/metagov')
-    act(() => card('organization/refi-dao').focus())
-    await waitFor(() => expect(edges()).toContain('organization/refi-dao>organization/metagov'))
+    expect(edges()).not.toContain('organization/rede-dao>organization/metagov')
+    act(() => card('organization/rede-dao').focus())
+    await waitFor(() => expect(edges()).toContain('organization/rede-dao>organization/metagov'))
     act(() => card('organization/metagov').focus())
-    await waitFor(() => expect(edges()).toContain('organization/refi-dao>organization/metagov'))
+    await waitFor(() => expect(edges()).toContain('organization/rede-dao>organization/metagov'))
   })
 
   it('on a touch, the first tap on a card with hidden links shows them, the second follows it', async () => {
@@ -1292,7 +1292,7 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(at('project/co-fund').y).toBe(at('person-1').y)
     await openAll()
     await allOn()
-    expect(frames().map(f => f.split(' · ')[0]).sort()).toEqual(['Docs & artifacts', 'Funding calls', 'People', 'ReFi DAO', 'Regen Commons', 'Regen Coordination', 'Regen Knowledge Commons'])
+    expect(frames().map(f => f.split(' · ')[0]).sort()).toEqual(['Docs & artifacts', 'Funding calls', 'People', 'Rede DAO', 'Regen Commons', 'Regen Coordination', 'Regen Knowledge Commons'])
     // Bread Cooperative and Greenpill, nothing confirmed on record: their cards alone
     expect(nodeIds()).toEqual(expect.arrayContaining(['organization/bread-cooperative', 'organization/greenpill']))
     expect(plate().textContent).not.toMatch(/\b(Ada|Teo|Dev|Max|Rae|Kai|Lee|Hana)\b|not confirmed|Gardens pool|growfi|Sync notes/i)
@@ -1386,7 +1386,7 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     ])
     const rows = [...people!.querySelectorAll(':scope > li')]
     expect(rows.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Lu', 'Ada', 'Dev', 'Max', 'Rae', 'Kai', 'Teo', 'Lee', 'Hana'])
-    expect([...rows[0]!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(expect.arrayContaining(['#project-co-fund', '#project-org-os', '#org-refi-dao']))
+    expect([...rows[0]!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(expect.arrayContaining(['#project-co-fund', '#project-org-os', '#org-rede-dao']))
     const items = [...joint!.querySelectorAll(':scope > li')]
     expect(items.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Regen Commons', 'Funding Commons', 'A joint proposal for local AI', 'A call for local AI'])
     expect(items[0]!.querySelector('.portal-band-line')!.textContent).toBe(PORTAL_RIM_MEMBERS.jointFundraising!.proposedContainer!.note)

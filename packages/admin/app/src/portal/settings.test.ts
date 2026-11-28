@@ -21,11 +21,11 @@ describe('portalSettings', () => {
   })
 
   it('a settings block wins', () => {
-    const m: PortalModel = { ...bare(), portal: { name: 'x', centre: 'organization/refi-dao', short: 'OC', views: ['docs'] } }
+    const m: PortalModel = { ...bare(), portal: { name: 'x', centre: 'organization/rede-dao', short: 'OC', views: ['docs'] } }
     const s = portalSettings(m)
-    expect(s.centre?.id).toBe('organization/refi-dao')
+    expect(s.centre?.id).toBe('organization/rede-dao')
     expect(s.short).toBe('OC')
     expect(s.views).toEqual(['docs'])
-    expect(s.docsFirst).toEqual(['organization/refi-dao'])
+    expect(s.docsFirst).toEqual(['organization/rede-dao'])
   })
 })

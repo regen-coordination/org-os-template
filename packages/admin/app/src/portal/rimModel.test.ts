@@ -37,11 +37,11 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
   it('rim 2 is what a record ties to a bridge: RC’s organisation links, the container’s partner, what the fundraising is with', () => {
     const rim = rimModel(PORTAL_RIM_MEMBERS)
     expect(rim.rim2.map(n => n.id)).toEqual([
-      'organization/refi-dao', 'organization/greenpill', 'organization/bread-cooperative', 'organization/metagov', 'project/funding-commons', 'project/weave',
+      'organization/rede-dao', 'organization/greenpill', 'organization/bread-cooperative', 'organization/metagov', 'project/funding-commons', 'project/weave',
       'organization/superbenefit',
     ])
-    // RC's: ReFi DAO and Greenpill "member", Bread "works with", solid (the records are confirmed)
-    expect(link(rim, RC, 'organization/refi-dao')).toMatchObject({ edge: 'member', kind: 'member_of', dashed: false, quiet: false, person: false })
+    // RC's: Rede DAO and Greenpill "member", Bread "works with", solid (the records are confirmed)
+    expect(link(rim, RC, 'organization/rede-dao')).toMatchObject({ edge: 'member', kind: 'member_of', dashed: false, quiet: false, person: false })
     expect(link(rim, RC, 'organization/greenpill')).toMatchObject({ edge: 'member', dashed: false })
     expect(link(rim, RC, 'organization/bread-cooperative')).toMatchObject({ edge: 'works with', kind: 'collaborates_with', dashed: false })
     // Regen Commons → Metagov, by its record (a draft: dashed), at rest
@@ -56,11 +56,11 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
     const rim = rimModel(PORTAL_RIM_MEMBERS)
     const carried = rim.links.filter(l => l.from === PEOPLE_ID && l.to !== rim.centre.id)
     expect(carried.map(l => l.to).sort()).toEqual([
-      'organization/bread-cooperative', 'organization/greenpill', 'organization/refi-dao', 'organization/superbenefit', 'project/funding-commons', 'project/weave',
+      'organization/bread-cooperative', 'organization/greenpill', 'organization/rede-dao', 'organization/superbenefit', 'project/funding-commons', 'project/weave',
     ])
     for (const l of carried) expect(l, l.to).toMatchObject({ kind: 'carried', edge: '', person: true, dashed: false, quiet: false })
     const by = (to: string) => link(rim, PEOPLE_ID, to)!
-    expect([by('organization/refi-dao').by, by('organization/greenpill').by, by('organization/bread-cooperative').by, by('project/weave').by, by('organization/superbenefit').by])
+    expect([by('organization/rede-dao').by, by('organization/greenpill').by, by('organization/bread-cooperative').by, by('project/weave').by, by('organization/superbenefit').by])
       .toEqual([['person-1'], ['person-2', 'person-5'], ['person-1', 'person-6'], ['person-2'], ['person-6']])
     // whose, in words, for the panels and the lit line
     expect(by('organization/greenpill').label).toBe('Ada, Max')
@@ -85,17 +85,17 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
     expect(node(gone, PEOPLE_ID)!.facts).toBe('5 active')
   })
 
-  it('a record between two nodes of rim 2 is quiet: ReFi DAO and Metagov, through KOI, show only while one is pointed at', () => {
+  it('a record between two nodes of rim 2 is quiet: Rede DAO and Metagov, through KOI, show only while one is pointed at', () => {
     const rim = rimModel(PORTAL_RIM_MEMBERS)
-    expect(rim.links.filter(l => l.quiet).map(l => l.id)).toEqual(['organization/refi-dao>organization/metagov'])
-    expect(link(rim, 'organization/refi-dao', 'organization/metagov')).toMatchObject({
-      edge: 'works with', dashed: true, label: 'works with, through KOI (Knowledge Organization Infrastructure) and ReFi DAO KOI node',
+    expect(rim.links.filter(l => l.quiet).map(l => l.id)).toEqual(['organization/rede-dao>organization/metagov'])
+    expect(link(rim, 'organization/rede-dao', 'organization/metagov')).toMatchObject({
+      edge: 'works with', dashed: true, label: 'works with, through KOI (Knowledge Organization Infrastructure) and Rede DAO KOI node',
     })
-    // without the Regen Commons link, ReFi DAO brings Metagov in by its own record, at rest
+    // without the Regen Commons link, Rede DAO brings Metagov in by its own record, at rest
     const without: PortalModel = { ...PORTAL_RIM_MEMBERS, orgLinks: PORTAL_RIM_MEMBERS.orgLinks!.filter(l => l.from !== COMMONS) }
     const w = rimModel(without)
     expect(node(w, 'organization/metagov')).toBeDefined()
-    expect(link(w, 'organization/refi-dao', 'organization/metagov')).toMatchObject({ quiet: false })
+    expect(link(w, 'organization/rede-dao', 'organization/metagov')).toMatchObject({ quiet: false })
     const none: PortalModel = { ...PORTAL_RIM_MEMBERS, orgLinks: PORTAL_RIM_MEMBERS.orgLinks!.filter(l => l.to !== 'organization/metagov') }
     expect(node(rimModel(none), 'organization/metagov')).toBeUndefined()
   })
@@ -103,7 +103,7 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
   it('no node’s second line names anyone: no "also via", a brought project its status', () => {
     const rim = rimModel(PORTAL_RIM_MEMBERS)
     const facts = (id: string) => node(rim, id)!.facts
-    expect([facts('organization/refi-dao'), facts('organization/greenpill'), facts('organization/bread-cooperative'), facts('organization/metagov'), facts('project/funding-commons'), facts('project/weave')])
+    expect([facts('organization/rede-dao'), facts('organization/greenpill'), facts('organization/bread-cooperative'), facts('organization/metagov'), facts('project/funding-commons'), facts('project/weave')])
       .toEqual(['4 projects', 'no projects on record', '1 project', '1 project', 'active', 'early'])
     const subs = [rim.centre, ...rim.rim1, ...rim.rim2].map(n => n.facts).join('|')
     expect(subs).not.toMatch(/also via|\bwith\b|\b(Lu|Ada|Teo|Dev|Max|Rae|Kai|Lee|Hana)\b/)
@@ -111,10 +111,10 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
 
   it('in public only the people who said yes count and carry, and are named nowhere else', () => {
     const rim = rimModel(PORTAL_RIM_PUBLIC)
-    expect(rim.rim2.map(n => n.id)).toEqual(['organization/refi-dao', 'organization/greenpill', 'organization/bread-cooperative'])
+    expect(rim.rim2.map(n => n.id)).toEqual(['organization/rede-dao', 'organization/greenpill', 'organization/bread-cooperative'])
     // Lu, the one active person who said yes: the people's node counts one, and carries what Lu belongs to
     expect(node(rim, PEOPLE_ID)).toMatchObject({ facts: '1 active' })
-    expect(rim.links.filter(l => l.from === PEOPLE_ID && l.by).map(l => [l.to, l.label])).toEqual([['organization/refi-dao', 'Lu'], ['organization/bread-cooperative', 'Lu']])
+    expect(rim.links.filter(l => l.from === PEOPLE_ID && l.by).map(l => [l.to, l.label])).toEqual([['organization/rede-dao', 'Lu'], ['organization/bread-cooperative', 'Lu']])
     expect(node(rim, 'organization/greenpill')!.facts).toBe('no projects on record') // Ada and Max have not said yes
     const out = JSON.stringify(rim)
     for (const name of ['Ada', 'Teo', 'Dev', 'Max', 'Rae', 'Kai', 'Lee', 'Hana']) expect(out).not.toMatch(new RegExp(`\\b${name}\\b`))
@@ -130,7 +130,7 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
     expect(rim.holder['project/funding-commons']).toBe('project/funding-commons')
     expect(rim.holder['project/weave']).toBe('project/weave')
     expect(rim.holder['project/org-os']).toBe(RC)
-    expect(rim.holder['project/growfi']).toBe('organization/refi-dao')
+    expect(rim.holder['project/growfi']).toBe('organization/rede-dao')
     expect(rim.holder['project/co-fund']).toBe('person-1')
     expect(rim.holder['project/polymathy']).toBe('person-4')
     expect(rim.holder['project/regen-koi']).toBe('') // Gaia AI is not reached
@@ -138,7 +138,7 @@ describe('rimModel: the bridges, its people among them (iteration 4n, R75)', () 
     // every anchor a board card links to is still there
     const anchors = rimAnchors(rim)
     for (const p of PORTAL_RIM_MEMBERS.projects!) expect(anchors.has(p.id), p.id).toBe(true)
-    for (const id of [RKC, RC, COMMONS, 'organization/refi-dao']) expect(anchors.has(id), id).toBe(true)
+    for (const id of [RKC, RC, COMMONS, 'organization/rede-dao']) expect(anchors.has(id), id).toBe(true)
   })
 })
 
@@ -176,7 +176,7 @@ describe('the person’s panel: inside the RKC and outside it', () => {
     const lu = personHoldings(PORTAL_RIM_MEMBERS, 'person-1')
     expect(lu.inside.map(h => [h.project.slug, h.role])).toEqual([['org-os-kms', 'leads'], ['rkc-portal', 'leads']])
     expect(lu.outside.map(g => [g.name, g.items.map(h => `${h.project.slug}:${h.role}`)])).toEqual([
-      ['ReFi DAO', ['refi-dao-knowledge-commons:leads', 'refi-dao-members-hub:leads', 'growfi:takes part', 'refi-dao-koi-node:leads']],
+      ['Rede DAO', ['rede-dao-knowledge-commons:leads', 'rede-dao-members-hub:leads', 'growfi:takes part', 'rede-dao-koi-node:leads']],
       ['Regen Coordination', ['org-os:leads']],
       ['Independent', ['co-fund:leads']],
     ])
