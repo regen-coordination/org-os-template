@@ -3,7 +3,7 @@ import type { PortalScope } from './config.ts'
 
 export interface ScopedEntry { schema: string; slug: string; o: Record<string, unknown> }
 
-export const SCOPE_KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'organization'] as const
+export const SCOPE_KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'tool', 'organization'] as const
 
 const isKind = (k: string): boolean => (SCOPE_KINDS as readonly string[]).includes(k)
 

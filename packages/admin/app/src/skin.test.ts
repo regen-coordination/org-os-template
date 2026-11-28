@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { applySkin, chosenSkin, instanceSkin, isSkin, setSkin, storedSkin } from './skin.ts'
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete document.documentElement.dataset.skin; localStorage.removeItem('org-os-admin.skin') })
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete document.documentElement.dataset.skin; delete document.documentElement.dataset.skinLock; localStorage.removeItem('org-os-admin.skin') })
 
 describe('skin', () => {
   it('knows its skins, and not a made-up one', () => {
@@ -49,5 +49,21 @@ describe('skin', () => {
     expect(document.documentElement.dataset.skin).toBe('house')
     setSkin('neon')
     expect(document.documentElement.dataset.skin).toBe('house')
+  })
+
+  it("a skin the build wrote and locked into the page beats the viewer's and the instance's", () => {
+    vi.stubEnv('VITE_ORG_OS_SKIN', 'bare')
+    localStorage.setItem('org-os-admin.skin', 'house')
+    document.documentElement.dataset.skin = 'rc'
+    document.documentElement.dataset.skinLock = ''
+    expect(chosenSkin()).toBe('rc')
+    applySkin(chosenSkin())
+    expect(document.documentElement.dataset.skin).toBe('rc')
+  })
+
+  it('without the lock the stored choice wins, as before', () => {
+    localStorage.setItem('org-os-admin.skin', 'house')
+    document.documentElement.dataset.skin = 'rc'
+    expect(chosenSkin()).toBe('house')
   })
 })

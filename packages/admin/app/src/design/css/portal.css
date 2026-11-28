@@ -6,6 +6,8 @@
 .portal { max-inline-size: var(--w-portal); margin-inline: auto; padding-inline: var(--sp-13); }
 .portal-notice { margin: 0; padding: var(--sp-7) var(--sp-13); background: var(--wash); color: var(--mute); font-size: var(--fs-meta);
   line-height: var(--lh-body); text-align: center; text-wrap: pretty; }
+.portal-preview { margin: 0 0 var(--sp-7); padding: var(--sp-5) var(--sp-7); background: var(--attn-soft); color: var(--ink); font-size: var(--fs-meta);
+  line-height: var(--lh-body); text-wrap: pretty; }
 .portal-eyebrow { margin: 0; font: var(--fw-medium) var(--fs-micro)/var(--lh-label) var(--mono); letter-spacing: var(--ls-eyebrow);
   text-transform: uppercase; color: var(--faint); overflow-wrap: anywhere; }
 
@@ -19,7 +21,8 @@
   letter-spacing: var(--ls-title); overflow-wrap: anywhere; }
 .portal-nav { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-meta); color: var(--mute); }
 .portal-nav-a { color: inherit; text-decoration: none; white-space: nowrap; }
-.portal-nav-a:focus-visible, .portal-sheet-a:focus-visible, .portal-row a:focus-visible, .portal-foot a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+.portal-link { color: inherit; text-decoration: none; white-space: nowrap; }
+.portal-nav-a:focus-visible, .portal-link:focus-visible, .portal-sheet-a:focus-visible, .portal-row a:focus-visible, .portal-foot a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .portal-menu { display: none; position: relative; }
 .portal-menu > summary { list-style: none; cursor: pointer; }
 .portal-menu > summary::-webkit-details-marker { display: none; }
@@ -29,7 +32,7 @@
 .portal-sheet-a { display: flex; align-items: center; block-size: var(--h-ctl-touch); padding-inline: var(--sp-8); border-radius: var(--radius-sm);
   color: var(--ink); font-size: var(--fs-body); text-decoration: none; }
 @media (hover: hover) {
-  .portal-nav-a:hover, .portal-foot a:hover { color: var(--ink); }
+  .portal-nav-a:hover, .portal-link:hover, .portal-foot a:hover { color: var(--ink); }
   .portal-sheet-a:hover { background: var(--wash); }
   .portal-row-w a:hover { text-decoration: underline; }
 }
@@ -276,18 +279,24 @@
 
 /* 44px on a coarse pointer (§13), after the rules they enlarge */
 @media (pointer: coarse) {
-  .portal-nav-a, .portal-foot a, .portal-row-w a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
+  .portal-nav-a, .portal-link, .portal-foot a, .portal-row-w a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
   /* a record's links and a group's lines of links are lists of places to go, not words in a sentence */
   .portal-rec a:not(.mini-n), .rim-down a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
   .rim-chips .portal-pill { min-block-size: var(--h-ctl-touch); }
   .portal-menu > summary, .portal-members { min-block-size: var(--h-ctl-touch); min-inline-size: var(--h-ctl-touch); }
+  /* the board's fold buttons (a hit area, the glyph stays small), a record row's summary, and the skip link when focused */
+  .portal-plate .hnode-fold::after { content: ""; position: absolute; inset: calc((var(--sp-12) - var(--h-ctl-touch)) / 2); }
+  .portal-prow > summary { min-block-size: var(--h-ctl-touch); }
+  .skip:focus { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
 }
 
-/* Under 900px of the viewport: one column, the label above its lead, the sections fold into Menu; Members stays */
+/* Under 900px of the viewport: one column, the label above its lead, the sections and the portal's own links fold into
+   Menu (the sheet lists them); Members stays */
 @media (max-width: 899px) {
   .portal { padding-inline: var(--sp-10); }
   .portal-notice { padding-inline: var(--sp-10); }
   .portal-nav-a { display: none; }
+  .portal-link { display: none; }
   .portal-menu { display: block; }
   .portal-hero { grid-template-columns: minmax(0, 1fr); gap: var(--sp-11); padding-block: var(--sp-13); }
   .portal-facts { gap: var(--sp-11); }
@@ -306,3 +315,23 @@
 .pg-portal { border: var(--rule-w) solid var(--rule); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-raise); }
 .pg-portal .portal-page { min-height: 0; }
 .pg-portal-secs { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
+
+/* The rc skin (spec 2026-11-12 §5, §8): the mark as itself (no solid square), the hero a static band in the brand gradient,
+   the tagline a paragraph under the H1. --brand-gradient and --font-display exist only in rc, so they are used only here. Nothing moves. */
+/* A heading never breaks mid-word. The house breaks anywhere so a long word cannot overflow its 240px label column; at
+   the rc skin's heading size "Organisations" is wider than 240px and broke as "Organisation s". Whole words only; from
+   900px the column grows to its longest single word (min-content), so a multi-word name wraps at its spaces, and under 900px the label sits above its lead, full width. */
+[data-skin="rc"] .portal-sec-t { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (min-width: 900px) { [data-skin="rc"] .portal-sec { grid-template-columns: minmax(var(--w-portal-label), min-content) minmax(0, 1fr); } }
+[data-skin="rc"] .portal-seal { background: none; border-radius: 0; }
+/* the org's name wraps at its spaces, never inside a word ("Coordinatio/n" at 390px) */
+[data-skin="rc"] .portal-name { overflow-wrap: normal; }
+[data-skin="rc"] .portal-hero-rc { padding-inline: var(--sp-13); border-radius: var(--radius); background: var(--brand-gradient); color: var(--ink); }
+/* the band is light in both themes, so the dark theme's ink (light) gives way to its dark pole */
+@media (prefers-color-scheme: dark) { :root[data-skin="rc"]:not([data-theme="light"]) .portal-hero-rc { color: var(--on-solid); } }
+:root[data-skin="rc"][data-theme="dark"] .portal-hero-rc { color: var(--on-solid); }
+[data-skin="rc"] .portal-hero-rc .portal-h1 { margin-block-start: 0; font-family: var(--font-display); }
+[data-skin="rc"] .portal-hero-rc .portal-desc, [data-skin="rc"] .portal-hero-rc .portal-fact-l { color: inherit; }
+[data-skin="rc"] .portal-sub { margin: var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-d-body); line-height: var(--lh-d-body); }
+[data-skin="rc"] .portal-hero-mark { display: block; inline-size: var(--sp-17); block-size: auto; margin-block-end: var(--sp-8); }
+@media (max-width: 899px) { [data-skin="rc"] .portal-hero-mark { inline-size: var(--sp-16); } }

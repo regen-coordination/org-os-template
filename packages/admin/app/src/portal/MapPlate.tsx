@@ -3,11 +3,14 @@ import { HouseMap, type MapNodeData } from '../map/HouseMap.tsx'
 import type { MapLink } from '../map/layers.ts'
 import { HouseNode } from '../map/HouseNode.tsx'
 import { ageText } from '../time.ts'
-import { BOARD_EXTRAS, BOARD_LABEL, allowedExtras, boardOf, fitName, labelled, linkKey, showing, type Board, type BoardExtra } from './board.ts'
+import { BOARD_EXTRAS, BOARD_LABEL, allowedExtras, boardCaption, boardOf, fitName, labelled, linkKey, showing, type Board, type BoardExtra } from './board.ts'
 import { boardLayout, nameRoom } from './boardLayout.ts'
-import type { PortalModel } from './portal.ts'
-import { portalSettings } from './settings.ts'
+import { boardName, showsUnconfirmed, type PortalModel } from './portal.ts'
+import { networkPlate, portalSettings } from './settings.ts'
 
+/** The rc board's anchor (the top's Network link), and its note: the Projects and Organisations rows are the board's text equivalent. */
+export const NETWORK_ANCHOR = 'network'
+export const BOARD_ROWS_NOTE = 'The same entries are listed as rows below.'
 const isProject = (d: MapNodeData) => d.item.kind === 'project'
 /** Under the board's head, while the board is drawn: a person's links, and a link that would run through another home,
  *  rest unseen until their card is pointed at, tapped or reached with Tab. */
@@ -35,19 +38,11 @@ function nameWidth(s: string): number | null {
 /** What a card's name has of its width (house.css: its padding, its glyph and the gap after it). */
 const NAME_INSET = 46
 
-/** The board's name for a screen reader: what it holds. */
-function boardLabel(board: Board): string {
-  const projects = count(board.items.filter(isProject).length, 'project', 'projects')
-  const people = board.items.filter(d => d.item.kind === 'person').length
-  const framed = board.frames.some(g => g.place === 'container')
-  const parts = [projects, ...(people ? [count(people, 'person', 'people')] : []), ...(framed ? ['joint fundraising'] : [])]
-  return `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}, as a map`
-}
-
 /** The map plate (§12.3): a raised plate, radius 22, its head in Fraunces 24 and "Read from its own records · 4 min ago"
  *  as its eyebrow, then the map in its portal variant: read-only, each node a link to where the page draws it, with no
  *  attention, staged or draft state (C-32). A DAO's map is "How the DAO is arranged", laid out by authority. A
- *  network's is "How these projects connect", with "Inclusion is not endorsement." under it (and, in the members'
+ *  network's is "How these projects connect" (in the rc skin "Network", `boardName`: no rim radial follows it, and with
+ *  no people it has no people's frame), with "Inclusion is not endorsement." under it (and, in the members'
  *  preview, what a dashed card asks of whoever it belongs to: the settings' `confirm`): the unnumbered plate between the hero
  *  and 01 (iteration 4g), the macro picture above the rim radial's RKC-centred close-up — one board (board.ts), laid out
  *  by boardLayout.ts (iteration 4m): Regen Coordination's frame with the RKC's nested in it, the people under it; the
@@ -130,12 +125,13 @@ export function MapPlate({ model, now }: { model: PortalModel; now: Date }) {
     )
   }
   return (
-    <section className="portal-plate portal-plate-board" aria-labelledby={headId}>
+    <section className="portal-plate portal-plate-board" {...(networkPlate(model) ? { id: NETWORK_ANCHOR } : {})} aria-labelledby={headId}>
       <div className="portal-plate-h">
         <div>
-          <h2 className="portal-plate-t" id={headId}>How these projects connect</h2>
+          <h2 className="portal-plate-t" id={headId}>{boardName(model)}</h2>
           <p className="portal-plate-note">Inclusion is not endorsement.</p>
-          {model.view === 'members' && <p className="portal-plate-note">{confirm}</p>}
+          {model.skin === 'rc' && <p className="portal-plate-note">{BOARD_ROWS_NOTE}</p>}
+          {showsUnconfirmed(model) && <p className="portal-plate-note">{confirm}</p>}
           {live && shown.links.length > 0 && <p className="portal-plate-note">{BOARD_HINT}</p>}
           {live && toggles.length > 0 && (
             <div className="portal-plate-show" role="group" aria-labelledby={showId}>
@@ -152,7 +148,7 @@ export function MapPlate({ model, now }: { model: PortalModel; now: Date }) {
       </div>
       {live
         ? <HouseMap items={items!} links={shown.links} variant="portal" layoutAt={layoutAt} routed edgeLabels={labelled}
-          revealEdges={quiet} revealedLabel={revealedLabel} nameAt={nameAt} label={boardLabel(board)} />
+          revealEdges={quiet} revealedLabel={revealedLabel} nameAt={nameAt} label={boardCaption(board)} />
         : <StillBoard board={board} />}
     </section>
   )

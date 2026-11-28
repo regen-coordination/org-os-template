@@ -1,7 +1,7 @@
 /** `portal publish`: build the site, deploy it to the Pages project, check from outside that the login holds, and only
  *  then print the link. A deploy that leaves a path open is reported as failed, never as ready. No secret is ever
  *  logged: the login comes from the environment and goes only into an `Authorization` header. */
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Audience, PortalConfig, PublishTarget } from './config.ts'
 import { readPortalConfig } from './config.ts'
@@ -26,10 +26,16 @@ export function checkPaths(audience: Audience, assetPath: string): { path: strin
   ]
 }
 
+/** A preview is never published: refuses a model, a site or options that say `preview: true`. */
+export function assertNotPreview(what: { preview?: boolean }): void {
+  if (what.preview === true) throw new Error('a preview is never published: it is the public shape with unconfirmed entries, for looking at only')
+}
+
 export async function publishPortal(
-  opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; dryRun: boolean; appDist: string; out: string; now?: string },
+  opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; dryRun: boolean; appDist: string; out: string; now?: string },
   deps: PublishDeps,
 ): Promise<{ ok: boolean; link: string; checks: CheckResult[] }> {
+  assertNotPreview(opts)
   const { audience, out } = opts
   if (!opts.config && !opts.name) throw new Error('publish needs a portal: its name (portals/<name>.yaml) or a config file (--config <file>)')
   const config = opts.config ?? readPortalConfig(opts.repo, opts.name!)
@@ -37,7 +43,9 @@ export async function publishPortal(
   const target = config.publish
   if (!target) throw new Error(`the ${config.name} portal has no publish: block (host, project, branch, url)`)
 
-  await buildPortalSite({ repo: opts.repo, config, audience, appDist: opts.appDist, out, ...(opts.now ? { now: opts.now } : {}) })
+  const built = await buildPortalSite({ repo: opts.repo, config, audience, appDist: opts.appDist, out, ...(opts.now ? { now: opts.now } : {}) })
+  assertNotPreview(built)
+  assertNotPreview(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')) as { preview?: boolean }) // the built model itself
   const assetFile = readdirSync(join(out, 'site', 'assets')).sort()[0]
   const assetPath = `/assets/${assetFile}`
   const paths = checkPaths(audience, assetPath)

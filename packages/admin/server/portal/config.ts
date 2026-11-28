@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { PORTAL_SECTION_IDS, type PortalSectionId } from '../../app/src/portal/portal.ts'
-import { BOARD_TOGGLES, PORTAL_VIEWS, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
+import { BOARD_TOGGLES, DEFAULT_VIEWS, PORTAL_SKINS, PORTAL_VIEWS, type PortalSkin, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
 
 export const PORTALS_DIR = 'portals'
 
@@ -17,17 +17,26 @@ export interface PortalConfig {
   file: string
   name: string; settings: PortalSettings; scope: PortalScope
   audiences: Record<Audience, { publish: boolean }>
-  copy: { title?: string; headline?: string; sections?: Partial<Record<PortalSectionId, string>>; leads?: Partial<Record<PortalSectionId, string>> }
+  copy: { title?: string; headline?: string; description?: string; sections?: Partial<Record<PortalSectionId, string>>; leads?: Partial<Record<PortalSectionId, string>> }
   publish?: PublishTarget
+  /** Words the people-free leak check always refuses (`deny`), and the ones it may let through, each with its reason. */
+  names: { deny: string[]; allow: { text: string; reason: string }[] }
+  /** Extra links for the portal's top and foot (https only). */
+  links: { name: string; href: string }[]
+  /** The mark: a path relative to the repo, `.svg` only. */
+  mark?: string
+  /** The page's Open Graph image: a path relative to the repo, `.jpg`, `.jpeg` or `.png`. */
+  ogImage?: string
+  limits: { lineWarnChars: number; staleMonths: number; passMonths: number }
 }
 
 export class PortalConfigError extends Error {}
 
-export const KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'organization']
+export const KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'tool', 'organization']
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 const ORG = /^organization\/[a-z0-9][a-z0-9-]*$/
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
-const TOP = ['centre', 'include', 'exclude', 'views', 'board', 'funding', 'docs', 'audiences', 'copy', 'publish']
+const TOP = ['centre', 'include', 'exclude', 'views', 'board', 'funding', 'docs', 'audiences', 'copy', 'publish', 'skin', 'people', 'gate', 'deny', 'allow', 'links', 'mark', 'og_image', 'limits']
 
 export function parsePortalConfig(text: string, name: string, file = `portals/${name}.yaml`): PortalConfig {
   const bad = (why: string): never => { throw new PortalConfigError(`${file}: ${why}`) }
@@ -71,11 +80,24 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
 
   const settings: PortalSettings = {
     name, centre: top.centre,
-    views: top.views === undefined ? [...PORTAL_VIEWS] : list(top.views, 'views', oneOf(PORTAL_VIEWS), `a view (${PORTAL_VIEWS.join(', ')})`) as PortalViewId[],
+    views: top.views === undefined ? [...DEFAULT_VIEWS] : list(top.views, 'views', oneOf(PORTAL_VIEWS), `a view (${PORTAL_VIEWS.join(', ')})`) as PortalViewId[],
   }
   if (settings.views.length === 0) bad(`views must hold at least one view (${PORTAL_VIEWS.join(', ')})`)
   const twice = settings.views.find((v, i) => settings.views.indexOf(v) !== i)
   if (twice !== undefined) bad(`views names ${show(twice)} more than once`)
+  if (top.skin !== undefined) {
+    if (typeof top.skin !== 'string' || !(PORTAL_SKINS as readonly string[]).includes(top.skin)) bad(`skin ${show(top.skin)} must be one of ${PORTAL_SKINS.join(', ')}`)
+    settings.skin = top.skin as PortalSkin
+  }
+  if (top.people !== undefined) {
+    if (top.people !== 'named' && top.people !== 'none') bad(`people must be named or none, not ${show(top.people)}`)
+    settings.people = top.people
+  }
+  if (top.gate !== undefined) {
+    const g = mapping(top.gate, 'gate', ['organizations'])
+    if (g.organizations !== undefined && g.organizations !== 'consent') bad(`gate.organizations ${show(g.organizations)} must be consent`)
+    settings.gate = g.organizations === undefined ? {} : { organizations: 'consent' }
+  }
   if (top.board !== undefined) {
     const b = mapping(top.board, 'board', ['toggles'])
     settings.board = b.toggles === undefined ? {} : { toggles: list(b.toggles, 'board.toggles', oneOf(BOARD_TOGGLES), `a toggle (${BOARD_TOGGLES.join(', ')})`) as BoardToggle[] }
@@ -102,9 +124,10 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
 
   const copy: PortalConfig['copy'] = {}
   if (top.copy !== undefined) {
-    const c = mapping(top.copy, 'copy', ['title', 'headline', 'short', 'confirm', 'sections', 'leads'])
+    const c = mapping(top.copy, 'copy', ['title', 'headline', 'description', 'short', 'confirm', 'sections', 'leads'])
     if (c.title !== undefined) copy.title = text1(c.title, 'copy.title')
     if (c.headline !== undefined) copy.headline = text1(c.headline, 'copy.headline')
+    if (c.description !== undefined) copy.description = text1(c.description, 'copy.description')
     if (c.short !== undefined) settings.short = text1(c.short, 'copy.short')
     if (c.confirm !== undefined) settings.confirm = text1(c.confirm, 'copy.confirm')
     for (const k of ['sections', 'leads'] as const) {
@@ -123,7 +146,52 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
     publish = { host: 'cloudflare-pages', project: text1(p.project, 'publish.project'), branch: text1(p.branch, 'publish.branch'), url }
   }
 
-  return { file, name, settings, scope, audiences, copy, ...(publish ? { publish } : {}) }
+  const names: PortalConfig['names'] = { deny: [], allow: [] }
+  if (top.deny !== undefined) {
+    if (!Array.isArray(top.deny)) bad(`deny must be a list, not ${show(top.deny)}`)
+    names.deny = top.deny.map((x: unknown, i: number) => text1(x, `deny[${i}]`))
+  }
+  if (top.allow !== undefined) {
+    if (!Array.isArray(top.allow)) bad(`allow must be a list, not ${show(top.allow)}`)
+    names.allow = top.allow.map((x: unknown, i: number) => {
+      const m = mapping(x, `allow[${i}]`, ['text', 'reason'])
+      return { text: text1(m.text, `allow[${i}].text`), reason: text1(m.reason, `allow[${i}].reason (every allowed word needs a reason)`) }
+    })
+  }
+  const links: PortalConfig['links'] = []
+  if (top.links !== undefined) {
+    if (!Array.isArray(top.links)) bad(`links must be a list, not ${show(top.links)}`)
+    top.links.forEach((x: unknown, i: number) => {
+      const m = mapping(x, `links[${i}]`, ['name', 'href'])
+      const href = text1(m.href, `links[${i}].href`)
+      if (!/^https:\/\/[^\s/]+(\/\S*)?$/.test(href)) bad(`links[${i}].href ${show(href)} must be an https:// address`)
+      links.push({ name: text1(m.name, `links[${i}].name`), href })
+    })
+  }
+  let mark: string | undefined
+  if (top.mark !== undefined) {
+    mark = text1(top.mark, 'mark')
+    if (!/\.svg$/i.test(mark) || mark.startsWith('/') || mark.split('/').includes('..')) bad(`mark ${show(mark)} must be a path inside the repo ending in .svg`)
+  }
+  let ogImage: string | undefined
+  if (top.og_image !== undefined) {
+    ogImage = text1(top.og_image, 'og_image')
+    if (!/\.(jpe?g|png)$/i.test(ogImage) || ogImage.startsWith('/') || ogImage.split('/').includes('..')) bad(`og_image ${show(ogImage)} must be a path inside the repo ending in .jpg, .jpeg or .png`)
+  }
+  const limits: PortalConfig['limits'] = { lineWarnChars: 160, staleMonths: 6, passMonths: 3 }
+  if (top.limits !== undefined) {
+    const l = mapping(top.limits, 'limits', ['line_warn_chars', 'stale_months', 'pass_months'])
+    const whole = (v: unknown, at: string, d: number): number => {
+      if (v === undefined) return d
+      if (!Number.isInteger(v) || (v as number) < 1) bad(`limits.${at} ${show(v)} must be a whole number, 1 or more`)
+      return v as number
+    }
+    limits.lineWarnChars = whole(l.line_warn_chars, 'line_warn_chars', 160)
+    limits.staleMonths = whole(l.stale_months, 'stale_months', 6)
+    limits.passMonths = whole(l.pass_months, 'pass_months', 3)
+  }
+
+  return { file, name, settings, scope, audiences, copy, ...(publish ? { publish } : {}), names, links, ...(mark !== undefined ? { mark } : {}), ...(ogImage !== undefined ? { ogImage } : {}), limits }
 }
 
 /** A `portals/` file whose name a portal cannot have: reported, never skipped or taken for another. */

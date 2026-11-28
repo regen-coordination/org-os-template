@@ -163,3 +163,14 @@ describe('who is active (iteration 4e, ruling R54)', () => {
     expect(readPeople(r, 'data/private/people.yaml').people).toHaveLength(1)
   })
 })
+
+describe('namesOf (the people-free name check, I3)', () => {
+  it('holds each multi-word full name, title and alias, trimmed and once; never a one-word one', async () => {
+    const { namesOf } = await import('../../server/portal/people.ts')
+    const file: PeopleFile = { people: [
+      { handle: 'ex-ana', title: 'Ana Example', full_name: 'Ana Example', aliases: [' The Fictional Gardener ', 'Anex'], roles: [], consent_status: 'yes' },
+      { handle: 'ex-bo', title: 'Bo', full_name: 'Bo Placeholder', roles: [], consent_status: 'no' },
+    ] }
+    expect(namesOf(file)).toEqual(['Ana Example', 'The Fictional Gardener', 'Bo Placeholder'])
+  })
+})

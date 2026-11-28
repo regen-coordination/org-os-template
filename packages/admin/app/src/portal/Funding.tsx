@@ -24,9 +24,10 @@ function People({ p, members, inRow = false }: { p: PortalProposal; members: boo
   const others = n === 1 ? '1 other' : `${n} others`
   const parts = []
   if (p.proposer) parts.push(<span key="by">proposed by <Name person={p.proposer} members={members} /></span>)
-  if (p.contributors.length > 0) {
+  const contributors = p.contributors ?? []
+  if (contributors.length > 0) {
     parts.push(
-      <span key="with">with {p.contributors.map((c, i) => <span key={`${c.name}-${i}`}>{i > 0 && ', '}<Name person={c} members={members} /></span>)}
+      <span key="with">with {contributors.map((c, i) => <span key={`${c.name}-${i}`}>{i > 0 && ', '}<Name person={c} members={members} /></span>)}
         {n > 0 && ` and ${others}`}</span>,
     )
   } else if (n > 0) parts.push(<span key="with">with {n === 1 ? '1 person' : `${n} people`}</span>)
@@ -119,7 +120,7 @@ export function ProposalRow({ p, calls, anchors, members, anchored = true }: { p
           <FieldRow label="Call">{calls.has(p.opportunity.id) ? <a href={`#opportunity-${slugOf(p.opportunity.id)}`}>{p.opportunity.name}</a> : p.opportunity.name}</FieldRow>
           {p.centredOn.length > 0 && <FieldRow label="Centred on">{refs(p.centredOn)}</FieldRow>}
           {p.partners.length > 0 && <FieldRow label="Partners">{refs(p.partners)}</FieldRow>}
-          {(p.proposer || p.contributors.length > 0 || (p.othersCount ?? 0) > 0) && <FieldRow label="People"><People p={p} members={members} /></FieldRow>}
+          {(p.proposer || (p.contributors ?? []).length > 0 || (p.othersCount ?? 0) > 0) && <FieldRow label="People"><People p={p} members={members} /></FieldRow>}
           {p.weave && <FieldRow label="Weave"><a href={p.weave}>Its page in Weave</a></FieldRow>}
         </FieldTable>
       </div>

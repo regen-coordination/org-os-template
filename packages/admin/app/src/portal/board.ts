@@ -35,12 +35,13 @@ import { DOC_KINDS } from './Docs.tsx'
 import { PORTAL_GLYPH, nodeGlyph } from './glyphs.ts'
 import { callAnchor, orgAnchor, projectAnchor } from './Organisations.tsx'
 import {
-  CONNECTION_LABEL, FUND_KIND_LABEL, ORG_LINK_LABEL, callState,
+  CONNECTION_LABEL, FUND_KIND_LABEL, ORG_LINK_LABEL, PAST_LABEL, callState, ended,
   type DocumentKind, type PortalCall, type PortalDocument, type PortalFund, type PortalMember, type PortalModel, type PortalOpportunity,
   type PortalProject,
+  rowAnchors, showsUnconfirmed,
 } from './portal.ts'
 import { callsOf, peopleInOrder, rimAnchors, rimModel, rimPanelId, shownIn } from './rimModel.ts'
-import { centreOrganisation } from './settings.ts'
+import { centreOrganisation, portalSettings } from './settings.ts'
 
 export const BOARD_LABEL = {
   lane: 'People', joint: 'Joint fundraising', container: 'proposed container', independent: 'Independent',
@@ -101,6 +102,16 @@ export interface Board {
   folds: Fold[]
 }
 
+/** How many organisations with nothing of their own a board draws one frame each; from this many, it groups them by the
+ *  way they meet the network (`LOOSE_WAYS`). */
+export const LOOSE_GROUP_MIN = 6
+type LooseWay = 'funds' | 'member' | 'with' | 'tool' | 'other'
+/** The frames the loose organisations are grouped in, in order: an organisation goes in the first that fits it. */
+export const LOOSE_WAYS: readonly { way: LooseWay; label: string }[] = [
+  { way: 'funds', label: 'Funders' }, { way: 'member', label: 'Members' }, { way: 'with', label: 'Works with' },
+  { way: 'tool', label: 'Platforms' }, { way: 'other', label: 'Also on the map' },
+]
+
 /** The card of the people not active, closed: it stands for them, and for their links. */
 export const ALSO = 'people/also'
 const slugOf = (id: string) => id.slice(id.indexOf('/') + 1)
@@ -112,6 +123,16 @@ const named = (m: { confirmed: boolean; withdrawn?: boolean }) => m.confirmed &&
 export const NOT_CONFIRMED = { entry: 'not yet confirmed', person: 'not confirmed' } as const
 const NOTHING = 'no projects on record'
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** The board's name for a screen reader: what it holds ("6 projects, 9 people and joint fundraising, as a map"); a
+ *  people-free board says no people. */
+export function boardCaption(board: Pick<Board, 'items' | 'frames'>): string {
+  const projects = count(board.items.filter(d => d.item.kind === 'project').length, 'project', 'projects')
+  const people = board.items.filter(d => d.item.kind === 'person').length
+  const framed = board.frames.some(g => g.place === 'container')
+  const parts = [projects, ...(people ? [count(people, 'person', 'people')] : []), ...(framed ? ['joint fundraising'] : [])]
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}, as a map`
+}
 
 /** A link drawn with its label at rest: all but a person's, whose role the person's card already says; the label
  *  stays in both cards' descriptions, and is drawn while the link is revealed. */
@@ -235,7 +256,9 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
   const projects = model.projects ?? []
   if (projects.length === 0) return null
   const rim = rimModel(model)
-  const anchors = rimAnchors(rim)
+  // every card is a link to where the page draws its record: a node or panel of the rim radial; with no rim radial (the
+  // rc portal's views), its row in Projects or Organisations
+  const anchors = portalSettings(model).views.includes('network') ? rimAnchors(rim) : rowAnchors(model)
   // a person's card opens their panel in the radial (iteration 4i)
   const rimPeople = new Set(rim.people.map(p => p.id))
   const orgs = model.organisations ?? []
@@ -246,8 +269,9 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
   const shownCalls = new Map((model.funding ?? []).filter(f => callState(f, now) !== 'dropped').map(f => [f.id, f]))
   const proposals = model.proposals ?? []
   const container = model.jointFundraising?.proposedContainer
-  const members = model.view === 'members'
-  const people = peopleInOrder(model.people).filter(m => members || named(m))
+  const members = showsUnconfirmed(model)
+  // a people-free model (`peopleMode: 'none'`) draws no person, whatever it still carries
+  const people = model.peopleMode === 'none' ? [] : peopleInOrder(model.people).filter(m => members || named(m))
   const active = people.filter(m => m.active)
   const notActive = people.filter(m => !m.active)
   const orgHref = (id: string) => (anchors.has(id) ? { href: `#${orgAnchor(id)}` } : {})
@@ -373,7 +397,59 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
   // with nothing of its own and no node on the page is not drawn (but the core and its host).
   for (const o of orgs) if (anchors.has(o.id) && !homes.has(o.id) && o.id !== container?.ref.id) homes.set(o.id, { label: o.name, ids: [] })
   for (const [key, h] of homes) if (h.ids.length === 0 && !anchors.has(key) && key !== host && key !== core) homes.delete(key)
-  const onBoard = (id: string) => (isOrgId(id) ? homes.has(id) || id === container?.ref.id : projectIds.has(id))
+
+  // A network's own nodes (iteration 4p, the sourced network maps): an organisation with nothing of its own on the board
+  // that is part of another home is a card in that home's frame (the innermost home up its chain that keeps a frame),
+  // not a frame of its own; the frame says "part of", so no line does.
+  const kept = new Set([host, core, container?.ref.id].filter((x): x is string => x !== undefined))
+  // its parent: the entry's own part_of, else a current part_of record of it
+  const parentOf = (k: string) => orgById.get(k)?.partOf?.id
+    ?? (model.orgLinks ?? []).find(l => l.from === k && l.kind === 'part_of' && !l.past && isOrgId(l.to))?.to
+  const foldsIn = (k: string) => isOrgId(k) && !kept.has(k) && homes.get(k)?.ids.length === 0 && homes.has(parentOf(k) ?? '')
+  const foldedInto = new Map<string, string>()
+  for (const k of homes.keys()) {
+    if (!foldsIn(k)) continue
+    let to = parentOf(k)!
+    const seen = new Set([k])
+    while (foldsIn(to) && !seen.has(to)) { seen.add(to); to = parentOf(to)! }
+    foldedInto.set(k, to)
+  }
+  for (const [k, to] of foldedInto) { homes.delete(k); homes.get(to)?.ids.push(k) }
+  // The rest of the organisations with nothing of their own, when there are many (a network's map: its funders, its
+  // partners, the platforms it uses): one frame per way they meet the network, not a frame each.
+  // (a member of the core or its host keeps its own frame, and its line: the network's members are what it is made of)
+  const memberHere = (k: string) => (model.orgLinks ?? []).some(l => l.from === k && l.kind === 'member_of' && !l.past && kept.has(l.to))
+  const loose = [...homes.keys()].filter(k => isOrgId(k) && !kept.has(k) && homes.get(k)!.ids.length === 0 && !memberHere(k))
+  const grouped = new Map<string, string>()
+  if (loose.length >= LOOSE_GROUP_MIN) {
+    const ways = (id: string): Set<LooseWay> => {
+      const out = new Set<LooseWay>()
+      for (const l of model.orgLinks ?? []) {
+        if (l.from === id) out.add(l.kind === 'funds' ? 'funds' : l.kind === 'member_of' ? 'member' : l.kind === 'uses' ? 'other' : l.kind === 'collaborates_with' ? 'with' : 'other')
+        if (l.to === id) out.add(l.kind === 'uses' ? 'tool' : l.kind === 'collaborates_with' ? 'with' : 'other')
+      }
+      for (const p of projects) for (const c of p.connections) if (c.to.id === id) out.add(c.kind === 'uses' ? 'tool' : c.kind === 'collaborates_with' ? 'with' : 'other')
+      return out
+    }
+    for (const k of loose) {
+      const w = ways(k)
+      const way = LOOSE_WAYS.find(x => w.has(x.way)) ?? LOOSE_WAYS.at(-1)!
+      const key = `group:${way.way}`
+      homes.delete(k)
+      if (!homes.has(key)) homes.set(key, { label: way.label, ids: [] })
+      homes.get(key)!.ids.push(k)
+      grouped.set(k, key)
+    }
+    // the frames in the order of the ways
+    const order = [...homes.keys()]
+    const rank = (k: string) => (k.startsWith('group:') ? 1000 + LOOSE_WAYS.findIndex(x => `group:${x.way}` === k) : order.indexOf(k))
+    const sorted = [...homes].sort((a, b) => rank(a[0]) - rank(b[0]))
+    homes.clear()
+    for (const [k, v] of sorted) homes.set(k, v)
+  }
+  /** The organisations drawn as a card in another frame: a network's nodes, and the grouped. */
+  const carded = new Set([...foldedInto.keys(), ...grouped.keys()])
+  const onBoard = (id: string) => (isOrgId(id) ? homes.has(id) || carded.has(id) || id === container?.ref.id : projectIds.has(id))
   const orgLinks = (model.orgLinks ?? []).filter(l => l.from !== l.to && onBoard(l.from) && onBoard(l.to))
 
   // Each home organisation's own card, first in its frame: its name and its count of projects.
@@ -387,6 +463,11 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
     if (!isOrgId(key)) continue
     orgCards.push(orgCard(key, orgById.get(key)?.name ?? home.label, projectsIn(home.ids)))
     home.ids.unshift(key)
+  }
+  // a node's or a grouped organisation's card says what it is (its kind in its own words), else nothing more
+  for (const id of carded) {
+    const o = orgById.get(id)
+    if (o) orgCards.push({ item: { id, kind: 'organization', name: o.name, section: 'network' }, facts: o.type ?? 'organisation', states: [], ...orgHref(id) })
   }
   if (container) {
     const card = orgCard(container.ref.id, containerLabel, projectsIn(jointIds))
@@ -526,15 +607,19 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
     seen.add(key)
     links.push(k)
   }
-  // a project's connections to another project on the board, in the page's words
-  for (const p of projects) for (const c of p.connections) if (byProject.has(c.to.id)) link({ from: p.id, to: c.to.id, label: CONNECTION_LABEL[c.kind] })
-  // the organisations' links, and a home's "part of" another home; but the core's "part of" its host (the nesting says it)
-  const nested = (from: string, to: string) => from === core && to === host
+  // a project's connections to another project, or to an organisation, on the board, in the page's words (past tense
+  // when the record says it has ended)
+  const connLabel = (c: PortalProject['connections'][number]) => (ended(c.scope) ? PAST_LABEL[c.kind] : CONNECTION_LABEL[c.kind])
+  for (const p of projects) for (const c of p.connections) if (byProject.has(c.to.id) || (isOrgId(c.to.id) && onBoard(c.to.id))) link({ from: p.id, to: c.to.id, label: connLabel(c) })
+  // the organisations' links, and a home's "part of" another home; but the core's "part of" its host, and a node's
+  // "part of" the network whose frame it is drawn in (the nesting says it)
+  const frameOfOrg = (id: string) => foldedInto.get(id) ?? id
+  const nested = (from: string, to: string) => (from === core && to === host) || (foldedInto.has(from) && frameOfOrg(from) === frameOfOrg(to))
   for (const [key] of homes) {
     const parent = isOrgId(key) ? orgById.get(key)?.partOf?.id : undefined
     if (parent && homes.has(parent) && !nested(key, parent)) link({ from: key, to: parent, label: BOARD_ORG_LABEL.part_of })
   }
-  for (const l of orgLinks) if (!(l.kind === 'part_of' && nested(l.from, l.to))) link({ from: l.from, to: l.to, label: BOARD_ORG_LABEL[l.kind], ...(l.confirmed ? {} : { dashed: true }) })
+  for (const l of orgLinks) if (!(l.kind === 'part_of' && nested(l.from, l.to))) link({ from: l.from, to: l.to, label: l.past ? PAST_LABEL[l.kind] : BOARD_ORG_LABEL[l.kind], ...(l.confirmed ? {} : { dashed: true }) })
   personLinks.forEach(link)
   // a person's memberships of the organisations on the board
   for (const m of people) for (const o of m.memberOf) link({ from: m.id, to: o, label: ORG_LINK_LABEL.member_of })
@@ -545,8 +630,10 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
 
   // at rest across frames: an organisation's link with the host or the container (card to card); a person's to what is
   // packed beside them
-  const bridges = new Set([host, container?.ref.id].filter((x): x is string => x !== undefined))
-  const rest = new Set(links.filter(k => (isOrgId(k.from) && isOrgId(k.to) && (bridges.has(k.from) || bridges.has(k.to)))
+  // (with no host, the core is the board's anchor: its links rest, as the host's would)
+  const bridges = new Set([host ?? core, container?.ref.id].filter((x): x is string => x !== undefined))
+  // (not a card drawn in another's frame, a node or a grouped organisation: its lines show when it is pointed at)
+  const rest = new Set(links.filter(k => (isOrgId(k.from) && isOrgId(k.to) && (bridges.has(k.from) || bridges.has(k.to)) && !carded.has(k.from) && !carded.has(k.to))
     || (beside[k.from]?.includes(k.to) ?? false)).map(linkKey))
   const quiet = restingQuiet(links, frames, rest)
   const callsAndFunds = [...callNodes, ...fundNodes].map(d => d.item.id).filter(id => ids.has(id) && !(core && homes.get(core)?.ids.includes(id)))

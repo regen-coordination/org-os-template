@@ -5,4 +5,4 @@ requires:
   framework: ">=0.3.0"
   kms: ">=0.1.0"
 # Publish-ELIGIBLE types (opt-in). An instance must still list them in kms.yaml publish.types_opt_in.
-types: [project, call, idea, opportunity, document, proposal, fund]
+types: [project, call, idea, opportunity, document, proposal, fund, tool]

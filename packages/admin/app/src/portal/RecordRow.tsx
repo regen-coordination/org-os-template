@@ -3,6 +3,7 @@ import { KindTile } from '../design/KindTile.tsx'
 import { StatusMark } from '../design/StatusMark.tsx'
 import { DataList } from '../elements/rows/DataList.tsx'
 import { PORTAL_GLYPH, PORTAL_KIND_WORD, type PortalKind } from './glyphs.ts'
+import type { Awaiting, PortalModel } from './portal.ts'
 
 /** A record's row (the house's data row, §9.2) as the portal draws every record — a project, a funding call, a document:
  *  its kind's glyph (glyphs.ts, never the generic file), its title over its sub-line, what sits at its end; a native
@@ -44,6 +45,21 @@ export function rowMark(members: boolean, confirmed: boolean, by: 'lead' | 'prop
   if (!members) return null
   if (person?.withdrawn) return { mark: 'closed', label: 'withdrawn' }
   return confirmed ? null : { mark: 'draft', label: `not yet confirmed by its ${by}` }
+}
+
+/** What a people-free page says an unconfirmed project waits on (R21): never "lead" on a page with no people. */
+const AWAITING_WORDS: Readonly<Record<Awaiting, string>> = {
+  lead: 'not yet confirmed by the project',
+  organisation: 'not yet confirmed by the organisation',
+  both: 'not yet confirmed by the project or its organisation',
+}
+
+/** A project's (or a network project's tool row's) mark where the page draws what is unconfirmed. With people, as
+ *  `rowMark` by its lead; in a people-free model, by what it waits on (`awaiting`), else plainly "not yet confirmed". */
+export function projectMark(members: boolean, p: { confirmed: boolean; awaiting?: Awaiting }, model: Pick<PortalModel, 'peopleMode'>): RowMark | null {
+  if (model.peopleMode !== 'none') return rowMark(members, p.confirmed, 'lead')
+  if (!members || p.confirmed) return null
+  return { mark: 'draft', label: p.awaiting ? AWAITING_WORDS[p.awaiting] : 'not yet confirmed' }
 }
 
 /** The rows, as the house's list (one tab stop, ↓ and ↑ between them). */

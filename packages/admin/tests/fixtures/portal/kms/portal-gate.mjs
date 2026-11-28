@@ -1,6 +1,6 @@
 // kms/portal-gate.mjs — the instance gate (kms.yaml publish.gate). The canon's own gate is the floor and runs
 // first; this can only narrow it. A project, call, idea or proposal reaches the public plane only with BOTH the
-// subject's recorded yes and the operator's review; an opportunity, a document or a fund needs the review only, and a document
+// subject's recorded yes and the operator's review; an opportunity, a document, a fund or a tool needs the review only, and a document
 // whose access is not `open` (a group-only link) is always refused. A relationship-record (a connection between a
 // project and a project or an organisation, R28) needs the review and both of its ends public under this same gate,
 // the framework floor included: a connection never names an entry that is not itself public. Other types pass
@@ -12,7 +12,7 @@ import { isPublishable as canonGate } from '../packages/org-os-kms/src/planes/pu
 import { getAdapter, loadConfig, PUBLISHABLE_PUBLIC_USE } from '../packages/org-os-kms/src/framework.mjs';
 
 const CONSENT_FIELD = { project: 'lead_consent', call: 'host_consent', idea: 'proposer_consent', proposal: 'proposer_consent' };
-const REVIEW_ONLY = new Set(['opportunity', 'document', 'fund', 'relationship-record']);
+const REVIEW_ONLY = new Set(['opportunity', 'document', 'fund', 'tool', 'relationship-record']);
 const REF = /^([a-z][a-z-]*)\/([a-z0-9][a-z0-9._-]*)$/;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 

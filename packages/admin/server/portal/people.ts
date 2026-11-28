@@ -9,6 +9,8 @@ import type { PortalPerson } from '../../app/src/portal/portal.ts'
 export interface PeopleFile {
   people: {
     handle: string; title: string; full_name?: string; affiliation?: string; url?: string | null; contact?: string
+    /** Other names the person goes by; the multi-word ones join the people-free name check (`namesOf`). */
+    aliases?: string[]
     roles: { on: string; role: 'lead' | 'participant' | 'proposer' | 'contributor' | 'brings' | 'member' }[]
     consent_status: 'yes' | 'no' | 'unasked'; consent_note?: string | null; withdrawn?: string | null
     /** Private and derived (scripts/people-activity.mjs, ruling R54): only `active` ever leaves this module. */
@@ -60,6 +62,14 @@ export function readPeople(repo: string, rel: string | undefined): PeopleFile {
 
 /** Each person's handle, trimmed, the empty ones left out. For the publish check only: a handle is never printed. */
 export const handlesOf = (file: PeopleFile): string[] => file.people.map(p => (typeof p.handle === 'string' ? p.handle.trim() : '')).filter(h => h !== '')
+
+/** Each person's full name, title and aliases, trimmed and de-duplicated, for the people-free name check. A single word
+ *  (a first name, a one-word title or alias) is left out: it would refuse ordinary copy. */
+export const namesOf = (file: PeopleFile): string[] => {
+  const all = file.people.flatMap(p => [p.full_name, p.title, ...(Array.isArray(p.aliases) ? p.aliases : [])])
+    .filter((v): v is string => typeof v === 'string').map(v => v.trim()).filter(v => /\s/.test(v))
+  return [...new Set(all)]
+}
 
 const consentOf = (p: PeopleFile['people'][number]) => {
   const withdrawn = !!p.withdrawn

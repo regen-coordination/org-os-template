@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ALSO, BOARD_EXTRAS, BOARD_LABEL, FACTS_ROOM, NOT_CONFIRMED, allowedExtras, boardOf, fitName, labelled, linkKey, shortName, showing, shownIn, type BoardExtra } from './board.ts'
+import { ALSO, BOARD_EXTRAS, BOARD_LABEL, boardCaption, FACTS_ROOM, NOT_CONFIRMED, allowedExtras, boardOf, fitName, labelled, linkKey, shortName, showing, shownIn, type BoardExtra } from './board.ts'
 import { BOARD_CARD, BOARD_GUTTER_MAX, BOARD_SPACE, BOARD_WIDTH, boardLayout, cardWidth, gutterAt, modeAt, nameRoom } from './boardLayout.ts'
 import { gridOf, routeCrosses, type Point } from '../map/route.ts'
 import { LAYOUT, type MapLayout } from '../map/layers.ts'
@@ -7,6 +7,7 @@ import { callState, confirmedOnly, type PortalModel, type PortalProject } from '
 import { rimAnchors, rimModel } from './rimModel.ts'
 import { PORTAL_PUBLIC } from '../test/fixtures/house/portal.ts'
 import { PORTAL_RIM_MEMBERS, PORTAL_RIM_PUBLIC } from '../test/fixtures/house/portalRim.ts'
+import { PORTAL_RC_PREVIEW, PORTAL_RC_PUBLIC } from '../test/fixtures/house/portalRc.ts'
 import { FIXED_NOW } from '../test/fixtures/parts.ts'
 
 type B = NonNullable<ReturnType<typeof boardOf>>
@@ -572,5 +573,36 @@ describe('allowedExtras', () => {
     expect(only.frames.some(f => f.label === BOARD_LABEL.calls)).toBe(false)
     expect(only.extras).toEqual({ docs: b.extras.docs, calls: [], funds: [] })
     expect(only.items.filter(d => b.extras.docs.includes(d.item.id))).toHaveLength(b.extras.docs.length)
+  })
+})
+
+describe('a board with no people (peopleMode none: the RC public portal)', () => {
+  const personish = (b: B) => b.items.filter(d => ['person', 'people'].includes(d.item.kind)).map(d => d.item.id)
+  it('no person card, no people frame, no "Also connected"; its caption names no people', () => {
+    for (const m of [PORTAL_RC_PUBLIC, PORTAL_RC_PREVIEW]) {
+      const b = board(m)
+      expect(personish(b)).toEqual([])
+      expect(b.frames.map(f => f.place)).not.toContain('people')
+      expect(b.frames.map(f => f.place)).not.toContain('also')
+      expect(b.folds).toEqual([])
+      expect(boardCaption(b)).not.toMatch(/people|person/)
+    }
+    expect(boardCaption(board(PORTAL_RC_PREVIEW))).toBe('2 projects, as a map')
+  })
+  it('one frame per organisation, its projects inside; each card a link to its row in Projects or Organisations', () => {
+    const b = board(PORTAL_RC_PREVIEW)
+    expect(b.frames.map(f => [f.label, f.ids])).toEqual([['Org X', ['organization/x', 'project/p1']], ['Org Y', ['organization/y', 'project/p2']]])
+    expect(b.items.map(d => [d.item.id, d.href])).toEqual([
+      ['organization/x', '#org-x'], ['organization/y', '#org-y'], ['project/p1', '#project-p1'], ['project/p2', '#project-p2'],
+    ])
+  })
+  it('people the model still carries are not drawn once it says it has none', () => {
+    const b = board({ ...PORTAL_RIM_MEMBERS, peopleMode: 'none' })
+    expect(personish(b)).toEqual([])
+    expect(b.links.filter(k => k.from.startsWith('person-'))).toEqual([])
+    expect(boardCaption(b)).not.toMatch(/people|person/)
+  })
+  it('the RKC board still names its people in its caption', () => {
+    expect(boardCaption(board(PORTAL_RIM_MEMBERS))).toMatch(/\d+ people/)
   })
 })

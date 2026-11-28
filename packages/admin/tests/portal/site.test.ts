@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { parsePortalConfig } from '../../server/portal/config.ts'
-import { SanitiseError } from '../../server/portal/sanitise.ts'
-import { assembleSite, buildPortalSite } from '../../server/portal/site.ts'
+import { buildPortalModel } from '../../server/portal/build.ts'
+import { peoplePath, readPeople } from '../../server/portal/people.ts'
+import { SanitiseError, sanitise } from '../../server/portal/sanitise.ts'
+import { assembleSite, buildPortalSite, writeHead } from '../../server/portal/site.ts'
 import { configFor, parsePortalArgs } from '../../scripts/portal.ts'
-import { HANDLES, PORTAL_NOW, makePortalInstance, makeVendor, type PortalInstance } from './fixture.ts'
+import { HANDLES, PORTAL_NOW, RC_PEOPLE_WORDS, RC_PORTAL, makePortalInstance, makeRcInstance, makeVendor, type PortalInstance } from './fixture.ts'
 
 let vendor: { dir: string; cleanup: () => void }
 let instance: PortalInstance | null = null
@@ -16,9 +18,10 @@ beforeAll(() => { vendor = makeVendor() })
 afterAll(() => vendor.cleanup())
 afterEach(() => { instance?.cleanup(); instance = null; while (temps.length) rmSync(temps.pop()!, { recursive: true, force: true }) })
 const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'portal-site-')); temps.push(d); return d }
+const APP_PAGE = '<html>app<div id="root"></div></html>'
 const fakeApp = (index = true): string => {
   const d = tmp()
-  if (index) writeFileSync(join(d, 'index.html'), '<html>app</html>')
+  if (index) writeFileSync(join(d, 'index.html'), APP_PAGE)
   mkdirSync(join(d, 'assets'))
   writeFileSync(join(d, 'assets', 'app-1.js'), 'x')
   return d
@@ -31,7 +34,7 @@ describe('assembleSite', () => {
     const files = assembleSite({ json: '{"a":1}', audience: 'members', appDist: fakeApp(), out, realm: 'R' })
     expect(files).toEqual(['functions/_middleware.js', 'site/_headers', 'site/api/portal.json', 'site/assets/app-1.js', 'site/portal.html', 'site/robots.txt'])
     expect(readFileSync(join(out, 'site', 'robots.txt'), 'utf8')).toBe('User-agent: *\nDisallow: /\n')
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toBe('<html>app</html>')
+    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toBe(APP_PAGE)
     expect(readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')).toBe('{"a":1}')
     expect(readFileSync(join(out, 'site', '_headers'), 'utf8')).toContain('X-Robots-Tag: noindex, nofollow')
   })
@@ -62,6 +65,15 @@ describe('buildPortalSite', () => {
     expect(JSON.parse(text).view).toBe('members')
     for (const h of HANDLES) expect(text).not.toContain(h)
     expect(readFileSync(join(out, 'functions/_middleware.js'), 'utf8')).toContain('portal (members preview)')
+  })
+  it('hands back the line-length warnings by the config\'s limit, and writes none of them into the site', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const file = join(inst.dir, 'data', 'kb', 'project.yaml')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('    line: The alpha project.', `    line: ${'a'.repeat(170)}`))
+    const out = join(tmp(), 'site')
+    const r = await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: fakeApp(), out, now: PORTAL_NOW })
+    expect(r.warnings).toEqual(['project/alpha: line is 170 characters (over 160)'])
+    expect(readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')).not.toContain('characters (over')
   })
   it('refuses a leak and writes nothing', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))
@@ -115,7 +127,7 @@ describe('configFor', () => {
 
 describe('parsePortalArgs', () => {
   it('reads a command, a name and flags', () => {
-    expect(parsePortalArgs(['build', 'rkc', '--audience', 'public', '--repo', '/x'])).toEqual({ command: 'build', name: 'rkc', audience: 'public', repo: '/x', dryRun: false })
+    expect(parsePortalArgs(['build', 'rkc', '--audience', 'public', '--repo', '/x'])).toEqual({ command: 'build', name: 'rkc', audience: 'public', preview: false, repo: '/x', dryRun: false })
     expect(parsePortalArgs(['publish', 'rkc', '--dry-run', '--repo', '/x']).dryRun).toBe(true)
     expect(parsePortalArgs(['build', '--repo', '/x']).audience).toBe('members')
   })
@@ -130,5 +142,296 @@ describe('parsePortalArgs', () => {
     expect(err?.message).not.toContain('portals/.yaml')
     expect(parsePortalArgs(['publish', '--config', 'p.yaml', '--repo', '/x']).config).toBe('p.yaml')
     expect(parsePortalArgs(['build', '--repo', '/x']).name).toBeUndefined()
+  })
+})
+
+describe('buildPortalSite: a people-free portal refuses a person\'s name', () => {
+  const plant = (dir: string) => {
+    const f = join(dir, 'data', 'kb', 'project.yaml')
+    writeFileSync(f, readFileSync(f, 'utf8').replace('The first project, a tool built here.', 'Built by Ana Example, with a yes.'))
+  }
+  const asNone = () => parsePortalConfig(RC_PORTAL, 'rc')
+
+  it('a config object with people none: the planted name is refused by path and nothing is written', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    plant(inst.dir)
+    const out = join(tmp(), 'site')
+    const err = await buildPortalSite({ repo: inst.dir, config: asNone(), audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(err!.message).toMatch(/a person's name in projects\[\d+\]\./)
+    expect(err!.message).not.toMatch(/Ana|Example/)
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('the same through the named portal (the re-read path)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    plant(inst.dir)
+    const out = join(tmp(), 'site')
+    const err = await buildPortalSite({ repo: inst.dir, name: 'rc', audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('an unplanted people-free portal builds', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const r = await buildPortalSite({ repo: inst.dir, name: 'rc', audience: 'public', appDist: fakeApp(), out: join(tmp(), 'site'), now: PORTAL_NOW })
+    expect(r.files).toContain('site/api/portal.json')
+  })
+
+  it('fails closed: a people-free model whose config does not resolve to people none writes nothing', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    // a config that says people none to the builder (its one read, build.ts) and nothing once the check reads it
+    const cfg = asNone()
+    let reads = 0
+    const wrapped = { ...cfg, settings: new Proxy(cfg.settings, { get: (t, k, r) => (k === 'people' && ++reads > 1 ? undefined : Reflect.get(t, k, r)) }) } as typeof cfg
+    const out = join(tmp(), 'site')
+    await expect(buildPortalSite({ repo: inst.dir, config: wrapped, audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW })).rejects.toThrow(/name check cannot run/)
+    expect(existsSync(out)).toBe(false)
+  })
+})
+
+describe('the public preview', () => {
+  const NOT_PUBLIC = '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n'
+  it('assembleSite: a preview has the members\' headers and robots, and the public middleware', () => {
+    const out = join(tmp(), 'site')
+    assembleSite({ json: '{}', audience: 'public', preview: true, appDist: fakeApp(), out, realm: 'R' })
+    expect(readFileSync(join(out, 'site', '_headers'), 'utf8')).toBe(NOT_PUBLIC)
+    expect(readFileSync(join(out, 'site', 'robots.txt'), 'utf8')).toBe('User-agent: *\nDisallow: /\n')
+    expect(readFileSync(join(out, 'functions/_middleware.js'), 'utf8')).toContain('const MEMBERS = false')
+  })
+  it('a preview\'s page says noindex, nofollow in its own head, for a static server that ignores _headers (M6)', () => {
+    const page = '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>'
+    const ROBOTS_META = '<meta name="robots" content="noindex, nofollow" />'
+    expect(writeHead(page, { noindex: true })).toContain(`${ROBOTS_META}\n  </head>`)
+    expect(writeHead(page, {})).not.toContain('name="robots"')
+    const app = fakeApp(); writeFileSync(join(app, 'index.html'), page)
+    const pre = join(tmp(), 'pre'); const pub = join(tmp(), 'pub')
+    assembleSite({ json: '{}', audience: 'public', preview: true, appDist: app, out: pre, realm: 'R' })
+    assembleSite({ json: '{}', audience: 'public', appDist: app, out: pub, realm: 'R' })
+    expect(readFileSync(join(pre, 'site', 'portal.html'), 'utf8')).toContain(ROBOTS_META)
+    expect(readFileSync(join(pub, 'site', 'portal.html'), 'utf8')).toBe(page)
+  })
+  it('a preview of the RC fixture holds p2 and y, no person, and is not indexable', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    await buildPortalSite({ repo: inst.dir, name: 'rc', audience: 'public', preview: true, appDist: fakeApp(), out, now: PORTAL_NOW })
+    const text = readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')
+    const m = JSON.parse(text)
+    expect([m.view, m.preview, m.peopleMode]).toEqual(['public', true, 'none'])
+    expect(m.projects.map((p: { id: string; confirmed: boolean }) => [p.id, p.confirmed])).toEqual([['project/p1', true], ['project/p2', false]])
+    expect(m.organisations.map((o: { id: string }) => o.id)).toEqual(['organization/x', 'organization/y'])
+    for (const w of RC_PEOPLE_WORDS) expect(text).not.toContain(w)
+    expect(readFileSync(join(out, 'site', '_headers'), 'utf8')).toBe(NOT_PUBLIC)
+    expect(readFileSync(join(out, 'site', 'robots.txt'), 'utf8')).toBe('User-agent: *\nDisallow: /\n')
+  })
+  it('a preview of a people: named config still has no people, and still refuses a planted name', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const named = parsePortalConfig(RC_PORTAL.replace('people: none', 'people: named'), 'rc')
+    const ok = join(tmp(), 'ok')
+    await buildPortalSite({ repo: inst.dir, config: named, audience: 'public', preview: true, appDist: fakeApp(), out: ok, now: PORTAL_NOW })
+    const m = JSON.parse(readFileSync(join(ok, 'site', 'api/portal.json'), 'utf8'))
+    expect(m.peopleMode).toBe('none')
+    expect(m).not.toHaveProperty('people')
+    const f = join(inst.dir, 'data', 'kb', 'project.yaml')
+    writeFileSync(f, readFileSync(f, 'utf8').replace('The first project, a tool built here.', 'Built by Ana Example, with a yes.'))
+    const out = join(tmp(), 'site')
+    const err = await buildPortalSite({ repo: inst.dir, config: named, audience: 'public', preview: true, appDist: fakeApp(), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(err!.message).not.toMatch(/Ana|Example/)
+    expect(existsSync(out)).toBe(false)
+  })
+  it('a preview with no config at all still strips people and runs the strict check', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    await buildPortalSite({ repo: inst.dir, audience: 'public', preview: true, appDist: fakeApp(), out, now: PORTAL_NOW })
+    const m = JSON.parse(readFileSync(join(out, 'site', 'api/portal.json'), 'utf8'))
+    expect([m.preview, m.peopleMode]).toEqual([true, 'none'])
+  })
+  it('a preview is a build of the public view only', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    await expect(buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', preview: true, appDist: fakeApp(), out: join(tmp(), 's') })).rejects.toThrow(/public view only/)
+  })
+})
+
+describe('parsePortalArgs: --preview', () => {
+  it('is a build flag of the public view', () => {
+    expect(parsePortalArgs(['build', '--audience', 'public', '--preview']).preview).toBe(true)
+    expect(parsePortalArgs(['build', '--audience', 'public']).preview).toBe(false)
+  })
+  it('refuses a publish, and a build that is not public', () => {
+    expect(() => parsePortalArgs(['publish', '--config', 'x', '--preview'])).toThrow(/--preview is a build of the public view only/)
+    expect(() => parsePortalArgs(['publish', '--config', 'x', '--audience', 'public', '--preview'])).toThrow(/--preview is a build of the public view only/)
+    expect(() => parsePortalArgs(['build', '--preview'])).toThrow(/--preview is a build of the public view only/)
+    expect(() => parsePortalArgs(['build', '--audience', 'members', '--preview'])).toThrow(/--preview is a build of the public view only/)
+  })
+})
+
+describe('the rc head', () => {
+  const app = (): string => { const d = fakeApp(); writeFileSync(join(d, 'index.html'), '<!doctype html><html lang="en" dir="ltr"><head><title>org-os admin</title></head><body><div id="root"></div></body></html>'); return d }
+  const withFiles = (inst: PortalInstance, extra = '') => {
+    mkdirSync(join(inst.dir, 'brand'), { recursive: true })
+    writeFileSync(join(inst.dir, 'brand', 'orb.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    writeFileSync(join(inst.dir, 'brand', 'banner.jpg'), 'jpg')
+    return parsePortalConfig(RC_PORTAL + 'mark: brand/orb.svg\nog_image: brand/banner.jpg\n' + extra, 'rc')
+  }
+  const build = (inst: PortalInstance, config: ReturnType<typeof parsePortalConfig>, out = join(tmp(), 'site')) =>
+    buildPortalSite({ repo: inst.dir, config, audience: 'public', appDist: app(), out, now: '2026-11-20T10:00:00Z' }).then(() => out)
+
+  it('writes the skin on <html>, the title, description, og:image and favicon', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await build(inst, withFiles(inst))
+    const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    expect(html.startsWith('<!doctype html><html lang="en" dir="ltr" data-skin="rc" data-skin-lock="">')).toBe(true)
+    expect(html).toContain('<title>Test Commons</title>')
+    expect(html).toContain('<meta name="description" content="A commons of test projects.')
+    expect(html).toContain('<meta property="og:image" content="/assets/og.jpg" />')
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
+    expect(readFileSync(join(out, 'site', 'assets', 'mark.svg'), 'utf8')).toContain('<svg')
+    expect(readFileSync(join(out, 'site', 'assets', 'og.jpg'), 'utf8')).toBe('jpg')
+    expect(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')).org.mark).toBe('/assets/mark.svg')
+  })
+  it('copy.description is the hero line, the meta description and og:description (I1)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await build(inst, withFiles(inst, 'copy: { headline: Collaborative Pathways to Regeneration, description: We connect networks and their nodes. }\n'))
+    const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    expect(html).toContain('<meta name="description" content="We connect networks and their nodes." />')
+    expect(html).toContain('<meta property="og:description" content="We connect networks and their nodes." />')
+    expect(html).toMatch(/<p class="portal-desc">We connect networks and their nodes\.<\/p>/)
+    expect(html).not.toContain('A commons of test projects')
+  })
+  it('escapes what it writes into attributes', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await build(inst, withFiles(inst, 'copy: { title: \'A "quoted" <b>\' }\n'))
+    const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    expect(html).toContain('<title>A "quoted" &lt;b&gt;</title>')
+    expect(html).toContain('content="A &quot;quoted&quot; &lt;b&gt;"')
+  })
+  it('a missing mark is an error and nothing is written', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    const err = await build(inst, parsePortalConfig(RC_PORTAL + 'mark: brand/none.svg\n', 'rc'), out).then(() => null, e => e as Error)
+    expect(err!.message).toBe('mark: brand/none.svg is not an svg in the repo')
+    expect(existsSync(out)).toBe(false)
+  })
+  it('a portal that names no skin or title keeps portal.html as the app wrote it', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: app(), out, now: PORTAL_NOW })
+    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toBe(readFileSync(join(app(), 'index.html'), 'utf8'))
+  })
+  it('names the licence: CC BY-SA 4.0, unless the instance LICENSE says another', async () => {
+    const { buildPortalModel } = await import('../../server/portal/build.ts')
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const cfg = withFiles(inst)
+    expect((await buildPortalModel(inst.dir, { view: 'public', portal: cfg, now: PORTAL_NOW }))!.licence).toBeUndefined()
+    writeFileSync(join(inst.dir, 'LICENSE'), '\nMIT License\n\nCopyright\n')
+    expect((await buildPortalModel(inst.dir, { view: 'public', portal: cfg, now: PORTAL_NOW }))!.licence).toBe('MIT License')
+  })
+})
+
+describe('the rc page, prerendered', () => {
+  const app = (body = '<div id="root"></div>'): string => { const d = fakeApp(); writeFileSync(join(d, 'index.html'), `<!doctype html><html lang="en" dir="ltr"><head><title>org-os admin</title></head><body>${body}</body></html>`); return d }
+  const HEADLINE = 'copy: { headline: Collaborative Pathways to Regeneration }\n'
+  /** The page as a reader without script reads it: the tags gone, the entities read, the spaces collapsed. */
+  const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+  const build = (inst: PortalInstance, config: ReturnType<typeof parsePortalConfig>, opts: { preview?: boolean; appDist?: string } = {}) => {
+    const out = join(tmp(), 'site')
+    return buildPortalSite({ repo: inst.dir, config, audience: 'public', ...(opts.preview ? { preview: true } : {}), appDist: opts.appDist ?? app(), out, now: PORTAL_NOW }).then(() => out)
+  }
+  const page = (out: string) => readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+
+  it('holds the hero line, every row title and the section names in the HTML, inside the root', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const html = page(await build(inst, parsePortalConfig(RC_PORTAL + HEADLINE, 'rc')))
+    const body = text(html)
+    expect(body).toContain('Collaborative Pathways to Regeneration')
+    for (const t of ['P One', 'Org X', 'Gardens']) expect(body).toContain(t)
+    for (const s of ['Projects', 'Tooling', 'Organisations']) expect(body).toContain(s)
+    expect(html).toMatch(/<div id="root">(<link [^>]*>)*<div class="portal-page">/)
+    expect(html.startsWith('<!doctype html><html lang="en" dir="ltr" data-skin="rc" data-skin-lock="">')).toBe(true)
+    for (const w of RC_PEOPLE_WORDS) expect(body).not.toContain(w)
+  })
+
+  it('is drawn from the cleaned model that becomes api/portal.json', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await build(inst, parsePortalConfig(RC_PORTAL + HEADLINE, 'rc'))
+    const m = JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')) as { projects: { name: string }[]; organisations: { name: string }[] }
+    const body = text(page(out))
+    for (const r of [...m.projects, ...m.organisations]) expect(body).toContain(r.name)
+    // the cleaning blanks a source that is not a web address: nothing of the repo path reaches the page
+    expect(page(out)).not.toContain('repos/')
+  })
+
+  it('a preview carries its banner, first in <main>', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const html = page(await build(inst, parsePortalConfig(RC_PORTAL + HEADLINE, 'rc'), { preview: true }))
+    expect(html).toMatch(/<main[^>]*><p class="portal-preview" role="note">Preview — not public\./)
+  })
+
+  it('an app page with no root to fill is an error and nothing is written', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    const err = await buildPortalSite({ repo: inst.dir, config: parsePortalConfig(RC_PORTAL, 'rc'), audience: 'public', appDist: app(''), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err!.message).toMatch(/no <div id="root"><\/div> to prerender into/)
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('the name check reads the page too: a full name only the render puts together is refused, and nothing is written', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    // no one string in the model holds the name: the title ends with the first name and the headline opens with the
+    // last, so only the drawn hero (the h1, then the line under it) reads them as one phrase
+    const cfg = parsePortalConfig(RC_PORTAL + 'copy: { title: Studio Ana, headline: Example of a commons. }\n', 'rc')
+    const ok = await buildPortalModel(inst.dir, { view: 'public', portal: cfg, now: PORTAL_NOW })
+    expect(() => sanitise(ok!, readPeople(inst.dir, peoplePath(inst.dir)), { peopleNone: true })).not.toThrow() // the JSON check alone lets it through
+    const out = join(tmp(), 'site')
+    const err = await buildPortalSite({ repo: inst.dir, config: cfg, audience: 'public', appDist: app(), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(err!.message).toMatch(/a person's name in portal\.html/)
+    expect(err!.message).not.toMatch(/Ana|Example/)
+    expect(existsSync(out)).toBe(false)
+  })
+})
+
+describe('profile-table.md', () => {
+  const app = (): string => { const d = fakeApp(); writeFileSync(join(d, 'index.html'), '<!doctype html><html lang="en" dir="ltr"><head><title>org-os admin</title></head><body><div id="root"></div></body></html>'); return d }
+  const run = (inst: PortalInstance, extra = '', opts: { preview?: boolean; out?: string } = {}) => {
+    const out = opts.out ?? join(tmp(), 'site')
+    return buildPortalSite({ repo: inst.dir, config: parsePortalConfig(RC_PORTAL + extra, 'rc'), audience: 'public', ...(opts.preview ? { preview: true } : {}), appDist: app(), out, now: PORTAL_NOW }).then(() => out)
+  }
+  const PUB = 'publish: { host: cloudflare-pages, project: rc, branch: main, url: https://rc.example }\n'
+  it('is written beside site/, from the model, with the config\'s address, and holds no person', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await run(inst, PUB)
+    const md = readFileSync(join(out, 'profile-table.md'), 'utf8')
+    expect(md.startsWith('Start here → https://rc.example\n\n| Organisation | Projects | Tools |')).toBe(true)
+    expect(md).toContain('| Org X | [P One](https://p1.test) (tool) | [Gardens](https://gardens.test) |')
+    expect(md).not.toContain('Org Y') // unconsented, not in the public model
+    for (const w of RC_PEOPLE_WORDS) expect(md).not.toContain(w)
+    expect(existsSync(join(out, 'site', 'profile-table.md'))).toBe(false)
+  })
+  it('with no publish address, shows a visible placeholder', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await run(inst, 'copy: { headline: Collaborative Pathways to Regeneration }\n')
+    expect(readFileSync(join(out, 'profile-table.md'), 'utf8').split('\n')[0]).toBe('Start here → (address not set yet)')
+  })
+  it('a preview writes it with the preview comment first', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await run(inst, PUB, { preview: true })
+    const md = readFileSync(join(out, 'profile-table.md'), 'utf8')
+    expect(md.split('\n')[0]).toBe('<!-- preview: not public, entries not yet confirmed -->')
+    expect(md).toContain('Org Y')
+  })
+  it('a portal that writes no head (RKC) gets no profile-table.md', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: app(), out, now: PORTAL_NOW })
+    expect(existsSync(join(out, 'profile-table.md'))).toBe(false)
+  })
+  it('the strict name check reads it: a planted name that only the table holds refuses the build and leaves no out dir', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = join(tmp(), 'site')
+    const err = await run(inst, 'deny: [not set yet]\n', { out }).then(() => null, e => e as Error)
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(existsSync(out)).toBe(false)
   })
 })

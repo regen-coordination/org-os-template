@@ -4,7 +4,8 @@
  *  they belong to) joined from the private
  *  people file, the joint-fundraising frame, and the two maps. Two views from one build:
  *  - `public`: kms's own public selection (the framework floor, then the instance gate: a yes and a review), and then
- *    `confirmedOnly`, so only named people are named, and only the organisations something shown refers to are listed;
+ *    `confirmedOnly`, so only named people are named, and only the organisations something shown refers to are listed
+ *    (a people-free portal, `people: none`, lists every organisation it holds: one row per organisation);
  *  - `members`: every entry of the pack's types and every organisation, the unconfirmed ones flagged.
  *
  *  The canon is read through the kms bridge only (`kms.ts`; R-35): kms's config loader, its adapter's list and its
@@ -24,9 +25,9 @@ import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
 import {
-  CONNECTION_LABEL, confirmedOnly,
-  type ConnectionKind, type DocumentKind, type FundKind, type OrgLinkKind, type PortalCall, type PortalFund, type PortalMember, type PortalOrgLink, type PortalDocument, type PortalIdea, type PortalModel, type PortalOpportunity,
-  type PortalOrganisation, type PortalPerson, type PortalProject, type PortalProposal, type PortalRef, type ProjectStatus, type ProposalStatus,
+  CONNECTION_LABEL, confirmedOnly, ended, orgConsentOnly, rcFacts, withoutPeople,
+  type Awaiting, type ConnectionKind, type DocumentKind, type FundKind, type OrgLinkKind, type PortalCall, type PortalFund, type PortalMember, type PortalOrgLink, type PortalDocument, type PortalIdea, type PortalModel, type PortalOpportunity,
+  type PortalOrganisation, type PortalPerson, type PortalProject, type PortalProposal, type PortalRef, type PortalTool, type ProjectStatus, type ProposalStatus,
 } from '../../app/src/portal/portal.ts'
 
 export const PACK = 'org-os-network-map'
@@ -34,12 +35,12 @@ export const PACK = 'org-os-network-map'
  *  object (R28); an organisation's `through` is in its private `additional_provenance.through`. */
 const RELATIONSHIP = 'relationship-record'
 /** The pack's types, the canon's own type for the homes, and the connections between them. */
-const PORTAL_TYPES = new Set(['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'organization', RELATIONSHIP])
+const PORTAL_TYPES = new Set(['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'tool', 'organization', RELATIONSHIP])
 const FUND_KINDS: readonly FundKind[] = ['gardens-pool', 'safe-multisig', 'octant-vault', 'artizen-fund']
 /** A fund's address as a source gives it: a 0x… address, nothing else (never a placeholder). */
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/
 /** What an organisation, as a relationship's subject, may say of another (iteration 4b). */
-const ORG_KINDS: readonly OrgLinkKind[] = ['part_of', 'member_of', 'collaborates_with', 'uses']
+const ORG_KINDS: readonly OrgLinkKind[] = ['part_of', 'member_of', 'collaborates_with', 'uses', 'funds']
 const STATUSES: readonly ProjectStatus[] = ['active', 'early', 'paused', 'ended']
 const KINDS: readonly ConnectionKind[] = ['uses', 'funds', 'part_of', 'collaborates_with', 'hosted_by']
 const STAGES = ['idea', 'proposal', 'project'] as const
@@ -99,6 +100,22 @@ function kindOf(type: string | null): string | undefined {
   return `${/^[aeiou]/i.test(word) ? 'An' : 'A'} ${word}`
 }
 
+/** An instant's day on this machine's clock (local time, not UTC), YYYY-MM-DD; none for a value that is not a date. */
+export function localDay(iso: string): string | undefined {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return undefined
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+
+/** The licence the instance's `LICENSE` names: its first non-blank line, when that is short enough to be a name. */
+export function licenceOf(repo: string): string | undefined {
+  const file = join(repo, 'LICENSE')
+  if (!existsSync(file)) return undefined
+  const first = readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim()).find(l => l !== '')
+  return first && first.length <= 80 ? first : undefined
+}
+
 /** The org, from `federation.yaml`'s `identity`. */
 function orgOf(repo: string): PortalModel['org'] {
   const id = asObject(readYamlObject(join(repo, 'federation.yaml')).identity)
@@ -144,8 +161,9 @@ function writingOf(repo: string, config: any): PortalModel['writing'] {
 }
 
 /** In the public view, the builder's own second lock behind the instance gate: the operator's review. A project, call,
- *  idea, opportunity, document, proposal or connection (relationship record) needs `maturity: reviewed` and a
- *  `last_reviewed`; an organisation, `maturity: reviewed`. */
+ *  idea, opportunity, document, proposal, fund, tool or connection (relationship record) needs `maturity: reviewed` and a
+ *  `last_reviewed`; an organisation, `maturity: reviewed` only. (A portal that gates organisations on their own yes asks
+ *  an organisation for its `last_reviewed` too; `buildPortalModel` does that in its own step, after this one.) */
 const reviewed = (schema: string, o: Obj): boolean =>
   o.maturity === 'reviewed' && (schema === 'organization' || !blank(o.last_reviewed))
 
@@ -153,7 +171,10 @@ const reviewed = (schema: string, o: Obj): boolean =>
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
-export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; now?: string; portal?: string | PortalConfig }): Promise<PortalModel | null> {
+export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig }): Promise<PortalModel | null> {
+  // a preview is the public shape of the members' model: every entry (the unconfirmed drawn dashed), no people, never publishable
+  const preview = opts.preview === true
+  if (preview && opts.view !== 'public') throw new Error('a preview is a build of the public view only')
   if (!kmsPresence(repo).ok) return null
   const loaded = await kms(repo)
   if (!loaded.ok) throw new HttpError(500, loaded.reason)
@@ -202,7 +223,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // instance gate the floor alone would let an entry out with no one's yes, so an unset gate is an error, as is a gate
   // that cannot be read: never "nothing to hide".
   let selected: any[] = all
-  if (opts.view === 'public') {
+  if (opts.view === 'public' && !preview) {
     let sel: any
     try { sel = await k.selectPublic({ dir: repo, config, all }) } catch (err) {
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
@@ -210,6 +231,15 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')
     selected = (sel.candidates ?? []).filter((it: any) => !PORTAL_TYPES.has(String(it.schema)) || reviewed(String(it.schema), asObject(it.object)))
   }
+  // What the portal's config asks of the model beyond today's (spec 2026-11-12 §6.2–§6.4); a config that sets none of
+  // these keys (the RKC's) builds today's model, exactly.
+  const settings = portal?.settings
+  const gateOrgs = settings?.gate?.organizations === 'consent'
+  const peopleNone = settings?.people === 'none' || preview
+  const tooling = settings?.views.includes('tooling') ?? false
+  /** A portal that draws record rows (spec 2026-11-12 §5.4–5.6): its organisations carry their type, contact and last check. */
+  const recordRows = settings?.views.some(v => v === 'projects' || v === 'tooling' || v === 'organisations') ?? false
+  if (gateOrgs && opts.view === 'public' && !preview) selected = selected.filter((it: any) => String(it.schema) !== 'organization' || !blank(asObject(it.object).last_reviewed))
   if (keep) selected = selected.filter((it: any) => keep!(String(it.schema), k.slugFromRef(String(it.ref))))
   const entriesOf = (items: any[], schema: string): Entry[] => items
     .filter(it => String(it.schema) === schema)
@@ -221,7 +251,12 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   const heldOrgs = [...canonOrgs.values()].filter(e => !keep || keep('organization', e.slug))
   const shownOrgs = entriesOf(selected, 'organization')
   const shownOrgSlugs = new Set(shownOrgs.map(e => e.slug))
-  const isPublic = opts.view === 'public'
+  const isPublic = opts.view === 'public' && !preview
+  /** An organisation's own yes, as the canon records it; a slug with no entry has none. */
+  const orgSaidYes = (slug: string | null) => { const e = slug ? canonOrgs.get(slug) : undefined; return !!e && consented(e.o, 'org_consent') }
+  /** Under the organisations' gate, a project is confirmed only when its home said yes too (an independent one has no
+   *  organisation to ask): the members' view then draws it dashed, and the public one drops it. */
+  const homeSaidYes = (o: Obj) => !gateOrgs || str(o.home) === 'independent' || orgSaidYes(str(o.home))
 
   /** An organisation: its name always (plain text when it is not shown); linked only when shown. One with no entry in
    *  the canon is null in public (its slug is never a public name); in the preview it reads as its slug. */
@@ -292,7 +327,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     // public, only a shown home's).
     const homeOrg = homeSlug ? canonOrgs.get(homeSlug) : undefined
     const homeUrl = homeOrg && (!isPublic || shownOrgSlugs.has(homeSlug!)) && isUrl(homeOrg.o.url) ? String(homeOrg.o.url) : null
-    const leadContact = lead?.contact && (!isPublic || (lead.confirmed && !lead.withdrawn)) ? lead.contact : null
+    // a people-free portal never takes a person's contact
+    const leadContact = !peopleNone && lead?.contact && (!isPublic || (lead.confirmed && !lead.withdrawn)) ? lead.contact : null
     const contact = leadContact ?? str(o.contact_fallback) ?? homeUrl ?? ''
 
     const connections: PortalProject['connections'] = []
@@ -321,6 +357,10 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     const movingSlug = str(o.moving_to)
     const movingTo = movingSlug ? orgRef(movingSlug) : null
     const hatched = hatchedInto.get(slug)
+    const leadYes = consented(o, 'lead_consent')
+    const homeYes = homeSaidYes(o)
+    // a people-free model says what an unconfirmed project waits on, so the preview never blames a lead who said yes
+    const awaiting: Awaiting | null = !peopleNone || (leadYes && homeYes) ? null : !leadYes && !homeYes ? 'both' : !leadYes ? 'lead' : 'organisation'
     return {
       id: `project/${slug}`, slug, name: str(o.title) ?? slug, line: str(o.line) ?? '',
       home,
@@ -334,7 +374,9 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
       ...(isUrl(o.weave) ? { weave: String(o.weave).trim() } : {}),
       lastChecked: str(o.last_checked) ?? '',
       sources: sourcesOf(o),
-      confirmed: consented(o, 'lead_consent'),
+      confirmed: leadYes && homeYes,
+      ...(tooling && o.tool === true ? { tool: true } : {}),
+      ...(awaiting ? { awaiting } : {}),
     }
   })
 
@@ -352,6 +394,10 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
       ...(isUrl(o.dao_uri) ? { daoUri: String(o.dao_uri).trim() } : {}),
       ...(partOf ? { partOf } : {}),
       projects: projects.filter(p => !('independent' in p.home) && p.home.id === `organization/${slug}`).map(p => p.id),
+      ...(gateOrgs || peopleNone ? { consented: orgSaidYes(slug) } : {}),
+      ...(recordRows && str(o.org_type) ? { type: str(o.org_type)! } : {}),
+      ...(recordRows && str(o.contact) ? { contact: str(o.contact)! } : {}),
+      ...(recordRows && str(o.last_checked) ? { lastChecked: str(o.last_checked)! } : {}),
     }
   })
 
@@ -360,9 +406,9 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // view shows. `confirmed` is the record's own standing: reviewed, publishable, and its ends public as the gate reads them.
   const endConfirmed = (id: string): boolean => {
     const [type, slug] = id.split('/') as [string, string]
-    if (type === 'organization') { const e = canonOrgs.get(slug); return !!e && reviewed('organization', e.o) && k.publishablePublicUse.includes(String(e.o.public_use)) }
+    if (type === 'organization') { const e = canonOrgs.get(slug); return !!e && reviewed('organization', e.o) && k.publishablePublicUse.includes(String(e.o.public_use)) && (!gateOrgs || orgSaidYes(slug)) }
     const e = shownProjects.get(slug)
-    return !!e && reviewed('project', e.o) && consented(e.o, 'lead_consent') && k.publishablePublicUse.includes(String(e.o.public_use))
+    return !!e && reviewed('project', e.o) && consented(e.o, 'lead_consent') && homeSaidYes(e.o) && k.publishablePublicUse.includes(String(e.o.public_use))
   }
   const orgLinks: PortalOrgLink[] = entriesOf(selected, RELATIONSHIP).flatMap(({ o }) => {
     const from = /^organization\/([a-z0-9][a-z0-9._-]*)$/.exec(str(o.subject) ?? '')
@@ -375,7 +421,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     if (!endShown(fromId) || !endShown(toId)) return []
     const through = (Array.isArray(asObject(o.additional_provenance).through) ? (asObject(o.additional_provenance).through as unknown[]).map(String) : []).filter(endShown)
     const confirmed = isPublic || (reviewed(RELATIONSHIP, o) && k.publishablePublicUse.includes(String(o.public_use)) && endConfirmed(fromId) && endConfirmed(toId))
-    return [{ from: fromId, to: toId, kind, ...(through.length ? { through } : {}), confirmed }]
+    return [{ from: fromId, to: toId, kind, ...(through.length ? { through } : {}), confirmed, ...(ended(str(o.scope) ?? undefined) ? { past: true as const } : {}) }]
   })
 
   const calls: PortalCall[] = entriesOf(selected, 'call').filter(e => !(isPublic && !orgKnown(e.o.host))).map(({ slug, o }) => {
@@ -486,9 +532,16 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     ? { proposedContainer: { ref: container, note: str(holder!.o.proposed_container_note) ?? '' }, ...(forRef && (!isPublic || forRef.linked) ? { for: forRef } : {}) }
     : {}
 
+  // an organisation that uses a tool counts among its users too (the sourced network maps): in public, only a shown one
+  const orgUser = (slug: string): PortalRef | null => { const r = orgRef(slug); return r && (r.linked || !isPublic) ? r : null }
+  const tools = tooling ? buildTools(projects, shownProjects, entriesOf(selected, 'tool'), entriesOf(selected, RELATIONSHIP), projectRef, k.publishablePublicUse, orgUser) : []
+
   const org = orgOf(repo)
   if (portal?.copy.title) org.name = portal.copy.title
-  if (portal?.copy.headline) org.tagline = portal.copy.headline
+  // a portal's own headline is the whole line: the federation's phrase and kind belong to the line it replaces
+  if (portal?.copy.headline) { org.tagline = portal.copy.headline; org.phrase = ''; delete org.kind }
+  // and its own description, the hero's one plain line and the page's meta description, replaces the federation's
+  if (portal?.copy.description) org.description = portal.copy.description
   const model: PortalModel = {
     org,
     facts: [],
@@ -496,19 +549,70 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     hats: [], pools: [], decisions: [], also: [],
     writing: writingOf(repo, config),
     view: opts.view,
+    ...(preview ? { preview: true } : {}),
     projects, organisations, calls, ideas, funding, documents, proposals, funds, jointFundraising, orgLinks,
     ...networkPeople(people, projects, proposals, orgInView, isPublic),
     ...(portal?.copy.sections ? { sectionNames: portal.copy.sections } : {}),
     ...(portal?.copy.leads ? { leads: portal.copy.leads } : {}),
+    ...(tooling ? { tools } : {}),
+    // set before the public steps, so confirmedOnly and orgConsentOnly list every organisation (R14); withoutPeople sets it too
+    ...(peopleNone ? { peopleMode: 'none' as const } : {}),
+    ...(settings?.skin ? { skin: settings.skin } : {}),
+    ...(settings?.skin === 'rc' && licenceOf(repo) ? { licence: licenceOf(repo)! } : {}),
+    ...(portal && portal.links.length > 0 ? { links: portal.links } : {}),
+    ...(portal && (settings?.skin || settings?.people || settings?.gate) ? { limits: portal.limits, builtAt: now, ...(localDay(now) ? { builtOn: localDay(now)! } : {}) } : {}),
     ...(portal ? { portal: portal.settings } : {}),
   }
-  // public: what is confirmed, and only the organisations something shown refers to (`confirmedOnly`, the same rule the
-  // page's second lock runs)
-  if (!isPublic) return model
-  const shown = confirmedOnly(model)
-  // confirmedOnly adds keys after the spread; `portal` stays the model's last key
+  // public: what is confirmed (`confirmedOnly`, the same rule the page's second lock runs), and, with people, only the
+  // organisations something shown refers to (a people-free model keeps every organisation: `peopleMode` is set above);
+  // then, in that order, the organisations' own yes (public only: the members' view draws the rest dashed), no people,
+  // and the rc skin's facts
+  let shown = isPublic ? confirmedOnly(model) : model
+  if (isPublic && gateOrgs) shown = orgConsentOnly(shown)
+  if (peopleNone) shown = withoutPeople(shown)
+  if (settings?.skin === 'rc') shown = { ...shown, facts: rcFacts(shown) }
+  // the steps above add keys after the spread; `portal` stays the model's last key
   if (shown.portal) { const { portal: own, ...rest } = shown; return { ...rest, portal: own } }
   return shown
+}
+
+/** The tools (spec 2026-11-12 §6.2), in order: the shown projects marked `tool: true` (built here), then the `tool`
+ *  entries, then the shown network projects another shown project `uses`. `usedBy` is the shown projects (and, since the
+ *  sourced network maps, the organisations the view shows) whose
+ *  relationship record says they use it, each once, in the canon's order. A tool entry's `confirmed` is its review (it
+ *  needs no one's yes); a project keeps its own. In public, `confirmedOnly` narrows them with the projects. */
+function buildTools(
+  projects: PortalProject[], shownProjects: ReadonlyMap<string, Entry>, toolEntries: Entry[], relationships: Entry[],
+  projectRef: (slug: string) => PortalRef | null, publishable: readonly string[],
+  orgUser: (slug: string) => PortalRef | null = () => null,
+): PortalTool[] {
+  const users = new Map<string, PortalRef[]>()
+  for (const { o } of relationships) {
+    if (str(o.predicate) !== 'uses') continue
+    const subject = /^(project|organization)\/([a-z0-9][a-z0-9._-]*)$/.exec(str(o.subject) ?? '')
+    const object = /^(project|tool)\/([a-z0-9][a-z0-9._-]*)$/.exec(str(o.object) ?? '')
+    const by = !subject ? null : subject[1] === 'organization' ? orgUser(subject[2]!) : shownProjects.has(subject[2]!) ? projectRef(subject[2]!) : null
+    if (!object || !by) continue
+    const list = users.get(`${object[1]}/${object[2]}`) ?? []
+    if (!list.some(r => r.id === by.id)) list.push(by)
+    users.set(`${object[1]}/${object[2]}`, list)
+  }
+  const usedBy = (id: string) => users.get(id) ?? []
+  const asTool = (p: PortalProject, builtHere: boolean): PortalTool => ({
+    id: p.id, slug: p.slug, name: p.name, line: p.line, href: p.links[0]?.href ?? '',
+    ...('independent' in p.home ? {} : { maker: p.home.name }),
+    builtHere, usedBy: usedBy(p.id), lastChecked: p.lastChecked, confirmed: p.confirmed,
+    ...(p.awaiting ? { awaiting: p.awaiting } : {}),
+  })
+  const builtHere = projects.filter(p => p.tool === true).map(p => asTool(p, true))
+  const shared = toolEntries.map(({ slug, o }): PortalTool => ({
+    id: `tool/${slug}`, slug, name: str(o.title) ?? slug, line: str(o.line) ?? '', href: isUrl(o.url) ? String(o.url).trim() : '',
+    ...(str(o.maker) ? { maker: str(o.maker)! } : {}),
+    builtHere: false, usedBy: usedBy(`tool/${slug}`), lastChecked: str(o.last_checked) ?? '',
+    confirmed: reviewed('tool', o) && publishable.includes(String(o.public_use)),
+  }))
+  const network = projects.filter(p => p.tool !== true && users.has(p.id)).map(p => asTool(p, false))
+  return [...builtHere, ...shared, ...network]
 }
 
 /** An organisation's line: its own `line`, else its own text (`evidence`, an organisation's public description in the
@@ -544,3 +648,18 @@ function networkPeople(file: PeopleFile, projects: PortalProject[], proposals: P
   return { people }
 }
 
+
+/** Line-length warnings (R2): one per project, organisation or tool line longer than `limits.lineWarnChars`, as
+ *  `<kind>/<slug>: line is N characters (over <limit>)`. A pure read of the model: the build's JSON never carries them,
+ *  `scripts/portal.ts` prints them after a build. An entry is named once (a project built here is also a tool). */
+export function portalWarnings(model: PortalModel, limits: { lineWarnChars: number }): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const e of [...(model.projects ?? []), ...(model.organisations ?? []), ...(model.tools ?? [])]) {
+    const n = [...(e.line ?? '')].length
+    if (n <= limits.lineWarnChars || seen.has(e.id)) continue
+    seen.add(e.id)
+    out.push(`${e.id}: line is ${n} characters (over ${limits.lineWarnChars})`)
+  }
+  return out
+}

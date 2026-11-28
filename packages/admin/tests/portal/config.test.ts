@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -116,5 +116,78 @@ describe('listPortals / readPortalConfig', () => {
     writeFileSync(join(dir, 'portals/B.yml'), 'centre: organization/b\n')
     writeFileSync(join(dir, 'portals/README.md'), '# portals\n')
     expect(listPortals(dir)).toEqual(['a'])
+  })
+})
+
+const RC = `
+centre: organization/regen-coordination
+views: [projects, tooling, organisations]
+skin: rc
+people: none
+gate: { organizations: consent }
+deny: [Ada Lovelace, "@ada"]
+allow: [{ text: Bloom, reason: a network name }]
+links: [{ name: Forum, href: https://forum.example.org }]
+mark: brand/orb.svg
+limits: { line_warn_chars: 120, stale_months: 9, pass_months: 2 }
+`
+
+describe('parsePortalConfig: people-free branded portal keys', () => {
+  it('parses every new key', () => {
+    const c = parsePortalConfig(RC, 'rc-public')
+    expect(c.settings.views).toEqual(['projects', 'tooling', 'organisations'])
+    expect(c.settings.skin).toBe('rc')
+    expect(c.settings.people).toBe('none')
+    expect(c.settings.gate).toEqual({ organizations: 'consent' })
+    expect(c.names).toEqual({ deny: ['Ada Lovelace', '@ada'], allow: [{ text: 'Bloom', reason: 'a network name' }] })
+    expect(c.links).toEqual([{ name: 'Forum', href: 'https://forum.example.org' }])
+    expect(c.mark).toBe('brand/orb.svg')
+    expect(c.limits).toEqual({ lineWarnChars: 120, staleMonths: 9, passMonths: 2 })
+  })
+  it('defaults: limits 160/6/3, nothing else', () => {
+    const c = parsePortalConfig('centre: organization/x', 'x')
+    expect(c.limits).toEqual({ lineWarnChars: 160, staleMonths: 6, passMonths: 3 })
+    expect(c.names).toEqual({ deny: [], allow: [] })
+    expect(c.links).toEqual([])
+    expect(c.mark).toBeUndefined()
+    expect(c.settings.skin).toBeUndefined()
+    expect(c.settings.people).toBeUndefined()
+    expect(c.settings.gate).toBeUndefined()
+    expect(c.settings.views).toEqual(['board', 'network', 'funding', 'docs', 'participate'])
+  })
+  const err = (extra: string, re: RegExp) => expect(() => parsePortalConfig(`centre: organization/x\n${extra}`, 'x')).toThrow(re)
+  it('refuses bad values', () => {
+    expect(() => parsePortalConfig('centre: organization/x\npeople: some', 'x')).toThrow(PortalConfigError)
+    err('people: some', /people must be named or none/)
+    err('skin: green', /skin/)
+    err('links: [{name: Forum, href: "http://x"}]', /https/)
+    err('mark: orb.png', /\.svg/)
+    err('og_image: banner.gif', /\.jpg/)
+    err('og_image: ../banner.jpg', /inside the repo/)
+    err('og_image: /banner.jpg', /inside the repo/)
+    expect(parsePortalConfig('centre: organization/x\nog_image: brand/banner.PNG', 'x').ogImage).toBe('brand/banner.PNG')
+    err('allow: [{text: Bloom}]', /reason/)
+    err('gate: { organizations: open }', /gate/)
+    err('limits: { stale_months: 0 }', /stale_months/)
+  })
+  it('copy.description: a non-empty string, kept as written; an empty one is refused', () => {
+    expect(parsePortalConfig('centre: organization/x\ncopy: { description: We connect networks. }', 'x').copy).toEqual({ description: 'We connect networks.' })
+    err('copy: { description: "" }', /copy\.description must be a non-empty string/)
+    err('copy: { description: [a] }', /copy\.description must be a non-empty string/)
+  })
+  it('the RKC config parses to what it parsed to before, plus the defaults of the new keys', () => {
+    const c = parsePortalConfig(readFileSync(join(__dirname, '../fixtures/portal-rkc.yaml'), 'utf8'), 'rkc')
+    expect(c).toEqual({
+      file: 'portals/rkc.yaml', name: 'rkc',
+      settings: {
+        name: 'rkc', centre: 'organization/regen-knowledge-commons', views: ['board', 'network', 'funding', 'docs', 'participate'],
+        board: { toggles: ['docs', 'calls', 'funds'] }, funding: { matching: ['funding-commons', 'weave'] },
+        docs: { first: ['organization/regen-knowledge-commons', 'organization/regen-coordination'] },
+        short: 'RKC', confirm: 'Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right.',
+      },
+      scope: {}, audiences: { members: { publish: true }, public: { publish: false } }, copy: {},
+      publish: { host: 'cloudflare-pages', project: 'rkc-portal', branch: 'main', url: 'https://rkc-portal-mow.pages.dev' },
+      names: { deny: [], allow: [] }, links: [], limits: { lineWarnChars: 160, staleMonths: 6, passMonths: 3 },
+    })
   })
 })

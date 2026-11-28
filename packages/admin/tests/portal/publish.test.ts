@@ -98,6 +98,15 @@ describe('publishPortal', () => {
     expect(err?.message).not.toContain('portals/.yaml')
     expect(existsSync(o.out)).toBe(false)
   })
+  it('a preview is never published: refused before building, and a preview model or site is refused too', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const o = { ...base(inst), audience: 'public' as const, dryRun: true, preview: true }
+    await expect(publishPortal(o, deps().d)).rejects.toThrow(/preview/)
+    expect(existsSync(o.out)).toBe(false)
+    const { assertNotPreview } = await import('../../server/portal/publish.ts')
+    expect(() => assertNotPreview({ preview: true })).toThrow(/never published/)
+    expect(() => assertNotPreview({})).not.toThrow()
+  })
   it('an audience the config does not publish is refused before building', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))
     const o = { ...base(inst), audience: 'public' as const, dryRun: true }

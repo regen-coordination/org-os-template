@@ -21,4 +21,15 @@ describe('docs/PORTALS.md', () => {
     expect(DOC).toContain(`\`${BOARD_TOGGLES.join(', ')}\``)
     for (const k of KINDS) expect(DOC, k).toContain(`\`${k}\``)
   })
+
+  it('documents what the RC public portal added: its keys, flags, files, record fields and the leak check\'s limits', () => {
+    for (const s of ['`copy.description`', '`--preview`', '`profile-table.md`', '`portal.html`', '`org_consent`', '`tool: true`', '`aliases`']) expect(DOC, s).toContain(s)
+    // pass_months is read by nothing yet
+    expect(DOC).toMatch(/`limits\.pass_months`[^\n]*reserved/i)
+    // the organisations' gate needs a review and a yes with its note, and takes the organisation's projects and links with it
+    const gate = DOC.split('\n').find(l => l.startsWith('| `gate.organizations`'))!
+    for (const w of ['`org_consent: yes`', '`consent_note`', '`last_reviewed`', 'projects']) expect(gate, w).toContain(w)
+    // the allow list never clears a handle
+    expect(DOC).toMatch(/`allow`[\s\S]*never[^.]*handle/)
+  })
 })

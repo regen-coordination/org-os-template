@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PORTAL_BOARD_MEMBERS } from '../test/fixtures/house/portalNetwork.ts'
-import { DEFAULT_CONFIRM, PORTAL_VIEWS, BOARD_TOGGLES, centreOrganisation, portalSettings } from './settings.ts'
+import { DEFAULT_CONFIRM, DEFAULT_VIEWS, BOARD_TOGGLES, centreOrganisation, portalSettings } from './settings.ts'
 import type { PortalModel } from './portal.ts'
 
 // The board fixture holds the organisation of the portal's own name (Regen Knowledge Commons, part of Regen Coordination).
@@ -13,7 +13,7 @@ describe('portalSettings', () => {
     expect(s.short).toBe('Regen Knowledge Commons')
     expect(s.confirm).toBe(DEFAULT_CONFIRM)
     expect(s.views).toEqual(['board', 'network', 'funding', 'docs', 'participate'])
-    expect(s.views).toEqual([...PORTAL_VIEWS])
+    expect(s.views).toEqual([...DEFAULT_VIEWS])
     expect(s.toggles).toEqual([...BOARD_TOGGLES])
     expect(s.matching).toEqual([])
     expect(s.docsFirst).toEqual(['organization/regen-knowledge-commons', 'organization/regen-coordination'])

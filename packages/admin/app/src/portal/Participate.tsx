@@ -3,7 +3,7 @@ import { KindTile } from '../design/KindTile.tsx'
 import { CallRows, callHost } from './Calls.tsx'
 import { PORTAL_GLYPH } from './glyphs.ts'
 import { GroupHead } from './GroupHead.tsx'
-import { waysIn, type PortalModel } from './portal.ts'
+import { showsUnconfirmed, waysIn, type PortalModel } from './portal.ts'
 import { RecordRows, useOpenFromHash } from './RecordRow.tsx'
 
 /** A small heading with its count over its rows. */
@@ -26,7 +26,7 @@ function Group({ id, head, n, children }: { id: string; head: string; n: number;
  *    stop of the list's keys: it does nothing). */
 export function Participate({ model }: { model: PortalModel }) {
   useOpenFromHash()
-  const members = model.view === 'members'
+  const members = showsUnconfirmed(model)
   const calls = model.calls ?? []
   const ways = waysIn(model)
   return <>

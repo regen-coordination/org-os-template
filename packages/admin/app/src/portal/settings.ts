@@ -2,13 +2,18 @@
  *  defaults that hold when a model carries none. Types only from portal.ts: portal.ts imports this module. */
 import type { PortalModel, PortalOrganisation } from './portal.ts'
 
-export const PORTAL_VIEWS = ['board', 'network', 'funding', 'docs', 'participate'] as const
+export const PORTAL_VIEWS = ['board', 'network', 'funding', 'docs', 'participate', 'projects', 'tooling', 'organisations'] as const
 export type PortalViewId = typeof PORTAL_VIEWS[number]
+/** The views a portal draws when its config sets none: the original five. */
+export const DEFAULT_VIEWS: readonly PortalViewId[] = ['board', 'network', 'funding', 'docs', 'participate']
+export const PORTAL_SKINS = ['house', 'rc', 'bare'] as const
+export type PortalSkin = typeof PORTAL_SKINS[number]
 export const BOARD_TOGGLES = ['docs', 'calls', 'funds'] as const
 export type BoardToggle = typeof BOARD_TOGGLES[number]
 
 export interface PortalSettings {
   name: string; centre: string; short?: string; confirm?: string; views: PortalViewId[]
+  skin?: PortalSkin; people?: 'named' | 'none'; gate?: { organizations?: 'consent' }
   board?: { toggles?: BoardToggle[] }; funding?: { matching?: string[] }; docs?: { first?: string[] }
 }
 
@@ -36,9 +41,17 @@ export function portalSettings(model: PortalModel): ResolvedSettings {
     centre,
     short: p?.short ?? centre?.name ?? model.org.name,
     confirm: p?.confirm ?? DEFAULT_CONFIRM,
-    views: p?.views ? [...p.views] : [...PORTAL_VIEWS],
+    views: p?.views ? [...p.views] : [...DEFAULT_VIEWS],
     toggles: p?.board?.toggles ? [...p.board.toggles] : [...BOARD_TOGGLES],
     matching: [...(p?.funding?.matching ?? [])],
     docsFirst: p?.docs?.first ? [...p.docs.first] : [centre?.id, centre?.partOf?.id].filter((x): x is string => !!x),
   }
+}
+
+/** Whether the rc skin's board plate is the page's Network section: an rc portal whose views have the board but no rim
+ *  radial (which would hold the id `network`), and at least one project to draw. The plate's id and the top's Network
+ *  link both follow this, so the anchor is one element and always has a link. */
+export const networkPlate = (model: PortalModel): boolean => {
+  const views = portalSettings(model).views
+  return model.skin === 'rc' && views.includes('board') && !views.includes('network') && (model.projects?.length ?? 0) > 0
 }

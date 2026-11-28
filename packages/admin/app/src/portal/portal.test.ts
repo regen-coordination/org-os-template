@@ -1,7 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_SECTION_NAMES, callState, portalDate, portalFacts, portalLead, portalSections, publicOnly, confirmedOnly, type PortalDocument, type PortalModel, type PortalProject, type PortalPerson, type PortalProposal } from './portal.ts'
+import {
+  DEFAULT_SECTION_NAMES, boardName, callState, toCheck, orgConsentOnly, portalDate, portalFacts, portalLead, portalSections, publicOnly, confirmedOnly, rcFacts, withoutPeople,
+  type PortalDocument, type PortalModel, type PortalOrganisation, type PortalProject, type PortalPerson, type PortalProposal, type PortalTool,
+} from './portal.ts'
 import { PORTAL_FIXTURE, PORTAL_PUBLIC, PORTAL_RECORDS } from '../test/fixtures/house/portal.ts'
 import { FIXTURE_SOURCE } from '../viewAs/visibility.ts'
+import { PORTAL_RC_PREVIEW, PORTAL_RC_PUBLIC } from '../test/fixtures/house/portalRc.ts'
+import { PORTAL_NETWORK_MEMBERS } from '../test/fixtures/house/portalNetwork.ts'
+import type { PortalViewId } from './settings.ts'
+import { FIXED_NOW } from '../test/fixtures/parts.ts'
+
+const RC_NOW = new Date('2026-11-05T12:00:00Z')
 
 const names = (m: PortalModel) => portalSections(m).map(s => `${s.no} ${s.name}`)
 
@@ -251,7 +260,7 @@ describe('the project sections', () => {
   it('confirmedOnly counts unconfirmed participants, and a withdrawn one like them', () => {
     const out = confirmedOnly(withProjects([project('a', { participants: [person('Yes', true), person('No1', false), person('No2', false)] }),
       project('b', { participants: [person('Gone', true, { withdrawn: true })], othersCount: 1 })]))
-    expect(out.projects![0]!.participants.map(p => p.name)).toEqual(['Yes'])
+    expect(out.projects![0]!.participants!.map(p => p.name)).toEqual(['Yes'])
     expect(out.projects![0]!.othersCount).toBe(2)
     expect(out.projects![1]!.participants).toEqual([])
     expect(out.projects![1]!.othersCount).toBe(2)
@@ -350,7 +359,7 @@ describe('the project sections', () => {
     }))
     const p = out.proposals![0]!
     expect(p.centredOn.map(r => r.id)).toEqual(['project/a'])
-    expect(p.contributors.map(c => c.name)).toEqual(['Yes'])
+    expect(p.contributors!.map(c => c.name)).toEqual(['Yes'])
     expect(p.othersCount).toBe(2)
     expect(secret(out)).not.toMatch(/HIDDENNAME|"No"|Gone/)
   })
@@ -482,5 +491,155 @@ describe('the project sections', () => {
     const out = publicOnly(withProjects([project('a'), project('b', { confirmed: false })]), PORTAL_RECORDS)
     expect(out.projects!.map(p => p.slug)).toEqual(['a'])
     expect(out.view).toBe('public')
+  })
+})
+
+describe('a people-free portal, the organisation’s own yes, and tools (RC public)', () => {
+  const org = (slug: string, over: Partial<PortalOrganisation> = {}): PortalOrganisation => ({ id: `organization/${slug}`, name: `Org ${slug.toUpperCase()}`, line: '', projects: [], ...over })
+  const home = (slug: string) => ({ id: `organization/${slug}`, name: `Org ${slug.toUpperCase()}`, linked: true })
+  const ref = (id: string) => ({ id, name: id, linked: true })
+  const tool = (id: string, usedBy: string[], over: Partial<PortalTool> = {}): PortalTool => ({
+    id, slug: id.split('/')[1]!, name: id, line: '', href: 'https://t.example', builtHere: false, usedBy: usedBy.map(ref), lastChecked: '2026-11-01', confirmed: true, ...over,
+  })
+  const doc = (id: string, of?: { id: string; name: string; linked: boolean }): PortalDocument => ({ id, title: id, kind: 'doc', url: 'https://d.example', access: 'open', ...(of ? { of } : {}) })
+  const proposal = (id: string, centredOn: string[], partners: string[]): PortalProposal => ({
+    id, title: id, line: '', status: 'drafting', opportunity: ref('opportunity/o'), centredOn: centredOn.map(ref), partners: partners.map(ref), proposer: null, contributors: [], confirmed: true,
+  })
+  const member = (id: string, memberOf: string[], on: string[]) => ({ id, name: 'Named Person-N1', confirmed: true, memberOf, roles: on.map(o => ({ on: o, role: 'lead' as const })) })
+
+  it('withoutPeople: no lead, participants or count; independent projects and every reference to them go; people data goes', () => {
+    const lead = { ...person('Named Person-N1', true), role: 'lead' as const, contact: '@n1 on the forum' }
+    const m = withProjects([
+      project('a', { home: home('x'), lead, contact: '@n1 on the forum', participants: [person('Pat Part-P2', true)], othersCount: 3,
+        connections: [{ kind: 'uses', to: ref('project/solo'), source: '' }, { kind: 'uses', to: ref('project/b'), source: '' }] }),
+      project('b', { home: home('x'), contact: 'the b forum' }),
+      project('solo', { home: { independent: true, name: 'Independent' } }),
+    ], {
+      view: 'public',
+      organisations: [org('x', { projects: ['project/a', 'project/b'] })],
+      people: [member('person-1', ['organization/x'], ['project/a'])], othersOn: { 'project/a': 2 }, othersInRkc: 4,
+      ideas: [{ id: 'idea/i', title: 'I', home: home('x'), stage: 'idea', homeStatus: 'surfaced', proposer: person('Named Person-N1', true), confirmed: true }],
+      funding: [{ id: 'opportunity/f', title: 'F', funder: 'X', url: 'https://f.example', fits: [ref('project/solo'), ref('project/a')] }],
+      tools: [tool('tool/t', ['project/solo']), tool('tool/u', ['project/solo', 'project/b']), tool('project/a', [], { builtHere: true })],
+      map: { items: [node('person:p', 'P', 'person'), node('project:a', 'A', 'project')], links: [{ from: 'person:p', to: 'project:a', kind: 'lead' } as never], readAt: '' },
+      documents: [doc('document/solo-notes', ref('project/solo')), doc('document/a-notes', ref('project/a')), doc('document/free')],
+      proposals: [proposal('proposal/solo-bid', ['project/solo'], []), proposal('proposal/ab-bid', ['project/solo', 'project/a'], [])],
+      funds: [{ id: 'fund/f', title: 'F', kind: 'safe-multisig', of: home('x'), status: 'active', line: '', signers: 3, sources: [], confirmed: true }],
+      hats: [{ name: 'Council', level: 0, line: '5 wear it · elected by vote', open: false }, { name: 'Signer', level: 1, line: '1 wears it', open: false }],
+    })
+    const out = withoutPeople(m)
+    // what is of the dropped project goes with it; what is of something kept stays
+    expect(out.documents!.map(d => d.id)).toEqual(['document/a-notes', 'document/free'])
+    expect(out.proposals!.map(p => [p.id, p.centredOn.map(r => r.id)])).toEqual([['proposal/ab-bid', ['project/a']]])
+    // no count of people either: a fund's signers, a hat's wearers
+    expect(out.funds![0]).not.toHaveProperty('signers')
+    expect(out.hats.map(h => h.line)).toEqual(['elected by vote', ''])
+    expect(out.projects!.map(p => p.slug)).toEqual(['a', 'b'])
+    // no people-shaped key at all (M8): not an empty lead, not an empty list, not a zero count
+    for (const p of out.projects!) for (const k of ['lead', 'participants', 'othersCount', 'linear']) expect(p, `${p.id} ${k}`).not.toHaveProperty(k)
+    for (const p of out.proposals!) for (const k of ['proposer', 'contributors', 'othersCount']) expect(p, `${p.id} ${k}`).not.toHaveProperty(k)
+    expect(out.projects![0]!.contact).toBe('') // the lead's own contact goes with the lead
+    expect(out.projects![1]!.contact).toBe('the b forum')
+    expect(out.projects![0]!.connections.map(c => c.to.id)).toEqual(['project/b'])
+    expect(out.funding![0]!.fits.map(f => f.id)).toEqual(['project/a'])
+    // a tool used only by a dropped project goes; one built here stays with no users
+    expect(out.tools!.map(t => [t.id, t.usedBy.map(u => u.id)])).toEqual([['tool/u', ['project/b']], ['project/a', []]])
+    expect(out.ideas![0]).not.toHaveProperty('proposer')
+    expect(out.map.items.map(d => d.item.id)).toEqual(['project:a'])
+    expect(out.map.links).toEqual([])
+    for (const k of ['people', 'othersOn', 'othersInRkc'] as const) expect(out).not.toHaveProperty(k)
+    expect(out.peopleMode).toBe('none')
+    expect(out.facts).toEqual(portalFacts(out))
+    expect(withoutPeople({ ...m, pools: [], facts: m.facts }).facts).toEqual(portalFacts({ ...m, pools: [] }))
+    expect(JSON.stringify(out)).not.toMatch(/Named Person|Pat Part|@n1/)
+    // the input is untouched
+    expect(m.projects!.length).toBe(3)
+  })
+
+  it('orgConsentOnly: only the organisations that said yes, their projects, and nothing that names the others', () => {
+    const m = withProjects([
+      project('a', { home: home('x'), connections: [{ kind: 'collaborates_with', to: home('y'), source: '' }, { kind: 'uses', to: ref('project/b'), source: '' }], cameFrom: home('y') }),
+      project('b', { home: home('y') }),
+      project('c', { home: { id: 'organization/gone', name: 'Gone', linked: false } }),
+      project('solo', { home: { independent: true, name: 'Independent' } }),
+    ], {
+      view: 'public',
+      organisations: [org('x', { consented: true, partOf: home('y'), projects: ['project/a'] }), org('y', { consented: false, projects: ['project/b'] }), org('z', { projects: [] })],
+      orgLinks: [{ from: 'organization/x', to: 'organization/y', kind: 'part_of', confirmed: true }, { from: 'organization/x', to: 'project/a', kind: 'uses', through: ['organization/y', 'project/a'], confirmed: true }],
+      calls: [{ id: 'call/c', name: 'C', host: 'Org Y', hostId: 'organization/y', cadence: '', timezone: '', forWhom: '', join: { ask: 'Org Y' }, confirmed: true }],
+      funds: [{ id: 'fund/f', title: 'F', kind: 'safe-multisig', of: home('y'), status: 'active', line: '', sources: [], confirmed: true }],
+      jointFundraising: { proposedContainer: { ref: home('y'), note: 'n' }, for: home('x') },
+      tools: [tool('tool/t', ['project/b']), tool('tool/u', ['project/a', 'project/b']), tool('project/b', [], { builtHere: true })],
+      documents: [doc('document/y-charter', home('y')), doc('document/b-notes', ref('project/b')), doc('document/a-notes', ref('project/a'))],
+      proposals: [proposal('proposal/with-y', ['project/a'], ['organization/y']), proposal('proposal/b-only', ['project/b'], ['organization/x']), proposal('proposal/a-x', ['project/a'], ['organization/x'])],
+    })
+    const out = orgConsentOnly(m)
+    // a document of a dropped organisation or project goes; a proposal with a dropped partner, or whose centre empties, goes
+    expect(out.documents!.map(d => d.id)).toEqual(['document/a-notes'])
+    expect(out.proposals!.map(p => p.id)).toEqual(['proposal/a-x'])
+    expect(out.organisations!.map(o => o.id)).toEqual(['organization/x'])
+    expect(out.organisations![0]).not.toHaveProperty('partOf')
+    // a project whose home did not say yes (or is not listed at all) goes; an independent one has no organisation to ask
+    expect(out.projects!.map(p => p.slug)).toEqual(['a', 'solo'])
+    expect(out.projects![0]!.connections).toEqual([])
+    expect(out.projects![0]).not.toHaveProperty('cameFrom')
+    expect(out.orgLinks!.map(l => [l.to, l.through])).toEqual([['project/a', ['project/a']]])
+    expect(out.calls).toEqual([])
+    expect(out.funds).toEqual([])
+    expect(out.jointFundraising).toEqual({ for: home('x') })
+    expect(out.tools!.map(t => [t.id, t.usedBy.map(u => u.id)])).toEqual([['tool/u', ['project/a']]])
+    expect(JSON.stringify(out)).not.toMatch(/Org Y|organization\/y|Org Z/)
+  })
+
+  it('rcFacts: organisations, projects and tools, in the singular for one, a zero left out', () => {
+    const facts = (m: Partial<PortalModel>) => rcFacts(withProjects([], m)).map(f => `${f.figure} ${f.label}`)
+    expect(facts({ organisations: [org('x')], projects: [project('a')], tools: [tool('tool/t', [])] })).toEqual(['1 organisation', '1 project', '1 tool'])
+    expect(facts({ organisations: [org('x'), org('y')], projects: [project('a'), project('b')], tools: [tool('tool/t', []), tool('tool/u', [])] }))
+      .toEqual(['2 organisations', '2 projects', '2 tools'])
+    expect(facts({ organisations: [], projects: [project('a')] })).toEqual(['1 project'])
+    expect(facts({ organisations: undefined, projects: [], tools: undefined })).toEqual([])
+  })
+})
+
+describe('the rc sections (spec 2026-11-12 §5): Projects, Tooling, Organisations; the board named Network', () => {
+  it('drawn only when listed in views, in the views\' order, numbered, with their names', () => {
+    expect(portalSections(PORTAL_RC_PUBLIC, RC_NOW).map(s => [s.no, s.id, s.name, s.nav])).toEqual([
+      ['01', 'projects', 'Projects', 'Projects'], ['02', 'tooling', 'Tooling', 'Tooling'], ['03', 'organisations', 'Organisations', 'Organisations'],
+    ])
+    const only = (views: PortalViewId[]) => portalSections({ ...PORTAL_RC_PUBLIC, portal: { ...PORTAL_RC_PUBLIC.portal!, views } }, RC_NOW).map(s => s.id)
+    expect(only(['board', 'organisations', 'projects'])).toEqual(['organisations', 'projects'])
+    expect(only(['board'])).toEqual([])
+    // a section with nothing in it is absent
+    expect(portalSections({ ...PORTAL_RC_PUBLIC, tools: [] }, RC_NOW).map(s => s.id)).toEqual(['projects', 'organisations'])
+  })
+  it('the RKC\'s sections are unchanged', () => {
+    expect(portalSections(PORTAL_NETWORK_MEMBERS, FIXED_NOW).map(s => s.id)).toEqual(['network', 'funding', 'docs', 'participate'])
+  })
+  it('each has a one-sentence lead', () => {
+    for (const id of ['projects', 'tooling', 'organisations'] as const) {
+      const lead = portalLead(PORTAL_RC_PUBLIC, id)
+      expect(lead, id).toMatch(/^[A-Z][^.]*\.$/)
+    }
+  })
+  it('the board is Network in the rc skin (or the org\'s own name for its network), else as before', () => {
+    expect(boardName(PORTAL_RC_PUBLIC)).toBe('Network')
+    expect(boardName({ ...PORTAL_RC_PUBLIC, sectionNames: { network: 'The network' } })).toBe('The network')
+    expect(boardName(PORTAL_NETWORK_MEMBERS)).toBe('How these projects connect')
+    expect(boardName({ ...PORTAL_NETWORK_MEMBERS, sectionNames: { network: 'Map' } })).toBe('How these projects connect')
+  })
+  it('toCheck: only where the unconfirmed show; a last check older than staleMonths before builtAt, or none; never the clock', () => {
+    const preview = PORTAL_RC_PREVIEW
+    const at = (builtAt: string | undefined, staleMonths = 6) => ({ ...preview, builtAt, limits: { lineWarnChars: 160, staleMonths, passMonths: 3 } })
+    expect(toCheck('2026-11-01', at('2027-05-01T23:59:00Z'))).toBe(false)
+    expect(toCheck('2026-11-01', at('2027-05-02T00:00:00Z'))).toBe(true)
+    expect(toCheck('2026-08-31', at('2027-02-28T10:00:00Z'))).toBe(false) // 31 Aug + 6 months: the end of February
+    expect(toCheck('2026-08-31', at('2027-03-01T00:00:00Z'))).toBe(true)
+    expect(toCheck('2026-11-01', at('2027-05-02T00:00:00Z', 12))).toBe(false)
+    expect(toCheck('', at('2026-11-05T00:00:00Z'))).toBe(true)
+    expect(toCheck('not a date', at('2026-11-05T00:00:00Z'))).toBe(true)
+    expect(toCheck('2020-01-01', at(undefined))).toBe(false) // no build day, nothing to tell it against
+    expect(toCheck('2020-01-01', { ...at('2027-01-01T00:00:00Z'), limits: undefined })).toBe(true) // the default, 6 months
+    expect(toCheck('2020-01-01', { ...PORTAL_RC_PUBLIC, builtAt: '2027-01-01T00:00:00Z' })).toBe(false) // public
+    expect(toCheck('', { ...PORTAL_RC_PUBLIC })).toBe(false)
   })
 })

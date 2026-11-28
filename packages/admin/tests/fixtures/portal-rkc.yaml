@@ -1,0 +1,18 @@
+# The Regen Knowledge Commons portal, as a config (P1 acceptance). Belongs in the demo instance as portals/rkc.yaml
+# once the operator says so; kept here (git-ignored) until then.
+centre: organization/regen-knowledge-commons
+views: [board, network, funding, docs, participate]
+board: { toggles: [docs, calls, funds] }
+funding: { matching: [funding-commons, weave] }
+docs: { first: [organization/regen-knowledge-commons, organization/regen-coordination] }
+audiences:
+  members: { publish: true }
+  public: { publish: false }
+copy:
+  short: RKC
+  confirm: "Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right."
+publish:
+  host: cloudflare-pages
+  project: rkc-portal
+  branch: main
+  url: https://rkc-portal-mow.pages.dev

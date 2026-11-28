@@ -104,6 +104,7 @@ docs/PACKAGE-LIFECYCLE.md
 docs/PACKAGES.md
 docs/PATTERNS.md
 docs/PLANS.md
+docs/PORTALS.md
 docs/RELIABILITY.md
 docs/SETUP-PATHS.md
 docs/SETUP.md

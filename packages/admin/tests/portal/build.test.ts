@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { parse, stringify } from 'yaml'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { buildPortalModel } from '../../server/portal/build.ts'
+import { buildPortalModel, portalWarnings } from '../../server/portal/build.ts'
 import { mountPortal, PUBLIC_FAILURE } from '../../server/portal/routes.ts'
 import { withRequest } from '../../server/request.ts'
 import { publicReads } from '../../server/visibility/gate.ts'
 import { confirmedOnly, type PortalModel, type PortalProject } from '../../app/src/portal/portal.ts'
-import { HANDLES, PORTAL_NOW, makeDaoInstance, makePortalInstance, makeVendor, type PortalInstance } from './fixture.ts'
+import { HANDLES, PORTAL_NOW, RC_PEOPLE_WORDS, makeDaoInstance, makePortalInstance, makeRcInstance, makeVendor, type PortalInstance } from './fixture.ts'
 
 let vendor: { dir: string; cleanup: () => void }
 let instance: PortalInstance | null = null
@@ -19,6 +19,7 @@ afterAll(() => vendor.cleanup())
 afterEach(() => { instance?.cleanup(); instance = null })
 
 const fresh = () => (instance = makePortalInstance(vendor.dir))
+const REVIEWED = `    maturity: reviewed\n    last_reviewed: '2026-11-05'\n    public_use: ok-with-caveat\n    source_lineage: repos/test-src/projects.md\n`
 const build = async (view: 'public' | 'members', dir = fresh().dir) => (await buildPortalModel(dir, { view, now: PORTAL_NOW }))!
 const project = (m: PortalModel, slug: string): PortalProject | undefined => m.projects?.find(p => p.slug === slug)
 const slugs = (m: PortalModel) => (m.projects ?? []).map(p => p.slug)
@@ -61,7 +62,7 @@ describe('buildPortalModel', () => {
     expect(JSON.stringify(m)).not.toMatch(/Zeta|Theta|Gamma|quiet idea|ask call|Opportunity B/)
     // People: confirmed ones named, the unconfirmed and the withdrawn counted.
     expect(alpha.lead).toMatchObject({ name: 'Quinn', role: 'lead', confirmed: true })
-    expect(alpha.participants.map(p => p.name)).toEqual(['Rosa'])
+    expect(alpha.participants!.map(p => p.name)).toEqual(['Rosa'])
     expect(alpha.othersCount).toBe(2)
     expect(project(m, 'beta')!.lead).toBeNull()
     // The rest of the projects' fields.
@@ -99,7 +100,7 @@ describe('buildPortalModel', () => {
     expect(m.funding?.map(f => f.id)).toEqual(['opportunity/opp-a', 'opportunity/opp-b'])
     expect(m.organisations?.map(o => o.id)).toEqual(['organization/home-a', 'organization/home-b'])
     const alpha = project(m, 'alpha')!
-    expect(alpha.participants.map(p => [p.name, p.confirmed, p.withdrawn ?? false])).toEqual([
+    expect(alpha.participants!.map(p => [p.name, p.confirmed, p.withdrawn ?? false])).toEqual([
       ['Rosa', true, false], ['Sam', false, false], ['Tove', false, true],
     ])
     expect(alpha.othersCount).toBe(0)
@@ -666,8 +667,8 @@ describe('buildPortalModel: the network (iteration 4b)', () => {
     expect(roles(members, 'Quinn')).toEqual(['project/beta'])
     expect(roles(members, 'Sam')).toEqual(['project/delta'])
     // bringing a project is not leading or taking part in it
-    expect(project(members, 'beta')!.participants.map(p => p.name)).not.toContain('Quinn')
-    expect(project(members, 'delta')!.participants.map(p => p.name)).not.toContain('Sam')
+    expect(project(members, 'beta')!.participants!.map(p => p.name)).not.toContain('Quinn')
+    expect(project(members, 'delta')!.participants!.map(p => p.name)).not.toContain('Sam')
     const pub = await build('public', dir)
     expect(roles(pub, 'Quinn')).toEqual(['project/beta'])
     expect(JSON.stringify(pub)).not.toMatch(/Sam/)
@@ -818,5 +819,240 @@ describe('buildPortalModel: iteration 4e — who is active, calls as records, re
     // the draft pool stays out; Home B is not reviewed, so its Safe is not public (it would name it)
     expect(pub.funds!.map(f => f.id)).toEqual(['fund/a-safe', 'fund/alpha-vault'])
     expect(JSON.stringify(pub)).not.toMatch(/a-pool|b-safe|Home B's Safe|Drained in full/)
+  })
+})
+
+/** The base fixture with a tool: `alpha` is marked `tool: true`, and uses the reviewed tool `gardens`. */
+const addGardens = (dir: string) => {
+  editYaml(dir, 'data/kb/project.yaml', doc => { doc.entries.alpha.tool = true })
+  writeFileSync(join(dir, 'data', 'kb', 'tool.yaml'), `entries:\n  gardens:\n    title: Gardens\n    url: https://gardens.test\n${REVIEWED}`)
+  editYaml(dir, 'data/kb/relationship-record.yaml', doc => {
+    doc.entries['alpha--uses--gardens'] = { title: 'Alpha — uses — Gardens', subject: 'project/alpha', predicate: 'uses', object: 'tool/gardens', evidence: 'https://src.example/g', direction: 'directed', maturity: 'reviewed', last_reviewed: '2026-11-05', public_use: 'ok-with-caveat', source_lineage: 'repos/test-src/projects.md' }
+  })
+}
+
+describe('buildPortalModel: a people-free portal, the organisation’s own yes, and tools (RC public, spec 2026-11-12 §6.2–§6.4)', () => {
+  const rc = () => (instance = makeRcInstance(vendor.dir)).dir
+  const rcBuild = async (view: 'public' | 'members', dir = rc()) => (await buildPortalModel(dir, { view, now: PORTAL_NOW, portal: 'rc' }))!
+  const noPeopleIn = (m: PortalModel) => {
+    const json = JSON.stringify(m)
+    for (const w of RC_PEOPLE_WORDS) expect(json, `${m.view}: a people word`).not.toContain(w)
+    expect(json).not.toMatch(/ORG-CONSENT|consent_note/)
+    for (const p of m.projects ?? []) for (const k of ['lead', 'participants', 'othersCount', 'linear']) expect(p, `${p.id} ${k}`).not.toHaveProperty(k)
+    for (const p of m.proposals ?? []) for (const k of ['proposer', 'contributors', 'othersCount']) expect(p, `${p.id} ${k}`).not.toHaveProperty(k)
+    for (const i of m.ideas ?? []) expect(i, i.id).not.toHaveProperty('proposer')
+    for (const k of ['people', 'othersOn', 'othersInRkc'] as const) expect(m, `${m.view}: ${k}`).not.toHaveProperty(k)
+    expect(m.peopleMode).toBe('none')
+  }
+
+  it('public + gate consent + people none: the organisation that said yes, its project, the tools they use, no person', async () => {
+    const m = await rcBuild('public')
+    expect(m.view).toBe('public')
+    expect(m.projects!.map(p => p.id)).toEqual(['project/p1'])
+    expect(m.projects![0]!.tool).toBe(true)
+    expect(m.projects![0]!.contact).toBe('the p1 forum') // never the lead's own
+    expect(m.organisations!.map(o => o.id)).toEqual(['organization/x'])
+    expect(m.organisations![0]!.consented).toBe(true)
+    // the tool built here, then the shared ones a shown project uses; snap (used only by p2, at y) goes with it
+    expect(m.tools!.map(t => [t.id, t.builtHere])).toEqual([['project/p1', true], ['tool/gardens', false]])
+    expect(m.tools![1]).toEqual({
+      id: 'tool/gardens', slug: 'gardens', name: 'Gardens', line: 'Community pools and conviction voting.', href: 'https://gardens.test',
+      maker: 'The Gardens makers', builtHere: false, usedBy: [{ id: 'project/p1', name: 'P One', linked: true }], lastChecked: '2026-11-02', confirmed: true,
+    })
+    expect(m.tools![0]).toMatchObject({ id: 'project/p1', slug: 'p1', name: 'P One', href: 'https://p1.test', maker: 'Org X', usedBy: [], confirmed: true })
+    // nothing names y: not its organisation link, not its project
+    expect(m.orgLinks).toEqual([])
+    expect(JSON.stringify(m)).not.toMatch(/Org Y|organization\/y|P Two|P Three|Snap/)
+    noPeopleIn(m)
+    expect(m.facts.map(f => `${f.figure} ${f.label}`)).toEqual(['1 organisation', '1 project', '2 tools'])
+    expect(m).toMatchObject({ skin: 'rc', links: [{ name: 'Forum', href: 'https://forum.example' }], limits: { lineWarnChars: 160, staleMonths: 6, passMonths: 3 }, builtAt: PORTAL_NOW })
+    expect(Object.keys(m).at(-1)).toBe('portal')
+  })
+
+  it('with record-row views an organisation carries its type, its own contact channel and its last check (spec §5.6, §6.2)', async () => {
+    const m = await rcBuild('public')
+    expect(m.organisations![0]).toMatchObject({ id: 'organization/x', type: 'network', contact: 'https://x.test/forum', lastChecked: '2026-11-01' })
+    const n = await rcBuild('members')
+    // y has none of the three on record: none is set
+    const y = n.organisations!.find(o => o.id === 'organization/y')!
+    for (const k of ['type', 'contact', 'lastChecked']) expect(y).not.toHaveProperty(k)
+  })
+
+  it('members + people none: p2 and y are there, not confirmed; the independent project is not; no lead anywhere', async () => {
+    const m = await rcBuild('members')
+    expect(m.view).toBe('members')
+    expect(m.projects!.map(p => [p.id, p.confirmed])).toEqual([['project/p1', true], ['project/p2', false]])
+    expect(m.organisations!.map(o => [o.id, o.consented])).toEqual([['organization/x', true], ['organization/y', false]])
+    expect(m.orgLinks!.map(l => [l.from, l.to, l.confirmed])).toEqual([['organization/x', 'organization/y', false]])
+    expect(m.tools!.map(t => [t.id, t.usedBy.map(u => u.id)])).toEqual([['project/p1', []], ['tool/gardens', ['project/p1']], ['tool/snap', ['project/p2']]])
+    noPeopleIn(m)
+    expect(m.facts.map(f => `${f.figure} ${f.label}`)).toEqual(['2 organisations', '2 projects', '3 tools'])
+  })
+
+  it('preview: the members\' entries drawn as public, no person, flagged; asked of a people: named config too', async () => {
+    const dir = rc()
+    const m = (await buildPortalModel(dir, { view: 'public', preview: true, now: PORTAL_NOW, portal: 'rc' }))!
+    expect([m.view, m.preview]).toEqual(['public', true])
+    expect(m.projects!.map(p => [p.id, p.confirmed])).toEqual([['project/p1', true], ['project/p2', false]])
+    expect(m.organisations!.map(o => [o.id, o.consented])).toEqual([['organization/x', true], ['organization/y', false]])
+    noPeopleIn(m)
+    writeFileSync(join(dir, 'portals', 'rc.yaml'), 'centre: organization/x\nviews: [board, projects, tooling, organisations]\ngate: { organizations: consent }\n')
+    const n = (await buildPortalModel(dir, { view: 'public', preview: true, now: PORTAL_NOW, portal: 'rc' }))!
+    expect(n.peopleMode).toBe('none')
+    for (const k of ['people', 'othersOn', 'othersInRkc'] as const) expect(n).not.toHaveProperty(k)
+    expect(JSON.stringify(n)).not.toMatch(/Ana|Brin/)
+    expect(await buildPortalModel(dir, { view: 'public', now: PORTAL_NOW, portal: 'rc' })).not.toHaveProperty('preview')
+  })
+  it('people none: an unconfirmed project says what it waits on (awaiting: lead, organisation or both); a confirmed one, nothing (I2)', async () => {
+    const at = async (edit?: (doc: any) => void) => {
+      const dir = rc()
+      if (edit) editYaml(dir, 'data/kb/project.yaml', edit)
+      const m = await rcBuild('members', dir)
+      instance?.cleanup(); instance = null
+      return Object.fromEntries(m.projects!.map(p => [p.id, [p.confirmed, p.awaiting ?? null]]))
+    }
+    // p2's lead said yes, its home y did not
+    expect(await at()).toEqual({ 'project/p1': [true, null], 'project/p2': [false, 'organisation'] })
+    // p1's lead has not said yes, its home x has
+    expect((await at(doc => { doc.entries.p1.lead_consent = 'unasked' }))['project/p1']).toEqual([false, 'lead'])
+    // neither p2's lead nor its home
+    expect((await at(doc => { doc.entries.p2.lead_consent = 'unasked' }))['project/p2']).toEqual([false, 'both'])
+    // the built-here tool carries its project's reason
+    const dir = rc()
+    editYaml(dir, 'data/kb/project.yaml', doc => { doc.entries.p1.lead_consent = 'unasked' })
+    expect((await rcBuild('members', dir)).tools!.find(t => t.id === 'project/p1')).toMatchObject({ confirmed: false, awaiting: 'lead' })
+  })
+
+  it('builtOn is the build machine\'s local day of the build, beside builtAt (M7)', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'America/Sao_Paulo'
+    try {
+      const m = (await buildPortalModel(rc(), { view: 'public', now: '2026-11-21T01:30:00Z', portal: 'rc' }))!
+      expect([m.builtAt, m.builtOn]).toEqual(['2026-11-21T01:30:00Z', '2026-11-20'])
+    } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz }
+  })
+
+  it('people named: no project carries awaiting (RKC unchanged)', async () => {
+    for (const view of ['public', 'members'] as const) {
+      const m = (await buildPortalModel(fresh().dir, { view, now: PORTAL_NOW }))!
+      expect(JSON.stringify(m), view).not.toContain('"awaiting"')
+    }
+  })
+
+  it('the gate without people none: the organisation’s yes still narrows, and a person with a yes is still named', async () => {
+    const dir = rc()
+    writeFileSync(join(dir, 'portals', 'rc.yaml'), 'centre: organization/x\nviews: [board, projects, tooling, organisations]\ngate: { organizations: consent }\n')
+    const m = await rcBuild('public', dir)
+    expect(m.projects!.map(p => p.id)).toEqual(['project/p1', 'project/p3'])
+    expect(m.organisations!.map(o => o.id)).toEqual(['organization/x'])
+    expect(m.projects![1]!.lead).toMatchObject({ name: 'Ana Example' })
+    expect(m.tools!.map(t => [t.id, t.usedBy.map(u => u.id)])).toEqual([['project/p1', []], ['tool/gardens', ['project/p1', 'project/p3']]])
+    expect(m).not.toHaveProperty('peopleMode')
+    expect(m.facts).toEqual([]) // no rc skin: no facts of its own
+  })
+
+  it('under the gate an organisation needs its review date too, and a consent note with its yes', async () => {
+    const dir = rc()
+    editYaml(dir, 'data/kb/organization.yaml', doc => { delete doc.entries.x.last_reviewed })
+    const m = await rcBuild('public', dir)
+    expect([m.organisations, m.projects, m.tools]).toEqual([[], [], []])
+    const dir2 = rc()
+    editYaml(dir2, 'data/kb/organization.yaml', doc => { delete doc.entries.x.consent_note })
+    expect((await rcBuild('public', dir2)).organisations).toEqual([])
+    expect((await rcBuild('members', dir2)).organisations!.map(o => [o.id, o.consented])).toEqual([['organization/x', false], ['organization/y', false]])
+  })
+
+  it('with no people, every organisation is listed, one with no projects too (R14); with people named, only those referred to', async () => {
+    const dir = rc()
+    editYaml(dir, 'data/kb/organization.yaml', doc => {
+      doc.entries.z = { title: 'Org Z', type: 'organization', line: 'Org Z, with no projects.', org_consent: 'yes', consent_note: '2026-11-10 by email', maturity: 'reviewed', last_reviewed: '2026-11-10', public_use: 'ok-with-caveat', source_lineage: 'repos/test-src/rc.md' }
+    })
+    expect((await rcBuild('public', dir)).organisations!.map(o => o.id)).toEqual(['organization/x', 'organization/z'])
+    expect((await rcBuild('members', dir)).organisations!.map(o => o.id)).toEqual(['organization/x', 'organization/y', 'organization/z'])
+    // the same canon with people named: the gate still narrows, and z, which nothing refers to, is not listed
+    writeFileSync(join(dir, 'portals', 'rc.yaml'), 'centre: organization/x\nviews: [board, projects, tooling, organisations]\ngate: { organizations: consent }\n')
+    expect((await rcBuild('public', dir)).organisations!.map(o => o.id)).toEqual(['organization/x'])
+  })
+
+  it('tools are in the portal’s scope (R13): include.kinds keeps them with the organisations and projects; exclude.ids drops one', async () => {
+    const dir = fresh().dir
+    addGardens(dir)
+    mkdirSync(join(dir, 'portals'), { recursive: true })
+    const views = 'views: [board, projects, tooling, organisations]\n'
+    writeFileSync(join(dir, 'portals', 'all.yaml'), `centre: organization/home-a\n${views}`)
+    writeFileSync(join(dir, 'portals', 'kinds.yaml'), `centre: organization/home-a\n${views}include: { kinds: [organization, project, tool] }\n`)
+    writeFileSync(join(dir, 'portals', 'notool.yaml'), `centre: organization/home-a\n${views}exclude: { ids: [tool/gardens] }\n`)
+    const at = async (view: 'public' | 'members', portal: string) => (await buildPortalModel(dir, { view, now: PORTAL_NOW, portal }))!
+    for (const view of ['public', 'members'] as const) {
+      const all = await at(view, 'all')
+      const kinds = await at(view, 'kinds')
+      expect(all.tools!.map(t => t.id).slice(0, 3), view).toEqual(['project/alpha', 'tool/gardens', 'project/beta'])
+      expect(kinds.tools, view).toEqual(all.tools)
+      expect(kinds.organisations, view).toEqual(all.organisations)
+      expect(kinds.projects!.map(p => [p.id, p.connections]), view).toEqual(all.projects!.map(p => [p.id, p.connections]))
+      expect(kinds.orgLinks, view).toEqual(all.orgLinks)
+      for (const k of ['calls', 'ideas', 'proposals', 'funds', 'funding', 'documents'] as const) {
+        expect((all[k] ?? []).length, `${view}: the fixture has ${k}`).toBeGreaterThan(0)
+        expect(kinds[k], `${view}: ${k}`).toEqual([])
+      }
+      const without = await at(view, 'notool')
+      expect(without.tools!.map(t => t.id), view).toEqual(all.tools!.map(t => t.id).filter(id => id !== 'tool/gardens'))
+      expect(JSON.stringify(without), view).not.toContain('Gardens')
+    }
+  })
+
+  it('a config without the new keys builds the same model as before: no tools, no flags, no consent, built the same twice', async () => {
+    const dir = fresh().dir
+    // a tool flag and a tool entry in the canon change nothing until a config asks for tooling
+    addGardens(dir)
+    editYaml(dir, 'data/kb/organization.yaml', doc => { doc.entries['home-a'].org_consent = 'yes' })
+    mkdirSync(join(dir, 'portals'), { recursive: true })
+    writeFileSync(join(dir, 'portals', 'plain.yaml'), 'centre: organization/home-a\n')
+    for (const view of ['public', 'members'] as const) {
+      const once = await buildPortalModel(dir, { view, now: PORTAL_NOW, portal: 'plain' })
+      const twice = await buildPortalModel(dir, { view, now: PORTAL_NOW, portal: 'plain' })
+      expect(JSON.stringify(twice), view).toBe(JSON.stringify(once))
+      for (const k of ['tools', 'skin', 'links', 'limits', 'builtAt', 'builtOn', 'peopleMode', 'preview']) expect(once, `${view}: ${k}`).not.toHaveProperty(k)
+      expect(JSON.stringify(once), view).not.toMatch(/"(tool|consented)":/)
+      for (const o of once!.organisations ?? []) for (const k of ['type', 'contact', 'lastChecked']) expect(o, `${view}: ${o.id} ${k}`).not.toHaveProperty(k)
+      expect(once!.people, view).toBeDefined()
+    }
+  })
+})
+
+describe('portalWarnings (R2)', () => {
+  const long = (n: number) => 'x'.repeat(n)
+  const model = (over: Partial<PortalModel>): PortalModel => ({ projects: [], organisations: [], tools: [], ...over }) as unknown as PortalModel
+  const limits = { lineWarnChars: 160 }
+
+  it('names a project, an organisation and a tool line over the limit: <kind>/<slug>: line is N characters (over 160)', () => {
+    const m = model({
+      projects: [{ id: 'project/alpha', slug: 'alpha', line: long(170) }, { id: 'project/ok', slug: 'ok', line: long(160) }] as any,
+      organisations: [{ id: 'organization/home-a', line: long(161) }] as any,
+      tools: [{ id: 'tool/gardens', slug: 'gardens', line: long(200) }] as any,
+    })
+    expect(portalWarnings(m, limits)).toEqual([
+      'project/alpha: line is 170 characters (over 160)',
+      'organization/home-a: line is 161 characters (over 160)',
+      'tool/gardens: line is 200 characters (over 160)',
+    ])
+  })
+
+  it('counts characters, not bytes, and uses the limit it is given', () => {
+    const m = model({ projects: [{ id: 'project/a', slug: 'a', line: 'é'.repeat(100) }] as any })
+    expect(portalWarnings(m, limits)).toEqual([])
+    expect(portalWarnings(m, { lineWarnChars: 99 })).toEqual(['project/a: line is 100 characters (over 99)'])
+  })
+
+  it('a built tool that is a project is named once; a model with no sections gives none', () => {
+    const m = model({ projects: [{ id: 'project/p1', slug: 'p1', line: long(170) }] as any, tools: [{ id: 'project/p1', slug: 'p1', line: long(170) }] as any })
+    expect(portalWarnings(m, limits)).toEqual(['project/p1: line is 170 characters (over 160)'])
+    expect(portalWarnings(model({ projects: undefined, organisations: undefined, tools: undefined }), limits)).toEqual([])
+  })
+
+  it('is separate from the model: buildPortalModel returns no warnings and the published JSON has none', async () => {
+    const m = await build('public')
+    expect('warnings' in m).toBe(false)
+    expect(JSON.stringify(m)).not.toContain('characters (over')
   })
 })

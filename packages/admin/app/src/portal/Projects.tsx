@@ -46,12 +46,13 @@ export function RowName({ person, members }: { person: PortalPerson; members: bo
 
 /** The participants: each named, then "and N others" for those counted, not named. */
 function Participants({ p, members }: { p: PortalProject; members: boolean }) {
-  const n = p.othersCount
+  const n = p.othersCount ?? 0
+  const participants = p.participants ?? []
   const others = n === 1 ? '1 other' : `${n} others`
-  if (p.participants.length === 0) return <>{n === 1 ? '1 person' : `${n} people`}</>
+  if (participants.length === 0) return <>{n === 1 ? '1 person' : `${n} people`}</>
   return (
     <>
-      {p.participants.map((x, i) => <span key={`${x.name}-${i}`}>{i > 0 && ', '}<PersonName person={x} members={members} /></span>)}
+      {participants.map((x, i) => <span key={`${x.name}-${i}`}>{i > 0 && ', '}<PersonName person={x} members={members} /></span>)}
       {n > 0 && ` and ${others}`}
     </>
   )
@@ -96,8 +97,8 @@ function ProjectMiniMap({ p, view }: { p: PortalProject; view: ProjectsView }) {
   ref(p.cameFrom)
   ref(p.movingTo)
   for (const c of p.connections) ref(c.to)
-  person(p.lead, 0)
-  p.participants.forEach((x, i) => person(x, i + 1))
+  person(p.lead ?? null, 0)
+  for (const [i, x] of (p.participants ?? []).entries()) person(x, i + 1)
   const shown = out.slice(0, RADIAL.length)
   const extra = out.length - shown.length
   return (
@@ -150,11 +151,11 @@ function ProjectRecord({ p, view }: { p: PortalProject; view: ProjectsView }) {
           {p.cameFrom && <FieldRow label="Came from" help={cameFromHelp(p)}><RefName to={p.cameFrom} anchors={view.anchors} /></FieldRow>}
           {p.movingTo && <FieldRow label="Moving to"><RefName to={p.movingTo} anchors={view.anchors} /></FieldRow>}
           <FieldRow label="Lead">{p.lead ? <PersonName person={p.lead} members={view.members} /> : <span className="portal-faint">no lead named</span>}</FieldRow>
-          {(p.participants.length > 0 || p.othersCount > 0) && <FieldRow label="Participants"><Participants p={p} members={view.members} /></FieldRow>}
+          {((p.participants ?? []).length > 0 || (p.othersCount ?? 0) > 0) && <FieldRow label="Participants"><Participants p={p} members={view.members} /></FieldRow>}
           <FieldRow label="Contact">{href ? <a href={href}>{contactText(p.contact)}</a> : p.contact || <span className="portal-faint">no contact on record</span>}</FieldRow>
           <FieldRow label="Status">{statusMark(p.status)}</FieldRow>
           {p.links.length > 0 && <FieldRow label="Links">{joinNodes(p.links.map(link))}</FieldRow>}
-          {p.linear.length > 0 && <FieldRow label="Linear">{joinNodes(p.linear.map(link))}</FieldRow>}
+          {(p.linear ?? []).length > 0 && <FieldRow label="Linear">{joinNodes(p.linear!.map(link))}</FieldRow>}
           {connections.length > 0 && (
             <FieldRow label="Connections">
               {joinNodes(connections.map(c => <>{CONNECTION_LABEL[c.kind]} <RefName to={c.to} anchors={view.anchors} />{c.mechanism && ` (${c.mechanism})`}</>))}

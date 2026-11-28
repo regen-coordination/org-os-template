@@ -1,0 +1,16 @@
+# tool — an outside tool a project uses, as its maker describes it. Review only; never a person, never an amount.
+id: tool
+version: 0.1.0
+extends: frontmatter
+description: An outside tool a project uses.
+required: [title, url]
+fields:
+  line: { type: string }               # one line on what it is
+  url: { type: string }
+  maker: { type: string }              # who makes it, as a name of an organisation or product, never a person
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

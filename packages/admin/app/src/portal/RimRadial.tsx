@@ -11,7 +11,7 @@ import { PORTAL_GLYPH } from './glyphs.ts'
 import { callAnchor, orgAnchor } from './Organisations.tsx'
 import { NameFlag, ProjectRow, statusMark, type ProjectsView } from './Projects.tsx'
 import { RecordRows } from './RecordRow.tsx'
-import { callState, jointRows, type PortalModel, type PortalProject, type ProjectStatus } from './portal.ts'
+import { callState, jointRows, showsUnconfirmed, type PortalModel, type PortalProject, type ProjectStatus } from './portal.ts'
 import {
   PEOPLE_ID, PEOPLE_LABEL, RIM_LABEL, callsOf, fundsOf, insideProjects, membersOf, peopleHeads, peopleNode, personHoldings,
   projectsOf, rimAnchors, rimModel, rimPanelId, type RimLink, type RimModel, type RimNode, type RimPerson,
@@ -57,7 +57,7 @@ function flagsOf(n: Subject): string[] {
  *  anchor (`org-<slug>`). Under 900px the same nodes are stacked groups, each bridge a heading over what it reaches, no
  *  lines. Every panel is in the HTML, hidden until opened: it draws on the server as it does in the browser. */
 export function RimRadial({ model, now, name, no }: { model: PortalModel; now: Date; name: string; no: string }) {
-  const members = model.view === 'members'
+  const members = showsUnconfirmed(model)
   const rim = useMemo(() => rimModel(model), [model])
   // the people's node's name ("People of the RKC"), by the portal's short name
   const peopleName = peopleNode(portalSettings(model).short)

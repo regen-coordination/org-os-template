@@ -9,7 +9,7 @@ import { BOARD_HINT } from './MapPlate.tsx'
 import { MembersOnly } from './MembersOnly.tsx'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
-import { CONNECTION_LABEL, confirmedOnly, portalLead, type PortalDocument, type PortalModel } from './portal.ts'
+import { CONNECTION_LABEL, confirmedOnly, portalLead, withoutPeople, type PortalDocument, type PortalModel, type PortalProject } from './portal.ts'
 import { HouseNode } from '../map/HouseNode.tsx'
 import App from '../App.tsx'
 import { renderAt } from '../test/render.tsx'
@@ -17,6 +17,7 @@ import { flowEnv } from '../test/flowEnv.ts'
 import { PORTAL_PUBLIC } from '../test/fixtures/house/portal.ts'
 import { BOARD_PROJECTS, NETWORK_PROJECTS, PORTAL_BOARD_MEMBERS, PORTAL_BOARD_PUBLIC, PORTAL_NETWORK_MEMBERS, PORTAL_NETWORK_PUBLIC, RKC_SETTINGS } from '../test/fixtures/house/portalNetwork.ts'
 import { PORTAL_RIM_MEMBERS, PORTAL_RIM_PUBLIC } from '../test/fixtures/house/portalRim.ts'
+import { PORTAL_RC_PREVIEW, PORTAL_RC_PUBLIC } from '../test/fixtures/house/portalRc.ts'
 import { MAP_NODES } from '../test/fixtures/house/map.ts'
 import { FIXED_NOW } from '../test/fixtures/parts.ts'
 import { SAFE } from '../test/fixtures/house/org.ts'
@@ -1405,5 +1406,386 @@ describe('the map plate on a DAO', () => {
     expect(screen.queryByText('Inclusion is not endorsement.')).toBeNull()
     expect(screen.queryByRole('region', { name: 'How these projects connect' })).toBeNull()
     expect(document.getElementById('network')).toBeNull()
+  })
+})
+
+describe('the public preview', () => {
+  const BANNER = 'Preview — not public. Dashed entries are not yet confirmed.'
+  const preview: PortalModel = { ...PORTAL_NETWORK_MEMBERS, view: 'public', preview: true, peopleMode: 'none', people: undefined }
+  it('opens <main> with the banner, once', () => {
+    const html = renderToString(<PortalPage model={preview} now={FIXED_NOW} />)
+    expect(html).toContain(BANNER)
+    expect(html.split(BANNER).length).toBe(2)
+    expect(html).toMatch(/<main id="portal-main"><p class="portal-preview"[^>]*>Preview — not public\. Dashed entries are not yet confirmed\.<\/p>/)
+  })
+  it('has no banner on the public page or the members\' view', () => {
+    expect(renderToString(<PortalPage model={PORTAL_NETWORK_PUBLIC} now={FIXED_NOW} />)).not.toContain('Preview — not public')
+    expect(renderToString(<PortalPage model={PORTAL_NETWORK_MEMBERS} now={FIXED_NOW} />)).not.toContain('Preview — not public')
+  })
+  it('draws the unconfirmed as the members\' view does', () => {
+    const marks = (m: PortalModel) => (renderToString(<PortalPage model={m} now={FIXED_NOW} />).replace(BANNER, '').match(/not yet confirmed/g) ?? []).length
+    expect(marks(preview)).toBeGreaterThan(0)
+    expect(marks(preview)).toBe(marks(withoutPeople(PORTAL_NETWORK_MEMBERS)))
+    expect(marks(PORTAL_NETWORK_PUBLIC)).toBe(0)
+  })
+  it('the banner uses the house tokens only', () => {
+    expect(rule('.portal-preview')).toContain('var(--attn-soft)')
+    expect(rule('.portal-preview')).not.toMatch(/#[0-9a-f]{3,6}\b/i)
+  })
+})
+
+describe('the rc skin: top, hero and foot', () => {
+  const RC: PortalModel = {
+    ...PORTAL_NETWORK_PUBLIC, skin: 'rc', peopleMode: 'none', people: undefined, membersOrigin: '',
+    org: { name: 'Regen Coordination', mark: '/assets/mark.svg', tagline: 'Collaborative Pathways to Regeneration', phrase: '', since: '', description: 'A network of networks.' },
+    facts: [{ figure: '3', label: 'organisations' }],
+    links: [{ name: 'Forum', href: 'https://hub.regencoordination.xyz' }],
+    builtAt: '2026-11-20T10:00:00Z',
+  }
+  it('the top shows the mark beside the name, the links with an arrow, and no sign-in', () => {
+    portal(RC)
+    const top = screen.getByRole('banner')
+    expect(top.querySelector('img')!.getAttribute('src')).toBe('/assets/mark.svg')
+    expect(top.querySelector('img')!.getAttribute('alt')).toBe('')
+    // the bar's own link (the Menu's sheet lists it again for a narrow page)
+    expect(top.querySelector('.portal-nav > .portal-link')!.textContent).toBe('Forum →')
+    expect(top.querySelector('.portal-nav > .portal-link')!.getAttribute('href')).toBe('https://hub.regencoordination.xyz')
+    expect(document.querySelector('a[href$="/sign-in"]')).toBeNull()
+  })
+  it('the hero has one H1, the org name, and the tagline once, as a paragraph', () => {
+    portal(RC)
+    const h1 = screen.getAllByRole('heading', { level: 1 })
+    expect(h1.map(h => h.textContent)).toEqual(['Regen Coordination'])
+    const tag = screen.getAllByText('Collaborative Pathways to Regeneration')
+    expect(tag).toHaveLength(1)
+    expect(tag[0]!.tagName).toBe('P')
+    expect(document.querySelector('.portal-hero-rc em')).toBeNull()
+    expect(screen.getByText('organisations')).toBeTruthy()
+  })
+  it('the foot holds the confirm line, the build day and the licence', () => {
+    portal(RC)
+    const foot = screen.getByRole('contentinfo')
+    expect(foot.textContent).toContain('Each organisation confirms its own entry. Something wrong? Tell us on the forum.')
+    expect(within(foot).getByRole('link', { name: 'the forum' }).getAttribute('href')).toBe('https://hub.regencoordination.xyz')
+    expect(foot.textContent).toContain('Built 2026-11-20')
+    expect(foot.textContent).toContain('Text: CC BY-SA 4.0')
+    portal({ ...RC, licence: 'MIT License' })
+    expect(screen.getAllByRole('contentinfo').at(-1)!.textContent).toContain('Text: MIT License')
+  })
+  it('under 900px the links leave the bar for the sheet, after the sections; the org name never breaks mid-word (M1)', () => {
+    portal({ ...RC, links: [{ name: 'Forum', href: 'https://hub.regencoordination.xyz' }, { name: 'GitHub', href: 'https://github.com/regen-coordination' }] })
+    const sheet = [...document.querySelectorAll<HTMLAnchorElement>('.portal-sheet a')]
+    const names = sheet.map(a => a.textContent)
+    expect(names.slice(-2)).toEqual(['Forum →', 'GitHub →'])
+    expect(sheet.at(-1)!.getAttribute('href')).toBe('https://github.com/regen-coordination')
+    expect(sheet.slice(-2).every(a => a.classList.contains('portal-sheet-a'))).toBe(true)
+    // the bar's own links stay for the wide page
+    expect(document.querySelectorAll('.portal-top .portal-nav > .portal-link')).toHaveLength(2)
+    const plain = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const narrowRules = plain.slice(plain.indexOf('@media (max-width: 899px) {'))
+    expect(rule('.portal-link', narrowRules.slice(0, narrowRules.indexOf('\n}')))).toMatch(/display: none/)
+    expect(rule('[data-skin="rc"] .portal-name', plain)).toMatch(/overflow-wrap: normal/)
+    expect(rule('[data-skin="rc"] .portal-name', plain)).not.toMatch(/anywhere|break-all/)
+  })
+  it('a portal with links but no sections still has a Menu to hold them under 900px', () => {
+    portal({ ...RC, projects: [], organisations: [], tools: [], portal: { ...RC.portal!, views: ['projects'] } })
+    expect([...document.querySelectorAll('.portal-sheet a')].map(a => a.textContent)).toContain('Forum →')
+  })
+  it('the foot says how an organisation joins, to the Forum link; none without one; Built is the build machine\'s day (M7)', () => {
+    portal({ ...RC, builtOn: '2026-11-19' })
+    const foot = screen.getByRole('contentinfo')
+    expect(foot.textContent).toContain('Want your organisation here? Ask on the forum.')
+    const ask = [...foot.querySelectorAll('a')].find(a => a.closest('p')!.textContent!.startsWith('Want your organisation here?'))!
+    expect(ask.textContent).toBe('Ask on the forum')
+    expect(ask.getAttribute('href')).toBe('https://hub.regencoordination.xyz')
+    // the day the builder wrote, never the UTC day of builtAt
+    expect(foot.textContent).toContain('Built 2026-11-19')
+    expect(foot.textContent).not.toContain('2026-11-20')
+    cleanup()
+    portal({ ...RC, links: [{ name: 'GitHub', href: 'https://github.com/regen-coordination' }] })
+    expect(screen.getByRole('contentinfo').textContent).not.toContain('Want your organisation here?')
+  })
+  it('with no skin the page draws as before: no rc hero, no links, no confirm line', () => {
+    portal(PORTAL_NETWORK_PUBLIC)
+    expect(document.querySelector('.portal-hero-rc')).toBeNull()
+    expect(screen.queryByText(/Each organisation confirms/)).toBeNull()
+  })
+  it('keeps the preview banner first in <main>', () => {
+    const html = renderToString(<PortalPage model={{ ...RC, preview: true }} now={FIXED_NOW} />)
+    expect(html).toMatch(/<main id="portal-main"><p class="portal-preview"/)
+  })
+  it('the rc rules sit under [data-skin="rc"], the only place --brand-gradient is used', () => {
+    expect(rule('[data-skin="rc"] .portal-hero-rc')).toContain('var(--brand-gradient)')
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\[data-skin="rc"\][^{]*\{[^}]*\}/g, '')).not.toContain('--brand-gradient')
+  })
+  it('the hero draws the configured mark large, decorative, and nothing without one', () => {
+    portal(RC)
+    const img = document.querySelector('.portal-hero-rc img')!
+    expect(img.getAttribute('src')).toBe('/assets/mark.svg')
+    expect(img.getAttribute('alt')).toBe('')
+    expect(rule('[data-skin="rc"] .portal-hero-mark')).toMatch(/inline-size: var\(--sp-17\)/)
+    cleanup()
+    portal({ ...RC, org: { ...RC.org, mark: null } })
+    expect(document.querySelector('.portal-hero-rc img')).toBeNull()
+  })
+})
+
+describe('the rc sections: Network (the board, no people), Projects, Tooling, Organisations as record rows', () => {
+  const rows = (name: string) => [...section(name).querySelectorAll<HTMLDetailsElement>('details.portal-prow')]
+  const row = (name: string, title: string) => rows(name).find(r => r.querySelector('.drow-t')!.textContent === title)!
+  const sub = (r: Element) => r.querySelector('.drow-s')!.textContent!.replace(/\s+/g, ' ')
+  const end = (r: Element) => r.querySelector('.drow-end')?.textContent ?? ''
+  const group = (head: string) => {
+    const h = [...section('Tooling').querySelectorAll('h3')].find(x => x.textContent!.startsWith(head))!
+    return h.nextElementSibling as HTMLElement
+  }
+  const dangling = () => [...document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
+    .map(a => a.getAttribute('href')!.slice(1)).filter(id => id && !document.getElementById(decodeURIComponent(id)))
+
+  it('the headings, in order: Network, Projects, Tooling, Organisations; the nav names Network and the three sections', () => {
+    portal(PORTAL_RC_PUBLIC)
+    expect([...document.querySelectorAll('main h2')].map(h => h.textContent)).toEqual(['Network', 'Projects', 'Tooling', 'Organisations'])
+    expect([...document.querySelectorAll('.portal-sec')].map(s => s.id)).toEqual(['projects', 'tooling', 'organisations'])
+    const nav = within(screen.getByRole('banner')).getByRole('navigation', { name: 'The portal' })
+    expect([...nav.querySelectorAll('.portal-nav-a')].map(a => a.textContent)).toEqual(['Network', 'Projects', 'Tooling', 'Organisations'])
+  })
+
+  it('the board is headed Network, holds no person and says no people', async () => {
+    portal(PORTAL_RC_PUBLIC)
+    const plate = section('Network')
+    expect(plate.classList.contains('portal-plate-board')).toBe(true)
+    await drawn()
+    expect(plate.querySelectorAll('[data-node-id^="person-"], [data-node-id^="people/"]')).toHaveLength(0)
+    expect([...plate.querySelectorAll('.hmap-group .hmap-linked-k')].map(k => k.textContent)).not.toContain('People')
+    expect(plate.textContent).not.toMatch(/\bpeople\b|Also connected/i)
+    expect(plate.querySelector('[aria-label$=", as a map"]')?.getAttribute('aria-label') ?? '').not.toMatch(/people|person/)
+  })
+
+  it('Projects: one row, p1, its home · status · tool, checked <date> at its end', () => {
+    portal(PORTAL_RC_PUBLIC)
+    expect(rows('Projects')).toHaveLength(1)
+    const p1 = row('Projects', 'P One')
+    expect(p1.id).toBe('project-p1')
+    expect(sub(p1)).toBe('Org X · active · tool')
+    expect(end(p1)).toBe('checked 1 Nov 2026')
+    expect(p1.querySelector('.drow .ktile')).not.toBeNull()
+  })
+
+  it('a project opened: its line, links, connections, and Correct this → to its home organisation’s contact, else the forum, else nothing', () => {
+    const withConn: PortalModel = { ...PORTAL_RC_PUBLIC, projects: [{ ...PORTAL_RC_PUBLIC.projects![0]!, connections: [{ kind: 'collaborates_with', to: { id: 'organization/x', name: 'Org X', linked: true }, source: '' }] }] }
+    portal(withConn)
+    const p1 = row('Projects', 'P One')
+    expect(p1.textContent).toContain('The first project, a tool built here.')
+    expect(within(p1).getByRole('link', { name: 'Site' }).getAttribute('href')).toBe('https://p1.test')
+    expect(p1.textContent).toContain(`${CONNECTION_LABEL.collaborates_with} Org X`)
+    expect(within(p1).getByRole('link', { name: 'Correct this →' }).getAttribute('href')).toBe('https://x.test/forum')
+    expect(p1.textContent).not.toMatch(/\bLead\b|Participants|Contact|the p1 forum/)
+    cleanup()
+    const noContact = { ...PORTAL_RC_PUBLIC, organisations: PORTAL_RC_PUBLIC.organisations!.map(({ contact: _c, ...o }) => o) }
+    portal(noContact)
+    expect(within(row('Projects', 'P One')).getByRole('link', { name: 'Correct this →' }).getAttribute('href')).toBe('https://forum.example')
+    cleanup()
+    portal({ ...noContact, links: [] })
+    expect(within(row('Projects', 'P One')).queryByRole('link', { name: 'Correct this →' })).toBeNull()
+  })
+
+  it('Tooling: Built here holds p1; Shared tools holds Gardens, by its maker, used by 1, its users listed when opened', () => {
+    portal(PORTAL_RC_PUBLIC)
+    const built = [...group('Built here').querySelectorAll('.drow-t')].map(t => t.textContent)
+    const shared = [...group('Shared tools').querySelectorAll('.drow-t')].map(t => t.textContent)
+    expect(built).toEqual(['P One'])
+    expect(shared).toEqual(['Gardens'])
+    const gardens = row('Tooling', 'Gardens')
+    expect(sub(gardens)).toContain('Community pools and conviction voting.')
+    expect(sub(gardens)).toContain('by The Gardens makers')
+    expect(end(gardens)).toBe('used by 1')
+    expect(gardens.id).toBe('tool-gardens')
+    expect(within(gardens).getByRole('link', { name: 'P One' }).getAttribute('href')).toBe('#project-p1')
+    const p1 = row('Tooling', 'P One')
+    expect(p1.id).toBe('') // its record's anchor is its project row
+    expect(sub(p1)).not.toContain('by Org X')
+  })
+
+  it('Organisations: x, never y; its type and line, site → (its way in falls back to its site), its public projects, checked <date>, and no status', () => {
+    portal(PORTAL_RC_PUBLIC)
+    expect(rows('Organisations').map(r => r.querySelector('.drow-t')!.textContent)).toEqual(['Org X'])
+    expect(section('Organisations').textContent).not.toContain('Org Y')
+    const x = row('Organisations', 'Org X')
+    expect(x.id).toBe('org-x')
+    expect(sub(x)).toContain('network')
+    expect(sub(x)).toContain('Org X\'s own line.')
+    expect(end(x)).toBe('checked 1 Nov 2026')
+    expect(within(x).getByRole('link', { name: 'site →' }).getAttribute('href')).toBe('https://x.test') // x has a site and no way in of its own
+    expect(within(x).getByRole('link', { name: 'P One' }).getAttribute('href')).toBe('#project-p1')
+    expect(x.querySelector('.smark')).toBeNull()
+    expect(x.textContent).not.toMatch(/\b(active|early|paused|ended)\b/)
+  })
+
+  it('every in-page link lands on something drawn, public and preview', () => {
+    portal(PORTAL_RC_PUBLIC)
+    expect(dangling()).toEqual([])
+    cleanup()
+    portal(PORTAL_RC_PREVIEW)
+    expect(dangling()).toEqual([])
+  })
+
+  it('the preview draws p2, y and Snap dashed with their mark; public never does', () => {
+    portal(PORTAL_RC_PREVIEW)
+    expect(row('Projects', 'P Two').querySelector('.smark-draft')).not.toBeNull()
+    expect(row('Organisations', 'Org Y').querySelector('.smark-draft')).not.toBeNull()
+    expect(row('Projects', 'P One').querySelector('.smark-draft')).toBeNull()
+    expect(rows('Tooling').map(r => r.querySelector('.drow-t')!.textContent)).toEqual(['P One', 'Gardens', 'Snap'])
+    cleanup()
+    portal(PORTAL_RC_PUBLIC)
+    expect(document.querySelectorAll('.portal-sec .smark-draft')).toHaveLength(0)
+  })
+
+  it('a people-free preview says what an unconfirmed project waits on, never “lead”: the project, the organisation, or both (I2)', () => {
+    const label = (awaiting: PortalProject['awaiting']) => {
+      const p2 = { ...PORTAL_RC_PREVIEW.projects![1]!, awaiting }
+      const tools = PORTAL_RC_PREVIEW.tools!.map(t => (t.id === 'project/p1' ? { ...t, confirmed: false, awaiting } : t))
+      const p1 = { ...PORTAL_RC_PREVIEW.projects![0]!, confirmed: false, awaiting }
+      portal({ ...PORTAL_RC_PREVIEW, projects: [p1, p2], tools })
+      const words = [row('Projects', 'P Two'), row('Projects', 'P One'), rows('Tooling').find(r => r.querySelector('.drow-t')!.textContent === 'P One')!]
+        .map(r => r.querySelector('.smark-word')!.textContent)
+      expect(document.querySelector('main')!.textContent).not.toMatch(/\blead\b/)
+      cleanup()
+      return words
+    }
+    expect(label('organisation')).toEqual(Array(3).fill('not yet confirmed by the organisation'))
+    expect(label('lead')).toEqual(Array(3).fill('not yet confirmed by the project'))
+    expect(label('both')).toEqual(Array(3).fill('not yet confirmed by the project or its organisation'))
+    expect(label(undefined)).toEqual(Array(3).fill('not yet confirmed'))
+  })
+
+  it('to check: in the preview only, for a last check older than staleMonths before the build (never the clock), or none on record', () => {
+    const at = (builtAt: string, preview: boolean): PortalModel => ({ ...PORTAL_RC_PREVIEW, builtAt, preview })
+    const flagged = () => [...document.querySelectorAll('.portal-sec details.portal-prow')]
+      .filter(r => r.querySelector('.drow-end')?.textContent?.includes('to check')).map(r => `${r.closest('section')!.id}:${r.querySelector('.drow-t')!.textContent}`)
+    // built 5 Nov 2026: only what has no check on record (p2, y)
+    portal(at('2026-11-05T12:00:00Z', true))
+    expect(flagged()).toEqual(['projects:P Two', 'organisations:Org Y'])
+    cleanup()
+    // built 2 May 2027: p1 (as a project and as a tool) and x, checked 1 Nov 2026, are older than 6 months; Gardens and
+    // Snap, checked 2 Nov 2026, are not
+    portal(at('2027-05-02T00:00:00Z', true))
+    expect(flagged()).toEqual(['projects:P One', 'projects:P Two', 'tooling:P One', 'organisations:Org X', 'organisations:Org Y'])
+    cleanup()
+    portal({ ...at('2027-05-02T00:00:00Z', true), limits: { lineWarnChars: 160, staleMonths: 12, passMonths: 3 } })
+    expect(flagged()).toEqual(['projects:P Two', 'organisations:Org Y'])
+    cleanup()
+    portal({ ...PORTAL_RC_PUBLIC, builtAt: '2028-01-01T00:00:00Z' })
+    expect(flagged()).toEqual([])
+  })
+
+  it('the RKC board keeps its heading; a model with these sections not in its views draws none of them', () => {
+    portal(PORTAL_NETWORK_PUBLIC)
+    expect(section('How these projects connect')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Tooling' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Organisations' })).toBeNull()
+    cleanup()
+    portal({ ...PORTAL_RC_PUBLIC, portal: { ...PORTAL_RC_PUBLIC.portal!, views: ['board', 'projects'] } })
+    expect([...document.querySelectorAll('main h2')].map(h => h.textContent)).toEqual(['Network', 'Projects'])
+  })
+})
+
+describe('the rc portal: one tab stop for the board, a skip link, touch targets, the nav and the plate', () => {
+  const nodes = () => [...section('Network').querySelectorAll<HTMLElement>('[data-node-id]')]
+  const wayIn = (m: PortalModel, o: Partial<NonNullable<PortalModel['organisations']>[number]>): PortalModel =>
+    ({ ...m, organisations: m.organisations!.map((x, i) => (i === 0 ? { ...x, ...o } : x)) })
+
+  it('the board is one tab stop: one pill has tabindex 0, the rest -1, and an arrow moves focus to another pill', async () => {
+    portal(PORTAL_RC_PUBLIC)
+    await drawn()
+    const stops = nodes().filter(n => n.getAttribute('tabindex') === '0')
+    expect(stops).toHaveLength(1)
+    const reachable = nodes().filter(n => n.tagName === 'A')
+    expect(reachable.length).toBeGreaterThan(1)
+    expect(reachable.filter(n => n !== stops[0]).every(n => n.getAttribute('tabindex') === '-1')).toBe(true)
+    act(() => stops[0]!.focus())
+    const first = document.activeElement
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) fireEvent.keyDown(document.activeElement!, { key })
+    const moved = new Set<Element | null>([first])
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) { fireEvent.keyDown(document.activeElement!, { key }); moved.add(document.activeElement) }
+    expect(moved.size).toBeGreaterThan(1)
+    expect([...moved].every(e => e instanceof HTMLElement && e.hasAttribute('data-node-id'))).toBe(true)
+  })
+
+  it('the skip link is the first focusable element, and the board says its entries are listed as rows below (rc only)', () => {
+    portal(PORTAL_RC_PUBLIC)
+    const focusable = [...document.querySelectorAll<HTMLElement>('a[href], button, summary, [tabindex="0"]')]
+    expect(focusable[0]!.classList.contains('skip')).toBe(true)
+    expect(document.getElementById(focusable[0]!.getAttribute('href')!.slice(1))!.tagName).toBe('MAIN')
+    expect(section('Network').textContent).toContain('The same entries are listed as rows below.')
+    cleanup()
+    portal(PORTAL_NETWORK_PUBLIC)
+    expect(document.body.textContent).not.toContain('The same entries are listed as rows below.')
+  })
+
+  it('under rc the plate has the stable id network and the nav lists Network first; RKC keeps both as they were', () => {
+    portal(PORTAL_RC_PUBLIC)
+    expect(section('Network').id).toBe('network')
+    const nav = within(screen.getByRole('banner')).getByRole('navigation', { name: 'The portal' })
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('.portal-nav-a')].map(a => [a.textContent, a.getAttribute('href')])
+    expect(links).toEqual([['Network', '#network'], ['Projects', '#projects'], ['Tooling', '#tooling'], ['Organisations', '#organisations']])
+    expect(document.querySelectorAll('#network')).toHaveLength(1)
+    cleanup()
+    portal(PORTAL_NETWORK_PUBLIC)
+    expect(section('How these projects connect').id).not.toBe('network')
+    // RKC's Network is its rim radial, already in its nav once; the plate adds no second anchor of that id
+    expect(document.querySelectorAll('.portal-nav-a[href="#network"]')).toHaveLength(1)
+    expect(document.querySelectorAll('#network')).toHaveLength(1)
+    expect(document.querySelector('.portal-plate')!.id).toBe('')
+  })
+
+  it('a non-rc portal with a board but no network view draws no board, as before this branch (M4)', () => {
+    portal({ ...PORTAL_NETWORK_PUBLIC, portal: { ...PORTAL_NETWORK_PUBLIC.portal!, views: ['board', 'funding', 'docs'] } })
+    expect(document.querySelector('.portal-plate')).toBeNull()
+    expect(document.querySelector('.hmap')).toBeNull()
+    cleanup()
+    // the rc portal keeps its board with no rim radial
+    portal(PORTAL_RC_PUBLIC)
+    expect(document.querySelector('.portal-plate')).not.toBeNull()
+  })
+
+  it('one predicate decides the plate id and the nav entry: an rc portal with a network view has one #network, a board with no project has none', () => {
+    const withRim: PortalModel = { ...PORTAL_RC_PUBLIC, portal: { ...PORTAL_RC_PUBLIC.portal!, views: ['board', 'network', 'projects'] } }
+    portal(withRim)
+    expect(document.querySelectorAll('[id="network"]').length).toBeLessThanOrEqual(1)
+    expect(document.querySelectorAll('.portal-nav-a[href="#network"]').length).toBe(document.querySelectorAll('[id="network"]').length)
+    cleanup()
+    portal({ ...PORTAL_RC_PUBLIC, projects: [] })
+    expect(document.querySelectorAll('[id="network"]')).toHaveLength(0)
+    expect(document.querySelector('.portal-nav-a[href="#network"]')).toBeNull()
+  })
+
+  it('a real way in is labelled way in →, a fall-back to the organisation’s site is labelled site →', () => {
+    const row = () => document.getElementById('org-x')!
+    portal(wayIn(PORTAL_RC_PUBLIC, { wayIn: { label: 'Join', href: 'https://x.test/join' } }))
+    expect(within(row()).getByRole('link', { name: 'way in →' }).getAttribute('href')).toBe('https://x.test/join')
+    expect(within(row()).queryByRole('link', { name: 'site →' })).toBeNull()
+    cleanup()
+    portal(PORTAL_RC_PUBLIC)
+    expect(within(row()).getByRole('link', { name: 'site →' }).getAttribute('href')).toBe('https://x.test')
+    expect(within(row()).queryByRole('link', { name: 'way in →' })).toBeNull()
+  })
+
+  it('a section heading never breaks mid-word in rc: no anywhere-wrap, and the label column holds its longest word', () => {
+    const heading = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(rule('[data-skin="rc"] .portal-sec-t', heading)).toMatch(/overflow-wrap: normal/)
+    expect(rule('[data-skin="rc"] .portal-sec-t', heading)).not.toMatch(/anywhere|break-word|break-all/)
+    const wide = heading.slice(heading.indexOf('@media (min-width: 900px)'))
+    // min-content: the column grows to the longest single word only, so a multi-word name ("Ways to participate") wraps
+    // at its spaces instead of widening the label column and squeezing the content
+    expect(wide).toMatch(/\[data-skin="rc"\] \.portal-sec \{[^}]*grid-template-columns: minmax\(var\(--w-portal-label\), min-content\)/)
+    expect(wide).not.toMatch(/max-content/)
+  })
+
+  it('on a coarse pointer the board’s cards, record rows and skip link are 44px targets', () => {
+    const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('/* Under 900px'))
+    expect(coarse).toMatch(/\.portal-plate \.hnode-fold[^{]*\{[^}]*var\(--h-ctl-touch\)/)
+    expect(coarse).toMatch(/\.portal-prow > summary[^{]*\{[^}]*min-block-size: var\(--h-ctl-touch\)/)
+    expect(coarse).toMatch(/\.skip:focus[^{]*\{[^}]*var\(--h-ctl-touch\)/)
   })
 })

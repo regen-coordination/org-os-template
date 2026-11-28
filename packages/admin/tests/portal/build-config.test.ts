@@ -100,6 +100,31 @@ copy:
     expect(m.leads?.docs).toBe('Our docs.')
   })
 
+  it('copy.description replaces the federation description; a headline clears the phrase and the kind (RC public, I1)', async () => {
+    const plain = await build(fresh().dir, 'members')
+    expect(plain.org.description).toMatch(/^A commons of test projects\./)
+    expect(plain.org.kind).toBe('A network')
+    const dir = fresh().dir
+    writePortal(dir, 'test', `centre: organization/home-a
+copy:
+  headline: Collaborative Pathways to Regeneration
+  description: We connect networks and their nodes.
+`)
+    for (const view of VIEWS) {
+      const m = await build(dir, view, 'test')
+      expect(m.org.description, view).toBe('We connect networks and their nodes.')
+      expect(m.org.tagline, view).toBe('Collaborative Pathways to Regeneration')
+      expect(m.org.phrase, view).toBe('')
+      expect(m.org, view).not.toHaveProperty('kind')
+      expect(JSON.stringify(m), view).not.toContain('A commons of test projects')
+    }
+    // a description alone keeps the federation's tagline, phrase and kind
+    const only = fresh().dir
+    writePortal(only, 'test', 'centre: organization/home-a\ncopy: { description: Our own line. }\n')
+    const o = await build(only, 'members', 'test')
+    expect(o.org).toEqual({ ...plain.org, description: 'Our own line.' })
+  })
+
   it('a centre the canon does not hold is refused, naming the file and the centre', async () => {
     const dir = fresh().dir
     writePortal(dir, 'test', 'centre: organization/nowhere\n')

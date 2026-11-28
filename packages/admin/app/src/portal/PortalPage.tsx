@@ -3,21 +3,25 @@ import { AddressChip } from '../elements/atoms/AddressChip.tsx'
 import { ChainList } from '../elements/atoms/ChainChip.tsx'
 import { applyTheme } from '../theme.ts'
 import { ageText } from '../time.ts'
+import { PreviewBanner } from './PreviewBanner.tsx'
 import { PortalFoot } from './PortalFoot.tsx'
 import { PortalSection } from './PortalSection.tsx'
 import { PortalTop, membersHref } from './PortalTop.tsx'
 import { Hero } from './Hero.tsx'
 import { Ledger, WritingLedger } from './Ledger.tsx'
-import { MapPlate } from './MapPlate.tsx'
+import { MapPlate, NETWORK_ANCHOR } from './MapPlate.tsx'
 import { PoolCard } from './PoolCard.tsx'
 import { SignerDots } from './SignerDots.tsx'
 import { Docs } from './Docs.tsx'
 import { Funding } from './Funding.tsx'
 import { Participate } from './Participate.tsx'
+import { ProjectRows } from './ProjectRows.tsx'
+import { Tooling } from './Tooling.tsx'
+import { OrganisationRows } from './OrganisationRows.tsx'
 import { RimRadial } from './RimRadial.tsx'
 import { rimAnchors, rimModel } from './rimModel.ts'
-import { portalLead, portalSections, type PortalModel, type PortalSectionId } from './portal.ts'
-import { portalSettings } from './settings.ts'
+import { boardName, portalLead, portalSections, rowAnchors, showsUnconfirmed, type PortalModel, type PortalSectionId } from './portal.ts'
+import { networkPlate, portalSettings } from './settings.ts'
 
 /** While the portal is drawn the page follows the reader's system light or dark (C-29): a `data-theme` the Hub keeps
  *  for this browser is taken off <html> — not forgotten, nothing is stored — and put back when the portal goes. Run
@@ -84,15 +88,20 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
   useSystemTheme(!specimen)
   const sections = portalSections(model, now)
   const settings = portalSettings(model)
-  const nav = sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.nav }))
+  // the rc top also links the board's plate, first: it is the Network section there (no rim radial follows it, whose id it would share)
+  const board = networkPlate(model) ? [{ id: NETWORK_ANCHOR, name: boardName(model) }] : []
+  const nav = [...board, ...sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.nav }))]
   // The network's sections: the board's plate (unnumbered) under the hero, then Network, the rim radial (its organisations, people and projects
   // in its panels); Funding is early, its calls record rows; Docs & artifacts replaces Writing, its documents record
   // rows by kind; Ways to participate is last, the meeting calls and each organisation's way in. A record elsewhere
   // links to the panel row or node that holds it (`anchors`). Ideas are not drawn.
   // only what the rim radial draws is an anchor: with no network section (no project to show) a reference is plain text
   const network = sections.some(s => s.id === 'network')
-  const anchors = useMemo(() => (network ? rimAnchors(rimModel(model)) : new Set<string>()), [model, network])
-  const members = model.view === 'members'
+  // the rc portal draws its board with no rim radial in its views, and a record's anchor is its row in Projects or
+  // Organisations; any other portal keeps the board only beside its rim radial, as before
+  const rimless = model.skin === 'rc' && !settings.views.includes('network')
+  const anchors = useMemo(() => (network ? rimAnchors(rimModel(model)) : rimless ? rowAnchors(model) : new Set<string>()), [model, network, rimless])
+  const members = showsUnconfirmed(model)
   const early = <span className="portal-pill">early</span>
   const tag: Partial<Record<PortalSectionId, ReactNode>> = { funding: early }
   const body: Partial<Record<PortalSectionId, () => ReactNode>> = {
@@ -109,16 +118,20 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
     treasury: () => <Treasury treasury={model.treasury!} hats={model.hats} now={now} />,
     decisions: () => <Ledger decisions={model.decisions} />,
     writing: () => <WritingLedger writing={model.writing} />,
+    projects: () => <ProjectRows model={model} anchors={anchors} />,
+    tooling: () => <Tooling model={model} anchors={anchors} />,
+    organisations: () => <OrganisationRows model={model} anchors={anchors} />,
   }
   return (
     <div className="portal-page">
       {!specimen && <a className="skip" href="#portal-main">Skip to the portal</a>}
       {notice !== undefined && <p className="portal-notice">{notice}</p>}
       <div className="portal">
-        <PortalTop org={model.org} nav={nav} members={membersHref(model.membersOrigin)} />
+        <PortalTop org={model.org} nav={nav} members={model.skin === 'rc' ? null : membersHref(model.membersOrigin)} links={model.skin === 'rc' ? model.links : undefined} />
         <Main specimen={specimen}>
-          <Hero org={model.org} facts={model.facts} wide={network} />
-          {settings.views.includes('board') && (model.projects ? network : model.map.items.length > 0) && <MapPlate model={model} now={now} />}
+          {model.preview && <PreviewBanner />}
+          <Hero org={model.org} facts={model.facts} wide={network} skin={model.skin} />
+          {settings.views.includes('board') && (model.projects ? network || rimless : model.map.items.length > 0) && <MapPlate model={model} now={now} />}
           {sections.map(s => (s.id === 'network'
             ? <RimRadial key={s.id} model={model} now={now} name={s.name} no={s.no} />
             : (
@@ -127,7 +140,7 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
               </PortalSection>
             )))}
         </Main>
-        <PortalFoot also={model.also} daoUri={model.daoUri} />
+        <PortalFoot also={model.also} daoUri={model.daoUri} {...(model.skin === 'rc' ? { rc: { links: model.links, builtAt: model.builtAt, builtOn: model.builtOn, licence: model.licence } } : {})} />
       </div>
     </div>
   )

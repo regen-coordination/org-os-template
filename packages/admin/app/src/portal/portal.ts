@@ -31,25 +31,34 @@ import type { MapLink } from '../map/layers.ts'
 import { portalSettings, type PortalSettings, type PortalViewId } from './settings.ts'
 import { FIXTURE_SOURCE, canSee, type VisibilitySource } from '../viewAs/visibility.ts'
 
-/** Every section id; the type is derived from it so a validator can read the list. 'network': the rim radial (its organisations, people and projects in its panels). */
-export const PORTAL_SECTION_IDS = ['who', 'fund', 'treasury', 'decisions', 'network', 'funding', 'docs', 'participate', 'writing'] as const
+/** Every section id; the type is derived from it so a validator can read the list. 'network': the rim radial (its organisations, people and projects in its panels).
+ *  'projects', 'tooling', 'organisations': record rows with no people (spec 2026-11-12 §5.4–5.6), drawn only where the views list them. */
+export const PORTAL_SECTION_IDS = ['who', 'fund', 'treasury', 'decisions', 'network', 'funding', 'docs', 'participate', 'writing', 'projects', 'tooling', 'organisations'] as const
 export type PortalSectionId = typeof PORTAL_SECTION_IDS[number]
 export type ProjectStatus = 'active' | 'early' | 'paused' | 'ended'
 export type ConnectionKind = 'uses' | 'funds' | 'part_of' | 'collaborates_with' | 'hosted_by' // hosted_by = an ended home
 export const CONNECTION_LABEL: Readonly<Record<ConnectionKind, string>> = {
   uses: 'uses', funds: 'funds', part_of: 'part of', collaborates_with: 'works with', hosted_by: 'came from',
 }
-/** What an organisation says of another (iteration 4b): the predicates an organisation subject takes. */
-export type OrgLinkKind = 'part_of' | 'member_of' | 'collaborates_with' | 'uses'
+/** What an organisation says of another (iteration 4b; `funds` since the sourced network maps, 2026-11-14): the
+ *  predicates an organisation subject takes. */
+export type OrgLinkKind = 'part_of' | 'member_of' | 'collaborates_with' | 'uses' | 'funds'
 export const ORG_LINK_LABEL: Readonly<Record<OrgLinkKind, string>> = {
-  part_of: 'part of', member_of: 'member of', collaborates_with: 'works with', uses: 'uses',
+  part_of: 'part of', member_of: 'member of', collaborates_with: 'works with', uses: 'uses', funds: 'funds',
 }
+/** A link that has ended (its record's `scope` begins "ended"), in the past tense. */
+export const PAST_LABEL: Readonly<Record<OrgLinkKind | ConnectionKind, string>> = {
+  part_of: 'was part of', member_of: 'was member', collaborates_with: 'worked with', uses: 'used', funds: 'funded', hosted_by: 'came from',
+}
+/** Whether a record's scope says the link has ended ("ended", "ended:2026-10"). */
+export const ended = (scope: string | undefined): boolean => /^ended\b/.test(scope ?? '')
 /** One organisation-to-organisation link, from the canon's relationship records with an `organization/<slug>` subject.
  *  `from` and `to` are organisation ids (`to` is a project id only for `uses` of a project); `through` names what
- *  carries the link (project or organisation ids the view shows), when the record says; `confirmed` is true when the
+ *  carries the link (project or organisation ids the view shows), when the record says; `past` when it has ended (its
+ *  record's scope, `ended`); `confirmed` is true when the
  *  record is the operator's reviewed, publishable one (always true in public: only those are kept). Never a person. The
  *  RKC's own `part_of` is on its organisation entry (`PortalOrganisation.partOf`), not here. */
-export interface PortalOrgLink { from: string; to: string; kind: OrgLinkKind; through?: string[]; confirmed: boolean }
+export interface PortalOrgLink { from: string; to: string; kind: OrgLinkKind; through?: string[]; confirmed: boolean; past?: true }
 /** A person's role on an entry, from the people file: a project's `lead` or `participant`, or the project they `brings`
  *  to the network (R67: "the project I'm bringing"; the board draws it beside them); an idea's or proposal's `proposer`;
  *  a proposal's `contributor`. */
@@ -76,18 +85,45 @@ export interface PortalRef { id: string; name: string; linked: boolean }
 export interface PortalProject {
   id: string; slug: string; name: string; line: string
   home: PortalRef | { independent: true; name: string }; cameFrom?: PortalRef; movingTo?: PortalRef
-  status: ProjectStatus; lead: PortalPerson | null; contact: string
-  participants: PortalPerson[]; othersCount: number
-  links: { label: string; href: string }[]; linear: { label: string; href: string }[]
+  /** `lead`, `participants`, `othersCount` and `linear` are a model with people's: a people-free model has none of them
+   *  (`withoutPeople` deletes the keys), so read them with a default. */
+  status: ProjectStatus; lead?: PortalPerson | null; contact: string
+  participants?: PortalPerson[]; othersCount?: number
+  links: { label: string; href: string }[]; linear?: { label: string; href: string }[]
   connections: { kind: ConnectionKind; to: PortalRef; source: string; scope?: string; mechanism?: string }[]
   hatchedFrom?: { title: string; href?: string } // the idea it came from; that idea is then not drawn in Ideas
   weave?: string; lastChecked: string; sources: string[]; confirmed: boolean // sources: http(s) URLs from provenance only
+  /** Tooling built here (the project's `tool: true`): it is also drawn among the tools. Only in a portal with a Tooling view. */
+  tool?: boolean
+  /** In a people-free model, what an unconfirmed project waits on: its lead's yes, its home organisation's, or both
+   *  (`projectMark` words it without naming a lead). Absent when it is confirmed, and in a model with people. */
+  awaiting?: Awaiting
 }
+export type Awaiting = 'lead' | 'organisation' | 'both'
 /** `partOf`: the organisation it is part of (a working group's network), from its `part_of`. `wayIn`: the join or
  *  participation link the organisation itself publishes (its `way_in`), and only that (ruling R55) — or, with no
  *  `href`, a way in it has explicitly not defined yet (`way_in: { status: not-defined }`: "not defined yet"); `site`:
  *  its site. */
-export interface PortalOrganisation { id: string; name: string; line: string; wayIn?: { label: string; href?: string }; site?: string; daoUri?: string; partOf?: PortalRef; projects: string[] }
+export interface PortalOrganisation {
+  id: string; name: string; line: string; wayIn?: { label: string; href?: string }; site?: string; daoUri?: string; partOf?: PortalRef; projects: string[]
+  /** The organisation's own yes (`org_consent: yes` with a consent note, not withdrawn); never the note itself. Set only
+   *  by a portal whose config gates organisations or has no people: `orgConsentOnly` keeps only these. */
+  consented?: boolean
+  /** Its kind in its own words (`org_type`: "network", "working group"…), its one public channel (`contact`: never a
+   *  person's address; a project's "Correct this" goes there) and its last check (`last_checked`). Set only by a portal
+   *  whose views draw record rows (projects, tooling, organisations), and each only when the record has it. */
+  type?: string; contact?: string; lastChecked?: string
+}
+/** A tool, as the Tooling view draws it. `builtHere`: a network project marked `tool: true` (its id is the project's);
+ *  otherwise a shared tool: an outside `tool` entry (`tool/<slug>`), or a network project another shown project `uses`
+ *  (it keeps its own `confirmed`: it is still a project, shown only with its lead's yes). `usedBy`: the shown projects
+ *  that use it. `maker`: plain text, never a person. */
+export interface PortalTool {
+  id: string; slug: string; name: string; line: string; href: string; maker?: string; builtHere: boolean; usedBy: PortalRef[]
+  lastChecked: string; confirmed: boolean
+  /** A network project's `awaiting`, carried with it (an outside tool needs no one's yes). */
+  awaiting?: Awaiting
+}
 /** A recurring call: `sources` are the http(s) URLs among its provenance, as a project's. */
 export interface PortalCall { id: string; name: string; host: string; hostId?: string; cadence: string; timezone: string; forWhom: string; join: { href: string } | { ask: string }; confirmed: boolean; sources?: string[] }
 export type FundKind = 'gardens-pool' | 'safe-multisig' | 'octant-vault' | 'artizen-fund'
@@ -103,7 +139,8 @@ export interface PortalFund {
 }
 export interface PortalIdea {
   id: string; title: string; home: PortalRef; stage: 'idea' | 'proposal' | 'project'
-  outcome?: 'parked' | 'declined' | 'withdrawn' | 'done' | 'stopped'; homeStatus: string; proposer: PortalPerson | null; confirmed: boolean
+  /** `proposer`: absent in a people-free model. */
+  outcome?: 'parked' | 'declined' | 'withdrawn' | 'done' | 'stopped'; homeStatus: string; proposer?: PortalPerson | null; confirmed: boolean
 }
 export interface PortalOpportunity {
   id: string; title: string; funder: string; url: string; closeDate?: string; isOpen?: boolean; mechanism?: string
@@ -121,7 +158,8 @@ export type ProposalStatus = 'idea' | 'drafting' | 'submitted' | 'funded' | 'dec
  *  have not said yes). */
 export interface PortalProposal {
   id: string; title: string; line: string; status: ProposalStatus; opportunity: PortalRef; centredOn: PortalRef[]; partners: PortalRef[]
-  proposer: PortalPerson | null; contributors: PortalPerson[]; othersCount?: number; confirmed: boolean
+  /** `proposer`, `contributors` and `othersCount`: absent in a people-free model. */
+  proposer?: PortalPerson | null; contributors?: PortalPerson[]; othersCount?: number; confirmed: boolean
   /** Its page in Weave, when it has one. */
   weave?: string
 }
@@ -186,12 +224,30 @@ export interface PortalModel {
   people?: PortalMember[]
   othersOn?: Record<string, number>
   othersInRkc?: number
+  /** The tools: built here first, then the shared ones (spec 2026-11-12 §6.2). Only in a portal with a Tooling view. */
+  tools?: PortalTool[]
+  /** A public preview: the members' model with no people, never publishable (`buildPortalModel` with `preview` sets it). */
+  preview?: boolean
+  /** The portal's skin (`rc`), its extra links for the top and foot, and its thresholds, from its config. */
+  skin?: string
+  links?: { name: string; href: string }[]
+  limits?: { lineWarnChars: number; staleMonths: number; passMonths: number }
+  /** 'none': the model holds no person at all (`withoutPeople`). Not `people`, which is the people list above. */
+  peopleMode?: 'named' | 'none'
+  /** The build's `now`. */
+  builtAt?: string
+  /** The build's day as the build machine's own clock reads it (local, YYYY-MM-DD): the foot's "Built" date, the same
+   *  in the prerendered page and in the reader's browser. */
+  builtOn?: string
+  /** The licence of the page's text, named by the instance's `LICENSE` (its first line); an rc portal draws CC BY-SA 4.0 when absent. */
+  licence?: string
 }
 
 /** DAO-OS's section names, in the portal's order. */
 export const DEFAULT_SECTION_NAMES: Readonly<Record<PortalSectionId, string>> = {
   who: 'Who holds what', fund: 'What we fund', treasury: 'Treasury', decisions: 'Decisions',
   network: 'Network', funding: 'Funding', docs: 'Docs & artifacts', participate: 'Ways to participate', writing: 'Writing',
+  projects: 'Projects', tooling: 'Tooling', organisations: 'Organisations',
 }
 /** Where the nav says a section in other words than its name (the org's own name for it, when it gave one, is said in
  *  both). */
@@ -199,7 +255,7 @@ const NAV_NAMES: Partial<Readonly<Record<PortalSectionId, string>>> = { particip
 /** The network's sections follow the DAO's; Writing, a DAO's last, is drawn only by a model without documents. Ways to
  *  participate is last (the meeting calls and each organisation's way in); ideas are not drawn. */
 const ORDER: readonly PortalSectionId[] = [
-  'who', 'fund', 'treasury', 'decisions', 'network', 'funding', 'docs', 'writing', 'participate',
+  'who', 'fund', 'treasury', 'decisions', 'network', 'funding', 'docs', 'writing', 'participate', 'projects', 'tooling', 'organisations',
 ]
 
 /** The organisations Ways to participate lists: each the model holds with a way in of its own (`wayIn`, the join or
@@ -246,20 +302,71 @@ function present(model: PortalModel, id: PortalSectionId, now: Date): boolean {
     case 'docs': return (model.documents?.length ?? 0) > 0
     case 'writing': return model.writing.length > 0 && model.documents === undefined
     case 'participate': return (model.calls?.length ?? 0) > 0 || waysIn(model).length > 0
+    case 'projects': return (model.projects?.length ?? 0) > 0
+    case 'tooling': return (model.tools?.length ?? 0) > 0
+    case 'organisations': return (model.organisations?.length ?? 0) > 0
   }
 }
 
 /** The network's sections, the portal's views that are numbered sections (the board is the unnumbered plate). */
-const NETWORK_SECTIONS: readonly PortalSectionId[] = ['network', 'funding', 'docs', 'participate']
+const NETWORK_SECTIONS: readonly PortalSectionId[] = ['network', 'funding', 'docs', 'participate', 'projects', 'tooling', 'organisations']
 const isNetworkSection = (v: PortalViewId): v is PortalViewId & PortalSectionId => (NETWORK_SECTIONS as readonly string[]).includes(v)
 
 /** `ORDER` as the portal's settings arrange it: the network's sections only those in its `views`, in their order, each in
- *  the next of the places `ORDER` gives the four (a place left over is dropped); the DAO's sections and Writing keep
+ *  the next of the places `ORDER` gives the seven (a place left over is dropped); the DAO's sections and Writing keep
  *  theirs. A model without settings has every view, in `ORDER`'s order. */
 function orderOf(model: PortalModel): PortalSectionId[] {
   const views = portalSettings(model).views.filter(isNetworkSection)
   let next = 0
   return ORDER.flatMap(id => (!NETWORK_SECTIONS.includes(id) ? [id] : next < views.length ? [views[next++]!] : []))
+}
+
+/** Whether the page draws what is not yet confirmed (dashed, with its mark): the members' view, and the public preview
+ *  (the public shape, with no people, that is never published). */
+export function showsUnconfirmed(model: Pick<PortalModel, 'view' | 'preview'>): boolean {
+  return model.view === 'members' || model.preview === true
+}
+
+/** The board's heading: "How these projects connect"; in the rc skin, where the board is the network's picture and no
+ *  rim radial is drawn, the network section's name ("Network", or the org's own for it, `copy.sections.network`). */
+export function boardName(model: Pick<PortalModel, 'skin' | 'sectionNames'>): string {
+  if (model.skin !== 'rc') return 'How these projects connect'
+  return model.sectionNames?.network?.trim() || DEFAULT_SECTION_NAMES.network
+}
+
+/** How old a last check may be before the members' preview flags it, when the model carries no limits (spec §7). */
+export const STALE_MONTHS = 6
+const calendarDay = (iso: string): [number, number, number] | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+
+/** "to check" (spec §7): where the page draws what is unconfirmed (the members' view, the preview), an entry whose last
+ *  check is older than `limits.staleMonths` months before the build's day (`builtAt`, never the reader's clock, so the
+ *  page is the same whenever it is read), or that has none on record. A month on from the 31st is the month's last day.
+ *  In public, never; with no build day, never. */
+export function toCheck(lastChecked: string | undefined, model: Pick<PortalModel, 'view' | 'preview' | 'limits' | 'builtAt'>): boolean {
+  if (!showsUnconfirmed(model) || !model.builtAt) return false
+  const built = calendarDay(model.builtAt)
+  if (!built) return false
+  const checked = calendarDay(lastChecked ?? '')
+  if (!checked) return true
+  const months = model.limits?.staleMonths ?? STALE_MONTHS
+  const total = checked[0] * 12 + (checked[1] - 1) + months
+  const [y, m] = [Math.floor(total / 12), total % 12]
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  const due = Date.UTC(y, m, Math.min(checked[2], last))
+  return Date.UTC(built[0], built[1] - 1, built[2]) > due
+}
+
+/** The records the page draws as rows at their own anchors when it draws no rim radial: the projects (in Projects) and
+ *  the organisations (in Organisations), each only where the views list its section. */
+export function rowAnchors(model: PortalModel): Set<string> {
+  const views = portalSettings(model).views
+  return new Set([
+    ...(views.includes('projects') ? (model.projects ?? []).map(p => p.id) : []),
+    ...(views.includes('organisations') ? (model.organisations ?? []).map(o => o.id) : []),
+  ])
 }
 
 /** The sections the portal draws, in order (`orderOf`: the settings' views), each only if it has public content,
@@ -274,6 +381,17 @@ export function portalSections(model: PortalModel, now: Date = new Date()): { no
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
+
+/** The facts of a portal in the `rc` skin: how many organisations, projects and tools the model holds, in that order;
+ *  as `portalFacts`, one in the singular, and a zero left out. */
+export function rcFacts(model: PortalModel): { figure: string; label: string }[] {
+  const counts: [number, string, string][] = [
+    [model.organisations?.length ?? 0, 'organisation', 'organisations'],
+    [model.projects?.length ?? 0, 'project', 'projects'],
+    [model.tools?.length ?? 0, 'tool', 'tools'],
+  ]
+  return counts.filter(([n]) => n > 0).map(([n, one, many]) => ({ figure: String(n), label: plural(n, one, many) }))
+}
 
 /** The hero's facts (§12.2), each computed from the model: who moves funds (the treasury's threshold of its signers),
  *  how many chains the one treasury is on, how many grant pools are public. A fact whose source is absent is left
@@ -314,6 +432,9 @@ export function portalLead(model: PortalModel, id: PortalSectionId): string {
     case 'docs': return 'The documents, boards and repositories the work lives in.'
     case 'participate': return 'Where to show up and how to join: the calls, and the doors each group keeps open.'
     case 'writing': return model.projects ? 'What the commons has already published, newest first.' : 'What the DAO has published, newest first.'
+    case 'projects': return 'What we work on, each with its home, where it stands and when it was last checked.'
+    case 'tooling': return 'The tools we build here, and the shared tools our projects use.'
+    case 'organisations': return 'The organisations in the network, each with its own way in.'
   }
 }
 
@@ -401,14 +522,14 @@ export function confirmedOnly(model: PortalModel): PortalModel {
     for (const p of model.projects) if (!p.confirmed) { dropped.add(p.id); droppedSlugs.add(p.slug) }
     const unlinkHome = (h: PortalProject['home']): PortalProject['home'] => ('independent' in h || !dropped.has(h.id) ? h : { ...h, linked: false })
     out.projects = model.projects.filter(p => p.confirmed).map(p => {
-      const hidden = p.participants.filter(x => !named(x)).length
+      const hidden = (p.participants ?? []).filter(x => !named(x)).length
       const { cameFrom, movingTo } = p
       const next: PortalProject = {
         ...p,
         home: unlinkHome(p.home),
         lead: p.lead && named(p.lead) ? p.lead : null,
-        participants: p.participants.filter(named),
-        othersCount: p.othersCount + hidden,
+        participants: (p.participants ?? []).filter(named),
+        othersCount: (p.othersCount ?? 0) + hidden,
         connections: p.connections.filter(c => !dropped.has(c.to.id)),
       }
       if (cameFrom && !dropped.has(cameFrom.id)) next.cameFrom = cameFrom
@@ -472,13 +593,15 @@ export function confirmedOnly(model: PortalModel): PortalModel {
       ...p,
       centredOn: p.centredOn.filter(r => !dropped.has(r.id)),
       proposer: p.proposer && named(p.proposer) ? p.proposer : null,
-      contributors: p.contributors.filter(named),
-      othersCount: (p.othersCount ?? 0) + p.contributors.filter(x => !named(x)).length,
+      contributors: (p.contributors ?? []).filter(named),
+      othersCount: (p.othersCount ?? 0) + (p.contributors ?? []).filter(x => !named(x)).length,
     }))
   }
   // funds: only the reviewed and publishable, and only of what is shown (fail closed: an owner the model does not show,
   // or does not hold at all, takes its fund with it)
   if (model.funds) out.funds = model.funds.filter(f => f.confirmed && shownEnd(f.of.id))
+  // tools: only the confirmed, each used by what is shown; a network project as a tool only when it is shown itself
+  if (model.tools) out.tools = toolsOf(model.tools.filter(t => t.confirmed), id => !id.startsWith('project/') || shownProjects.has(id))
   if (model.documents) {
     out.documents = model.documents.filter(d => d.access === 'open').map(d => {
       if (!d.of || !dropped.has(d.of.id)) return d
@@ -494,7 +617,8 @@ export function confirmedOnly(model: PortalModel): PortalModel {
   }
   // Only the organisations something shown refers to are listed, and a count is kept only where the page draws what it
   // counts: the rest would name, by being listed, the unconfirmed entries that brought them here (final review 2, I2)
-  if (out.organisations) out.organisations = referredOrganisations(out)
+  // with no people (`peopleMode: 'none'`, R14) every organisation is listed: one row per organisation
+  if (out.organisations && model.peopleMode !== 'none') out.organisations = referredOrganisations(out)
   const listed = new Set((out.organisations ?? []).map(o => o.id))
   // an allow-list: a project's or proposal's count, and an organisation's only when it is listed
   if (out.othersOn) out.othersOn = Object.fromEntries(Object.entries(out.othersOn).filter(([id]) => id.startsWith('project/') || id.startsWith('proposal/') || listed.has(id)))
@@ -517,7 +641,7 @@ export function referredOrganisations(model: PortalModel): PortalOrganisation[] 
   for (const p of model.projects ?? []) {
     add(p.home); add(p.cameFrom); add(p.movingTo)
     for (const c of p.connections) add(c.to)
-    for (const x of [p.lead, ...p.participants]) x?.memberOf?.forEach(addId)
+    for (const x of [p.lead, ...(p.participants ?? [])]) x?.memberOf?.forEach(addId)
   }
   for (const c of model.calls ?? []) addId(c.hostId)
   for (const i of model.ideas ?? []) add(i.home)
@@ -534,4 +658,120 @@ export function referredOrganisations(model: PortalModel): PortalOrganisation[] 
     for (const o of all) if (keep.has(o.id) && o.partOf && !keep.has(o.partOf.id)) { keep.add(o.partOf.id); grew = true }
   }
   return all.filter(o => keep.has(o.id))
+}
+
+/** The tools that stay when only the entries `kept` says yes to are left: a tool whose own id goes, goes; `usedBy` loses
+ *  what goes; and a shared tool nothing shown uses any more goes (one built here stays: it is shown as a project). */
+function toolsOf(tools: PortalTool[], kept: (id: string) => boolean): PortalTool[] {
+  return tools.filter(t => kept(t.id))
+    .map(t => ({ ...t, usedBy: t.usedBy.filter(r => kept(r.id)) }))
+    .filter(t => t.builtHere || t.usedBy.length > 0)
+}
+
+/** The model without the entries `goes` says go (by id: a project, an organisation, a map node), and without anything
+ *  that would name them: a project at a home that goes, a connection, `cameFrom`/`movingTo`, an organisation's `partOf`
+ *  and project list, an organisation link (and its `through`), a call it hosts, an idea at it, a funding call's fits, a
+ *  document's `of`, a proposal's centre and partners, a fund of it, the joint-fundraising frame's ends, a person's
+ *  memberships and roles, a count, a map node and its links, a tool (`toolsOf`). A document of an entry that goes goes
+ *  too, as does a proposal with a partner that goes or whose centre is only what goes. In public, with people named, the
+ *  organisations are then narrowed again to those something kept refers to (`referredOrganisations`), as
+ *  `confirmedOnly` narrows them; with no people every organisation stays listed (R14). */
+function withoutEntries(model: PortalModel, goesById: (id: string) => boolean): PortalModel {
+  const atGoneHome = new Set((model.projects ?? []).filter(p => !('independent' in p.home) && goesById(p.home.id)).map(p => p.id))
+  const goes = (id: string | undefined) => id !== undefined && (goesById(id) || atGoneHome.has(id))
+  const out: PortalModel = { ...model }
+  if (model.projects) {
+    out.projects = model.projects.filter(p => !goes(p.id)).map(p => {
+      const next: PortalProject = { ...p, connections: p.connections.filter(c => !goes(c.to.id)) }
+      if (next.cameFrom && goes(next.cameFrom.id)) delete next.cameFrom
+      if (next.movingTo && goes(next.movingTo.id)) delete next.movingTo
+      return next
+    })
+  }
+  if (model.organisations) {
+    out.organisations = model.organisations.filter(o => !goes(o.id)).map(o => {
+      const next: PortalOrganisation = { ...o, projects: o.projects.filter(id => !goes(id)) }
+      if (next.partOf && goes(next.partOf.id)) delete next.partOf
+      return next
+    })
+  }
+  if (model.orgLinks) {
+    out.orgLinks = model.orgLinks.filter(l => !goes(l.from) && !goes(l.to)).map(l => {
+      const { through, ...rest } = l
+      const kept = (through ?? []).filter(id => !goes(id))
+      return kept.length ? { ...rest, through: kept } : rest
+    })
+  }
+  if (model.calls) out.calls = model.calls.filter(c => !goes(c.hostId))
+  if (model.ideas) out.ideas = model.ideas.filter(i => !goes(i.home.id))
+  if (model.funding) out.funding = model.funding.map(f => ({ ...f, fits: f.fits.filter(r => !goes(r.id)) }))
+  // a document of what goes, goes (spec §6.3: what would name a dropped entry goes with it); so does a proposal with a
+  // partner that goes, or whose centre is only what goes
+  if (model.documents) out.documents = model.documents.filter(d => !goes(d.of?.id))
+  if (model.proposals) {
+    out.proposals = model.proposals
+      .filter(p => !p.partners.some(r => goes(r.id)) && !(p.centredOn.length > 0 && p.centredOn.every(r => goes(r.id))))
+      .map(p => ({ ...p, centredOn: p.centredOn.filter(r => !goes(r.id)) }))
+  }
+  if (model.funds) out.funds = model.funds.filter(f => !goes(f.of.id))
+  if (model.jointFundraising) {
+    const { proposedContainer, for: forRef } = model.jointFundraising
+    out.jointFundraising = {
+      ...(proposedContainer && !goes(proposedContainer.ref.id) ? { proposedContainer } : {}),
+      ...(forRef && !goes(forRef.id) ? { for: forRef } : {}),
+    }
+  }
+  if (model.people) out.people = model.people.map(p => ({ ...p, memberOf: p.memberOf.filter(id => !goes(id)), roles: p.roles.filter(r => !goes(r.on)) }))
+  if (model.othersOn) out.othersOn = Object.fromEntries(Object.entries(model.othersOn).filter(([id]) => !goes(id)))
+  if (model.tools) out.tools = toolsOf(model.tools, id => !goes(id))
+  const items = model.map.items.filter(d => !goes(d.item.id))
+  const shown = new Set(items.map(d => d.item.id))
+  out.map = { ...model.map, items, links: model.map.links.filter(k => shown.has(k.from) && shown.has(k.to)) }
+  if (model.view === 'public' && model.peopleMode !== 'none' && out.organisations) {
+    out.organisations = referredOrganisations(out)
+    const listed = new Set(out.organisations.map(o => o.id))
+    if (out.othersOn) out.othersOn = Object.fromEntries(Object.entries(out.othersOn).filter(([id]) => !id.startsWith('organization/') || listed.has(id)))
+  }
+  out.facts = portalFacts(out) // no count says that something was dropped
+  return out
+}
+
+/** The model with no person in it (spec 2026-11-12 §6.4, "by the model"): every project's lead, participants, count and
+ *  Linear links go, keys and all (and its contact when it was the lead's own); a project whose home is a person (`independent`) goes, with every
+ *  reference to it; an idea's or proposal's proposer, a proposal's contributors and count; the people list, its counts
+ *  (`othersOn`, `othersInRkc`) and every person node of the map; and every count of people: a fund's `signers`, a hat's
+ *  wearer count ("5 wear it"). `peopleMode` is 'none'. With no people every organisation is listed (R14: one row per
+ *  organisation), not only those something refers to, so this narrows none. The facts are computed again
+ *  (`portalFacts`; a portal in the rc skin takes `rcFacts` after). */
+export function withoutPeople(model: PortalModel): PortalModel {
+  const independent = new Set((model.projects ?? []).filter(p => 'independent' in p.home).map(p => p.id))
+  const people = new Set(model.map.items.filter(d => d.item.kind === 'person').map(d => d.item.id))
+  const { people: _people, othersOn: _othersOn, othersInRkc: _othersInRkc, ...rest } = withoutEntries({ ...model, peopleMode: 'none' }, id => independent.has(id) || people.has(id))
+  const out: PortalModel = { ...rest, peopleMode: 'none' }
+  // the people-shaped keys go, not only their values: no empty lead, no empty list, no zero count, no Linear links
+  if (out.projects) {
+    out.projects = out.projects.map(({ lead, participants: _p, othersCount: _n, linear: _l, ...p }) => ({
+      ...p, contact: lead?.contact !== undefined && p.contact === lead.contact ? '' : p.contact,
+    }))
+  }
+  if (out.ideas) out.ideas = out.ideas.map(({ proposer: _, ...i }) => i)
+  if (out.proposals) out.proposals = out.proposals.map(({ proposer: _p, contributors: _c, othersCount: _n, ...p }) => p)
+  if (out.funds) out.funds = out.funds.map(({ signers: _, ...f }) => f)
+  out.hats = out.hats.map(h => ({ ...h, line: h.line.split(' · ').filter(part => !WEARERS.test(part.trim())).join(' · ') }))
+  out.facts = portalFacts(out)
+  return out
+}
+/** A hat line's wearer count ("8 wear it", "1 wears it"). */
+const WEARERS = /^\d+ wears? it$/
+
+/** Organisations on their own yes (spec 2026-11-12 §6.3), for a public portal whose config sets
+ *  `gate: { organizations: consent }`: only the organisations with `consented: true` stay, and anything that would name
+ *  one that goes goes with it (`withoutEntries`): its projects, and every project whose home is not an organisation that
+ *  stays (fail closed: a home not listed has not said yes either), each connection, link, call, idea, fund and tool
+ *  reference. An independent project has no organisation to ask, so this keeps it (`withoutPeople` drops it). Runs after
+ *  `confirmedOnly`, so it can only narrow. */
+export function orgConsentOnly(model: PortalModel): PortalModel {
+  const stays = new Set((model.organisations ?? []).filter(o => o.consented === true).map(o => o.id))
+  // fail closed: an organisation id the model names but does not list as consented goes, wherever it is named
+  return withoutEntries(model, id => id.startsWith('organization/') && !stays.has(id))
 }

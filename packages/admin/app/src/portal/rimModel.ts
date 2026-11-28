@@ -21,6 +21,7 @@
 import {
   ORG_LINK_LABEL, jointRows, type OrgLinkKind, type PortalMember, type PortalModel,
   type PortalProject, type PortalProposal, type ProjectStatus,
+  showsUnconfirmed,
 } from './portal.ts'
 import { centreOrganisation, portalSettings } from './settings.ts'
 
@@ -185,7 +186,7 @@ export function personHoldings(model: PortalModel, personId: string): PersonHold
 /** The rim radial of a portal model (see the module's head). */
 export function rimModel(model: PortalModel): RimModel {
   const c = context(model)
-  const members = model.view === 'members'
+  const members = showsUnconfirmed(model)
   const orgLinks = model.orgLinks ?? []
   const proposals = model.proposals ?? []
   const ownCalls = callsOf(model, c.centreId)

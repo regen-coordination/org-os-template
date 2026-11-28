@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildPortalModel } from '../../server/portal/build.ts'
 import { readPeople, type PeopleFile } from '../../server/portal/people.ts'
-import { cleanModel, leaks, sanitise, SanitiseError } from '../../server/portal/sanitise.ts'
+import { cleanModel, leaks, pageNameProblems, sanitise, SanitiseError } from '../../server/portal/sanitise.ts'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { HANDLES, PORTAL_NOW, makePortalInstance, makeVendor } from './fixture.ts'
 
@@ -101,5 +101,107 @@ describe('sanitise', () => {
         for (const h of HANDLES) expect(json).not.toContain(h)
       } finally { inst.cleanup() }
     })
+  })
+})
+
+describe('a people-free portal refuses any person\'s name', () => {
+  const people: PeopleFile = { people: [
+    { handle: 'ex-ana', title: 'Ana Example', full_name: 'Ana Example', roles: [], consent_status: 'yes' },
+    { handle: 'ex-bo', title: 'Bo', full_name: 'Bo Placeholder', roles: [], consent_status: 'no' },
+    { handle: 'ex-zoe', title: 'Zoë', full_name: 'Zoë Ünsample', roles: [], consent_status: 'no' },
+  ] }
+  const run = (model: unknown, opts?: Parameters<typeof sanitise>[2]) => { try { sanitise(asModel(model), people, opts); return null } catch (e) { return e as Error } }
+  const planted = (line: string) => ({ projects: [{ line }], organisations: [{ line: 'plain' }] })
+
+  it('a full name planted in a project line is refused by path, never by name', () => {
+    const err = run(planted('Led by Ana Example, with a yes'), { peopleNone: true })
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(err!.message).toMatch(/projects\[0\]\.line/)
+    expect(err!.message).toContain("a person's name in projects[0].line")
+    expect(err!.message).not.toMatch(/Ana|Example|Placeholder/i)
+  })
+
+  it('a deny entry in an organisation line is refused and never echoed', () => {
+    const err = run({ projects: [], organisations: [{ line: 'a word about Quux Fictional here' }] }, { peopleNone: true, deny: ['Quux Fictional'] })
+    expect(err).toBeInstanceOf(SanitiseError)
+    expect(err!.message).toMatch(/organisations\[0\]\.line/)
+    expect(err!.message).not.toMatch(/Quux|Fictional/i)
+  })
+
+  it('an allowed text passes, case-insensitively', () => {
+    expect(run(planted('Ana Example'), { peopleNone: true, allow: ['ana example'] })).toBeNull()
+  })
+
+  it('without peopleNone, behaviour is today\'s (the name is not checked)', () => {
+    expect(run(planted('Led by Ana Example'))).toBeNull()
+    expect(run(planted('Led by Ana Example'), { deny: ['Ana Example'] })).toBeNull()
+  })
+
+  it('a single word (a first name) planted is no error', () => {
+    expect(run(planted('Ana and Bo and Zoë were here'), { peopleNone: true })).toBeNull()
+  })
+
+  it('matches whole phrases only, any case', () => {
+    expect(run(planted('the ana examples'), { peopleNone: true })).toBeNull()
+    expect(run(planted('ANA EXAMPLE.'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
+  })
+
+  it('an accented name is matched as a whole phrase', () => {
+    expect(run(planted('by zoë ünsample'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
+    expect(run(planted('by zoë ünsamplé'), { peopleNone: true })).toBeNull()
+  })
+
+  it('finds a name across separators: a hyphen in a URL, an underscore in an id, a double or non-breaking space, joined (I3)', () => {
+    const hit = (s: string) => run(planted(s), { peopleNone: true })
+    for (const s of ['https://example.test/ana-example/notes', 'id: ana_example', 'Ana  Example', 'Ana Example', 'Ana\u00a0Example', 'Ana\u2009Example', 'see anaexample.test', 'ANAEXAMPLE']) {
+      const err = hit(s)
+      expect(err, JSON.stringify(s)).toBeInstanceOf(SanitiseError)
+      expect(err!.message).toContain("a person's name in projects[0].line")
+      expect(err!.message).not.toMatch(/Ana|Example/i)
+    }
+    // still whole: a longer word is not the name
+    for (const s of ['anaexamples', 'the ana-examples', 'banaexample']) expect(hit(s), s).toBeNull()
+    // NFC both sides: a decomposed accent is the same letter
+    expect(hit('by Zoe\u0308 U\u0308nsample')).toBeInstanceOf(SanitiseError)
+    expect(hit('by zoë-ünsample')).toBeInstanceOf(SanitiseError)
+    // the allow list clears the separated and joined forms of the text it allows
+    expect(run(planted('ana-example'), { peopleNone: true, allow: ['Ana Example'] })).toBeNull()
+    // a deny phrase is found the same way
+    expect(run({ projects: [], organisations: [{ line: 'quux_fictional' }] }, { peopleNone: true, deny: ['Quux Fictional'] })).toBeInstanceOf(SanitiseError)
+  })
+
+  it('a multi-word alias is a name; a one-word alias is not (I3)', () => {
+    const withAlias: PeopleFile = { people: [{ handle: 'ex-cy', title: 'Cy', full_name: 'Cy Sample', aliases: ['The Fictional Gardener', 'Cyx'], roles: [], consent_status: 'no' }] }
+    const go = (line: string) => { try { sanitise(asModel(planted(line)), withAlias, { peopleNone: true }); return null } catch (e) { return e as Error } }
+    expect(go('tended by the fictional gardener')).toBeInstanceOf(SanitiseError)
+    expect(go('the-fictional-gardener.test')).toBeInstanceOf(SanitiseError)
+    expect(go('Cyx and Cy were here')).toBeNull()
+  })
+})
+
+describe('the name check over a prerendered page', () => {
+  const people: PeopleFile = { people: [{ handle: 'ex-ana', title: 'Ana Example', full_name: 'Ana Example', roles: [], consent_status: 'yes' }] }
+  it('reads the text across tags, React\'s comments and entities, and each attribute; never says the name', () => {
+    expect(pageNameProblems('<h1>Studio Ana</h1><p>Example of a commons</p>', people)).toEqual(["a person's name in portal.html"])
+    expect(pageNameProblems('<span>Ana<!-- --> <!-- -->Example</span>', people)).toEqual(["a person's name in portal.html"])
+    expect(pageNameProblems('<p>Ana&#x20;Example</p>', people)).toContain("a person's name in portal.html")
+    expect(pageNameProblems('<a aria-label="Led by Ana Example">x</a>', people)).toEqual(["a person's name in portal.html (an attribute)"])
+    expect(pageNameProblems('<p>Quux Fictional</p>', people, { deny: ['Quux Fictional'] })).toEqual(["a person's name in portal.html"])
+  })
+  it('a clean page, or an allowed text, has no problems', () => {
+    expect(pageNameProblems('<h1>Ana</h1><p>An example</p>', { people: [] })).toEqual([])
+    expect(pageNameProblems('<p>Ana Examples</p>', people)).toEqual([])
+    expect(pageNameProblems('<a title="Ana" aria-label="Example">x</a>', people)).toEqual([])
+    expect(pageNameProblems('<p>the Ana Example Prize</p>', people, { allow: ['Ana Example'] })).toEqual([])
+  })
+})
+
+describe('a problem line never names a person or a deny entry', () => {
+  it('a deny entry inside a dropped group url is [name]', () => {
+    const m2: any = { documents: [{ id: 'document/g', url: 'https://x.example/Quux Fictional', access: 'group' }], note: { href: 'https://x.example/Quux Fictional' } }
+    const stats = cleanModel(m2)
+    const problems = leaks(m2, stats, [], { phrases: [], deny: ['Quux Fictional'], allow: [] })
+    expect(problems.join('\n')).toContain('[name]')
+    expect(problems.join('\n')).not.toMatch(/Quux|Fictional/i)
   })
 })

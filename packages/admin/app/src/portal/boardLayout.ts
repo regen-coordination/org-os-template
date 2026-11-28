@@ -40,6 +40,8 @@ export const BOARD_SPACE = {
 type Space = (typeof BOARD_SPACE)[BoardMode]
 /** A card's width on a board with room for it (iteration 4n's at 1440): a wider canvas widens the gutters, not the cards. */
 export const BOARD_CARD = 184
+/** A frame of more cards than this goes in a band across the board, under its columns (iteration 4p). */
+export const BAND_MIN = 6
 /** The widest gutter (iteration 4o: about 96, so a line between two frames has room for its word); a wider canvas leaves
  *  the rest either side. */
 export const BOARD_GUTTER_MAX = 112
@@ -281,11 +283,16 @@ export function boardLayout(board: Pick<Board, 'frames' | 'links' | 'quiet'> & P
   const core = at('core')[0]
   const container = at('container')[0]
   const nestedCore = core !== undefined && host !== undefined && core.inside === host.label
-  const homes = [...at('home'), ...at('extra')]
+  // a frame holding many cards (a network's nodes, its funders) goes in a band under the columns, across the board, as
+  // many cards to a row as it has room for (iteration 4p, the sourced network maps); in one column it is like any other
+  const big = (f: BoardFrame) => mode !== 'one' && f.ids.length > BAND_MIN
+  const homes = [...at('home'), ...at('extra')].filter(f => !big(f))
+  const bands = [...at('home'), ...at('extra')].filter(big)
   // whether a home has a link (any, resting or not) with a frame's own card
   const tiedTo = (f: BoardFrame | undefined) => (h: BoardFrame) => f?.head !== undefined && h.head !== undefined
     && board.links.some(k => (k.from === f.head && k.to === h.head) || (k.to === f.head && k.from === h.head))
-  const toHost = tiedTo(host)
+  // with no host, the core is what the columns line up with
+  const toHost = tiedTo(host ?? core)
   const toContainer = tiedTo(container)
 
   const out: Out = { nodes: [], frames: [] }
@@ -299,7 +306,7 @@ export function boardLayout(board: Pick<Board, 'frames' | 'links' | 'quiet'> & P
       ...(coreBlock && !nestedCore ? [coreBlock] : []),
       ...[...at('people'), ...at('also')].map(f => frameBlock(f, { cols: 2, w: width, stack: false }, sp, cx)),
       ...(container ? [frameBlock(container, two, sp, cx)] : []),
-      ...homes.map(f => frameBlock(f, two, sp, cx)),
+      ...[...homes, ...bands].map(f => frameBlock(f, two, sp, cx)),
     ], gutter)
     all.draw(0, 0, out)
     height = all.h
@@ -344,9 +351,9 @@ export function boardLayout(board: Pick<Board, 'frames' | 'links' | 'quiet'> & P
     // the homes the host has a link with beside it, the first level with its card; the container atop the outer column
     // (in two, after them), the homes it has a link with under it
     const placed = new Set<BoardFrame>()
-    for (const f of homes) if (toHost(f)) { put(0, f, f.head, host?.head); placed.add(f) }
+    for (const f of homes) if (toHost(f)) { put(0, f, f.head, (host ?? core)?.head); placed.add(f) }
     // the container's own card last in its frame when a home it has a link with goes under it: their line is short
-    if (container) put(rc - 1, container, container.head, host?.head, homes.some(f => !toHost(f) && toContainer(f)))
+    if (container) put(rc - 1, container, container.head, (host ?? core)?.head, homes.some(f => !toHost(f) && toContainer(f)))
     for (const f of homes) if (!placed.has(f) && toContainer(f)) { put(container ? where.get(container)! : 0, f, f.head, container?.head); placed.add(f) }
     // the rest near the frame they have the most links with: under it on the right, level with their card
     const ids = new Map(frames.map(f => [f, new Set(f.ids)]))
@@ -371,6 +378,14 @@ export function boardLayout(board: Pick<Board, 'frames' | 'links' | 'quiet'> & P
     }
     height = Math.max(left, ...cols.map(c => c.bottom))
     total = Math.max(total, ...out.frames.map(f => f.x + f.w - x0))
+    // the bands, one under another, under everything else, each as many cards to a row as the board's width holds
+    const per = Math.max(2, Math.floor((total - 2 * pad + sp.across) / (w + sp.across)))
+    for (const f of bands) {
+      const b = frameBlock(f, { cols: per, cw: w, stack: false }, sp, cx)
+      height += g
+      b.draw(x0, height, out)
+      height += b.h
+    }
   }
   // in one column, an organisation's link between two frames rests unseen: it would run the board's whole height
   const hush = mode === 'one' ? [...(board.rest ?? [])].filter(k => { const [a, b] = k.split('>'); return a!.startsWith('organization/') && b!.startsWith('organization/') }) : []

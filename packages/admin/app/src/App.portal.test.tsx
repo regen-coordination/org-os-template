@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
+import { PortalPage } from './portal/PortalPage.tsx'
 import App from './App.tsx'
 import { fetchRoutes } from './test/fetchRoutes.ts'
 import { renderAt } from './test/render.tsx'
@@ -24,6 +26,22 @@ describe('/portal from the instance', () => {
     fetchRoutes({ ...baseRoutes(), 'GET /api/portal': named('Instance Network') })
     renderAt(<App />, '/portal')
     await waitFor(() => expect(document.title).toBe('Instance Network'))
+    expect(notice()).toBeNull()
+  })
+
+  it('draws over a prerendered page: the build\'s markup is replaced by the client\'s, never doubled', async () => {
+    // a portal build puts the server render into the root (server/portal/site.ts); main.tsx mounts with createRoot
+    const root = document.body.appendChild(document.createElement('div'))
+    root.id = 'root'
+    root.innerHTML = renderToString(<PortalPage model={named('Built Network')} />)
+    expect(root.textContent).toContain('Built Network')
+    fetchRoutes({ ...baseRoutes(), 'GET /api/portal': named('Instance Network') })
+    renderAt(<App />, '/portal', { container: root })
+    await waitFor(() => expect(document.title).toBe('Instance Network'))
+    expect(root.querySelectorAll('.portal-page')).toHaveLength(1)
+    expect(root.querySelectorAll('h1')).toHaveLength(1)
+    expect(root.textContent).toContain('Instance Network')
+    expect(root.textContent).not.toContain('Built Network')
     expect(notice()).toBeNull()
   })
 
