@@ -374,9 +374,9 @@
 .wall-land-defs { position: absolute; }
 .wall-places { display: grid; gap: var(--sp-8); margin: 0; }
 .wall-places svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }
-.wall-places canvas { display: block; inline-size: min(100%, 36rem); aspect-ratio: 1; margin-inline: auto; touch-action: pan-y; cursor: grab; }
-.wall-land { fill: none; stroke: var(--faint); stroke-width: 1; stroke-linecap: round; }
-.wall-pin { fill: var(--accent); stroke: var(--paper); stroke-width: 0.4; }
+.wall-globe canvas { display: block; inline-size: 100%; max-inline-size: var(--w-portal-lead); aspect-ratio: 1; margin-inline: auto; touch-action: pan-y; cursor: grab; }
+.wall-land { fill: none; stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-linecap: round; }
+.wall-pin { fill: var(--accent); stroke: var(--paper); stroke-width: var(--stroke-edge); vector-effect: non-scaling-stroke; }
 a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
 .wall-globe-now { min-block-size: var(--lh-ui); margin: 0; text-align: center; color: var(--mute); font-size: var(--fs-meta); }
 /* A wall's map board: members on a ring, solid links published by both sides, faint by one. */

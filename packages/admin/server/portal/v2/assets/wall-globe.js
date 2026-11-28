@@ -14,9 +14,10 @@
       var a = c.closest('a')
       return { p: c.getAttribute('data-lat') * RAD, l: c.getAttribute('data-lon') * RAD, name: (c.querySelector('title') || {}).textContent || '', a: a, x: 0, y: 0, k: -1 }
     })
-    var now = document.createElement('p'); now.className = 'wall-globe-now'
+    var now = fig.querySelector('.wall-globe-now')
+    if (!now) return
     canvas.setAttribute('aria-hidden', 'true') // the flat map, cards and rows hold every group for a reader without a pointer
-    svg.parentNode.insertBefore(canvas, svg); svg.parentNode.insertBefore(now, svg); svg.style.display = 'none'
+    svg.parentNode.insertBefore(canvas, now); svg.style.display = 'none'
     var still = matchMedia('(prefers-reduced-motion: reduce)'), lon = -20, lat = 12, size = 0, dpr = 1, drag = null, over = null, inside = false, seen = true, last = 0
     function token(n) { return getComputedStyle(fig).getPropertyValue(n).trim() }
     function project(l, p) {

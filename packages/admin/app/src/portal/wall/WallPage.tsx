@@ -134,6 +134,7 @@ function PlaceMap({ items, turns }: { items: BoardModel['items']; turns: boolean
   const placed = items.filter(i => i.at)
   return (
     <figure className={turns ? 'wall-places wall-globe' : 'wall-places'}>
+      {turns && placed.length > 0 && <p className="wall-globe-now" />}
       {placed.length > 0 && (
         <svg viewBox="0 0 360 150" role="group" aria-label={`A map of ${placed.length} place${placed.length === 1 ? '' : 's'}`}>
           <use href="#wall-land" className="wall-land" />
