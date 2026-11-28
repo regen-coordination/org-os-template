@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { PORTALS_DIR, PortalConfigError } from '../config.ts'
 import { parseWallConfig, STARTERS } from './shape.ts'
 
-/** The starters written so far: Group, Network and Shelf come with slice 2. */
-export const WRITTEN = ['project'] as const
+/** The starters written so far: all four (slice 1 wrote project, slice 2 the other three). */
+export const WRITTEN = ['project', 'group', 'network', 'shelf'] as const
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 
 export function newPortal(repo: string, name: string, starter: string): string {

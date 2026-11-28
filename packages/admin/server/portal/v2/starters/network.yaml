@@ -1,0 +1,29 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Network portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter network`.
+# Its boards read the network's index (build with --index <the index folder>): only what members published from
+# their own accounts, never a member that asked not to be connected, needs and offers while open.
+portal: 2
+starter: network
+about: organization/{{name}}
+theme: plain
+copy:
+  title: "{{name}}"
+  eyebrow: "A network of groups"
+  headline: "One sentence: what the groups in this network share."
+boards:
+  - kind: members
+    source: { index: {} }
+  - kind: map
+    source: { index: {} }
+  - kind: knows
+    source: { index: { limit: 8 } }
+  - kind: asks
+    source: { index: {} }
+  - kind: latest
+    source: { index: { limit: 10 } }
+  - kind: joining
+    source:
+      list:
+        - { title: "Who can join", text: "A group, not a person: one sentence on which groups." }
+        - { title: "How", text: "Publish a link to the network from your group's account; the network publishes its half." }
+audience: public
