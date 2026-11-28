@@ -346,6 +346,10 @@
   font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--mono); }
 .wall-scale li[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .wall-cards { margin: 0; padding: 0; list-style: none; } /* a list of cards on the band's edge, as the portal's own cards sit */
+/* A card's title as a link: its own class, because the top bar's (.portal-link) folds away under 900px and never wraps. */
+.wall-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.wall-link:hover { text-decoration: underline; }
+.wall-link:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
 .wall-map { display: grid; gap: var(--sp-8); margin: 0; }

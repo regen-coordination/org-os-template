@@ -68,7 +68,7 @@ describe('a wall', () => {
     expect(html).toMatch(/aria-current="step"[^>]*>in first use</)
     expect(html).toContain('MIT')
     expect(html).toContain('<ul class="portal-cards wall-cards">') // a list of cards sits on the band's edge, no list indent
-    expect(html).toContain('href="../co-fund/"')
+    expect(html).toContain('<a class="wall-link" href="../co-fund/">') // a card's title link: never the top bar's, which folds away under 900px
     expect(html).not.toContain('Nothing yet')
     expect(html).not.toContain(M)
   })
