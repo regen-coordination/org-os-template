@@ -1,0 +1,25 @@
+entries:
+  open-call:
+    title: The open call
+    host: home-a
+    cadence: Weekly
+    timezone: UTC
+    for_whom: Anyone
+    join_url: https://call.example/join
+    host_consent: 'yes'
+    consent_note: 2026-11-05 by email
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/calls.md
+  ask-call:
+    title: The ask call
+    host: home-b
+    cadence: Monthly
+    timezone: UTC
+    for_whom: Members
+    join_ask: the B forum
+    host_consent: unasked
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/calls.md

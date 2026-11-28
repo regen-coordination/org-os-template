@@ -1,0 +1,10 @@
+# Layer-B extension entities of this pack. CONTRACT (toolkit-framework K4): each maps to a real Layer-A core type.
+# `project` is NOT declared here: it is already a framework entity (toolkit-framework/schemas/extension-entities.yaml,
+# maps to case-study), and redeclaring it throws "collides with core". The pack ships schemas/project.yaml only.
+entities:
+  call:        { maps_to_core: practice, description: "A recurring call a network holds: who hosts it, when, and who it is for." }
+  idea:        { maps_to_core: question, description: "An idea, proposal or hatched project as its home organisation records it, with the home's own status word kept verbatim." }
+  opportunity: { maps_to_core: artifact, description: "A funding opportunity as read at its source: funder, link and close date, with no amount." }
+  document:    { maps_to_core: artifact, description: "A document, board, dataset or repository the work lives in: its kind, its link and who may open it (open or group)." }
+  proposal:    { maps_to_core: artifact, description: "A joint application in preparation: the opportunity it is for, the projects it is centred on and its partners. Its people are in the people file." }
+  fund:        { maps_to_core: artifact, description: "One of the network's own funds: its kind, chain, address and whose it is; its signers a count, never named." }

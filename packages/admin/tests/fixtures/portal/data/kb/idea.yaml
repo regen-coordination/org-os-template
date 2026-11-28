@@ -1,0 +1,37 @@
+entries:
+  # Hatched into alpha: drawn in alpha, not in Ideas.
+  hatched-idea:
+    title: The hatched idea
+    home: home-a
+    stage: project
+    home_status: hatched
+    home_record: other-os:idea-007
+    proposer_consent: 'yes'
+    consent_note: 2026-11-05 by email
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/ideas.md
+  # No stage: derived from the home's word (approved -> proposal).
+  open-idea:
+    title: The open idea
+    home: home-a
+    home_status: approved
+    home_record: other-os:idea-008
+    proposer_consent: 'yes'
+    consent_note: 2026-11-05 by email
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/ideas.md
+  # Members only.
+  quiet-idea:
+    title: The quiet idea
+    home: home-b
+    stage: idea
+    home_status: surfaced
+    outcome: parked
+    proposer_consent: unasked
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/ideas.md

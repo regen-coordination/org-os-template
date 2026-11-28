@@ -4,6 +4,7 @@ import type { ProposeInput } from '../../server/proposals/propose.ts'
 import type { PrepareResult } from '../../server/proposals/prepare.ts'
 import type { OutcomeReading } from '../../server/systems/driver.ts'
 import type { EventInput } from '../../server/proposals/events.ts'
+import type { PortalModel } from './portal/portal.ts'
 import type { Actor } from '../../server/actor.ts'
 import type { BoardRead } from '../../server/boards/types.ts'
 import type { InstanceBar } from '../../server/instanceBar.ts'
@@ -338,6 +339,10 @@ export interface FedInvite { id: string; link: string; text: string; expires: st
 
 export const api = {
   status: () => fetchJSON<Status>('/api/status'),
+  // The portal: the instance's public model, and the members' preview (guarded); `name` picks one of its portals
+  // (`portals/<name>.yaml`), else its first. `{ configured: false }`: no network map here.
+  portal: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal${name ? `?portal=${enc(name)}` : ''}`),
+  portalMembers: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal/members${name ? `?portal=${enc(name)}` : ''}`),
   registries: () => fetchJSON<RegistrySummary[]>('/api/registries'),
   registry: (name: string) => fetchJSON<RegistryRead>(`/api/registries/${enc(name)}`),
   /** Walk M5: the last commit of a record no adapter makes a Resource of (members only; 404 for one not held). */

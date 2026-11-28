@@ -1,0 +1,7 @@
+entries:
+  test-src:
+    title: Test source
+    type: repo
+    origin_prefixes: [repos/test-src/]
+    public_use: ok-with-caveat
+    maturity: reviewed

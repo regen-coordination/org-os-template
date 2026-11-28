@@ -5,6 +5,7 @@ import { PortalPage } from './PortalPage.tsx'
 import { MembersOnly } from './MembersOnly.tsx'
 import { portalSections } from './portal.ts'
 import { PORTAL_PUBLIC } from '../test/fixtures/house/portal.ts'
+import { NETWORK_PROJECTS, PORTAL_NETWORK_MEMBERS, PORTAL_NETWORK_PUBLIC } from '../test/fixtures/house/portalNetwork.ts'
 import { FIXED_NOW } from '../test/fixtures/parts.ts'
 
 /** L9 renders the portal on the server (E-A2; L9 plan Tasks 15–16): `renderToString(<PortalPage model={model} />)` with no
@@ -45,5 +46,28 @@ describe('the portal on the server', () => {
 
   it('draws "Members only" for an embed that does not resolve, with nothing else', () => {
     expect(renderToString(<MembersOnly />)).toMatch(/^<p class="portal-mo"><svg [^>]*aria-hidden="true"[^>]*>[\s\S]*<\/svg>Members only<\/p>$/)
+  })
+})
+
+describe('the network sections on the server', () => {
+  it('renders on the server: every record is in the HTML, inside its row, with no window', () => {
+    expect(typeof window).toBe('undefined')
+    const out = unescape(renderToString(<PortalPage model={PORTAL_NETWORK_MEMBERS} now={FIXED_NOW} />))
+    for (const p of NETWORK_PROJECTS) {
+      expect(out).toMatch(new RegExp(`<details class="portal-prow" id="project-${p.slug}"><summary`))
+      expect(out).toContain(`project/${p.slug}</span>`) // the record's id line: drawn, not fetched later
+    }
+    expect(out).toContain('not yet confirmed by its lead')
+    expect(out).toContain('last checked 5 Nov 2026')
+    expect(out).not.toContain('Connected, with no project here')
+    expect(out).toContain('id="docs"')
+    expect(out).toContain('id="proposal-local-ai-bid"')
+    expect(out).not.toMatch(/repos\//)
+    expect(out).not.toMatch(/house/i)
+    const pub = renderToString(<PortalPage model={PORTAL_NETWORK_PUBLIC} now={FIXED_NOW} />)
+    expect(pub).not.toContain('not yet confirmed')
+    expect(pub).toContain('and 2 others')
+    expect(pub).not.toContain('group only')
+    expect(pub).not.toContain('proposal-vault-bid')
   })
 })

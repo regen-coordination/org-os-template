@@ -9,10 +9,23 @@ export interface Box { x: number; y: number; w: number; h: number }
 export interface EdgeGeometry { d: string; length: number; x: number; y: number; dx: number; dy: number }
 
 /** §8.2's edges: two nodes side by side in a row are joined by a straight line between their facing sides; any
- *  other two by a vertical cubic from the upper node's bottom centre to the lower one's top centre. The path runs from
- *  `src` to `tgt`, so a dash moving along it moves the edge's way. */
-export function edgeGeometry(src: Box, tgt: Box): EdgeGeometry {
-  const sideBySide = src.y < tgt.y + tgt.h && tgt.y < src.y + src.h && (src.x + src.w <= tgt.x || tgt.x + tgt.w <= src.x)
+ *  other two by a vertical cubic from the upper node's bottom centre to the lower one's top centre. On a map laid out
+ *  in single columns (`across`: a grouped map's), two nodes apart side to side but not in a row are joined by a level
+ *  cubic between their facing sides instead. The path runs from `src` to `tgt`, so a dash moving along it moves the
+ *  edge's way. */
+export function edgeGeometry(src: Box, tgt: Box, across = false): EdgeGeometry {
+  const apart = src.x + src.w <= tgt.x || tgt.x + tgt.w <= src.x
+  const sideBySide = src.y < tgt.y + tgt.h && tgt.y < src.y + src.h && apart
+  if (across && apart && !sideBySide) {
+    const right = src.x < tgt.x
+    const [x1, y1] = [right ? src.x + src.w : src.x, src.y + src.h / 2]
+    const [x2, y2] = [right ? tgt.x : tgt.x + tgt.w, tgt.y + tgt.h / 2]
+    const mx = (x1 + x2) / 2
+    // the cubic's direction halfway: (.75 Δx, 1.5 Δy)
+    const [tx, ty] = [0.75 * (x2 - x1), 1.5 * (y2 - y1)]
+    const t = Math.hypot(tx, ty) || 1
+    return { d: `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`, length: Math.hypot(x2 - x1, y2 - y1), x: mx, y: (y1 + y2) / 2, dx: tx / t, dy: ty / t }
+  }
   if (sideBySide) {
     const right = src.x < tgt.x
     const [x1, y1] = [right ? src.x + src.w : src.x, src.y + src.h / 2]
@@ -91,6 +104,8 @@ export interface HouseEdgeData extends Record<string, unknown> {
   on: boolean
   dim: boolean
   invalid?: boolean
+  /** A link of the records not yet confirmed: drawn dashed. */
+  dashed?: boolean
   flow: { dir: 'along' | 'against'; phase: 'travelling' | 'path' } | null
 }
 
@@ -98,7 +113,7 @@ export interface HouseEdgeData extends Record<string, unknown> {
  *  flow's path, the travelling dash over it while value moves, and its label on a canvas-coloured pill. */
 export function HouseEdge({ data }: EdgeProps<Edge<HouseEdgeData>>) {
   const e = data!
-  const cls = ['hedge', e.on ? 'is-on' : null, e.dim ? 'is-dim' : null, e.invalid ? 'is-bad' : null,
+  const cls = ['hedge', e.on ? 'is-on' : null, e.dim ? 'is-dim' : null, e.invalid ? 'is-bad' : null, e.dashed ? 'is-dash' : null,
     e.flow?.phase === 'travelling' ? 'is-travelling' : null, e.flow?.phase === 'path' ? 'is-path' : null].filter(Boolean).join(' ')
   return <>
     <path className={cls} d={e.d} />

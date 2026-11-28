@@ -69,7 +69,7 @@ export function kindIcon(kind: string): IconName {
     case 'link': return 'link'
     case 'wallet': return 'wallet'
     case 'proposal': return 'proposal'
-    case 'meeting': return 'people'
+    case 'meeting': case 'person': return 'people'
     case 'task': return 'check'
     case 'page': case 'project': default: return 'file'
   }

@@ -1,0 +1,24 @@
+entries:
+  home-a:
+    title: Home A
+    type: organization
+    line: Home A's own line.
+    url: https://a.example
+    way_in: https://a.example/join
+    dao_uri: https://a.example/.well-known/dao.json
+    org_type: working group
+    part_of: home-b
+    proposed_container: home-b
+    proposed_container_note: Proposed at a sync as the shared container for fundraising together; under discussion, not agreed.
+    maturity: reviewed
+    last_reviewed: '2026-11-01'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md
+  home-b:
+    title: Home B
+    type: organization
+    line: Home B, not yet reviewed.
+    url: https://b.example
+    maturity: draft
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md

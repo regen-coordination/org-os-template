@@ -1,0 +1,63 @@
+# Invented people. Every handle differs from its title, so a handle in the output is a leak, not a coincidence.
+people:
+  - handle: h-q7
+    title: Quinn
+    full_name: Quinn Fullname-Q7
+    affiliation: Affiliation-Q7
+    contact: "@quinn on the forum"
+    roles:
+      - { on: project/alpha, role: lead }
+      - { on: project/delta, role: participant }
+      - { on: proposal/joint-bid, role: proposer }
+      - { on: proposal/joint-bid, role: contributor }
+    consent_status: 'yes'
+    consent_note: 2026-11-05 by email PEOPLE-NOTE-Q7
+    withdrawn: null
+  - handle: h-r2
+    title: Rosa
+    full_name: Rosa Fullname-R2
+    roles:
+      - { on: project/alpha, role: participant }
+      - { on: project/zeta, role: participant }
+      - { on: proposal/joint-bid, role: contributor }
+    consent_status: 'yes'
+    consent_note: 2026-11-05 by email
+  - handle: h-s3
+    title: Sam
+    full_name: Sam Fullname-S3
+    contact: sam-private-contact@example.org
+    roles:
+      - { on: project/alpha, role: participant }
+      - { on: project/beta, role: lead }
+      - { on: proposal/joint-bid, role: contributor }
+    consent_status: unasked
+  - handle: h-t4
+    title: Tove
+    full_name: Tove Fullname-T4
+    roles:
+      - { on: project/alpha, role: participant }
+    consent_status: 'yes'
+    consent_note: 2026-11-01 by email
+    withdrawn: '2026-11-04'
+  - handle: h-u5
+    title: Uma
+    full_name: Uma Fullname-U5
+    roles:
+      - { on: idea/open-idea, role: proposer }
+      - { on: idea/hatched-idea, role: proposer }
+    consent_status: 'yes'
+    consent_note: 2026-11-05 by email
+  - handle: h-v6
+    title: Vic
+    roles:
+      - { on: idea/quiet-idea, role: proposer }
+      - { on: project/gamma, role: lead }
+      - { on: proposal/quiet-bid, role: proposer }
+    consent_status: 'no'
+  - handle: h-w7
+    title: Wren
+    full_name: Wren Fullname-W7
+    roles:
+      - { on: proposal/joint-bid, role: contributor }
+    consent_status: 'yes'
+    consent_note: 2026-11-05 by email

@@ -1,0 +1,95 @@
+# The fixture's connections, as framework relationship-record entries (the demo instance's shape, gap 2): subject
+# project/<slug>, a pack predicate, a typed object, the source in `evidence` (a URL) or, as a text citation, in the
+# framework-private `additional_provenance.source`. Publishable (reviewed, ok-with-caveat) only when both ends are
+# public; otherwise requires-community-consent, which the floor refuses.
+entries:
+  # alpha's: to a public project; to gamma (its yes and review, but its home has no entry, so never shown publicly);
+  # to zeta (no yes); and two to home-b, an organisation not yet reviewed (works with, and came from).
+  alpha--uses--beta:
+    title: Alpha — uses — Beta
+    subject: project/alpha
+    predicate: uses
+    object: project/beta
+    evidence: https://src.example/beta
+    direction: directed
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  alpha--part-of--gamma:
+    title: Alpha — part_of — Gamma
+    subject: project/alpha
+    predicate: part_of
+    object: project/gamma
+    additional_provenance:
+      source: repos/test-src/notes.md (a meeting)
+    direction: directed
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  alpha--uses--zeta:
+    title: Alpha — uses — Zeta
+    subject: project/alpha
+    predicate: uses
+    object: project/zeta
+    evidence: https://src.example/zeta
+    direction: directed
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md
+  alpha--collaborates-with--home-b:
+    title: Alpha — collaborates_with — Home B
+    subject: project/alpha
+    predicate: collaborates_with
+    object: organization/home-b
+    evidence: https://src.example/b
+    direction: directed
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md
+  alpha--hosted-by--home-b:
+    title: Alpha — hosted_by — Home B
+    subject: project/alpha
+    predicate: hosted_by
+    object: organization/home-b
+    evidence: https://src.example/old
+    scope: ended:2026-10
+    direction: directed
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md
+  # iota's: a text citation to a public project; a private meeting's title to home-b; an organisation with no entry.
+  iota--uses--alpha:
+    title: Iota — uses — Alpha
+    subject: project/iota
+    predicate: uses
+    object: project/alpha
+    additional_provenance:
+      source: lf-work-os data/projects.yaml#x (note)
+    direction: directed
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  iota--collaborates-with--home-b:
+    title: Iota — collaborates_with — Home B
+    subject: project/iota
+    predicate: collaborates_with
+    object: organization/home-b
+    additional_provenance:
+      source: refi-dao-os 261104 Private Meeting Title
+    direction: directed
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md
+  iota--collaborates-with--no-such-org:
+    title: Iota — collaborates_with — no-such-org
+    subject: project/iota
+    predicate: collaborates_with
+    object: organization/no-such-org
+    evidence: https://src.example/n
+    direction: directed
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md

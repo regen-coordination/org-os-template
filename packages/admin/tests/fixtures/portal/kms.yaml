@@ -1,0 +1,12 @@
+instance: test-commons
+adapter: repo-data
+target: .
+peers: {}
+publish:
+  gate: kms/portal-gate.mjs
+  types_opt_in: [project, call, idea, opportunity, document, proposal, fund]
+  base_url: https://commons.example
+  pages: true
+extensions: [org-os-network-map]
+portal:
+  people: data/private/people.yaml

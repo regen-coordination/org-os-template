@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { AddressChip } from '../elements/atoms/AddressChip.tsx'
 import { ChainList } from '../elements/atoms/ChainChip.tsx'
 import { applyTheme } from '../theme.ts'
@@ -11,7 +11,13 @@ import { Ledger, WritingLedger } from './Ledger.tsx'
 import { MapPlate } from './MapPlate.tsx'
 import { PoolCard } from './PoolCard.tsx'
 import { SignerDots } from './SignerDots.tsx'
+import { Docs } from './Docs.tsx'
+import { Funding } from './Funding.tsx'
+import { Participate } from './Participate.tsx'
+import { RimRadial } from './RimRadial.tsx'
+import { rimAnchors, rimModel } from './rimModel.ts'
 import { portalLead, portalSections, type PortalModel, type PortalSectionId } from './portal.ts'
+import { portalSettings } from './settings.ts'
 
 /** While the portal is drawn the page follows the reader's system light or dark (C-29): a `data-theme` the Hub keeps
  *  for this browser is taken off <html> — not forgotten, nothing is stored — and put back when the portal goes. Run
@@ -67,7 +73,8 @@ function Main({ specimen, children }: { specimen: boolean; children: ReactNode }
 }
 
 /** The portal (spec §12): the org's website, built from *public* records only — the caller passes a model that
- *  went through `publicOnly`. The top, the hero, the map plate, then the numbered sections that have public content
+ *  went through `publicOnly`. The top, the hero, the map plate (a DAO's map; a network's board, the macro picture of
+ *  every home above its rim radial, the first numbered section), then the numbered sections that have public content
  *  (`portalSections`), then the foot. It reads nothing and writes nothing: no control on it changes anything, and
  *  nothing on it needs a member. It draws on the server as it does in the browser (`renderToString`, no `window`
  *  while drawing). `now` is the clock its read ages are told against; `notice` is a line above the top (the Hub's
@@ -75,9 +82,23 @@ function Main({ specimen, children }: { specimen: boolean; children: ReactNode }
  *  of its own, and the page's theme left alone. */
 export function PortalPage({ model, now = new Date(), notice, specimen = false }: { model: PortalModel; now?: Date; notice?: ReactNode; specimen?: boolean }) {
   useSystemTheme(!specimen)
-  const sections = portalSections(model)
-  const nav = sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.name }))
-  const body: Record<PortalSectionId, () => ReactNode> = {
+  const sections = portalSections(model, now)
+  const settings = portalSettings(model)
+  const nav = sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.nav }))
+  // The network's sections: the board's plate (unnumbered) under the hero, then Network, the rim radial (its organisations, people and projects
+  // in its panels); Funding is early, its calls record rows; Docs & artifacts replaces Writing, its documents record
+  // rows by kind; Ways to participate is last, the meeting calls and each organisation's way in. A record elsewhere
+  // links to the panel row or node that holds it (`anchors`). Ideas are not drawn.
+  // only what the rim radial draws is an anchor: with no network section (no project to show) a reference is plain text
+  const network = sections.some(s => s.id === 'network')
+  const anchors = useMemo(() => (network ? rimAnchors(rimModel(model)) : new Set<string>()), [model, network])
+  const members = model.view === 'members'
+  const early = <span className="portal-pill">early</span>
+  const tag: Partial<Record<PortalSectionId, ReactNode>> = { funding: early }
+  const body: Partial<Record<PortalSectionId, () => ReactNode>> = {
+    funding: () => <Funding funding={model.funding ?? []} proposals={model.proposals} joint={model.jointFundraising} projects={model.projects} matching={settings.matching} funds={model.funds} anchors={anchors} members={members} now={now} />,
+    docs: () => <Docs documents={model.documents ?? []} projects={model.projects} organisations={model.organisations} first={settings.docsFirst} anchors={anchors} members={members} />,
+    participate: () => <Participate model={model} />,
     who: () => <Hats hats={model.hats} />,
     fund: () => <>
       <div className="portal-cards">{model.pools.map(p => <PoolCard key={p.id ?? p.address} pool={p} />)}</div>
@@ -96,11 +117,15 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
       <div className="portal">
         <PortalTop org={model.org} nav={nav} members={membersHref(model.membersOrigin)} />
         <Main specimen={specimen}>
-          <Hero org={model.org} facts={model.facts} />
-          {model.map.items.length > 0 && <MapPlate map={model.map} now={now} />}
-          {sections.map(s => (
-            <PortalSection key={s.id} id={s.id} no={s.no} name={s.name} lead={portalLead(model, s.id)}>{body[s.id]()}</PortalSection>
-          ))}
+          <Hero org={model.org} facts={model.facts} wide={network} />
+          {settings.views.includes('board') && (model.projects ? network : model.map.items.length > 0) && <MapPlate model={model} now={now} />}
+          {sections.map(s => (s.id === 'network'
+            ? <RimRadial key={s.id} model={model} now={now} name={s.name} no={s.no} />
+            : (
+              <PortalSection key={s.id} id={s.id} no={s.no} name={s.name} lead={portalLead(model, s.id)} tag={tag[s.id]}>
+                {body[s.id]?.()}
+              </PortalSection>
+            )))}
         </Main>
         <PortalFoot also={model.also} daoUri={model.daoUri} />
       </div>

@@ -1,0 +1,4 @@
+{ "type": "encyclopedia-entry", "count": 2, "items": [
+  { "title": "An older note", "id": "id-older", "updated": "2026-09-01" },
+  { "title": "A newer note", "id": "id-newer", "updated": "2026-10-20" }
+] }

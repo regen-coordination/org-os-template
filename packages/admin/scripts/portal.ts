@@ -1,0 +1,70 @@
+/** `npm run portal -- build [name] [--audience members|public] [--repo dir] [--out dir]`: assemble a portal's static
+ *  site. `publish` builds, deploys and checks (see server/portal/publish.ts). Prints counts only, never a person or a credential. */
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
+
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--repo dir] [--config file] [--out dir] [--dry-run]'
+
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; repo: string; config?: string; out?: string; dryRun: boolean } {
+  const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
+  const [command, ...rest] = argv
+  if (command !== 'build' && command !== 'publish') return fail(`unknown command ${JSON.stringify(command ?? '')}`)
+  const r: ReturnType<typeof parsePortalArgs> = { command, audience: 'members', repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!
+    const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
+    if (a === '--audience') { const v = value(); if (v !== 'members' && v !== 'public') fail(`unknown audience ${JSON.stringify(v)}`); r.audience = v as Audience }
+    else if (a === '--repo') r.repo = value()
+    else if (a === '--config') r.config = value()
+    else if (a === '--out') r.out = value()
+    else if (a === '--dry-run') r.dryRun = true
+    else if (a.startsWith('--')) fail(`unknown flag ${a}`)
+    else if (r.name === undefined) r.name = a
+    else fail(`unexpected argument ${JSON.stringify(a)}`)
+  }
+  // a publish names what it publishes: never "the first portal" by accident
+  if (r.command === 'publish' && r.name === undefined && r.config === undefined) fail('publish needs a portal name or --config <file>')
+  return r
+}
+
+/** The config `--config` names, read strictly (named by the name given, else the file's); none without the flag. */
+export function configFor(args: { config?: string | undefined; name?: string | undefined }): PortalConfig | undefined {
+  if (!args.config) return undefined
+  const file = resolve(args.config)
+  return parsePortalConfig(readFileSync(file, 'utf8'), args.name ?? basename(file).replace(/\.ya?ml$/, ''), args.config)
+}
+
+async function publish(args: ReturnType<typeof parsePortalArgs>): Promise<void> {
+  const { publishPortal, wranglerDeploy } = await import('../server/portal/publish.ts')
+  const { execFile } = await import('node:child_process')
+  const run = (cmd: string, argv: string[], opts: { cwd: string }) =>
+    new Promise<{ stdout: string }>((res, rej) => execFile(cmd, argv, { cwd: opts.cwd, maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => (err ? rej(err) : res({ stdout: String(stdout) }))))
+  const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-portal-'))
+  const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
+  const config = configFor(args)
+  const r = await publishPortal(
+    { repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, dryRun: args.dryRun, appDist, out },
+    { deploy: wranglerDeploy(run), fetch, env: process.env, log: l => console.log(l) },
+  )
+  if (!r.ok) process.exit(1)
+}
+
+async function main(): Promise<void> {
+  const args = parsePortalArgs(process.argv.slice(2))
+  if (args.command === 'publish') return publish(args)
+  const { buildPortalSite } = await import('../server/portal/site.ts')
+  const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-portal-'))
+  const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
+  const config = configFor(args)
+  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, appDist, out })
+  console.log(`built the ${args.audience} site: ${r.out}`)
+  console.log(`${r.files.length} files`)
+  console.log(`cleaned: ${r.stats.blankedSources} sources blanked, ${r.stats.droppedSources} sources dropped, ${r.stats.droppedGroup.length} entries dropped`)
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(err => { console.error(err instanceof Error ? err.message : String(err)); process.exit(1) })
+}

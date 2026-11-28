@@ -71,6 +71,7 @@
     "serve:site": "cd repos/refi-bcn-knowledge && npx quartz build --serve",
     "admin": "npm --prefix packages/admin run start --",
     "open": "npm --prefix packages/admin run open --",
+    "portal": "npm run portal --prefix packages/admin --",
     "admin:dev": "npm --prefix packages/admin run dev --",
     "house:backup": "npm --prefix packages/admin run house:backup --",
     "house:backup:key": "npm --prefix packages/admin run house:backup:key --",

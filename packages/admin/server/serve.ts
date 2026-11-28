@@ -42,6 +42,7 @@ import { mountSystemsMap } from './systems/map-routes.ts'
 import { mountFederation } from './federation/routes.ts'
 import { mountKnowledge } from './knowledge/routes.ts'
 import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from './operations/catalogue.ts'
+import { mountPortal } from './portal/routes.ts'
 import { parseRpcConfig } from './systems/chains.ts'
 import { SystemReader, READ_TTL_MS } from './systems/reader.ts'
 import { FAILED_READ_TTL_MS, type FetchLike } from './systems/driver.ts'
@@ -326,6 +327,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     mountSystemsMap(a, { repo, fetch })
     mountFederation(a, { repo, fetch, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, invalidate: () => federationChanged(), hosted, readOnly: instanceWrites === 'off' })
     mountKnowledge(a, { repo, jobs, withLock: ctx.withLock })
+    // The portal's model from the canon (network-map pack); the members' preview is guarded as /api/knowledge is.
+    mountPortal(a, { repo })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).
