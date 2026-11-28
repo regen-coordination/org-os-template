@@ -21,7 +21,7 @@ export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
   facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
   calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-  record: 'The record', collections: 'Collections',
+  record: 'The record', collections: 'Collections', globe: 'Where they are',
   libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
 }
 

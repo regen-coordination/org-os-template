@@ -1,4 +1,5 @@
 import type { BoardModel, Standing, WallModel } from './wall.model.ts'
+import { LAND } from './land.ts'
 import { STANDINGS, VARIANTS_OF } from './wall.model.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
 import { PortalTop } from '../PortalTop.tsx'
@@ -9,6 +10,8 @@ const boardId = (i: number) => `board-${i + 1}`
  *  file's order, each a framed board that folds, with its heading and lead. Draws admitted items only. */
 export function WallPage({ model }: { model: WallModel }) {
   const { copy, boards } = model
+  // the one script a wall may load: only when there is something to turn (LD-2026-054 item 14)
+  const globe = boards.some(b => b.kind === 'globe' && b.items.some(i => i.at))
   return (
     <div className="portal-page">
       <a className="skip" href="#portal-main">Skip to the portal</a>
@@ -22,17 +25,19 @@ export function WallPage({ model }: { model: WallModel }) {
             </div>
             <div>{copy.description && <p className="portal-desc">{copy.description}</p>}</div>
           </div>
+          {globe && <svg className="wall-land-defs" width={0} height={0} aria-hidden="true"><defs><path id="wall-land" d={LAND} /></defs></svg>}
           {boards.map((b, i) => (
             <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} />
           ))}
         </main>
+        {globe && <script src="assets/wall-globe.js" defer />}
       </div>
     </div>
   )
 }
 
 /** The kinds drawn one way only have no switch. */
-const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map' }
+const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map', globe: 'Globe', flat: 'Flat map' }
 
 /** A board in its frame (spec §11.1; LD-2026-054): it folds (a `details`, so no script), and where its kind has more
  *  than one drawing a switch of radio inputs shows one pane at a time by CSS (`:has`). Each pane draws the same admitted
@@ -87,6 +92,7 @@ function Board({ board, variant }: { board: BoardModel; variant: string }) {
       </>
     )
   }
+  if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} />
   if (variant === 'map') return <MapBoard items={items} />
   if (variant === 'rows') {
     return (
@@ -118,6 +124,28 @@ function Cards({ items }: { items: BoardModel['items'] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Where the groups are (spec §11.4): a flat map of the ones with a point, each a link to its page. In the globe pane the
+ *  script (assets/wall-globe.js) draws a turning globe from these same points and hides the map; without it the map
+ *  stays. A group without a point is never placed by guess: it is in the cards and rows. */
+function PlaceMap({ items, turns }: { items: BoardModel['items']; turns: boolean }) {
+  const placed = items.filter(i => i.at)
+  return (
+    <figure className={turns ? 'wall-places wall-globe' : 'wall-places'}>
+      {placed.length > 0 && (
+        <svg viewBox="0 0 360 150" role="group" aria-label={`A map of ${placed.length} place${placed.length === 1 ? '' : 's'}`}>
+          <use href="#wall-land" className="wall-land" />
+          {placed.map((it, i) => {
+            const [lat, lon] = it.at!
+            const dot = <circle className="wall-pin" cx={lon + 180} cy={90 - lat} r={1.8} data-lat={lat} data-lon={lon}><title>{it.title}</title></circle>
+            return it.href ? <a key={i} href={it.href} aria-label={it.title}>{dot}</a> : <g key={i}>{dot}</g>
+          })}
+        </svg>
+      )}
+      <figcaption className="portal-card-p">{`${placed.length} of ${items.length} have a point on the map.`}</figcaption>
+    </figure>
   )
 }
 

@@ -16,6 +16,7 @@ import { listPortals, PortalConfigError, readPortalFile } from '../config.ts'
 import { PortalExists, starterText } from './new.ts'
 import { dryRunWall } from './publishWall.ts'
 import type { FundingReader } from './sources/funding.ts'
+import { GLOBE_PATH, globeScript } from './globe.ts'
 import type { IndexReader } from './sources/index.ts'
 import { buildWall } from './wall.ts'
 
@@ -75,6 +76,9 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     const instance = wall.theme === 'instance' ? '<link rel="stylesheet" href="/instance-skin.css">' : ''
     return c.html(`<!doctype html><html lang="en"${skin}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}</head><body><div id="root">${renderToString(createElement(WallPage, { model }))}</div></body></html>`)
   })
+
+  // the globe's script, where the preview page names it from
+  app.get(`/api/walls/:name/${GLOBE_PATH}`, c => c.body(globeScript(), 200, { 'content-type': 'text/javascript; charset=utf-8' }))
 
   app.get('/api/walls/:name/plan', async c => {
     const name = c.req.param('name')

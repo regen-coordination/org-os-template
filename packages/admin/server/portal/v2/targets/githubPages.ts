@@ -30,14 +30,15 @@ function walk(dir: string, rel = ''): string[] {
 }
 
 /** The site's files the page uses: what its HTML links or loads under /assets, and what those stylesheets point to
- *  (fonts, images), followed until nothing new is found. A wall loads no script, so the app's bundle stays behind. */
+ *  (fonts, images), followed until nothing new is found. A wall loads no script but
+ *  its globe's, when it has one, so the app's bundle stays behind. */
 function usedBy(site: string): Set<string> {
   const used = new Set<string>()
   const todo = [readFileSync(join(site, 'portal.html'), 'utf8')]
   const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
   while (todo.length) {
     const text = todo.pop()!
-    const refs = [...text.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...text.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...text.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
+    const refs = [...text.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...text.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...text.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...text.matchAll(/<script\b[^>]*src="([^"]+)"/g), ...text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
     for (const ref of refs) {
       const rel = asset(ref)
       if (!rel || used.has(rel) || !existsSync(join(site, rel))) continue

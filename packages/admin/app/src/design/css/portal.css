@@ -366,8 +366,19 @@
 @supports selector(:has(*)) {
   .wall-board:has(.wall-v-rows:checked) .wall-pane:not(.wall-pane-rows),
   .wall-board:has(.wall-v-cards:checked) .wall-pane:not(.wall-pane-cards),
-  .wall-board:has(.wall-v-map:checked) .wall-pane:not(.wall-pane-map) { display: none; }
+  .wall-board:has(.wall-v-map:checked) .wall-pane:not(.wall-pane-map),
+  .wall-board:has(.wall-v-globe:checked) .wall-pane:not(.wall-pane-globe),
+  .wall-board:has(.wall-v-flat:checked) .wall-pane:not(.wall-pane-flat) { display: none; }
 }
+/* Where the groups are: a flat map of points, and the globe the script draws from them (its canvas reads these tokens). */
+.wall-land-defs { position: absolute; }
+.wall-places { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-places svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }
+.wall-places canvas { display: block; inline-size: min(100%, 36rem); aspect-ratio: 1; margin-inline: auto; touch-action: pan-y; cursor: grab; }
+.wall-land { fill: none; stroke: var(--faint); stroke-width: 1; stroke-linecap: round; }
+.wall-pin { fill: var(--accent); stroke: var(--paper); stroke-width: 0.4; }
+a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
+.wall-globe-now { min-block-size: var(--lh-ui); margin: 0; text-align: center; color: var(--mute); font-size: var(--fs-meta); }
 /* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
 .wall-map { display: grid; gap: var(--sp-8); margin: 0; }
 .wall-map svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }

@@ -6,14 +6,14 @@ export const BOARD_KINDS = [
   'facts', 'work', 'networks', 'needs', 'calls', 'calendar', 'joining', // Group
   'map', 'members', 'knows', 'asks', // Network
   'libraries', 'notes', 'cites', 'add', 'pools', // Shelf (funding: pools)
-  'record', 'collections', // what groups and libraries published, read from the network's snapshot (§11.4)
+  'record', 'collections', 'globe', // what groups and libraries published, read from the network's snapshot (§11.4)
 ] as const
 export type BoardKind = typeof BOARD_KINDS[number]
 /** The ways a board can draw the same admitted items (spec §11.1; LD-2026-054). The first is the one a file gets when
  *  it names none. A variant changes the drawing, never what may be shown. */
 const ROWS = ['rows', 'cards'] as const, CARDS = ['cards', 'rows'] as const
 export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
-  picture: ['picture'], standing: ['standing'], map: ['map', 'rows'],
+  picture: ['picture'], standing: ['standing'], map: ['map', 'rows'], globe: ['globe', 'flat', 'cards', 'rows'],
   build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS, record: ROWS, collections: ROWS,
   offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS,
 }

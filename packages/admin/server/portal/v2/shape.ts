@@ -17,7 +17,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list'], calendar: ['calendar', 'list'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
-  record: ['certified'], collections: ['library'],
+  record: ['certified'], collections: ['library'], globe: ['certified'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
@@ -115,9 +115,9 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       for (const n of names) if (!NAME.test(n)) bad(`${at}.portals: ${show(n)} is not a portal name`)
       return { portals: names }
     }
-    const limitOf = (m: Record<string, any>, where: string) => {
+    const limitOf = (m: Record<string, any>, where: string, max = 50) => {
       const n = m.limit === undefined ? 10 : m.limit
-      if (!Number.isInteger(n) || n < 1 || n > 50) bad(`${where}.limit ${show(n)} must be a whole number from 1 to 50`)
+      if (!Number.isInteger(n) || n < 1 || n > max) bad(`${where}.limit ${show(n)} must be a whole number from 1 to ${max}`)
       return n as number
     }
     const didOf = (v: unknown, where: string) => { const d = text1(v, where); if (!DID.test(d)) bad(`${where} ${show(d)} must be a DID (did:plc:… or did:web:…)`); return d }
@@ -133,7 +133,9 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
     if (k === 'certified') {
       const f = mapping(val, `${at}.certified`, ['show', 'limit'])
-      return { certified: { show: oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`), limit: limitOf(f, `${at}.certified`) } }
+      const what = oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`)
+      if (kind === 'globe' && what !== 'groups') bad(`${at}: globe reads certified groups, not ${what}`)
+      return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50) } }
     }
     if (k === 'library') {
       const f = mapping(val, `${at}.library`, ['name', 'limit'])
