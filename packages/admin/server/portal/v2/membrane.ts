@@ -7,6 +7,7 @@
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
 import { STANDINGS, type Admitted, type Standing, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { countryOf } from './place.ts'
 import type { ListItem } from './shape.ts'
 
 export class MembraneError extends Error {}
@@ -110,13 +111,13 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'published to the index': publicRecord,
   'on the account': publicRecord,
   'read from public pages': fundingEntry,
-  // the network's reading of Certified: a group's name, place, kinds, point and page; an update's group, date and link.
+  // the network's reading of Certified: a group's name, country (never the place as written: it may be an address), kinds, point and page; an update's group, date and link.
   // What a group wrote (`asPublished`, an older reading's `title` and `text`) is never read here.
   'read from Certified': (raw: { of: 'group' | 'update'; record: Record<string, any> }) => {
     const link = https(raw.record.short?.link)
     if (!link) return null
     if (raw.of === 'update') return item({ title: raw.record.short.group, date: raw.record.short.date, href: link })
-    const out = item({ title: raw.record.name, text: raw.record.place?.name, meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string').join(', '), href: link })
+    const out = item({ title: raw.record.name, text: countryOf(raw.record.place?.name), meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string' && /^[a-z][a-z-]{0,39}$/.test(t)).join(', '), href: link })
     const { lat, lon } = raw.record.place ?? {}
     if (typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.at = [Math.round(lat * 100) / 100, Math.round(lon * 100) / 100]
     return out

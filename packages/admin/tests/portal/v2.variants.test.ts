@@ -74,4 +74,9 @@ describe('a board is framed, folds and switches', () => {
     expect(h).not.toContain('<b>bold')
     expect(h).toContain('&lt;b&gt;bold')
   })
+  it('a row leads with the title, as its card does; a board read as rows before keeps what it led with', async () => {
+    const main = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-t"[^>]*>([^<]*)</g)].map(m => m[1])
+    for (const k of ['list', 'cards', 'offer', 'joining', 'runs']) expect(main(await html(`  - kind: ${k}\n    source: { list: [{ title: The title, text: The text }] }`)), k).toEqual(['The title'])
+    expect(main(await html(LINKS))).toEqual(['One', 'Second'])
+  })
 })

@@ -65,6 +65,10 @@ function WallBoard({ id, no, board }: { id: string; no: string; board: BoardMode
   )
 }
 
+/** The boards whose rows lead with the item's text, its title being the kind of thing it is (a note, a need, a licence).
+ *  Every other row leads with the title, as its card does. */
+const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites', 'map'])
+
 function Board({ board, variant }: { board: BoardModel; variant: string }) {
   const { kind, items } = board
   if (kind === 'picture') {
@@ -96,13 +100,16 @@ function Board({ board, variant }: { board: BoardModel; variant: string }) {
   if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} />
   if (variant === 'map') return <MapBoard items={items} />
   if (variant === 'rows') {
+    const textFirst = TEXT_FIRST.has(kind)
+    const lead = (it: BoardModel['items'][number]) => (textFirst ? it.text ?? it.title : it.title ?? it.text)
+    const rest = (it: BoardModel['items'][number]) => [it.text && it.title ? (textFirst ? it.title : it.text) : null, it.meta].filter(Boolean).join(' · ')
     return (
       <ul className="portal-ledger">
         {items.map((it, i) => (
           <li key={i} className="portal-row portal-row-w">
             <span className="portal-row-m">
-              {it.href ? <a className="portal-row-t" href={it.href}>{it.text ?? it.title}</a> : <span className="portal-row-t">{it.text ?? it.title}</span>}
-              {(it.text && it.title) || it.meta ? <span className="portal-row-s">{[it.text ? it.title : null, it.meta].filter(Boolean).join(' · ')}</span> : null}
+              {it.href ? <a className="portal-row-t" href={it.href}>{lead(it)}</a> : <span className="portal-row-t">{lead(it)}</span>}
+              {rest(it) ? <span className="portal-row-s">{rest(it)}</span> : null}
             </span>
             {it.date && <span className="portal-row-id">{it.date}</span>}
           </li>

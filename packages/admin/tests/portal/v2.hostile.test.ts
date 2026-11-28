@@ -65,7 +65,7 @@ function reads() {
   const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
   const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', Q = 'did:plc:quietcertified0000000000'
   put('certified/groups.json', { groups: [
-    { did: A, name: 'Seed Library', types: ['nonprofit'], place: { name: 'Kitale, Kenya', lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, asPublished: { about: `${M} led by a person` }, publicEmail: M, legalName: M },
+    { did: A, name: 'Seed Library', types: ['nonprofit'], place: { name: `${M} Street 22, Kitale, Kenya`, lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, asPublished: { about: `${M} led by a person` }, publicEmail: M, legalName: M },
     { did: 'did:plc:nolink00000000000000000', name: `${M} no page`, types: [M], place: { name: M }, short: { link: 'javascript:1' }, asPublished: { about: M } },
   ] })
   put('certified/updates.json', { updates: [
@@ -110,7 +110,7 @@ const CONFIGS: Record<string, string> = {
   'index, the quiet group\'s subject': `  - kind: notes\n    source: { index: { subject: funding, limit: 50 } }\n  - kind: libraries\n    source: { index: { subject: funding, limit: 50 } }`,
   account: `  - kind: needs\n    source: { account: { did: "${ACCT}", collection: org.orgosnetwork.need } }\n  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.orgosnetwork.need } }`,
   funding: ['funders', 'pools', 'calls'].map(s => `  - kind: pools\n    source: { funding: { show: ${s}, limit: 50 } }`).join('\n'),
-  'certified, groups and updates': `  - kind: record\n    source: { certified: { show: updates } }\n  - kind: record\n    source: { certified: { show: groups } }`,
+  'certified, groups and updates': `  - kind: record\n    source: { certified: { show: updates } }\n  - kind: record\n    source: { certified: { show: groups } }\n  - kind: globe\n    source: { certified: { show: groups, limit: 300 } }`,
   'a library': `  - kind: collections\n    source: { library: { name: seeds } }`,
   'a members\' board beside a public one': `  - kind: links\n    source: { list: [{ title: Public }] }\n  - kind: list\n    layer: member\n    heading: "${M} heading"\n    lead: "${M} lead"\n    source: { members: decisions }\n  - kind: calls\n    layer: member\n    source: { members: decisions }`,
   'an update read from the account': `  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.hypercerts.context.attachment } }`,

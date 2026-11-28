@@ -18,7 +18,7 @@ function snapshot(o: { certified?: boolean; library?: boolean; readAt?: string }
   const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
   if (o.certified !== false) {
     put('certified/groups.json', { asPublished: ['groups[].asPublished'], readAt: '2026-11-28T20:00:00Z', groups: [
-      { did: A, name: 'Seed Library', types: ['nonprofit', 'community-group'], place: { name: 'Kitale, Kenya', lat: 1.0157, lon: 35.0062 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: M }, logo: M },
+      { did: A, name: 'Seed Library', types: ['nonprofit', 'community-group'], place: { name: `${M} Street 22, Kitale, Kenya`, lat: 1.0157, lon: 35.0062 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: M }, logo: M },
       { did: B, name: 'River Group', types: [], place: { name: 'Mérida, Venezuela' }, short: { link: `https://certified.app/${B}` }, asPublished: { about: M } },
       { did: 'did:plc:cccccccccccccccccccccccc', name: 'No Link', types: [], place: {}, short: { link: 'javascript:alert(1)' } },
     ] })
@@ -46,7 +46,7 @@ describe('the certified source', () => {
   it('a group is its name, place, kinds, point and link; nothing else of it leaves', () => {
     const items = open().certified!('groups', 10)
     expect(items.map(i => i.title)).toEqual(['Seed Library', 'River Group'])
-    expect(items[0]).toEqual({ title: 'Seed Library', text: 'Kitale, Kenya', meta: 'nonprofit, community-group', href: 'https://certified.app/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', at: [1.02, 35.01] })
+    expect(items[0]).toEqual({ title: 'Seed Library', text: 'Kenya', meta: 'nonprofit, community-group', href: 'https://certified.app/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', at: [1.02, 35.01] })
     expect(items[1]!.at).toBeUndefined()
     expect(whyOf(items[0]!)).toBe('read from Certified')
     expect(JSON.stringify(items)).not.toContain(M)
