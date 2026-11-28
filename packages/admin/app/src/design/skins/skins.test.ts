@@ -88,8 +88,9 @@ describe('the skins on disk', () => {
   const files = readdirSync(dir).filter(f => f.endsWith('.css') && f !== 'index.css').map(f => f.replace(/\.css$/, '')).sort()
   const imported = [...read(`${dir}index.css`).matchAll(/@import '\.\/([a-z0-9-]+)\.css'/g)].map(m => m[1]!).sort()
 
-  it('registers bare, house and rc, house is the fallback', () => {
-    expect(SKINS.map(s => s.id).sort()).toEqual(['bare', 'house', 'rc'])
+  it('registers bare, house, plain and rc, house is the fallback', () => {
+    expect(SKINS.map(s => s.id).sort()).toEqual(['bare', 'house', 'plain', 'rc'])
+    expect(SKINS.find(s => s.id === 'plain')?.label).toBe('Plain') // the one-pagers' look (portals spec 2026-11-27 §3.6)
     expect(SKINS.find(s => s.id === 'rc')?.label).toBe('Regen Coordination')
     expect(SKINS.find(s => s.id === 'house')?.label).toBe('Hub') // C9 (E-75, Q66, ledger): the house skin is read as the Hub's; its id stays
     expect(FALLBACK_SKIN).toBe('house')

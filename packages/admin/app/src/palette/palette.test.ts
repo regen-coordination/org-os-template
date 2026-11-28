@@ -70,10 +70,10 @@ describe('palette', () => {
   })
 
   it('lists Skin: … only when more than one skin ships', () => {
-    expect(SKINS.length).toBe(3) // house, bare and rc ship: listed
-    expect(items.filter(i => i.label.startsWith('Skin: ')).length).toBe(3)
-    // C9 (§3.1, E-75): the skins are ⌘K's alone now that the Skin select left the frame — Bare, the Hub's, and Regen Coordination's
-    expect(items.filter(i => i.label.startsWith('Skin: ')).map(i => i.label)).toEqual(['Skin: Bare', 'Skin: Hub', 'Skin: Regen Coordination'])
+    expect(SKINS.length).toBe(4) // house, bare, rc and plain ship: listed
+    expect(items.filter(i => i.label.startsWith('Skin: ')).length).toBe(4)
+    // C9 (§3.1, E-75): the skins are ⌘K's alone now that the Skin select left the frame — Bare, the Hub's, Regen Coordination's and Plain (the one-pagers' look)
+    expect(items.filter(i => i.label.startsWith('Skin: ')).map(i => i.label)).toEqual(['Skin: Bare', 'Skin: Hub', 'Skin: Regen Coordination', 'Skin: Plain'])
     const one = paletteItems([], [], [], { ...nowhere, skins: [{ id: 'house', label: 'Hub' }] }) // C9 (E-75): the label is the Hub's
     expect(one.filter(i => i.label.startsWith('Skin: '))).toEqual([])
   })
