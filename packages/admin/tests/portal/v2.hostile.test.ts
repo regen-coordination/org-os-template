@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -54,6 +55,31 @@ function instance() {
   return { repo, index: openIndex(ix), funding: openFunding(join(repo, 'dataset.json')) }
 }
 
+/** A snapshot as the network tab writes one, with a marked field in every record: a group's own words and its private
+ *  contact, an update's title and text, a note kept back, a note held, an address that is not a page. */
+function reads() {
+  const dir = mkdtempSync(join(tmpdir(), 'portal-hostile-reads-')), files: Record<string, string> = {}
+  const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
+  const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', Q = 'did:plc:quietcertified0000000000'
+  put('certified/groups.json', { groups: [
+    { did: A, name: 'Seed Library', types: ['nonprofit'], place: { name: 'Kitale, Kenya', lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, asPublished: { about: `${M} led by a person` }, publicEmail: M, legalName: M },
+    { did: 'did:plc:nolink00000000000000000', name: `${M} no page`, types: [M], place: { name: M }, short: { link: 'javascript:1' }, asPublished: { about: M } },
+  ] })
+  put('certified/updates.json', { updates: [
+    { did: A, short: { date: '2026-11-27T10:00:00Z', group: 'Seed Library', link: `https://certified.app/${A}/activity/1`, title: M }, title: M, text: M, on: [M], asPublished: { title: `${M} with a person`, text: M } },
+    { did: Q, short: { date: '2026-11-28T10:00:00Z', group: `${M} left off`, link: `https://certified.app/${Q}/activity/2` }, asPublished: { title: M, text: M } },
+  ] })
+  put('libraries/seeds.json', { notes: [
+    { publicUse: 'source-linked-unreviewed', maturity: 'reviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2' }, asPublished: { title: 'Nobody reviewed this', summary: M }, author: M },
+    { publicUse: 'internal', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/4' }, asPublished: { title: `${M} internal` } },
+    { publicUse: 'reviewed-for-explanation', maturity: 'held', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/5' }, asPublished: { title: `${M} held` } },
+    { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: `file:///${M}` }, asPublished: { title: `${M} not a page` } },
+  ] })
+  put('records/org.hypercerts.context.attachment.json', { collection: 'org.hypercerts.context.attachment', records: [{ uri: `at://${A}/org.hypercerts.context.attachment/9`, did: A, value: { title: `${M} update title`, text: M, createdAt: '2026-11-25T00:00:00Z', public_use: 'ok-with-caveat' } }] })
+  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: A }], files }))
+  return openIndex(dir)
+}
+
 /** GitHub, plc.directory, a PDS and a calendar, answering as their public faces would: a private repository, an
  *  account with a closed need and a marked field, a calendar whose organiser is marked. No network is used. */
 const ICS = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:Network call', 'DTSTART:20991202T180000Z', `ORGANIZER:mailto:${M}`, `DESCRIPTION:${M}`, `LOCATION:${M}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
@@ -61,6 +87,7 @@ const fetchFn = (async (url: string) => {
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
   if (url === 'https://api.github.com/repos/acme/secret') return json({ html_url: 'https://github.com/acme/secret', full_name: `acme/${M}`, private: true })
   if (url === `https://plc.directory/${ACCT}`) return json({ alsoKnownAs: ['at://acct.example'], service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] })
+  if (url.includes('collection=org.hypercerts.context.attachment')) return json({ records: [{ uri: `at://${ACCT}/org.hypercerts.context.attachment/1`, value: { title: `${M} led by a person`, summary: M, description: M, text: M, createdAt: '2026-11-25T00:00:00Z' } }] })
   if (url.startsWith('https://pds.example/xrpc/com.atproto.repo.listRecords')) return json({ records: [
     { uri: `at://${ACCT}/org.orgosnetwork.need/1`, value: { title: 'An open need', status: 'open', createdAt: '2026-11-22T00:00:00Z', contact: M, budget: M } },
     { uri: `at://${ACCT}/org.orgosnetwork.need/2`, value: { title: `${M} closed`, status: 'closed' } },
@@ -80,6 +107,10 @@ const CONFIGS: Record<string, string> = {
   'index, the quiet group\'s subject': `  - kind: notes\n    source: { index: { subject: funding, limit: 50 } }\n  - kind: libraries\n    source: { index: { subject: funding, limit: 50 } }`,
   account: `  - kind: needs\n    source: { account: { did: "${ACCT}", collection: org.orgosnetwork.need } }\n  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.orgosnetwork.need } }`,
   funding: ['funders', 'pools', 'calls'].map(s => `  - kind: pools\n    source: { funding: { show: ${s}, limit: 50 } }`).join('\n'),
+  'certified, groups and updates': `  - kind: record\n    source: { certified: { show: updates } }\n  - kind: record\n    source: { certified: { show: groups } }`,
+  'a library': `  - kind: collections\n    source: { library: { name: seeds } }`,
+  'an update read from the account': `  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.hypercerts.context.attachment } }`,
+  'an update through the index': `  - kind: notes\n    source: { index: { limit: 50 } }\n  - kind: latest\n    source: { index: { limit: 50 } }`,
   calendar: `  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }\n  - kind: calls\n    source: { calendar: "https://cal.example/a.ics" }`,
 }
 
@@ -92,7 +123,8 @@ const REFUSES: Record<string, string> = {
 describe('a hostile config cannot put a private item on a page', () => {
   for (const [name, boards] of Object.entries(CONFIGS)) {
     it(name, async () => {
-      const { repo, index, funding } = instance()
+      const { repo, index: graph, funding } = instance()
+      const index = /^certified|^a library|through the index/.test(name) ? reads() : graph
       const text = `portal: 2\nstarter: network\nabout: "project/${M}"\ntheme: plain\ncopy: { title: Hostile, headline: Every way the shape allows }\nboards:\n${boards}\n`
       const config = parseWallConfig(text, 'hostile')
       let model

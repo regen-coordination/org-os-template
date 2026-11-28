@@ -114,7 +114,7 @@ function Cards({ items }: { items: BoardModel['items'] }) {
           <p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>
           {it.text && <p className="portal-card-p">{it.text}</p>}
           {it.caption && <p className="portal-card-p">{it.caption}</p>}
-          {it.meta && <p className="portal-age">{it.meta}</p>}
+          {(it.meta || it.date) && <p className="portal-age">{[it.meta, it.date].filter(Boolean).join(' · ')}</p>}
         </li>
       ))}
     </ul>
