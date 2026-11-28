@@ -337,12 +337,25 @@ export interface FedMigrationRow {
 export interface FedReceived { ref: string | null; outcome: string; sentence: string; proposal?: string }
 export interface FedInvite { id: string; link: string; text: string; expires: string; staged?: true; commit?: string }
 
+/** The portals screen's list: each wall (or a file of the first shape, or one that does not read) and the starters. */
+export interface WallRow { name: string; shape: 1 | 2; title?: string; starter?: string; theme?: string; audience?: string; boards?: number; publish?: { target: string; repo: string; url: string } | null; error?: string }
+export interface WallList { portals: WallRow[]; starters: { id: string; sentence: string }[] }
+/** A GitHub Pages dry run's manifest (server/portal/v2/targets/githubPages.ts). */
+export interface WallPlan {
+  target: string; portal: string; dryRun: true; at: string; named: boolean; repo: string; branch: string; url: string
+  files: { path: string; bytes: number; sha256: string }[]; leftOut: { path: string; why: string }[]; total: { files: number; bytes: number }; note: string
+}
+
 export const api = {
   status: () => fetchJSON<Status>('/api/status'),
   // The portal: the instance's public model, and the members' preview (guarded); `name` picks one of its portals
   // (`portals/<name>.yaml`), else its first. `{ configured: false }`: no network map here.
   portal: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal${name ? `?portal=${enc(name)}` : ''}`),
   portalMembers: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal/members${name ? `?portal=${enc(name)}` : ''}`),
+  // The portals screen (portal: 2 walls, server/portal/v2/hubRoutes.ts): reads only; New stages the starter's file.
+  walls: () => fetchJSON<WallList>('/api/walls'),
+  wallNew: (name: string, starter: string) => fetchJSON<{ path: string; text: string }>(`/api/walls/new?name=${enc(name)}&starter=${enc(starter)}`),
+  wallPlan: (name: string) => fetchJSON<{ manifest: WallPlan; folder: string }>(`/api/walls/${enc(name)}/plan`),
   registries: () => fetchJSON<RegistrySummary[]>('/api/registries'),
   registry: (name: string) => fetchJSON<RegistryRead>(`/api/registries/${enc(name)}`),
   /** Walk M5: the last commit of a record no adapter makes a Resource of (members only; 404 for one not held). */

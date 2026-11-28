@@ -26,6 +26,8 @@ const PLACES: Place[] = [
   { href: '/deploy', label: 'Deploy', parent: '/systems' },
   // network N2 Task 13: the networks this instance is in, its published links and the requests it takes, under Systems
   { href: '/federation', label: 'Federation', parent: '/systems' },
+  // portals slice 5 (spec 2026-11-27 §7): the instance's portals, under Workspace beside its Sources
+  { href: '/portals', label: 'Portals', parent: WORKSPACE },
   ...INSTANCE_LINKS.filter(l => !HOUSE_SECTIONS.some(s => s.href === l.href)),
   { href: '/parts', label: 'Parts' },
   ...GROUPS.map(g => ({ href: `/parts/${g.id}`, label: g.label, parent: '/parts' })),
