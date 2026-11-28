@@ -162,8 +162,8 @@ function Dock() {
 
 const FIXTURE_NOTICE = 'Sample values: this portal is drawn from fixtures. The real one is built from the org’s public records.'
 const MEMBERS_BANNER = "Members' preview: every entry is shown, and the ones not yet confirmed are labelled. This view is not public."
-/** A commons portal's members view has no unconfirmed entries to label: it is the same page, shared by a login. */
-export const COMMONS_MEMBERS_BANNER = 'Shared with a login: this page is not public.'
+/** A commons portal's members view has no unconfirmed entries to label: it is the same page, shared behind a sign-in. */
+export const COMMONS_MEMBERS_BANNER = 'Shared behind a sign-in: this page is not public.'
 const NO_MEMBERS_PREVIEW = "This Hub has no members' preview, so this is the public view."
 const MEMBERS_REFUSED = 'The members’ preview is not open to you here, so this is the public view.'
 

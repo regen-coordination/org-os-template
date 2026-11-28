@@ -43,7 +43,7 @@ export function CommonsBoard({ commons: c }: { commons: PortalCommons }) {
     { name: 'KOI node', pill: koiPill(c), status: c.koi.status, line: c.koi.address ? bare(c.koi.address) : plural(c.total, 'object', 'objects') },
     { name: 'AT Proto', pill: ATPROTO_STAGE_LABEL[c.atproto.stage], status: c.atproto.stage, line: `${plural(c.atproto.records, 'record', 'records')} · ${plural(c.atproto.lexicons.length, 'lexicon', 'lexicons')}` },
     { name: 'MCP', pill: MCP_ACCESS, status: 'token', line: plural(c.mcp.tools.length, 'read-only tool', 'read-only tools') },
-    { name: 'JSON API', pill: c.api.readers, status: 'login', line: bare(c.site) },
+    { name: 'JSON API', pill: c.api.readers, status: 'sign-in', line: bare(c.site) },
   ]
   return (
     <figure className="commons-board" aria-label={`How ${c.name} connects`}>
@@ -172,7 +172,7 @@ export function Commons({ commons: c, names = {}, leads = {} }: {
           <FieldRow label="Endpoint"><Id>{c.mcp.endpoint}</Id></FieldRow>
           <FieldRow label="Tools">{c.mcp.tools.map((t, i) => <span key={t}>{i > 0 && ', '}<Id>{t}</Id></span>)}</FieldRow>
         </Way>
-        <Way id="api" name="JSON API" pill={c.api.readers} status="login"
+        <Way id="api" name="JSON API" pill={c.api.readers} status="sign-in"
           line="Static, read-only JSON-LD for each type, each entry carrying its AT Proto URI.">
           <FieldRow label="Index"><a href={c.api.address}>{c.api.address}</a></FieldRow>
           <FieldRow label="Site"><a href={c.site}>{bare(c.site)}</a></FieldRow>
