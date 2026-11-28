@@ -7,7 +7,7 @@ import { BOARD_KINDS, VARIANTS_OF, type BoardKind, type WallCopy } from '../../.
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
@@ -17,6 +17,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list'], calendar: ['calendar', 'list'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
+  record: ['certified'], collections: ['library'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
@@ -28,6 +29,8 @@ export type SourceSpec =
   | { account: { did: string; collection: string; limit: number } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
+  | { certified: { show: 'groups' | 'updates'; limit: number } }
+  | { library: { name: string; limit: number } }
 export interface BoardSpec { kind: BoardKind; source: SourceSpec; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
@@ -128,6 +131,15 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       return { funding: { show: oneOf(f.show, ['funders', 'pools', 'calls'] as const, `${at}.funding.show`), limit: limitOf(f, `${at}.funding`) } }
     }
     if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
+    if (k === 'certified') {
+      const f = mapping(val, `${at}.certified`, ['show', 'limit'])
+      return { certified: { show: oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`), limit: limitOf(f, `${at}.certified`) } }
+    }
+    if (k === 'library') {
+      const f = mapping(val, `${at}.library`, ['name', 'limit'])
+      const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
+      return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
+    }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
     return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
   }

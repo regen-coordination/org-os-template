@@ -13,8 +13,11 @@ export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
-/** The commons' own gate on a record (`public_use`): any other value is not for a public page. */
-export const PUBLIC_USE = ['ok', 'ok-with-caveat', 'reviewed-for-explanation']
+/** The framework's own gate on a record (`public_use`, toolkit-framework PUBLISHABLE_PUBLIC_USE): any other value is
+ *  not for a public page. */
+export const PUBLIC_USE = ['ok-with-caveat', 'source-linked-unreviewed', 'reviewed-for-explanation', 'reviewed-for-guidance']
+/** What a page says of a note nobody has reviewed. It comes from `public_use`, never from `maturity`. */
+const unreviewed = (use: unknown) => use === 'source-linked-unreviewed'
 export const NETWORK = 'org.orgosnetwork'
 
 /** The first sentences of a long text, up to about `max` characters, never cut inside a word. */
@@ -68,7 +71,9 @@ function publicRecord(raw: RawRecord): WallItem | null {
     if (record.status !== 'open') return null
     return item({ title: kindWord(collection), text: record.title, caption: record.text, meta: member.name, date: dateOfRecord(record) })
   }
-  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), caption: record.summary, meta: member.name, date: dateOfRecord(record), href: record.url })
+  // an update on a group's work: the group, the date and where it was published (LD-2026-055 item 2), never its own title
+  if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
+  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), caption: record.summary, meta: unreviewed(record.public_use) ? `${member.name} · unreviewed` : member.name, date: dateOfRecord(record), href: record.url })
 }
 
 /** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
@@ -105,6 +110,25 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'published to the index': publicRecord,
   'on the account': publicRecord,
   'read from public pages': fundingEntry,
+  // the network's reading of Certified: a group's name, place, kinds, point and page; an update's group, date and link.
+  // What a group wrote (`asPublished`, an older reading's `title` and `text`) is never read here.
+  'read from Certified': (raw: { of: 'group' | 'update'; record: Record<string, any> }) => {
+    const link = https(raw.record.short?.link)
+    if (!link) return null
+    if (raw.of === 'update') return item({ title: raw.record.short.group, date: raw.record.short.date, href: link })
+    const out = item({ title: raw.record.name, text: raw.record.place?.name, meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string').join(', '), href: link })
+    const { lat, lon } = raw.record.place ?? {}
+    if (typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.at = [Math.round(lat * 100) / 100, Math.round(lon * 100) / 100]
+    return out
+  },
+  // a library's own public files: the note's title, its date and where it is, with what its public_use says of review
+  'published as plain files': (raw: Record<string, any>) => {
+    const use = String(raw.publicUse ?? ''), link = https(raw.short?.link)
+    if (!link || !PUBLIC_USE.includes(use) || ['held', 'deprecated', 'archived'].includes(String(raw.maturity ?? ''))) return null
+    const mark = unreviewed(use) ? 'unreviewed' : raw.review === 'unclear' ? 'review unclear' : undefined
+    const group = word(raw.short?.group)
+    return item({ title: raw.asPublished?.title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
+  },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
     const d = day(raw.start)
     return d ? item({ title: raw.summary, date: d, href: raw.url }) : null

@@ -6,6 +6,7 @@ export const BOARD_KINDS = [
   'facts', 'work', 'networks', 'needs', 'calls', 'calendar', 'joining', // Group
   'map', 'members', 'knows', 'asks', // Network
   'libraries', 'notes', 'cites', 'add', 'pools', // Shelf (funding: pools)
+  'record', 'collections', // what groups and libraries published, read from the network's snapshot (§11.4)
 ] as const
 export type BoardKind = typeof BOARD_KINDS[number]
 /** The ways a board can draw the same admitted items (spec §11.1; LD-2026-054). The first is the one a file gets when
@@ -13,7 +14,7 @@ export type BoardKind = typeof BOARD_KINDS[number]
 const ROWS = ['rows', 'cards'] as const, CARDS = ['cards', 'rows'] as const
 export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
   picture: ['picture'], standing: ['standing'], map: ['map', 'rows'],
-  build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS,
+  build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS, record: ROWS, collections: ROWS,
   offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS,
 }
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
@@ -23,11 +24,14 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
+  | 'read from Certified' | 'published as plain files'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
 
-export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string }
+export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string
+  /** A place, as latitude and longitude to two decimals (about a kilometre). */
+  at?: [number, number] }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string

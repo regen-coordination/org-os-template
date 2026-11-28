@@ -21,6 +21,7 @@ export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
   facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
   calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
+  record: 'The record', collections: 'Collections',
   libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
 }
 
@@ -44,6 +45,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
       const r = deps.index.reading
       if (b.kind === 'latest' && r?.firstReading) board.lead = [`This is the first reading of the network (${readDay(r.readAt)}): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.`, b.lead].filter(Boolean).join(' ')
+    }
+    else if ('certified' in s || 'library' in s) {
+      const r = deps.index
+      if (!r) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
+      board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : r.library?.(s.library.name, s.library.limit) ?? [] }
     }
     else if ('funding' in s) {
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)

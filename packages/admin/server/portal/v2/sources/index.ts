@@ -15,7 +15,12 @@ import { admit, dateOfRecord, NETWORK, type RawRecord } from '../membrane.ts'
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first
  *  reading knows nothing of the order things were published in). */
-export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallItem>[]) & { reading?: { readAt: string; firstReading: boolean } }
+export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallItem>[]) & {
+  reading?: { readAt: string; firstReading: boolean }
+  /** What the snapshot read from Certified, and a library it read from its plain files (spec §11.3). Only a snapshot has them. */
+  certified?: (show: 'groups' | 'updates', limit: number) => Admitted<WallItem>[]
+  library?: (name: string, limit: number) => Admitted<WallItem>[]
+}
 interface Member { name: string; did: string; connect?: boolean }
 
 const NOT_NOTES = /^org\.orgosnetwork\.|^app\.certified\.actor\.organization$|^org\.hypercerts\.context\.attachment$/
@@ -28,22 +33,54 @@ const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
 function readSnapshot(dir: string) {
   const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
   const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
+  const more: Record<string, any> = {}
   for (const [rel, sum] of Object.entries(meta.files ?? {})) {
     if (rel.includes('..') || rel.startsWith('/')) throw new PortalConfigError(`snapshot ${dir}: ${rel} is not a file inside it`)
     const text = readFileSync(join(dir, rel), 'utf8')
     if (createHash('sha256').update(text).digest('hex') !== sum) throw new PortalConfigError(`snapshot ${dir}: ${rel} does not match its sum in snapshot.json; read the network again rather than keep this copy`)
+    if (/^(certified|libraries)\/[a-z0-9-]+\.json$/.test(rel)) more[rel] = JSON.parse(text)
     if (!rel.startsWith('records/')) continue
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
   const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false ? { connect: false } : {}) }))
-  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true } }
+  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more }
+}
+
+const MAX_AGE_DAYS = 14
+/** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
+ *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
+function readsOf(more: Record<string, any>, readAt: string, now: number): Pick<IndexReader, 'certified' | 'library'> {
+  const fresh = () => {
+    const at = Date.parse(readAt)
+    if (Number.isNaN(at)) throw new PortalConfigError('the snapshot has no date: read the network again')
+    const days = Math.floor((now - at) / 86_400_000)
+    if (days > MAX_AGE_DAYS) throw new PortalConfigError(`the snapshot is ${days} days old; at most ${MAX_AGE_DAYS}. Read the network again`)
+  }
+  const list = (v: unknown): any[] => (Array.isArray(v) ? v : [])
+  return {
+    certified(show, limit) {
+      fresh()
+      const groups = list(more['certified/groups.json']?.groups), held = new Set(groups.map(g => g?.did))
+      if (show === 'groups') return groups.map(record => admit('read from Certified', { of: 'group', record })).filter(ok).slice(0, limit)
+      return list(more['certified/updates.json']?.updates).filter(u => held.has(u?.did))
+        .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
+        .map(record => admit('read from Certified', { of: 'update', record })).filter(ok).slice(0, limit)
+    },
+    library(name, limit) {
+      fresh()
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new PortalConfigError(`${JSON.stringify(name)} is not a library's name`)
+      return list(more[`libraries/${name}.json`]?.notes)
+        .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
+        .map(n => admit('published as plain files', n)).filter(ok).slice(0, limit)
+    },
+  }
 }
 
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
-export function openIndex(path: string): IndexReader {
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return readerOf(s.roster, s.rows, s.reading) }
+export function openIndex(path: string, opts: { now?: number } = {}): IndexReader {
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return Object.assign(readerOf(s.roster, s.rows, s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now())) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
