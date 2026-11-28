@@ -346,3 +346,10 @@
   font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--mono); }
 .wall-scale li[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+/* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
+.wall-map { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-map svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }
+.wall-map-edge { stroke: var(--ink); stroke-width: var(--stroke-edge-on); }
+.wall-map-faint { stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-dasharray: var(--dash); }
+.wall-map-node { fill: var(--paper); stroke: var(--accent); stroke-width: var(--stroke-edge-on); }
+.wall-map-label { fill: var(--ink); font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--sans); }

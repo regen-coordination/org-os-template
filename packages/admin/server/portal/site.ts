@@ -12,7 +12,7 @@ import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import type { WallConfig } from './v2/shape.ts'
-import { buildWall, type IndexReader } from './v2/wall.ts'
+import { buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { middlewareSource } from './middleware.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
@@ -148,10 +148,10 @@ export function titlePage(out: string, name: string): void {
 /** A wall (`portal: 2`) as a site: its model read through the membrane (v2/wall.ts), drawn on the server and served
  *  as plain HTML with the app's stylesheet and none of its script (the client would draw the first shape's page
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
-export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
+export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
-  const model = await buildWall(repo, wall, { fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}) })
+  const model = await buildWall(repo, wall, { fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   const json = JSON.stringify(model, null, 2)
   const people = peoplePath(repo)
   if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
@@ -166,7 +166,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [] }
 }
 
-export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
+export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
   const { repo, audience } = opts
   const preview = opts.preview === true
   if (preview && audience !== 'public') throw new Error('a preview is a build of the public view only')
@@ -174,7 +174,7 @@ export async function buildPortalSite(opts: { repo: string; name?: string; confi
   const named = opts.config ? undefined : (opts.name || listPortals(repo)[0])
   if (named !== undefined) {
     const read = readPortalFile(repo, named)
-    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.index ? { index: opts.index } : {}) })
+    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   }
   const portal = opts.config ?? opts.name
   const model = await buildPortalModel(repo, { view: audience, ...(preview ? { preview } : {}), ...(opts.now ? { now: opts.now } : {}), ...(portal !== undefined ? { portal } : {}) })

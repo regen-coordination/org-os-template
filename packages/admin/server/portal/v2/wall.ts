@@ -7,16 +7,24 @@ import type { WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
+import { readAccount } from './sources/account.ts'
+import { readCalendar } from './sources/calendar.ts'
 
-/** Reads the newest published notes from the index (sources/index.ts); a build without it cannot draw `latest`. */
-export type IndexReader = (spec: { limit: number; subject?: string }) => Admitted<WallItem>[]
+import type { IndexReader } from './sources/index.ts'
+export type { IndexReader }
+/** The build's readers for sources that live outside the portal's repository; a board whose reader is not given
+ *  stops the build saying which flag it needs. */
+export interface WallDeps { fetch: typeof fetch; index?: IndexReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
 
 export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
   build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
+  facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
+  calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
+  libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
 }
 
-export async function buildWall(repo: string, config: WallConfig, deps: { fetch: typeof fetch; index?: IndexReader }): Promise<WallModel> {
+export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = []
   for (const b of config.boards) {
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], ...(b.lead ? { lead: b.lead } : {}) }
@@ -26,10 +34,16 @@ export async function buildWall(repo: string, config: WallConfig, deps: { fetch:
     else if ('list' in s) board = { ...base, items: readList(s), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch) }
     else if ('portals' in s) board = { ...base, items: readPortals(repo, s.portals, config.name) }
-    else {
-      if (!deps.index) throw new PortalConfigError(`${config.file}: a latest board reads the index; build with --index <the network's index>`)
-      board = { ...base, items: deps.index(s.index) }
+    else if ('index' in s) {
+      if (!deps.index) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
+      board = { ...base, items: deps.index(b.kind, s.index) }
     }
+    else if ('funding' in s) {
+      if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
+      board = { ...base, items: deps.funding(s.funding) }
+    }
+    else if ('account' in s) board = { ...base, items: await readAccount(s.account, deps.fetch) }
+    else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) boards.push(board)
   }
   return { name: config.name, theme: config.theme, copy: config.copy, boards }

@@ -7,12 +7,16 @@ import { BOARD_KINDS, type BoardKind, type WallCopy } from '../../../app/src/por
 
 export { BOARD_KINDS, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
-  picture: ['list'], offer: ['list'], fund: ['list'], list: ['list'], links: ['list'],
+  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list'], links: ['list'],
   standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list'], latest: ['index'],
+  facts: ['list', 'account'], work: ['portals', 'list'], networks: ['index', 'list'], needs: ['account', 'index', 'list'],
+  calls: ['calendar', 'list'], calendar: ['calendar', 'list'], joining: ['list'],
+  map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
+  libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
@@ -20,7 +24,10 @@ export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
 export type SourceSpec =
   | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
-  | { index: { limit: number; subject?: string } }
+  | { index: { limit: number; subject?: string; member?: string } }
+  | { account: { did: string; collection: string; limit: number } }
+  | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
+  | { calendar: string }
 export interface BoardSpec { kind: BoardKind; source: SourceSpec; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
@@ -35,6 +42,8 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
+const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience']
 const BOARD = ['kind', 'source', 'heading', 'lead', 'today', 'next']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
@@ -103,10 +112,24 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       for (const n of names) if (!NAME.test(n)) bad(`${at}.portals: ${show(n)} is not a portal name`)
       return { portals: names }
     }
-    const ix = mapping(val, `${at}.index`, ['limit', 'subject'])
-    const limit = ix.limit === undefined ? 10 : ix.limit
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) bad(`${at}.index.limit ${show(limit)} must be a whole number from 1 to 50`)
-    return { index: { limit, ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}) } }
+    const limitOf = (m: Record<string, any>, where: string) => {
+      const n = m.limit === undefined ? 10 : m.limit
+      if (!Number.isInteger(n) || n < 1 || n > 50) bad(`${where}.limit ${show(n)} must be a whole number from 1 to 50`)
+      return n as number
+    }
+    const didOf = (v: unknown, where: string) => { const d = text1(v, where); if (!DID.test(d)) bad(`${where} ${show(d)} must be a DID (did:plc:… or did:web:…)`); return d }
+    if (k === 'account') {
+      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit'])
+      const coll = text1(a.collection, `${at}.account.collection`); if (!NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
+      return { account: { did: didOf(a.did, `${at}.account.did`), collection: coll, limit: limitOf(a, `${at}.account`) } }
+    }
+    if (k === 'funding') {
+      const f = mapping(val, `${at}.funding`, ['show', 'limit'])
+      return { funding: { show: oneOf(f.show, ['funders', 'pools', 'calls'] as const, `${at}.funding.show`), limit: limitOf(f, `${at}.funding`) } }
+    }
+    if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
+    const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
+    return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
   }
   if (!Array.isArray(top.boards) || top.boards.length === 0) bad(`boards must be a list of at least one board, not ${show(top.boards)}`)
   const boards: BoardSpec[] = (top.boards as unknown[]).map((v, i) => {

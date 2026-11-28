@@ -72,6 +72,18 @@ describe('a wall', () => {
     expect(html).not.toContain(M)
   })
 
+  it('a map board draws its members and links from the index', async () => {
+    const cfg = parseWallConfig('portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: map\n    source: { index: {} }\n', 'net')
+    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const synth = (record: object) => admit('published to the index', { member: { name: 'the index', did: '' }, collection: 'index#x', uri: '', record: record as Record<string, unknown> })!
+    const index = (kind: string) => kind === 'map' ? [synth({ title: 'A', caption: 'node' }), synth({ title: 'B', caption: 'node' }), synth({ title: 'A', text: 'B', caption: 'edge', meta: 'one side published' })] : []
+    const model = await buildWall(repo(), cfg, { fetch: fetchFn, index })
+    const html = renderToString(createElement(WallPage, { model }))
+    expect(html).toContain('class="wall-map-edge wall-map-faint"')
+    expect(html).toContain('>A</text>')
+    expect(html).toContain('0 of 1 links published by both sides')
+  })
+
   it('a latest board needs the index', async () => {
     const cfg = parseWallConfig('portal: 2\nstarter: shelf\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'shelf')
     await expect(buildWall(repo(), cfg, { fetch: fetchFn })).rejects.toThrow('a latest board reads the index')

@@ -1,7 +1,12 @@
 /** A wall: what a `portal: 2` page draws (spec 2026-11-27 §3; LD-2026-051). Built on the server from admitted items
  *  only (server/portal/v2/membrane.ts) and drawn by WallPage.tsx. Types and constants only. */
 
-export const BOARD_KINDS = ['picture', 'offer', 'standing', 'with', 'build', 'fund', 'cards', 'list', 'links', 'latest'] as const
+export const BOARD_KINDS = [
+  'picture', 'offer', 'standing', 'with', 'build', 'fund', 'cards', 'list', 'links', 'latest', // Project, and any
+  'facts', 'work', 'networks', 'needs', 'calls', 'calendar', 'joining', // Group
+  'map', 'members', 'knows', 'asks', // Network
+  'libraries', 'notes', 'cites', 'add', 'pools', // Shelf (funding: pools)
+] as const
 export type BoardKind = typeof BOARD_KINDS[number]
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
 export const STANDINGS = ['idea', 'built', 'in-first-use', 'open'] as const

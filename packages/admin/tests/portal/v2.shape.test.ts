@@ -95,6 +95,28 @@ describe('parseWallConfig', () => {
     }
   })
 
+  it('reads the sources of slice 2: account, funding, calendar, and the index of one member', () => {
+    const c = parse(withBoard([
+      '  - kind: needs\n    source: { account: { did: "did:plc:riverbend", collection: org.orgosnetwork.need } }',
+      '  - kind: pools\n    source: { funding: { show: pools, limit: 5 } }',
+      '  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }',
+      '  - kind: networks\n    source: { index: { member: "did:plc:riverbend" } }',
+    ].join('\n')))
+    expect(c.boards.map(b => b.source)).toEqual([
+      { account: { did: 'did:plc:riverbend', collection: 'org.orgosnetwork.need', limit: 10 } },
+      { funding: { show: 'pools', limit: 5 } },
+      { calendar: 'https://cal.example/a.ics' },
+      { index: { limit: 10, member: 'did:plc:riverbend' } },
+    ])
+  })
+  it('refuses a bad DID, collection, calendar address or funding view', () => {
+    refused(withBoard('  - kind: needs\n    source: { account: { did: "riverbend", collection: org.orgosnetwork.need } }'), 'must be a DID')
+    refused(withBoard('  - kind: needs\n    source: { account: { did: "did:plc:riverbend", collection: needs } }'), 'NSID')
+    refused(withBoard('  - kind: calendar\n    source: { calendar: "http://cal.example/a.ics" }'), 'https://')
+    refused(withBoard('  - kind: pools\n    source: { funding: { show: people } }'), 'funders, pools, calls')
+    refused(withBoard('  - kind: map\n    source: { list: [] }'), 'map reads index, not list')
+  })
+
   it('isWallFile tells the two shapes apart', () => {
     expect(isWallFile(ORG_OS)).toBe(true)
     expect(isWallFile('centre: organization/a\nviews: [board]\n')).toBe(false)
