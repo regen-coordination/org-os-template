@@ -1,0 +1,69 @@
+/** The `github-pages` target (spec 2026-11-27 §5), its first part: a DRY RUN. From a wall's built site it stages,
+ *  in a folder of its own, exactly what would leave for the portal's public repository (the page as index.html, its
+ *  assets, robots.txt, .nojekyll, a CNAME for an address of its own), and writes a manifest of each file with its
+ *  size and sha256, and of what was left out and why. It runs no git, opens no network connection and creates no
+ *  repository: pushing the manifest's files is a later step, behind --publish and Luiz's word for each portal. A
+ *  members portal is refused (GitHub Pages cannot gate). */
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PortalConfigError } from '../../config.ts'
+import type { WallConfig } from '../shape.ts'
+
+export interface PagesManifest {
+  target: 'github-pages'; portal: string; dryRun: true; at: string
+  /** Whether the portal file names its public repository; when not, the repository and address are placeholders. */
+  named: boolean; repo: string; branch: 'gh-pages'; url: string
+  files: { path: string; bytes: number; sha256: string }[]
+  leftOut: { path: string; why: string }[]
+  total: { files: number; bytes: number }
+  note: string
+}
+const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
+const LEAVE_OUT: Record<string, string> = { _headers: 'GitHub Pages does not read it', 'api/portal.json': 'the page already holds what it says' }
+
+function walk(dir: string, rel = ''): string[] {
+  return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => {
+    const next = rel ? `${rel}/${e.name}` : e.name
+    return e.isDirectory() ? walk(dir, next) : [next]
+  })
+}
+
+export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
+  const { wall, site, out } = opts
+  if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
+  if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file} publishes to ${wall.publish.target}, not github-pages`)
+  if (!existsSync(join(site, 'portal.html'))) throw new PortalConfigError(`${site} holds no portal.html: build the wall first`)
+  if (existsSync(out) && readdirSync(out).length > 0) throw new PortalConfigError(`${out} is not empty: a dry run stages into a folder of its own`)
+  const named = wall.publish !== undefined
+  const repo = wall.publish?.repo ?? '<owner>/<public-repository>'
+  const url = wall.publish?.url ?? 'https://<owner>.github.io/<public-repository>/'
+  const pages = join(out, 'pages')
+  mkdirSync(pages, { recursive: true })
+  const leftOut: PagesManifest['leftOut'] = []
+  for (const rel of walk(site).sort()) {
+    if (LEAVE_OUT[rel]) { leftOut.push({ path: rel, why: LEAVE_OUT[rel]! }); continue }
+    const to = rel === 'portal.html' ? 'index.html' : rel
+    mkdirSync(join(pages, to, '..'), { recursive: true })
+    cpSync(join(site, rel), join(pages, to))
+  }
+  writeFileSync(join(pages, '.nojekyll'), '') // serve the files as they are, underscores and all
+  if (named) { const host = new URL(url).host; if (!host.endsWith('.github.io')) writeFileSync(join(pages, 'CNAME'), `${host}\n`) }
+  const files = walk(pages).sort().map(rel => { const body = readFileSync(join(pages, rel)); return { path: rel, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') } })
+  const bytes = files.reduce((n, f) => n + f.bytes, 0)
+  if (bytes > LIMIT) throw new PortalConfigError(`${wall.file}: ${bytes} bytes would leave; a GitHub Pages site holds at most 1 GB`)
+  const manifest: PagesManifest = {
+    target: 'github-pages', portal: wall.name, dryRun: true, at: opts.now ?? new Date().toISOString(), named, repo, branch: 'gh-pages', url,
+    files, leftOut, total: { files: files.length, bytes },
+    note: named
+      ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
+      : `A dry run: ${wall.file} names no public repository yet (the operator's call, spec §9 slice 3), so the repository and address are placeholders. Nothing was pushed, no repository was created, no network was used.`,
+  }
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  writeFileSync(join(out, 'manifest.md'), [
+    `# What would leave: ${wall.name} → ${repo} (gh-pages)`, '', manifest.note, '', `Address: ${url}`, '',
+    '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
+    `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
+  ].join('\n'))
+  return manifest
+}

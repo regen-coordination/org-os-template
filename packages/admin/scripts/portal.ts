@@ -63,6 +63,11 @@ export function configFor(args: { config?: string | undefined; name?: string | u
 }
 
 async function publish(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs>): Promise<void> {
+  // a wall (portal: 2) publishes to GitHub Pages; only its dry run is built (slice 3's first part)
+  if (args.name && !args.config) {
+    const { readPortalFile } = await import('../server/portal/config.ts')
+    if (readPortalFile(resolve(args.repo), args.name).shape === 2) return publishWall(args)
+  }
   const { publishPortal, wranglerDeploy } = await import('../server/portal/publish.ts')
   const { execFile } = await import('node:child_process')
   const run = (cmd: string, argv: string[], opts: { cwd: string }) =>
@@ -75,6 +80,21 @@ async function publish(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs
     { deploy: wranglerDeploy(run), fetch, env: process.env, log: l => console.log(l) },
   )
   if (!r.ok) process.exit(1)
+}
+
+/** A wall's publish: the dry run only. It builds the wall, stages what would leave for GitHub Pages and writes the
+ *  manifest; it pushes nothing and creates no repository. A real publish is a later step and the operator's word. */
+async function publishWall(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs>): Promise<void> {
+  if (!args.dryRun) { console.error('a wall publishes to GitHub Pages, and only its dry run is built: run with --dry-run (nothing leaves)'); process.exit(1) }
+  const { dryRunWall } = await import('../server/portal/v2/publishWall.ts')
+  const { openIndex } = await import('../server/portal/v2/sources/index.ts')
+  const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
+  const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-wall-dry-'))
+  const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
+  const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...(args.index ? { index: openIndex(resolve(args.index)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  console.log(`dry run: ${m.total.files} files, ${m.total.bytes} bytes would leave for ${m.repo} (${m.branch}) → ${m.url}`)
+  console.log(`manifest: ${join(out, 'dry', 'manifest.md')}`)
+  console.log(m.note)
 }
 
 async function main(): Promise<void> {
