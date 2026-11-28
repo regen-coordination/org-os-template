@@ -10,17 +10,17 @@ copy:
   title: "{{name}}"
   eyebrow: "A network of groups"
   headline: "One sentence: what the groups in this network share."
-boards:
+boards:                              # what the groups know comes first; then who they are
+  - kind: knows
+    source: { index: { limit: 8 } }
+  - kind: latest
+    source: { index: { limit: 10 } }
   - kind: members
     source: { index: {} }
   - kind: map
     source: { index: {} }
-  - kind: knows
-    source: { index: { limit: 8 } }
   - kind: asks
     source: { index: {} }
-  - kind: latest
-    source: { index: { limit: 10 } }
   - kind: joining
     source:
       list:

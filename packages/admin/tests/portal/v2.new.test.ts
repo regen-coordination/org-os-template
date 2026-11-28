@@ -29,7 +29,7 @@ describe('portal new', () => {
   })
   it('writes each of the other starters, and each reads', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
-    const kinds = { group: ['facts', 'work', 'networks', 'needs', 'calls', 'joining'], network: ['members', 'map', 'knows', 'asks', 'latest', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
+    const kinds = { group: ['facts', 'work', 'networks', 'needs', 'calls', 'joining'], network: ['knows', 'latest', 'members', 'map', 'asks', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
     for (const [starter, boards] of Object.entries(kinds)) {
       const name = `the-${starter}`
       const w = parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name)

@@ -99,7 +99,7 @@ function Cards({ items }: { items: BoardModel['items'] }) {
   )
 }
 
-/** The map (spec §4 Network): the members on a ring, a line between two that are linked: solid when both sides
+/** The map (spec §4 Network): the groups on a ring, a line between two that are linked: solid when both sides
  *  published the link, faint when one has. Positions are computed; every look is the portal sheet's. */
 function MapBoard({ items }: { items: BoardModel['items'] }) {
   const nodes = items.filter(i => i.caption === 'node'), edges = items.filter(i => i.caption === 'edge')
@@ -107,11 +107,11 @@ function MapBoard({ items }: { items: BoardModel['items'] }) {
   const at = new Map(nodes.map((n, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(nodes.length, 1); return [n.title!, { x: cx + R * Math.cos(a) * 1.5, y: cy + R * Math.sin(a) }] }))
   return (
     <figure className="wall-map">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${nodes.length} members, ${edges.length} links`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${nodes.length} group${nodes.length === 1 ? '' : 's'}, ${edges.length} link${edges.length === 1 ? '' : 's'}`}>
         {edges.map((e, i) => { const a = at.get(e.title!), b = at.get(e.text!); return a && b ? <line key={i} className={e.meta === 'both published' ? 'wall-map-edge' : 'wall-map-edge wall-map-faint'} x1={a.x} y1={a.y} x2={b.x} y2={b.y} /> : null })}
         {nodes.map(n => { const p = at.get(n.title!)!; return <g key={n.title}><circle className="wall-map-node" cx={p.x} cy={p.y} r={7} /><text className="wall-map-label" x={p.x} y={p.y + 24} textAnchor="middle">{n.title}</text></g> })}
       </svg>
-      <figcaption className="portal-card-p">{edges.length === 0 ? 'No links published between members yet.' : `${edges.filter(e => e.meta === 'both published').length} of ${edges.length} links published by both sides (solid); the rest by one side (faint).`}</figcaption>
+      <figcaption className="portal-card-p">{edges.length === 0 ? 'No links published between these groups yet.' : `${edges.filter(e => e.meta === 'both published').length} of ${edges.length} links published by both sides (solid); the rest by one side (faint).`}</figcaption>
     </figure>
   )
 }

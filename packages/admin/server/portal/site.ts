@@ -84,6 +84,8 @@ export function assembleSite(opts: { json: string; audience: Audience; preview?:
   if (opts.scriptless) page = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>\s*/g, '')
   // the instance's own skin is linked by addInstanceLook when a page wears it, never left pointing at nothing
   if (opts.scriptless) page = page.replace(/<!--[^>]*instance's own skin[\s\S]*?-->\s*/g, '').replace(/<link\b[^>]*href="\/instance-skin\.css"[^>]*>\s*/g, '')
+  // a page that names no icon makes every browser ask for /favicon.ico, which a wall's site does not hold
+  if (opts.scriptless && !/<link\b[^>]*rel="icon"/.test(page)) page = page.replace('</head>', () => '<link rel="icon" href="data:," />\n  </head>')
   // a preview is never indexed: its page says so too (`_headers` says it only where the server reads it)
   if (head || opts.preview) page = writeHead(page, { ...head, ...(opts.preview ? { noindex: true } : {}) }, ogName)
   if (body !== undefined) {

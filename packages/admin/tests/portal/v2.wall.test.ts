@@ -83,6 +83,9 @@ describe('a wall', () => {
     expect(html).toContain('class="wall-map-edge wall-map-faint"')
     expect(html).toContain('>A</text>')
     expect(html).toContain('0 of 1 links published by both sides')
+    // a map draws groups: whether they are members of anything is the network's to say, not the map's (LD-2026-048 Q6)
+    expect(html.slice(html.indexOf('wall-map'))).not.toMatch(/member/i)
+    expect(html).toContain('aria-label="2 groups, 1 link"')
   })
 
   it('a latest board needs the index', async () => {

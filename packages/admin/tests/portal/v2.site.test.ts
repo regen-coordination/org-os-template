@@ -43,6 +43,7 @@ describe('portal build, for a wall', () => {
     expect(html).toContain('href="/assets/index-abc.css"')
     expect(html).not.toContain('<script')
     expect(html).not.toContain('instance-skin.css') // only a wall in the instance's own theme links it
+    expect(html).toContain('<link rel="icon" href="data:," />') // declares its icon, so a browser asks for no /favicon.ico
     expect(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')).boards).toHaveLength(2)
   })
 
