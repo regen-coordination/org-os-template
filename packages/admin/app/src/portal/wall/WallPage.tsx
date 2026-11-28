@@ -86,7 +86,7 @@ function Board({ board }: { board: BoardModel }) {
 
 function Cards({ items }: { items: BoardModel['items'] }) {
   return (
-    <ul className="portal-cards">
+    <ul className="portal-cards wall-cards">
       {items.map((it, i) => (
         <li key={i} className="portal-card">
           <p className="portal-card-t">{it.href ? <a className="portal-link" href={it.href}>{it.title}</a> : it.title}</p>

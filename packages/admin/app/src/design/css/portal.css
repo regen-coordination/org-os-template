@@ -345,6 +345,7 @@
 .wall-scale li { padding: var(--sp-4) var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--faint);
   font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--mono); }
 .wall-scale li[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.wall-cards { margin: 0; padding: 0; list-style: none; } /* a list of cards on the band's edge, as the portal's own cards sit */
 .wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
 .wall-map { display: grid; gap: var(--sp-8); margin: 0; }

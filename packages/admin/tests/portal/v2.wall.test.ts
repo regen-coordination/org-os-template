@@ -67,6 +67,7 @@ describe('a wall', () => {
     for (const h of ['What it gives your group', 'Standing', 'With the other two', 'If you build', 'If you fund']) expect(html).toContain(h)
     expect(html).toMatch(/aria-current="step"[^>]*>in first use</)
     expect(html).toContain('MIT')
+    expect(html).toContain('<ul class="portal-cards wall-cards">') // a list of cards sits on the band's edge, no list indent
     expect(html).toContain('href="../co-fund/"')
     expect(html).not.toContain('Nothing yet')
     expect(html).not.toContain(M)
