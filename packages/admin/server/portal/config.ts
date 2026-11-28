@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import { PORTAL_SECTION_IDS, type PortalSectionId } from '../../app/src/portal/portal.ts'
 import { parseCommonsBlock } from './commons.config.ts'
 import type { CommonsInput } from './commons.ts'
+import { isWallFile, parseWallConfig, type WallConfig } from './v2/shape.ts'
 import type { BarSite, PortalBarModel } from '../../app/src/portal/bar.model.ts'
 import { BOARD_TOGGLES, COMMONS_VIEW, DEFAULT_VIEWS, PORTAL_SKINS, PORTAL_VIEWS, type PortalSkin, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
 
@@ -237,6 +238,17 @@ export function readPortalConfig(repo: string, name: string): PortalConfig {
   if (!NAME.test(name)) throw existsSync(path) ? badName(name) : new PortalConfigError(`${rel}: no such portal`)
   if (!existsSync(path)) throw new PortalConfigError(`${rel}: no such portal`)
   return parsePortalConfig(readFileSync(path, 'utf8'), name, rel)
+}
+
+/** A portal file in either shape: `portal: 2` (a wall of boards, v2/shape.ts) or today's (spec §3.5). A file cannot mix
+ *  the two: the reader it goes to refuses the other's keys. */
+export function readPortalFile(repo: string, name: string): { shape: 1; config: PortalConfig } | { shape: 2; wall: WallConfig } {
+  const rel = `${PORTALS_DIR}/${name}.yaml`
+  const path = join(repo, rel)
+  if (!NAME.test(name)) throw existsSync(path) ? badName(name) : new PortalConfigError(`${rel}: no such portal`)
+  if (!existsSync(path)) throw new PortalConfigError(`${rel}: no such portal`)
+  const text = readFileSync(path, 'utf8')
+  return isWallFile(text) ? { shape: 2, wall: parseWallConfig(text, name, rel) } : { shape: 1, config: parsePortalConfig(text, name, rel) }
 }
 
 /** The portals in `portals/`, by name: its `.yaml` files only. A file whose name is not a portal name is an error. */
