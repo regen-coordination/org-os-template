@@ -60,6 +60,17 @@ describe('the Hub\'s portals screen, its routes', () => {
     expect((await get(app, '/api/walls/nobody/preview')).status).toBe(404)
     expect((await get(app, '/api/walls/river/preview')).status).toBe(400)
   })
+  it('preview, list and plan never hold what a members\' board reads', async () => {
+    const { app, repo } = setup()
+    mkdirSync(join(repo, 'private', 'portal'), { recursive: true })
+    writeFileSync(join(repo, 'private', 'portal', 'decisions.yaml'), '- { title: PRIVATE-MARKER decision }\n')
+    writeFileSync(join(repo, 'portals', 'inside.yaml'), 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: offer\n    source: { list: [{ title: Open }] }\n  - kind: list\n    layer: member\n    heading: PRIVATE-MARKER heading\n    source: { members: decisions }\n')
+    for (const path of ['/api/walls', '/api/walls/inside/preview', '/api/walls/inside/plan']) {
+      const { status, body } = await get(app, path)
+      expect(status, path).toBe(200)
+      expect(JSON.stringify(body), path).not.toContain('PRIVATE-MARKER')
+    }
+  })
   it('the publish plan: the dry run\'s manifest, and nothing pushed', async () => {
     const { app } = setup()
     const { status, body } = await get(app, '/api/walls/org-os/plan')

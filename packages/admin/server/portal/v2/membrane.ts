@@ -129,6 +129,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const group = word(raw.short?.group)
     return item({ title: raw.asPublished?.title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
   },
+  // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
+  'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
     const d = day(raw.start)
     return d ? item({ title: raw.summary, date: d, href: raw.url }) : null

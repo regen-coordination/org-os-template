@@ -9,12 +9,17 @@ import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
+import { readMembers, type MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
 export type { IndexReader }
 /** The build's readers for sources that live outside the portal's repository; a board whose reader is not given
  *  stops the build saying which flag it needs. */
-export interface WallDeps { fetch: typeof fetch; index?: IndexReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
+export interface WallDeps {
+  fetch: typeof fetch; index?: IndexReader;
+  /** Who the build is for. Not said, it is for anyone: members' boards are dropped before anything of theirs is read. */
+  audience?: 'public' | 'members'
+  members?: MembersReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
 
 export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
@@ -31,7 +36,9 @@ const readDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(
 
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = []
+  const forMembers = deps.audience === 'members'
   for (const b of config.boards) {
+    if (b.layer === 'member' && !forMembers) continue
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? VARIANTS_OF[b.kind][0]!, ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
@@ -46,6 +53,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       const r = deps.index.reading
       if (b.kind === 'latest' && r?.firstReading) board.lead = [`This is the first reading of the network (${readDay(r.readAt)}): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.`, b.lead].filter(Boolean).join(' ')
     }
+    else if ('members' in s) board = { ...base, items: (deps.members ?? (n => readMembers(repo, n)))(s.members) }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
       if (!r) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
@@ -59,5 +67,5 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) boards.push(board)
   }
-  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}) }
+  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

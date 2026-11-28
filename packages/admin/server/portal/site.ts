@@ -157,7 +157,7 @@ export function titlePage(out: string, name: string): void {
 export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
-  const model = await buildWall(repo, wall, { fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const model = await buildWall(repo, wall, { fetch: opts.fetch, audience, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   const json = JSON.stringify(model, null, 2)
   const people = peoplePath(repo)
   if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')

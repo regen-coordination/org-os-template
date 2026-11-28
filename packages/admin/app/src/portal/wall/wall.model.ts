@@ -24,7 +24,7 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
-  | 'read from Certified' | 'published as plain files'
+  | 'read from Certified' | 'published as plain files' | 'for members only'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
@@ -46,4 +46,6 @@ export interface WallModel {
   name: string; theme: string; copy: WallCopy; boards: BoardModel[]
   /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
   leaveOff?: string
+  /** Set only by a members' build, so nothing of it can be taken for the public page. */
+  audience?: 'members'
 }

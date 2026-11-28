@@ -56,6 +56,9 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   if (drawsReadGroups(wall) && !wall.leaveOff) throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it: it is published only with a leave_off, the page where a group asks not to be shown`)
   if (!existsSync(join(site, 'portal.html'))) throw new PortalConfigError(`${site} holds no portal.html: build the wall first`)
   if (existsSync(out) && readdirSync(out).length > 0) throw new PortalConfigError(`${out} is not empty: a dry run stages into a folder of its own`)
+  // what was built decides, not only what the file says: a members' build of a public wall is refused too
+  const built = join(site, 'api', 'portal.json')
+  if (!existsSync(built) || (JSON.parse(readFileSync(built, 'utf8')) as { audience?: string }).audience === 'members') throw new PortalConfigError(`${site} is a members' build, or does not say who it was built for: GitHub Pages cannot gate, so it is never published there`)
   const named = wall.publish !== undefined
   const repo = wall.publish?.repo ?? '<owner>/<public-repository>'
   const url = wall.publish?.url ?? 'https://<owner>.github.io/<public-repository>/'

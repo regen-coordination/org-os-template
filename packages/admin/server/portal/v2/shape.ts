@@ -7,14 +7,14 @@ import { BOARD_KINDS, VARIANTS_OF, type BoardKind, type WallCopy } from '../../.
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'members'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
-  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list'], links: ['list'],
-  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list'], latest: ['index'],
+  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members'], links: ['list', 'members'],
+  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members'], latest: ['index'],
   facts: ['list', 'account'], work: ['portals', 'list'], networks: ['index', 'list'], needs: ['account', 'index', 'list'],
-  calls: ['calendar', 'list'], calendar: ['calendar', 'list'], joining: ['list'],
+  calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified'], collections: ['library'], globe: ['certified'], runs: ['list'],
@@ -31,7 +31,8 @@ export type SourceSpec =
   | { calendar: string }
   | { certified: { show: 'groups' | 'updates'; limit: number } }
   | { library: { name: string; limit: number } }
-export interface BoardSpec { kind: BoardKind; source: SourceSpec; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
+  | { members: string }
+export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -50,8 +51,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off']
-const BOARD = ['kind', 'source', 'variant', 'heading', 'lead', 'today', 'next']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
+
+/** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
+const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
 
 /** Whether a wall draws groups the page read for itself (Certified's), who never asked to be on it. */
 export const drawsReadGroups = (w: WallConfig): boolean => w.boards.some(b => 'certified' in b.source)
@@ -147,6 +151,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
       return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
     }
+    if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
     return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
   }
@@ -155,7 +160,12 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const at = `boards[${i}]`
     const b = mapping(v, at, BOARD)
     const kind = oneOf(b.kind, BOARD_KINDS, `${at}.kind`)
-    const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind) }
+    const layer = b.layer === undefined ? undefined : oneOf(b.layer, ['member'] as const, `${at}.layer`)
+    if (layer && !MEMBER_KINDS.includes(kind)) bad(`${at}: ${kind} is not a kind a members' board may be (${MEMBER_KINDS.join(', ')})`)
+    const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind), ...(layer ? { layer } : {}) }
+    // a portal file is published whole, so a members' board's items are never in it (§11.2)
+    if (layer && !('members' in out.source) && !('calendar' in out.source)) bad(`${at}: a members' board reads members or calendar`)
+    if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
     if (b.variant !== undefined) out.variant = oneOf(b.variant, VARIANTS_OF[kind], `${at}.variant`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)

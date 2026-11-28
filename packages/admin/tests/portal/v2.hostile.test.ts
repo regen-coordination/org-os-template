@@ -25,6 +25,9 @@ function instance() {
   mkdirSync(join(repo, 'portals')); mkdirSync(join(repo, 'data'))
   // a project record with every private field marked
   writeFileSync(join(repo, 'data', 'development.yaml'), `projects:\n  - id: secret-proj\n    name: "${M} name"\n    layer: organise\n    standing: built\n    standing_note: "${M}"\n    held_by: ["${M}"]\n    next: "${M}"\n    dates: [{ on: "2026-12-10", what: "${M}" }]\n    waits: [{ id: w, on: operator, what: "${M}", words: "${M}" }]\n    repos: [{ path: "../${M}", remote: "acme/${M}" }]\n`)
+  // the instance's private folder: what a members' board shows, every field marked
+  mkdirSync(join(repo, 'private', 'portal'), { recursive: true })
+  writeFileSync(join(repo, 'private', 'portal', 'decisions.yaml'), `- { title: "${M} decision", text: "${M}", href: "https://example.org/${M}", votes: "${M}" }\n`)
   // a members portal, its words marked
   writeFileSync(join(repo, 'portals', 'inside.yaml'), `portal: 2\nstarter: group\ntheme: plain\ncopy: { title: "${M} inside", headline: "${M} members only" }\nboards:\n  - kind: offer\n    source: { list: [{ title: A }] }\naudience: members\n`)
   // the network index: a group that asked not to be connected, a closed need, a record the commons keeps internal
@@ -109,6 +112,7 @@ const CONFIGS: Record<string, string> = {
   funding: ['funders', 'pools', 'calls'].map(s => `  - kind: pools\n    source: { funding: { show: ${s}, limit: 50 } }`).join('\n'),
   'certified, groups and updates': `  - kind: record\n    source: { certified: { show: updates } }\n  - kind: record\n    source: { certified: { show: groups } }`,
   'a library': `  - kind: collections\n    source: { library: { name: seeds } }`,
+  'a members\' board beside a public one': `  - kind: links\n    source: { list: [{ title: Public }] }\n  - kind: list\n    layer: member\n    heading: "${M} heading"\n    lead: "${M} lead"\n    source: { members: decisions }\n  - kind: calls\n    layer: member\n    source: { members: decisions }`,
   'an update read from the account': `  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.hypercerts.context.attachment } }`,
   'an update through the index': `  - kind: notes\n    source: { index: { limit: 50 } }\n  - kind: latest\n    source: { index: { limit: 50 } }`,
   calendar: `  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }\n  - kind: calls\n    source: { calendar: "https://cal.example/a.ics" }`,
