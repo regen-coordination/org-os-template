@@ -6,13 +6,33 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run]\n       portal new <name> --starter project [--repo dir]'
 
-export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean } {
+export interface NewArgs { command: 'new'; name: string; starter: string; repo: string }
+/** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts). */
+export function parseNewArgs(rest: string[]): NewArgs {
+  const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
+  let name: string | undefined, starter: string | undefined, repo = process.env.INIT_CWD ?? process.cwd()
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!
+    const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
+    if (a === '--starter') starter = value()
+    else if (a === '--repo') repo = value()
+    else if (a.startsWith('--')) fail(`unknown flag ${a}`)
+    else if (name === undefined) name = a
+    else fail(`unexpected argument ${JSON.stringify(a)}`)
+  }
+  if (name === undefined) return fail('new needs a portal name')
+  if (starter === undefined) return fail('new needs --starter <project|group|network|shelf>')
+  return { command: 'new', name, starter, repo }
+}
+
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean } | NewArgs {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   const [command, ...rest] = argv
+  if (command === 'new') return parseNewArgs(rest)
   if (command !== 'build' && command !== 'publish') return fail(`unknown command ${JSON.stringify(command ?? '')}`)
-  const r: ReturnType<typeof parsePortalArgs> = { command, audience: 'members', preview: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
+  const r: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs> = { command, audience: 'members', preview: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!
     const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
@@ -40,7 +60,7 @@ export function configFor(args: { config?: string | undefined; name?: string | u
   return parsePortalConfig(readFileSync(file, 'utf8'), args.name ?? basename(file).replace(/\.ya?ml$/, ''), args.config)
 }
 
-async function publish(args: ReturnType<typeof parsePortalArgs>): Promise<void> {
+async function publish(args: Exclude<ReturnType<typeof parsePortalArgs>, NewArgs>): Promise<void> {
   const { publishPortal, wranglerDeploy } = await import('../server/portal/publish.ts')
   const { execFile } = await import('node:child_process')
   const run = (cmd: string, argv: string[], opts: { cwd: string }) =>
@@ -57,6 +77,11 @@ async function publish(args: ReturnType<typeof parsePortalArgs>): Promise<void> 
 
 async function main(): Promise<void> {
   const args = parsePortalArgs(process.argv.slice(2))
+  if (args.command === 'new') {
+    const { newPortal } = await import('../server/portal/v2/new.ts')
+    console.log(`wrote ${newPortal(resolve(args.repo), args.name, args.starter)}: every board in it is yours to change`)
+    return
+  }
   if (args.command === 'publish') return publish(args)
   const { buildPortalSite } = await import('../server/portal/site.ts')
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-portal-'))
