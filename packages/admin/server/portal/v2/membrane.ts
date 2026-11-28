@@ -43,6 +43,9 @@ export interface RawRecord { member: { name: string; did: string; connect?: bool
 function publicRecord(raw: RawRecord): WallItem | null {
   const { member, collection, record } = raw
   if (!member || member.connect === false) return null
+  // what the index adapter counted or joined from records it read (a member's card, a topic, an edge): display
+  // fields only, the publisher still one the index reads
+  if (collection.startsWith('index#')) return item(record)
   if (record.public_use !== undefined && !PUBLIC_USE.includes(String(record.public_use))) return null
   if (collection === `${NETWORK}.profile` || collection === 'app.certified.actor.organization') {
     return item({ title: word(record.name) ?? word(record.displayName) ?? member.name, text: word(record.description) ?? word(record.shortDescription), href: record.homepage ?? record.website, meta: member.name })
@@ -67,7 +70,7 @@ function fundingEntry(raw: RawFunding): WallItem | null {
   const src = https(e.source)
   const meta = ['read', src ? `from ${new URL(src).host}` : undefined, day(e.retrieved_at)].filter(Boolean).join(' · ')
   const closes = day(e.closes)
-  return item({ title: e.name, text: raw.kind === 'call' ? (closes ? `closes ${closes}` : 'open call') : raw.kind, meta, href: e.url ?? e.homepage })
+  return item({ title: word(e.name) ?? word(e.title), text: raw.kind === 'call' ? (closes ? `closes ${closes}` : 'open call') : raw.kind, meta, href: e.url ?? e.homepage })
 }
 
 const RULES: { [W in Why]: (raw: any) => object | null } = {
