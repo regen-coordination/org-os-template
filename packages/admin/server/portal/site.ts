@@ -9,7 +9,10 @@ import { renderToString } from 'react-dom/server'
 import { PortalPage } from '../../app/src/portal/PortalPage.tsx'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { buildPortalModel, portalWarnings } from './build.ts'
-import { listPortals, readPortalConfig, type Audience, type PortalConfig } from './config.ts'
+import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
+import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import type { WallConfig } from './v2/shape.ts'
+import { buildWall, type IndexReader } from './v2/wall.ts'
 import { middlewareSource } from './middleware.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
@@ -70,13 +73,15 @@ export function prerenderPortal(model: PortalModel, now: Date): string {
 /** A preview is a public-shaped build that is never public: the members' headers and robots (not cached, not indexed),
  *  and the public middleware (no login). `body`, when given, is the prerendered page, put into the app's empty root;
  *  `check` reads the finished `portal.html` before anything is written, and throws to refuse it. */
-export function assembleSite(opts: { json: string; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string }): string[] {
+export function assembleSite(opts: { json: string; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string; scriptless?: boolean }): string[] {
   const { json, audience, appDist, out, realm, head, body } = opts
   const kept = opts.preview ? 'members' : audience
   if (!existsSync(join(appDist, 'index.html'))) throw new Error('the app is not built: run `npm run build` in packages/admin')
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`the out dir is not empty: ${out}`)
   const ogName = head?.ogImage ? `og${extname(head.ogImage).toLowerCase()}` : undefined
   let page = readFileSync(join(appDist, 'index.html'), 'utf8')
+  // `scriptless`: a page drawn whole on the server and served as plain HTML (a wall): the app's scripts are left out
+  if (opts.scriptless) page = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>\s*/g, '')
   // a preview is never indexed: its page says so too (`_headers` says it only where the server reads it)
   if (head || opts.preview) page = writeHead(page, { ...head, ...(opts.preview ? { noindex: true } : {}) }, ogName)
   if (body !== undefined) {
@@ -140,10 +145,37 @@ export function titlePage(out: string, name: string): void {
   writeFileSync(page, html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(name)}</title>`))
 }
 
-export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
+/** A wall (`portal: 2`) as a site: its model read through the membrane (v2/wall.ts), drawn on the server and served
+ *  as plain HTML with the app's stylesheet and none of its script (the client would draw the first shape's page
+ *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
+export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
+  const { repo, wall, audience } = opts
+  if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
+  const model = await buildWall(repo, wall, { fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}) })
+  const json = JSON.stringify(model, null, 2)
+  const people = peoplePath(repo)
+  if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
+  const peopleFile = readPeople(repo, people)
+  const body = renderToString(createElement(WallPage, { model }))
+  const check = (html: string) => { const problems = pageNameProblems(html, peopleFile, {}); if (problems.length) throw new SanitiseError(problems) }
+  const head: SiteHead = { ...(wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
+  // the wall is the page: the app's module script would mount the first shape's portal over it
+  assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true })
+  if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
+  titlePage(opts.out, wall.copy.title)
+  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [] }
+}
+
+export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
   const { repo, audience } = opts
   const preview = opts.preview === true
   if (preview && audience !== 'public') throw new Error('a preview is a build of the public view only')
+  // a wall (`portal: 2`) is built by its own path; any other file exactly as before (spec 2026-11-27 §3.5)
+  const named = opts.config ? undefined : (opts.name || listPortals(repo)[0])
+  if (named !== undefined) {
+    const read = readPortalFile(repo, named)
+    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.index ? { index: opts.index } : {}) })
+  }
   const portal = opts.config ?? opts.name
   const model = await buildPortalModel(repo, { view: audience, ...(preview ? { preview } : {}), ...(opts.now ? { now: opts.now } : {}), ...(portal !== undefined ? { portal } : {}) })
   if (!model) throw new Error('this instance has no portal to build (no kms canon with the network-map pack)')
