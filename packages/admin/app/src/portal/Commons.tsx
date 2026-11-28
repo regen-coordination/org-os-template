@@ -135,7 +135,7 @@ export function Commons({ commons: c, names = {}, leads = {} }: {
   const gap = apiOnly(c)
   const k = c.koi
   return (
-    <div className="commons">
+    <div>
       <CommonsBoard commons={c} />
 
       <PortalSection {...sec('inside')}>
