@@ -3,9 +3,10 @@
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
 import { PortalConfigError } from '../config.ts'
+import { BOARD_KINDS, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
-export const BOARD_KINDS = ['picture', 'offer', 'standing', 'with', 'build', 'fund', 'cards', 'list', 'links', 'latest'] as const
-export type BoardKind = typeof BOARD_KINDS[number]
+export { BOARD_KINDS, type BoardKind }
+
 export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
@@ -24,7 +25,7 @@ export interface BoardSpec { kind: BoardKind; source: SourceSpec; heading?: stri
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
-  copy: { title: string; eyebrow?: string; headline: string; description?: string }
+  copy: WallCopy
   boards: BoardSpec[]
   publish?: { target: 'github-pages'; repo: string; url: string }
   audience: 'public' | 'members'
