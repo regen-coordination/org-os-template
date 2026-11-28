@@ -25,6 +25,8 @@
  *  | `membersOrigin`     | the Hub's origin, so Members goes to `<origin>/sign-in`; absent on a portal-only site    |
  *
  *  Copy is the org's: `sectionNames` and `leads` rename and rewrite a section; the defaults below are DAO-OS's. */
+import type { PortalCommons } from './commons.model.ts'
+import type { PortalBarModel, PortalTheme } from './bar.model.ts'
 import type { OrgMark } from '../frame/sections.ts'
 import type { MapNodeData } from '../map/HouseNode.tsx'
 import type { MapLink } from '../map/layers.ts'
@@ -196,6 +198,11 @@ export interface PortalModel {
   /** 'members' is the members' preview (unconfirmed entries shown, labelled); 'public' is what `confirmedOnly` leaves. */
   view?: 'public' | 'members'
   projects?: PortalProject[]
+  /** A commons-only portal's commons (`views: [commons]`, Commons.tsx): what it holds and every way in. */
+  commons?: PortalCommons
+  /** The instance's shared bar over the portal (the config's `bar:`), and the themes its picker offers (`house/themes.yaml`). */
+  bar?: PortalBarModel
+  themes?: PortalTheme[]
   /** The portal config's settings, when the model was built from one; the page reads them through `portalSettings`. */
   portal?: PortalSettings
   /** The homes and the organisations projects connect to: drawn as the rim radial's nodes, not as a section. */

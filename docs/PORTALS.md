@@ -128,6 +128,36 @@ at all, so read the preview yourself before anything goes out.
 
 A view is never published unless you set `audiences.<view>.publish: true`. A `publish:` block is needed to publish at all.
 
+### A commons portal
+
+An instance that publishes a knowledge commons can give it a portal of its own: the way in for its peers and their
+machines (a KOI node, AT Proto, MCP, a JSON API). Its config names exactly one view, `views: [commons]`, needs no
+`centre`, and its build reads no canon: it needs no network-map pack. Its `commons:` block says where the commons is:
+
+```
+views: [commons]
+commons:
+  name: River Knowledge Commons
+  root: commons                              # the commons checkout, a path inside this repository
+  site: https://knowledge.river.example
+  koi_health: https://koi.river.example/health   # read at build; unread, the page says "snapshot", never "live"
+  koi_rid: orn:koi-net.node:river+abc        # shown when /health is not read
+  atproto_stage: development                 # development, production or unset
+  site_readers: Steward login
+  peers: [{ name: Upstream KOI, line: their coordinator, state: proposed }]   # proposed or running
+  asks: [{ title: The edge, text: Your node RID and handshake URL. }]
+  next: [{ title: Connect, text: Once the answers are in., label: next }]
+```
+
+`commons` is never mixed with the other views. The numbers are read when the portal is built, so build it on the day.
+
+### The shared bar and the instance's look
+
+Any portal config may carry a `bar:`: the instance's shared bar over the page, with whose sites these are and each
+site (an `https://` address or a path from `/`), one marked `current`, eight at most. When the instance keeps
+`house/skin.css`, the built site carries it (with `house/themes.css`) at `/instance-skin.css` and the images in
+`house/` at `/instance-assets/`, as the house does; `house/themes.yaml`'s themes fill the bar's picker.
+
 ## Build it
 
 ```

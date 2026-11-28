@@ -21,6 +21,10 @@ import { HttpError } from '../errors.ts'
 import { readYamlObject } from '../resources/util.ts'
 import { kms, kmsPresence } from '../knowledge/kms.ts'
 import { PortalConfigError, listPortals, readPortalConfig, type PortalConfig } from './config.ts'
+import { readCommons } from './commons.ts'
+import { readInstanceThemes } from '../instanceThemes.ts'
+import { instanceMark } from '../instanceAssets.ts'
+import { COMMONS_VIEW } from '../../app/src/portal/settings.ts'
 import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
@@ -172,15 +176,20 @@ const reviewed = (schema: string, o: Obj): boolean =>
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
 export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig }): Promise<PortalModel | null> {
+  // A commons portal (`views: [commons]`) reads no canon: it needs neither kms nor the pack.
+  const own = commonsConfig(repo, opts.portal)
+  const unread = own instanceof HttpError ? own : null
+  if (own && !unread) return commonsModel(repo, own as PortalConfig, opts)
   // a preview is the public shape of the members' model: every entry (the unconfirmed drawn dashed), no people, never publishable
   const preview = opts.preview === true
   if (preview && opts.view !== 'public') throw new Error('a preview is a build of the public view only')
-  if (!kmsPresence(repo).ok) return null
+  // a config that cannot be read is reported where the canon's build would otherwise answer "no portal"
+  if (!kmsPresence(repo).ok) { if (unread) throw unread; return null }
   const loaded = await kms(repo)
   if (!loaded.ok) throw new HttpError(500, loaded.reason)
   const k = loaded.kms
   const config = k.loadKmsConfig(repo)
-  if (!Array.isArray(config.extensions) || !config.extensions.includes(PACK)) return null
+  if (!Array.isArray(config.extensions) || !config.extensions.includes(PACK)) { if (unread) throw unread; return null }
   const now = opts.now ?? new Date().toISOString()
   const all = k.getAdapter(config.adapter).list(join(repo, String(config.target ?? '.'))) as any[]
 
@@ -199,7 +208,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // What the scope keeps, over every canon entry; with no config, everything.
   let keep: ((schema: string, slug: string) => boolean) | null = null
   if (portal) {
-    const centre = portal.settings.centre
+    const centre = portal.settings.centre! // only a commons portal has none, and it never reaches the canon's build
     if (!all.some((it: any) => String(it.schema) === 'organization' && `organization/${k.slugFromRef(String(it.ref))}` === centre)) {
       throw new HttpError(409, `${portal.file}: the centre ${centre} is not in the canon`)
     }
@@ -542,6 +551,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   if (portal?.copy.headline) { org.tagline = portal.copy.headline; org.phrase = ''; delete org.kind }
   // and its own description, the hero's one plain line and the page's meta description, replaces the federation's
   if (portal?.copy.description) org.description = portal.copy.description
+  if (portal?.copy.phrase) org.phrase = portal.copy.phrase
   const model: PortalModel = {
     org,
     facts: [],
@@ -613,6 +623,56 @@ function buildTools(
   }))
   const network = projects.filter(p => p.tool !== true && users.has(p.id)).map(p => asTool(p, false))
   return [...builtHere, ...shared, ...network]
+}
+
+/** The config named (or given, or the instance's first) when it is a commons portal; null for any other. A config
+ *  that cannot be read comes back as the error the canon's build would throw for it (404 no such portal, else 409). */
+function commonsConfig(repo: string, portal: string | PortalConfig | undefined): PortalConfig | HttpError | null {
+  let config: PortalConfig | null = null
+  if (typeof portal === 'object') config = portal
+  else {
+    try {
+      const name = portal || listPortals(repo)[0]
+      if (name !== undefined) config = readPortalConfig(repo, name)
+    } catch (err) {
+      if (err instanceof PortalConfigError) return new HttpError(/no such portal/.test(err.message) ? 404 : 409, err.message)
+      throw err
+    }
+  }
+  return config?.commons && config.settings.views.includes(COMMONS_VIEW) ? config : null
+}
+
+/** A commons portal's model (refi-dao-os `docs/agent-plans/2026-11-16-commons-portal.md`, A2): the instance's name
+ *  from `federation.yaml` (the config's copy over it), the commons read from its checkout and its node's /health
+ *  (`readCommons`), the config's shared bar and the instance's themes (`house/themes.yaml`). The checkout's root resolves inside the repository and never leaves this function; an error names
+ *  the config and the file inside the commons, never a local path. Both views are the same model: it holds no person. */
+async function commonsModel(repo: string, config: PortalConfig, opts: { view: 'public' | 'members'; now?: string }): Promise<PortalModel> {
+  const input = config.commons!
+  const now = opts.now ?? new Date().toISOString()
+  let commons: PortalModel['commons']
+  try {
+    commons = await readCommons({ ...input, root: join(repo, input.root) }, { now: () => new Date(now) })
+  } catch (err) {
+    throw new HttpError(409, `${config.file}: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  const org = orgOf(repo)
+  if (config.copy.title) org.name = config.copy.title
+  if (config.copy.headline) org.tagline = config.copy.headline
+  if (config.copy.phrase) org.phrase = config.copy.phrase
+  // the eyebrow says what the page is (the commons' name), not what the org is ("A DAO")
+  org.kind = input.name
+  org.since = ''
+  const { themes } = readInstanceThemes(repo)
+  // the instance's mark (house/mark.*, published at /instance-assets/ with the skin) at the top, as the house's seal
+  const mark = instanceMark(repo)
+  if (mark) org.mark = mark
+  return {
+    org, facts: [], map: { items: [], links: [], readAt: now }, hats: [], pools: [], decisions: [], also: [], writing: [],
+    view: opts.view, commons,
+    ...(config.bar ? { bar: config.bar } : {}),
+    ...(themes.length ? { themes } : {}),
+    portal: config.settings,
+  }
 }
 
 /** An organisation's line: its own `line`, else its own text (`evidence`, an organisation's public description in the

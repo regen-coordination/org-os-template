@@ -2,6 +2,8 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { AddressChip } from '../elements/atoms/AddressChip.tsx'
 import { ChainList } from '../elements/atoms/ChainChip.tsx'
 import { applyTheme } from '../theme.ts'
+import { applyOrgTheme, applyStoredAppearance } from '../orgTheme.ts'
+import { PortalBar } from './PortalBar.tsx'
 import { ageText } from '../time.ts'
 import { PreviewBanner } from './PreviewBanner.tsx'
 import { PortalFoot } from './PortalFoot.tsx'
@@ -13,6 +15,7 @@ import { MapPlate, NETWORK_ANCHOR } from './MapPlate.tsx'
 import { PoolCard } from './PoolCard.tsx'
 import { SignerDots } from './SignerDots.tsx'
 import { Docs } from './Docs.tsx'
+import { Commons, commonsNav } from './Commons.tsx'
 import { Funding } from './Funding.tsx'
 import { Participate } from './Participate.tsx'
 import { ProjectRows } from './ProjectRows.tsx'
@@ -24,16 +27,22 @@ import { boardName, portalLead, portalSections, rowAnchors, showsUnconfirmed, ty
 import { networkPlate, portalSettings } from './settings.ts'
 
 /** While the portal is drawn the page follows the reader's system light or dark (C-29): a `data-theme` the Hub keeps
- *  for this browser is taken off <html> — not forgotten, nothing is stored — and put back when the portal goes. Run
- *  in an effect only: on the server there is no document. */
-function useSystemTheme(on: boolean): void {
+ *  for this browser is taken off <html> — not forgotten, nothing is stored — and put back when the portal goes. A
+ *  portal that offers its instance's themes (its bar's picker) draws the theme this browser chose there instead, as
+ *  the inline script in index.html already did. Run in an effect only: on the server there is no document. */
+function useSystemTheme(on: boolean, themed: boolean): void {
   useEffect(() => {
     if (!on) return
     const root = document.documentElement
     const kept = root.dataset.theme
-    applyTheme(null, root)
-    return () => applyTheme(kept === 'light' || kept === 'dark' ? kept : null, root)
-  }, [on])
+    const keptOrg = root.dataset.orgTheme
+    if (themed) applyStoredAppearance(root)
+    else applyTheme(null, root)
+    return () => {
+      applyTheme(kept === 'light' || kept === 'dark' ? kept : null, root)
+      if (themed) applyOrgTheme(keptOrg ? { id: keptOrg, scheme: kept === 'dark' ? 'dark' : 'light' } : null, root)
+    }
+  }, [on, themed])
 }
 
 /** The hats, flat in the tree's order, indented by level below the shallowest one (three steps at most). */
@@ -85,12 +94,17 @@ function Main({ specimen, children }: { specimen: boolean; children: ReactNode }
  *  `/portal` says its values are fixtures). `specimen` draws it inside another page (/parts): no skip link, no `<main>`
  *  of its own, and the page's theme left alone. */
 export function PortalPage({ model, now = new Date(), notice, specimen = false }: { model: PortalModel; now?: Date; notice?: ReactNode; specimen?: boolean }) {
-  useSystemTheme(!specimen)
+  useSystemTheme(!specimen, (model.themes?.length ?? 0) > 0)
   const sections = portalSections(model, now)
   const settings = portalSettings(model)
+  // a commons portal (`views: [commons]`) draws the Commons view, its sections first in the nav
+  const commons = settings.views.includes('commons') ? model.commons : undefined
   // the rc top also links the board's plate, first: it is the Network section there (no rim radial follows it, whose id it would share)
   const board = networkPlate(model) ? [{ id: NETWORK_ANCHOR, name: boardName(model) }] : []
-  const nav = [...board, ...sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.nav }))]
+  const nav = [...(commons ? commonsNav(commons) : []), ...board, ...sections.filter(s => s.id !== 'writing').map(s => ({ id: s.id, name: s.nav }))]
+  // a commons portal under the instance's bar has one bar, as the Commons site does: the sections go into it, there is
+  // no portal top, and the notice is a quiet line over the hero, not a band
+  const oneBar = !!model.bar && !!commons
   // The network's sections: the board's plate (unnumbered) under the hero, then Network, the rim radial (its organisations, people and projects
   // in its panels); Funding is early, its calls record rows; Docs & artifacts replaces Writing, its documents record
   // rows by kind; Ways to participate is last, the meeting calls and each organisation's way in. A record elsewhere
@@ -124,14 +138,19 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
   }
   return (
     <div className="portal-page">
-      {!specimen && <a className="skip" href="#portal-main">Skip to the portal</a>}
-      {notice !== undefined && <p className="portal-notice">{notice}</p>}
+      {/* the skip link and the bar share one child slot, so a portal without a bar draws exactly as before (useId) */}
+      {model.bar
+        ? <>{!specimen && <a className="skip" href="#portal-main">Skip to the portal</a>}<PortalBar bar={model.bar} themes={model.themes ?? []} nav={oneBar ? nav : []} /></>
+        : !specimen && <a className="skip" href="#portal-main">Skip to the portal</a>}
+      {notice !== undefined && !oneBar && <p className="portal-notice">{notice}</p>}
       <div className="portal">
-        <PortalTop org={model.org} nav={nav} members={model.skin === 'rc' ? null : membersHref(model.membersOrigin)} links={model.skin === 'rc' ? model.links : undefined} />
+        {!oneBar && <PortalTop org={model.org} nav={nav} members={model.skin === 'rc' ? null : membersHref(model.membersOrigin)} links={model.skin === 'rc' ? model.links : undefined} />}
         <Main specimen={specimen}>
+          {notice !== undefined && oneBar && <p className="portal-shared">{notice}</p>}
           {model.preview && <PreviewBanner />}
           <Hero org={model.org} facts={model.facts} wide={network} skin={model.skin} />
-          {settings.views.includes('board') && (model.projects ? network || rimless : model.map.items.length > 0) && <MapPlate model={model} now={now} />}
+          {/* one child slot for the plate or the Commons view, so a portal without the view draws exactly as before (useId) */}
+          {commons ? <Commons commons={commons} /> : settings.views.includes('board') && (model.projects ? network || rimless : model.map.items.length > 0) && <MapPlate model={model} now={now} />}
           {sections.map(s => (s.id === 'network'
             ? <RimRadial key={s.id} model={model} now={now} name={s.name} no={s.no} />
             : (
@@ -140,7 +159,7 @@ export function PortalPage({ model, now = new Date(), notice, specimen = false }
               </PortalSection>
             )))}
         </Main>
-        <PortalFoot also={model.also} daoUri={model.daoUri} {...(model.skin === 'rc' ? { rc: { links: model.links, builtAt: model.builtAt, builtOn: model.builtOn, licence: model.licence } } : {})} />
+        <PortalFoot also={model.also} daoUri={model.daoUri} hub={!commons} {...(model.skin === 'rc' ? { rc: { links: model.links, builtAt: model.builtAt, builtOn: model.builtOn, licence: model.licence } } : {})} />
       </div>
     </div>
   )

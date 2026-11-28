@@ -68,6 +68,10 @@ describe('parsePortalConfig', () => {
     expect(c.copy.leads?.network).toBe('Lead.')
   })
 
+  it('takes copy.phrase, the accented words of the headline', () => {
+    expect(parsePortalConfig("centre: organization/a\ncopy: { headline: 'What it knows, open to its peers.', phrase: open to its peers. }", 't').copy.phrase).toBe('open to its peers.')
+  })
+
   it('carries its file label: portals/<name>.yaml, else the one given', () => {
     expect(parsePortalConfig('centre: organization/a', 'a').file).toBe('portals/a.yaml')
     expect(parsePortalConfig('centre: organization/a', 'a', 'elsewhere/a.yaml').file).toBe('elsewhere/a.yaml')

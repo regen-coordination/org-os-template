@@ -3,7 +3,10 @@
 import type { PortalModel, PortalOrganisation } from './portal.ts'
 
 export const PORTAL_VIEWS = ['board', 'network', 'funding', 'docs', 'participate', 'projects', 'tooling', 'organisations'] as const
-export type PortalViewId = typeof PORTAL_VIEWS[number]
+/** A published knowledge commons as the way in for its peers (Commons.tsx). A view of its own for now: a config that
+ *  names it names nothing else, needs no centre, and its build needs no network-map pack. Never a default. */
+export const COMMONS_VIEW = 'commons'
+export type PortalViewId = typeof PORTAL_VIEWS[number] | typeof COMMONS_VIEW
 /** The views a portal draws when its config sets none: the original five. */
 export const DEFAULT_VIEWS: readonly PortalViewId[] = ['board', 'network', 'funding', 'docs', 'participate']
 export const PORTAL_SKINS = ['house', 'rc', 'bare'] as const
@@ -12,7 +15,8 @@ export const BOARD_TOGGLES = ['docs', 'calls', 'funds'] as const
 export type BoardToggle = typeof BOARD_TOGGLES[number]
 
 export interface PortalSettings {
-  name: string; centre: string; short?: string; confirm?: string; views: PortalViewId[]
+  /** Absent only for a commons-only portal (`views: [commons]`). */
+  name: string; centre?: string; short?: string; confirm?: string; views: PortalViewId[]
   skin?: PortalSkin; people?: 'named' | 'none'; gate?: { organizations?: 'consent' }
   board?: { toggles?: BoardToggle[] }; funding?: { matching?: string[] }; docs?: { first?: string[] }
 }

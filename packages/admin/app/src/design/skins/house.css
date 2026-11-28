@@ -178,6 +178,7 @@
   --w-content: 1040px;
   --w-prose: 68ch;
   --w-portal: 1120px;
+  --w-sites: 272px; /* the sites bar's list of sites (portal/PortalBar.tsx; frame/SitesBar.tsx on org-os 0.7.1) */
   --w-portal-board: 1360px; /* the network's board plate at its widest, out of the page's column from a 1168px page (iteration 4o) */
   --w-parts: 1272px; /* a /parts group page: the approved gallery's content width, 1320 less its 24px gutters (R-12) */
   --w-spec-two: 520px; /* a /parts card in a group laid out two a row, at its narrowest (the gallery's spec-grid two) */

@@ -5,7 +5,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { PORTAL_SECTION_IDS, type PortalSectionId } from '../../app/src/portal/portal.ts'
-import { BOARD_TOGGLES, DEFAULT_VIEWS, PORTAL_SKINS, PORTAL_VIEWS, type PortalSkin, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
+import { parseCommonsBlock } from './commons.config.ts'
+import type { CommonsInput } from './commons.ts'
+import type { BarSite, PortalBarModel } from '../../app/src/portal/bar.model.ts'
+import { BOARD_TOGGLES, COMMONS_VIEW, DEFAULT_VIEWS, PORTAL_SKINS, PORTAL_VIEWS, type PortalSkin, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
 
 export const PORTALS_DIR = 'portals'
 
@@ -17,7 +20,7 @@ export interface PortalConfig {
   file: string
   name: string; settings: PortalSettings; scope: PortalScope
   audiences: Record<Audience, { publish: boolean }>
-  copy: { title?: string; headline?: string; description?: string; sections?: Partial<Record<PortalSectionId, string>>; leads?: Partial<Record<PortalSectionId, string>> }
+  copy: { title?: string; headline?: string; description?: string; phrase?: string; sections?: Partial<Record<PortalSectionId, string>>; leads?: Partial<Record<PortalSectionId, string>> }
   publish?: PublishTarget
   /** Words the people-free leak check always refuses (`deny`), and the ones it may let through, each with its reason. */
   names: { deny: string[]; allow: { text: string; reason: string }[] }
@@ -28,6 +31,10 @@ export interface PortalConfig {
   /** The page's Open Graph image: a path relative to the repo, `.jpg`, `.jpeg` or `.png`. */
   ogImage?: string
   limits: { lineWarnChars: number; staleMonths: number; passMonths: number }
+  /** The commons a commons-only portal shows (`views: [commons]`), its root still relative to the repository. */
+  commons?: CommonsInput
+  /** The instance's shared bar over the page: whose sites these are, and each site, this one marked current. */
+  bar?: PortalBarModel
 }
 
 export class PortalConfigError extends Error {}
@@ -36,7 +43,10 @@ export const KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'pro
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 const ORG = /^organization\/[a-z0-9][a-z0-9-]*$/
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
-const TOP = ['centre', 'include', 'exclude', 'views', 'board', 'funding', 'docs', 'audiences', 'copy', 'publish', 'skin', 'people', 'gate', 'deny', 'allow', 'links', 'mark', 'og_image', 'limits']
+const TOP = ['centre', 'include', 'exclude', 'views', 'board', 'funding', 'docs', 'audiences', 'copy', 'publish', 'skin', 'people', 'gate', 'deny', 'allow', 'links', 'mark', 'og_image', 'limits', 'commons', 'bar']
+const ALL_VIEWS: readonly string[] = [...PORTAL_VIEWS, COMMONS_VIEW]
+/** More sites than this do not fit the bar's one row (org-os 0.7.1's house holds the same). */
+const BAR_MAX_SITES = 8
 
 export function parsePortalConfig(text: string, name: string, file = `portals/${name}.yaml`): PortalConfig {
   const bad = (why: string): never => { throw new PortalConfigError(`${file}: ${why}`) }
@@ -58,8 +68,15 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
   const text1 = (v: unknown, at: string): string => { if (typeof v !== 'string' || v.trim() === '') bad(`${at} must be a non-empty string, not ${show(v)}`); return v as string }
   const top = mapping(doc, 'the file', TOP)
 
-  if (top.centre === undefined) bad('centre is required (organization/<slug>)')
-  if (typeof top.centre !== 'string' || !ORG.test(top.centre)) bad(`centre ${show(top.centre)} must be organization/<slug>`)
+  // A commons portal (`views: [commons]`) is a view of its own: it needs no centre, and carries its `commons:` block.
+  const views = top.views === undefined ? [...DEFAULT_VIEWS] : list(top.views, 'views', oneOf(ALL_VIEWS), `a view (${ALL_VIEWS.join(', ')})`) as PortalViewId[]
+  const commonsOnly = views.includes(COMMONS_VIEW)
+  if (commonsOnly && views.length > 1) bad(`views: ${COMMONS_VIEW} is a view of its own; a commons portal names no other view`)
+  if (commonsOnly && top.commons === undefined) bad(`commons is required when views holds ${COMMONS_VIEW}`)
+  if (!commonsOnly && top.commons !== undefined) bad(`commons is set but views does not hold ${COMMONS_VIEW}`)
+  if (!commonsOnly && top.centre === undefined) bad('centre is required (organization/<slug>)')
+  if (top.centre !== undefined && (typeof top.centre !== 'string' || !ORG.test(top.centre))) bad(`centre ${show(top.centre)} must be organization/<slug>`)
+  const commons = commonsOnly ? parseCommonsBlock(top.commons, file) : undefined
 
   const scopeSide = (v: unknown, at: 'include' | 'exclude') => {
     const m = mapping(v, at, at === 'include' ? ['kinds', 'ids', 'depth'] : ['kinds', 'ids'])
@@ -78,10 +95,7 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
   if (top.include !== undefined) scope.include = scopeSide(top.include, 'include')
   if (top.exclude !== undefined) scope.exclude = scopeSide(top.exclude, 'exclude')
 
-  const settings: PortalSettings = {
-    name, centre: top.centre,
-    views: top.views === undefined ? [...DEFAULT_VIEWS] : list(top.views, 'views', oneOf(PORTAL_VIEWS), `a view (${PORTAL_VIEWS.join(', ')})`) as PortalViewId[],
-  }
+  const settings: PortalSettings = top.centre === undefined ? { name, views } : { name, centre: top.centre, views }
   if (settings.views.length === 0) bad(`views must hold at least one view (${PORTAL_VIEWS.join(', ')})`)
   const twice = settings.views.find((v, i) => settings.views.indexOf(v) !== i)
   if (twice !== undefined) bad(`views names ${show(twice)} more than once`)
@@ -124,10 +138,11 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
 
   const copy: PortalConfig['copy'] = {}
   if (top.copy !== undefined) {
-    const c = mapping(top.copy, 'copy', ['title', 'headline', 'description', 'short', 'confirm', 'sections', 'leads'])
+    const c = mapping(top.copy, 'copy', ['title', 'headline', 'description', 'phrase', 'short', 'confirm', 'sections', 'leads'])
     if (c.title !== undefined) copy.title = text1(c.title, 'copy.title')
     if (c.headline !== undefined) copy.headline = text1(c.headline, 'copy.headline')
     if (c.description !== undefined) copy.description = text1(c.description, 'copy.description')
+    if (c.phrase !== undefined) copy.phrase = text1(c.phrase, 'copy.phrase')
     if (c.short !== undefined) settings.short = text1(c.short, 'copy.short')
     if (c.confirm !== undefined) settings.confirm = text1(c.confirm, 'copy.confirm')
     for (const k of ['sections', 'leads'] as const) {
@@ -191,7 +206,25 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
     limits.passMonths = whole(l.pass_months, 'pass_months', 3)
   }
 
-  return { file, name, settings, scope, audiences, copy, ...(publish ? { publish } : {}), names, links, ...(mark !== undefined ? { mark } : {}), ...(ogImage !== undefined ? { ogImage } : {}), limits }
+  let bar: PortalBarModel | undefined
+  if (top.bar !== undefined) {
+    const b = mapping(top.bar, 'bar', ['label', 'sites'])
+    if (!Array.isArray(b.sites)) bad(`bar.sites must be a list, not ${show(b.sites)}`)
+    const raw = b.sites as unknown[]
+    if (raw.length > BAR_MAX_SITES) bad(`bar.sites holds ${raw.length} sites; at most ${BAR_MAX_SITES} fit one row`)
+    const sites: BarSite[] = raw.map((v, i) => {
+      const at = `bar.sites[${i}]`
+      const s = mapping(v, at, ['label', 'href', 'note', 'current'])
+      const href = text1(s.href, `${at}.href`)
+      if (!/^https?:\/\/\S+$/i.test(href) && !/^\/(?![/\\])\S*$/.test(href)) bad(`${at}.href must be an http(s) address or a path from /, not ${show(href)}`)
+      if (s.current !== undefined && typeof s.current !== 'boolean') bad(`${at}.current ${show(s.current)} must be true or false`)
+      return { label: text1(s.label, `${at}.label`), href, current: s.current === true, ...(s.note !== undefined ? { note: text1(s.note, `${at}.note`) } : {}) }
+    })
+    if (sites.filter(s => s.current).length > 1) bad('bar.sites: only one site may be current')
+    bar = { label: b.label === undefined ? null : text1(b.label, 'bar.label'), sites }
+  }
+
+  return { file, name, settings, scope, audiences, copy, ...(publish ? { publish } : {}), names, links, ...(mark !== undefined ? { mark } : {}), ...(ogImage !== undefined ? { ogImage } : {}), limits, ...(commons ? { commons } : {}), ...(bar ? { bar } : {}) }
 }
 
 /** A `portals/` file whose name a portal cannot have: reported, never skipped or taken for another. */

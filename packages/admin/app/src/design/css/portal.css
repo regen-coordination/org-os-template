@@ -4,6 +4,7 @@
 
 .portal-page { background: var(--paper); color: var(--ink); min-height: 100dvh; overflow-x: clip; }
 .portal { max-inline-size: var(--w-portal); margin-inline: auto; padding-inline: var(--sp-13); }
+.portal-shared { margin: var(--sp-12) 0 0; color: var(--mute); font-size: var(--fs-meta); }
 .portal-notice { margin: 0; padding: var(--sp-7) var(--sp-13); background: var(--wash); color: var(--mute); font-size: var(--fs-meta);
   line-height: var(--lh-body); text-align: center; text-wrap: pretty; }
 .portal-preview { margin: 0 0 var(--sp-7); padding: var(--sp-5) var(--sp-7); background: var(--attn-soft); color: var(--ink); font-size: var(--fs-meta);

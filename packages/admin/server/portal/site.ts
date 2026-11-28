@@ -14,6 +14,8 @@ import { middlewareSource } from './middleware.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
 import { nameHits, pageNameProblems, sanitise, SanitiseError, type CleanStats } from './sanitise.ts'
+import { INSTANCE_SKIN_FILE, INSTANCE_SKIN_PATH, readInstanceSkin } from '../instanceSkin.ts'
+import { ASSET_NAME, INSTANCE_ASSETS_DIR, INSTANCE_ASSETS_PREFIX, readInstanceAsset } from '../instanceAssets.ts'
 
 const HEADERS = {
   members: '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n',
@@ -106,6 +108,38 @@ function resolvedConfig(repo: string, portal: string | PortalConfig | undefined)
   return name !== undefined ? readPortalConfig(repo, name) : null
 }
 
+/** The instance's own look, beside the page at the addresses its skin names (org-os 0.7.1's house seam): the skin with
+ *  its themes' CSS at `/instance-skin.css`, every image in `house/` at `/instance-assets/<file>`, and the page linking
+ *  the skin last in its head. Copied as the instance keeps them. None of it without `house/skin.css`. */
+export function addInstanceLook(repo: string, out: string): void {
+  if (!existsSync(join(repo, INSTANCE_SKIN_FILE))) return
+  const css = readInstanceSkin(repo)
+  if (css === '') throw new Error(`${INSTANCE_SKIN_FILE} is there but cannot be read as a skin (not a file, or over the size cap)`)
+  writeFileSync(join(out, 'site', INSTANCE_SKIN_PATH.slice(1)), css)
+  const assets = readdirSync(join(repo, INSTANCE_ASSETS_DIR)).filter(f => ASSET_NAME.test(f)).sort()
+  for (const name of assets) {
+    const asset = readInstanceAsset(repo, name)
+    if (!asset) continue
+    const dir = join(out, 'site', INSTANCE_ASSETS_PREFIX.slice(1, -1))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, name), asset.body)
+  }
+  const page = join(out, 'site', 'portal.html')
+  const html = readFileSync(page, 'utf8')
+  if (!html.includes('</head>')) throw new Error('the built app\'s index.html has no </head> to link the instance skin from')
+  writeFileSync(page, html.replace('</head>', `<link rel="stylesheet" href="${INSTANCE_SKIN_PATH}" /></head>`))
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** The page's `<title>` is the org's name from the first byte, not the app's own ("org-os admin") until its script
+ *  runs: a link preview and the tab before load read it. A page without a title keeps none. */
+export function titlePage(out: string, name: string): void {
+  const page = join(out, 'site', 'portal.html')
+  const html = readFileSync(page, 'utf8')
+  writeFileSync(page, html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(name)}</title>`))
+}
+
 export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
   const { repo, audience } = opts
   const preview = opts.preview === true
@@ -160,8 +194,12 @@ export async function buildPortalSite(opts: { repo: string; name?: string; confi
       if (hits.length) throw new SanitiseError(hits.map(path => `a person's name in ${path}`))
     }
   }
-  const realm = `${model.org.name} portal${audience === 'members' ? ' (members preview)' : ''}`
-  const files = assembleSite({ json, audience, preview, appDist: opts.appDist, out: opts.out, realm, ...(head ? { head } : {}), ...(body !== undefined ? { body } : {}), ...(check ? { check } : {}), ...(profile !== undefined ? { profile } : {}) })
+  const realm = `${model.org.name} portal${audience === 'members' && !model.commons ? ' (members preview)' : ''}`
+  assembleSite({ json, audience, preview, appDist: opts.appDist, out: opts.out, realm, ...(head ? { head } : {}), ...(body !== undefined ? { body } : {}), ...(check ? { check } : {}), ...(profile !== undefined ? { profile } : {}) })
+  // the instance's own look beside the page, and the org's name as the page's title from the first byte
+  addInstanceLook(repo, opts.out)
+  titlePage(opts.out, model.org.name)
+  const files = listFiles(opts.out).sort()
   // the line-length warnings (R2) are for the builder's console: never part of the published files
   const warnings = portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })
   return { out: opts.out, files, stats, preview, config: typeof portal === 'object' ? portal : null, warnings }

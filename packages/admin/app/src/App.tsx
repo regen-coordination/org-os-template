@@ -161,6 +161,8 @@ function Dock() {
 
 const FIXTURE_NOTICE = 'Sample values: this portal is drawn from fixtures. The real one is built from the org’s public records.'
 const MEMBERS_BANNER = "Members' preview: every entry is shown, and the ones not yet confirmed are labelled. This view is not public."
+/** A commons portal's members view has no unconfirmed entries to label: it is the same page, shared by a login. */
+export const COMMONS_MEMBERS_BANNER = 'Shared with a login: this page is not public.'
 const NO_MEMBERS_PREVIEW = "This Hub has no members' preview, so this is the public view."
 const MEMBERS_REFUSED = 'The members’ preview is not open to you here, so this is the public view.'
 
@@ -202,7 +204,7 @@ function PortalRoute() {
   const model = answer ? (answer.model ?? PORTAL_PUBLIC) : null
   useEffect(() => { if (model) document.title = model.org.name }, [model])
   const notice = answer
-    ? [answer.model ? answer.line : null, answer.members ? MEMBERS_BANNER : null, answer.model ? null : FIXTURE_NOTICE].filter(Boolean).join(' ') || undefined
+    ? [answer.model ? answer.line : null, answer.members ? (answer.model?.commons ? COMMONS_MEMBERS_BANNER : MEMBERS_BANNER) : null, answer.model ? null : FIXTURE_NOTICE].filter(Boolean).join(' ') || undefined
     : undefined
   // /portal is outside the Hub's frame (which mounts the page's live region in PanelProvider), so it carries its own:
   // the portal's Copy says "Copied 0x…" to someone (4.1.3, B4). The two are never mounted at once.
