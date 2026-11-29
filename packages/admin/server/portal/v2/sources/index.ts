@@ -17,6 +17,8 @@ export interface IndexSpec { limit: number; subject?: string; member?: string }
  *  reading knows nothing of the order things were published in). */
 export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallItem>[]) & {
   reading?: { readAt: string; firstReading: boolean }
+  /** When one of the readings was made: Certified's, or a library's, is not the index's. Unsaid is undefined, never another's. */
+  at?: (what: 'certified' | 'library' | 'index', name?: string) => string | undefined
   /** What the snapshot read from Certified, and a library it read from its plain files (spec §11.3). Only a snapshot has them. */
   certified?: (show: 'groups' | 'updates', limit: number) => Admitted<WallItem>[]
   library?: (name: string, limit: number) => Admitted<WallItem>[]
@@ -66,7 +68,7 @@ function readSnapshot(dir: string) {
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts'> & ThisType<IndexReader> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & ThisType<IndexReader> {
   const fresh = () => {
     const at = Date.parse(readAt)
     if (Number.isNaN(at)) throw new PortalConfigError('the snapshot has no date: read the network again')
@@ -84,6 +86,12 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
       return list(more['certified/updates.json']?.updates).filter(u => u && held.has(u.did)).map(u => ({ ...u, short: { ...u.short, group: held.get(u.did) } }))
         .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
         .map(record => admit('read from Certified', { of: 'update', record })).filter(ok).slice(0, limit)
+    },
+    at(what, name) {
+      const said = (f: string): string | undefined => (typeof more[f]?.readAt === 'string' ? more[f].readAt : undefined)
+      if (what === 'index') return (this as IndexReader).reading?.readAt
+      if (what === 'certified') return [said('certified/groups.json'), said('certified/updates.json')].reduce((a, b) => (a && b ? (a < b ? a : b) : undefined))
+      return name ? said(`libraries/${name}.json`) : undefined
     },
     counts(may) {
       const groups = this.certified!('groups', Infinity), names = Object.keys(more).filter(k => k.startsWith('libraries/')).map(k => k.slice(10, -5))

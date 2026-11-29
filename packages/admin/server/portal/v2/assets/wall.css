@@ -7,42 +7,42 @@
 @font-face { font-family: "Plex Mono"; src: url("/assets/wall-plex-500-normal.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 @font-face { font-family: "Plex Mono"; src: url("/assets/wall-plex-500-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 
-[data-wall="linen"] {
+:root[data-skin][data-wall][data-wall="linen"] {
   --ground: #f1f2f4; --panel: #fbfbfc; --ink: #16181d; --mute: #535559; --faint: #6b6d71;
   --a1: #4c43d9; --a2: #c2414a; --link: #4c43d9;
   --edge: color-mix(in srgb, #16181d 12%, transparent); --edge-2: color-mix(in srgb, #16181d 24%, transparent);
   --text: "Allo", system-ui, sans-serif; --ui: "Geist Mono", ui-monospace, monospace; --head: "Fraunces", Georgia, serif; --dw: 450; --dt: -0.025em; --rond: 40;
   --r: 7.6px; --r-s: 5.2px; color-scheme: light;
 }
-[data-wall="atlas"] {
+:root[data-skin][data-wall][data-wall="atlas"] {
   --ground: #ece5d3; --panel: #faf8f3; --ink: #1b2a3a; --mute: #565e65; --faint: #60686c;
   --a1: #b8430f; --a2: #2a6a8c; --link: #b34210;
   --edge: color-mix(in srgb, #1b2a3a 12%, transparent); --edge-2: color-mix(in srgb, #1b2a3a 24%, transparent);
   --text: "Allo", system-ui, sans-serif; --ui: "Geist Mono", ui-monospace, monospace; --head: "Allo", system-ui, sans-serif; --dw: 850; --dt: -0.05em; --rond: 0;
   --r: 2.0px; --r-s: 2.0px; color-scheme: light;
 }
-[data-wall="meadow"] {
+:root[data-skin][data-wall][data-wall="meadow"] {
   --ground: #f3efe2; --panel: #fcfbf7; --ink: #1f2d1e; --mute: #5a6355; --faint: #676f61;
   --a1: #2e7d46; --a2: #c45f17; --link: #2e7b45;
   --edge: color-mix(in srgb, #1f2d1e 12%, transparent); --edge-2: color-mix(in srgb, #1f2d1e 24%, transparent);
   --text: "Allo", system-ui, sans-serif; --ui: "Allo", system-ui, sans-serif; --head: "Allo", system-ui, sans-serif; --dw: 800; --dt: -0.035em; --rond: 85;
   --r: 13.9px; --r-s: 8.8px; color-scheme: light;
 }
-[data-wall="commons"] {
+:root[data-skin][data-wall][data-wall="commons"] {
   --ground: #0b1114; --panel: #181e21; --ink: #eaf0ee; --mute: #acb2b1; --faint: #868c8c;
   --a1: #8fe3ae; --a2: #f2b766; --link: #8fe3ae;
   --edge: color-mix(in srgb, #eaf0ee 12%, transparent); --edge-2: color-mix(in srgb, #eaf0ee 24%, transparent);
   --text: "Allo", system-ui, sans-serif; --ui: "Geist Mono", ui-monospace, monospace; --head: "Allo", system-ui, sans-serif; --dw: 700; --dt: -0.045em; --rond: 0;
   --r: 2.0px; --r-s: 2.0px; color-scheme: dark;
 }
-[data-wall="evening"] {
+:root[data-skin][data-wall][data-wall="evening"] {
   --ground: #131925; --panel: #202630; --ink: #f3ece2; --mute: #b4b1ad; --faint: #8e8d8d;
   --a1: #e9b46e; --a2: #86b8ae; --link: #e9b46e;
   --edge: color-mix(in srgb, #f3ece2 12%, transparent); --edge-2: color-mix(in srgb, #f3ece2 24%, transparent);
   --text: "Allo", system-ui, sans-serif; --ui: "Allo", system-ui, sans-serif; --head: "Allo", system-ui, sans-serif; --dw: 750; --dt: -0.035em; --rond: 65;
   --r: 11.1px; --r-s: 7.2px; color-scheme: dark;
 }
-[data-wall="refi"] {
+:root[data-skin][data-wall][data-wall="refi"] {
   --ground: #172027; --panel: #242c34; --ink: #f1f0ff; --mute: #b4b6c3; --faint: #8f929e;
   --a1: #71e3ba; --a2: #de9ae9; --link: #98b6f8;
   --edge: color-mix(in srgb, #f1f0ff 12%, transparent); --edge-2: color-mix(in srgb, #f1f0ff 24%, transparent);
@@ -51,7 +51,7 @@
 }
 
 /* ── over the portal's own tokens ─────────────────────────────────────── */
-:root[data-wall][data-wall] { --paper: var(--ground); --raised: var(--panel); --accent: var(--a1); --rule: var(--edge-2); --sans: var(--text); --mono: var(--ui); --display: var(--head); --focus: var(--a1); --w-portal: 1240px; --solid: var(--ink); --on-solid: var(--ground); --pop: var(--panel); --wash: var(--edge); --radius-portal-card: var(--r); }
+:root[data-skin][data-wall][data-wall] { --paper: var(--ground); --raised: var(--panel); --accent: var(--a1); --rule: var(--edge-2); --sans: var(--text); --mono: var(--ui); --display: var(--head); --focus: var(--a1); --w-portal: 1240px; --solid: var(--ink); --on-solid: var(--ground); --pop: var(--panel); --wash: var(--edge); --radius-portal-card: var(--r); }
 [data-wall] body, [data-wall] .portal-page { background: var(--ground); color: var(--ink); font: 16px/1.5 var(--text); font-variation-settings: "ROND" var(--rond); -webkit-font-smoothing: antialiased; }
 [data-wall] a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 [data-wall] { scroll-padding-top: 64px; }
@@ -81,6 +81,9 @@
 [data-wall] .wall-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--edge); border-left: 1px solid var(--edge); }
 [data-wall] .wall-read { display: block; padding: 14px 16px 16px; border: 0; border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 0; }
 [data-wall] .wall-read-l { display: block; font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+[data-wall] .wall-read-l::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 7px; border: 1px solid transparent; background: var(--a1); border-radius: 50%; }
+[data-wall] .wall-read[data-from="library"] .wall-read-l::before { background: var(--a2); border-radius: 0; }
+[data-wall] .wall-read[data-from="index"] .wall-read-l::before { background: none; border-color: var(--mute); }
 [data-wall] .wall-read-n { font: var(--dw) 34px/1 var(--head); letter-spacing: var(--dt); color: var(--ink); }
 [data-wall] .wall-read-u { font: 500 13px var(--text); color: var(--mute); margin-inline-start: 6px; }
 [data-wall] .wall-read-t { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--mute); }
@@ -98,9 +101,10 @@
 [data-wall] .wall-lead { grid-column: 2; grid-row: 2; margin: 0; color: var(--mute); font-size: 14.5px; line-height: 1.5; max-width: 70ch; }
 [data-wall] .wall-board:not([open]) .wall-lead { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 [data-wall] .wall-board-b { display: block; padding: 0; }
-[data-wall] .wall-tools { position: absolute; inset-block-start: 26px; inset-inline-end: 30px; display: grid; justify-items: end; gap: 8px; max-width: 260px; }
+[data-wall] .wall-tools { position: absolute; inset-block-start: 26px; inset-inline-end: 30px; display: grid; justify-items: end; gap: 8px; max-width: 320px; }
 [data-wall] .wall-variants { display: inline-flex; flex-wrap: nowrap; gap: 0; border: 1px solid var(--edge-2); border-radius: var(--r-s); overflow: hidden; }
-[data-wall] .wall-variants legend { font: 10.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-inline-start: auto; padding: 0 0 6px; float: inline-end; }
+[data-wall] .wall-variants { position: relative; margin-block-start: 22px; overflow: visible; }
+[data-wall] .wall-variants legend { position: absolute; inset-block-end: calc(100% + 6px); inset-inline-end: 0; padding: 0; font: 10.5px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 [data-wall] .wall-variants label { position: relative; padding: 5px 10px; font: 500 12px var(--ui); color: var(--mute); cursor: pointer; }
 [data-wall] .wall-variants label + label { border-inline-start: 1px solid var(--edge-2); }
 [data-wall] .wall-variants input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -172,7 +176,8 @@
   [data-wall] .wall-board-h { padding: 0 0 12px; }
   [data-wall] .wall-tools { position: static; justify-items: start; margin: 0 0 16px; max-width: none; }
   [data-wall] .wall-from { text-align: start; }
-  [data-wall] .wall-variants legend { float: none; margin: 0; }
+  [data-wall] .wall-variants { margin-block-start: 20px; }
+  [data-wall] .wall-variants legend { inset-inline: 0 auto; }
   [data-wall] .wall-foot, [data-wall] .wall-globe { grid-template-columns: minmax(0, 1fr); }
   [data-wall] .wall-globe-side, [data-wall] .wall-globe figcaption { grid-column: 1; grid-row: auto; }
   [data-wall] .wall-lrow { grid-template-columns: 54px minmax(0, 1fr); } [data-wall] .wall-lrow a, [data-wall] .wall-lrow > span:last-child { grid-column: 2; }

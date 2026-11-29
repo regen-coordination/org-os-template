@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { buildPortalSite } from '../../server/portal/site.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
 import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
@@ -11,12 +12,16 @@ import { buildWall } from '../../server/portal/v2/wall.ts'
  *  instance and from nowhere else. Every name is invented. */
 const M = 'PRIVATE-MARKER', NOW = '2026-11-20T00:00:00.000Z'
 const n = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', ai_assisted: false, last_reviewed: NOW, provenance: { surfaced_by: M }, evidence: M, claim: M, ...o })
+const MARKS = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_on', 'publisher', 'superseded_by']
+/** A note as its library publishes it: kms takes the marks of a claim out of the public copy (public-fields.mjs). */
+const open = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => !MARKS.includes(k)))
 const NOTES = [n('1'), n('2', { public_use: 'source-linked-unreviewed', maturity: 'raw', ai_assisted: true, last_reviewed: undefined }), n('3', { ai_assisted: true }), n('4', { title: `${M} held`, maturity: 'held' }), n('5', { title: `${M} no word of the gate`, public_use: 'ok' }), ...['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_on', 'publisher', 'superseded_by'].map((k, i) => n(`6${i}`, { title: `${M} on another group's behalf`, [k]: i % 2 ? null : 'x' })), n('8', { title: 'A talk with Zed Quillon' }), n('9', { title: undefined })]
 function repo(o: { own?: object[]; published?: object[]; people?: boolean; type?: string } = {}) {
   const r = mkdtempSync(join(tmpdir(), 'portal-own-')), t = o.type ?? 'claim-evidence'
   for (const d of ['data/kb', 'public/api', 'portals', 'private']) mkdirSync(join(r, d), { recursive: true })
-  writeFileSync(join(r, 'data', 'kb', `${t}.yaml`), JSON.stringify(o.own ?? NOTES)) // YAML reads JSON
-  writeFileSync(join(r, 'public', 'api', `${t}.json`), JSON.stringify({ type: t, items: o.published ?? [...NOTES, n('7', { title: `${M} published here, kept elsewhere` })] }))
+  // the shapes kms writes: data/kb is `entries:` by short name, public/api is `items:` with the claim marks taken out
+  writeFileSync(join(r, 'data', 'kb', `${t}.yaml`), JSON.stringify({ schema_version: '1.0', entries: Object.fromEntries((o.own ?? NOTES).map((x, i) => [`note-${i}`, x])) })) // YAML reads JSON
+  writeFileSync(join(r, 'public', 'api', `${t}.json`), JSON.stringify({ '@context': 'x', type: t, count: 0, items: o.published ?? [...NOTES, n('7', { title: `${M} published here, kept elsewhere` })].map(open) }))
   writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\npublish: { base_url: "https://lib.example" }\n')
   if (o.people !== false) writeFileSync(join(r, 'private', 'people.yaml'), 'people:\n  - { handle: zed-h, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n')
   return r
@@ -33,6 +38,25 @@ describe('a group\'s own library', () => {
     for (const t of ['Note 2', 'Note 3']) expect([i.find(x => x.title === t)!.dated, i.find(x => x.title === t)!.date], t).toEqual([undefined, undefined])
     expect(i.map(x => whyOf(x))).toEqual(['this group’s own library', 'this group’s own library', 'this group’s own library'])
     expect(JSON.stringify(i)).not.toContain(M)
+  })
+  it('a note published on another group\'s behalf is told by the home record: the public copy has had the marks taken out', async () => {
+    for (const m of MARKS) expect((await items(repo({ own: [n('1', { [m]: 'x' })], published: [n('1')] }))).length, m).toBe(0)
+    expect(await items(repo({ own: [n('1')], published: [n('1')] }))).toHaveLength(1)
+  })
+  it('both files must let it be drawn: what is held at home, or kept back since it was published, is not', async () => {
+    for (const home of [{ maturity: 'held' }, { public_use: 'not-public-yet' }, { public_use: undefined }]) expect((await items(repo({ own: [n('1', home)], published: [n('1')] }))).length, JSON.stringify(home)).toBe(0)
+  })
+  it('it says unreviewed where either file does', async () => {
+    const i = await items(repo({ own: [n('1', { public_use: 'source-linked-unreviewed' })], published: [n('1')] })); expect([i[0]!.meta, i[0]!.date]).toEqual(['unreviewed', undefined])
+  })
+  it('a list is read as the map is', async () => {
+    const r = repo(); writeFileSync(join(r, 'data', 'kb', 'claim-evidence.yaml'), JSON.stringify({ entries: [n('1')] })); expect((await items(r)).map(x => x.title)).toEqual(['Note 1'])
+  })
+  it('a board with nothing to show is left out of the page, and the build says which', async () => {
+    const r = repo({ own: [] }), appDist = mkdtempSync(join(tmpdir(), 'portal-own-d-')); writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
+    writeFileSync(join(r, 'portals', 'x.yaml'), FILE() + '  - kind: links\n    source: { list: [{ title: One }] }\n')
+    const b = await buildPortalSite({ repo: r, name: 'x', audience: 'public', preview: false, appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-own-o-')), 'o'), fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch })
+    expect(b.warnings.join('\n')).toMatch(/Collections.*nothing to show/); expect(b.warnings.join('\n')).not.toMatch(/Links/)
   })
   it('links to its own address, and to nothing when that is not a page', async () => {
     expect((await items(repo())).find(x => x.title === 'Note 1')!.href).toBe('https://lib.example/api/claim-evidence/1.json')

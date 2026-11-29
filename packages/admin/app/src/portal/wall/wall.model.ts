@@ -42,9 +42,9 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   dated?: 'reviewed' | 'first read' | 'posted' }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
-export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string }
+export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }
 /** A count at the top of a wall: how many, of what, read from where and when. */
-export interface WallCount { label: string; n: number; unit: string; text?: string; when?: string }
+export interface WallCount { from?: WallFrom['kind']; label: string; n: number; unit: string; text?: string; when?: string }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
   /** The drawing it opens with, one of variantsOf(kind, theme). */

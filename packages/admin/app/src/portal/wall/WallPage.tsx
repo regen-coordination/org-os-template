@@ -30,7 +30,7 @@ export function WallPage({ model }: { model: WallModel }) {
             </div>
           </div>
           {model.opening && <ul className="wall-reads">{model.opening.map(c => (
-            <li className="wall-read" key={c.label}>
+            <li className="wall-read" key={c.label} data-from={c.from}>
               <span className="wall-read-l">{c.label}</span><span className="wall-read-n">{c.n.toLocaleString('en-GB')}</span><span className="wall-read-u">{c.unit}</span>
               {c.text && <p className="wall-read-t">{c.text}</p>}{c.when && <span className="wall-read-w">{c.when}</span>}
             </li>

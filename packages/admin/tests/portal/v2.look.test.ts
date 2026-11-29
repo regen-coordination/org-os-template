@@ -20,13 +20,14 @@ const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbb
 function reads() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-look-')), files: Record<string, string> = {}
   const put = (r: string, b: object) => { const t = JSON.stringify(b); mkdirSync(join(dir, r, '..'), { recursive: true }); writeFileSync(join(dir, r), t); files[r] = createHash('sha256').update(t).digest('hex') }
-  put('certified/groups.json', { groups: ([[A, 'Seed Library', 'Kenya'], [B, 'River Group', undefined], [OFF, 'Left Off', 'Peru']] as const).map(([did, name, c]) => ({ did, name, types: ['nonprofit'], place: { name: c, ...(c ? { lat: 1, lon: 2 } : {}) }, short: { link: `https://certified.app/${did}` } })) })
-  put('certified/updates.json', { updates: ([[A, '2026-11-27'], [B, '2026-11-02'], [A, '2026-10-30'], [OFF, '2026-11-28']] as const).map(([did, d], i) => ({ did, short: { date: `${d}T10:00:00Z`, link: `https://certified.app/${did}/activity/${i}` } })) })
+  put('certified/groups.json', { readAt: '2026-11-27T23:57:38.000Z', groups: ([[A, 'Seed Library', 'Kenya'], [B, 'River Group', undefined], [OFF, 'Left Off', 'Peru']] as const).map(([did, name, c]) => ({ did, name, types: ['nonprofit'], place: { name: c, ...(c ? { lat: 1, lon: 2 } : {}) }, short: { link: `https://certified.app/${did}` } })) })
+  put('certified/updates.json', { readAt: '2026-11-28T01:10:00.000Z', updates: ([[A, '2026-11-27'], [B, '2026-11-02'], [A, '2026-10-30'], [OFF, '2026-11-28']] as const).map(([did, d], i) => ({ did, short: { date: `${d}T10:00:00Z`, link: `https://certified.app/${did}/activity/${i}` } })) })
   put('records/n.json', { collection: 'xyz.example.kb.resource', records: [{ uri: 'at://1', did: A, value: { title: 'A note', domain: 'soil', public_use: 'ok-with-caveat', createdAt: '2026-11-20T00:00:00Z' } }, { uri: 'at://2', did: A, value: { title: 'Kept back', domain: 'soil', public_use: 'internal', createdAt: '2026-11-20T00:00:00Z' } }] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: A }, { name: 'Left Off', did: OFF }], files }))
   return openIndex(dir, { leaveOff: { dids: [OFF], sites: [] } })
 }
 const BOARDS = '  - kind: record\n    lead: Why it is here.\n    source: { certified: { show: updates } }\n  - kind: links\n    source: { list: [{ title: One, href: "https://example.org/1" }, { title: Two }] }\n'
+function undated() { const r = reads(); return Object.assign(r, { at: undefined }) }
 const PLAIN = '  - kind: links\n    source: { list: [{ title: One }] }\n'
 const file = (o: { theme?: string; copy?: string; top?: string; boards?: string } = {}) => `portal: 2\nstarter: network\ntheme: ${o.theme ?? 'atlas'}\ncopy: { title: T, headline: "What groups know, each in its own place."${o.copy ?? ''} }\n${o.top ?? ''}boards:\n${o.boards ?? BOARDS}`
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
@@ -238,5 +239,26 @@ describe('the form says nothing that is not so', () => {
   it('and its foot says the reading it counted', async () => {
     const h = await page(file({ top: 'opening: reads\n', boards: PLAIN })), foot = h.slice(h.indexOf('<footer'))
     expect(foot).toMatch(/Read from[\s\S]*this portal’s file[\s\S]*the network’s reading, /); expect(foot).toContain('Groups that asked to be left off')
+    const two = await wall(file({ top: 'opening: reads\n', boards: '  - kind: knows\n    source: { index: { limit: 5 } }\n' })); expect(two.foot!.read.filter(r => r.includes('reading'))).toHaveLength(1)
+  })
+  it('each thing read is dated by its own reading: Certified\'s is not the index\'s', async () => {
+    const h = await page(file({ top: 'opening: reads\n' })), c = cells(h), foot = h.slice(h.indexOf('<footer'))
+    expect(c[0]).toContain('read 27 Nov 2026, 23:57 UTC'); expect(c[1]).not.toContain('23:57'); expect(c[2]).not.toContain('23:57')
+    expect(foot).toContain('Certified, through the network’s reading, 27 Nov 2026, 23:57 UTC')
+  })
+  it('a reading that says no time is given none, never another one\'s', async () => {
+    const m = await buildWall(instance(), parseWallConfig(file({ top: 'opening: reads\n' }), 'x'), { fetch: offline, index: undated() })
+    expect(m.opening![0]!.when).toBeUndefined(); expect(m.foot!.read[0]).toBe('Certified, through the network’s reading'); expect(m.boards[0]!.from!.at).toBeUndefined()
+  })
+})
+
+describe('the sheet wins over the skin it is drawn over', () => {
+  const css = () => readFileSync(join(assets, 'wall.css'), 'utf8'), skin = readFileSync(fileURLToPath(new URL('../../app/src/design/skins/plain.css', import.meta.url)), 'utf8')
+  const weight = (sel: string) => (sel.match(/\[|:root|:not\(|\.[a-z]/g) ?? []).length - (sel.match(/:not\(/g) ?? []).length
+  it('every block that sets a token the skin sets too is heavier than any of the skin\'s, light or dark', () => {
+    const skins = [...skin.matchAll(/^\s*(:root\[data-skin="plain"\][^{]*)\{/gm)].map(m => weight(m[1]!))
+    expect(skins.length).toBeGreaterThanOrEqual(3)
+    for (const t of LOOK) { const sel = new RegExp(`(:root[^\\n{]*\\[data-wall="${t}"\\])\\s*\\{`).exec(css())?.[1] ?? ''; expect(weight(sel), t).toBeGreaterThan(Math.max(...skins)) }
+    const map = /(:root[^\n{]*)\{ --paper:/.exec(css())![1]!; expect(weight(map)).toBeGreaterThan(Math.max(...skins))
   })
 })

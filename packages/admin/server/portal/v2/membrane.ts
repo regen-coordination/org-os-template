@@ -157,10 +157,10 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     return out
   },
   // the group's own note, as it published it: its title, its review and where it is; nothing it says of who found it
-  'this group’s own library': (raw: { note: Record<string, unknown>; href?: unknown }) => {
-    const use = publicUse(raw.note), title = word(raw.note.title)
-    if (!use || !title || !kept(raw.note) || CLAIMED.some(k => Object.hasOwn(raw.note, k))) return null
-    const mark = unreviewed(use) ? 'unreviewed' : raw.note.ai_assisted === true && raw.note.maturity === 'reviewed' ? 'review unclear' : undefined
+  'this group’s own library': (raw: { note: Record<string, unknown>; home: Record<string, unknown>; href?: unknown }) => {
+    const both = [raw.note, raw.home], title = word(raw.note.title)
+    if (!title || !both.every(r => publicUse(r) && kept(r) && !CLAIMED.some(k => Object.hasOwn(r, k)))) return null
+    const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : both.some(r => r.ai_assisted === true && r.maturity === 'reviewed') ? 'review unclear' : undefined
     const out = item({ title, href: raw.href, meta: mark, ...(mark ? {} : { date: raw.note.last_reviewed }) }) // what is marked has no date of review
     if (out.date) out.dated = 'reviewed'
     return out

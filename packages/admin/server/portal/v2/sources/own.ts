@@ -18,7 +18,9 @@ function ownFile(repo: string, ...rel: string[]): string | undefined {
   return readFileSync(file, 'utf8')
 }
 const read = (rel: string, text: string, how: (t: string) => unknown): unknown => { try { return how(text) } catch { throw new PortalConfigError(`${rel} cannot be read: no note of it is drawn`) } }
-const listOf = (v: unknown): Record<string, unknown>[] => { const l = Array.isArray(v) ? v : v !== null && typeof v === 'object' ? Object.values(v).find(Array.isArray) : undefined; return ((l ?? []) as unknown[]).filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)) }
+const isObject = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)
+/** The notes of a file: `entries` by short name in data/kb, `items` in public/api; a list of them is read as the map is. */
+const notesOf = (v: unknown): Record<string, unknown>[] => { const l = Array.isArray(v) ? v : isObject(v) ? v.entries ?? v.items : undefined; return (Array.isArray(l) ? l : isObject(l) ? Object.values(l) : []).filter(isObject) }
 
 export function readOwnLibrary(repo: string, limit: number): Admitted<WallItem>[] {
   const kms = ownFile(repo, 'kms.yaml'), conf = kms === undefined ? {} : read('kms.yaml', kms, parse) as { publish?: { base_url?: unknown } } | null
@@ -26,9 +28,10 @@ export function readOwnLibrary(repo: string, limit: number): Admitted<WallItem>[
   const notes = KINDS.flatMap(kind => {
     const own = ownFile(repo, 'data', 'kb', `${kind}.yaml`), published = ownFile(repo, 'public', 'api', `${kind}.json`)
     if (own === undefined || published === undefined) return []
-    const ids = new Set(listOf(read(`data/kb/${kind}.yaml`, own, parse)).map(o => o.id).filter(i => typeof i === 'string'))
-    return listOf(read(`public/api/${kind}.json`, published, JSON.parse)).filter(o => typeof o.id === 'string' && ids.has(o.id))
-      .map(o => ({ note: o, ...(base ? { href: `${base}/api/${kind}/${encodeURIComponent(o.id as string)}.json` } : {}) }))
+    // what its home record says goes with the note: the public copy has had the marks of a claim taken out (kms public-fields)
+    const home = new Map(notesOf(read(`data/kb/${kind}.yaml`, own, parse)).filter(o => typeof o.id === 'string').map(o => [o.id as string, o]))
+    return notesOf(read(`public/api/${kind}.json`, published, JSON.parse)).filter(o => typeof o.id === 'string' && home.has(o.id))
+      .map(o => ({ note: o, home: home.get(o.id as string)!, ...(base ? { href: `${base}/api/${kind}/${encodeURIComponent(o.id as string)}.json` } : {}) }))
   })
   return notes.sort((a, b) => String(b.note.last_reviewed ?? '').localeCompare(String(a.note.last_reviewed ?? '')))
     .map(raw => admit('this group’s own library', raw)).filter((x): x is Admitted<WallItem> => x !== null).slice(0, limit)
