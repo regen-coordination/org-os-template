@@ -40,4 +40,24 @@ describe('leaving off one library at a host that others share', () => {
     expect(index(SHARED, undefined as never)).toEqual(['one', 'two', 'three'])
   })
   it('a list without checked is still a list', () => { expect(index(SHARED, [])).toEqual(['one', 'two', 'three']) })
+  // a group's site and a library's home are asked by the same rule; a group's site is what shows the words the rule is about
+  const group = (site: string, entry: string) => { const d = mkdtempSync(join(tmpdir(), 'portal-lg-')); mkdirSync(join(d, 'certified')); const g = { did: 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Left', types: ['nonprofit'], place: { name: 'Kenya', lat: 1.1, lon: 2.2 }, site, short: { link: 'https://certified.app/x' } }; const f: Record<string, string> = {}; for (const [n, b] of [['certified/groups.json', { groups: [g] }], ['certified/updates.json', { updates: [] }]] as const) { const t = JSON.stringify(b); writeFileSync(join(d, n), t); f[n] = createHash('sha256').update(t).digest('hex') }; writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: f })); return openIndex(d, { leaveOff: { dids: [], sites: [entry] } as never }).certified!('groups', 9).length }
+  it('http and https are one address, and so are capitals in the path', () => {
+    expect(group('http://left.example/about', 'https://left.example/about')).toBe(0)
+    expect(group('https://left.example/About', 'https://left.example/about')).toBe(0)
+    expect(group('https://left.example/other', 'https://left.example/about')).toBe(1)
+  })
+  it('a name that is inside another, by subdomain, is asked about: a list entry on either side', () => {
+    expect(() => group('https://sub.left.example/', 'https://left.example')).toThrow('entry 1')
+    expect(() => group('https://left.example/', 'https://sub.left.example')).toThrow('entry 1')
+  })
+  it('a list with a key that is not one is not a list', () => {
+    expect(() => openIndex(mkdtempSync(join(tmpdir(), 'portal-lk-')), { leaveOff: { dids: [], sites: [], emails: ['x'] } as never })).toThrow('the leave-off list')
+  })
+  it('it is asked when the reading is opened, of everything in it, before any board reads any of it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'portal-lb-')); mkdirSync(join(dir, 'libraries')); const t = JSON.stringify({ name: 'lib', home: 'https://kept.example/home', notes: [note('https://shared.example/one/library', 'a note elsewhere')] }); writeFileSync(join(dir, 'libraries', 'lib.json'), t)
+    writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: { 'libraries/lib.json': createHash('sha256').update(t).digest('hex') } }))
+    expect(() => openIndex(dir, { leaveOff: { dids: [], sites: ['https://shared.example/one'] } as never })).toThrow('entry 1') // nothing was read from it
+    expect(() => openIndex(dir, { leaveOff: { dids: [], sites: ['https://elsewhere.example'] } as never })).not.toThrow()
+  })
 })
