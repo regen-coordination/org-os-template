@@ -190,7 +190,7 @@ describe('parsePortalConfig: people-free branded portal keys', () => {
         short: 'RKC', confirm: 'Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right.',
       },
       scope: {}, audiences: { members: { publish: true }, public: { publish: false } }, copy: {},
-      publish: { host: 'cloudflare-pages', project: 'rkc-portal', branch: 'main', url: 'https://rkc-portal-mow.pages.dev' },
+      publish: { host: 'cloudflare-pages', project: 'test-commons-portal', branch: 'main', url: 'https://test-commons-portal.pages.dev' },
       names: { deny: [], allow: [] }, links: [], limits: { lineWarnChars: 160, staleMonths: 6, passMonths: 3 },
     })
   })

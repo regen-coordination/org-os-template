@@ -32,12 +32,12 @@ describe('the membrane', () => {
   })
 
   const M = 'PRIVATE-MARKER'
-  const member = { name: 'ReFi BCN', did: 'did:plc:bbb' }
+  const member = { name: 'Valley Commons', did: 'did:plc:bbb' }
   const rec = (collection: string, record: Record<string, unknown>, m: typeof member | undefined = member) => ({ member: m, collection, uri: `at://x/${collection}/1`, record })
 
   it('an index record: display fields only, and only from a member the index reads', () => {
     const r = admit('published to the index', rec('xyz.regencoordination.kb.encyclopediaEntry', { title: 'Local nodes', summary: 'How they start.', last_reviewed: '2026-09-20', public_use: 'ok-with-caveat', provenance: M, ai_assisted: true, url: 'https://knowledge.example/a' }))
-    expect(r).toEqual({ title: 'entry', text: 'Local nodes', meta: 'ReFi BCN', date: '2026-09-20', href: 'https://knowledge.example/a' })
+    expect(r).toEqual({ title: 'entry', text: 'Local nodes', meta: 'Valley Commons', date: '2026-09-20', href: 'https://knowledge.example/a' })
     expect(admit('published to the index', { ...rec('xyz.a.kb.resource', { title: 'x', public_use: 'ok-with-caveat' }), member: undefined })).toBeNull()
     expect(admit('published to the index', rec('xyz.a.kb.resource', { title: 'x', public_use: 'ok-with-caveat' }, { ...member, connect: false } as typeof member))).toBeNull()
     expect(admit('published to the index', rec('xyz.a.kb.resource', { title: 'x', public_use: 'internal-only' }))).toBeNull()

@@ -13,6 +13,6 @@ copy:
   confirm: "Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right."
 publish:
   host: cloudflare-pages
-  project: rkc-portal
+  project: test-commons-portal
   branch: main
-  url: https://rkc-portal-mow.pages.dev
+  url: https://test-commons-portal.pages.dev

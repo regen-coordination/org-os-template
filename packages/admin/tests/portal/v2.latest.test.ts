@@ -12,7 +12,7 @@ function indexWith(records: { did: string; collection: string; rkey: string; rec
   const db = new DatabaseSync(path)
   db.exec('CREATE TABLE members (name TEXT, did TEXT, handle TEXT, pds TEXT); CREATE TABLE records (uri TEXT PRIMARY KEY, did TEXT, collection TEXT, rkey TEXT, record_json TEXT)')
   db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run('ReFi DAO', 'did:plc:aaa', 'commons.example', 'https://pds.example')
-  db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run('ReFi BCN', 'did:plc:bbb', 'bcn.example', 'https://pds.example')
+  db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run('Valley Commons', 'did:plc:bbb', 'valley.example', 'https://pds.example')
   const put = db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?)')
   for (const r of records) put.run(`at://${r.did}/${r.collection}/${r.rkey}`, r.did, r.collection, r.rkey, JSON.stringify(r.record))
   db.close()
@@ -31,7 +31,7 @@ describe('published lately', () => {
     ])
     const items = readLatest(path, { limit: 10 })
     expect(items).toEqual([
-      { title: 'claim', text: 'A seed swap', meta: 'ReFi BCN', date: '2026-11-20' },
+      { title: 'claim', text: 'A seed swap', meta: 'Valley Commons', date: '2026-11-20' },
       { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO', date: '2026-10-02', href: 'https://knowledge.example/finance' },
     ])
     expect(items.map(whyOf)).toEqual(['published to the index', 'published to the index'])
