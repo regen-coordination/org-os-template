@@ -24,6 +24,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** Whether the keeper's leave-off list leaves this address off; it throws where that can't be told. Only with a list. */
+  off?: (address: string) => boolean
   /** How much of it a page may draw: of what the membrane admitted, after the leave-off list, and `may` let through. */
   counts?: (may: (i: Admitted<WallItem>) => boolean) => { groups: number; updates: number; places: number; notes: number; publishers: number; accounts: number; libraries: number }
 }
@@ -145,7 +147,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
-  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const }) : r)
+  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const, off: listed.site }) : r)
   if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path), off = withQuiet(listed, s.roster, s.rows); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length))) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path

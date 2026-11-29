@@ -8,7 +8,7 @@ import { BOARD_KINDS, LOOK_THEMES, VARIANTS_OF, variantsOf, type BoardKind, type
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'members'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
@@ -18,11 +18,15 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
-  record: ['certified'], collections: ['library'], globe: ['certified'], runs: ['list'],
+  record: ['certified', 'shelves'], collections: ['library', 'shelves'], globe: ['certified'], runs: ['list'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
+/** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files'; read: string; href?: string; review?: 'unreviewed' | 'unclear' }
+/** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
+export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
 export type SourceSpec =
   | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
@@ -33,6 +37,8 @@ export type SourceSpec =
   | { certified: { show: 'groups' | 'updates'; limit: number } }
   | { library: { name: string; limit: number } }
   | { library: { own: true; limit: number } }
+  /** The file's own `shelves`. */
+  | { shelves: true }
   | { members: string }
 export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
@@ -46,6 +52,8 @@ export interface WallConfig {
   leaveOff?: string
   /** The counts at the top: what the snapshot holds, or the page's own boards. */
   opening?: 'reads' | 'boards'
+  /** The subjects of a commons, for its Collections and Record. */
+  shelves?: Shelf[]
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -54,8 +62,9 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening']
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
+const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'review']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
 
 /** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
@@ -63,7 +72,7 @@ const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', '
 
 /** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
  *  reads the network's snapshot or index, whatever of it. */
-export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || ('library' in b.source && !('own' in b.source.library)))
+export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('library' in b.source && !('own' in b.source.library)))
 
 const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
 /** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
@@ -174,9 +183,31 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
       return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
     }
+    if (k === 'shelves') { if (val !== true) bad(`${at}.shelves must be true: the subjects are the file's own shelves`); if (top.shelves === undefined) bad(`${at}.shelves: the file has no shelves`); return { shelves: true } }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
     return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
+  }
+  let shelves: Shelf[] | undefined
+  if (top.shelves !== undefined) {
+    if (!Array.isArray(top.shelves) || top.shelves.length === 0) bad(`shelves must be a list of at least one subject, not ${show(top.shelves)}`)
+    shelves = (top.shelves as unknown[]).map((v, i) => {
+      const at = `shelves[${i}]`, m = mapping(v, at, SHELF)
+      if (!Array.isArray(m.notes) || m.notes.length === 0) bad(`${at}.notes must be a list of at least one note, not ${show(m.notes)}`)
+      const notes = (m.notes as unknown[]).map((x, j) => {
+        const w = `${at}.notes[${j}]`, n = mapping(x, w, NOTE_KEYS)
+        const how = oneOf(n.how, ['site', 'files'] as const, `${w}.how`)
+        const read = text1(n.read instanceof Date ? n.read.toISOString().slice(0, 10) : n.read, `${w}.read`); if (!DAY.test(read) || Number.isNaN(Date.parse(read))) bad(`${w}.read ${show(read)} must be a day, YYYY-MM-DD`)
+        const note: ShelfNote = { title: text1(n.title, `${w}.title`), library: text1(n.library, `${w}.library`), how, read }
+        if (n.href !== undefined) { const h = text1(n.href, `${w}.href`); if (!HTTPS.test(h)) bad(`${w}.href ${show(h)} must be an https:// address`); note.href = h }
+        if (n.review !== undefined) note.review = oneOf(n.review, ['unreviewed', 'unclear'] as const, `${w}.review`)
+        return note
+      })
+      const out: Shelf = { name: text1(m.name, `${at}.name`), notes }
+      if (m.lead !== undefined) out.lead = text1(m.lead, `${at}.lead`)
+      return { name: out.name, ...(out.lead ? { lead: out.lead } : {}), notes }
+    })
+    for (const [i, x] of shelves!.entries()) if (shelves!.slice(0, i).some(y => y.name === x.name)) bad(`shelves: "${x.name}" is there twice`)
   }
   if (!Array.isArray(top.boards) || top.boards.length === 0) bad(`boards must be a list of at least one board, not ${show(top.boards)}`)
   const boards: BoardSpec[] = (top.boards as unknown[]).map((v, i) => {
@@ -214,5 +245,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   let leaveOff: string | undefined
   if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(shelves ? { shelves } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
 }

@@ -393,6 +393,9 @@
 .wall-foot h2 { margin: 0 0 var(--sp-4); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
 .wall-foot ul { margin: 0; padding: 0; list-style: none; }
 /* The record, a collection's tiles, and a group's card. */
+.wall-shelf { display: grid; gap: var(--sp-8); padding-block: var(--sp-8); border-block-end: var(--rule-w) solid var(--rule); }
+.wall-shelf-l h3, .wall-shelf-n, .wall-shelf-p, .wall-shelf-libs { margin: 0; } .wall-shelf-libs { padding: 0; list-style: none; color: var(--mute); }
+.wall-post-t { margin: 0; }
 .wall-stream { display: grid; gap: var(--sp-8); }
 .wall-post { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); }
 .wall-prov { margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }

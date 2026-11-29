@@ -68,20 +68,36 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 const shortDay = (d: string) => { const [y, m, n] = d.split('-').map(Number); return `${n} ${MON[(m ?? 1) - 1]!.slice(0, 3)} ${y}` }
 /** The first letters of a name's first two words: drawn where a picture would be, and never read out. */
 export const initials = (name: string): string => { const w = (name.normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’&.-]*/gu) ?? []).slice(0, 2).map(x => [...x][0]!.toUpperCase()); return w.length ? w.join('') : '·' }
+const byMonth = (items: BoardModel['items']) => { const m = new Map<string, BoardModel['items']>(); for (const it of items) { const k = it.date?.slice(0, 7) ?? ''; m.set(k, [...(m.get(k) ?? []), it]) } return [...m] }
+const monthHead = (k: string, n: number) => `${k ? `${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : 'No date'} · ${n}`
 const Av = ({ name }: { name: string }) => <span className="wall-av" aria-hidden="true">{initials(name)}</span>
+
+/** A commons' record: the library a note was read from, how, and when it was read. Nobody posted it here. */
+function ReadStream({ items, ledger }: { items: BoardModel['items']; ledger: boolean }) {
+  const link = (it: BoardModel['items'][number]) => (it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>)
+  if (ledger) return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
+    <section key={k}><h3 className="wall-month">{monthHead(k, its.length)}</h3>
+      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b>{link(it)}</li>)}</ul></section>
+  ))}</div>
+  return <div className="wall-stream">{items.map((it, i) => (
+    <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
+      <p className="wall-prov"><b>{it.title}</b> <span className="wall-via">{it.caption}</span>{it.shelf && <span>{` in ${it.shelf}`}</span>}{it.date && <time dateTime={it.date}>{` · read ${shortDay(it.date)}`}</time>}</p>
+      <p className="wall-post-t">{link(it)}{it.meta && <span className="wall-mark">{` · ${it.meta}`}</span>}</p>
+    </div></article>
+  ))}</div>
+}
 
 /** What the groups posted: who, through what, when, and where to read it (LD-2026-055: never its title or its text). */
 function Stream({ items, ledger }: { items: BoardModel['items']; ledger: boolean }) {
+  if (items.some(i => i.dated === 'read')) return <ReadStream items={items} ledger={ledger} />
   if (!ledger) return <div className="wall-stream">{items.map((it, i) => (
     <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
       <p className="wall-prov"><b>{it.title}</b> <span className="wall-via">via Certified</span> posted an update{it.date && <time dateTime={it.date}>{` · ${shortDay(it.date)}`}</time>}</p>
       {it.href && <a href={it.href}>Read it where the group published it ↗</a>}
     </div></article>
   ))}</div>
-  const months = new Map<string, BoardModel['items']>()
-  for (const it of items) { const k = it.date?.slice(0, 7) ?? ''; months.set(k, [...(months.get(k) ?? []), it]) }
-  return <div className="wall-ledger">{[...months].map(([k, its]) => (
-    <section key={k}><h3 className="wall-month">{`${k ? `${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : 'No date'} · ${its.length}`}</h3>
+  return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
+    <section key={k}><h3 className="wall-month">{monthHead(k, its.length)}</h3>
       <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b>{it.href ? <a href={it.href}>posted an update ↗</a> : <span>posted an update</span>}</li>)}</ul></section>
   ))}</div>
 }
@@ -127,6 +143,13 @@ const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'not
 
 function Board({ board, variant, look }: { board: BoardModel; variant: string; look: boolean }) {
   const { kind, items } = board
+  // each subject of a commons beside its own notes; a phone reads the subject first
+  if (board.shelves) return <>{board.shelves.map(s => (
+    <section className="wall-shelf" key={s.name}>
+      <div className="wall-shelf-l"><h3>{s.name}</h3>{s.lead && <p className="wall-shelf-p">{s.lead}</p>}<p className="wall-shelf-n">{s.count}</p><ul className="wall-shelf-libs">{s.libraries.map(l => <li key={l}>{l}</li>)}</ul></div>
+      <div className="wall-shelf-m"><Board board={{ ...board, shelves: undefined, items: items.filter(i => i.shelf === s.name) }} variant={variant} look={look} /></div>
+    </section>
+  ))}</>
   if (kind === 'picture') {
     return <>{items.map((it, i) => (
       <figure key={i} className="wall-picture">

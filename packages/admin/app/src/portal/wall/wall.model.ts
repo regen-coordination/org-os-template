@@ -30,7 +30,7 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
-  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library'
+  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
@@ -39,7 +39,9 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   /** A place, as latitude and longitude to two decimals (about a kilometre). */
   at?: [number, number]
   /** What the date is of: never the group's word, one of three. */
-  dated?: 'reviewed' | 'first read' | 'posted' }
+  dated?: 'reviewed' | 'first read' | 'posted' | 'read'
+  /** The subject of a commons it is under, and the library it was read from (spec 2026-11-29 §9). */
+  shelf?: string; library?: string }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }
@@ -50,6 +52,8 @@ export interface BoardModel {
   /** The drawing it opens with, one of variantsOf(kind, theme). */
   variant: string
   from?: WallFrom
+  /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
+  shelves?: { name: string; lead?: string; count: string; libraries: string[] }[]
   items: Admitted<WallItem>[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>

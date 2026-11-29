@@ -141,6 +141,15 @@
 [data-wall] .wall-lrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; align-items: baseline; }
 [data-wall] .wall-lday { font: 12px var(--ui); color: var(--faint); min-width: 0; } [data-wall] .wall-lwho { font-weight: 600; }
 
+/* ── a commons' subjects: each beside its notes ───────────────────────── */
+[data-wall] .wall-shelf { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px 36px; padding: 22px 0; border-bottom: 1px solid var(--edge); }
+[data-wall] .wall-shelf:last-child { border-bottom: 0; }
+[data-wall] .wall-shelf-l h3 { margin: 0 0 6px; font: var(--dw) 22px/1.15 var(--head); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+[data-wall] .wall-shelf-p { margin: 0 0 10px; font-size: 13.5px; color: var(--mute); }
+[data-wall] .wall-shelf-n { margin: 0 0 8px; font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-shelf-libs { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute); } [data-wall] .wall-shelf-m > .portal-ledger { margin-top: 0; }
+[data-wall] .wall-post-t { margin: 0; font-size: 15px; } [data-wall] .wall-mark { color: var(--faint); font: 12px var(--ui); }
+
 /* ── collections ──────────────────────────────────────────────────────── */
 [data-wall] .wall-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; gap: 16px; overflow-x: auto; padding: 2px 2px 18px; scroll-snap-type: x proximity; scrollbar-width: thin; border-bottom: 1px solid var(--edge-2); }
 [data-wall] .wall-tiles-grid { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); border: 0; overflow: visible; }
@@ -178,7 +187,7 @@
   [data-wall] .wall-from { text-align: start; }
   [data-wall] .wall-variants { margin-block-start: 20px; }
   [data-wall] .wall-variants legend { inset-inline: 0 auto; }
-  [data-wall] .wall-foot, [data-wall] .wall-globe { grid-template-columns: minmax(0, 1fr); }
+  [data-wall] .wall-foot, [data-wall] .wall-globe, [data-wall] .wall-shelf { grid-template-columns: minmax(0, 1fr); }
   [data-wall] .wall-globe-side, [data-wall] .wall-globe figcaption { grid-column: 1; grid-row: auto; }
   [data-wall] .wall-lrow { grid-template-columns: 54px minmax(0, 1fr); } [data-wall] .wall-lrow a, [data-wall] .wall-lrow > span:last-child { grid-column: 2; }
 }

@@ -13,12 +13,14 @@ import { inTheme, wallText } from '../../server/portal/v2/write.ts'
 const dir = fileURLToPath(new URL('../../server/portal/v2/starters/', import.meta.url))
 const js = createRequire(fileURLToPath(new URL('../../../org-os-kms/src/map.mjs', import.meta.url)))('js-yaml') as { load: (t: string) => unknown }
 const again = (c: WallConfig) => parseWallConfig(wallText(c), c.name)
+const SHELF = [{ name: 'A subject: with "words"', lead: 'a lead # of one line', notes: [{ title: 'A note', library: 'L', how: 'site' as const, read: '2026-11-28', href: 'https://l.example/a?b=1', review: 'unclear' as const }] }]
 const DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 const wall = (o: Partial<WallConfig> = {}): WallConfig => ({ shape: 2, file: 'portals/x.yaml', name: 'x', starter: 'network', theme: 'plain', copy: { title: 'T', headline: 'H.' }, boards: [{ kind: 'links', source: { list: [{ title: 'One' }] } }], audience: 'public', ...o })
 const SOURCE: Record<string, SourceSpec[]> = {
   list: [{ list: [{ title: 'A', text: 'B', href: 'https://example.org/a?b=1#c', caption: 'C', date: '2026-11-20' }, { image: 'data/a.png' }] }], development: [{ development: 'p-1' }], repository: [{ repository: 'o/r.x' }], portals: [{ portals: ['a', 'b-2'] }],
   index: [{ index: { limit: 10 } }, { index: { limit: 3, subject: 'soil: and #water' } }, { index: { limit: 50, member: DID } }], account: [{ account: { did: DID, collection: 'xyz.a.kb.resource', limit: 4 } }],
   funding: [{ funding: { show: 'pools', limit: 1 } }], calendar: [{ calendar: 'https://example.org/c.ics' }], certified: [{ certified: { show: 'groups', limit: 300 } }, { certified: { show: 'updates', limit: 50 } }],
+  shelves: [{ shelves: true }],
   library: [{ library: { name: 'seeds', limit: 9 } }, { library: { own: true, limit: 50 } }], members: [{ members: 'decisions' }],
 }
 const HARD = ['yes', 'no', 'on', 'null', '~', 'true', '0', '1_000', '0b11', '0o17', '1e3', '.inf', '2026-11-20', '2026-11-20T10:00:00Z', '12:30:45', '=', '<<', '- a', '? a', 'a: b', 'a #b', '#', '&a', '*a', '!a', '!!js/function x', '%YAML', '---', '...', '"', "'", '\\', '\\n', 'a\nb', 'a\n\n  b\n', 'tab\there', ' edges ', '{{name}}', '${x}', '<b>x</b>', '</script>', 'ação — “x” ’', '🌱', ' ', 'x'.repeat(5000), '[a, b]', '{ a: b }', '|', '>', '`']
@@ -33,10 +35,11 @@ describe('the file a screen writes', () => {
       if (kind === 'globe' && 'certified' in source && source.certified.show !== 'groups') continue
       const b: BoardSpec = { kind, source, ...(k === 'members' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
       if (b.layer && !['list', 'links', 'cards', 'calls', 'calendar'].includes(kind)) continue
-      const c = wall({ theme, about: k === 'account' ? DID : 'organization/x', boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
+      const c = wall({ theme, about: k === 'account' ? DID : 'organization/x', ...(k === 'shelves' ? { shelves: SHELF } : {}), boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
     }
     expect(n).toBeGreaterThan(500)
   })
+  it('the subjects of a commons, each with its notes', () => { const c = wall({ shelves: SHELF, boards: [{ kind: 'collections', source: { shelves: true } }] }); expect(again(c)).toEqual(c); expect(wallText(c)).toContain('shelves:') })
   it('every other thing a file can say', () => {
     const c = wall({ about: 'project/a', copy: { title: 'T', eyebrow: 'E', headline: 'One two three.', description: 'D', accent: 'two three.' }, publish: { target: 'github-pages', repo: 'o/r', url: 'https://example.org/p' }, leaveOff: 'https://example.org/leave', opening: 'reads', audience: 'members' })
     expect(again(c)).toEqual(c)

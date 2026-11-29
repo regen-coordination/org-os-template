@@ -8,7 +8,7 @@
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
 import { STANDINGS, type Admitted, type Standing, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
-import type { ListItem } from './shape.ts'
+import type { ListItem, ShelfNote } from './shape.ts'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -173,6 +173,20 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   },
   // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
   'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
+  // a note of a commons (spec 2026-11-29 §9): the keeper of the page read it and wrote where, how and when. Its title is
+  // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
+  'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
+    const n = raw.note, how = n.how === 'site' ? 'read on its public site' : 'read from its own files'
+    const mark = n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? 'review unclear' : undefined
+    const out = raw.as === 'record'
+      ? item({ title: n.library, text: n.title, caption: how, meta: mark, href: n.href, date: n.read })
+      : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
+    if (out.date) out.dated = 'read'
+    const shelf = word(raw.shelf), library = word(n.library)
+    if (shelf) out.shelf = shelf
+    if (library) out.library = library
+    return out
+  },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
     const d = day(raw.start)
     return d ? item({ title: raw.summary, date: d, href: raw.url }) : null
@@ -192,6 +206,7 @@ export function admit(why: Why, raw: unknown): object | null {
   if (out === null) return null
   reasons.set(out, why)
   if (why === 'published as plain files' || why === 'this group’s own library') titles.set(out, (out as WallItem).title)
+  else if (why === 'read for a collection') titles.set(out, word((raw as { note: ShelfNote }).note.title))
   else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
   return out
 }
