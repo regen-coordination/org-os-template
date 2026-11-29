@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { LeaveOff } from '../server/portal/v2/sources/index.ts'
+import { readLeaveOff, type LeaveOff } from '../server/portal/v2/leaveOff.ts'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
 const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]'
@@ -59,7 +59,7 @@ export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish';
 /** The keeper's leave-off list, when a file of one is named. What it holds is never repeated. */
 function leaveOffFrom(file: string | undefined): { leaveOff?: LeaveOff } {
   if (file === undefined) return {}
-  try { return { leaveOff: JSON.parse(readFileSync(resolve(file), 'utf8')) as LeaveOff } } catch { throw new Error('the leave-off list cannot be read as JSON: nothing is built without it') }
+  return { leaveOff: readLeaveOff(resolve(file)) }
 }
 
 /** The config `--config` names, read strictly (named by the name given, else the file's); none without the flag. */

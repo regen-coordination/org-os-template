@@ -57,7 +57,7 @@ function instance() {
     calls: { open: [{ title: 'Open call', url: 'https://grants.example', status: 'reviewed', reviewed_by_name: M, note: M }, { title: `${M} withdrawn call`, withdrawn_at: '2026-11-01' }] },
     people: [{ name: M }], routes: [{ payout: { address: M } }],
   }))
-  return { repo, index: openIndex(ix), funding: openFunding(join(repo, 'dataset.json')) }
+  return { repo, index: openIndex(ix, { leaveOff: { dids: [], sites: [] } }), funding: openFunding(join(repo, 'dataset.json')) }
 }
 
 /** A snapshot as the network tab writes one, with a marked field in every record: a group's own words and its private

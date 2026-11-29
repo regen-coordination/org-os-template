@@ -29,7 +29,9 @@ export const STARTER_WORDS = [
   { id: 'shelf', sentence: 'A shelf: one subject, the libraries on it and their notes, each in its own library, and how to add.' },
 ] as const
 
-export interface WallRoutesDeps { repo: string; appDist: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader }
+/** Said where a board would read the network's index and this Hub can show none of it. Neither a path nor a group is said. */
+export const NOT_SHOWN = 'The network index set for this Hub can’t be read, or no list of who asked to be left off goes with it, so nothing of it is shown here.'
+export interface WallRoutesDeps { repo: string; appDist: string; fetch: typeof fetch; index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** A config fault as the screen should hear it: no such portal is 404, a starter's portal already there 409. */
@@ -41,7 +43,7 @@ function asHttp(err: unknown): never {
 
 export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   const { repo } = deps
-  const sources = { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.funding ? { funding: deps.funding } : {}) }
+  const sources = { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}) }
   const wallOf = (name: string) => {
     let read
     try { read = readPortalFile(repo, name) } catch (e) { return asHttp(e) }

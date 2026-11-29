@@ -36,7 +36,7 @@ function snapshot(opts: { firstReading: boolean; tamper?: boolean }) {
 
 describe('the index source, read from a snapshot', () => {
   it('reads the accounts and records through the membrane', () => {
-    const read = openIndex(snapshot({ firstReading: true }))
+    const read = openIndex(snapshot({ firstReading: true }), { now: Date.parse('2026-11-28T12:00:00Z') })
     expect(read('members', { limit: 10 }).map(i => [i.title, i.text])).toEqual([
       ['Commons', 'publishing · nothing in its own words yet'], ['Coop', undefined], ['Not yet', 'no account yet'],
     ])
@@ -45,16 +45,16 @@ describe('the index source, read from a snapshot', () => {
     expect(read.reading).toEqual({ readAt: '2026-11-28T04:22:08.376Z', firstReading: true })
   })
   it('refuses a snapshot whose files do not match their sums', () => {
-    expect(() => openIndex(snapshot({ firstReading: true, tamper: true }))).toThrow('does not match')
+    expect(() => openIndex(snapshot({ firstReading: true, tamper: true }), { now: Date.parse('2026-11-28T12:00:00Z') })).toThrow('does not match')
   })
   it('on a first reading, published lately says it has no order yet', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-snap-wall-'))
     mkdirSync(join(repo, 'private')); writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(repo, 'private', 'people.yaml'), 'people: []\n')
     const cfg = parseWallConfig('portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'net')
-    const first = await buildWall(repo, cfg, { fetch, index: openIndex(snapshot({ firstReading: true })) })
+    const first = await buildWall(repo, cfg, { fetch, index: openIndex(snapshot({ firstReading: true }), { now: Date.parse('2026-11-28T12:00:00Z') }) })
     expect(first.boards[0]!.lead).toBe('This is the first reading of the network (28 Nov 2026, 04:22 UTC): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.')
     expect(renderToString(createElement(WallPage, { model: first }))).toContain('nothing has an order of publishing yet')
-    const later = await buildWall(repo, cfg, { fetch, index: openIndex(snapshot({ firstReading: false })) })
+    const later = await buildWall(repo, cfg, { fetch, index: openIndex(snapshot({ firstReading: false }), { now: Date.parse('2026-11-28T12:00:00Z') }) })
     expect(later.boards[0]!.lead).toBeUndefined()
   })
 })

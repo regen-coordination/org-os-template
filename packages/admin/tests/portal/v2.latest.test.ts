@@ -29,7 +29,7 @@ describe('published lately', () => {
       { did: 'did:plc:aaa', collection: 'org.orgosnetwork.profile', rkey: 'self', record: { name: 'ReFi DAO', createdAt: '2026-11-25T00:00:00Z' } },
       { did: 'did:plc:zzz', collection: ENTRY, rkey: '4', record: { public_use: 'ok-with-caveat', title: 'Not a member', createdAt: '2026-11-26T00:00:00Z' } },
     ])
-    const items = readLatest(path, { limit: 10 })
+    const items = readLatest(path, { limit: 10 }, { dids: [], sites: [] })
     expect(items).toEqual([
       { title: 'claim', text: 'A seed swap', meta: 'Valley Commons', date: '2026-11-20' },
       { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO', date: '2026-10-02', href: 'https://knowledge.example/finance' },
@@ -39,10 +39,10 @@ describe('published lately', () => {
   it('keeps to the limit, and to the subject when one is named', () => {
     const recs = Array.from({ length: 5 }, (_, i) => ({ did: 'did:plc:aaa', collection: ENTRY, rkey: String(i), record: { public_use: 'ok-with-caveat', title: `Note ${i}`, createdAt: `2026-11-0${i + 1}T00:00:00Z`, domain: i % 2 ? 'funding' : 'soil' } }))
     const path = indexWith(recs)
-    expect(readLatest(path, { limit: 2 }).map(i => i.text)).toEqual(['Note 4', 'Note 3'])
-    expect(readLatest(path, { limit: 10, subject: 'funding' }).map(i => i.text)).toEqual(['Note 3', 'Note 1'])
+    expect(readLatest(path, { limit: 2 }, { dids: [], sites: [] }).map(i => i.text)).toEqual(['Note 4', 'Note 3'])
+    expect(readLatest(path, { limit: 10, subject: 'funding' }, { dids: [], sites: [] }).map(i => i.text)).toEqual(['Note 3', 'Note 1'])
   })
   it('opens the index read-only, and says so when there is none', () => {
-    expect(() => readLatest('/nowhere/index.sqlite', { limit: 3 })).toThrow('no index at /nowhere/index.sqlite')
+    expect(() => readLatest('/nowhere/index.sqlite', { limit: 3 }, { dids: [], sites: [] })).toThrow('no index at /nowhere/index.sqlite')
   })
 })

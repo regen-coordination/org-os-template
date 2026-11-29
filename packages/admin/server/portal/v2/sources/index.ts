@@ -10,6 +10,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Admitted, BoardKind, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../../config.ts'
+import { leaveOffOf as judge } from '../../../../lib/federation/leave-off.mjs'
+import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
@@ -31,46 +33,21 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   /** How much of it a page may draw: of what the membrane admitted, after the leave-off list, and `may` let through. */
   counts?: (may: (i: Admitted<WallItem>) => boolean) => { groups: number; updates: number; places: number; notes: number; publishers: number; accounts: number; libraries: number }
 }
-/** The keeper's list of groups that asked not to be shown (READS.md §4): never published, and never repeated in an error. */
-export interface LeaveOff { dids: string[]; sites: string[]; /** Addresses the keeper looked at: not the one meant. */ checked?: string[] }
+export type { LeaveOff }
 const DID = /^did:(plc|web):[a-zA-Z0-9.:%-]+$/
-/** Who asked to be left off (org-os-network docs/LEAVE-OFF.md §1; its rule, word for word): by account or by whole address, never by
- *  host. Scheme, www., case, a last slash, a fragment and kms's own files are no difference. Where one address is inside the
- *  other, by path or by subdomain, or they differ only after the `?`, it can't be told, and the build stops and asks. */
-const OWN_FILES = /\/(index\.html?|\.well-known\/knowledge\.json|api\/[^?]*\.json)$/
-interface Address { host: string; path: string; query: string }
-function addressOf(s: unknown): Address | null {
-  if (typeof s !== 'string') return null
-  let u: URL
-  try { u = new URL(s) } catch { return null }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
-  let path = u.pathname
-  try { path = decodeURIComponent(path) } catch { /* as it is */ }
-  return { host: u.host.replace(/^www\./, ''), path: path.toLowerCase().replace(OWN_FILES, '').replace(/\/+$/, ''), query: u.search }
-}
-const sameAddress = (a: Address, b: Address) => a.host === b.host && a.path === b.path && a.query === b.query
-const inside = (a: string, b: string) => a.startsWith(`${b}/`)
-const near = (a: Address, b: Address) => (a.host === b.host ? a.path === b.path || inside(a.path, b.path) || inside(b.path, a.path) : a.host.endsWith(`.${b.host}`) || b.host.endsWith(`.${a.host}`))
-/** What the list says of a DID or a site. A list that is not one is refused rather than read as empty; what it holds is never said. */
+/** What the list says of an account or an address, by the window's own rule (lib/federation/leave-off.mjs; docs/LEAVE-OFF.md §1).
+ *  A list that is not one is refused rather than read as empty. Where it can't be told, it stops and asks, by the entry's place. */
 function leaveOffOf(list: LeaveOff | undefined) {
-  const bad = (): never => { throw new PortalConfigError('the leave-off list must be { dids: [DIDs], sites: [https addresses], checked: [https addresses] }') }
-  if (list === undefined) return { did: () => false, site: () => false }
-  if (list === null || typeof list !== 'object' || !Array.isArray(list.dids) || (list.sites !== undefined && !Array.isArray(list.sites)) || (list.checked !== undefined && !Array.isArray(list.checked))) return bad()
-  if (!Object.keys(list).every(k => ['dids', 'sites', 'checked', 'note'].includes(k))) return bad()
-  const whole = (v: unknown) => { const a = addressOf(v); return a !== null && /^https:/i.test(String(v)) && a.host.includes('.') }
-  if (!list.dids.every(d => typeof d === 'string' && DID.test(d)) || ![...(list.sites ?? []), ...(list.checked ?? [])].every(whole)) return bad()
-  const dids = new Set(list.dids), sites = (list.sites ?? []).map(s => addressOf(s)!), checked = (list.checked ?? []).map(s => addressOf(s)!)
-  return {
-    did: (d: unknown) => typeof d === 'string' && dids.has(d),
-    site: (v: unknown) => {
-      const here = addressOf(v)
-      if (here === null) return false
-      if (sites.some(a => sameAddress(a, here))) return true
-      const i = sites.findIndex(a => near(a, here))
-      if (i < 0 || checked.some(a => sameAddress(a, here))) return false
-      throw new PortalConfigError(`the leave-off list: entry ${i + 1} of its sites could mean something this page would show, and it can’t be told. Put the address that is meant in "sites", or the one that is not in "checked". Nothing was built`)
-    },
+  if (list === undefined) return { did: () => false, any: () => false, site: () => false }
+  const held = judge(list)
+  if (!held) throw new PortalConfigError('the leave-off list must be { dids: [DIDs], sites: [https addresses], checked: [https addresses] }')
+  const told = (thing: { sites: readonly unknown[]; dids: readonly unknown[] }): boolean => {
+    const answer = held.answer(thing)
+    if (answer !== 'ask') return answer === 'off'
+    const i = list.sites.findIndex(s => judge({ dids: [], sites: [s], checked: list.checked ?? [] })?.answer(thing) === 'ask')
+    throw new PortalConfigError(`the leave-off list: entry ${i + 1} of its sites could mean something this page would show, and it can’t be told. Put the address that is meant in "sites", or the one that is not in "checked". Nothing was built`)
   }
+  return { did: (d: unknown) => typeof d === 'string' && told({ dids: [d], sites: [] }), any: told, site: (v: unknown) => told({ dids: [], sites: [v] }) }
 }
 interface Member { name: string; did: string; connect?: boolean }
 
@@ -100,10 +77,10 @@ function readSnapshot(dir: string) {
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & ThisType<IndexReader> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
   const fresh = () => {
     const at = Date.parse(readAt)
-    if (Number.isNaN(at)) throw new PortalConfigError('the snapshot has no date: read the network again')
+    if (Number.isNaN(at) || at - now > 86_400_000) throw new PortalConfigError('the snapshot has no date: read the network again')
     const days = Math.floor((now - at) / 86_400_000)
     if (days > MAX_AGE_DAYS) throw new PortalConfigError(`the snapshot is ${days} days old; at most ${MAX_AGE_DAYS}. Read the network again`)
   }
@@ -112,6 +89,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
   for (const g of list(more['certified/groups.json']?.groups)) if (g && !off.did(g.did)) off.site(g.site)
   for (const f of Object.keys(more)) if (f.startsWith('libraries/')) { const lib = more[f]; if (!off.site(lib?.home)) for (const n of list(lib?.notes)) off.site(n?.short?.link) }
   return {
+    fresh,
     certified(show, limit) {
       fresh()
       const groups = list(more['certified/groups.json']?.groups).filter(g => g && typeof g.did === 'string' && DID.test(g.did) && typeof g.name === 'string' && g.name.trim() !== '' && !off.did(g.did) && !off.site(g.site))
@@ -138,7 +116,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
       fresh()
       if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new PortalConfigError(`${JSON.stringify(name)} is not a library's name`)
       const lib = more[`libraries/${name}.json`]
-      if (off.site(lib?.home)) return []
+      if (off.site(lib?.home) || off.did(lib?.did)) return []
       return list(lib?.notes).filter(n => !off.site(n?.short?.link))
         .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
         .map(n => admit('published as plain files', n)).filter(ok).slice(0, limit)
@@ -149,11 +127,20 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
-  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: ReturnType<typeof leaveOffOf>): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, off: listed.site } : {})
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path), off = withQuiet(listed, s.roster, s.rows); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length)), off) }
+  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: Off): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, off: listed.site } : {})
+  if (existsSync(join(path, 'snapshot.json'))) {
+    const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
+    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length)
+    const all = readerOf(...without(off, s.roster, s.rows), s.reading)
+    // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
+    const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
+    return mark(Object.assign(read, { reading: s.reading }, reads), off)
+  }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
+  // the keeper's database is never filtered: it holds everyone (docs/LEAVE-OFF.md §1a, point 2)
+  if (opts.leaveOff === undefined) throw new PortalConfigError('this index holds every group, and no list of who asked to be left off is named, so nothing of it is shown')
   const db = new DatabaseSync(dbPath, { readOnly: true })
   let rosterRows: { name: string; did: string | null; connect?: boolean }[]
   let rows: { uri: string; did: string; collection: string; record_json: string }[]
@@ -164,7 +151,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
-  const off = withQuiet(listed, rosterRows, rows)
+  const off = everyWay(listed, rosterRows, rows)
   return mark(readerOf(...without(off, rosterRows, rows)), off)
 }
 
@@ -173,14 +160,28 @@ type Rows = { uri: string; did: string; collection: string; record_json: string 
 /** Whether what a group says of being connected (`connecting` on its profile, which a snapshot repeats on its account) is
  *  anything but `anyone`: `nobody`, and any word not known. No word at all is not a word. */
 const saysNobody = (v: unknown): boolean => v !== null && typeof v === 'object' && Object.hasOwn(v, 'connecting') && (v as { connecting?: unknown }).connecting !== 'anyone'
-/** The leave-off list with the groups that said it themselves: what applies to one applies to the other, everywhere. */
-function withQuiet(off: ReturnType<typeof leaveOffOf>, roster: { did: string | null; connect?: boolean }[], rows: Rows): ReturnType<typeof leaveOffOf> {
-  const quiet = new Set(roster.filter(m => m.did && m.connect === false).map(m => m.did))
-  for (const r of rows) if (r.collection === 'org.orgosnetwork.profile') { try { if (saysNobody(JSON.parse(r.record_json))) quiet.add(r.did) } catch { quiet.add(r.did) } }
-  return { did: d => off.did(d) || (typeof d === 'string' && quiet.has(d)), site: off.site }
+/** The list with every way a group is off: by its account; by an address it publishes of itself (its profile's site and instance, its
+ *  Certified organisation's, its Certified page); or by its own word. Off one way is off by its account, everywhere. */
+type Off = { did: (d: unknown) => boolean; site: (v: unknown) => boolean }
+function everyWay(off: ReturnType<typeof leaveOffOf>, roster: { did: string | null; connect?: boolean }[], rows: Rows, groups?: unknown): Off {
+  const gone = new Set<string>(roster.flatMap(m => (m.did && m.connect === false ? [m.did] : []))), sites = new Map<string, unknown[]>()
+  const add = (did: unknown, more: unknown[]) => { if (typeof did === 'string') sites.set(did, [...(sites.get(did) ?? []), ...more]) }
+  for (const r of rows) {
+    if (r.collection !== `${NETWORK}.profile` && r.collection !== 'app.certified.actor.organization') continue
+    try {
+      const v = JSON.parse(r.record_json) as Record<string, unknown>
+      if (r.collection === `${NETWORK}.profile` && saysNobody(v)) gone.add(r.did)
+      add(r.did, [v.homepage, v.instance, ...(Array.isArray(v.urls) ? v.urls.map(u => (u !== null && typeof u === 'object' ? (u as { url?: unknown }).url : u)) : [])])
+    } catch { if (r.collection === `${NETWORK}.profile`) gone.add(r.did) }
+  }
+  for (const g of Array.isArray(groups) ? groups : []) add(g?.did, [g?.site])
+  for (const [did, its] of sites) if (!gone.has(did) && off.any({ dids: [did], sites: its })) gone.add(did)
+  return { did: d => off.did(d) || (typeof d === 'string' && gone.has(d)), site: off.site }
 }
-function without<M extends { did: string | null }>(off: ReturnType<typeof leaveOffOf>, roster: M[], rows: Rows): [M[], Rows] {
-  const points = (r: Rows[number]) => { try { return off.did((JSON.parse(r.record_json) as { subject?: unknown }).subject) } catch { return false } }
+/** The account a record's subject is, or is in the repository of: a DID, an at:// address, or a reference with a uri. */
+const accountOf = (subject: unknown): string | null => { const s = subject !== null && typeof subject === 'object' ? (subject as { uri?: unknown }).uri : subject; return typeof s === 'string' ? s.replace(/^at:\/\//, '').split('/')[0]! : null }
+function without<M extends { did: string | null }>(off: Off, roster: M[], rows: Rows): [M[], Rows] {
+  const points = (r: Rows[number]) => { try { return off.did(accountOf((JSON.parse(r.record_json) as { subject?: unknown }).subject)) } catch { return false } }
   return [roster.filter(m => !off.did(m.did)), rows.filter(r => !off.did(r.did) && !points(r))]
 }
 
@@ -257,6 +258,6 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
 }
 
 /** The newest notes (the `latest` board): kept for callers that hold only the sqlite file. */
-export function readLatest(dbPath: string, spec: { limit: number; subject?: string }): Admitted<WallItem>[] {
-  return openIndex(dbPath)('latest', spec)
+export function readLatest(dbPath: string, spec: { limit: number; subject?: string }, leaveOff: LeaveOff): Admitted<WallItem>[] {
+  return openIndex(dbPath, { leaveOff })('latest', spec)
 }

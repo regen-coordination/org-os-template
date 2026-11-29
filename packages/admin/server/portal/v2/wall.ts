@@ -19,6 +19,8 @@ export type { IndexReader }
  *  stops the build saying which flag it needs. */
 export interface WallDeps {
   fetch: typeof fetch; index?: IndexReader;
+  /** Why there is no index, where one is set and can't be shown: said in place of the flag a build needs. */
+  noIndex?: string
   /** Who the build is for. Not said, it is for anyone: members' boards are dropped before anything of theirs is read. */
   audience?: 'public' | 'members'
   /** Told the heading of each board that had nothing to show and is left out of the page. */
@@ -111,7 +113,7 @@ function shelvesOf(shelves: Shelf[], items: BoardModel['items']): NonNullable<Bo
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
-  if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(`${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
+  if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: ReturnType<typeof titleRule> | undefined
   for (const b of config.boards) {
     if (b.layer === 'member' && !forMembers) continue
@@ -129,7 +131,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
-      if (!deps.index) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
+      if (!deps.index) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
       board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes') ? deps.index(b.kind, s.index) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
@@ -141,7 +143,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else if ('library' in s && 'own' in s.library) board = { ...base, items: readOwnLibrary(repo, s.library.limit) }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
-      if (!r) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
+      if (!r) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
       board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : noAmounts(r.library?.((s.library as { name: string }).name, Infinity) ?? [], s.library.limit) }
     }
     else if ('funding' in s) {

@@ -37,7 +37,7 @@ function fixture() {
   db.close()
   return dir
 }
-const all = (dir: string, kind: Parameters<ReturnType<typeof openIndex>>[0], spec: Parameters<ReturnType<typeof openIndex>>[1] = { limit: 10 }) => openIndex(dir)(kind, spec)
+const all = (dir: string, kind: Parameters<ReturnType<typeof openIndex>>[0], spec: Parameters<ReturnType<typeof openIndex>>[1] = { limit: 10 }) => openIndex(dir, { leaveOff: { dids: [], sites: [] } })(kind, spec)
 
 describe('the index source', () => {
   it('members: each in the roster\'s order, in its own words when it published a profile; never one that asked not to be connected', () => {
