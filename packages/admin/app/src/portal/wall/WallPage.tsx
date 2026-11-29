@@ -77,7 +77,7 @@ function ReadStream({ items, ledger }: { items: BoardModel['items']; ledger: boo
   const link = (it: BoardModel['items'][number]) => (it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>)
   if (ledger) return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
     <section key={k}><h3 className="wall-month">{monthHead(k, its.length)}</h3>
-      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b>{link(it)}</li>)}</ul></section>
+      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b><span className="wall-lread">{link(it)}{it.meta && <span className="wall-mark">{` · ${it.meta}`}</span>}</span></li>)}</ul></section>
   ))}</div>
   return <div className="wall-stream">{items.map((it, i) => (
     <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
@@ -105,7 +105,7 @@ function Stream({ items, ledger }: { items: BoardModel['items']; ledger: boolean
 /** A collection's notes as tiles in a row, or a grid of them: the title on its face, where it lives beneath. */
 function Tiles({ items, grid }: { items: BoardModel['items']; grid: boolean }) {
   return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
-    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
+    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
   ))}</ul>
 }
 

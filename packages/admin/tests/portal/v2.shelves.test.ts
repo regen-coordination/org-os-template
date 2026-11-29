@@ -121,6 +121,17 @@ describe('the keeper\'s leave-off list', () => {
   it('no list, nothing is left off', async () => { expect((await build()).boards[0]!.items).toHaveLength(5) })
 })
 
+describe('every drawing says the same of a note', () => {
+  const only = [{ name: 'A', notes: [NOTE('A marked note', { library: 'Grove Commons', how: 'account', review: 'unclear' }), NOTE('A plain note')] }]
+  // one board, one drawing at a time: a pane is a drawing, and every pane is in the page
+  const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10); return h.slice(i, j < 0 ? h.indexOf('</details>', i) : j) }
+  it.each(LOOK_THEMES.flatMap(t => (['collections', 'record'] as const).flatMap(k => variantsOf(k, t).map(v => [t, k, v] as const))))('%s, %s, %s: the mark, the library and the day of reading', async (t, k, v) => {
+    const h = html(await build({ theme: t, shelves: only, boards: `  - { kind: ${k}, source: { shelves: true } }` })), p = pane(h, v)
+    expect(p, 'mark').toContain('review unclear'); expect(p, 'library').toContain('Grove Commons'); expect(p, 'note').toContain('A marked note'); expect(p, 'day').toMatch(/28 Nov|2026-11-28/); expect((p.match(/review unclear/g) ?? []).length, 'once').toBe(1)
+    if (v === 'tiles' || v === 'grid') expect(p, 'the tile says its library').toMatch(/wall-cap">[^<]*Grove Commons/) // the subject's own column names it too
+  })
+})
+
 describe('the counts at the top', () => {
   it('say how many subjects, and of how many notes and libraries, in words', async () => {
     const o = (await build({ opening: 'boards' })).opening!
