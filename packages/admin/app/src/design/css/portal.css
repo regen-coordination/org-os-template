@@ -368,9 +368,57 @@
   .wall-board:has(.wall-v-cards:checked) .wall-pane:not(.wall-pane-cards),
   .wall-board:has(.wall-v-map:checked) .wall-pane:not(.wall-pane-map),
   .wall-board:has(.wall-v-globe:checked) .wall-pane:not(.wall-pane-globe),
-  .wall-board:has(.wall-v-flat:checked) .wall-pane:not(.wall-pane-flat) { display: none; }
+  .wall-board:has(.wall-v-flat:checked) .wall-pane:not(.wall-pane-flat),
+  .wall-board:has(.wall-v-stream:checked) .wall-pane:not(.wall-pane-stream),
+  .wall-board:has(.wall-v-ledger:checked) .wall-pane:not(.wall-pane-ledger),
+  .wall-board:has(.wall-v-tiles:checked) .wall-pane:not(.wall-pane-tiles),
+  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid) { display: none; }
 }
 .wall-leave { margin: var(--sp-12) 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+/* A wall's opening, where each board was read from, and its foot (a theme of its own draws them larger: wall.css). */
+.wall-ways { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-10) 0 0; }
+.wall-way { color: var(--accent); font-size: var(--fs-meta); }
+.wall-way-first { font-weight: var(--fw-medium); }
+.wall-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-portal-label), 1fr)); gap: var(--sp-8); margin: var(--sp-12) 0; padding: 0; list-style: none; }
+.wall-read { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-read-l { display: block; color: var(--faint); font-size: var(--fs-meta); }
+.wall-read-n { font: var(--fw-regular) var(--fs-d-fact)/var(--lh-ui) var(--display); }
+.wall-read-u { margin-inline-start: var(--sp-4); color: var(--mute); font-size: var(--fs-meta); }
+.wall-read-t { margin: var(--sp-4) 0 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-read-w { color: var(--faint); font-size: var(--fs-tiny); }
+.wall-lead { grid-column: 2; margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-8); }
+.wall-from { margin: 0; color: var(--faint); font-size: var(--fs-meta); }
+.wall-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-portal-label), 1fr)); gap: var(--sp-12); margin: var(--sp-14) 0; padding-block-start: var(--sp-10); border-block-start: var(--rule-w) solid var(--rule); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-foot h2 { margin: 0 0 var(--sp-4); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-foot ul { margin: 0; padding: 0; list-style: none; }
+/* The record, a collection's tiles, and a group's card. */
+.wall-stream { display: grid; gap: var(--sp-8); }
+.wall-post { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); }
+.wall-prov { margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-prov b { color: var(--ink); }
+.wall-via { color: var(--faint); }
+.wall-post a { font-size: var(--fs-meta); }
+.wall-av { display: grid; place-items: center; flex: none; inline-size: var(--w-portal-seal); block-size: var(--w-portal-seal); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--mute); font-size: var(--fs-tiny); }
+.wall-ledger { display: grid; gap: var(--sp-8); }
+.wall-month { margin: 0; color: var(--faint); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-lrows { margin: 0; padding: 0; list-style: none; }
+.wall-lrow { display: flex; flex-wrap: wrap; gap: var(--sp-8); padding-block: var(--sp-4); border-block-end: var(--rule-w) solid var(--rule); font-size: var(--fs-meta); }
+.wall-lday { color: var(--faint); min-inline-size: var(--sp-14); }
+.wall-lwho { flex: 1; }
+.wall-tiles { display: flex; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; overflow-x: auto; }
+.wall-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-portal-label), 1fr)); overflow: visible; }
+.wall-tile { flex: none; inline-size: var(--w-portal-label); max-inline-size: 100%; }
+.wall-face { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); color: var(--ink); overflow-wrap: anywhere; }
+.wall-cap { margin: var(--sp-4) 0 0; color: var(--faint); font-size: var(--fs-tiny); }
+.wall-card-h { display: flex; gap: var(--sp-8); align-items: center; min-inline-size: 0; }
+.wall-place { margin: 0; color: var(--faint); font-size: var(--fs-tiny); }
+.wall-tags { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: 0; }
+.wall-tag { padding: var(--sp-1) var(--sp-4); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--mute); font-size: var(--fs-tiny); }
+.wall-globe-side { display: grid; gap: var(--sp-4); align-content: start; }
+.wall-turn-h { margin: 0; color: var(--faint); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-turn { display: flex; gap: var(--sp-8); align-items: center; color: var(--ink); font-size: var(--fs-meta); text-decoration: none; }
+.wall-turn small { display: block; color: var(--faint); font-size: var(--fs-tiny); }
 /* Where the groups are: a flat map of points, and the globe the script draws from them (its canvas reads these tokens). */
 .wall-land-defs { position: absolute; }
 .wall-places { display: grid; gap: var(--sp-8); margin: 0; }

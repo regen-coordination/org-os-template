@@ -4,7 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
-import { BOARD_KINDS, VARIANTS_OF, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+import { BOARD_KINDS, LOOK_THEMES, VARIANTS_OF, variantsOf, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
@@ -20,8 +20,8 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified'], collections: ['library'], globe: ['certified'], runs: ['list'],
 }
-export const STARTERS = ['project', 'group', 'network', 'shelf'] as const
-export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance'] as const
+export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
+export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
 export type SourceSpec =
@@ -32,6 +32,7 @@ export type SourceSpec =
   | { calendar: string }
   | { certified: { show: 'groups' | 'updates'; limit: number } }
   | { library: { name: string; limit: number } }
+  | { library: { own: true; limit: number } }
   | { members: string }
 export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
 export interface WallConfig {
@@ -43,6 +44,8 @@ export interface WallConfig {
   audience: 'public' | 'members'
   /** An https page where a group asks not to be shown. Never an address or a number (LD-2026-054 item 5). */
   leaveOff?: string
+  /** The counts at the top: what the snapshot holds, or the page's own boards. */
+  opening?: 'reads' | 'boards'
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -51,7 +54,7 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off']
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
 
@@ -60,7 +63,7 @@ const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', '
 
 /** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
  *  reads the network's snapshot or index, whatever of it. */
-export const drawsReadGroups = (w: WallConfig): boolean => w.boards.some(b => 'certified' in b.source || 'library' in b.source || 'index' in b.source)
+export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || ('library' in b.source && !('own' in b.source.library)))
 
 const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
 /** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
@@ -99,12 +102,13 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   if (top.portal !== 2) bad(`portal must be 2 (the shape of the file), not ${show(top.portal)}`)
   const starter = oneOf(top.starter, STARTERS, 'starter')
   const theme = oneOf(top.theme, THEMES, 'theme')
-  const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description'])
+  const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description', 'accent'])
   const copy: WallConfig['copy'] = { title: text1(c.title, 'copy.title'), headline: text1(c.headline, 'copy.headline') }
   if (c.eyebrow !== undefined) copy.eyebrow = text1(c.eyebrow, 'copy.eyebrow')
   if (c.description !== undefined) copy.description = text1(c.description, 'copy.description')
+  if (c.accent !== undefined) { copy.accent = text1(c.accent, 'copy.accent'); if (!copy.headline.includes(copy.accent)) bad(`copy.accent ${show(copy.accent)} must be words the headline has`) }
   // eyebrow reads before headline in the file and on the page
-  const ordered: WallConfig['copy'] = { title: copy.title, ...(copy.eyebrow ? { eyebrow: copy.eyebrow } : {}), headline: copy.headline, ...(copy.description ? { description: copy.description } : {}) }
+  const ordered: WallConfig['copy'] = { title: copy.title, ...(copy.eyebrow ? { eyebrow: copy.eyebrow } : {}), headline: copy.headline, ...(copy.description ? { description: copy.description } : {}), ...(copy.accent ? { accent: copy.accent } : {}) }
 
   const item = (v: unknown, at: string): ListItem => {
     const m = mapping(v, at, ITEM)
@@ -162,7 +166,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50) } }
     }
     if (k === 'library') {
-      const f = mapping(val, `${at}.library`, ['name', 'limit'])
+      const f = mapping(val, `${at}.library`, ['name', 'own', 'limit'])
+      if (f.own !== undefined) {
+        if (f.own !== true || f.name !== undefined) bad(`${at}.library is own: true, or a name; not both, and own is nothing else`)
+        return { library: { own: true, limit: limitOf(f, `${at}.library`) } }
+      }
       const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
       return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
     }
@@ -181,7 +189,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     // a portal file is published whole, so a members' board's items are never in it (§11.2)
     if (layer && !('members' in out.source) && !('calendar' in out.source)) bad(`${at}: a members' board reads members or calendar`)
     if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
-    if (b.variant !== undefined) out.variant = oneOf(b.variant, VARIANTS_OF[kind], `${at}.variant`)
+    if (b.variant !== undefined) out.variant = oneOf(b.variant, variantsOf(kind, theme), `${at}.variant`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
     for (const k of ['today', 'next'] as const) {
@@ -206,5 +214,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   let leaveOff: string | undefined
   if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
 }

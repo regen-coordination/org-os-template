@@ -22,6 +22,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** How much of it a page may draw: of what the membrane admitted, after the leave-off list, and `may` let through. */
+  counts?: (may: (i: Admitted<WallItem>) => boolean) => { groups: number; updates: number; places: number; notes: number; publishers: number; accounts: number; libraries: number }
 }
 /** The keeper's list of groups that asked not to be shown (READS.md §4): never published, and never repeated in an error. */
 export interface LeaveOff { dids: string[]; sites: string[] }
@@ -64,7 +66,7 @@ function readSnapshot(dir: string) {
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>): Pick<IndexReader, 'certified' | 'library'> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts'> & ThisType<IndexReader> {
   const fresh = () => {
     const at = Date.parse(readAt)
     if (Number.isNaN(at)) throw new PortalConfigError('the snapshot has no date: read the network again')
@@ -83,6 +85,12 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
         .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
         .map(record => admit('read from Certified', { of: 'update', record })).filter(ok).slice(0, limit)
     },
+    counts(may) {
+      const groups = this.certified!('groups', Infinity), names = Object.keys(more).filter(k => k.startsWith('libraries/')).map(k => k.slice(10, -5))
+      const libs = names.map(n => this.library!(n, Infinity).filter(may)), index = (this as IndexReader)('latest', { limit: Infinity }).filter(may)
+      return { groups: groups.length, updates: this.certified!('updates', Infinity).length, places: groups.filter(g => g.text).length, notes: index.length + libs.reduce((n, l) => n + l.length, 0),
+        publishers: new Set(index.map(i => i.meta?.replace(/ · unreviewed$/, ''))).size, accounts: roster, libraries: libs.filter(l => l.length > 0).length }
+    },
     library(name, limit) {
       fresh()
       if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new PortalConfigError(`${JSON.stringify(name)} is not a library's name`)
@@ -99,7 +107,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
   const off = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const }) : r)
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off))) }
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length))) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)

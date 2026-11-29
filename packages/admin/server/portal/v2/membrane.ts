@@ -103,6 +103,11 @@ function fundingEntry(raw: RawFunding): WallItem | null {
   return item({ title: word(e.name) ?? word(e.title), meta: `${what} · ${meta}`, href: e.url ?? e.homepage })
 }
 
+/** The reading's word for what a date is of, in a reader's. Any other word is not repeated. */
+const DATED = new Map<unknown, NonNullable<WallItem['dated']>>([['reviewed', 'reviewed'], ['firstSeen', 'first read'], ['created', 'posted']])
+/** Any of these on a note says it was published on another group's behalf (kms claims): it is not the group's own. */
+const CLAIMED = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_on', 'publisher', 'superseded_by']
+
 const RULES: { [W in Why]: (raw: any) => object | null } = {
   // Everything in a portal file is published with it: its own items, display fields only.
   'in the portal file': (raw: ListItem) => item(raw as Record<string, unknown>),
@@ -146,7 +151,19 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const mark = unreviewed(use) ? 'unreviewed' : raw.review === 'unclear' ? 'review unclear' : undefined
     const group = word(raw.short?.group), title = word(raw.short?.title)
     if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
-    return item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
+    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
+    const dated = out.date ? DATED.get(raw.short?.dateKind) : undefined
+    if (dated && !(mark && dated === 'reviewed')) out.dated = dated // what is marked is not said to be reviewed
+    return out
+  },
+  // the group's own note, as it published it: its title, its review and where it is; nothing it says of who found it
+  'this group’s own library': (raw: { note: Record<string, unknown>; href?: unknown }) => {
+    const use = publicUse(raw.note), title = word(raw.note.title)
+    if (!use || !title || !kept(raw.note) || CLAIMED.some(k => Object.hasOwn(raw.note, k))) return null
+    const mark = unreviewed(use) ? 'unreviewed' : raw.note.ai_assisted === true && raw.note.maturity === 'reviewed' ? 'review unclear' : undefined
+    const out = item({ title, href: raw.href, meta: mark, ...(mark ? {} : { date: raw.note.last_reviewed }) }) // what is marked has no date of review
+    if (out.date) out.dated = 'reviewed'
+    return out
   },
   // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
   'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
@@ -168,7 +185,7 @@ export function admit(why: Why, raw: unknown): object | null {
   const out = project(why, raw)
   if (out === null) return null
   reasons.set(out, why)
-  if (why === 'published as plain files') titles.set(out, (out as WallItem).title)
+  if (why === 'published as plain files' || why === 'this group’s own library') titles.set(out, (out as WallItem).title)
   else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
   return out
 }

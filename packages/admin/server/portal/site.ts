@@ -14,6 +14,7 @@ import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import type { WallConfig } from './v2/shape.ts'
 import { drawsReadGroups } from './v2/shape.ts'
 import { GLOBE_PATH, globeScript, loadsGlobe } from './v2/globe.ts'
+import { isLook, wearLook } from './v2/look.ts'
 import { buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { middlewareSource } from './middleware.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
@@ -164,11 +165,12 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   const peopleFile = readPeople(repo, people)
   const body = renderToString(createElement(WallPage, { model }))
   const check = (html: string) => { const problems = pageNameProblems(html, peopleFile, {}); if (problems.length) throw new SanitiseError(problems) }
-  const head: SiteHead = { ...(wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
+  const head: SiteHead = { ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
   // the wall is the page: the app's module script would mount the first shape's portal over it
   assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true })
   if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
+  if (isLook(wall.theme)) wearLook(opts.out, wall.theme)
   titlePage(opts.out, wall.copy.title)
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [] }
 }

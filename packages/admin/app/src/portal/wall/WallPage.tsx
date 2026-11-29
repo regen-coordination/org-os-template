@@ -1,6 +1,6 @@
 import type { BoardModel, Standing, WallModel } from './wall.model.ts'
 import { LAND } from './land.ts'
-import { STANDINGS, VARIANTS_OF } from './wall.model.ts'
+import { STANDINGS, isLook, variantsOf } from './wall.model.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
 import { PortalTop } from '../PortalTop.tsx'
 
@@ -10,6 +10,7 @@ const boardId = (i: number) => `board-${i + 1}`
  *  file's order, each a framed board that folds, with its heading and lead. Draws admitted items only. */
 export function WallPage({ model }: { model: WallModel }) {
   const { copy, boards } = model
+  const look = isLook(model.theme)
   // the one script a wall may load: only when there is something to turn (LD-2026-054 item 14)
   const globe = boards.some(b => b.kind === 'globe' && b.items.some(i => i.at))
   return (
@@ -21,45 +22,100 @@ export function WallPage({ model }: { model: WallModel }) {
           <div className="portal-hero">
             <div>
               {copy.eyebrow && <p className="portal-eyebrow">{copy.eyebrow}</p>}
-              <PageHeading className="portal-h1">{copy.headline}</PageHeading>
+              <PageHeading className="portal-h1"><Headline text={copy.headline} accent={copy.accent} /></PageHeading>
             </div>
-            <div>{copy.description && <p className="portal-desc">{copy.description}</p>}</div>
+            <div>
+              {copy.description && <p className="portal-desc">{copy.description}</p>}
+              {look && boards.length > 1 && <p className="wall-ways">{boards.slice(0, 3).map((b, i) => <a key={i} className={i === 0 ? 'wall-way wall-way-first' : 'wall-way'} href={`#${boardId(i)}`}>{b.heading}</a>)}</p>}
+            </div>
           </div>
+          {model.opening && <ul className="wall-reads">{model.opening.map(c => (
+            <li className="wall-read" key={c.label}>
+              <span className="wall-read-l">{c.label}</span><span className="wall-read-n">{c.n.toLocaleString('en-GB')}</span><span className="wall-read-u">{c.unit}</span>
+              {c.text && <p className="wall-read-t">{c.text}</p>}{c.when && <span className="wall-read-w">{c.when}</span>}
+            </li>
+          ))}</ul>}
           {globe && <svg className="wall-land-defs" width={0} height={0} aria-hidden="true"><defs><path id="wall-land" d={LAND} /></defs></svg>}
           {boards.map((b, i) => (
-            <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} />
+            <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} theme={model.theme} />
           ))}
           {model.leaveOff && <p className="wall-leave">Is your group here and would rather not be? <a href={model.leaveOff}>Ask to be left off this page.</a></p>}
         </main>
+        {model.foot && (
+          <footer className="wall-foot">
+            <div><h2>How this page is made</h2><p>A portal is what a group or a network chooses to make visible. This one is a file: boards, each read from a source, in a variant, in a theme.</p></div>
+            <div><h2>Read from</h2><ul>{model.foot.read.map(r => <li key={r}>{r}</li>)}</ul></div>
+            {model.foot.leftOut.length > 0 && <div><h2>Left out</h2><ul>{model.foot.leftOut.map(r => <li key={r}>{r}</li>)}</ul></div>}
+          </footer>
+        )}
         {globe && <script src="assets/wall-globe.js" defer />}
       </div>
     </div>
   )
 }
 
+/** The headline, its accented words set apart. */
+function Headline({ text, accent }: { text: string; accent?: string | undefined }) {
+  const at = accent ? text.indexOf(accent) : -1
+  return at < 0 ? <>{text}</> : <>{text.slice(0, at)}<em>{accent}</em>{text.slice(at + accent!.length)}</>
+}
+
 /** The kinds drawn one way only have no switch. */
-const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map', globe: 'Globe', flat: 'Flat map' }
+const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map', globe: 'Globe', flat: 'Flat map', stream: 'Stream', ledger: 'Ledger', tiles: 'Tiles', grid: 'Grid' }
+
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "27 Nov 2026" from a day. */
+const shortDay = (d: string) => { const [y, m, n] = d.split('-').map(Number); return `${n} ${MON[(m ?? 1) - 1]!.slice(0, 3)} ${y}` }
+/** The first letters of a name's first two words: drawn where a picture would be, and never read out. */
+export const initials = (name: string): string => { const w = (name.normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’&.-]*/gu) ?? []).slice(0, 2).map(x => [...x][0]!.toUpperCase()); return w.length ? w.join('') : '·' }
+const Av = ({ name }: { name: string }) => <span className="wall-av" aria-hidden="true">{initials(name)}</span>
+
+/** What the groups posted: who, through what, when, and where to read it (LD-2026-055: never its title or its text). */
+function Stream({ items, ledger }: { items: BoardModel['items']; ledger: boolean }) {
+  if (!ledger) return <div className="wall-stream">{items.map((it, i) => (
+    <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
+      <p className="wall-prov"><b>{it.title}</b> <span className="wall-via">via Certified</span> posted an update{it.date && <time dateTime={it.date}>{` · ${shortDay(it.date)}`}</time>}</p>
+      {it.href && <a href={it.href}>Read it where the group published it ↗</a>}
+    </div></article>
+  ))}</div>
+  const months = new Map<string, BoardModel['items']>()
+  for (const it of items) { const k = it.date?.slice(0, 7) ?? ''; months.set(k, [...(months.get(k) ?? []), it]) }
+  return <div className="wall-ledger">{[...months].map(([k, its]) => (
+    <section key={k}><h3 className="wall-month">{`${k ? `${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : 'No date'} · ${its.length}`}</h3>
+      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b>{it.href ? <a href={it.href}>posted an update ↗</a> : <span>posted an update</span>}</li>)}</ul></section>
+  ))}</div>
+}
+
+/** A collection's notes as tiles in a row, or a grid of them: the title on its face, where it lives beneath. */
+function Tiles({ items, grid }: { items: BoardModel['items']; grid: boolean }) {
+  return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
+    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
+  ))}</ul>
+}
 
 /** A board in its frame (spec §11.1; LD-2026-054): it folds (a `details`, so no script), and where its kind has more
  *  than one drawing a switch of radio inputs shows one pane at a time by CSS (`:has`). Each pane draws the same admitted
  *  items. Without `:has` every pane shows. */
-function WallBoard({ id, no, board }: { id: string; no: string; board: BoardModel }) {
-  const all = VARIANTS_OF[board.kind]
+function WallBoard({ id, no, board, theme }: { id: string; no: string; board: BoardModel; theme: string }) {
+  const all = variantsOf(board.kind, theme), look = isLook(theme)
+  const control = all.length > 1 && (
+    <fieldset className="wall-variants">
+      <legend className="portal-sec-no">{look ? 'Variant' : 'Draw as'}</legend>
+      {all.map(v => <label key={v}><input type="radio" className={`wall-v-${v}`} name={`variant-${id}`} value={v} defaultChecked={v === board.variant} />{VARIANT_WORDS[v] ?? v}</label>)}
+    </fieldset>
+  )
   return (
     <details className="wall-board" id={id} open>
       <summary className="wall-board-h">
         <span className="portal-sec-no" aria-hidden="true">{no}</span>
         <h2 className="portal-sec-t">{board.heading}</h2>
+        {look && board.lead && <p className="wall-lead">{board.lead}</p>}
       </summary>
       <div className="wall-board-b">
-        {board.lead && <p className="portal-lead">{board.lead}</p>}
-        {all.length > 1 && (
-          <fieldset className="wall-variants">
-            <legend className="portal-sec-no">Draw as</legend>
-            {all.map(v => <label key={v}><input type="radio" className={`wall-v-${v}`} name={`variant-${id}`} value={v} defaultChecked={v === board.variant} />{VARIANT_WORDS[v] ?? v}</label>)}
-          </fieldset>
-        )}
-        {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board board={board} variant={v} /></div>)}
+        {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
+        {!look && control}
+        {look && <div className="wall-tools">{control}{board.from && <p className="wall-from" data-from={board.from.kind}>{board.from.words}</p>}</div>}
+        {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board board={board} variant={v} look={look} /></div>)}
       </div>
     </details>
   )
@@ -69,7 +125,7 @@ function WallBoard({ id, no, board }: { id: string; no: string; board: BoardMode
  *  Every other row leads with the title, as its card does. */
 const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites', 'map'])
 
-function Board({ board, variant }: { board: BoardModel; variant: string }) {
+function Board({ board, variant, look }: { board: BoardModel; variant: string; look: boolean }) {
   const { kind, items } = board
   if (kind === 'picture') {
     return <>{items.map((it, i) => (
@@ -97,7 +153,10 @@ function Board({ board, variant }: { board: BoardModel; variant: string }) {
       </>
     )
   }
-  if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} />
+  if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} look={look} />
+  if (variant === 'stream' || variant === 'ledger') return <Stream items={items} ledger={variant === 'ledger'} />
+  if (variant === 'tiles' || variant === 'grid') return <Tiles items={items} grid={variant === 'grid'} />
+  if (look && kind === 'globe' && variant === 'cards') return <GroupCards items={items} />
   if (variant === 'map') return <MapBoard items={items} />
   if (variant === 'rows') {
     const textFirst = TEXT_FIRST.has(kind)
@@ -111,7 +170,7 @@ function Board({ board, variant }: { board: BoardModel; variant: string }) {
               {it.href ? <a className="portal-row-t" href={it.href}>{lead(it)}</a> : <span className="portal-row-t">{lead(it)}</span>}
               {rest(it) ? <span className="portal-row-s">{rest(it)}</span> : null}
             </span>
-            {it.date && <span className="portal-row-id">{it.date}</span>}
+            {it.date && <span className="portal-row-id">{it.dated ? `${it.dated} ${it.date}` : it.date}</span>}
           </li>
         ))}
       </ul>
@@ -128,21 +187,34 @@ function Cards({ items }: { items: BoardModel['items'] }) {
           <p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>
           {it.text && <p className="portal-card-p">{it.text}</p>}
           {it.caption && <p className="portal-card-p">{it.caption}</p>}
-          {(it.meta || it.date) && <p className="portal-age">{[it.meta, it.date].filter(Boolean).join(' · ')}</p>}
+          {(it.meta || it.date) && <p className="portal-age">{[it.meta, it.date && (it.dated ? `${it.dated} ${it.date}` : it.date)].filter(Boolean).join(' · ')}</p>}
         </li>
       ))}
     </ul>
   )
 }
 
+/** A card for each group: its initials, its country, its kinds. */
+function GroupCards({ items }: { items: BoardModel['items'] }) {
+  return <ul className="portal-cards wall-cards">{items.map((it, i) => (
+    <li key={i} className="portal-card"><div className="wall-card-h"><Av name={it.title ?? ''} /><div><p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>{it.text && <p className="wall-place">{it.text}</p>}</div></div>
+      {it.meta && <p className="wall-tags">{it.meta.split(', ').map(t => <span className="wall-tag" key={t}>{t}</span>)}</p>}</li>
+  ))}</ul>
+}
+
 /** Where the groups are (spec §11.4): a flat map of the ones with a point, each a link to its page. In the globe pane the
  *  script (assets/wall-globe.js) draws a turning globe from these same points and hides the map; without it the map
  *  stays. A group without a point is never placed by guess: it is in the cards and rows. */
-function PlaceMap({ items, turns }: { items: BoardModel['items']; turns: boolean }) {
+function PlaceMap({ items, turns, look }: { items: BoardModel['items']; turns: boolean; look: boolean }) {
   const placed = items.filter(i => i.at)
   return (
     <figure className={turns ? 'wall-places wall-globe' : 'wall-places'}>
-      {turns && placed.length > 0 && <p className="wall-globe-now" />}
+      {turns && !look && placed.length > 0 && <p className="wall-globe-now" />}
+      {turns && look && placed.length > 0 && (
+        <aside className="wall-globe-side"><p className="wall-globe-now" /><h3 className="wall-turn-h">Turn to</h3>
+          {placed.slice(0, 7).map((it, i) => <a className="wall-turn" href={it.href} data-turn={it.at!.join(',')} key={i}><Av name={it.title ?? ''} /><span>{it.title}{it.text && <small>{it.text}</small>}</span></a>)}
+        </aside>
+      )}
       {placed.length > 0 && (
         <svg viewBox="0 0 360 150" role="group" aria-label={`A map of ${placed.length} place${placed.length === 1 ? '' : 's'}`}>
           <use href="#wall-land" className="wall-land" />

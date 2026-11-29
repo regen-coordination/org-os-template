@@ -1,6 +1,6 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
-import { VARIANTS_OF, type Admitted, type BoardKind, type BoardModel, type WallItem, type WallModel } from '../../../app/src/portal/wall/wall.model.ts'
+import { isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCount, type WallFrom, type WallItem, type WallModel } from '../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../config.ts'
 import { isNoteItem, noteTitle, readList } from './membrane.ts'
 import { drawsReadGroups, type WallConfig } from './shape.ts'
@@ -9,6 +9,7 @@ import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
+import { readOwnLibrary } from './sources/own.ts'
 import { titleRule } from './titles.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
@@ -35,13 +36,45 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** "28 Nov 2026, 04:22 UTC" from an ISO time. */
 const readDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? 'date unknown' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC` }
 
+/** Where a board's content was read, in a reader's words. */
+function fromOf(s: WallConfig['boards'][number]['source']): WallFrom {
+  if ('certified' in s) return { kind: 'certified', words: 'Certified' }
+  if ('library' in s) return 'own' in s.library ? { kind: 'library', words: 'this group’s own library' } : { kind: 'library', words: 'a library’s own files' }
+  if ('index' in s) return { kind: 'index', words: 'the network index' }
+  if ('list' in s) return { kind: 'file', words: 'this portal’s file' }
+  return { kind: 'other', words: 'members' in s ? 'the group’s own folder' : 'calendar' in s ? 'a public calendar' : 'account' in s ? 'its own account' : 'repository' in s ? 'a public repository' : 'funding' in s ? 'parties’ public pages' : 'portals' in s ? 'other portals' : 'the project record' }
+}
+const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
+/** The counts of `opening: reads`: what the snapshot holds that a page may draw. A source with nothing has no count. */
+function readCounts(index: IndexReader, may: (i: Admitted<WallItem>) => boolean): WallCount[] {
+  const c = index.counts!(may), when = index.reading ? `read ${readDay(index.reading.readAt)}` : undefined, w = when ? { when } : {}
+  return [
+    ...(c.groups ? [{ label: 'Certified accounts', n: c.groups, unit: c.groups === 1 ? 'account read' : 'accounts read', text: `${some(c.updates, 'update')} on their work. ${c.places} ${c.places === 1 ? 'names' : 'name'} a country.`, ...w }] : []),
+    ...(c.notes ? [{ label: 'Libraries', n: c.notes, unit: c.notes === 1 ? 'note' : 'notes', text: `From ${some(c.publishers + c.libraries, 'library', 'libraries')}, each note in its own place.`, ...w }] : []),
+    ...(c.accounts ? [{ label: 'The network index', n: c.accounts, unit: c.accounts === 1 ? 'account read' : 'accounts read', text: 'Their profiles, links and notes.', ...w }] : []),
+  ]
+}
+/** The foot says only what is true of the sources this page has. */
+function footOf(config: WallConfig, boards: BoardModel[], deps: WallDeps): { read: string[]; leftOut: string[] } {
+  const when = deps.index?.reading ? `, ${readDay(deps.index.reading.readAt)}` : '', words = new Map<string, string>()
+  for (const b of boards) if (b.from) words.set(b.from.words, b.from.kind === 'certified' || (b.from.kind === 'library' && b.from.words !== 'this group’s own library') || b.from.kind === 'index' ? `${b.from.words}, through the network’s reading${when}` : b.from.words)
+  if (config.opening === 'reads') words.set('counts', `the network’s reading${when}`)
+  const kinds = new Set(boards.map(b => b.from?.kind))
+  return { read: [...words.values()], leftOut: [
+    ...(drawsReadGroups(config) && deps.index?.leftOff ? ['Groups that asked to be left off'] : []),
+    ...(kinds.has('certified') ? ['Accounts Certified marks as tests', 'What a group wrote in an update'] : []),
+    ...(kinds.has('library') || kinds.has('index') ? ['Notes not marked for public use'] : []),
+  ] }
+}
+
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = []
-  const forMembers = deps.audience === 'members'
+  const forMembers = deps.audience === 'members', look = isLook(config.theme)
+  if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(`${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: ReturnType<typeof titleRule> | undefined
   for (const b of config.boards) {
     if (b.layer === 'member' && !forMembers) continue
-    const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? VARIANTS_OF[b.kind][0]!, ...(b.lead ? { lead: b.lead } : {}) }
+    const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
     if ('development' in s) board = { ...base, items: [], standing: readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
@@ -56,10 +89,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (b.kind === 'latest' && r?.firstReading) board.lead = [`This is the first reading of the network (${readDay(r.readAt)}): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.`, b.lead].filter(Boolean).join(' ')
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => readMembers(repo, n)))(s.members) }
+    else if ('library' in s && 'own' in s.library) board = { ...base, items: readOwnLibrary(repo, s.library.limit) }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
       if (!r) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
-      board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : r.library?.(s.library.name, s.library.limit) ?? [] }
+      board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : r.library?.((s.library as { name: string }).name, s.library.limit) ?? [] }
     }
     else if ('funding' in s) {
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
@@ -71,5 +105,6 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (board.items.some(i => isNoteItem(i))) { may ??= titleRule(repo); board = { ...board, items: board.items.filter(i => !isNoteItem(i) || may!(noteTitle(i))) } }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) boards.push(board)
   }
-  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
+  const opening = config.opening === 'reads' ? readCounts(deps.index!, i => !isNoteItem(i) || (may ??= titleRule(repo))(noteTitle(i))) : config.opening === 'boards' ? boards.slice(0, 4).map(b => ({ label: b.heading, n: b.items.length, unit: 'on this page' })) : undefined
+  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(config, boards, deps) } : {}), ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

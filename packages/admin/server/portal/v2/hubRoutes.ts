@@ -17,6 +17,7 @@ import { PortalExists, starterText } from './new.ts'
 import { dryRunWall } from './publishWall.ts'
 import type { FundingReader } from './sources/funding.ts'
 import { GLOBE_PATH, globeScript } from './globe.ts'
+import { fontFile, isLook, lookCss, lookFontNames } from './look.ts'
 import type { IndexReader } from './sources/index.ts'
 import { buildWall } from './wall.ts'
 
@@ -24,6 +25,7 @@ export const STARTER_WORDS = [
   { id: 'project', sentence: 'A project: what it gives a group, where it stands, the other tools, if you build, if you fund.' },
   { id: 'group', sentence: 'A group: at a glance, what it works on, its networks, what it needs, calls and joining. Names no person.' },
   { id: 'network', sentence: 'A network: what its groups posted lately, what they know, asks, where they are, the map, what it runs on, joining.' },
+  { id: 'library', sentence: 'A library: this group’s own notes, how to read them elsewhere, what it runs on.' },
   { id: 'shelf', sentence: 'A shelf: one subject, the libraries on it and their notes, each in its own library, and how to add.' },
 ] as const
 
@@ -72,9 +74,18 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     const sheets = existsSync(built)
       ? [...readFileSync(built, 'utf8').matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(m => m[0]).join('')
       : ['design/fonts/fonts.css', 'design/skins/index.css', 'design/base.css', 'design/design.css'].map(s => `<link rel="stylesheet" href="/src/${s}">`).join('')
-    const skin = wall.theme === 'instance' ? '' : ` data-skin="${esc(wall.theme)}"`
+    const look = isLook(wall.theme)
+    const skin = look ? ` data-skin="plain" data-wall="${esc(wall.theme)}"` : wall.theme === 'instance' ? '' : ` data-skin="${esc(wall.theme)}"`
+    const sheet = look ? `<style>${lookCss().replaceAll('/assets/', '/api/wall-look/')}</style>` : ''
     const instance = wall.theme === 'instance' ? '<link rel="stylesheet" href="/instance-skin.css">' : ''
-    return c.html(`<!doctype html><html lang="en"${skin}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}</head><body><div id="root">${renderToString(createElement(WallPage, { model }))}</div></body></html>`)
+    return c.html(`<!doctype html><html lang="en"${skin}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}${sheet}</head><body><div id="root">${renderToString(createElement(WallPage, { model }))}</div></body></html>`)
+  })
+
+  // the fonts of a wall's theme, for its preview: the names the sheet has, and no others
+  app.get('/api/wall-look/:file', c => {
+    const f = c.req.param('file')
+    if (!lookFontNames().includes(f)) throw new HttpError(404, 'no such font')
+    return c.body(new Uint8Array(fontFile(f)), 200, { 'content-type': 'font/woff2' })
   })
 
   // the globe's script, where the preview page names it from

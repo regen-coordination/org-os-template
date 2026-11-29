@@ -7,7 +7,7 @@ import { PORTALS_DIR, PortalConfigError } from '../config.ts'
 import { parseWallConfig, STARTERS } from './shape.ts'
 
 /** The starters written so far: all four (slice 1 wrote project, slice 2 the other three). */
-export const WRITTEN = ['project', 'group', 'network', 'shelf'] as const
+export const WRITTEN = ['project', 'group', 'network', 'shelf', 'library'] as const
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 
 /** The whole file a starter writes for `name`, checked to read; refuses a name a portal cannot have, a starter there

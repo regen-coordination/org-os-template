@@ -24,7 +24,7 @@ export function parseNewArgs(rest: string[]): NewArgs {
     else fail(`unexpected argument ${JSON.stringify(a)}`)
   }
   if (name === undefined) return fail('new needs a portal name')
-  if (starter === undefined) return fail('new needs --starter <project|group|network|shelf>')
+  if (starter === undefined) return fail('new needs --starter <project|group|network|shelf|library>')
   return { command: 'new', name, starter, repo }
 }
 

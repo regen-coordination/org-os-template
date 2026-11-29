@@ -1,0 +1,86 @@
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { newPortal } from '../../server/portal/v2/new.ts'
+import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { buildWall } from '../../server/portal/v2/wall.ts'
+
+/** A group's own library on its own portal: what it published (public/api) of what is its own (data/kb), read from this
+ *  instance and from nowhere else. Every name is invented. */
+const M = 'PRIVATE-MARKER', NOW = '2026-11-20T00:00:00.000Z'
+const n = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', ai_assisted: false, last_reviewed: NOW, provenance: { surfaced_by: M }, evidence: M, claim: M, ...o })
+const NOTES = [n('1'), n('2', { public_use: 'source-linked-unreviewed', maturity: 'raw', ai_assisted: true, last_reviewed: undefined }), n('3', { ai_assisted: true }), n('4', { title: `${M} held`, maturity: 'held' }), n('5', { title: `${M} no word of the gate`, public_use: 'ok' }), ...['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_on', 'publisher', 'superseded_by'].map((k, i) => n(`6${i}`, { title: `${M} on another group's behalf`, [k]: i % 2 ? null : 'x' })), n('8', { title: 'A talk with Zed Quillon' }), n('9', { title: undefined })]
+function repo(o: { own?: object[]; published?: object[]; people?: boolean; type?: string } = {}) {
+  const r = mkdtempSync(join(tmpdir(), 'portal-own-')), t = o.type ?? 'claim-evidence'
+  for (const d of ['data/kb', 'public/api', 'portals', 'private']) mkdirSync(join(r, d), { recursive: true })
+  writeFileSync(join(r, 'data', 'kb', `${t}.yaml`), JSON.stringify(o.own ?? NOTES)) // YAML reads JSON
+  writeFileSync(join(r, 'public', 'api', `${t}.json`), JSON.stringify({ type: t, items: o.published ?? [...NOTES, n('7', { title: `${M} published here, kept elsewhere` })] }))
+  writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\npublish: { base_url: "https://lib.example" }\n')
+  if (o.people !== false) writeFileSync(join(r, 'private', 'people.yaml'), 'people:\n  - { handle: zed-h, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n')
+  return r
+}
+const FILE = (src = '{ own: true }') => `portal: 2\nstarter: library\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: collections\n    source: { library: ${src} }\n`
+const build = (r: string, t = FILE()) => buildWall(r, parseWallConfig(t, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch })
+const items = async (r: string) => (await build(r)).boards.flatMap(b => b.items)
+
+describe('a group\'s own library', () => {
+  it('is what it published of what is its own, each marked by what its public_use says', async () => {
+    const i = await items(repo())
+    expect(i.map(x => [x.title, x.meta, x.date]).sort()).toEqual([['Note 1', undefined, '2026-11-20'], ['Note 2', 'unreviewed', undefined], ['Note 3', 'review unclear', undefined]])
+    expect(i.find(x => x.title === 'Note 1')!.dated).toBe('reviewed')
+    for (const t of ['Note 2', 'Note 3']) expect([i.find(x => x.title === t)!.dated, i.find(x => x.title === t)!.date], t).toEqual([undefined, undefined])
+    expect(i.map(x => whyOf(x))).toEqual(['this group’s own library', 'this group’s own library', 'this group’s own library'])
+    expect(JSON.stringify(i)).not.toContain(M)
+  })
+  it('links to its own address, and to nothing when that is not a page', async () => {
+    expect((await items(repo())).find(x => x.title === 'Note 1')!.href).toBe('https://lib.example/api/claim-evidence/1.json')
+    const r = repo(); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\npublish: { base_url: "http://127.0.0.1:4799" }\n')
+    expect((await items(r)).every(x => x.href === undefined)).toBe(true)
+  })
+  it('a note it only publishes, or only keeps, is not drawn', async () => {
+    expect((await build(repo({ own: [] }))).boards).toEqual([]); expect((await build(repo({ published: [] }))).boards).toEqual([])
+  })
+  it('only the six kinds about knowledge', async () => { for (const t of ['contribution-record', 'source-system', 'person', 'relationship-record']) expect((await build(repo({ type: t }))).boards, t).toEqual([]) })
+  it('a folder or file that is a link to somewhere else is refused, and nothing of a bad one is repeated', async () => {
+    const other = repo(), r = mkdtempSync(join(tmpdir(), 'portal-own-l-')); mkdirSync(join(r, 'data')); symlinkSync(join(other, 'data', 'kb'), join(r, 'data', 'kb')); symlinkSync(join(other, 'public'), join(r, 'public'))
+    await expect(build(r)).rejects.toThrow('link')
+    for (const bad of [`[{ title: ${M}`, `${M}: {`, JSON.stringify({ items: M })]) { const b = repo(); writeFileSync(join(b, 'public', 'api', 'claim-evidence.json'), bad); const said = await build(b).then(m => JSON.stringify(m), e => String(e.message)); expect(said.includes(M), bad).toBe(false) }
+  })
+  it('its titles are checked like any other, and without a people file it is refused', async () => {
+    expect(JSON.stringify(await items(repo()))).not.toContain('Quillon')
+    await expect(build(repo({ people: false }))).rejects.toThrow('people file')
+  })
+  it('needs no line to be left off: it draws nobody but the group; a library it reads still does', () => {
+    expect(drawsReadGroups(parseWallConfig(FILE(), 'x'))).toBe(false)
+    expect(drawsReadGroups(parseWallConfig(FILE('{ name: seeds }'), 'x'))).toBe(true)
+  })
+  it('the file says own or a name, never both, and nothing else makes a library own', () => {
+    expect(parseWallConfig(FILE(), 'x').boards[0]!.source).toEqual({ library: { own: true, limit: 10 } })
+    for (const s of ['{ own: true, name: seeds }', '{ own: false }', '{ own: seeds }', '{ name: seeds, own: false }', '{}']) expect(() => parseWallConfig(FILE(s), 'x'), s).toThrow(/source\.library/)
+  })
+})
+
+describe('the Library starter', () => {
+  it('writes a whole file: its notes, how to read them elsewhere, what it runs on', () => {
+    const r = mkdtempSync(join(tmpdir(), 'portal-own-n-')), t = readFileSync(join(r, newPortal(r, 'seed-library', 'library')), 'utf8'), w = parseWallConfig(t, 'seed-library')
+    expect(w.starter).toBe('library'); expect(w.boards.map(b => b.kind)).toEqual(['collections', 'links', 'runs']); expect(w.boards[0]!.source).toEqual({ library: { own: true, limit: 50 } })
+    expect(drawsReadGroups(w)).toBe(false)
+  })
+})
+
+describe('a date says what it is', () => {
+  it('a note\'s date is when it was reviewed, or when it was first read', async () => {
+    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const d = (dateKind: unknown) => (admit('published as plain files', { publicUse: 'reviewed-for-explanation', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind } }) as { dated?: string }).dated
+    expect(d('reviewed')).toBe('reviewed'); expect(d('firstSeen')).toBe('first read'); expect(d('created')).toBe('posted')
+    for (const k of [undefined, 'x', M, 7, '__proto__']) expect(d(k), String(k)).toBeUndefined()
+  })
+  it('a note marked unreviewed, or whose review is unclear, never says reviewed beside it', async () => {
+    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const d = (o: object) => admit('published as plain files', { short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'reviewed' }, ...o }) as { dated?: string; meta?: string; date?: string }
+    for (const o of [{ publicUse: 'source-linked-unreviewed' }, { publicUse: 'ok-with-caveat', review: 'unclear' }]) { expect(d(o).meta, JSON.stringify(o)).toMatch(/unreviewed|unclear|AI/i); expect(d(o).dated, JSON.stringify(o)).toBeUndefined(); expect(d(o).date).toBe('2026-11-20') }
+    expect(d({ publicUse: 'reviewed-for-explanation', review: 'reviewed' }).dated).toBe('reviewed')
+  })
+})

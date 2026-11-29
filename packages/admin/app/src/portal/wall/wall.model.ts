@@ -17,6 +17,12 @@ export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
   build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS, record: ROWS, collections: ROWS,
   offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS, runs: CARDS,
 }
+/** The six themes of the form Luiz chose (LD-2026-054). The form is theirs: a wall in any other theme draws as it did. */
+export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
+export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly string[]).includes(theme)
+const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows'] }
+/** The drawings a kind has in a theme, the first being the one it opens with. */
+export const variantsOf = (kind: BoardKind, theme: string): readonly string[] => (isLook(theme) && LOOK_VARIANTS[kind]) || VARIANTS_OF[kind]
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
 export const STANDINGS = ['idea', 'built', 'in-first-use', 'open'] as const
 export type Standing = typeof STANDINGS[number]
@@ -24,19 +30,26 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
-  | 'read from Certified' | 'published as plain files' | 'for members only'
+  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
 
 export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string
   /** A place, as latitude and longitude to two decimals (about a kilometre). */
-  at?: [number, number] }
-export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string }
+  at?: [number, number]
+  /** What the date is of: never the group's word, one of three. */
+  dated?: 'reviewed' | 'first read' | 'posted' }
+export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
+/** Where a board was read from: the kind draws its mark, the words say it. */
+export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string }
+/** A count at the top of a wall: how many, of what, read from where and when. */
+export interface WallCount { label: string; n: number; unit: string; text?: string; when?: string }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
-  /** The drawing it opens with, one of VARIANTS_OF[kind]. */
+  /** The drawing it opens with, one of variantsOf(kind, theme). */
   variant: string
+  from?: WallFrom
   items: Admitted<WallItem>[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
@@ -48,4 +61,7 @@ export interface WallModel {
   leaveOff?: string
   /** Set only by a members' build, so nothing of it can be taken for the public page. */
   audience?: 'members'
+  opening?: WallCount[]
+  /** The foot: what was read (each source once, with when), and what is never drawn from those sources. */
+  foot?: { read: string[]; leftOut: string[] }
 }
