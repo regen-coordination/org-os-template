@@ -219,7 +219,7 @@ describe('buildPortalModel', () => {
     // The preview keeps a text citation (the record's private additional_provenance.source), never a corpus path.
     const members = await build('members')
     expect(project(members, 'iota')!.connections.map(c => c.source)).toEqual([
-      'lf-work-os data/projects.yaml#x (note)', 'rede-dao-os 261104 Private Meeting Title', 'https://src.example/n',
+      'lf-work-os data/projects.yaml#x (note)', 'reach-guild-os 261104 Private Meeting Title', 'https://src.example/n',
     ])
   })
 
@@ -436,7 +436,7 @@ describe('buildPortalModel: final review 2', () => {
     // home-a: alpha's home and a partner; test-commons: the portal's own; home-e: its part_of; home-f: the call's host
     expect(pub.organisations?.map(o => o.id)).toEqual(['organization/home-a', 'organization/test-commons', 'organization/home-e', 'organization/home-f'])
     expect(JSON.stringify(pub)).not.toMatch(/Home C|Home D|Referred to by nothing|unconfirmed project only/)
-    // An organisation with no line reads its own text (Regen Coordination's `evidence`), in both views.
+    // An organisation with no line reads its own text (Reeds Cooperations's `evidence`), in both views.
     expect(pub.organisations?.find(o => o.id === 'organization/home-f')?.line).toBe('Hosts the open call; this is its text, and it has no line.')
     const members = (await buildPortalModel(dir, { view: 'members', now: PORTAL_NOW }))!
     expect(members.organisations?.map(o => o.id)).toEqual([
@@ -725,16 +725,16 @@ describe('buildPortalModel: the network (iteration 4b)', () => {
 
   it('counts the unnamed per project and organisation, and in the RKC only those who belong to it (the same in both public paths)', async () => {
     const dir = network(fresh().dir)
-    editYaml(dir, 'data/kb/organization.yaml', doc => { doc.entries['regen-knowledge-commons'] = org('RKC') })
-    editYaml(dir, 'data/kb/project.yaml', doc => { doc.entries.delta.home = 'regen-knowledge-commons' })
+    editYaml(dir, 'data/kb/organization.yaml', doc => { doc.entries['reeds-hearthold-commons'] = org('RKC') })
+    editYaml(dir, 'data/kb/project.yaml', doc => { doc.entries.delta.home = 'reeds-hearthold-commons' })
     editYaml(dir, 'data/private/people.yaml', doc => {
       doc.people[2].roles.push({ on: 'organization/home-c', role: 'member' }) // Sam: not in the RKC, a member of Home C
       doc.people.push({ handle: 'h-k1', title: 'Kay', roles: [{ on: 'project/delta', role: 'participant' }], consent_status: 'unasked' }) // unnamed, RKC project
-      doc.people.push({ handle: 'h-k2', title: 'Kit', roles: [{ on: 'organization/regen-knowledge-commons', role: 'member' }], consent_status: 'no' }) // unnamed, RKC member
+      doc.people.push({ handle: 'h-k2', title: 'Kit', roles: [{ on: 'organization/reeds-hearthold-commons', role: 'member' }], consent_status: 'no' }) // unnamed, RKC member
     })
     const pub = await build('public', dir)
     expect(pub.othersInRkc).toBe(5) // one count of everyone unnamed with something shown: Kay, Kit, Sam, Tove and Yan
-    expect(pub.othersOn!['organization/regen-knowledge-commons']).toBe(1)
+    expect(pub.othersOn!['organization/reeds-hearthold-commons']).toBe(1)
     expect(pub.othersOn!['project/delta']).toBe(1)
     // an unnamed contributor to a shown proposal is counted on it (an only-proposal person: the pure test)
     const bid = Object.keys(pub.othersOn!).filter(k => k.startsWith('proposal/'))

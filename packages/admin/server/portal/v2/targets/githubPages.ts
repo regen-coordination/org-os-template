@@ -2,7 +2,7 @@
  *  in a folder of its own, exactly what would leave for the portal's public repository (the page as index.html, its
  *  assets, robots.txt, .nojekyll, a CNAME for an address of its own), and writes a manifest of each file with its
  *  size and sha256, and of what was left out and why. It runs no git, opens no network connection and creates no
- *  repository: pushing the manifest's files is a later step, behind --publish and Luiz's word for each portal. A
+ *  repository: pushing the manifest's files is a later step, behind --publish and the operator's word for each portal. A
  *  members portal is refused (GitHub Pages cannot gate). */
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'

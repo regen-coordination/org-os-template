@@ -12,7 +12,7 @@
  *    wide a second column holds the proposed container atop it, its own card last so the home it has a link with, just
  *    under it, is a short straight line away; in two these follow the host's homes in the one column. Every other home
  *    goes near the frame it has the most links with: under it in its column, its card as level as the column lets with
- *    the card it is tied to (Gaia AI under Metagov, by KOI; SuperBenefit beside the person it is reached through — in
+ *    the card it is tied to (an organisation under another, by the project they share; one beside the person it is reached through — in
  *    two, under the people).
  *  - One (under 696): one column, in that order: the host ⊃ the core, the people, the container, the other homes.
  *

@@ -2,25 +2,25 @@ import { confirmedOnly, type PortalMember, type PortalModel, type PortalPerson, 
 import { PORTAL_PUBLIC } from './portal.ts'
 import { RKC_SETTINGS } from './portalNetwork.ts'
 
-/** The rim radial's fixture (iteration 4c): the demo's network as the builder hands it over after iteration 4h — the
- *  same organisations, homes, organisation links, memberships, roles, confirmations and who joins the syncs — with the
- *  people's names invented. Only Lu has said yes, as in the demo; `PORTAL_RIM_PUBLIC` is what `confirmedOnly` leaves of
- *  it. Six people are active (Lu, Ada, Dev, Max, Rae, Kai); Teo, Lee and Hana are also connected. */
+/** The rim radial's fixture: an invented network. Its organisations, people, projects, ties, funds and calls are made up,
+ *  for the drawing to have something of each kind to draw. Which organisation holds which project, and the ties
+ *  between them, were drawn after a network once real. One person has said yes (Nia); `PORTAL_RIM_PUBLIC` is what
+ *  `confirmedOnly` leaves of it. Six people are active (Nia, Ada, Dev, Max, Rae, Kai); Teo, Lee and Hana are also connected. */
 const ref = (slug: string, name: string): PortalRef => ({ id: `organization/${slug}`, name, linked: true })
-const RC = ref('regen-coordination', 'Regen Coordination')
-const RKC = ref('regen-knowledge-commons', 'Regen Knowledge Commons')
-const COMMONS = ref('regen-commons', 'Regen Commons')
-const REFI = ref('rede-dao', 'Rede DAO')
-const GREENPILL = ref('greenpill', 'Greenpill Network')
-const METAGOV = ref('metagov', 'Metagov')
-const BLOCKSCIENCE = ref('blockscience', 'BlockScience')
-const BREAD = ref('bread-cooperative', 'Bread Cooperative')
-const SUPERBENEFIT = ref('superbenefit', 'SuperBenefit DAO')
-const GAIA = ref('gaia-ai', 'Gaia AI')
-const RIFAI = ref('rifai-sicilia', 'Rifai Sicilia')
+const RC = ref('reeds-cooperations', 'Reeds Cooperations')
+const RHC = ref('reeds-hearthold-commons', 'Reeds Hearthold Commons')
+const COMMONS = ref('reeds-commons', 'Reeds Commons')
+const REFI = ref('reach-guild', 'Reach Guild')
+const GROVE = ref('grove', 'Grove Network')
+const MEADOW = ref('meadow-lab', 'Meadow Lab')
+const BLACKTHORN = ref('blackthorn', 'Blackthorn Works')
+const BROOK = ref('brook-cooperative', 'Brook Cooperative')
+const SUMMERFIELD = ref('summerfield', 'Summerfield Guild')
+const GABLE = ref('gable-tools', 'Gable Tools')
+const RIDGE = ref('ridge-orchards', 'Ridge Orchards')
 const INDEPENDENT = { independent: true as const, name: 'Independent' }
 
-const LU = { name: 'Lu', confirmed: true }
+const NIA = { name: 'Nia', confirmed: true }
 const ADA = { name: 'Ada', confirmed: false }
 const TEO = { name: 'Teo', confirmed: false }
 const DEV = { name: 'Dev', confirmed: false }
@@ -37,38 +37,38 @@ const project = (slug: string, name: string, home: PortalProject['home'], over: 
 const p = (slug: string, name: string) => ({ id: `project/${slug}`, name, linked: true })
 
 export const RIM_PROJECTS: PortalProject[] = [
-  project('rede-dao-knowledge-commons', 'Rede DAO Knowledge Commons', REFI, { lead: as(LU, 'lead'), confirmed: true,
-    connections: [{ kind: 'uses', to: p('org-os', 'org-os'), source: '' }, { kind: 'uses', to: p('koi', 'KOI'), source: '' }] }),
-  project('rede-dao-members-hub', 'Rede DAO members hub', REFI, { lead: as(LU, 'lead'), confirmed: true }),
-  project('org-os', 'org-os', RC, { lead: as(LU, 'lead'), confirmed: true }),
-  project('co-fund', 'co-fund', INDEPENDENT, { lead: as(LU, 'lead'), confirmed: true, status: 'early' }),
-  project('growfi', 'GrowFi', REFI, { lead: as(TEO, 'lead'), participants: [as(LU, 'participant')], cameFrom: RIFAI,
-    connections: [{ kind: 'hosted_by', to: RIFAI, source: '', scope: 'ended:2026-11' }] }),
-  project('funding-commons', 'Funding Commons', COMMONS, { lead: as(ADA, 'lead'), connections: [{ kind: 'uses', to: p('weave', 'Weave'), source: '' }] }),
-  project('weave', 'Weave', INDEPENDENT, { lead: as(ADA, 'lead'), status: 'early' }),
-  project('koi', 'KOI (Knowledge Organization Infrastructure)', METAGOV, { connections: [{ kind: 'collaborates_with', to: BLOCKSCIENCE, source: '' }] }),
-  project('regen-koi', 'Regen KOI', GAIA, { connections: [{ kind: 'uses', to: p('koi', 'KOI'), source: '' }] }),
-  project('polymathy', 'Polymathy', INDEPENDENT, { lead: as(DEV, 'lead') }),
-  project('collegiate-standard', 'Collegiate standard', INDEPENDENT, { lead: as(DEV, 'lead') }),
-  project('superbenefit-local-ai', 'SuperBenefit local AI', SUPERBENEFIT, { participants: [as(RAE, 'participant')] }),
-  project('bread-solidarity-fund', 'Bread solidarity fund', BREAD),
-  project('rede-dao-koi-node', 'Rede DAO KOI node', REFI, { lead: as(LU, 'lead'), confirmed: true,
-    connections: [{ kind: 'part_of', to: p('rede-dao-knowledge-commons', 'Rede DAO Knowledge Commons'), source: '' }] }),
-  // the centre's projects relate as the demo's do (iteration 4i: rim 1's links): kms is part of org-os, the portal uses
+  project('reach-guild-knowledge-shelf', 'Reach Guild Knowledge Shelf', REFI, { lead: as(NIA, 'lead'), confirmed: true,
+    connections: [{ kind: 'uses', to: p('orb-kit', 'orb-kit'), source: '' }, { kind: 'uses', to: p('kof', 'KOF'), source: '' }] }),
+  project('reach-guild-members-desk', 'Reach Guild members desk', REFI, { lead: as(TEO, 'lead'), confirmed: true }),
+  project('orb-kit', 'orb-kit', RC, { lead: as(NIA, 'lead'), confirmed: true }),
+  project('coin-jar', 'coin-jar', INDEPENDENT, { lead: as(NIA, 'lead'), confirmed: true, status: 'early' }),
+  project('grainfold', 'GrainFold', REFI, { lead: as(TEO, 'lead'), participants: [as(NIA, 'participant')], cameFrom: RIDGE,
+    connections: [{ kind: 'hosted_by', to: RIDGE, source: '', scope: 'ended:2026-11' }] }),
+  project('furrow-commons', 'Furrow Commons', COMMONS, { lead: as(ADA, 'lead'), connections: [{ kind: 'uses', to: p('willow', 'Willow'), source: '' }] }),
+  project('willow', 'Willow', INDEPENDENT, { lead: as(ADA, 'lead'), status: 'early' }),
+  project('kof', 'KOF (a shared card catalogue)', MEADOW, { connections: [{ kind: 'collaborates_with', to: BLACKTHORN, source: '' }] }),
+  project('reeds-kof', 'Reeds KOF', GABLE, { connections: [{ kind: 'uses', to: p('kof', 'KOF'), source: '' }] }),
+  project('polygonum', 'Polygonum', INDEPENDENT, { lead: as(DEV, 'lead') }),
+  project('collier-standard', 'Collier standard', INDEPENDENT, { lead: as(DEV, 'lead') }),
+  project('summerfield-kiln', 'Summerfield kiln', SUMMERFIELD, { participants: [as(RAE, 'participant')] }),
+  project('brook-mutual-fund', 'Brook mutual fund', BROOK),
+  project('reach-guild-kof-node', 'Reach Guild KOF node', REFI, { lead: as(TEO, 'lead'), confirmed: true,
+    connections: [{ kind: 'part_of', to: p('reach-guild-knowledge-shelf', 'Reach Guild Knowledge Shelf'), source: '' }] }),
+  // the centre's projects relate to each other (rim 1's links): the library is part of the kit, the portal uses
   // both, the garden uses the topic space, the pipeline the ontology
-  project('org-os-kms', 'org-os-kms', RKC, { lead: as(LU, 'lead'), confirmed: true, connections: [{ kind: 'part_of', to: p('org-os', 'org-os'), source: '' }] }),
-  project('rkc-portal', 'Regen Knowledge Commons portal', RKC, { lead: as(LU, 'lead'), confirmed: true, status: 'early',
-    connections: [{ kind: 'uses', to: p('org-os', 'org-os'), source: '' }, { kind: 'uses', to: p('org-os-kms', 'org-os-kms'), source: '' }] }),
-  project('kc-topic-space', 'Knowledge Commons topic space (Geo)', RKC, { lead: as(RAE, 'lead'), participants: [as(KAI, 'participant')] }),
-  project('regen-knowledge-garden', 'Regen Knowledge Garden (Geo)', RKC, { lead: as(RAE, 'lead'), participants: [as(ADA, 'participant')],
-    connections: [{ kind: 'uses', to: p('kc-topic-space', 'Knowledge Commons topic space (Geo)'), source: '' }] }),
-  project('toolkit-master-doc', 'Regen Knowledge Commons Toolkit master doc', RKC, { lead: as(MAX, 'lead') }),
-  project('v1-commons-pipeline', 'V1 · Commons Pipeline: Hub to Surfaces', RKC, { lead: as(ADA, 'lead'),
-    connections: [{ kind: 'uses', to: p('ontology-v1', 'Ontology v1 candidate'), source: '' }] }),
-  project('ontology-v1', 'Ontology v1 candidate', RKC, { lead: as(ADA, 'lead') }),
-  project('dimensional-frame-harness', 'Dimensional frame harness', INDEPENDENT, { lead: as(DEV, 'lead'),
-    connections: [{ kind: 'collaborates_with', to: RKC, source: '' }] }),
-  project('toolkit-writing-pipeline', 'Toolkit AI writing pipeline', RKC, { lead: as(HANA, 'lead'), status: 'paused' }),
+  project('orb-kit-lib', 'orb-kit-lib', RHC, { lead: as(NIA, 'lead'), confirmed: true, connections: [{ kind: 'part_of', to: p('orb-kit', 'orb-kit'), source: '' }] }),
+  project('rhc-portal', 'Reeds Hearthold Commons portal', RHC, { lead: as(NIA, 'lead'), confirmed: true, status: 'early',
+    connections: [{ kind: 'uses', to: p('orb-kit', 'orb-kit'), source: '' }, { kind: 'uses', to: p('orb-kit-lib', 'orb-kit-lib'), source: '' }] }),
+  project('kb-topic-booth', 'Hearthold Commons topic booth (Lea)', RHC, { lead: as(RAE, 'lead'), participants: [as(KAI, 'participant')] }),
+  project('reeds-hearthold-garden', 'Reeds Hearthold Garden (Lea)', RHC, { lead: as(RAE, 'lead'), participants: [as(ADA, 'participant')],
+    connections: [{ kind: 'uses', to: p('kb-topic-booth', 'Hearthold Commons topic booth (Lea)'), source: '' }] }),
+  project('toolkit-field-book', 'Reeds Hearthold Commons Toolkit field book', RHC, { lead: as(ADA, 'lead') }),
+  project('v1-commons-conveyor', 'V1 · Commons Conveyor: Desk to Shelves', RHC, { lead: as(ADA, 'lead'),
+    connections: [{ kind: 'uses', to: p('ontology-first', 'Ontology first sketch'), source: '' }] }),
+  project('ontology-first', 'Ontology first sketch', RHC, { lead: as(MAX, 'lead') }),
+  project('dovetail-frame-press', 'Dovetail frame press', INDEPENDENT, { lead: as(DEV, 'lead'),
+    connections: [{ kind: 'collaborates_with', to: RHC, source: '' }] }),
+  project('toolkit-writing-bench', 'Toolkit writing bench', RHC, { lead: as(HANA, 'lead'), status: 'paused' }),
 ]
 
 const homed = (org: PortalRef) => RIM_PROJECTS.filter(x => !('independent' in x.home) && x.home.id === org.id).map(x => x.id)
@@ -76,33 +76,33 @@ const org = (r: PortalRef, line: string, extra: Partial<NonNullable<PortalModel[
   ({ id: r.id, name: r.name, line, projects: homed(r), site: `https://${r.id.slice(13)}.example.org`, ...extra })
 
 const people: PortalMember[] = [
-  { id: 'person-1', name: 'Lu', confirmed: true, active: true, memberOf: [REFI.id, BREAD.id], roles: [
-    ...['rede-dao-knowledge-commons', 'rede-dao-members-hub', 'org-os', 'co-fund'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
-    { on: 'project/growfi', role: 'participant' },
-    ...['rede-dao-koi-node', 'org-os-kms', 'rkc-portal'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
-    { on: 'project/org-os', role: 'brings' }, // the project he brings to the network (iteration 4h, as the demo)
+  { id: 'person-1', name: 'Nia', confirmed: true, active: true, memberOf: [REFI.id, BROOK.id], roles: [
+    ...['reach-guild-knowledge-shelf', 'orb-kit', 'coin-jar'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
+    { on: 'project/grainfold', role: 'participant' },
+    ...['orb-kit-lib', 'rhc-portal'].map(s => ({ on: `project/${s}`, role: 'lead' as const })),
+    { on: 'project/orb-kit', role: 'brings' }, // the project this person brings to the network
   ] },
-  { id: 'person-2', name: 'Ada', confirmed: false, active: true, memberOf: [GREENPILL.id, COMMONS.id], roles: [
-    { on: 'project/funding-commons', role: 'lead' }, { on: 'project/weave', role: 'lead' }, { on: 'project/regen-knowledge-garden', role: 'participant' },
-    { on: 'project/v1-commons-pipeline', role: 'lead' }, { on: 'project/ontology-v1', role: 'lead' },
-    { on: 'proposal/mozilla-local-ai-proposal', role: 'proposer' }, { on: 'proposal/mozilla-local-ai-proposal', role: 'contributor' },
-    { on: 'project/funding-commons', role: 'brings' }, { on: 'project/weave', role: 'brings' }, // as the demo (iteration 4h)
+  { id: 'person-2', name: 'Ada', confirmed: false, active: true, memberOf: [GROVE.id, COMMONS.id], roles: [
+    { on: 'project/furrow-commons', role: 'lead' }, { on: 'project/willow', role: 'lead' }, { on: 'project/reeds-hearthold-garden', role: 'participant' },
+    { on: 'project/toolkit-field-book', role: 'lead' }, { on: 'project/v1-commons-conveyor', role: 'lead' },
+    { on: 'proposal/mill-shared-kiln-proposal', role: 'proposer' }, { on: 'proposal/mill-shared-kiln-proposal', role: 'contributor' },
+    { on: 'project/furrow-commons', role: 'brings' }, { on: 'project/willow', role: 'brings' },
   ] },
-  { id: 'person-3', name: 'Teo', confirmed: false, memberOf: [RC.id, RIFAI.id, REFI.id], roles: [{ on: 'project/growfi', role: 'lead' }] },
-  { id: 'person-4', name: 'Dev', confirmed: false, active: true, memberOf: [], roles: ['polymathy', 'collegiate-standard', 'dimensional-frame-harness'].map(s => ({ on: `project/${s}`, role: 'lead' as const })) },
-  { id: 'person-5', name: 'Max', confirmed: false, active: true, memberOf: [GREENPILL.id], roles: [{ on: 'project/toolkit-master-doc', role: 'lead' }] },
-  { id: 'person-6', name: 'Rae', confirmed: false, active: true, memberOf: [SUPERBENEFIT.id, BREAD.id], roles: [
-    { on: 'project/superbenefit-local-ai', role: 'participant' }, { on: 'project/kc-topic-space', role: 'lead' },
-    { on: 'project/regen-knowledge-garden', role: 'lead' }, { on: 'proposal/mozilla-local-ai-proposal', role: 'contributor' },
+  { id: 'person-3', name: 'Teo', confirmed: false, memberOf: [RC.id, RIDGE.id, REFI.id], roles: ['grainfold', 'reach-guild-members-desk', 'reach-guild-kof-node'].map(s => ({ on: `project/${s}`, role: 'lead' as const })) },
+  { id: 'person-4', name: 'Dev', confirmed: false, active: true, memberOf: [], roles: ['polygonum', 'collier-standard', 'dovetail-frame-press'].map(s => ({ on: `project/${s}`, role: 'lead' as const })) },
+  { id: 'person-5', name: 'Max', confirmed: false, active: true, memberOf: [GROVE.id], roles: [{ on: 'project/ontology-first', role: 'lead' }] },
+  { id: 'person-6', name: 'Rae', confirmed: false, active: true, memberOf: [SUMMERFIELD.id, BROOK.id], roles: [
+    { on: 'project/summerfield-kiln', role: 'participant' }, { on: 'project/kb-topic-booth', role: 'lead' },
+    { on: 'project/reeds-hearthold-garden', role: 'lead' }, { on: 'proposal/mill-shared-kiln-proposal', role: 'contributor' },
   ] },
-  { id: 'person-7', name: 'Kai', confirmed: false, active: true, memberOf: [RC.id], roles: [{ on: 'project/kc-topic-space', role: 'participant' }] },
+  { id: 'person-7', name: 'Kai', confirmed: false, active: true, memberOf: [RC.id], roles: [{ on: 'project/kb-topic-booth', role: 'participant' }] },
   { id: 'person-8', name: 'Lee', confirmed: false, memberOf: [RC.id], roles: [] },
-  { id: 'person-9', name: 'Hana', confirmed: false, memberOf: [], roles: [{ on: 'project/toolkit-writing-pipeline', role: 'lead' }] },
+  { id: 'person-9', name: 'Hana', confirmed: false, memberOf: [], roles: [{ on: 'project/toolkit-writing-bench', role: 'lead' }] },
 ]
 
 export const PORTAL_RIM_MEMBERS: PortalModel = {
   ...PORTAL_PUBLIC,
-  org: { name: 'Regen Knowledge Commons', mark: null, tagline: 'Each of us is building something.', phrase: '', since: '2026', description: 'A bundle.' },
+  org: { name: 'Reeds Hearthold Commons', mark: null, tagline: 'Each of us is building something.', phrase: '', since: '2026', description: 'A bundle.' },
   facts: [], hats: [], pools: [], decisions: [], also: [], treasury: undefined, openNote: undefined, daoUri: undefined,
   map: { items: [], links: [], readAt: '2026-11-06T10:00:00Z' },
   writing: [],
@@ -110,66 +110,66 @@ export const PORTAL_RIM_MEMBERS: PortalModel = {
   portal: RKC_SETTINGS,
   projects: RIM_PROJECTS,
   organisations: [
-    org(RC, 'A network of networks.'),
-    org(RKC, 'The commons working group.', { partOf: RC, wayIn: { label: 'not defined yet' } }), // as the demo: not defined yet
-    org(COMMONS, 'A membership commons.', { wayIn: { label: 'Join', href: 'https://commons.example.org/join' } }),
-    org(REFI, 'A global network of local nodes.'),
-    org(GREENPILL, 'Greenpill chapters.'),
-    org(METAGOV, 'A research community.'),
-    org(BLOCKSCIENCE, 'A research and engineering firm.'),
-    org(BREAD, 'A cooperative.'),
-    org(SUPERBENEFIT, 'A DAO.'),
-    org(GAIA, 'An AI collective.'),
-    org(RIFAI, 'Regenerating Sicily’s land.'),
+    org(RC, 'Makers who keep one workshop.'),
+    org(RHC, 'The commons working group.', { partOf: RC, wayIn: { label: 'not defined yet' } }),
+    org(COMMONS, 'A commons of members.', { wayIn: { label: 'Join', href: 'https://commons.example.org/join' } }),
+    org(REFI, 'A guild of river workshops.'),
+    org(GROVE, 'Grove circles.'),
+    org(MEADOW, 'A reading circle.'),
+    org(BLACKTHORN, 'A joinery firm.'),
+    org(BROOK, 'A cooperative.'),
+    org(SUMMERFIELD, 'A guild.'),
+    org(GABLE, 'A tool library.'),
+    org(RIDGE, 'Orchards on the ridge.'),
   ],
   calls: [
-    { id: 'call/regen-knowledge-commons-sync', name: 'Regen Knowledge Commons sync', host: 'Regen Knowledge Commons', hostId: RKC.id,
-      cadence: 'Every two weeks', timezone: 'UTC', forWhom: 'People working on the commons', join: { ask: 'the group' }, confirmed: false,
+    { id: 'call/reeds-hearthold-commons-sync', name: 'Reeds Hearthold Commons sync', host: 'Reeds Hearthold Commons', hostId: RHC.id,
+      cadence: 'Every three weeks', timezone: 'UTC', forWhom: 'People working on the commons', join: { ask: 'the group' }, confirmed: false,
       sources: ['https://notes.example.org/sync'] },
-    { id: 'call/rc-community-spotlight', name: 'Community spotlight', host: 'Regen Coordination', hostId: RC.id,
-      cadence: 'Monthly', timezone: 'UTC', forWhom: 'Anyone', join: { href: 'https://meet.example.org/spotlight' }, confirmed: false, sources: [] },
+    { id: 'call/rc-open-evening', name: 'Open evening', host: 'Reeds Cooperations', hostId: RC.id,
+      cadence: 'Monthly', timezone: 'UTC', forWhom: 'Anyone', join: { href: 'https://meet.example.org/evening' }, confirmed: false, sources: [] },
   ],
   ideas: [],
   funding: [
-    { id: 'opportunity/mozilla-local-ai-call', title: 'A call for local AI', funder: 'A foundation', url: 'https://fund.example.org/local-ai',
-      fits: [p('koi', 'KOI'), p('superbenefit-local-ai', 'SuperBenefit local AI')] },
+    { id: 'opportunity/mill-shared-kiln-call', title: 'A call for shared kilns', funder: 'A foundation', url: 'https://fund.example.org/kiln',
+      fits: [p('kof', 'KOF'), p('summerfield-kiln', 'Summerfield kiln')] },
     // a funding call no proposal is for (iteration 4h): the board's "Funding calls" frame
-    { id: 'opportunity/foresight-nodes', title: 'Nodes for science and safety', funder: 'An institute', url: 'https://fund.example.org/nodes', fits: [] },
+    { id: 'opportunity/forge-rooms', title: 'Rooms for tools and repair', funder: 'An institute', url: 'https://fund.example.org/nodes', fits: [] },
   ],
   proposals: [
-    { id: 'proposal/mozilla-local-ai-proposal', title: 'A joint proposal for local AI', line: 'Being prepared.', status: 'idea',
-      opportunity: { id: 'opportunity/mozilla-local-ai-call', name: 'A call for local AI', linked: true },
-      centredOn: [p('koi', 'KOI')], partners: [SUPERBENEFIT], proposer: as(ADA, 'proposer'),
+    { id: 'proposal/mill-shared-kiln-proposal', title: 'A joint proposal for a kiln', line: 'Being prepared.', status: 'idea',
+      opportunity: { id: 'opportunity/mill-shared-kiln-call', name: 'A call for shared kilns', linked: true },
+      centredOn: [p('kof', 'KOF')], partners: [SUMMERFIELD], proposer: as(ADA, 'proposer'),
       contributors: [as(ADA, 'contributor'), as(RAE, 'contributor')], othersCount: 0, confirmed: false },
   ],
   documents: [
-    { id: 'document/master-doc', title: 'Toolkit master doc', kind: 'doc', url: 'https://docs.example.org/master', access: 'open',
-      of: p('toolkit-master-doc', 'Regen Knowledge Commons Toolkit master doc') },
-    { id: 'document/knowledge-commons-repo', title: 'The commons repository', kind: 'repo', url: 'https://code.example.org/kc', access: 'open', of: RKC },
-    // more of the demo's kinds and holders (iteration 4h): Regen Coordination's, a group-only one, one of nothing
-    { id: 'document/rc-initiatives-index', title: 'Cross-network initiatives index', kind: 'doc', url: 'https://docs.example.org/rc', access: 'open', of: RC },
+    { id: 'document/field-book', title: 'Toolkit field book', kind: 'doc', url: 'https://docs.example.org/master', access: 'open',
+      of: p('toolkit-field-book', 'Reeds Hearthold Commons Toolkit field book') },
+    { id: 'document/hearthold-commons-repo', title: 'The commons repository', kind: 'repo', url: 'https://code.example.org/kc', access: 'open', of: RHC },
+    // more kinds and holders: Reeds Cooperations's, a group-only one, one of nothing
+    { id: 'document/rc-shared-work-index', title: 'Index of shared work', kind: 'doc', url: 'https://docs.example.org/rc', access: 'open', of: RC },
     { id: 'document/rc-ecosystem-map', title: 'Ecosystem map', kind: 'doc', url: 'https://docs.example.org/rc-map', access: 'open', of: RC },
-    { id: 'document/rkc-sync-notes', title: 'Sync notes', kind: 'notes', url: 'https://notes.example.org/sync', access: 'group', of: RKC },
+    { id: 'document/rhc-sync-notes', title: 'Sync notes', kind: 'notes', url: 'https://notes.example.org/sync', access: 'group', of: RHC },
     { id: 'document/reading-list', title: 'A reading list', kind: 'doc', url: 'https://docs.example.org/reading', access: 'open' },
   ],
   jointFundraising: {
-    proposedContainer: { ref: COMMONS, note: 'Proposed as the shared container for fundraising together; under discussion, not agreed.' },
-    for: RKC,
+    proposedContainer: { ref: COMMONS, note: 'A shared purse some of them would like; nobody has said yes.' },
+    for: RHC,
   },
   orgLinks: [
     { from: REFI.id, to: RC.id, kind: 'member_of', confirmed: true },
-    { from: GREENPILL.id, to: RC.id, kind: 'member_of', confirmed: true },
-    { from: BREAD.id, to: RC.id, kind: 'collaborates_with', confirmed: true },
-    { from: COMMONS.id, to: METAGOV.id, kind: 'collaborates_with', confirmed: false },
-    { from: REFI.id, to: METAGOV.id, kind: 'collaborates_with', through: ['project/koi', 'project/rede-dao-koi-node'], confirmed: false },
+    { from: GROVE.id, to: RC.id, kind: 'member_of', confirmed: true },
+    { from: BROOK.id, to: RC.id, kind: 'collaborates_with', confirmed: true },
+    { from: COMMONS.id, to: MEADOW.id, kind: 'collaborates_with', confirmed: false },
+    { from: REFI.id, to: MEADOW.id, kind: 'collaborates_with', through: ['project/kof', 'project/reach-guild-kof-node'], confirmed: false },
   ],
   people,
   // RC's two funds: the pool is the operator's to review; the Safe is reviewed (an invented address and page)
   funds: [
-    { id: 'fund/rc-gardens-pool', title: 'The Gardens pool', kind: 'gardens-pool', chain: 'Optimism', of: RC, status: 'paused',
-      line: 'A community funding pool, drained in full.', sources: [], confirmed: false },
-    { id: 'fund/rc-safe', title: 'The council Safe', kind: 'safe-multisig', chain: 'Gnosis', of: RC, status: 'active', signers: 3,
-      address: '0x00000000000000000000000000000000000000c5', url: 'https://safe.example.org/rc', line: 'The council’s multisig.',
+    { id: 'fund/rc-tool-pool', title: 'The tool pool', kind: 'gardens-pool', chain: 'Celo', of: RC, status: 'active',
+      line: 'A pool for tools.', sources: [], confirmed: false },
+    { id: 'fund/rc-chest', title: 'The workshop chest', kind: 'safe-multisig', chain: 'Base', of: RC, status: 'active', signers: 5,
+      address: '0x00000000000000000000000000000000000000c5', url: 'https://safe.example.org/rc', line: 'The workshop’s multisig.',
       sources: ['https://records.example.org/rc/funds'], confirmed: true },
   ],
 }

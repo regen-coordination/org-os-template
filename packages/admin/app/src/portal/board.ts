@@ -5,10 +5,10 @@
  *
  *  - The homes (ruling R74): one frame per home, its own card first ("n projects"), then its projects — every project in
  *    its home's frame, a project someone brings too (their card says "brings: …") — the calls it hosts (`callsOf`), its
- *    own funds and, behind a toggle, its documents. The portal's own home (the core, the Regen Knowledge Commons) is
- *    drawn nested inside its parent's frame (the host, Regen Coordination: `inside`), its eyebrow saying "part of"; no
+ *    own funds and, behind a toggle, its documents. The portal's own home (the core, the Reeds Hearthold Commons) is
+ *    drawn nested inside its parent's frame (the host, Reeds Cooperations: `inside`), its eyebrow saying "part of"; no
  *    line joins them. Every other home is open at rest; one with nothing on record is its card alone (`bare`).
- *  - The proposed container (Regen Commons): its own frame, its eyebrow "proposed container", holding what is homed in
+ *  - The proposed container (Reeds Commons): its own frame, its eyebrow "proposed container", holding what is homed in
  *    it, each proposal and the funding call it is for. With no container, the proposals are "Joint fundraising".
  *  - The people: every active person a card, their role on its second line (and "brings: …"), followed by the projects
  *    with no home they bring, lead or take part in, packed with no empty slot. The people not active are one card,
@@ -58,7 +58,7 @@ export const BOARD_EXTRAS: readonly { key: BoardExtra; label: string }[] = [
  *  not active (opened), the proposed container, every other home, a toggled group. */
 export type FramePlace = 'host' | 'core' | 'people' | 'also' | 'container' | 'home' | 'extra'
 /** A frame of the board: a labelled group of cards. `inside` names the frame it is drawn nested in (the core, in its
- *  host's); `tag` is said after its label in its eyebrow ("part of Regen Coordination", "proposed container"); `head` is
+ *  host's); `tag` is said after its label in its eyebrow ("part of Reeds Cooperations", "proposed container"); `head` is
  *  its own card (an organisation's, "Also connected"), first; `bare` a home with nothing on record, drawn as its card
  *  alone. */
 export interface BoardFrame extends MapGroup {
@@ -146,7 +146,7 @@ export const FACTS_ROOM = 24
 /** A name as drawn inside a frame whose label already says its first words (rimModel.ts: the rims draw it alike). */
 export { shownIn }
 /** The same on the board, and also when the name starts with the label's last words ("Knowledge Commons topic space" in
- *  the Regen Knowledge Commons' frame is "topic space"). */
+ *  the Reeds Hearthold Commons' frame is "topic space"). */
 const shortIn = (name: string, label: string): string | undefined => {
   const words = label.trim().split(/\s+/)
   return shownIn(name, label) ?? (words.length >= 3 ? shownIn(name, words.slice(1).join(' ')) : undefined)
@@ -156,7 +156,7 @@ const shortIn = (name: string, label: string): string | undefined => {
 export const SHORT_NAME = 20
 /** Words that only qualify what a thing is, dropped from a long name ("Ontology v1 candidate" → "Ontology v1"). */
 const QUALIFIERS = new Set(['public', 'prototype', 'candidate', 'draft', 'pilot', 'beta', 'experimental'])
-/** Little words a short name never ends on ("Mozilla call for" → "Mozilla call"). */
+/** Little words a short name never ends on ("Millward call for" → "Millward call"). */
 const LITTLE = new Set(['a', 'an', 'the', 'to', 'for', 'of', 'and', 'or', 'in', 'on', 'at', 'with', 'by', '&', '·', '-', '–', '—'])
 const SEPARATOR = /^[·:,–—-]$/u
 const TAG = /\s*\(([^)]*)\)$/u
@@ -169,8 +169,8 @@ const alike = (w: string, l: string) => w.toLowerCase().replace(/[’']s$/u, '')
 /** A card's name as drawn, short (iteration 4m, the operator: "no truncated mid-word labels where a short name exists"):
  *  in a frame, without what the frame's label already says (`shownIn`); then, while it is longer than `SHORT_NAME`, in
  *  turn without a subtitle (after a colon or a dash), a long note in brackets ("(prototype)"; a short tag like "(Geo)"
- *  stays), a leading article, the first words the frame's label starts with ("Regen Knowledge Garden" in the Regen
- *  Knowledge Commons; "Regen Coordination’s Safe" in Regen Coordination), the label's words inside it ("V1 · Commons
+ *  stays), a leading article, the first words the frame's label starts with ("Reeds Hearthold Garden" in the Regen
+ *  Knowledge Commons; "Reeds Cooperations’s Safe" in Reeds Cooperations), the label's words inside it ("V1 · Commons
  *  Pipeline" → "V1 Pipeline"), the words that only qualify it ("public", "candidate"), then its last words, never
  *  ending on a little word. Undefined when the name is drawn whole. */
 export function shortName(name: string, label?: string): string | undefined {
@@ -641,8 +641,8 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
   return { items, links, rest, frames, lines, quiet, extras, covers, folds }
 }
 
-/** A sentence's first clause, as a card's one fact: "Every two weeks; the next one, on …" → "Every two weeks"; "Mozilla
- *  (programme not yet known)" → "Mozilla". */
+/** A sentence's first clause, as a card's one fact: "Every three weeks; the next one, on …" → "Every three weeks"; "Millward
+ *  (programme not yet known)" → "Millward". */
 const firstClause = (s: string) => s.split(/[;,(]/u)[0]!.trim()
 
 /** A funding call's card: its funder (else, or when its name already starts with the funder's, "funding call"); its

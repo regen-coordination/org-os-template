@@ -1,16 +1,16 @@
-# The Regen Knowledge Commons portal, as a config (P1 acceptance). Belongs in the demo instance as portals/rkc.yaml
+# The Reeds Hearthold Commons portal, as a config (P1 acceptance). Belongs in the demo instance as portals/rhc.yaml
 # once the operator says so; kept here (git-ignored) until then.
-centre: organization/regen-knowledge-commons
+centre: organization/reeds-hearthold-commons
 views: [board, network, funding, docs, participate]
 board: { toggles: [docs, calls, funds] }
-funding: { matching: [funding-commons, weave] }
-docs: { first: [organization/regen-knowledge-commons, organization/regen-coordination] }
+funding: { matching: [furrow-commons, willow] }
+docs: { first: [organization/reeds-hearthold-commons, organization/reeds-cooperations] }
 audiences:
   members: { publish: true }
   public: { publish: false }
 copy:
-  short: RKC
-  confirm: "Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right."
+  short: RHC
+  confirm: "Dashed = not yet confirmed. If it’s yours, tell whoever keeps this page in the RHC chat (or at the next sync) whether it’s right."
 publish:
   host: cloudflare-pages
   project: test-commons-portal

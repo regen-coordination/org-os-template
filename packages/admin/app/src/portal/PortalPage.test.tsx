@@ -385,28 +385,28 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
 
   it('a row shows name · lead · contact · status; it opens as the record, from its anchor too', () => {
     members()
-    const s = row('org-os').querySelector('summary')!
+    const s = row('orb-kit').querySelector('summary')!
     expect(s.className).toContain('drow')
-    expect(s.querySelector('.drow-s')!.textContent).toBe('led by Lu')
-    expect(s.querySelector('.drow-end')!.textContent).toBe('lu@example.orgactive')
-    expect(row('koi').querySelector('summary .smark-word:last-child')).not.toBeNull()
-    expect(row('koi').querySelector('summary .drow-end')!.textContent).toContain('early')
-    expect(row('org-os').open).toBe(false)
-    window.location.hash = '#project-koi'
+    expect(s.querySelector('.drow-s')!.textContent).toBe('led by Nia')
+    expect(s.querySelector('.drow-end')!.textContent).toBe('nia@example.orgactive')
+    expect(row('kof').querySelector('summary .smark-word:last-child')).not.toBeNull()
+    expect(row('kof').querySelector('summary .drow-end')!.textContent).toContain('early')
+    expect(row('orb-kit').open).toBe(false)
+    window.location.hash = '#project-kof'
     fireEvent(window, new HashChangeEvent('hashchange'))
-    expect(row('koi').open).toBe(true)
+    expect(row('kof').open).toBe(true)
     window.location.hash = ''
   })
 
   it('a row says it is open or closed, and what it is, though its glyph is hidden', () => {
     members()
-    const s = row('org-os').querySelector('summary')!
+    const s = row('orb-kit').querySelector('summary')!
     expect(s.getAttribute('aria-expanded')).toBe('false')
     expect(s.querySelector('.sr-only')!.textContent).toBe(', project')
-    row('org-os').open = true
-    fireEvent(row('org-os'), new Event('toggle'))
+    row('orb-kit').open = true
+    fireEvent(row('orb-kit'), new Event('toggle'))
     expect(s.getAttribute('aria-expanded')).toBe('true')
-    expect(document.getElementById('opportunity-local-ai')!.querySelector('summary .sr-only')!.textContent).toBe(', funding call')
+    expect(document.getElementById('opportunity-kiln')!.querySelector('summary .sr-only')!.textContent).toBe(', funding call')
   })
 
   it('↓ and ↑ move between the rows of a list, one tab stop each (the house list)', async () => {
@@ -424,63 +424,63 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
 
   it('a paused project with no lead and people only counted, in public: "no lead named", "3 people"', () => {
     pub()
-    const poly = row('polymathy')
+    const poly = row('polygonum')
     expect(poly.querySelector('summary .drow-s')!.textContent).toBe('no lead named')
-    expect(poly.querySelector('summary .drow-end')!.textContent).toBe('polymathy.example.orgpaused')
+    expect(poly.querySelector('summary .drow-end')!.textContent).toBe('polygonum.example.orgpaused')
     expect(field(poly, 'Participants')!.textContent).toBe('3 people')
   })
 
   it('labels unconfirmed entries only in the members view', () => {
     const { unmount } = members()
-    const growfi = row('growfi')
-    expect(within(growfi.querySelector('summary')!).getByText('not yet confirmed by its lead')).toBeTruthy()
+    const grainfold = row('grainfold')
+    expect(within(grainfold.querySelector('summary')!).getByText('not yet confirmed by its lead')).toBeTruthy()
     // the row shows it once, as its mark; its lead's name carries the dashed glyph and, for a screen reader, the words;
     // the record marks the lead
-    const lead = growfi.querySelector('summary .drow-s > span')!
-    expect(lead.textContent).toBe('led by Tonio (not confirmed)')
+    const lead = grainfold.querySelector('summary .drow-s > span')!
+    expect(lead.textContent).toBe('led by Aldo (not confirmed)')
     expect(lead.querySelector('.portal-unconf')!.getAttribute('aria-hidden')).toBe('true')
     expect(lead.querySelector('.sr-only')!.textContent).toBe(' (not confirmed)')
-    expect(notConfirmed(growfi)).toBe(1)
-    expect(field(growfi, 'Lead')!.textContent).toBe('Tonio not confirmed')
-    const orgos = row('org-os')
+    expect(notConfirmed(grainfold)).toBe(1)
+    expect(field(grainfold, 'Lead')!.textContent).toBe('Aldo not confirmed')
+    const orgos = row('orb-kit')
     expect(field(orgos, 'Participants')!.textContent).toBe('Ana, Bo not confirmed, Cy withdrawn')
     expect(section('Funding').textContent).toContain('not yet confirmed by its proposer')
     unmount()
     pub()
     expect(document.body.textContent).not.toMatch(/not yet confirmed|not confirmed|withdrawn/)
-    expect(document.getElementById('project-growfi')).toBeNull()
-    expect(document.body.textContent).not.toContain('Tonio')
-    expect(document.getElementById('org-rifai-sicilia')).toBeNull() // it was connected only through GrowFi
+    expect(document.getElementById('project-grainfold')).toBeNull()
+    expect(document.body.textContent).not.toContain('Aldo')
+    expect(document.getElementById('org-ridge-orchards')).toBeNull() // it was connected only through GrainFold
   })
 
   it('marks a withdrawn lead in the row, in the members’ preview only', () => {
-    const withdrawn = (m: PortalModel): PortalModel => ({ ...m, projects: m.projects!.map(p => (p.slug === 'org-os' ? { ...p, lead: { ...p.lead!, withdrawn: true } } : p)) })
+    const withdrawn = (m: PortalModel): PortalModel => ({ ...m, projects: m.projects!.map(p => (p.slug === 'orb-kit' ? { ...p, lead: { ...p.lead!, withdrawn: true } } : p)) })
     const { unmount } = portal(withdrawn(PORTAL_NETWORK_MEMBERS))
     // one mark, the row's own: "withdrawn"; the lead's name carries the dashed glyph and the hidden word
-    expect(row('org-os').querySelector('summary .drow-s > span')!.textContent).toBe('led by Lu (withdrawn)')
-    expect([...row('org-os').querySelectorAll('summary .drow-s .smark-word')].map(w => w.textContent)).toEqual(['withdrawn'])
-    expect(row('koi').querySelector('summary .drow-s > span')!.textContent).toBe('led by Dee')
+    expect(row('orb-kit').querySelector('summary .drow-s > span')!.textContent).toBe('led by Nia (withdrawn)')
+    expect([...row('orb-kit').querySelectorAll('summary .drow-s .smark-word')].map(w => w.textContent)).toEqual(['withdrawn'])
+    expect(row('kof').querySelector('summary .drow-s > span')!.textContent).toBe('led by Nia')
     unmount()
     pub()
-    expect(row('org-os').querySelector('summary .drow-s > span')!.textContent).toBe('led by Lu')
-    expect(row('org-os').querySelector('summary .drow-s .smark-word')).toBeNull()
+    expect(row('orb-kit').querySelector('summary .drow-s > span')!.textContent).toBe('led by Nia')
+    expect(row('orb-kit').querySelector('summary .drow-s .smark-word')).toBeNull()
   })
 
   it('names confirmed participants and counts the rest', () => {
     pub()
-    expect(field(row('org-os'), 'Participants')!.textContent).toBe('Ana and 2 others')
+    expect(field(row('orb-kit'), 'Participants')!.textContent).toBe('Ana and 2 others')
     expect(document.body.textContent).not.toMatch(/\bBo\b|\bCy\b/)
   })
 
   it('draws an unlinked home as text', () => {
     const { unmount } = members()
-    const home = field(row('koi'), 'Home')!
-    expect(home.textContent).toBe('Metagov')
+    const home = field(row('kof'), 'Home')!
+    expect(home.textContent).toBe('Meadow Lab')
     expect(home.querySelector('a')).toBeNull()
     unmount()
     // a home that is a node on the rim links to it
     portal(PORTAL_BOARD_MEMBERS)
-    expect(within(field(row('org-os'), 'Home')!).getByRole('link', { name: 'Regen Coordination', hidden: true }).getAttribute('href')).toBe('#org-regen-coordination')
+    expect(within(field(row('orb-kit'), 'Home')!).getByRole('link', { name: 'Reeds Cooperations', hidden: true }).getAttribute('href')).toBe('#org-reeds-cooperations')
   })
 
   it('shows last checked, sources and a correct-this link on each record', () => {
@@ -493,30 +493,30 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
       const sources = [...field(rec, 'Sources')!.querySelectorAll('a')].map(a => a.getAttribute('href'))
       expect(sources).toEqual(p.sources)
     }
-    expect(within(row('org-os').querySelector('.rh-meta') as HTMLElement).getByRole('link', { name: 'Correct this' }).getAttribute('href')).toBe('mailto:lu@example.org')
-    expect(field(row('co-fund'), 'Sources')!.textContent).toBe('none on record')
+    expect(within(row('orb-kit').querySelector('.rh-meta') as HTMLElement).getByRole('link', { name: 'Correct this' }).getAttribute('href')).toBe('mailto:nia@example.org')
+    expect(field(row('coin-jar'), 'Sources')!.textContent).toBe('none on record')
     expect(document.body.innerHTML).not.toMatch(/repos\//)
   })
 
-  it('the record: line, came from (once), moving to, hatched from, Linear, Weave, connections in the page’s words, and its small map', () => {
+  it('the record: line, came from (once), moving to, hatched from, Linear, Willow, connections in the page’s words, and its small map', () => {
     members()
-    const growfi = row('growfi')
-    expect(growfi.textContent).toContain('Onchain campaigns that fund productive regenerative assets.')
-    expect(field(growfi, 'Came from')!.textContent).toBe('Rifai SiciliaIts earlier home, until Nov 2026.')
-    expect(field(growfi, 'Connections')).toBeNull() // hosted_by is drawn once, as came from
-    const koi = row('koi')
-    expect(field(koi, 'Moving to')!.textContent).toBe('Regen Coordination')
-    expect(field(koi, 'Hatched from')!.textContent).toBe('A federated knowledge graph')
-    expect(field(koi, 'Weave')!.querySelector('a')!.getAttribute('href')).toBe('https://weave.example.org/koi')
-    expect(field(koi, 'Connections')!.textContent).toBe('works with BlockScience · funds co-fund (a grant round)')
-    expect(field(koi, 'Connections')!.querySelector('a[href="#project-co-fund"]')).not.toBeNull()
-    const orgos = row('org-os')
+    const grainfold = row('grainfold')
+    expect(grainfold.textContent).toContain('Campaigns that buy orchards and lease them back.')
+    expect(field(grainfold, 'Came from')!.textContent).toBe('Ridge OrchardsIts earlier home, until Nov 2026.')
+    expect(field(grainfold, 'Connections')).toBeNull() // hosted_by is drawn once, as came from
+    const kof = row('kof')
+    expect(field(kof, 'Moving to')!.textContent).toBe('Ridge Orchards')
+    expect(field(kof, 'Hatched from')!.textContent).toBe('A catalogue of catalogues')
+    expect(field(kof, 'Weave')!.querySelector('a')!.getAttribute('href')).toBe('https://willow.example.org/kof')
+    expect(field(kof, 'Connections')!.textContent).toBe('works with Blackthorn Works · funds coin-jar (a grant round)')
+    expect(field(kof, 'Connections')!.querySelector('a[href="#project-coin-jar"]')).not.toBeNull()
+    const orgos = row('orb-kit')
     expect(field(orgos, 'Linear')!.querySelector('a')!.textContent).toBe('KC-35')
-    expect(field(orgos, 'Connections')!.textContent).toBe(`${CONNECTION_LABEL.uses} KOI`)
-    const mini = within(orgos).getByRole('group', { name: 'What org-os touches' })
-    expect(mini.querySelector('.mini-n.is-me')!.textContent).toBe('org-os')
+    expect(field(orgos, 'Connections')!.textContent).toBe(`${CONNECTION_LABEL.uses} KOF`)
+    const mini = within(orgos).getByRole('group', { name: 'What orb-kit touches' })
+    expect(mini.querySelector('.mini-n.is-me')!.textContent).toBe('orb-kit')
     const pills = [...mini.querySelectorAll('.mini-at:not(.mini-at-centre) .mini-n')].map(n => [n.textContent, n.getAttribute('href')])
-    expect(pills).toEqual([['Regen Coordination', null], ['KOI', '#project-koi'], ['Lu', null], ['Ana', null], ['Bo', null], ['Cy', null]])
+    expect(pills).toEqual([['Reeds Cooperations', null], ['KOF', '#project-kof'], ['Nia', null], ['Ana', null], ['Bo', null], ['Cy', null]])
     expect(mini.querySelectorAll('.mini-n.is-dashed')).toHaveLength(2) // Bo not confirmed, Cy withdrawn
   })
 
@@ -524,11 +524,11 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     portal(PORTAL_BOARD_MEMBERS)
     expect(section('Funding').querySelector('.portal-sec-l .portal-pill')!.textContent).toBe('early')
     expect(section('Docs & artifacts').querySelector('.portal-sec-l .portal-pill')).toBeNull()
-    const calls = [...hostedCalls('rim-panel-organization-regen-coordination')]
+    const calls = [...hostedCalls('rim-panel-organization-reeds-cooperations')]
     expect(calls.every(c => c.querySelector('summary')!.dataset.kind === 'call' && c.id === '')).toBe(true)
-    expect(calls[0]!.textContent).toContain('ask the Regen Coordination hub')
+    expect(calls[0]!.textContent).toContain('ask the Reeds Cooperations hub')
     expect(calls[1]!.textContent).toContain('not yet confirmed by its host')
-    expect(within(calls[1] as HTMLElement).getByRole('link', { name: 'Join', hidden: true }).getAttribute('href')).toBe('https://meet.example.org/spotlight')
+    expect(within(calls[1] as HTMLElement).getByRole('link', { name: 'Join', hidden: true }).getAttribute('href')).toBe('https://meet.example.org/evening')
   })
 
   it('Docs & artifacts: record rows — the kind’s glyph, title, kind and what it is of; open, its kind, access, of, line and link', () => {
@@ -536,27 +536,27 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     const rows = [...section('Docs & artifacts').querySelectorAll<HTMLDetailsElement>('details.portal-prow')]
     expect(rows.map(r => r.id)).toEqual(['document-handbook', 'document-board'])
     expect(rows.map(r => r.querySelector('summary')!.dataset.kind)).toEqual(['doc', 'board'])
-    expect(rows.map(r => r.querySelector('summary .drow-t')!.textContent)).toEqual(['The org-os handbook', 'The coordination board'])
-    expect(rows[0]!.querySelector('summary .drow-s')!.textContent).toBe('docof org-os')
+    expect(rows.map(r => r.querySelector('summary .drow-t')!.textContent)).toEqual(['The orb-kit handbook', 'The coordination board'])
+    expect(rows[0]!.querySelector('summary .drow-s')!.textContent).toBe('docof orb-kit')
     expect(rows.map(r => r.querySelector('summary .drow-end')!.textContent)).toEqual(['open', 'group only'])
     expect(field(rows[0]!, 'Kind')!.textContent).toBe('doc')
     expect(field(rows[0]!, 'Access')!.textContent).toBe('open')
     expect(field(rows[1]!, 'Access')!.textContent).toBe('group only')
-    expect(within(field(rows[0]!, 'Of')!).getByRole('link', { name: 'org-os' }).getAttribute('href')).toBe('#project-org-os')
-    expect(within(field(rows[0]!, 'Link')!).getByRole('link', { name: 'docs.example.org/org-os' }).getAttribute('href')).toBe('https://docs.example.org/org-os')
+    expect(within(field(rows[0]!, 'Of')!).getByRole('link', { name: 'orb-kit' }).getAttribute('href')).toBe('#project-orb-kit')
+    expect(within(field(rows[0]!, 'Link')!).getByRole('link', { name: 'docs.example.org/orb-kit' }).getAttribute('href')).toBe('https://docs.example.org/orb-kit')
     expect(rows[0]!.textContent).toContain('How an instance is run.')
     unmount()
     pub()
     const open = [...section('Docs & artifacts').querySelectorAll('details.portal-prow')]
-    expect(open.map(r => r.querySelector('summary .drow-t')!.textContent)).toEqual(['The org-os handbook'])
+    expect(open.map(r => r.querySelector('summary .drow-t')!.textContent)).toEqual(['The orb-kit handbook'])
     expect(section('Docs & artifacts').querySelector('summary .drow-end')).toBeNull()
     expect(section('Docs & artifacts').textContent).not.toMatch(/group only/)
     expect(document.body.innerHTML).not.toContain('board.example.org')
   })
 
   it('a project with no contact at all shows "no contact on record" in its Contact row, and no correct-this', () => {
-    portal({ ...PORTAL_NETWORK_MEMBERS, projects: PORTAL_NETWORK_MEMBERS.projects!.map(p => p.slug === 'co-fund' ? { ...p, contact: '', lead: p.lead && { ...p.lead, contact: undefined } } : p) })
-    const rec = row('co-fund')
+    portal({ ...PORTAL_NETWORK_MEMBERS, projects: PORTAL_NETWORK_MEMBERS.projects!.map(p => p.slug === 'coin-jar' ? { ...p, contact: '', lead: p.lead && { ...p.lead, contact: undefined } } : p) })
+    const rec = row('coin-jar')
     expect(field(rec, 'Contact')!.textContent).toBe('no contact on record')
     expect(rec.querySelector('.rh-meta')!.textContent).not.toMatch(/correct this/i)
   })
@@ -564,43 +564,43 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
   it('a call\'s "ask <contact>" links the contact when it is a URL, or the URL inside it', () => {
     const calls = PORTAL_BOARD_MEMBERS.calls!
     portal({ ...PORTAL_BOARD_MEMBERS, calls: [
-      { ...calls[0]!, id: 'call/a', join: { ask: 'the Regen Coordination hub (https://hub.regencoordination.xyz)' } },
+      { ...calls[0]!, id: 'call/a', join: { ask: 'the Reeds Cooperations hub (https://hub.regencoordination.xyz)' } },
       { ...calls[0]!, id: 'call/b', join: { ask: 'https://forum.example.org/c/calls' } },
-      { ...calls[0]!, id: 'call/c', join: { ask: 'the Regen Coordination hub' } },
+      { ...calls[0]!, id: 'call/c', join: { ask: 'the Reeds Cooperations hub' } },
     ] })
-    const rows = [...hostedCalls('rim-panel-organization-regen-coordination')]
-    expect(rows[0]!.textContent).toContain('ask the Regen Coordination hub (https://hub.regencoordination.xyz)')
+    const rows = [...hostedCalls('rim-panel-organization-reeds-cooperations')]
+    expect(rows[0]!.textContent).toContain('ask the Reeds Cooperations hub (https://hub.regencoordination.xyz)')
     expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'https://hub.regencoordination.xyz', hidden: true }).getAttribute('href')).toBe('https://hub.regencoordination.xyz')
     expect(within(rows[1] as HTMLElement).getByRole('link', { name: 'https://forum.example.org/c/calls', hidden: true }).getAttribute('href')).toBe('https://forum.example.org/c/calls')
-    expect(rows[2]!.textContent).toContain('ask the Regen Coordination hub')
+    expect(rows[2]!.textContent).toContain('ask the Reeds Cooperations hub')
     expect(rows[2]!.querySelector('a')).toBeNull()
   })
 
-  it('draws funding as record rows, without amounts: funder, close date, mechanism, fits, proposals, Weave and grant-pool links', () => {
+  it('draws funding as record rows, without amounts: funder, close date, mechanism, fits, proposals, Willow and grant-pool links', () => {
     members()
     const f = section('Funding')
     const rows = [...f.querySelectorAll<HTMLDetailsElement>('details.portal-prow')].filter(r => r.id.startsWith('opportunity-'))
-    expect(rows.map(r => r.id)).toEqual(['opportunity-local-ai', 'opportunity-nodes'])
+    expect(rows.map(r => r.id)).toEqual(['opportunity-kiln', 'opportunity-nodes'])
     expect(rows[0]!.querySelector('summary')!.dataset.kind).toBe('funding')
-    expect(rows[0]!.querySelector('summary .drow-s')!.textContent).toBe('A Foundationfits KOIMatched in Weave')
+    expect(rows[0]!.querySelector('summary .drow-s')!.textContent).toBe('A Foundationfits KOFMatched in Weave')
     expect(rows[0]!.querySelector('summary .drow-end')!.textContent).toBe('2 proposalscloses 1 Dec 2026')
     expect(rows[1]!.textContent).not.toContain('Matched in Weave')
     expect(field(rows[0]!, 'Funder')!.textContent).toBe('A Foundation')
     expect(field(rows[0]!, 'Closes')!.textContent).toBe('closes 1 Dec 2026')
     expect(field(rows[0]!, 'Mechanism')!.textContent).toBe('Open call')
-    expect(within(field(rows[0]!, 'Fits')!).getByRole('link', { name: 'KOI' }).getAttribute('href')).toBe('#project-koi')
-    expect([...field(rows[0]!, 'Proposals')!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['#proposal-local-ai-bid', '#proposal-vault-bid'])
+    expect(within(field(rows[0]!, 'Fits')!).getByRole('link', { name: 'KOF' }).getAttribute('href')).toBe('#project-kof')
+    expect([...field(rows[0]!, 'Proposals')!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(['#proposal-kiln-bid', '#proposal-vault-bid'])
     const links = field(rows[0]!, 'Links')!
     expect(within(links).getByRole('link', { name: 'The call' }).getAttribute('href')).toBe('https://fund.example.org/call')
-    expect(within(links).getByRole('link', { name: 'Its page in Weave' }).getAttribute('href')).toBe('https://weave.example.org/local-ai')
-    expect(within(links).getByRole('link', { name: 'Grant pool' }).getAttribute('href')).toBe('https://pools.example.org/local-ai')
-    expect(rows[1]!.textContent).not.toMatch(/closes|Weave|Grant pool|Proposal/)
+    expect(within(links).getByRole('link', { name: 'Its page in Weave' }).getAttribute('href')).toBe('https://willow.example.org/kiln')
+    expect(within(links).getByRole('link', { name: 'Grant pool' }).getAttribute('href')).toBe('https://pools.example.org/kiln')
+    expect(rows[1]!.textContent).not.toMatch(/closes|Willow|Grant pool|Proposal/)
     expect(field(rows[1]!, 'Fits')!.textContent).toBe('no project named yet')
     expect(f.textContent).not.toMatch(/[$€£¥]|\d[\d,.]*\s?(USD|EUR|USDC|USDGLO|DAI|ETH|k|K|M)\b/)
     // a proposal's anchor opens its own row
-    const bid = document.getElementById('proposal-local-ai-bid') as HTMLDetailsElement
+    const bid = document.getElementById('proposal-kiln-bid') as HTMLDetailsElement
     expect(bid.open).toBe(false)
-    window.location.hash = '#proposal-local-ai-bid'
+    window.location.hash = '#proposal-kiln-bid'
     fireEvent(window, new HashChangeEvent('hashchange'))
     expect(bid.open).toBe(true)
     window.location.hash = ''
@@ -608,10 +608,10 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
 
   it('draws a call\'s caveat under its title and in its record, in both views (an unseen call never reads as seen)', () => {
     const caveat = 'As heard at the 5 Nov sync; not yet seen at source.'
-    const withCaveat = (m: PortalModel): PortalModel => ({ ...m, funding: m.funding!.map(f => (f.id === 'opportunity/local-ai' ? { ...f, caveat } : f)) })
+    const withCaveat = (m: PortalModel): PortalModel => ({ ...m, funding: m.funding!.map(f => (f.id === 'opportunity/kiln' ? { ...f, caveat } : f)) })
     for (const model of [PORTAL_NETWORK_MEMBERS, PORTAL_NETWORK_PUBLIC]) {
       const { unmount } = portal(withCaveat(model))
-      const row = document.getElementById('opportunity-local-ai') as HTMLDetailsElement
+      const row = document.getElementById('opportunity-kiln') as HTMLDetailsElement
       expect(row.querySelector('summary .drow-s')!.textContent, model.view).toContain(caveat)
       expect(field(row, 'Caveat')!.textContent, model.view).toBe(caveat)
       // a call with no caveat draws none
@@ -624,64 +624,64 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     const { unmount } = members()
     const group = section('Funding')
     expect(group.querySelector('#proposals')!.textContent).toBe('Proposals in preparation')
-    const bids = ['proposal-local-ai-bid', 'proposal-vault-bid'].map(id => document.getElementById(id) as HTMLDetailsElement)
-    expect(bids.map(b => b.querySelector('summary .drow-t')!.textContent)).toEqual(['A local AI bid', 'A vault bid'])
+    const bids = ['proposal-kiln-bid', 'proposal-vault-bid'].map(id => document.getElementById(id) as HTMLDetailsElement)
+    expect(bids.map(b => b.querySelector('summary .drow-t')!.textContent)).toEqual(['A kiln bid', 'A vault bid'])
     expect(bids.every(b => b.querySelector('summary')!.dataset.kind === 'proposal')).toBe(true)
     // all of it is said in the summary, as words: a summary holds no link (it is the row's own control); opened, the
     // record links them
     const s0 = bids[0]!.querySelector('summary')!
     expect(s0.textContent).toContain('in preparation · idea')
-    expect(s0.textContent).toContain('for Local AI and local compute')
-    expect(s0.textContent).toContain('centred on KOI')
-    expect(s0.textContent).toContain('with Regen Coordination · BlockScience')
-    expect(s0.textContent).toContain('proposed by Lu · with Lu, Bo (not confirmed)')
+    expect(s0.textContent).toContain('for Kilns and small workshops')
+    expect(s0.textContent).toContain('centred on KOF')
+    expect(s0.textContent).toContain('with Reeds Cooperations · Blackthorn Works')
+    expect(s0.textContent).toContain('proposed by Nia · with Nia, Bo (not confirmed)')
     // a confirmed proposal's unconfirmed contributor: the dashed glyph and the hidden words in its row, no visible mark;
     // its record marks them
     expect(s0.querySelectorAll('.portal-unconf')).toHaveLength(1)
     expect(notConfirmed(bids[0]!)).toBe(0)
     expect(notConfirmed(bids[1]!)).toBe(1)
-    expect(field(bids[0]!, 'People')!.textContent).toBe('proposed by Lu · with Lu, Bo not confirmed')
+    expect(field(bids[0]!, 'People')!.textContent).toBe('proposed by Nia · with Nia, Bo not confirmed')
     expect(section('Funding').querySelectorAll('summary a')).toHaveLength(0)
     const rec = bids[0]!.querySelector('.portal-rec') as HTMLElement
-    expect(within(rec).getByRole('link', { name: 'Local AI and local compute', hidden: true }).getAttribute('href')).toBe('#opportunity-local-ai')
-    expect(within(rec).getByRole('link', { name: 'KOI', hidden: true }).getAttribute('href')).toBe('#project-koi')
+    expect(within(rec).getByRole('link', { name: 'Kilns and small workshops', hidden: true }).getAttribute('href')).toBe('#opportunity-kiln')
+    expect(within(rec).getByRole('link', { name: 'KOF', hidden: true }).getAttribute('href')).toBe('#project-kof')
     expect(bids[1]!.querySelector('summary')!.textContent).toContain('not yet confirmed by its proposer')
-    expect(bids[0]!.textContent).toContain('A joint application for local compute.')
+    expect(bids[0]!.textContent).toContain('A joint application for a shared kiln.')
     // the call row says how many proposals answer it; its record links them
-    const call = document.getElementById('opportunity-local-ai')!
+    const call = document.getElementById('opportunity-kiln')!
     expect(call.querySelector('summary .drow-end')!.textContent).toContain('2 proposals')
-    expect([...call.querySelectorAll('.portal-rec a[href^="#proposal-"]')].map(a => a.getAttribute('href'))).toEqual(['#proposal-local-ai-bid', '#proposal-vault-bid'])
+    expect([...call.querySelectorAll('.portal-rec a[href^="#proposal-"]')].map(a => a.getAttribute('href'))).toEqual(['#proposal-kiln-bid', '#proposal-vault-bid'])
     unmount()
-    // its Weave link, when it has one: in its record
+    // its Willow link, when it has one: in its record
     const one = { ...PORTAL_NETWORK_MEMBERS, proposals: [PORTAL_NETWORK_MEMBERS.proposals![0]!] }
-    portal({ ...one, proposals: [{ ...one.proposals[0]!, weave: 'https://weave.example.org/p/local-ai-bid' }] })
-    const row = document.getElementById('proposal-local-ai-bid')!
+    portal({ ...one, proposals: [{ ...one.proposals[0]!, weave: 'https://willow.example.org/p/kiln-bid' }] })
+    const row = document.getElementById('proposal-kiln-bid')!
     expect(row.querySelector('summary a')).toBeNull()
-    expect(within(row.querySelector('.portal-rec') as HTMLElement).getByRole('link', { name: 'Its page in Weave', hidden: true }).getAttribute('href')).toBe('https://weave.example.org/p/local-ai-bid')
+    expect(within(row.querySelector('.portal-rec') as HTMLElement).getByRole('link', { name: 'Its page in Weave', hidden: true }).getAttribute('href')).toBe('https://willow.example.org/p/kiln-bid')
   })
 
   it('in public, a proposal is named only with its proposer\'s yes and its people only with theirs; no unconfirmed proposal', () => {
     pub()
     expect(document.getElementById('proposal-vault-bid')).toBeNull()
-    const bid = document.getElementById('proposal-local-ai-bid')!
-    expect(bid.querySelector('summary')!.textContent).toContain('proposed by Lu · with Lu and 1 other')
-    expect(document.body.textContent).not.toMatch(/vault bid|\bBo\b|Tonio/)
+    const bid = document.getElementById('proposal-kiln-bid')!
+    expect(bid.querySelector('summary')!.textContent).toContain('proposed by Nia · with Nia and 1 other')
+    expect(document.body.textContent).not.toMatch(/vault bid|\bBo\b|Aldo/)
   })
 
-  it('opens with joint fundraising: Regen Commons, proposed and under discussion, then Funding Commons and Weave; then proposals; then calls', () => {
+  it('opens with joint fundraising: Reeds Commons, proposed and under discussion, then Furrow Commons and Willow; then proposals; then calls', () => {
     portal(PORTAL_BOARD_MEMBERS)
     const f = section('Funding')
     expect([...f.querySelectorAll('h3')].map(h => h.textContent)).toEqual(['Joint fundraising', 'Proposals in preparation', 'Funding calls'])
     const ids = [...f.querySelectorAll('details.portal-prow')].map(r => r.id)
-    expect(ids).toEqual(['joint-fundraising', 'joint-funding-commons', 'joint-weave', 'proposal-local-ai-bid', 'proposal-vault-bid', 'opportunity-local-ai', 'opportunity-nodes'])
+    expect(ids).toEqual(['joint-fundraising', 'joint-furrow-commons', 'joint-willow', 'proposal-kiln-bid', 'proposal-vault-bid', 'opportunity-kiln', 'opportunity-nodes'])
     const regen = document.getElementById('joint-fundraising')!
     expect(regen.querySelector('summary')!.dataset.kind).toBe('organisation')
-    expect(regen.querySelector('summary .drow-t')!.textContent).toBe('Regen Commons')
+    expect(regen.querySelector('summary .drow-t')!.textContent).toBe('Reeds Commons')
     expect(regen.querySelector('summary')!.textContent).toContain('proposed container, under discussion')
-    expect(regen.querySelector('summary')!.textContent).toContain('Proposed at the 5 Nov sync as the shared container for fundraising together; under discussion, not agreed.')
-    const fc = document.getElementById('joint-funding-commons')!
+    expect(regen.querySelector('summary')!.textContent).toContain('A shared purse some of them would like; nobody has said yes.')
+    const fc = document.getElementById('joint-furrow-commons')!
     expect(fc.querySelector('summary')!.dataset.kind).toBe('project')
-    expect(fc.querySelector('summary')!.textContent).toContain('home: Regen Commons')
+    expect(fc.querySelector('summary')!.textContent).toContain('home: Reeds Commons')
     expect(fc.querySelector('summary')!.textContent).toContain('not yet confirmed by its lead')
     expect(notConfirmed(fc)).toBe(1)
     expect(field(fc, 'Status')).not.toBeNull()
@@ -693,9 +693,9 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     expect(document.getElementById('joint-fundraising')).toBeNull()
     none.unmount()
     portal(PORTAL_BOARD_PUBLIC)
-    // Funding Commons and Weave are unconfirmed: gone in public; the container, a proposed thing, stays as proposed
-    expect(document.getElementById('joint-funding-commons')).toBeNull()
-    expect(document.getElementById('joint-weave')).toBeNull()
+    // Furrow Commons and Willow are unconfirmed: gone in public; the container, a proposed thing, stays as proposed
+    expect(document.getElementById('joint-furrow-commons')).toBeNull()
+    expect(document.getElementById('joint-willow')).toBeNull()
     expect(document.getElementById('joint-fundraising')).not.toBeNull()
   })
 
@@ -718,34 +718,34 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
 
   const publicBoard = () => {
     const person = (name: string) => ({ name, role: 'lead' as const, confirmed: false })
-    const projects = BOARD_PROJECTS.map(p => p.slug === 'funding-commons' ? { ...p, confirmed: true, lead: person('Hidden Lead'), weave: 'https://weave.example.org/fc' }
-      : p.slug === 'weave' ? { ...p, confirmed: true } : p)
+    const projects = BOARD_PROJECTS.map(p => p.slug === 'furrow-commons' ? { ...p, confirmed: true, lead: person('Hidden Lead'), weave: 'https://willow.example.org/fc' }
+      : p.slug === 'willow' ? { ...p, confirmed: true } : p)
     const doc = (slug: string, title: string, of?: { id: string; name: string; linked: boolean }) =>
       ({ id: `document/${slug}`, title, kind: 'doc' as const, url: `https://d.example/${slug}`, access: 'open' as const, ...(of ? { of } : {}) })
     return confirmedOnly({ ...PORTAL_BOARD_MEMBERS, projects, documents: [
-      doc('of-growfi', 'GrowFi notes', { id: 'project/growfi', name: 'GrowFi', linked: true }),
-      doc('of-fc', 'FC notes', { id: 'project/funding-commons', name: 'Funding Commons', linked: true }),
-      doc('of-rc', 'Council notes', { id: 'organization/regen-coordination', name: 'Regen Coordination', linked: true }),
+      doc('of-grainfold', 'GrainFold notes', { id: 'project/grainfold', name: 'GrainFold', linked: true }),
+      doc('of-fc', 'FC notes', { id: 'project/furrow-commons', name: 'Furrow Commons', linked: true }),
+      doc('of-rc', 'Council notes', { id: 'organization/reeds-cooperations', name: 'Reeds Cooperations', linked: true }),
     ] })
   }
 
-  it('in public, a confirmed Funding Commons and Weave appear in the joint block, an unnamed lead dropped, with the Weave row', () => {
+  it('in public, a confirmed Furrow Commons and Willow appear in the joint block, an unnamed lead dropped, with the Willow row', () => {
     portal(publicBoard())
-    expect(document.getElementById('joint-funding-commons')).not.toBeNull()
-    expect(document.getElementById('joint-weave')).not.toBeNull()
-    const fc = document.getElementById('joint-funding-commons')!
+    expect(document.getElementById('joint-furrow-commons')).not.toBeNull()
+    expect(document.getElementById('joint-willow')).not.toBeNull()
+    const fc = document.getElementById('joint-furrow-commons')!
     expect(fc.querySelector('summary')!.textContent).toContain('no lead named')
     expect(document.body.textContent).not.toContain('Hidden Lead')
-    expect(within(field(fc, 'Links')!).getByRole('link', { name: 'Its page in Weave' }).getAttribute('href')).toBe('https://weave.example.org/fc')
-    expect(field(document.getElementById('joint-weave')!, 'Links')).toBeNull()
+    expect(within(field(fc, 'Links')!).getByRole('link', { name: 'Its page in Weave' }).getAttribute('href')).toBe('https://willow.example.org/fc')
+    expect(field(document.getElementById('joint-willow')!, 'Links')).toBeNull()
   })
 
   it('in public, a document of an unconfirmed project names nobody and sits last in its kind; no group-only document', () => {
     portal(publicBoard())
     const groups = [...section('Docs & artifacts').querySelectorAll('[data-group]')]
     expect(groups.map(g => g.querySelector('h3')!.textContent)).toEqual(['Docs · 3'])
-    expect([...groups[0]!.querySelectorAll('summary .drow-t')].map(t => t.textContent)).toEqual(['Council notes', 'FC notes', 'GrowFi notes'])
-    expect(section('Docs & artifacts').textContent).not.toMatch(/\bof GrowFi|group only/)
+    expect([...groups[0]!.querySelectorAll('summary .drow-t')].map(t => t.textContent)).toEqual(['Council notes', 'FC notes', 'GrainFold notes'])
+    expect(section('Docs & artifacts').textContent).not.toMatch(/\bof GrainFold|group only/)
   })
 
   it('Docs & artifacts: grouped by kind — Docs, Notes, Datasets, Repositories, Boards, Sites, each with its count, only those with any', () => {
@@ -763,34 +763,34 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     expect(document.body.innerHTML).not.toContain('closed-notes')
   })
 
-  it('Docs & artifacts: inside a kind, the commons’ own and its projects’ first, then Regen Coordination’s, then others A–Z by what they are of, then those of nothing', () => {
-    const RKC = { id: 'organization/regen-knowledge-commons', name: 'Regen Knowledge Commons', linked: true }
+  it('Docs & artifacts: inside a kind, the commons’ own and its projects’ first, then Reeds Cooperations’s, then others A–Z by what they are of, then those of nothing', () => {
+    const RHC = { id: 'organization/reeds-hearthold-commons', name: 'Reeds Hearthold Commons', linked: true }
     const doc = (slug: string, title: string, of?: { id: string; name: string; linked: boolean }) =>
       ({ id: `document/${slug}`, title, kind: 'doc' as const, url: `https://d.example/${slug}`, access: 'open' as const, ...(of ? { of } : {}) })
-    const portalProject = { ...NETWORK_PROJECTS.find(p => p.slug === 'org-os')!, id: 'project/rkc-portal', slug: 'rkc-portal', name: 'RKC portal', home: RKC }
+    const portalProject = { ...NETWORK_PROJECTS.find(p => p.slug === 'orb-kit')!, id: 'project/rhc-portal', slug: 'rhc-portal', name: 'RHC portal', home: RHC }
     const org = (id: string, name: string) => ({ id: `organization/${id}`, name, linked: true })
     portal({ ...PORTAL_NETWORK_MEMBERS, projects: [...NETWORK_PROJECTS, portalProject],
-      organisations: [...PORTAL_NETWORK_MEMBERS.organisations!, { id: RKC.id, name: RKC.name, line: '', projects: [] }],
+      organisations: [...PORTAL_NETWORK_MEMBERS.organisations!, { id: RHC.id, name: RHC.name, line: '', projects: [] }],
       documents: [
-        doc('loose', 'A loose note'), doc('zed', 'Zed paper', org('zed', 'Zed Org')), doc('rc', 'Council notes', org('regen-coordination', 'Regen Coordination')),
-        doc('alpha', 'Alpha paper', org('alpha', 'Alpha Org')), doc('proj', 'Portal notes', { id: 'project/rkc-portal', name: 'RKC portal', linked: true }),
-        doc('rkc', 'Commons handbook', RKC), doc('handbook', 'The org-os handbook', { id: 'project/org-os', name: 'org-os', linked: true }),
+        doc('loose', 'A loose note'), doc('zed', 'Zed paper', org('zed', 'Zed Org')), doc('rc', 'Council notes', org('reeds-cooperations', 'Reeds Cooperations')),
+        doc('alpha', 'Alpha paper', org('alpha', 'Alpha Org')), doc('proj', 'Portal notes', { id: 'project/rhc-portal', name: 'RHC portal', linked: true }),
+        doc('rhc', 'Commons handbook', RHC), doc('handbook', 'The orb-kit handbook', { id: 'project/orb-kit', name: 'orb-kit', linked: true }),
       ] })
     const titles = [...section('Docs & artifacts').querySelectorAll('summary .drow-t')].map(t => t.textContent)
-    // org-os is homed in Regen Coordination: its document is Regen Coordination's
-    expect(titles).toEqual(['Portal notes', 'Commons handbook', 'Council notes', 'The org-os handbook', 'Alpha paper', 'Zed paper', 'A loose note'])
+    // orb-kit is homed in Reeds Cooperations: its document is Reeds Cooperations's
+    expect(titles).toEqual(['Portal notes', 'Commons handbook', 'Council notes', 'The orb-kit handbook', 'Alpha paper', 'Zed paper', 'A loose note'])
     // every row says what it is of, the group no longer saying it
     const sub = (id: string) => document.getElementById(`document-${id}`)!.querySelector('summary .drow-s')!.textContent
-    expect(sub('proj')).toBe('docof RKC portal')
-    expect(sub('rkc')).toBe('docof Regen Knowledge Commons')
-    expect(sub('rc')).toBe('docof Regen Coordination')
+    expect(sub('proj')).toBe('docof RHC portal')
+    expect(sub('rhc')).toBe('docof Reeds Hearthold Commons')
+    expect(sub('rc')).toBe('docof Reeds Cooperations')
     expect(sub('loose')).toBe('doc')
   })
 
   it('Docs & artifacts: no "of …" when a document is of itself (same title, or its title starts with it)', () => {
-    const RCO = { id: 'organization/regen-coordination', name: 'Regen Coordination', linked: true }
-    const same = { id: 'document/m', title: 'Toolkit master doc', kind: 'doc' as const, url: 'https://d.example/m', access: 'open' as const, of: { id: 'project/toolkit-master-doc', name: 'Toolkit master doc', linked: false } }
-    const starts = { ...same, id: 'document/n', title: 'Toolkit master doc, June iteration' }
+    const RCO = { id: 'organization/reeds-cooperations', name: 'Reeds Cooperations', linked: true }
+    const same = { id: 'document/m', title: 'Toolkit field book', kind: 'doc' as const, url: 'https://d.example/m', access: 'open' as const, of: { id: 'project/toolkit-field-book', name: 'Toolkit field book', linked: false } }
+    const starts = { ...same, id: 'document/n', title: 'Toolkit field book, June iteration' }
     const other = { ...same, id: 'document/o', title: 'Annexes', of: RCO }
     const first = portal({ ...PORTAL_NETWORK_MEMBERS, documents: [same, starts, other] })
     const sub = (id: string) => document.getElementById(`document-${id}`)!.querySelector('summary .drow-s')!.textContent
@@ -798,7 +798,7 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     expect(sub('n')).toBe('doc')
     expect(field(document.getElementById('document-m')!, 'Of')).toBeNull()
     // not a self-reference: it says what it is of
-    expect(sub('o')).toBe('docof Regen Coordination')
+    expect(sub('o')).toBe('docof Reeds Cooperations')
     // word boundary: "Toolkit" is not of "Tool"; an empty name matches nothing
     const tool = { ...same, id: 'document/p', title: 'Toolkit', of: { id: 'project/tool', name: 'Tool', linked: false } }
     const blank = { ...same, id: 'document/q', title: 'Whatever', of: { id: 'project/blank', name: '', linked: false } }
@@ -806,7 +806,7 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     portal({ ...PORTAL_NETWORK_MEMBERS, documents: [tool, blank] })
     expect(field(document.getElementById('document-p')!, 'Of')).not.toBeNull()
     expect(field(document.getElementById('document-q')!, 'Of')).not.toBeNull()
-    expect(section('Docs & artifacts').textContent).not.toMatch(/of Toolkit master doc/)
+    expect(section('Docs & artifacts').textContent).not.toMatch(/of Toolkit field book/)
   })
 })
 
@@ -872,7 +872,7 @@ describe('every in-page link lands on something drawn', () => {
     portal({ ...PORTAL_NETWORK_MEMBERS, projects: [] })
     expect(document.getElementById('network')).toBeNull()
     expect(document.querySelectorAll('a[href^="#org-"], a[href^="#project-"]')).toHaveLength(0)
-    expect(document.getElementById('document-handbook')!.textContent).toContain('org-os')
+    expect(document.getElementById('document-handbook')!.textContent).toContain('orb-kit')
   })
 })
 
@@ -884,16 +884,16 @@ describe('our own funds (iteration 4e): Funding opens with them', () => {
     portal(PORTAL_RIM_MEMBERS)
     expect([...sec().querySelectorAll('h3')].map(h => h.textContent).slice(0, 2)).toEqual(['Our own funds · 2', 'Joint fundraising'])
     const rows = [...sec().querySelectorAll<HTMLDetailsElement>('details.portal-prow')].filter(d => d.id.startsWith('fund-'))
-    expect(rows.map(r => r.id)).toEqual(['fund-rc-gardens-pool', 'fund-rc-safe'])
+    expect(rows.map(r => r.id)).toEqual(['fund-rc-tool-pool', 'fund-rc-chest'])
     expect(rows.every(r => r.querySelector('summary')!.dataset.kind === 'fund')).toBe(true)
     const [pool, safe] = rows as [HTMLDetailsElement, HTMLDetailsElement]
-    expect([...pool.querySelectorAll('summary .drow-s > span:not(.smark)')].map(s => s.textContent)).toEqual(['Gardens pool', 'Optimism', 'paused'])
+    expect([...pool.querySelectorAll('summary .drow-s > span:not(.smark)')].map(s => s.textContent)).toEqual(['Gardens pool', 'Celo', 'active'])
     expect(notConfirmed(pool)).toBe(0)
     expect(pool.querySelector('summary')!.textContent).toContain('not yet reviewed')
     expect(safe.querySelector('summary')!.textContent).not.toContain('not yet reviewed')
     expect([...safe.querySelectorAll('.portal-rec dt')].map(d => d.textContent)).toEqual(['Belongs to', 'Kind', 'Chain', 'Address', 'Signers', 'Status', 'Sources'])
-    expect(field(safe, 'Belongs to')!.textContent).toBe('Regen Coordination')
-    expect(field(safe, 'Signers')!.textContent).toBe('3')
+    expect(field(safe, 'Belongs to')!.textContent).toBe('Reeds Cooperations')
+    expect(field(safe, 'Signers')!.textContent).toBe('5')
     // the address shortened, the whole of it in its link (the fund's own page)
     const a = within(field(safe, 'Address')!).getByRole('link', { hidden: true })
     expect(a.textContent).toBe('0x0000…00c5')
@@ -906,7 +906,7 @@ describe('our own funds (iteration 4e): Funding opens with them', () => {
   it('in public: only the reviewed fund', () => {
     portal(PORTAL_RIM_PUBLIC)
     expect([...sec().querySelectorAll('h3')].map(h => h.textContent)[0]).toBe('Our own funds · 1')
-    expect([...sec().querySelectorAll('details.portal-prow')].filter(d => d.id.startsWith('fund-')).map(d => d.id)).toEqual(['fund-rc-safe'])
+    expect([...sec().querySelectorAll('details.portal-prow')].filter(d => d.id.startsWith('fund-')).map(d => d.id)).toEqual(['fund-rc-chest'])
     expect(sec().textContent).not.toMatch(/Gardens pool|not yet reviewed/)
   })
 })
@@ -937,14 +937,14 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
     expect(sec().querySelector('.portal-lead')!.textContent).toBe('Where to show up and how to join: the calls, and the doors each group keeps open.')
     expect([...sec().querySelectorAll('[data-group] > h3')].map(h => h.textContent)).toEqual(['Calls · 2', 'Ways in · 2'])
     const rows = [...group(/^Calls/).querySelectorAll<HTMLDetailsElement>('details.portal-prow')]
-    expect(rows.map(r => r.id)).toEqual(['call-regen-knowledge-commons-sync', 'call-rc-community-spotlight'])
+    expect(rows.map(r => r.id)).toEqual(['call-reeds-hearthold-commons-sync', 'call-rc-open-evening'])
     expect(rows.every(r => r.querySelector('summary')!.dataset.kind === 'call')).toBe(true)
     const [sync, spotlight] = rows as [HTMLDetailsElement, HTMLDetailsElement]
-    expect(sync.querySelector('summary .drow-t')!.textContent).toBe('Regen Knowledge Commons sync')
-    expect([...sync.querySelectorAll('summary .drow-s > span:not(.smark)')].map(x => x.textContent)).toEqual(['Regen Knowledge Commons', 'Every two weeks'])
+    expect(sync.querySelector('summary .drow-t')!.textContent).toBe('Reeds Hearthold Commons sync')
+    expect([...sync.querySelectorAll('summary .drow-s > span:not(.smark)')].map(x => x.textContent)).toEqual(['Reeds Hearthold Commons', 'Every three weeks'])
     expect([...sync.querySelectorAll('.portal-rec dt')].map(d => d.textContent)).toEqual(['Host', 'Cadence', 'Time zone', 'For whom', 'Ask', 'Sources'])
     expect([...spotlight.querySelectorAll('.portal-rec dt')].map(d => d.textContent)).toEqual(['Host', 'Cadence', 'Time zone', 'For whom', 'Join', 'Sources'])
-    expect(field(sync, 'Host')!.textContent).toBe('Regen Knowledge Commons')
+    expect(field(sync, 'Host')!.textContent).toBe('Reeds Hearthold Commons')
     expect(field(sync, 'Time zone')!.textContent).toBe('UTC')
     expect(field(sync, 'For whom')!.textContent).toBe('People working on the commons')
     expect(within(field(sync, 'Sources')!).getByRole('link', { name: 'notes.example.org/sync', hidden: true }).getAttribute('href')).toBe('https://notes.example.org/sync')
@@ -952,7 +952,7 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
     // Join when the call has a link of its own, else "ask …"; a summary holds no link
     expect(field(sync, 'Ask')!.textContent).toBe('ask the group')
     expect(field(sync, 'Ask')!.querySelector('a')).toBeNull()
-    expect(within(field(spotlight, 'Join')!).getByRole('link', { name: 'Join', hidden: true }).getAttribute('href')).toBe('https://meet.example.org/spotlight')
+    expect(within(field(spotlight, 'Join')!).getByRole('link', { name: 'Join', hidden: true }).getAttribute('href')).toBe('https://meet.example.org/evening')
     expect(sec().querySelectorAll('summary a')).toHaveLength(0)
     // the members' preview marks an unconfirmed call once
     for (const r of rows) {
@@ -963,52 +963,52 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
 
   it('the host by its organisation’s name (hostId), else as the call names it', () => {
     const calls = PORTAL_RIM_MEMBERS.calls!
-    portal({ ...PORTAL_RIM_MEMBERS, calls: [{ ...calls[0]!, host: 'the RKC' }, { ...calls[1]!, hostId: undefined, host: 'A host of its own' }] })
+    portal({ ...PORTAL_RIM_MEMBERS, calls: [{ ...calls[0]!, host: 'the RHC' }, { ...calls[1]!, hostId: undefined, host: 'A host of its own' }] })
     const subs = [...group(/^Calls/).querySelectorAll('summary .drow-s > span:first-child')].map(x => x.textContent)
-    expect(subs).toEqual(['Regen Knowledge Commons', 'A host of its own'])
+    expect(subs).toEqual(['Reeds Hearthold Commons', 'A host of its own'])
   })
 
-  it('the RKC panel’s link lands on its call’s row here, and opens it', () => {
+  it('the RHC panel’s link lands on its call’s row here, and opens it', () => {
     portal(PORTAL_RIM_MEMBERS)
-    const link = document.querySelector<HTMLAnchorElement>('#rim-panel-organization-regen-knowledge-commons a[href="#call-regen-knowledge-commons-sync"]')!
+    const link = document.querySelector<HTMLAnchorElement>('#rim-panel-organization-reeds-hearthold-commons a[href="#call-reeds-hearthold-commons-sync"]')!
     expect(link).not.toBeNull()
-    const target = document.getElementById('call-regen-knowledge-commons-sync') as HTMLDetailsElement
+    const target = document.getElementById('call-reeds-hearthold-commons-sync') as HTMLDetailsElement
     expect(target.closest('section')!.id).toBe('participate')
-    expect(document.querySelectorAll('[id="call-regen-knowledge-commons-sync"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[id="call-reeds-hearthold-commons-sync"]')).toHaveLength(1)
     expect(target.open).toBe(false)
-    act(() => { window.location.hash = '#call-regen-knowledge-commons-sync'; fireEvent(window, new HashChangeEvent('hashchange')) })
+    act(() => { window.location.hash = '#call-reeds-hearthold-commons-sync'; fireEvent(window, new HashChangeEvent('hashchange')) })
     expect(target.open).toBe(true)
   })
 
   it('ways in: only an organisation’s own way in (its join link), never its site — a compact row whose link is it ("Join")', () => {
     portal(PORTAL_RIM_MEMBERS)
     const rows = [...group(/^Ways in/).querySelectorAll<HTMLAnchorElement>('a.drow')]
-    expect(rows.map(r => r.querySelector('.drow-t')!.textContent)).toEqual(['Regen Commons']) // R58: Regen Coordination's waits for review
-    // the RKC's way in is not defined yet: its row, with no link, "not defined yet" at its end, not a stop of the keys
-    const rkc = [...group(/^Ways in/).querySelectorAll<HTMLElement>('.drow')].find(r => r.querySelector('.drow-t')!.textContent === 'Regen Knowledge Commons')!
-    expect(rkc.tagName).toBe('DIV')
-    expect(rkc.querySelector('a')).toBeNull()
-    expect(rkc.hasAttribute('data-row')).toBe(false)
-    expect(rkc.querySelector('.drow-end')!.textContent).toBe('not defined yet')
-    expect([...group(/^Ways in/).querySelectorAll('.drow .drow-t')].map(t => t.textContent)).toEqual(['Regen Knowledge Commons', 'Regen Commons'])
-    const commons = rows.find(r => r.querySelector('.drow-t')!.textContent === 'Regen Commons')!
+    expect(rows.map(r => r.querySelector('.drow-t')!.textContent)).toEqual(['Reeds Commons']) // R58: Reeds Cooperations's waits for review
+    // the RHC's way in is not defined yet: its row, with no link, "not defined yet" at its end, not a stop of the keys
+    const rhc = [...group(/^Ways in/).querySelectorAll<HTMLElement>('.drow')].find(r => r.querySelector('.drow-t')!.textContent === 'Reeds Hearthold Commons')!
+    expect(rhc.tagName).toBe('DIV')
+    expect(rhc.querySelector('a')).toBeNull()
+    expect(rhc.hasAttribute('data-row')).toBe(false)
+    expect(rhc.querySelector('.drow-end')!.textContent).toBe('not defined yet')
+    expect([...group(/^Ways in/).querySelectorAll('.drow .drow-t')].map(t => t.textContent)).toEqual(['Reeds Hearthold Commons', 'Reeds Commons'])
+    const commons = rows.find(r => r.querySelector('.drow-t')!.textContent === 'Reeds Commons')!
     expect(commons.getAttribute('href')).toBe('https://commons.example.org/join')
     expect(commons.querySelector('.drow-end')!.textContent).toBe('Join')
-    expect(commons.querySelector('.drow-s')!.textContent).toBe('A membership commons.')
+    expect(commons.querySelector('.drow-s')!.textContent).toBe('A commons of members.')
     expect(commons.dataset.kind).toBe('organisation')
     expect(rows.every(r => r.querySelector('.drow-end')!.textContent === 'Join')).toBe(true)
     // an organisation with a site and no way in is not a way in
-    expect(group(/^Ways in/).textContent).not.toMatch(/Rede DAO|Regen Coordination|Site\b/)
+    expect(group(/^Ways in/).textContent).not.toMatch(/Reach Guild|Reeds Cooperations|Site\b/)
     // one tab stop for the list, ↓ to the next
     expect(rows.filter(r => r.tabIndex === 0)).toHaveLength(1)
   })
 
   it('ways in: a group of one stays a group ("Ways in · 1")', () => {
-    portal({ ...PORTAL_RIM_MEMBERS, calls: [], organisations: PORTAL_RIM_MEMBERS.organisations!.map(o => (o.name === 'Regen Commons' ? o : { ...o, wayIn: undefined })) })
+    portal({ ...PORTAL_RIM_MEMBERS, calls: [], organisations: PORTAL_RIM_MEMBERS.organisations!.map(o => (o.name === 'Reeds Commons' ? o : { ...o, wayIn: undefined })) })
     expect([...sec().querySelectorAll('[data-group] > h3')].map(h => h.textContent)).toEqual(['Ways in · 1'])
     // and a group of one whose only way in is not defined yet
     cleanup()
-    portal({ ...PORTAL_RIM_MEMBERS, calls: [], organisations: PORTAL_RIM_MEMBERS.organisations!.map(o => (o.name === 'Regen Knowledge Commons' ? o : { ...o, wayIn: undefined })) })
+    portal({ ...PORTAL_RIM_MEMBERS, calls: [], organisations: PORTAL_RIM_MEMBERS.organisations!.map(o => (o.name === 'Reeds Hearthold Commons' ? o : { ...o, wayIn: undefined })) })
     expect([...sec().querySelectorAll('[data-group] > h3')].map(h => h.textContent)).toEqual(['Ways in · 1'])
     expect(group(/^Ways in/).textContent).toContain('not defined yet')
   })
@@ -1019,18 +1019,18 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
     // the six organisations the demo's public model lists: homes of what is shown, the proposed container, the named
     // person's organisations and the reviewed links' ends; none that only an unnamed person or a draft link brings
     expect(PORTAL_RIM_PUBLIC.organisations!.map(o => o.name)).toEqual(
-      ['Regen Coordination', 'Regen Knowledge Commons', 'Regen Commons', 'Rede DAO', 'Greenpill Network', 'Bread Cooperative'])
+      ['Reeds Cooperations', 'Reeds Hearthold Commons', 'Reeds Commons', 'Reach Guild', 'Grove Network', 'Brook Cooperative'])
     // of those, the one with a way in of its own
-    expect([...group(/^Ways in/).querySelectorAll('a.drow .drow-t')].map(t => t.textContent)).toEqual(['Regen Commons'])
-    // public: the RKC is public, so its "not defined yet" row is drawn
-    expect(group(/^Ways in/).textContent).toContain('Regen Knowledge Commons')
+    expect([...group(/^Ways in/).querySelectorAll('a.drow .drow-t')].map(t => t.textContent)).toEqual(['Reeds Commons'])
+    // public: the RHC is public, so its "not defined yet" row is drawn
+    expect(group(/^Ways in/).textContent).toContain('Reeds Hearthold Commons')
     expect(group(/^Ways in/).textContent).toContain('not defined yet')
-    expect(sec().textContent).not.toMatch(/not yet confirmed|sync|Rifai Sicilia|SuperBenefit|Metagov|Gaia|BlockScience/)
+    expect(sec().textContent).not.toMatch(/not yet confirmed|sync|Ridge Orchards|Summerfield|Meadow Lab|Gable|Blackthorn Works/)
     unmount()
     portal(PORTAL_NETWORK_PUBLIC)
     const names = [...group(/^Ways in/).querySelectorAll('a.drow .drow-t')].map(t => t.textContent)
     expect(names).toEqual(PORTAL_NETWORK_PUBLIC.organisations!.filter(o => o.wayIn).map(o => o.name))
-    expect(names).not.toContain('BlockScience') // no way in
+    expect(names).not.toContain('Blackthorn Works') // no way in
   })
 
   it('one unconfirmed mark per row, in every row type: projects, proposals, joint fundraising and calls', () => {
@@ -1043,7 +1043,7 @@ describe('Ways to participate (the last section): the calls, and the ways in', (
   })
 })
 
-describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): RC ⊃ RKC, People, Regen Commons, the other homes open — every record on it', () => {
+describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): RC ⊃ RHC, People, Reeds Commons, the other homes open — every record on it', () => {
   afterEach(() => { window.location.hash = '' })
   const plate = () => section('How these projects connect')
   const frames = () => [...plate().querySelectorAll('.hmap-group .hmap-linked-k')].map(k => k.textContent!)
@@ -1077,48 +1077,48 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
       await waitFor(() => expect(closedFolds().length).toBe(n - 1))
     }
   }
-  const HOMES = ['Rede DAO', 'Metagov', 'Gaia AI', 'SuperBenefit DAO', 'Bread Cooperative']
+  const HOMES = ['Reach Guild', 'Meadow Lab', 'Gable Tools', 'Summerfield Guild', 'Brook Cooperative']
   const ACTIVE = ['person-1', 'person-2', 'person-4', 'person-5', 'person-6', 'person-7']
 
-  it('opens with Regen Coordination’s frame and the RKC’s nested in it, People, Regen Commons and every other home, open; the confirm line', async () => {
+  it('opens with Reeds Cooperations’s frame and the RHC’s nested in it, People, Reeds Commons and every other home, open; the confirm line', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
     expect([...plate().querySelectorAll('.portal-plate-note')].map(p => p.textContent)).toEqual(['Inclusion is not endorsement.', RKC_SETTINGS.confirm, BOARD_HINT, 'Show:'])
-    expect(RKC_SETTINGS.confirm).toBe('Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right.')
+    expect(RKC_SETTINGS.confirm).toBe('Dashed = not yet confirmed. If it’s yours, tell whoever keeps this page in the RHC chat (or at the next sync) whether it’s right.')
     expect(plate().querySelector('.portal-eyebrow')!.textContent).toMatch(/^Read from its own records/)
     // the container's frame is one card wide here: its eyebrow keeps the tag's first word
     expect(frames()).toEqual(expect.arrayContaining([
-      'Regen Coordination', 'Regen Knowledge Commons · part of Regen Coordination', 'People', 'Regen Commons · proposed', ...HOMES,
+      'Reeds Cooperations', 'Reeds Hearthold Commons · part of Reeds Cooperations', 'People', 'Reeds Commons · proposed', ...HOMES,
     ]))
-    expect(frames().some(f => /Other homes|Joint fundraising|Greenpill/.test(f))).toBe(false)
-    // nested: the RKC's frame inside RC's, no line between their cards
-    const [rc, rkc] = [frameBox('Regen Coordination'), frameBox('Regen Knowledge Commons')]
-    expect(rkc.x).toBeGreaterThan(rc.x)
-    expect(rkc.y + rkc.h).toBeLessThan(rc.y + rc.h)
-    expect(edges().some(e => e.startsWith('organization/regen-knowledge-commons>organization/regen-coordination'))).toBe(false)
-    expect(within_('project/org-os', 'Regen Coordination')).toBe(true)
-    // People under RC's; beside them two columns of homes: the ones RC has a link with (Rede DAO first, beside RC's own
-    // card), and Regen Commons at the top of the outer one, Metagov (its partner) under it
+    expect(frames().some(f => /Other homes|Joint fundraising|Grove/.test(f))).toBe(false)
+    // nested: the RHC's frame inside RC's, no line between their cards
+    const [rc, rhc] = [frameBox('Reeds Cooperations'), frameBox('Reeds Hearthold Commons')]
+    expect(rhc.x).toBeGreaterThan(rc.x)
+    expect(rhc.y + rhc.h).toBeLessThan(rc.y + rc.h)
+    expect(edges().some(e => e.startsWith('organization/reeds-hearthold-commons>organization/reeds-cooperations'))).toBe(false)
+    expect(within_('project/orb-kit', 'Reeds Cooperations')).toBe(true)
+    // People under RC's; beside them two columns of homes: the ones RC has a link with (Reach Guild first, beside RC's own
+    // card), and Reeds Commons at the top of the outer one, Meadow Lab (its partner) under it
     expect(frameBox('People').x).toBe(rc.x)
     expect(frameBox('People').y).toBeGreaterThan(rc.y + rc.h)
-    expect(frameBox('Regen Commons').y).toBe(rc.y)
-    expect(frameBox('Rede DAO').y).toBe(rc.y)
-    expect(frameBox('Rede DAO').x).toBeGreaterThan(rc.x + rc.w)
-    expect(frameBox('Regen Commons').x).toBeGreaterThan(frameBox('Rede DAO').x + frameBox('Rede DAO').w)
-    expect(frameBox('Metagov').x).toBe(frameBox('Regen Commons').x)
-    expect(frameBox('Metagov').y).toBeGreaterThan(frameBox('Regen Commons').y)
+    expect(frameBox('Reeds Commons').y).toBe(rc.y)
+    expect(frameBox('Reach Guild').y).toBe(rc.y)
+    expect(frameBox('Reach Guild').x).toBeGreaterThan(rc.x + rc.w)
+    expect(frameBox('Reeds Commons').x).toBeGreaterThan(frameBox('Reach Guild').x + frameBox('Reach Guild').w)
+    expect(frameBox('Meadow Lab').x).toBe(frameBox('Reeds Commons').x)
+    expect(frameBox('Meadow Lab').y).toBeGreaterThan(frameBox('Reeds Commons').y)
     // RC's own card ends its frame's first row (across it, when its name does not fit a cell): its lines leave into the gutter
     const width = (id: string) => parseFloat(plate().querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!.style.width)
-    expect(at('organization/regen-coordination').x + width('organization/regen-coordination')).toBeGreaterThanOrEqual(at('project/org-os').x + width('project/org-os'))
-    // the RKC two to a row, a joined pair one under the other, its sync in it
-    expect(at('project/org-os-kms').x).toBe(at('project/rkc-portal').x)
-    expect(at('project/rkc-portal').y).toBeGreaterThan(at('project/org-os-kms').y)
-    expect(within_('call/regen-knowledge-commons-sync', 'Regen Knowledge Commons')).toBe(true)
-    // Regen Commons holds Funding Commons, the proposal and its call
-    for (const id of ['organization/regen-commons', 'project/funding-commons', 'proposal/mozilla-local-ai-proposal', 'opportunity/mozilla-local-ai-call']) expect(within_(id, 'Regen Commons'), id).toBe(true)
-    // Greenpill, nothing on record: its card alone
-    expect(nodeIds()).toContain('organization/greenpill')
-    expect(card('organization/greenpill').querySelector('.hnode-f')!.textContent).toBe('no projects on record')
+    expect(at('organization/reeds-cooperations').x + width('organization/reeds-cooperations')).toBeGreaterThanOrEqual(at('project/orb-kit').x + width('project/orb-kit'))
+    // the RHC two to a row, a joined pair one under the other, its sync in it
+    expect(at('project/orb-kit-lib').x).toBe(at('project/rhc-portal').x)
+    expect(at('project/rhc-portal').y).toBeGreaterThan(at('project/orb-kit-lib').y)
+    expect(within_('call/reeds-hearthold-commons-sync', 'Reeds Hearthold Commons')).toBe(true)
+    // Reeds Commons holds Furrow Commons, the proposal and its call
+    for (const id of ['organization/reeds-commons', 'project/furrow-commons', 'proposal/mill-shared-kiln-proposal', 'opportunity/mill-shared-kiln-call']) expect(within_(id, 'Reeds Commons'), id).toBe(true)
+    // Grove, nothing on record: its card alone
+    expect(nodeIds()).toContain('organization/grove')
+    expect(card('organization/grove').querySelector('.hnode-f')!.textContent).toBe('no projects on record')
     expect(within(plate()).getByRole('group', { name: '23 projects, 9 people and joint fundraising, as a map' })).toBeTruthy()
     expect(plate().querySelector('.hnode-g[data-glyph="file"]')).toBeNull()
     expect([...screen.getByRole('banner').querySelectorAll('.portal-nav-a')].map(a => a.textContent)).toEqual(['Network', 'Funding', 'Docs & artifacts', 'Participate'])
@@ -1128,11 +1128,11 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
     expect(nodeIds().filter(id => id.startsWith('person-')).sort()).toEqual(ACTIVE)
-    for (const [person, project] of [['person-1', 'project/co-fund'], ['person-2', 'project/weave'], ['person-4', 'project/polymathy']] as const) {
+    for (const [person, project] of [['person-1', 'project/coin-jar'], ['person-2', 'project/willow'], ['person-4', 'project/polygonum']] as const) {
       expect(at(project).y).toBe(at(person).y)
       expect(at(project).x).toBeGreaterThan(at(person).x)
     }
-    expect(card('person-1').querySelector('.hnode-f')!.textContent).toBe('lead · brings: org-os')
+    expect(card('person-1').querySelector('.hnode-f')!.textContent).toBe('lead · brings: orb-kit')
     expect(card('people/also').querySelector('.hnode-n')!.textContent).toBe('Also connected · 3')
     expect(card('people/also').querySelector('.hnode-f')!.textContent).toBe('Teo, Lee, Hana')
     expect(folds()).toHaveLength(1)
@@ -1148,19 +1148,19 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
   it('every other home is open at rest, its projects drawn; no closed home and no control on it', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
-    expect(nodeIds()).toEqual(expect.arrayContaining(['project/growfi', 'project/regen-koi', 'project/koi', 'project/superbenefit-local-ai', 'project/bread-solidarity-fund']))
-    expect(card('organization/rede-dao').querySelector('.hnode-f')!.textContent).toBe('4 projects')
-    expect(card('organization/rede-dao').parentElement!.querySelector('.hnode-fold')).toBeNull()
+    expect(nodeIds()).toEqual(expect.arrayContaining(['project/grainfold', 'project/reeds-kof', 'project/kof', 'project/summerfield-kiln', 'project/brook-mutual-fund']))
+    expect(card('organization/reach-guild').querySelector('.hnode-f')!.textContent).toBe('4 projects')
+    expect(card('organization/reach-guild').parentElement!.querySelector('.hnode-fold')).toBeNull()
     for (const label of HOMES) expect(frames(), label).toContain(label)
     // names short where a short one exists, whole in their accessible name and title
-    // (this plate's cards are 198 wide, a letter short of "Knowledge Garden (Geo)": its tag goes, no word is cut)
-    expect(card('project/regen-knowledge-garden').querySelector('.hnode-n')!.textContent).toBe('Knowledge Garden')
-    expect(card('project/regen-knowledge-garden').getAttribute('title')).toBe('Regen Knowledge Garden (Geo)')
-    expect(card('project/ontology-v1').querySelector('.hnode-n')!.textContent).toBe('Ontology v1')
-    expect(card('project/ontology-v1').getAttribute('title')).toBe('Ontology v1 candidate')
-    expect(card('project/ontology-v1').getAttribute('aria-label')).toMatch(/^Ontology v1 candidate, Ontology v1, active, not yet confirmed/)
+    // (this plate's cards are 198 wide, a letter short of "Hearthold Garden (Lea)": its tag goes, no word is cut)
+    expect(card('project/reeds-hearthold-garden').querySelector('.hnode-n')!.textContent).toBe('Hearthold Garden')
+    expect(card('project/reeds-hearthold-garden').getAttribute('title')).toBe('Reeds Hearthold Garden (Lea)')
+    expect(card('project/ontology-first').querySelector('.hnode-n')!.textContent).toBe('Ontology first')
+    expect(card('project/ontology-first').getAttribute('title')).toBe('Ontology first sketch')
+    expect(card('project/ontology-first').getAttribute('aria-label')).toMatch(/^Ontology first sketch, Ontology first, active, not yet confirmed/)
     // a short form that is the full name's end is not said twice (2.5.3 holds already)
-    expect(card('project/rkc-portal').getAttribute('aria-label')).toMatch(/^Regen Knowledge Commons portal, early,/)
+    expect(card('project/rhc-portal').getAttribute('aria-label')).toMatch(/^Reeds Hearthold Commons portal, early,/)
   })
 
   it('toggles: “Show: Docs & artifacts · Funding calls · Calls & funds”, each aria-pressed, off at first; on adds its cards and links', async () => {
@@ -1169,23 +1169,23 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(toggles().map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
       ['Docs & artifacts', 'false'], ['Funding calls', 'false'], ['Calls & funds', 'false'],
     ])
-    // calls and funds are behind their own toggle, but for the RKC's sync
-    expect(nodeIds()).not.toEqual(expect.arrayContaining(['fund/rc-safe']))
-    expect(nodeIds()).toContain('call/regen-knowledge-commons-sync')
+    // calls and funds are behind their own toggle, but for the RHC's sync
+    expect(nodeIds()).not.toEqual(expect.arrayContaining(['fund/rc-chest']))
+    expect(nodeIds()).toContain('call/reeds-hearthold-commons-sync')
     fireEvent.click(toggles()[2]!)
-    await waitFor(() => expect(nodeIds()).toEqual(expect.arrayContaining(['fund/rc-safe', 'fund/rc-gardens-pool', 'call/rc-community-spotlight'])))
-    expect(within_('fund/rc-safe', 'Regen Coordination')).toBe(true)
+    await waitFor(() => expect(nodeIds()).toEqual(expect.arrayContaining(['fund/rc-chest', 'fund/rc-tool-pool', 'call/rc-open-evening'])))
+    expect(within_('fund/rc-chest', 'Reeds Cooperations')).toBe(true)
     fireEvent.click(toggles()[2]!)
-    await waitFor(() => expect(nodeIds()).not.toContain('fund/rc-safe'))
-    // Greenpill's tie to RC is drawn at rest (card to card); a person's to it rests until it is reached
-    expect(edges()).toContain('organization/greenpill>organization/regen-coordination')
-    expect(edges().some(e => e === 'person-2>organization/greenpill')).toBe(false)
-    act(() => card('organization/greenpill').focus())
-    await waitFor(() => expect(edges()).toEqual(expect.arrayContaining(['organization/greenpill>organization/regen-coordination', 'person-2>organization/greenpill'])))
+    await waitFor(() => expect(nodeIds()).not.toContain('fund/rc-chest'))
+    // Grove's tie to RC is drawn at rest (card to card); a person's to it rests until it is reached
+    expect(edges()).toContain('organization/grove>organization/reeds-cooperations')
+    expect(edges().some(e => e === 'person-2>organization/grove')).toBe(false)
+    act(() => card('organization/grove').focus())
+    await waitFor(() => expect(edges()).toEqual(expect.arrayContaining(['organization/grove>organization/reeds-cooperations', 'person-2>organization/grove'])))
     expect(nodeIds().some(id => id.startsWith('docs/'))).toBe(false)
     fireEvent.click(toggles()[0]!)
-    await waitFor(() => expect(nodeIds()).toEqual(expect.arrayContaining(['docs/doc@organization/regen-coordination', 'docs/doc@docs'])))
-    expect(card('docs/doc@organization/regen-coordination').querySelector('.hnode-n')!.textContent).toBe('Docs · 2')
+    await waitFor(() => expect(nodeIds()).toEqual(expect.arrayContaining(['docs/doc@organization/reeds-cooperations', 'docs/doc@docs'])))
+    expect(card('docs/doc@organization/reeds-cooperations').querySelector('.hnode-n')!.textContent).toBe('Docs · 2')
     // nothing is stored: a new view opens with every toggle off
     cleanup()
     portal(PORTAL_RIM_MEMBERS)
@@ -1193,24 +1193,24 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(toggles().every(b => b.getAttribute('aria-pressed') === 'false')).toBe(true)
   })
 
-  it('at rest: the lines inside a frame, the organisations’ with RC and Regen Commons, each person’s to what is packed beside them — in right angles; a person pointed at draws all theirs', async () => {
+  it('at rest: the lines inside a frame, the organisations’ with RC and Reeds Commons, each person’s to what is packed beside them — in right angles; a person pointed at draws all theirs', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
     expect(edges().sort()).toEqual([
-      'organization/bread-cooperative>organization/regen-coordination', 'organization/greenpill>organization/regen-coordination',
-      'organization/rede-dao>organization/regen-coordination', 'organization/regen-commons>organization/metagov',
-      'person-1>project/co-fund', 'person-2>project/weave', 'person-4>project/collegiate-standard', 'person-4>project/dimensional-frame-harness', 'person-4>project/polymathy',
-      'project/rede-dao-koi-node>project/rede-dao-knowledge-commons', 'project/regen-knowledge-garden>project/kc-topic-space',
-      'project/rkc-portal>project/org-os-kms', 'project/v1-commons-pipeline>project/ontology-v1',
-      'proposal/mozilla-local-ai-proposal>opportunity/mozilla-local-ai-call',
+      'organization/brook-cooperative>organization/reeds-cooperations', 'organization/grove>organization/reeds-cooperations',
+      'organization/reach-guild>organization/reeds-cooperations', 'organization/reeds-commons>organization/meadow-lab',
+      'person-1>project/coin-jar', 'person-2>project/willow', 'person-4>project/collier-standard', 'person-4>project/dovetail-frame-press', 'person-4>project/polygonum',
+      'project/reach-guild-kof-node>project/reach-guild-knowledge-shelf', 'project/reeds-hearthold-garden>project/kb-topic-booth',
+      'project/rhc-portal>project/orb-kit-lib', 'project/v1-commons-conveyor>project/ontology-first',
+      'proposal/mill-shared-kiln-proposal>opportunity/mill-shared-kiln-call',
     ])
     // the organisations' words on their lines; the in-frame pairs' too, one under the other; a person's line none
     const words = [...plate().querySelectorAll('.hlabel')].map(l => l.textContent).sort()
     expect(words).toEqual(['for', 'member', 'member', 'part of', 'uses', 'uses', 'uses', 'works with', 'works with'])
-    // a draft's line (Regen Commons — Metagov) is dashed
+    // a draft's line (Reeds Commons — Meadow Lab) is dashed
     const pathOf = (id: string) => plate().querySelector(`[data-testid="rf__edge-${id}"] path.hedge`)!
-    expect(pathOf('organization/regen-commons>organization/metagov').getAttribute('class')).toContain('is-dash')
-    expect(pathOf('organization/rede-dao>organization/regen-coordination').getAttribute('class')).not.toContain('is-dash')
+    expect(pathOf('organization/reeds-commons>organization/meadow-lab').getAttribute('class')).toContain('is-dash')
+    expect(pathOf('organization/reach-guild>organization/reeds-cooperations').getAttribute('class')).not.toContain('is-dash')
     for (const p of plate().querySelectorAll('.react-flow__edge path.hedge')) {
       const n = (p.getAttribute('d')!.match(/-?[\d.]+/g) ?? []).map(Number)
       for (let i = 2; i < n.length; i += 2) expect(n[i] === n[i - 2] || n[i + 1] === n[i - 1]).toBe(true)
@@ -1218,53 +1218,53 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     const lu = plate().querySelector<HTMLElement>('.react-flow__node[data-id="person-1"]')!
     fireEvent.mouseEnter(lu)
     await waitFor(() => expect(edges().filter(e => e.startsWith('person-1>')).sort()).toEqual([
-      'person-1>organization/bread-cooperative', 'person-1>organization/rede-dao',
-      'person-1>project/co-fund', 'person-1>project/growfi', 'person-1>project/org-os', 'person-1>project/org-os-kms', 'person-1>project/rede-dao-knowledge-commons',
-      'person-1>project/rede-dao-koi-node', 'person-1>project/rede-dao-members-hub', 'person-1>project/rkc-portal',
+      'person-1>organization/brook-cooperative', 'person-1>organization/reach-guild',
+      'person-1>project/coin-jar', 'person-1>project/grainfold', 'person-1>project/orb-kit', 'person-1>project/orb-kit-lib', 'person-1>project/reach-guild-knowledge-shelf',
+      'person-1>project/rhc-portal',
     ]))
     const labels = [...plate().querySelectorAll('.hlabel.is-on')].map(l => l.textContent)
     expect(labels).not.toContain('lead')
     expect(labels.every(l => l === 'participant' || l === 'member of')).toBe(true)
     fireEvent.mouseLeave(lu)
     await waitFor(() => expect(edges().filter(e => e.startsWith('person-')).sort()).toEqual([
-      'person-1>project/co-fund', 'person-2>project/weave', 'person-4>project/collegiate-standard', 'person-4>project/dimensional-frame-harness', 'person-4>project/polymathy',
+      'person-1>project/coin-jar', 'person-2>project/willow', 'person-4>project/collier-standard', 'person-4>project/dovetail-frame-press', 'person-4>project/polygonum',
     ]))
   })
 
-  it('an organisation link between two other homes rests until either end is reached: Rede DAO and Metagov, through KOI', async () => {
+  it('an organisation link between two other homes rests until either end is reached: Reach Guild and Meadow Lab, through KOF', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
-    expect(edges()).toContain('organization/bread-cooperative>organization/regen-coordination')
-    expect(edges()).not.toContain('organization/rede-dao>organization/metagov')
-    act(() => card('organization/rede-dao').focus())
-    await waitFor(() => expect(edges()).toContain('organization/rede-dao>organization/metagov'))
-    act(() => card('organization/metagov').focus())
-    await waitFor(() => expect(edges()).toContain('organization/rede-dao>organization/metagov'))
+    expect(edges()).toContain('organization/brook-cooperative>organization/reeds-cooperations')
+    expect(edges()).not.toContain('organization/reach-guild>organization/meadow-lab')
+    act(() => card('organization/reach-guild').focus())
+    await waitFor(() => expect(edges()).toContain('organization/reach-guild>organization/meadow-lab'))
+    act(() => card('organization/meadow-lab').focus())
+    await waitFor(() => expect(edges()).toContain('organization/reach-guild>organization/meadow-lab'))
   })
 
   it('on a touch, the first tap on a card with hidden links shows them, the second follows it', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
-    const kms = plate().querySelector<HTMLElement>('a[data-node-id="project/rkc-portal"]')!
+    const kms = plate().querySelector<HTMLElement>('a[data-node-id="project/rhc-portal"]')!
     const press = (el: HTMLElement, pointerType: string) => { const ev = createEvent.pointerDown(el); Object.defineProperty(ev, 'pointerType', { value: pointerType }); fireEvent(el, ev) }
     const tap = (el: HTMLElement) => { press(el, 'touch'); fireEvent.mouseEnter(el.closest('.react-flow__node')!); return fireEvent.click(el, { detail: 1 }) }
     expect(tap(kms)).toBe(false) // the first tap is kept: no navigation
-    await waitFor(() => expect(edges()).toContain('person-1>project/rkc-portal'))
+    await waitFor(() => expect(edges()).toContain('person-1>project/rhc-portal'))
     expect(tap(kms)).toBe(true) // the second follows the link
     fireEvent.click(plate().querySelector('.react-flow__pane')!)
-    await waitFor(() => expect(edges()).not.toContain('person-1>project/rkc-portal'))
+    await waitFor(() => expect(edges()).not.toContain('person-1>project/rhc-portal'))
   })
 
-  it('Regen Commons, dashed: its frame “proposed container”, its card “1 project”, the note on hover, a link to its node on the rim', async () => {
+  it('Reeds Commons, dashed: its frame “proposed container”, its card “1 project”, the note on hover, a link to its node on the rim', async () => {
     portal(PORTAL_RIM_MEMBERS)
     await drawn()
-    const rc = card('organization/regen-commons')
+    const rc = card('organization/reeds-commons')
     expect(rc.classList.contains('is-proposed')).toBe(true)
     expect(rc.querySelector('.hnode-f')!.textContent).toBe('1 project')
     expect(rc.getAttribute('title')).toBe(PORTAL_RIM_MEMBERS.jointFundraising!.proposedContainer!.note)
-    expect(rc.getAttribute('href')).toBe('#org-regen-commons')
+    expect(rc.getAttribute('href')).toBe('#org-reeds-commons')
     expect(rule('.portal-plate .hnode:is(.is-unconfirmed, .is-proposed)')).toMatch(/border-style: dashed/)
-    expect(card('proposal/mozilla-local-ai-proposal').classList.contains('is-proposed')).toBe(true)
+    expect(card('proposal/mill-shared-kiln-proposal').classList.contains('is-proposed')).toBe(true)
   })
 
   it('dashes the unconfirmed in the members’ preview only, saying so only to a screen reader; public draws only the confirmed and no unnamed person', async () => {
@@ -1272,30 +1272,30 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     await drawn()
     const dashed = () => [...plate().querySelectorAll<HTMLElement>('.hnode.is-unconfirmed')].map(n => n.dataset.nodeId!)
     expect(dashed().filter(id => id.startsWith('person-')).sort()).toEqual(['person-2', 'person-4', 'person-5', 'person-6', 'person-7'])
-    expect(dashed()).toEqual(expect.arrayContaining(['people/also', 'project/growfi', 'project/regen-koi']))
-    expect(card('project/growfi').querySelector('.hnode-f')!.textContent).toBe('active')
-    expect(card('project/growfi').querySelector('.sr-only')!.textContent).toBe('not yet confirmed')
+    expect(dashed()).toEqual(expect.arrayContaining(['people/also', 'project/grainfold', 'project/reeds-kof']))
+    expect(card('project/grainfold').querySelector('.hnode-f')!.textContent).toBe('active')
+    expect(card('project/grainfold').querySelector('.sr-only')!.textContent).toBe('not yet confirmed')
     // Ada's line says her roles; what she brings, too long for it, is in her card's title and its name
-    expect(card('person-2').querySelector('.sr-only')!.textContent).toBe('not confirmed, brings: Funding Commons, Weave')
+    expect(card('person-2').querySelector('.sr-only')!.textContent).toBe('not confirmed, brings: Furrow Commons, Willow')
     expect(card('person-2').querySelector('.hnode-f')!.textContent).toBe('lead · proposer')
-    expect(card('person-2').getAttribute('title')).toBe('brings: Funding Commons, Weave')
+    expect(card('person-2').getAttribute('title')).toBe('brings: Furrow Commons, Willow')
     await openAll()
     await allOn()
     expect(dashed().filter(id => id.startsWith('person-')).sort()).toEqual(['person-2', 'person-3', 'person-4', 'person-5', 'person-6', 'person-7', 'person-8', 'person-9'])
-    expect(dashed()).toEqual(expect.arrayContaining(['call/rc-community-spotlight', 'fund/rc-gardens-pool']))
+    expect(dashed()).toEqual(expect.arrayContaining(['call/rc-open-evening', 'fund/rc-tool-pool']))
     unmount()
     portal(PORTAL_RIM_PUBLIC)
     await drawn()
     expect(dashed()).toEqual([])
     expect(plate().querySelectorAll('.portal-plate-note')[1]!.textContent).toBe(BOARD_HINT) // no confirm line in public
     expect(nodeIds().filter(id => id.startsWith('person-'))).toEqual(['person-1'])
-    expect(at('project/co-fund').y).toBe(at('person-1').y)
+    expect(at('project/coin-jar').y).toBe(at('person-1').y)
     await openAll()
     await allOn()
-    expect(frames().map(f => f.split(' · ')[0]).sort()).toEqual(['Docs & artifacts', 'Funding calls', 'People', 'Rede DAO', 'Regen Commons', 'Regen Coordination', 'Regen Knowledge Commons'])
-    // Bread Cooperative and Greenpill, nothing confirmed on record: their cards alone
-    expect(nodeIds()).toEqual(expect.arrayContaining(['organization/bread-cooperative', 'organization/greenpill']))
-    expect(plate().textContent).not.toMatch(/\b(Ada|Teo|Dev|Max|Rae|Kai|Lee|Hana)\b|not confirmed|Gardens pool|growfi|Sync notes/i)
+    expect(frames().map(f => f.split(' · ')[0]).sort()).toEqual(['Docs & artifacts', 'Funding calls', 'People', 'Reach Guild', 'Reeds Commons', 'Reeds Cooperations', 'Reeds Hearthold Commons'])
+    // Brook Cooperative and Grove, nothing confirmed on record: their cards alone
+    expect(nodeIds()).toEqual(expect.arrayContaining(['organization/brook-cooperative', 'organization/grove']))
+    expect(plate().textContent).not.toMatch(/\b(Ada|Teo|Dev|Max|Rae|Kai|Lee|Hana)\b|not confirmed|Gardens pool|grainfold|Sync notes/i)
   })
 
   it('no activity count or date in the plate: a person card says their roles, never how active or when', async () => {
@@ -1362,8 +1362,8 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(panel.hidden).toBe(true)
     act(() => { window.location.hash = href })
     await waitFor(() => expect(panel.hidden).toBe(false))
-    const row = document.getElementById(card('project/kc-topic-space').getAttribute('href')!.slice(1))!
-    act(() => { window.location.hash = '#project-kc-topic-space' })
+    const row = document.getElementById(card('project/kb-topic-booth').getAttribute('href')!.slice(1))!
+    act(() => { window.location.hash = '#project-kb-topic-booth' })
     await waitFor(() => expect((row.closest('[data-rim-panel]') as HTMLElement).hidden).toBe(false))
   })
 
@@ -1374,25 +1374,25 @@ describe('the board’s plate (iteration 4m; spaced, with its connections, 4n): 
     expect(still.querySelector('.react-flow')).toBeNull()
     expect(still.querySelector('[aria-pressed]')).toBeNull() // no toggle without script: the lists hold everything
     expect([...still.querySelectorAll('.portal-map-still-h')].map(h => h.textContent)).toEqual([
-      'Projects by home', 'People', 'Regen Commons', 'Funding calls', 'Docs & artifacts',
+      'Projects by home', 'People', 'Reeds Commons', 'Funding calls', 'Docs & artifacts',
     ])
     const [byHome, people, joint, calls, docs] = [...still.querySelectorAll<HTMLUListElement>('ul.portal-map-still')]
     const homeHrefs = [...byHome!.querySelectorAll('a.hnode')].map(a => a.getAttribute('href'))
-    expect(homeHrefs.slice(0, 2)).toEqual(['#org-regen-coordination', '#project-org-os'])
-    const rkc = homeHrefs.indexOf('#org-regen-knowledge-commons')
-    expect(homeHrefs.slice(rkc, rkc + 11)).toEqual([
-      '#org-regen-knowledge-commons', '#project-org-os-kms', '#project-rkc-portal', '#project-kc-topic-space', '#project-regen-knowledge-garden', '#project-toolkit-master-doc',
-      '#project-v1-commons-pipeline', '#project-ontology-v1', '#project-toolkit-writing-pipeline', '#call-regen-knowledge-commons-sync', '#document-master-doc',
+    expect(homeHrefs.slice(0, 2)).toEqual(['#org-reeds-cooperations', '#project-orb-kit'])
+    const rhc = homeHrefs.indexOf('#org-reeds-hearthold-commons')
+    expect(homeHrefs.slice(rhc, rhc + 11)).toEqual([
+      '#org-reeds-hearthold-commons', '#project-orb-kit-lib', '#project-rhc-portal', '#project-kb-topic-booth', '#project-reeds-hearthold-garden', '#project-toolkit-field-book',
+      '#project-v1-commons-conveyor', '#project-ontology-first', '#project-toolkit-writing-bench', '#call-reeds-hearthold-commons-sync', '#document-field-book',
     ])
     const rows = [...people!.querySelectorAll(':scope > li')]
-    expect(rows.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Lu', 'Ada', 'Dev', 'Max', 'Rae', 'Kai', 'Teo', 'Lee', 'Hana'])
-    expect([...rows[0]!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(expect.arrayContaining(['#project-co-fund', '#project-org-os', '#org-rede-dao']))
+    expect(rows.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Nia', 'Ada', 'Dev', 'Max', 'Rae', 'Kai', 'Teo', 'Lee', 'Hana'])
+    expect([...rows[0]!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(expect.arrayContaining(['#project-coin-jar', '#project-orb-kit', '#org-reach-guild']))
     const items = [...joint!.querySelectorAll(':scope > li')]
-    expect(items.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Regen Commons', 'Funding Commons', 'A joint proposal for local AI', 'A call for local AI'])
+    expect(items.map(li => li.querySelector('.hnode-n')!.textContent)).toEqual(['Reeds Commons', 'Furrow Commons', 'A joint proposal for a kiln', 'A call for shared kilns'])
     expect(items[0]!.querySelector('.portal-band-line')!.textContent).toBe(PORTAL_RIM_MEMBERS.jointFundraising!.proposedContainer!.note)
-    expect(items[2]!.querySelector('.portal-band-line')!.textContent).toBe('for A call for local AI · centred on KOI')
-    expect([...calls!.querySelectorAll('.hnode-n')].map(n => n.textContent)).toEqual(['Nodes for science and safety'])
-    expect([...byHome!.querySelectorAll('.hnode-n')].map(n => n.textContent)).toContain('Greenpill Network')
+    expect(items[2]!.querySelector('.portal-band-line')!.textContent).toBe('for A call for shared kilns · centred on KOF')
+    expect([...calls!.querySelectorAll('.hnode-n')].map(n => n.textContent)).toEqual(['Rooms for tools and repair'])
+    expect([...byHome!.querySelectorAll('.hnode-n')].map(n => n.textContent)).toContain('Grove Network')
     expect([...docs!.querySelectorAll('.hnode-n')].map(n => n.textContent)).toEqual(['Docs · 1'])
   })
 })
@@ -1438,7 +1438,7 @@ describe('the public preview', () => {
 describe('the rc skin: top, hero and foot', () => {
   const RC: PortalModel = {
     ...PORTAL_NETWORK_PUBLIC, skin: 'rc', peopleMode: 'none', people: undefined, membersOrigin: '',
-    org: { name: 'Regen Coordination', mark: '/assets/mark.svg', tagline: 'Collaborative Pathways to Regeneration', phrase: '', since: '', description: 'A network of networks.' },
+    org: { name: 'Reeds Cooperations', mark: '/assets/mark.svg', tagline: 'Collaborative Pathways to Regeneration', phrase: '', since: '', description: 'Makers who keep one workshop.' },
     facts: [{ figure: '3', label: 'organisations' }],
     links: [{ name: 'Forum', href: 'https://hub.regencoordination.xyz' }],
     builtAt: '2026-11-20T10:00:00Z',
@@ -1456,7 +1456,7 @@ describe('the rc skin: top, hero and foot', () => {
   it('the hero has one H1, the org name, and the tagline once, as a paragraph', () => {
     portal(RC)
     const h1 = screen.getAllByRole('heading', { level: 1 })
-    expect(h1.map(h => h.textContent)).toEqual(['Regen Coordination'])
+    expect(h1.map(h => h.textContent)).toEqual(['Reeds Cooperations'])
     const tag = screen.getAllByText('Collaborative Pathways to Regeneration')
     expect(tag).toHaveLength(1)
     expect(tag[0]!.tagName).toBe('P')
@@ -1474,11 +1474,11 @@ describe('the rc skin: top, hero and foot', () => {
     expect(screen.getAllByRole('contentinfo').at(-1)!.textContent).toContain('Text: MIT License')
   })
   it('under 900px the links leave the bar for the sheet, after the sections; the org name never breaks mid-word (M1)', () => {
-    portal({ ...RC, links: [{ name: 'Forum', href: 'https://hub.regencoordination.xyz' }, { name: 'GitHub', href: 'https://github.com/regen-coordination' }] })
+    portal({ ...RC, links: [{ name: 'Forum', href: 'https://hub.regencoordination.xyz' }, { name: 'GitHub', href: 'https://github.com/reeds-cooperations' }] })
     const sheet = [...document.querySelectorAll<HTMLAnchorElement>('.portal-sheet a')]
     const names = sheet.map(a => a.textContent)
     expect(names.slice(-2)).toEqual(['Forum →', 'GitHub →'])
-    expect(sheet.at(-1)!.getAttribute('href')).toBe('https://github.com/regen-coordination')
+    expect(sheet.at(-1)!.getAttribute('href')).toBe('https://github.com/reeds-cooperations')
     expect(sheet.slice(-2).every(a => a.classList.contains('portal-sheet-a'))).toBe(true)
     // the bar's own links stay for the wide page
     expect(document.querySelectorAll('.portal-top .portal-nav > .portal-link')).toHaveLength(2)
@@ -1503,7 +1503,7 @@ describe('the rc skin: top, hero and foot', () => {
     expect(foot.textContent).toContain('Built 2026-11-19')
     expect(foot.textContent).not.toContain('2026-11-20')
     cleanup()
-    portal({ ...RC, links: [{ name: 'GitHub', href: 'https://github.com/regen-coordination' }] })
+    portal({ ...RC, links: [{ name: 'GitHub', href: 'https://github.com/reeds-cooperations' }] })
     expect(screen.getByRole('contentinfo').textContent).not.toContain('Want your organisation here?')
   })
   it('with no skin the page draws as before: no rc hero, no links, no confirm line', () => {
@@ -1679,7 +1679,7 @@ describe('the rc sections: Network (the board, no people), Projects, Tooling, Or
     expect(flagged()).toEqual([])
   })
 
-  it('the RKC board keeps its heading; a model with these sections not in its views draws none of them', () => {
+  it('the RHC board keeps its heading; a model with these sections not in its views draws none of them', () => {
     portal(PORTAL_NETWORK_PUBLIC)
     expect(section('How these projects connect')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
@@ -1724,7 +1724,7 @@ describe('the rc portal: one tab stop for the board, a skip link, touch targets,
     expect(document.body.textContent).not.toContain('The same entries are listed as rows below.')
   })
 
-  it('under rc the plate has the stable id network and the nav lists Network first; RKC keeps both as they were', () => {
+  it('under rc the plate has the stable id network and the nav lists Network first; RHC keeps both as they were', () => {
     portal(PORTAL_RC_PUBLIC)
     expect(section('Network').id).toBe('network')
     const nav = within(screen.getByRole('banner')).getByRole('navigation', { name: 'The portal' })
@@ -1734,7 +1734,7 @@ describe('the rc portal: one tab stop for the board, a skip link, touch targets,
     cleanup()
     portal(PORTAL_NETWORK_PUBLIC)
     expect(section('How these projects connect').id).not.toBe('network')
-    // RKC's Network is its rim radial, already in its nav once; the plate adds no second anchor of that id
+    // RHC's Network is its rim radial, already in its nav once; the plate adds no second anchor of that id
     expect(document.querySelectorAll('.portal-nav-a[href="#network"]')).toHaveLength(1)
     expect(document.querySelectorAll('#network')).toHaveLength(1)
     expect(document.querySelector('.portal-plate')!.id).toBe('')

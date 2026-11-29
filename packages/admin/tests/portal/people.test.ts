@@ -58,18 +58,18 @@ describe('peopleOn', () => {
 describe('membershipsOf', () => {
   const f: PeopleFile = {
     people: [
-      person({ handle: 'h-m1', title: 'Ana', roles: [{ on: 'project/alpha', role: 'lead' }, { on: 'organization/greenpill', role: 'member' }, { on: 'organization/refi-dao', role: 'member' }] }),
-      person({ handle: 'h-m2', title: 'Beto', consent_status: 'unasked', consent_note: null, roles: [{ on: 'organization/greenpill', role: 'member' }] }),
-      person({ handle: 'h-m3', title: 'Caio', withdrawn: '2026-11-03', roles: [{ on: 'organization/bread-cooperative', role: 'member' }] }),
+      person({ handle: 'h-m1', title: 'Ana', roles: [{ on: 'project/alpha', role: 'lead' }, { on: 'organization/grove', role: 'member' }, { on: 'organization/reach-guild', role: 'member' }] }),
+      person({ handle: 'h-m2', title: 'Beto', consent_status: 'unasked', consent_note: null, roles: [{ on: 'organization/grove', role: 'member' }] }),
+      person({ handle: 'h-m3', title: 'Caio', withdrawn: '2026-11-03', roles: [{ on: 'organization/brook-cooperative', role: 'member' }] }),
       person({ handle: 'h-m4', title: 'Dani', roles: [{ on: 'project/alpha', role: 'participant' }] }),
     ],
   }
   it('hands each person’s organisations, aligned with the file, under the same consent rule as projects', () => {
     const m = membershipsOf(f)
     expect(m).toEqual([
-      { name: 'Ana', confirmed: true, memberOf: ['organization/greenpill', 'organization/refi-dao'] },
-      { name: 'Beto', confirmed: false, memberOf: ['organization/greenpill'] },
-      { name: 'Caio', confirmed: false, withdrawn: true, memberOf: ['organization/bread-cooperative'] },
+      { name: 'Ana', confirmed: true, memberOf: ['organization/grove', 'organization/reach-guild'] },
+      { name: 'Beto', confirmed: false, memberOf: ['organization/grove'] },
+      { name: 'Caio', confirmed: false, withdrawn: true, memberOf: ['organization/brook-cooperative'] },
       { name: 'Dani', confirmed: true, memberOf: [] },
     ])
   })
@@ -78,9 +78,9 @@ describe('membershipsOf', () => {
     for (const s of ['h-m1', 'h-m2', 'Full Invented Name', 'Invented Org', '2026-11-01, signal', 'ask@example.org']) expect(json).not.toContain(s)
   })
   it('a member role is not a role on a project: peopleOn ignores it, and carries the person’s organisations', () => {
-    expect(peopleOn(f, 'organization/greenpill')).toEqual([])
+    expect(peopleOn(f, 'organization/grove')).toEqual([])
     expect(peopleOn(f, 'project/alpha')).toEqual([
-      { name: 'Ana', role: 'lead', contact: 'ask@example.org', confirmed: true, memberOf: ['organization/greenpill', 'organization/refi-dao'] },
+      { name: 'Ana', role: 'lead', contact: 'ask@example.org', confirmed: true, memberOf: ['organization/grove', 'organization/reach-guild'] },
       { name: 'Dani', role: 'participant', contact: 'ask@example.org', confirmed: true },
     ])
   })

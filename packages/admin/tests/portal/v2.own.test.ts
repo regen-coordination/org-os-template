@@ -107,7 +107,7 @@ describe('a date says what it is', () => {
     for (const o of [{ publicUse: 'source-linked-unreviewed' }, { publicUse: 'ok-with-caveat', review: 'unclear' }]) { expect(d(o).meta, JSON.stringify(o)).toMatch(/unreviewed|unclear|AI/i); expect(d(o).dated, JSON.stringify(o)).toBeUndefined(); expect(d(o).date).toBe('2026-11-20') }
     expect(d({ publicUse: 'reviewed-for-explanation', review: 'reviewed', maturity: 'reviewed' }).dated).toBe('reviewed')
   })
-  // Luiz, 29 Nov 2026: only the answer Reviewed makes a note say reviewed. A maturity a review gives is what kms, the Hub and the
+  // The operator, 29 Nov 2026: only the answer Reviewed makes a note say reviewed. A maturity a review gives is what kms, the Hub and the
   // network's reading go by; a day in last_reviewed is not (an earlier answer may have written it).
   it('read through the network: only a note whose maturity a review gives, and which the reading calls reviewed, says reviewed', async () => {
     const { admit } = await import('../../server/portal/v2/membrane.ts')

@@ -22,7 +22,7 @@ export interface MapNodeData {
   item: MapItem; facts: string; factsKept?: string; states: NodeState[]; need?: string; order?: number; href?: string
   /** A sentence more, shown on hover (the node's title): what a proposed node's facts line cannot hold. */
   note?: string
-  /** The name as drawn, when the frame round the node already says its first words ("portal" in the Regen Knowledge
+  /** The name as drawn, when the frame round the node already says its first words ("portal" in the Reeds Hearthold
    *  Commons' frame). The full `item.name` stays the node's accessible name, and its title. */
   shown?: string
   /** The glyph drawn in place of the kind's (the portal's kinds: a project, a call, a funding call). */

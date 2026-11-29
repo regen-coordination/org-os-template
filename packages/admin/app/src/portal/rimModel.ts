@@ -1,8 +1,8 @@
 /** The rim radial's model (iteration 4k, its people in 4n): what is drawn, from the portal model; rimLayout.ts places it
- *  and RimRadial.tsx draws it. The radial shows how the Regen Knowledge Commons reaches outward — through what, to whom —
+ *  and RimRadial.tsx draws it. The radial shows how the Reeds Hearthold Commons reaches outward — through what, to whom —
  *  and nothing else (rulings R73, R75); the board above it is the list of everything.
  *
- *  - The centre: the Regen Knowledge Commons. Its projects are not drawn here (its panel and the board hold them).
+ *  - The centre: the Reeds Hearthold Commons. Its projects are not drawn here (its panel and the board hold them).
  *  - Rim 1, "Through": the bridges, what a record ties directly to the centre that itself ties outward: the organisation
  *    it is `part_of` ("part of"), its people (one node, "People of the RKC", "n active": who carries the rest), the joint
  *    fundraising ("fundraising", dashed while unconfirmed) and the container proposed for it ("proposed", dashed: a
@@ -71,7 +71,7 @@ export interface RimPerson {
   unconfirmed: boolean; withdrawn?: boolean
   /** Active (R54); `activeBy: 'work'` when by an item alone. A yes or no only, never a count or a date. */
   active?: boolean; activeBy?: 'work'
-  /** Their second line: their roles ("lead · participant"), else what they belong to ("member of Regen Coordination"). */
+  /** Their second line: their roles ("lead · participant"), else what they belong to ("member of Reeds Cooperations"). */
   sub: string
   /** The projects among the nodes they lead, take part in or bring (a project's panel names them). */
   projects: string[]
@@ -98,14 +98,14 @@ const uniq = <T,>(xs: T[]) => [...new Set(xs)]
 /** The roles that put a person on a project (what lighting them lights). */
 const PROJECT_ROLES = new Set(['lead', 'participant', 'brings'])
 
-/** Whether `name` starts with `prefix` as whole words ("Regen Knowledge Commons sync", not "Regen Knowledge Commonsfest"). */
+/** Whether `name` starts with `prefix` as whole words ("Reeds Hearthold Commons sync", not "Reeds Hearthold Commonsfest"). */
 const startsWithWords = (name: string, prefix: string) => {
   const [n, p] = [name.trim().toLowerCase(), prefix.trim().toLowerCase()]
   return p !== '' && n.startsWith(p) && (n.length === p.length || /[^\p{L}\p{N}]/u.test(n[p.length]!))
 }
 
-/** A name as drawn where a label already says its first words: "portal" for "Regen Knowledge Commons portal" in the
- *  Regen Knowledge Commons frame (the board) or on its rim, so three of its components do not all read "Regen Knowledge
+/** A name as drawn where a label already says its first words: "portal" for "Reeds Hearthold Commons portal" in the
+ *  Reeds Hearthold Commons frame (the board) or on its rim, so three of its components do not all read "Reeds Hearthold
  *  Com…". Undefined when nothing is dropped (the name does not start with the label as whole words, or would be left
  *  empty). */
 export function shownIn(name: string, label: string): string | undefined {

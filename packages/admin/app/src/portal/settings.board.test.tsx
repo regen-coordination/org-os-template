@@ -24,7 +24,7 @@ const toggles = async (model: PortalModel) => {
 }
 
 describe('the board’s toggles', () => {
-  it('the RKC settings keep all three', async () => {
+  it('the RHC settings keep all three', async () => {
     expect(await toggles(PORTAL_RIM_MEMBERS)).toEqual(['Docs & artifacts', 'Funding calls', 'Calls & funds'])
   })
 

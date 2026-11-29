@@ -257,19 +257,19 @@ describe('LAYOUT', () => {
 
 describe('layoutGroups (a network map, grouped)', () => {
   const groups = [
-    { label: 'ReFi DAO', ids: ['a', 'b', 'c'] }, { label: 'Regen Coordination', ids: ['d'] },
-    { label: 'Metagov', ids: ['e', 'a'] }, { label: 'Empty', ids: [] }, { label: 'Independent', ids: ['f', 'g'] },
+    { label: 'Reach Guild', ids: ['a', 'b', 'c'] }, { label: 'Reeds Cooperations', ids: ['d'] },
+    { label: 'Meadow Lab', ids: ['e', 'a'] }, { label: 'Empty', ids: [] }, { label: 'Independent', ids: ['f', 'g'] },
   ]
   for (const width of [1000, 340]) {
     it(`each node once, inside its labelled frame, none overlapping, every frame within the width (${width})`, () => {
       const l = layoutGroups(groups, { width })
       expect(l.nodes.map(n => n.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
-      expect(l.frames!.map(f => f.label)).toEqual(['ReFi DAO', 'Regen Coordination', 'Metagov', 'Independent'])
+      expect(l.frames!.map(f => f.label)).toEqual(['Reach Guild', 'Reeds Cooperations', 'Meadow Lab', 'Independent'])
       expect(overlaps(l)).toEqual([])
       const at = byId(l)
       groups.filter(g => g.ids.length).forEach(g => {
         const f = l.frames!.find(x => x.label === g.label)!
-        for (const id of g.ids.filter(id => g.label !== 'Metagov' || id !== 'a')) {
+        for (const id of g.ids.filter(id => g.label !== 'Meadow Lab' || id !== 'a')) {
           const n = at.get(id)!
           expect(n.x >= f.x + GROUP.pad && n.x + n.w <= f.x + f.w - GROUP.pad && n.y >= f.y + GROUP.head + GROUP.pad && n.y + LAYOUT.nodeH <= f.y + f.h, id).toBe(true)
         }
@@ -300,9 +300,9 @@ describe('layoutGroups (a network map, grouped)', () => {
 describe('layoutGroups as one board (a column per home, from the core out; the people with what is beside them)', () => {
   const ids = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i + 1}`)
   const board = [
-    { label: 'Regen Knowledge Commons', ids: ids('k', 7), columns: 1 }, { label: 'Its calls', ids: ids('s', 1), columns: 1 },
-    { label: 'Regen Coordination', ids: ids('c', 2), columns: 1 }, { label: 'ReFi DAO', ids: ids('r', 3), columns: 1 },
-    { label: 'Metagov', ids: ids('m', 1), columns: 1 }, { label: 'Bread Cooperative', ids: ids('b', 1), columns: 1 },
+    { label: 'Reeds Hearthold Commons', ids: ids('k', 7), columns: 1 }, { label: 'Its calls', ids: ids('s', 1), columns: 1 },
+    { label: 'Reeds Cooperations', ids: ids('c', 2), columns: 1 }, { label: 'Reach Guild', ids: ids('r', 3), columns: 1 },
+    { label: 'Meadow Lab', ids: ids('m', 1), columns: 1 }, { label: 'Brook Cooperative', ids: ids('b', 1), columns: 1 },
     { label: 'People', ids: ids('p', 4), beside: { p1: ['i1'], p3: ['i2', 'i3', 'i4'] } },
     { label: 'Joint fundraising', ids: ids('j', 5), columns: 2, span: ['j1'] },
   ]
@@ -342,8 +342,8 @@ describe('layoutGroups as one board (a column per home, from the core out; the p
       expect([...widths][0]!).toBeGreaterThanOrEqual(GROUP.nodeLeast)
       for (const g of homes) expect(new Set(g.ids.map(id => byId(l).get(id)!.x)).size).toBe(1)
       // the core's column first, at the top
-      expect(frame(l, 'Regen Knowledge Commons').y).toBe(0)
-      expect(frame(l, 'Regen Knowledge Commons').x).toBeLessThan(frame(l, 'Its calls').x)
+      expect(frame(l, 'Reeds Hearthold Commons').y).toBe(0)
+      expect(frame(l, 'Reeds Hearthold Commons').x).toBeLessThan(frame(l, 'Its calls').x)
     }
     // on a phone: every frame at the whole width, one under another
     const n = layoutGroups(board, { width: 334 })

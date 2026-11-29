@@ -398,9 +398,9 @@ describe('the project sections', () => {
 
   it('confirmedOnly: people are named only with their yes; the rest are counted where they belong; memberOf names only shown organisations', () => {
     const member = (id: string, name: string, over: Record<string, unknown> = {}) => ({ id, name, confirmed: true, memberOf: ['organization/a'], roles: [{ on: 'project/a', role: 'lead' as const }], ...over })
-    const rkcProject = project('r', { home: { id: 'organization/regen-knowledge-commons', name: 'RKC', linked: true } })
-    const out = confirmedOnly(withProjects([project('a'), rkcProject], {
-      organisations: [{ id: 'organization/a', name: 'A', line: '', projects: [] }, { id: 'organization/regen-knowledge-commons', name: 'RKC', line: '', projects: [] }],
+    const rhcProject = project('r', { home: { id: 'organization/reeds-hearthold-commons', name: 'RHC', linked: true } })
+    const out = confirmedOnly(withProjects([project('a'), rhcProject], {
+      organisations: [{ id: 'organization/a', name: 'A', line: '', projects: [] }, { id: 'organization/reeds-hearthold-commons', name: 'RHC', line: '', projects: [] }],
       people: [
         member('person-1', 'Yes', { memberOf: ['organization/a', 'organization/gone'] }),
         member('person-2', 'NOPE', { confirmed: false }),
@@ -411,7 +411,7 @@ describe('the project sections', () => {
       ],
     }))
     expect(out.people).toEqual([member('person-1', 'Yes')])
-    // NOPE: project a and organisation a; GONE: the RKC's project r; COUNCIL: organisation a only; NOTHING and EMPTY: nothing shown
+    // NOPE: project a and organisation a; GONE: the RHC's project r; COUNCIL: organisation a only; NOTHING and EMPTY: nothing shown
     expect(out.othersOn).toEqual({ 'project/a': 1, 'organization/a': 2, 'project/r': 1 })
     expect(out.othersInRkc).toBe(3) // everyone unnamed with something shown is on rim 1 now: NOPE, GONE and COUNCIL
     expect(JSON.stringify(out)).not.toMatch(/NOPE|GONE|COUNCIL|NOTHING|EMPTY/)
@@ -612,7 +612,7 @@ describe('the rc sections (spec 2026-11-12 §5): Projects, Tooling, Organisation
     // a section with nothing in it is absent
     expect(portalSections({ ...PORTAL_RC_PUBLIC, tools: [] }, RC_NOW).map(s => s.id)).toEqual(['projects', 'organisations'])
   })
-  it('the RKC\'s sections are unchanged', () => {
+  it('the RHC\'s sections are unchanged', () => {
     expect(portalSections(PORTAL_NETWORK_MEMBERS, FIXED_NOW).map(s => s.id)).toEqual(['network', 'funding', 'docs', 'participate'])
   })
   it('each has a one-sentence lead', () => {

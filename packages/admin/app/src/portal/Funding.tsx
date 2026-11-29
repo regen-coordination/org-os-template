@@ -66,8 +66,8 @@ function JointProject({ p, anchors, members }: { p: PortalProject; anchors: Set<
   )
 }
 
-/** Joint fundraising, first: the container proposed for fundraising together (Regen Commons, under discussion, with its
- *  note) and the matching layer behind it (the projects the settings name in `matching`, the RKC's Funding Commons and
+/** Joint fundraising, first: the container proposed for fundraising together (under discussion, with its
+ *  note) and the matching layer behind it (the projects the settings name in `matching`, the RKC's Furrow Commons and
  *  Weave, as the model holds them). Nothing when the model has none of these. */
 function JointFundraising({ joint, projects, matching, anchors, members }: {
   joint?: PortalModel['jointFundraising']; projects: PortalProject[]; matching: readonly string[]; anchors: Set<string>; members: boolean

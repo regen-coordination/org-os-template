@@ -61,7 +61,7 @@ describe('the network sections on the server', () => {
     expect(out).toContain('last checked 5 Nov 2026')
     expect(out).not.toContain('Connected, with no project here')
     expect(out).toContain('id="docs"')
-    expect(out).toContain('id="proposal-local-ai-bid"')
+    expect(out).toContain('id="proposal-kiln-bid"')
     expect(out).not.toMatch(/repos\//)
     expect(out).not.toMatch(/house/i)
     const pub = renderToString(<PortalPage model={PORTAL_NETWORK_PUBLIC} now={FIXED_NOW} />)

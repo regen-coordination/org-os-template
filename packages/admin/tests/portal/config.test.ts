@@ -5,26 +5,26 @@ import { describe, expect, it } from 'vitest'
 import { PortalConfigError, listPortals, parsePortalConfig, readPortalConfig } from '../../server/portal/config.ts'
 
 const FULL = `
-centre: organization/regen-knowledge-commons
+centre: organization/reeds-hearthold-commons
 include: { kinds: [project, call], ids: [project/x], depth: 2 }
 exclude: { kinds: [idea], ids: [project/y] }
 views: [board, network, funding, docs, participate]
 board: { toggles: [docs, calls, funds] }
-funding: { matching: [funding-commons, weave] }
+funding: { matching: [furrow-commons, willow] }
 docs: { first: [organization/a, organization/b] }
 audiences: { members: { publish: true }, public: { publish: false } }
-copy: { title: T, headline: H, short: RKC, confirm: "Be sure.", sections: { fund: F }, leads: { who: L } }
+copy: { title: T, headline: H, short: RHC, confirm: "Be sure.", sections: { fund: F }, leads: { who: L } }
 publish: { host: cloudflare-pages, project: river-portal, branch: main, url: https://river-portal.pages.dev }
 `
 
 describe('parsePortalConfig', () => {
   it('parses the full shape', () => {
-    const c = parsePortalConfig(FULL, 'rkc')
-    expect(c.name).toBe('rkc')
+    const c = parsePortalConfig(FULL, 'rhc')
+    expect(c.name).toBe('rhc')
     expect(c.settings).toEqual({
-      name: 'rkc', centre: 'organization/regen-knowledge-commons', short: 'RKC', confirm: 'Be sure.',
+      name: 'rhc', centre: 'organization/reeds-hearthold-commons', short: 'RHC', confirm: 'Be sure.',
       views: ['board', 'network', 'funding', 'docs', 'participate'], board: { toggles: ['docs', 'calls', 'funds'] },
-      funding: { matching: ['funding-commons', 'weave'] }, docs: { first: ['organization/a', 'organization/b'] },
+      funding: { matching: ['furrow-commons', 'willow'] }, docs: { first: ['organization/a', 'organization/b'] },
     })
     expect(c.scope).toEqual({ include: { kinds: ['project', 'call'], ids: ['project/x'], depth: 2 }, exclude: { kinds: ['idea'], ids: ['project/y'] } })
     expect(c.audiences.members.publish).toBe(true)
@@ -101,7 +101,7 @@ describe('listPortals / readPortalConfig', () => {
     expect(() => readPortalConfig(dir, 'zzz')).toThrow('no such portal')
   })
 
-  it.each(['RKC', '_draft'])('a file named %s.yaml is reported, not skipped or taken for the default', bad => {
+  it.each(['RHC', '_draft'])('a file named %s.yaml is reported, not skipped or taken for the default', bad => {
     const dir = mkdtempSync(join(tmpdir(), 'portals-'))
     mkdirSync(join(dir, 'portals'))
     writeFileSync(join(dir, 'portals/a.yaml'), 'centre: organization/a\n')
@@ -124,7 +124,7 @@ describe('listPortals / readPortalConfig', () => {
 })
 
 const RC = `
-centre: organization/regen-coordination
+centre: organization/reeds-cooperations
 views: [projects, tooling, organisations]
 skin: rc
 people: none
@@ -179,15 +179,15 @@ describe('parsePortalConfig: people-free branded portal keys', () => {
     err('copy: { description: "" }', /copy\.description must be a non-empty string/)
     err('copy: { description: [a] }', /copy\.description must be a non-empty string/)
   })
-  it('the RKC config parses to what it parsed to before, plus the defaults of the new keys', () => {
-    const c = parsePortalConfig(readFileSync(join(__dirname, '../fixtures/portal-rkc.yaml'), 'utf8'), 'rkc')
+  it('the RHC config parses to what it parsed to before, plus the defaults of the new keys', () => {
+    const c = parsePortalConfig(readFileSync(join(__dirname, '../fixtures/portal-rkc.yaml'), 'utf8'), 'rhc')
     expect(c).toEqual({
-      file: 'portals/rkc.yaml', name: 'rkc',
+      file: 'portals/rhc.yaml', name: 'rhc',
       settings: {
-        name: 'rkc', centre: 'organization/regen-knowledge-commons', views: ['board', 'network', 'funding', 'docs', 'participate'],
-        board: { toggles: ['docs', 'calls', 'funds'] }, funding: { matching: ['funding-commons', 'weave'] },
-        docs: { first: ['organization/regen-knowledge-commons', 'organization/regen-coordination'] },
-        short: 'RKC', confirm: 'Dashed = not yet confirmed. If it’s yours, tell Luiz in the RKC chat (or at the next sync) whether it’s right.',
+        name: 'rhc', centre: 'organization/reeds-hearthold-commons', views: ['board', 'network', 'funding', 'docs', 'participate'],
+        board: { toggles: ['docs', 'calls', 'funds'] }, funding: { matching: ['furrow-commons', 'willow'] },
+        docs: { first: ['organization/reeds-hearthold-commons', 'organization/reeds-cooperations'] },
+        short: 'RHC', confirm: 'Dashed = not yet confirmed. If it’s yours, tell whoever keeps this page in the RHC chat (or at the next sync) whether it’s right.',
       },
       scope: {}, audiences: { members: { publish: true }, public: { publish: false } }, copy: {},
       publish: { host: 'cloudflare-pages', project: 'test-commons-portal', branch: 'main', url: 'https://test-commons-portal.pages.dev' },
