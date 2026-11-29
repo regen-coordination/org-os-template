@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve, join, dirname as pathDirname } from 'node:path';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const VERBS = new Set(['lifecycle', 'bridge', 'render', 'federate', 'promote', 'init', 'publish', 'ingest', 'export', 'validate', 'claims', 'certified']);
+const VERBS = new Set(['lifecycle', 'bridge', 'render', 'federate', 'promote', 'init', 'publish', 'ingest', 'export', 'validate', 'claims', 'certified', 'articles']);
 
 function parseFlags(argv) {
   const args = [], flags = {};
@@ -85,6 +85,12 @@ export function dispatch(argv, opts = {}) {
     case 'promote':   return promote({ from: flags.from || '.', to: flags.to });
     case 'init':      return fw.initInstance({ dir, name: flags.name, adapter: flags.adapter || 'repo-data', target: flags.target || '.' });
     case 'publish':   return OPS.publish.run({ dir, flags: { dry: flags.dry === true, apply: flags.apply === true } });
+    case 'articles': {
+      // Called by a site's own build: a flag it does not know must not pass for one it does (a misspelt --dry would write).
+      const odd = Object.keys(flags).filter((k) => !['dir', 'out', 'config', 'dry'].includes(k));
+      if (args.length || odd.length || [flags.out, flags.config ?? ''].some((v) => typeof v !== 'string') || ![undefined, true].includes(flags.dry)) return { error: 'articles: --out <folder> [--dir .] [--config articles.yaml] [--dry]' };
+      return import('./articles/articles.mjs').then((m) => m.writeArticles({ dir, outDir: flags.out, ...(flags.config ? { config: flags.config } : {}), dry: flags.dry === true }));
+    }
     case 'claims': {
       if (args[0] === 'reconcile') return OPS['claims.reconcile'].run({ dir, flags: { dry: flags.dry === true } });
       return { error: `claims: unknown subcommand ${args[0]}` };
@@ -104,7 +110,7 @@ export function dispatch(argv, opts = {}) {
 // Process exit code for a verb's result. `{error}` (unknown verb / bad subcommand) always fails; `publish` and
 // `ingest` also fail on `{ok:false}` (operator errors, failed publish, refused mass delete). Other verbs keep
 // their existing behaviour: some (e.g. render) return fail-soft `ok:false` deliberately.
-const FAIL_ON_NOT_OK = new Set(['publish', 'ingest', 'validate', 'claims', 'certified']);
+const FAIL_ON_NOT_OK = new Set(['publish', 'ingest', 'validate', 'claims', 'certified', 'articles']);
 export function exitCodeFor(verb, result) {
   if (result && result.error) return 1;
   // Closing that stopped, or whose reads failed, is not a clean close (`initialize` keeps its fail-soft exit).
