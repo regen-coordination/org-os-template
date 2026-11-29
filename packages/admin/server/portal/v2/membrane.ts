@@ -58,6 +58,8 @@ function publicUse(r: Record<string, unknown>): string | undefined {
   const said = ['public_use', 'publicUse'].filter(k => r[k] !== undefined).map(k => r[k])
   return said.length > 0 && said.every(u => u === said[0] && typeof u === 'string' && PUBLIC_USE.includes(u)) ? said[0] as string : undefined
 }
+/** A maturity that a review gives, and no other answer does: what kms, the Hub and the network's reading call reviewed. */
+const reviewGiven = (r: Record<string, unknown>) => typeof r.maturity === 'string' && ['reviewed', 'field-informed', 'pattern-generating'].includes(r.maturity)
 const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
 
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or
@@ -153,7 +155,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
     const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
     const dated = out.date ? DATED.get(raw.short?.dateKind) : undefined
-    if (dated && !(mark && dated === 'reviewed')) out.dated = dated // what is marked is not said to be reviewed
+    // only what a person reviewed is said to be reviewed: not what is marked, nor what carries a day and no review
+    if (dated && (dated !== 'reviewed' || (!mark && raw.review === 'reviewed' && reviewGiven(raw)))) out.dated = dated
     return out
   },
   // the group's own note, as it published it: its title, its review and where it is; nothing it says of who found it
@@ -161,7 +164,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const both = [raw.note, raw.home], title = word(raw.note.title)
     if (!title || !both.every(r => publicUse(r) && kept(r) && !CLAIMED.some(k => Object.hasOwn(r, k)))) return null
     const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : both.some(r => r.ai_assisted === true && r.maturity === 'reviewed') ? 'review unclear' : undefined
-    const out = item({ title, href: raw.href, meta: mark, ...(mark ? {} : { date: raw.note.last_reviewed }) }) // what is marked has no date of review
+    // a day of review shows only where both records have a maturity a review gives: an earlier answer may have written it
+    const out = item({ title, href: raw.href, meta: mark, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
     if (out.date) out.dated = 'reviewed'
     return out
   },

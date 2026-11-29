@@ -97,7 +97,7 @@ describe('the Library starter', () => {
 describe('a date says what it is', () => {
   it('a note\'s date is when it was reviewed, or when it was first read', async () => {
     const { admit } = await import('../../server/portal/v2/membrane.ts')
-    const d = (dateKind: unknown) => (admit('published as plain files', { publicUse: 'reviewed-for-explanation', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind } }) as { dated?: string }).dated
+    const d = (dateKind: unknown) => (admit('published as plain files', { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', review: 'reviewed', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind } }) as { dated?: string }).dated
     expect(d('reviewed')).toBe('reviewed'); expect(d('firstSeen')).toBe('first read'); expect(d('created')).toBe('posted')
     for (const k of [undefined, 'x', M, 7, '__proto__']) expect(d(k), String(k)).toBeUndefined()
   })
@@ -105,6 +105,23 @@ describe('a date says what it is', () => {
     const { admit } = await import('../../server/portal/v2/membrane.ts')
     const d = (o: object) => admit('published as plain files', { short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'reviewed' }, ...o }) as { dated?: string; meta?: string; date?: string }
     for (const o of [{ publicUse: 'source-linked-unreviewed' }, { publicUse: 'ok-with-caveat', review: 'unclear' }]) { expect(d(o).meta, JSON.stringify(o)).toMatch(/unreviewed|unclear|AI/i); expect(d(o).dated, JSON.stringify(o)).toBeUndefined(); expect(d(o).date).toBe('2026-11-20') }
-    expect(d({ publicUse: 'reviewed-for-explanation', review: 'reviewed' }).dated).toBe('reviewed')
+    expect(d({ publicUse: 'reviewed-for-explanation', review: 'reviewed', maturity: 'reviewed' }).dated).toBe('reviewed')
+  })
+  // Luiz, 29 Nov 2026: only the answer Reviewed makes a note say reviewed. A maturity a review gives is what kms, the Hub and the
+  // network's reading go by; a day in last_reviewed is not (an earlier answer may have written it).
+  it('read through the network: only a note whose maturity a review gives, and which the reading calls reviewed, says reviewed', async () => {
+    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const d = (o: object) => (admit('published as plain files', { publicUse: 'ok-with-caveat', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'reviewed' }, ...o }) as { dated?: string }).dated
+    for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) expect(d({ maturity, review: 'reviewed' }), maturity).toBe('reviewed')
+    const first = (o: object) => (admit('published as plain files', { short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'firstSeen' }, ...o }) as { dated?: string }).dated
+    for (const o of [{ publicUse: 'source-linked-unreviewed', maturity: 'raw', review: 'unreviewed' }, { publicUse: 'ok-with-caveat', maturity: 'draft', review: 'unreviewed' }]) expect(first(o), JSON.stringify(o)).toBe('first read')
+    for (const o of [{}, { review: 'reviewed' }, { maturity: 'reviewed' }, ...['draft', 'raw', 'source-linked', 'structured', '', 'Reviewed', undefined, null, ['reviewed']].map(maturity => ({ maturity, review: 'reviewed' })), ...['unreviewed', 'unclear', 'x', undefined].map(review => ({ maturity: 'reviewed', review }))]) expect(d(o), JSON.stringify(o)).toBeUndefined()
+  })
+  it('a group\'s own: a draft with a public use and an earlier day of review does not say reviewed, nor show the day', async () => {
+    for (const maturity of ['draft', 'raw', 'source-linked', undefined, 'Reviewed']) for (const where of ['home', 'public', 'both']) {
+      const [i] = await items(repo({ own: [n('1', where === 'public' ? {} : { maturity })], published: [n('1', where === 'home' ? {} : { maturity })] }))
+      expect([i!.dated, i!.date], `${maturity} ${where}`).toEqual([undefined, undefined])
+    }
+    for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) expect((await items(repo({ own: [n('1', { maturity })], published: [n('1', { maturity })] })))[0]!.dated, maturity).toBe('reviewed')
   })
 })
