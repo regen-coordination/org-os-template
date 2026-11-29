@@ -24,7 +24,7 @@ export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as c
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
-export interface ShelfNote { title: string; library: string; how: 'site' | 'files'; read: string; href?: string; review?: 'unreviewed' | 'unclear' }
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account'; read: string; href?: string; review?: 'unreviewed' | 'unclear' }
 /** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
 export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
@@ -196,7 +196,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (!Array.isArray(m.notes) || m.notes.length === 0) bad(`${at}.notes must be a list of at least one note, not ${show(m.notes)}`)
       const notes = (m.notes as unknown[]).map((x, j) => {
         const w = `${at}.notes[${j}]`, n = mapping(x, w, NOTE_KEYS)
-        const how = oneOf(n.how, ['site', 'files'] as const, `${w}.how`)
+        const how = oneOf(n.how, ['site', 'files', 'account'] as const, `${w}.how`)
         const read = text1(n.read instanceof Date ? n.read.toISOString().slice(0, 10) : n.read, `${w}.read`); if (!DAY.test(read) || Number.isNaN(Date.parse(read))) bad(`${w}.read ${show(read)} must be a day, YYYY-MM-DD`)
         const note: ShelfNote = { title: text1(n.title, `${w}.title`), library: text1(n.library, `${w}.library`), how, read }
         if (n.href !== undefined) { const h = text1(n.href, `${w}.href`); if (!HTTPS.test(h)) bad(`${w}.href ${show(h)} must be an https:// address`); note.href = h }

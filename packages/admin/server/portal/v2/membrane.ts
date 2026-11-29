@@ -105,6 +105,10 @@ function fundingEntry(raw: RawFunding): WallItem | null {
   return item({ title: word(e.name) ?? word(e.title), meta: `${what} · ${meta}`, href: e.url ?? e.homepage })
 }
 
+/** How a note was read, for a line of its own and for one that follows the library's name. */
+const HOW_READ: Record<ShelfNote['how'], readonly [string, string]> = {
+  site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'],
+}
 /** The reading's word for what a date is of, in a reader's. Any other word is not repeated. */
 const DATED = new Map<unknown, NonNullable<WallItem['dated']>>([['reviewed', 'reviewed'], ['firstSeen', 'first read'], ['created', 'posted']])
 /** Any of these on a note says it was published on another group's behalf (kms claims): it is not the group's own. */
@@ -176,10 +180,10 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   // a note of a commons (spec 2026-11-29 §9): the keeper of the page read it and wrote where, how and when. Its title is
   // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
   'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
-    const n = raw.note, how = n.how === 'site' ? 'read on its public site' : 'read from its own files'
+    const n = raw.note, [how, via] = HOW_READ[n.how]
     const mark = n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? 'review unclear' : undefined
     const out = raw.as === 'record'
-      ? item({ title: n.library, text: n.title, caption: how, meta: mark, href: n.href, date: n.read })
+      ? item({ title: n.library, text: n.title, caption: via, meta: mark, href: n.href, date: n.read })
       : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
     if (out.date) out.dated = 'read'
     const shelf = word(raw.shelf), library = word(n.library)

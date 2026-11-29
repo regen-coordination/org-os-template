@@ -36,6 +36,7 @@ describe('the file', () => {
     ['a key that is not one', 'shelves: [{ name: A, owner: x, notes: [{ title: t, library: l, how: site, read: 2026-11-28 }] }]'],
     ['a person in a note', 'shelves: [{ name: A, notes: [{ title: t, library: l, how: site, read: 2026-11-28, by: x }] }]'],
     ['a way of reading that is none', 'shelves: [{ name: A, notes: [{ title: t, library: l, how: asked, read: 2026-11-28 }] }]'],
+    ['no way of reading', 'shelves: [{ name: A, notes: [{ title: t, library: l, read: 2026-11-28 }] }]'],
     ['a word of review that is none', 'shelves: [{ name: A, notes: [{ title: t, library: l, how: site, read: 2026-11-28, review: reviewed }] }]'],
     ['a day that is none', 'shelves: [{ name: A, notes: [{ title: t, library: l, how: site, read: soon }] }]'],
     ['an address that is not https', 'shelves: [{ name: A, notes: [{ title: t, library: l, how: site, read: 2026-11-28, href: "http://a.example" }] }]'],
@@ -71,7 +72,7 @@ describe('the Collections board', () => {
   it('each note: its title, its library, how it was read, when it was read, its mark', async () => {
     const i = (await board('collections')).items
     expect(i[0]).toMatchObject({ title: 'What a place is', text: 'Reed Library · read on its public site', date: '2026-11-28', dated: 'read', href: 'https://reed.example/note' })
-    expect(i[2]).toMatchObject({ title: 'Founding team', text: 'Grove Commons · read from its own files', meta: 'review unclear' }); expect(i[2]).not.toHaveProperty('href')
+    expect(i[2]).toMatchObject({ title: 'Founding team', text: 'Grove Commons · read from its own files', meta: 'review unclear' }); expect((await board('collections', { shelves: [{ name: 'A', notes: [NOTE('From an account', { how: 'account' })] }] })).items[0]!.text).toBe('Reed Library · read from its own account'); expect(i[2]).not.toHaveProperty('href')
     expect(i[3]).toMatchObject({ meta: 'unreviewed' }); expect(i[0]).not.toHaveProperty('meta')
   })
   it('draws each subject in its own section, its left column first, so that a phone reads it above the notes', async () => {
@@ -96,8 +97,10 @@ describe('the Record of the notes behind them', () => {
   })
   it('says read, never posted, in every drawing; a title links to where the note is', async () => {
     for (const t of LOOK_THEMES) { const h = html(await build({ theme: t })); expect(h, t).toContain('read'); expect(h, t).not.toMatch(/posted an update|via Certified|posted/) }
-    const h = html(await build()); expect(h).toContain('href="https://reed.example/note"')
-    for (const s of ['Four ways to fund', 'Grove Commons']) expect(h).toContain(s)
+    const h = html(await build({ shelves: [{ name: 'A', notes: [NOTE('From a site'), NOTE('From files', { how: 'files' }), NOTE('From an account', { how: 'account' })] }] })); for (const s of ['via its public site', 'via its own files', 'via its own account']) expect(h, s).toContain(s)
+    expect(html(await build())).toContain('href="https://reed.example/note"'); expect(h).not.toMatch(/read on its public site in/)
+    const h2 = html(await build()); expect(h2).toContain('href="https://reed.example/note"')
+    for (const s of ['Four ways to fund', 'Grove Commons']) expect(h2).toContain(s)
   })
   it('names people nobody said yes to from no title', async () => {
     const m = await build({ shelves: [{ name: 'A', notes: [NOTE('A talk with Zed Quillon'), NOTE('Another note')] }] }, 'people:\n  - { handle: zed-q, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n')
