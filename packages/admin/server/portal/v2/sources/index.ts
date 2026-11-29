@@ -61,7 +61,7 @@ function readSnapshot(dir: string) {
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
-  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false ? { connect: false } : {}) }))
+  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false || saysNobody(a) ? { connect: false } : {}) }))
   return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more }
 }
 
@@ -114,8 +114,8 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
-  const off = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const }) : r)
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length))) }
+  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const }) : r)
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path), off = withQuiet(listed, s.roster, s.rows); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length))) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
@@ -125,15 +125,24 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   try {
     const table = db.prepare('SELECT name, did FROM members ORDER BY rowid').all() as { name: string; did: string | null }[]
     rosterRows = dir && existsSync(join(dir, 'members.json'))
-      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(m.connect === false ? { connect: false } : {}) }))
+      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(m.connect === false || saysNobody(m) ? { connect: false } : {}) }))
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
-  return mark(readerOf(...without(off, rosterRows, rows)))
+  return mark(readerOf(...without(withQuiet(listed, rosterRows, rows), rosterRows, rows)))
 }
 
 type Rows = { uri: string; did: string; collection: string; record_json: string }[]
 /** The roster and the records without any group on the list, nor any record that points at one. */
+/** Whether what a group says of being connected (`connecting` on its profile, which a snapshot repeats on its account) is
+ *  anything but `anyone`: `nobody`, and any word not known. No word at all is not a word. */
+const saysNobody = (v: unknown): boolean => v !== null && typeof v === 'object' && Object.hasOwn(v, 'connecting') && (v as { connecting?: unknown }).connecting !== 'anyone'
+/** The leave-off list with the groups that said it themselves: what applies to one applies to the other, everywhere. */
+function withQuiet(off: ReturnType<typeof leaveOffOf>, roster: { did: string | null; connect?: boolean }[], rows: Rows): ReturnType<typeof leaveOffOf> {
+  const quiet = new Set(roster.filter(m => m.did && m.connect === false).map(m => m.did))
+  for (const r of rows) if (r.collection === 'org.orgosnetwork.profile') { try { if (saysNobody(JSON.parse(r.record_json))) quiet.add(r.did) } catch { quiet.add(r.did) } }
+  return { did: d => off.did(d) || (typeof d === 'string' && quiet.has(d)), site: off.site }
+}
 function without<M extends { did: string | null }>(off: ReturnType<typeof leaveOffOf>, roster: M[], rows: Rows): [M[], Rows] {
   const points = (r: Rows[number]) => { try { return off.did((JSON.parse(r.record_json) as { subject?: unknown }).subject) } catch { return false } }
   return [roster.filter(m => !off.did(m.did)), rows.filter(r => !off.did(r.did) && !points(r))]
