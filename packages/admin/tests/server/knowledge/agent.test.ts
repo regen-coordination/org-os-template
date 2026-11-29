@@ -46,12 +46,16 @@ async function run(o: AgentOptions = {}) {
 }
 const order = async () => (await loadingOf(dir)).orders[0]!
 const outside = () => { const s = instance.snapshot(); return Object.fromEntries(Object.entries(s).filter(([f]) => !f.startsWith('.workorders/') && !f.startsWith('.git/'))) }
+const get = (path: string) => createApp(dir, (a, ctx) => mountKnowledge(a, { repo: dir, withLock: ctx.withLock, now: () => FIXTURE_NOW })).request(path)
 const post = (path: string, body: unknown = {}) => createApp(dir, (a, ctx) => mountKnowledge(a, { repo: dir, withLock: ctx.withLock, now: () => FIXTURE_NOW })).request(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })
 
 describe('only on a person’s click', () => {
   it('reading, adding files, asking, taking in and setting one up start nothing', async () => {
     await ready(`touch ${join(root, 'RAN')}`)
     await loadingOf(dir); await agentOf(dir); await post('/api/knowledge/loading/ask')
+    for (const path of ['/api/knowledge', '/api/knowledge/loading', '/api/knowledge/agent', '/api/knowledge/needs', '/api/knowledge/review', '/api/knowledge/publication']) await get(path)
+    await post('/api/knowledge/sources', { files: [{ name: 'another.md', text: '# Another\n\nText.\n' }] }); await post('/api/knowledge/needs'); await post('/api/knowledge/agent/stop')
+    await post('/api/knowledge/agent', { kind: 'claude-code', program })
     await takeIn(dir, (await order()).id, A).catch(() => {})
     await new Promise(r => setTimeout(r, 150))
     expect((await agentOf(dir)).running).toBeNull(); expect((await agentOf(dir)).last).toBeNull()

@@ -122,6 +122,13 @@ describe('one button', () => {
     expect(r.status).toBe(409); expect(await r.text()).toMatch(/changed since it was shown/)
     expect(snapshot()).toEqual(before)
   }, 120_000)
+  it('a note’s own words changed in between, and nothing else: the same', async () => {
+    const { seen } = await get()
+    const f = join(dir, `data/kb/${KIND}.yaml`); writeFileSync(f, readFileSync(f, 'utf8').replace('claim: Read and held.', 'claim: Other words.')); git('commit', '-qam', 'other words')
+    const before = snapshot()
+    expect((await post(P, { seen })).status).toBe(409)
+    expect(snapshot()).toEqual(before)
+  }, 120_000)
   it.each([
     ['changes nobody committed', () => { const f = join(dir, `data/kb/${KIND}.yaml`); writeFileSync(f, `${readFileSync(f, 'utf8')}# mine\n`) }, /not committed/],
     ['git keeps the public folder', () => { const f = join(dir, '.gitignore'); writeFileSync(f, readFileSync(f, 'utf8').replace(/^\/?public\/$/m, '')); git('commit', '-qam', 'kept') }, /git would keep/],
