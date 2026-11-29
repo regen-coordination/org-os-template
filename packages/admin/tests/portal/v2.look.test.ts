@@ -249,6 +249,11 @@ describe('the form says nothing that is not so', () => {
     expect(c[0]).toContain('read 27 Nov 2026, 23:57 UTC'); expect(c[1]).not.toContain('23:57'); expect(c[2]).not.toContain('23:57')
     expect(foot).toContain('Certified, through the network’s reading, 27 Nov 2026, 23:57 UTC')
   })
+  it('a count is marked by where it was read, and one of the page\'s own boards by nothing', async () => {
+    expect(await page(file({ top: 'opening: boards\n' }))).not.toMatch(/class="wall-read"[^>]*data-from/)
+    expect((await page(file({ top: 'opening: reads\n' }))).match(/class="wall-read" data-from="(certified|library|index)"/g)).toHaveLength(3)
+    const css = readFileSync(join(assets, 'wall.css'), 'utf8'); for (const r of css.match(/[^{}\n]*\.wall-read-l::before[^{]*\{/g)!) expect(r).toContain('[data-from')
+  })
   it('a reading that says no time is given none, never another one\'s', async () => {
     const m = await buildWall(instance(), parseWallConfig(file({ top: 'opening: reads\n' }), 'x'), { fetch: offline, index: undated() })
     expect(m.opening![0]!.when).toBeUndefined(); expect(m.foot!.read[0]).toBe('Certified, through the network’s reading'); expect(m.boards[0]!.from!.at).toBeUndefined()

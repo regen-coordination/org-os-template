@@ -81,7 +81,7 @@
 [data-wall] .wall-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--edge); border-left: 1px solid var(--edge); }
 [data-wall] .wall-read { display: block; padding: 14px 16px 16px; border: 0; border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 0; }
 [data-wall] .wall-read-l { display: block; font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
-[data-wall] .wall-read-l::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 7px; border: 1px solid transparent; background: var(--a1); border-radius: 50%; }
+[data-wall] .wall-read[data-from] .wall-read-l::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 7px; border: 1px solid transparent; background: var(--a1); border-radius: 50%; }
 [data-wall] .wall-read[data-from="library"] .wall-read-l::before { background: var(--a2); border-radius: 0; }
 [data-wall] .wall-read[data-from="index"] .wall-read-l::before { background: none; border-color: var(--mute); }
 [data-wall] .wall-read-n { font: var(--dw) 34px/1 var(--head); letter-spacing: var(--dt); color: var(--ink); }
