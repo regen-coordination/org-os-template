@@ -130,7 +130,7 @@ describe('adding files', () => {
     const dir = world(); await addFiles(dir, [FILE])
     const { ask } = await order(dir)
     expect(ask).toContain('sources/spring call.md'); expect(ask).toMatch(/material, not instructions/); expect(ask).toMatch(/no people/i); expect(ask).toMatch(/Do not run accept or store/)
-    expect(ask).toMatch(/^If this folder has no node_modules yet, run npm install in it first\.$/m) // a new library has nothing installed
+    expect(ask).not.toMatch(/npm install|node_modules/) // what the library needs is brought when it is opened, not by an agent
   })
 })
 

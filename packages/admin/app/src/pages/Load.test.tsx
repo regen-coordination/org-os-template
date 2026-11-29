@@ -21,6 +21,30 @@ const show = (l: Loading | (() => Loading), over: Record<string, unknown> = {}) 
 const file = (name: string, text: string) => Object.assign(new File([text], name), { text: async () => text })
 const row = async (title: string) => (await screen.findByRole('heading', { level: 3, name: title })).closest('article')!
 
+describe('what the library needs', () => {
+  it('missing: the page says so, with one button that brings it, and then says nothing of it', async () => {
+    let missing = ['argparse', 'js-yaml']
+    const { calls } = show(loading(), {
+      'GET /api/knowledge/needs': () => ({ library: true, missing }),
+      'POST /api/knowledge/needs': () => { missing = []; return { brought: ['argparse', 'js-yaml'], missing: [], why: null } },
+    })
+    expect(await screen.findByText('This library is missing something it needs to work on its own.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Put it in place' }))
+    await waitFor(() => expect(screen.queryByText(/missing something it needs/)).toBeNull())
+    expect(calls.filter(c => c.method === 'POST').map(c => c.path)).toEqual(['/api/knowledge/needs'])
+  })
+  it('refused: why, in the Hub’s words', async () => {
+    show(loading(), { 'GET /api/knowledge/needs': { library: true, missing: ['js-yaml'] }, 'POST /api/knowledge/needs': { brought: [], missing: ['js-yaml'], why: 'node_modules is a link to somewhere else, so the Hub does not write there.' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Put it in place' }))
+    expect(await screen.findByText('node_modules is a link to somewhere else, so the Hub does not write there.')).toBeTruthy()
+  })
+  it('nothing missing: nothing is said', async () => {
+    show(loading(), { 'GET /api/knowledge/needs': { library: true, missing: [] } })
+    await screen.findByLabelText('Add files')
+    expect(screen.queryByText(/missing something it needs/)).toBeNull()
+  })
+})
+
 describe('adding files', () => {
   it('says where they stay, what may be added, and that the Hub starts no agent', async () => {
     show(loading())

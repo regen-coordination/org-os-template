@@ -7,6 +7,7 @@ import { Button } from '../design/Button.tsx'
 import { Note } from '../design/Note.tsx'
 import { PageHead } from '../design/PageHead.tsx'
 import { Section } from '../design/Section.tsx'
+import { Needs } from '../elements/knowledge/Needs.tsx'
 import { announce } from '../parts/live.tsx'
 import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
 import { MAX_BYTES } from '../../../lib/workspace/loading.mjs'
@@ -60,6 +61,7 @@ export default function Load() {
   return (
     <div className="knowledge-page">
       <PageHead title="Load" meta={['files in, drafts out, nothing public']} />
+      {v.configured && <Needs may={may} />}
       {!v.configured && <Note state="empty">{v.reason ?? 'This instance has no knowledge library yet.'}</Note>}
       {v.configured && (v.leftOut
         ? <p className="meta">Add text files (.md, .txt, .csv; 1 MB each). They stay on this machine, out of git. The Hub starts no agent: you give yours what each file says below, and take in what it drafts. Every draft arrives unreviewed.</p>

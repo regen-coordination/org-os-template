@@ -16,6 +16,7 @@ import { GatePlate } from '../elements/knowledge/GatePlate.tsx'
 import { CanonDataRow, Standline } from '../elements/knowledge/Standline.tsx'
 import { kindGlyph, LANE_MARK, laneWord } from '../elements/knowledge/marks.ts'
 import { Publishing } from '../elements/knowledge/PreparedPublication.tsx'
+import { Needs } from '../elements/knowledge/Needs.tsx'
 import { LibrarySwitch } from '../elements/knowledge/LibrarySwitch.tsx'
 import { announce } from '../parts/live.tsx'
 import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
@@ -131,6 +132,7 @@ export default function Commons() {
       </PageHead>
       {v.sentence && <p className="meta">{v.sentence}</p>}
 
+      {!asPublic && <Needs may={canWrite} />}
       {!asPublic && <GatePlate view={v} />}
 
       <Section label={asPublic ? 'In the commons' : 'Every entry, by lane'} count={entries}

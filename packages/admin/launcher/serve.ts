@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { parse } from 'yaml'
 import { readFileSync } from 'node:fs'
 import { refusal } from '../server/guard.ts'
+import { bringNeeds } from '../server/knowledge/needs.ts'
 import { runningServer, stateDir } from '../server/state.ts'
 import { readFederation } from '../lib/federation/read.mjs'
 import { forget, readRecent, remember } from './home.ts'
@@ -73,6 +74,8 @@ export async function startLauncher(opts: LauncherOptions): Promise<{ port: numb
   /** Tasks 4–6 reuse this: the doctor looks, its findings are saved, the instance is remembered, its admin is started. */
   async function openFlow(repo: string, landing = '/systems/map?first=1'): Promise<{ url: string }> {
     if (!isInstance(repo)) throw new Error(`${repo} is not an org-os instance, so it cannot be opened.`)
+    // A library gets what it needs to work on its own. One it cannot be brought to is opened all the same: its pages say why.
+    try { await bringNeeds(repo) } catch { /* said on its pages */ }
     const summary = await assess(repo)
     const dir = stateDir(repo)
     mkdirSync(dir, { recursive: true })

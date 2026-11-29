@@ -470,6 +470,8 @@ export const api = {
     fetchJSON<{ entry: import('../../server/knowledge/types.ts').PublicFace; json: Record<string, unknown> | null }>(
       `/api/knowledge/entry/${enc(type)}/${enc(slug)}/preview`),
   knowledgeDryRead: () => fetchJSON<import('../../server/knowledge/types.ts').DryRead>('/api/knowledge/dry-read', json('POST', {})),
+  knowledgeNeeds: () => fetchJSON<import('../../server/knowledge/needs.ts').Needs>('/api/knowledge/needs'),
+  knowledgeBring: () => fetchJSON<import('../../server/knowledge/needs.ts').Brought>('/api/knowledge/needs', json('POST', {})),
   knowledgeLoading: () => fetchJSON<import('../../server/knowledge/types.ts').Loading>('/api/knowledge/loading'),
   knowledgeAddFiles: (files: { name: string; text: string }[]) =>
     fetchJSON<{ added: string[]; already: string[]; refused: string[] }>('/api/knowledge/sources', json('POST', { files })),

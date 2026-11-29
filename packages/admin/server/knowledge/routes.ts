@@ -9,6 +9,7 @@ import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
 import { reviewQueueOf } from './review.ts'
 import { addFiles, loadingOf, takeIn } from './loading.ts'
+import { bringNeeds, libraryNeeds } from './needs.ts'
 import { applyEdit, prepareEdit, type EditRequest } from './write.ts'
 import { knownActorOf, readerOf } from '../request.ts'
 import { fileReader } from '../workspace/reads.ts'
@@ -73,6 +74,14 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
   k.get('/api/knowledge/entry/:type/:slug', async c => {
     const { type, slug } = c.req.param()
     return c.json(await readEntry(repo, type, slug, { now: now() }))
+  })
+
+  // What the library needs to work on its own (the no-developer round, L1): the launcher brings it when it opens one; here it
+  // is said, and brought when a member asks.
+  k.get('/api/knowledge/needs', async c => c.json(libraryNeeds(repo)))
+  k.post('/api/knowledge/needs', async c => {
+    knownActorOf(c)
+    return c.json(await withLock(() => bringNeeds(repo)))
   })
 
   // Loading (library L4): files added on this machine, what is drafted from them, and taking the drafts in.
