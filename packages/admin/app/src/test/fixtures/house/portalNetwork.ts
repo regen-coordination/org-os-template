@@ -5,8 +5,7 @@ import { PORTAL_PUBLIC } from './portal.ts'
 
 /** A network portal (the RHC Hub's /portal): no hats, pools, treasury or decisions; projects under their homes, calls,
  *  ideas, funding, the proposals being prepared, the documents and the joint-fundraising frame. The members' preview holds everything, labelled; `PORTAL_NETWORK_PUBLIC` is what
- *  `confirmedOnly` leaves of it. Names are invented; which organisation holds which project, and the ties
- *  between them, were drawn after a network once real. */
+ *  `confirmedOnly` leaves of it. Names are invented. */
 /** The RHC portal's settings (portals/rhc.yaml): its centre, its short name, the line a dashed card asks of its owner, its
  *  views, the matching layer of its joint fundraising and whose documents come first. Every network model below is the
  *  RHC portal's, so each carries them. */

@@ -285,8 +285,7 @@ export function callState(f: { isOpen?: boolean; closeDate?: string }, now: Date
 }
 
 /** The joint-fundraising rows Funding opens with: the proposed container, then the matching layer (the projects the
- *  portal's settings name in `matching`, by slug, in that order, as the model holds them: the RKC's `funding-commons` and
- *  `weave`). */
+ *  portal's settings name in `matching`, by slug, in that order, as the model holds them). */
 export function jointRows(joint: PortalModel['jointFundraising'], projects: PortalProject[] = [], matching: readonly string[] = []):
   ({ kind: 'container'; container: NonNullable<NonNullable<PortalModel['jointFundraising']>['proposedContainer']> } | { kind: 'project'; project: PortalProject })[] {
   const container = joint?.proposedContainer

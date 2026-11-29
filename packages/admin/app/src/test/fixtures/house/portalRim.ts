@@ -3,8 +3,7 @@ import { PORTAL_PUBLIC } from './portal.ts'
 import { RKC_SETTINGS } from './portalNetwork.ts'
 
 /** The rim radial's fixture: an invented network. Its organisations, people, projects, ties, funds and calls are made up,
- *  for the drawing to have something of each kind to draw. Which organisation holds which project, and the ties
- *  between them, were drawn after a network once real. One person has said yes (Nia); `PORTAL_RIM_PUBLIC` is what
+ *  for the drawing to have something of each kind to draw. One person has said yes (Nia); `PORTAL_RIM_PUBLIC` is what
  *  `confirmedOnly` leaves of it. Six people are active (Nia, Ada, Dev, Max, Rae, Kai); Teo, Lee and Hana are also connected. */
 const ref = (slug: string, name: string): PortalRef => ({ id: `organization/${slug}`, name, linked: true })
 const RC = ref('reeds-cooperations', 'Reeds Cooperations')
