@@ -88,8 +88,8 @@ test('an article in a folder has the folder in its id and in its page', async ()
 });
 
 // ── reviewed ──────────────────────────────────────────────────────────────────
-const DONE = post(['title: Soil', 'status: published', 'review_done: true', 'last_updated: 2026-03-26']);
-const RULE = { when: { review_done: 'true' }, by: 'a person', day: 'last_updated' };
+const DONE = post(['title: Soil', 'status: published', 'review_done: true', 'reviewed_on: 2026-03-26']);
+const RULE = { when: { review_done: 'true' }, by: 'a person', day: 'reviewed_on' };
 const stand = (n) => [n.public_use, n.maturity, n.last_reviewed ?? null];
 const UNREVIEWED = ['source-linked-unreviewed', 'source-linked', null];
 
@@ -106,7 +106,7 @@ test('with the group’s rule, an article that meets it is reviewed, with its da
 });
 test('an article that does not meet the rule is not reviewed and has no day', async () => {
   for (const line of ['review_done: false', 'review_done: "True"', 'review_done: yes', 'other: 1']) {
-    const dir = site({ 'a.md': post(['title: Soil', 'status: published', line, 'last_updated: 2026-03-26']) }, { reviewed: RULE });
+    const dir = site({ 'a.md': post(['title: Soil', 'status: published', line, 'reviewed_on: 2026-03-26']) }, { reviewed: RULE });
     await run(dir);
     assert.deepEqual(stand(notes(dir)[0]), UNREVIEWED, line);
   }
@@ -123,11 +123,50 @@ test('a rule with no condition is refused: it would review everything', async ()
   for (const when of [undefined, {}, 'all', []]) await refuses(site({ 'a.md': DONE }, { reviewed: { ...RULE, when } }), /reviewed.*when/);
 });
 test('a day that is no day is left out; the note stays reviewed', async () => {
-  for (const day of ['soon', '2026-02-31', '']) {
-    const dir = site({ 'a.md': post(['title: Soil', 'status: published', 'review_done: true', `last_updated: "${day}"`]) }, { reviewed: RULE });
+  for (const day of ['soon', '2026-02-31', '', '2999-01-01', '2026-03-26T10:00:00Z', '2026-3-26', '26 March 2026']) {
+    const dir = site({ 'a.md': post(['title: Soil', 'status: published', 'review_done: true', `reviewed_on: "${day}"`]) }, { reviewed: RULE });
     await run(dir);
     assert.deepEqual(stand(notes(dir)[0]), ['reviewed-for-explanation', 'reviewed', null], day);
   }
+});
+
+test('the day a text was written, changed or put out is not the day a person read it: refused as a review’s day', async () => {
+  for (const day of ['last_updated', 'lastUpdated', 'last-updated', 'updated', 'updated_at', 'modified', 'last_modified', 'date', 'created', 'created_at', 'published', 'published_at', 'pubDate', 'LAST_UPDATED', 'meta.updated']) {
+    await refuses(site({ 'a.md': DONE }, { reviewed: { ...RULE, day } }), /reviewed\.day.*not the day a person read it/);
+  }
+  for (const day of ['reviewed_on', 'review_date', 'updated.reviewed_on', 'last_reviewed']) assert.equal((await run(site({ 'a.md': DONE }, { reviewed: { ...RULE, day } }))).ok, true, day);
+});
+
+// ── reviewed, and drafted with AI ─────────────────────────────────────────────
+const drafted = (line) => post(['title: Soil', 'status: published', 'review_done: true', 'made_with: model', ...(line ? [line] : [])]);
+const BOTH = { reviewed: RULE, ai: { when: { made_with: 'model' } } };
+test('an article drafted with AI and reviewed on a day says both, and names nobody', async () => {
+  const dir = site({ 'a.md': drafted('reviewed_on: 2026-03-26') }, BOTH);
+  assert.deepEqual((await run(dir)).refused, []);
+  const [n] = notes(dir);
+  assert.deepEqual([...stand(n), n.ai_assisted], ['reviewed-for-explanation', 'reviewed', '2026-03-26', true]);
+  assert.ok(!('reviewed_by' in n));
+});
+test('an article drafted with AI whose review has no day goes out unreviewed, and the report says which', async () => {
+  for (const line of [null, 'reviewed_on: soon', 'reviewed_on: 2999-01-01', 'reviewed_on: 2026-03-26T10:00:00Z']) {
+    const dir = site({ 'a.md': drafted(line), 'b.md': DONE }, BOTH);
+    const r = await run(dir);
+    assert.deepEqual(r.refused, [], String(line));
+    const [a, b] = notes(dir);
+    assert.deepEqual([...stand(a), a.ai_assisted], [...UNREVIEWED, true], String(line));
+    assert.deepEqual([...stand(b), b.ai_assisted ?? null], ['reviewed-for-explanation', 'reviewed', '2026-03-26', null], 'without the mark nothing changes');
+    assert.deepEqual([r.report.reviewed, r.report.unreviewed, r.report.reviewWithoutDay], [1, 1, ['posts/a.md']], String(line));
+  }
+});
+test('a rule that names no day: an article drafted with AI is unreviewed, another is reviewed', async () => {
+  const dir = site({ 'a.md': drafted('reviewed_on: 2026-03-26'), 'b.md': DONE }, { ...BOTH, reviewed: { when: RULE.when, by: RULE.by } });
+  const r = await run(dir);
+  assert.deepEqual(notes(dir).map(stand), [UNREVIEWED, ['reviewed-for-explanation', 'reviewed', null]]);
+  assert.deepEqual(r.report.reviewWithoutDay, ['posts/a.md']);
+});
+test('every article drafted with AI and none reviewed: the report names none', async () => {
+  const r = await run(site({ 'a.md': post(['title: Soil', 'status: published', 'reviewed_on: 2026-03-26']) }, { reviewed: RULE, ai: 'all' }));
+  assert.deepEqual([r.report.reviewed, r.report.reviewWithoutDay], [0, []]);
 });
 
 // ── AI, authors, licence ──────────────────────────────────────────────────────
