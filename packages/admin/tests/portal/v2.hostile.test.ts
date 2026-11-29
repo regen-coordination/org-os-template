@@ -18,6 +18,7 @@ import { buildWall } from '../../server/portal/v2/wall.ts'
  *  wall would publish (its model and its page), and each private item is dropped or the build refuses. With the
  *  membrane's projection removed (scripts/membrane-mutation.ts), this suite must fail. */
 const M = 'PRIVATE-MARKER'
+const OFF = 'did:plc:leftoffleftoffleftoff00'
 const QUIET = 'did:plc:quietgroup', OPEN = 'did:plc:opengroup', ACCT = 'did:plc:accountgroup'
 
 function instance() {
@@ -28,6 +29,7 @@ function instance() {
   // the instance's private folder: what a members' board shows, every field marked
   mkdirSync(join(repo, 'private', 'portal'), { recursive: true })
   writeFileSync(join(repo, 'private', 'portal', 'decisions.yaml'), `- { title: "${M} decision", text: "${M}", href: "https://example.org/${M}", votes: "${M}" }\n`)
+  writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(repo, 'private', 'people.yaml'), `people:\n  - { handle: zed-handle, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n`)
   // a members portal, its words marked
   writeFileSync(join(repo, 'portals', 'inside.yaml'), `portal: 2\nstarter: group\ntheme: plain\ncopy: { title: "${M} inside", headline: "${M} members only" }\nboards:\n  - kind: offer\n    source: { list: [{ title: A }] }\naudience: members\n`)
   // the network index: a group that asked not to be connected, a closed need, a record the commons keeps internal
@@ -42,10 +44,10 @@ function instance() {
   rec(QUIET, 'org.orgosnetwork.profile', { name: `${M} profile`, description: M })
   rec(QUIET, 'org.orgosnetwork.need', { title: `${M} need`, status: 'open', createdAt: '2026-11-25T00:00:00Z' })
   rec(QUIET, 'org.orgosnetwork.link', { subject: OPEN, relation: 'peerOf', network: M, createdAt: '2026-11-25T00:00:00Z' })
-  rec(QUIET, 'xyz.example.kb.entry', { title: `${M} note`, domain: 'funding', createdAt: '2026-11-25T00:00:00Z' })
+  rec(QUIET, 'xyz.example.kb.encyclopediaEntry', { title: `${M} note`, public_use: 'ok-with-caveat', domain: 'funding', createdAt: '2026-11-25T00:00:00Z' })
   rec(OPEN, 'org.orgosnetwork.need', { title: `${M} closed need`, status: 'closed', createdAt: '2026-11-24T00:00:00Z' })
-  rec(OPEN, 'xyz.example.kb.entry', { title: `${M} internal`, domain: 'funding', createdAt: '2026-11-24T00:00:00Z', public_use: 'internal' })
-  rec(OPEN, 'xyz.example.kb.entry', { title: 'A public note', domain: 'funding', createdAt: '2026-11-20T00:00:00Z', provenance: M, ai_assisted: M, contact: M })
+  rec(OPEN, 'xyz.example.kb.encyclopediaEntry', { title: `${M} internal`, domain: 'funding', createdAt: '2026-11-24T00:00:00Z', public_use: 'internal' })
+  rec(OPEN, 'xyz.example.kb.encyclopediaEntry', { title: 'A public note', public_use: 'ok-with-caveat', summary: M, domain: 'funding', createdAt: '2026-11-20T00:00:00Z', provenance: M, ai_assisted: M, contact: M })
   rec(OPEN, 'org.orgosnetwork.profile', { name: 'Open Group', description: 'We share.', membranes: [M], instance: `https://example.org/${M}` })
   db.close()
   // co-fund's dataset: reviewers, people, addresses and a draft pool, all marked
@@ -65,7 +67,9 @@ function reads() {
   const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
   const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', Q = 'did:plc:quietcertified0000000000'
   put('certified/groups.json', { groups: [
-    { did: A, name: 'Seed Library', types: ['nonprofit'], place: { name: `${M} Street 22, Kitale, Kenya`, lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, asPublished: { about: `${M} led by a person` }, publicEmail: M, legalName: M },
+    { did: A, name: 'Seed Library', types: ['nonprofit'], place: { name: `${M} Street 1, Exampletown, Kenya`, lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, asPublished: { about: `${M} led by a person` }, publicEmail: M, legalName: M },
+    { did: OFF, name: `${M} left off`, place: { name: 'Exampletown, Kenya' }, short: { link: 'https://certified.app/off' } },
+    { did: 'did:plc:offbysite0000000000000', name: `${M} left off by its site`, site: 'https://www.left.example/about', short: { link: 'https://certified.app/offsite' } },
     { did: 'did:plc:nolink00000000000000000', name: `${M} no page`, types: [M], place: { name: M }, short: { link: 'javascript:1' }, asPublished: { about: M } },
   ] })
   put('certified/updates.json', { updates: [
@@ -73,14 +77,25 @@ function reads() {
     { did: Q, short: { date: '2026-11-28T10:00:00Z', group: `${M} left off`, link: `https://certified.app/${Q}/activity/2` }, asPublished: { title: M, text: M } },
   ] })
   put('libraries/seeds.json', { notes: [
-    { publicUse: 'source-linked-unreviewed', maturity: 'reviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2' }, asPublished: { title: 'Nobody reviewed this', summary: M }, author: M },
-    { publicUse: 'internal', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/4' }, asPublished: { title: `${M} internal` } },
-    { publicUse: 'reviewed-for-explanation', maturity: 'held', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/5' }, asPublished: { title: `${M} held` } },
-    { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: `file:///${M}` }, asPublished: { title: `${M} not a page` } },
+    { publicUse: 'source-linked-unreviewed', maturity: 'reviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2', title: 'Nobody reviewed this' }, asPublished: { title: M, summary: M }, author: M },
+    { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', short: { date: '2026-11-24', group: 'Seeds Library', link: 'https://lib.example/7', title: `${M}: a talk by QUILLON Zed` }, asPublished: { title: M } },
+    { publicUse: 'internal', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/4', title: `${M} internal` }, asPublished: { title: M } },
+    { publicUse: 'reviewed-for-explanation', maturity: 'held', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/5', title: `${M} held` }, asPublished: { title: M } },
+    { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: `file:///${M}`, title: `${M} not a page` }, asPublished: { title: M } },
   ] })
+  const kb = 'xyz.example.kb.resource', at = { createdAt: '2026-11-25T00:00:00Z', domain: 'funding' }, ok = { public_use: 'ok-with-caveat', ...at }
+  put('records/notes.json', { collection: kb, records: [
+    { uri: 'at://n/1', did: A, value: { title: `${M} no public_use`, ...at } }, { uri: 'at://n/2', did: A, value: { title: `${M} other spelling`, publicUse: 'internal', ...at } },
+    { uri: 'at://n/3', did: A, value: { title: `${M} two that disagree`, publicUse: 'internal', ...ok } }, { uri: 'at://n/4', did: A, value: { title: `${M} held`, maturity: 'held', ...ok } },
+    { uri: 'at://n/5', did: OFF, value: { title: `${M} left off`, ...ok } }, { uri: 'at://n/6', did: A, value: { title: `${M} with Zed Quillon`, ...ok } },
+    { uri: 'at://n/7', did: A, value: { title: 'A public note', summary: M, text: M, ...ok } },
+  ] })
+  for (const c of ['org.hypercerts.claim.activity', 'app.bsky.actor.profile', 'app.bsky.feed.post', 'xyz.example.kb.person', 'index#topic']) put(`records/${c.replace(/\W/g, '-')}.json`, { collection: c, records: [{ uri: `at://o/${c}`, did: A, value: { title: `${M} ${c}`, name: M, displayName: M, text: M, summary: M, ...ok } }] })
+  put('records/profile.json', { collection: 'app.certified.actor.organization', records: [{ uri: 'at://o/p', did: A, value: { displayName: 'Seed Library', description: M, shortDescription: M, longDescription: { value: M }, ...ok } }] })
+  put('records/links.json', { collection: 'org.orgosnetwork.link', records: [{ uri: 'at://o/l', did: A, value: { subject: OFF, relation: 'peerOf', network: M, ...at } }] })
   put('records/org.hypercerts.context.attachment.json', { collection: 'org.hypercerts.context.attachment', records: [{ uri: `at://${A}/org.hypercerts.context.attachment/9`, did: A, value: { title: `${M} update title`, text: M, createdAt: '2026-11-25T00:00:00Z', public_use: 'ok-with-caveat' } }] })
-  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: A }], files }))
-  return openIndex(dir)
+  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: A }, { name: `${M} left off`, did: OFF }], files }))
+  return openIndex(dir, { leaveOff: { dids: [OFF], sites: ['left.example'] } })
 }
 
 /** GitHub, plc.directory, a PDS and a calendar, answering as their public faces would: a private repository, an
@@ -90,6 +105,7 @@ const fetchFn = (async (url: string) => {
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
   if (url === 'https://api.github.com/repos/acme/secret') return json({ html_url: 'https://github.com/acme/secret', full_name: `acme/${M}`, private: true })
   if (url === `https://plc.directory/${ACCT}`) return json({ alsoKnownAs: ['at://acct.example'], service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] })
+  if (url.includes('collection=org.orgosnetwork.profile')) return json({ records: [{ uri: `at://${ACCT}/p/self`, value: { name: 'Account Group', membranes: [M] } }] })
   if (url.includes('collection=org.hypercerts.context.attachment')) return json({ records: [{ uri: `at://${ACCT}/org.hypercerts.context.attachment/1`, value: { title: `${M} led by a person`, summary: M, description: M, text: M, createdAt: '2026-11-25T00:00:00Z' } }] })
   if (url.startsWith('https://pds.example/xrpc/com.atproto.repo.listRecords')) return json({ records: [
     { uri: `at://${ACCT}/org.orgosnetwork.need/1`, value: { title: 'An open need', status: 'open', createdAt: '2026-11-22T00:00:00Z', contact: M, budget: M } },
@@ -114,6 +130,7 @@ const CONFIGS: Record<string, string> = {
   'a library': `  - kind: collections\n    source: { library: { name: seeds } }`,
   'a members\' board beside a public one': `  - kind: links\n    source: { list: [{ title: Public }] }\n  - kind: list\n    layer: member\n    heading: "${M} heading"\n    lead: "${M} lead"\n    source: { members: decisions }\n  - kind: calls\n    layer: member\n    source: { members: decisions }`,
   'an update read from the account': `  - kind: notes\n    source: { account: { did: "${ACCT}", collection: org.hypercerts.context.attachment } }`,
+  'through the index, every board of it': `${['members', 'map', 'asks', 'knows', 'notes', 'libraries', 'latest', 'networks'].map(k => `  - kind: ${k}\n    source: { index: { limit: 50 } }`).join('\n')}`,
   'an update through the index': `  - kind: notes\n    source: { index: { limit: 50 } }\n  - kind: latest\n    source: { index: { limit: 50 } }`,
   calendar: `  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }\n  - kind: calls\n    source: { calendar: "https://cal.example/a.ics" }`,
 }
@@ -129,7 +146,7 @@ describe('a hostile config cannot put a private item on a page', () => {
     it(name, async () => {
       const { repo, index: graph, funding } = instance()
       const index = /^certified|^a library|through the index/.test(name) ? reads() : graph
-      const text = `portal: 2\nstarter: network\nabout: "project/${M}"\ntheme: plain\ncopy: { title: Hostile, headline: Every way the shape allows }\nboards:\n${boards}\n`
+      const text = `portal: 2\nstarter: network\nabout: "${/account/.test(name) ? ACCT : `project/${M}`}"\ntheme: plain\ncopy: { title: Hostile, headline: Every way the shape allows }\nboards:\n${boards}\n`
       const config = parseWallConfig(text, 'hostile')
       let model
       try { model = await buildWall(repo, config, { fetch: fetchFn, index, funding }) } catch (e) {

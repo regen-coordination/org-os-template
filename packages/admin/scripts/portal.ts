@@ -4,9 +4,10 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { LeaveOff } from '../server/portal/v2/sources/index.ts'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]'
 
 export interface NewArgs { command: 'new'; name: string; starter: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts). */
@@ -27,7 +28,7 @@ export function parseNewArgs(rest: string[]): NewArgs {
   return { command: 'new', name, starter, repo }
 }
 
-export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string } {
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   const [command, ...rest] = argv
   if (command !== 'build' && command !== 'publish') return fail(`unknown command ${JSON.stringify(command ?? '')}`)
@@ -42,6 +43,7 @@ export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish';
     else if (a === '--out') r.out = value()
     else if (a === '--dry-run') r.dryRun = true
     else if (a === '--funding') r.funding = value() // co-fund's built dataset.json, for a wall's funding boards
+    else if (a === '--leave-off') r.leaveOff = value() // the keeper's list of groups that asked not to be shown
     else if (a === '--index') r.index = value() // the network's index folder (or its sqlite file), for a wall's index boards
     else if (a.startsWith('--')) fail(`unknown flag ${a}`)
     else if (r.name === undefined) r.name = a
@@ -52,6 +54,12 @@ export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish';
   // a publish names what it publishes: never "the first portal" by accident
   if (r.command === 'publish' && r.name === undefined && r.config === undefined) fail('publish needs a portal name or --config <file>')
   return r
+}
+
+/** The keeper's leave-off list, when a file of one is named. What it holds is never repeated. */
+function leaveOffFrom(file: string | undefined): { leaveOff?: LeaveOff } {
+  if (file === undefined) return {}
+  try { return { leaveOff: JSON.parse(readFileSync(resolve(file), 'utf8')) as LeaveOff } } catch { throw new Error('the leave-off list cannot be read as JSON: nothing is built without it') }
 }
 
 /** The config `--config` names, read strictly (named by the name given, else the file's); none without the flag. */
@@ -90,7 +98,7 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
   const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-wall-dry-'))
   const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
-  const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...(args.index ? { index: openIndex(resolve(args.index)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...(args.index ? { index: openIndex(resolve(args.index), leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`dry run: ${m.total.files} files, ${m.total.bytes} bytes would leave for ${m.repo} (${m.branch}) → ${m.url}`)
   console.log(`manifest: ${join(out, 'dry', 'manifest.md')}`)
   console.log(m.note)
@@ -113,7 +121,7 @@ async function main(): Promise<void> {
   const index = args.index ? resolve(args.index) : undefined
   const { openIndex } = await import('../server/portal/v2/sources/index.ts')
   const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
-  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, appDist, out, ...(index ? { index: openIndex(index) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)
   console.log(`cleaned: ${r.stats.blankedSources} sources blanked, ${r.stats.droppedSources} sources dropped, ${r.stats.droppedGroup.length} entries dropped`)

@@ -23,11 +23,11 @@ const ENTRY = 'xyz.regencoordination.kb.encyclopediaEntry'
 describe('published lately', () => {
   it('reads the newest notes first, each with its publisher and its own link', () => {
     const path = indexWith([
-      { did: 'did:plc:aaa', collection: ENTRY, rkey: '1', record: { title: 'Bioregional finance', last_reviewed: '2026-10-02', domain: 'funding', url: 'https://knowledge.example/finance' } },
-      { did: 'did:plc:bbb', collection: 'app.certified.claim', rkey: '2', record: { name: 'A seed swap', createdAt: '2026-11-20T10:00:00Z' } },
-      { did: 'did:plc:aaa', collection: ENTRY, rkey: '3', record: { title: 'No date' } },
+      { did: 'did:plc:aaa', collection: ENTRY, rkey: '1', record: { public_use: 'ok-with-caveat', title: 'Bioregional finance', last_reviewed: '2026-10-02', domain: 'funding', url: 'https://knowledge.example/finance' } },
+      { did: 'did:plc:bbb', collection: 'xyz.regencoordination.kb.claimEvidence', rkey: '2', record: { public_use: 'ok-with-caveat', title: 'A seed swap', createdAt: '2026-11-20T10:00:00Z' } },
+      { did: 'did:plc:aaa', collection: ENTRY, rkey: '3', record: { public_use: 'ok-with-caveat', title: 'No date' } },
       { did: 'did:plc:aaa', collection: 'org.orgosnetwork.profile', rkey: 'self', record: { name: 'ReFi DAO', createdAt: '2026-11-25T00:00:00Z' } },
-      { did: 'did:plc:zzz', collection: ENTRY, rkey: '4', record: { title: 'Not a member', createdAt: '2026-11-26T00:00:00Z' } },
+      { did: 'did:plc:zzz', collection: ENTRY, rkey: '4', record: { public_use: 'ok-with-caveat', title: 'Not a member', createdAt: '2026-11-26T00:00:00Z' } },
     ])
     const items = readLatest(path, { limit: 10 })
     expect(items).toEqual([
@@ -37,7 +37,7 @@ describe('published lately', () => {
     expect(items.map(whyOf)).toEqual(['published to the index', 'published to the index'])
   })
   it('keeps to the limit, and to the subject when one is named', () => {
-    const recs = Array.from({ length: 5 }, (_, i) => ({ did: 'did:plc:aaa', collection: ENTRY, rkey: String(i), record: { title: `Note ${i}`, createdAt: `2026-11-0${i + 1}T00:00:00Z`, domain: i % 2 ? 'funding' : 'soil' } }))
+    const recs = Array.from({ length: 5 }, (_, i) => ({ did: 'did:plc:aaa', collection: ENTRY, rkey: String(i), record: { public_use: 'ok-with-caveat', title: `Note ${i}`, createdAt: `2026-11-0${i + 1}T00:00:00Z`, domain: i % 2 ? 'funding' : 'soil' } }))
     const path = indexWith(recs)
     expect(readLatest(path, { limit: 2 }).map(i => i.text)).toEqual(['Note 4', 'Note 3'])
     expect(readLatest(path, { limit: 10, subject: 'funding' }).map(i => i.text)).toEqual(['Note 3', 'Note 1'])

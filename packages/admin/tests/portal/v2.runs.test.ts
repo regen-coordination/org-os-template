@@ -17,10 +17,10 @@ const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 function reads() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-runs-')), files: Record<string, string> = {}
   const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
-  put('certified/groups.json', { groups: [{ did: A, name: 'Seed Library', place: { name: 'Kitale, Kenya' }, short: { link: `https://certified.app/${A}` } }] })
+  put('certified/groups.json', { groups: [{ did: A, name: 'Seed Library', place: { name: 'Exampletown, Kenya' }, short: { link: `https://certified.app/${A}` } }] })
   put('certified/updates.json', { updates: [{ did: A, short: { date: '2026-11-27T10:00:00Z', group: 'Seed Library', link: `https://certified.app/${A}/activity/1` } }] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files }))
-  return openIndex(dir)
+  return openIndex(dir, { leaveOff: { dids: [], sites: [] } })
 }
 const HEAD = 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\n'
 const RECORD = 'boards:\n  - kind: record\n    source: { certified: { show: updates } }\n'

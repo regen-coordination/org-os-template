@@ -59,6 +59,10 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   // what was built decides, not only what the file says: a members' build of a public wall is refused too
   const built = join(site, 'api', 'portal.json')
   if (!existsSync(built) || (JSON.parse(readFileSync(built, 'utf8')) as { audience?: string }).audience === 'members') throw new PortalConfigError(`${site} is a members' build, or does not say who it was built for: GitHub Pages cannot gate, so it is never published there`)
+  const model = JSON.parse(readFileSync(built, 'utf8')) as { name?: string; leaveOff?: string }
+  if (model.name !== wall.name) throw new PortalConfigError(`${site} is the build of another portal, not of ${wall.file}`)
+  // the line itself is looked for in the page that would leave: a file that gained it after the build is not enough
+  if (drawsReadGroups(wall) && (model.leaveOff !== wall.leaveOff || !readFileSync(join(site, 'portal.html'), 'utf8').includes(`<a href="${wall.leaveOff}">`))) throw new PortalConfigError(`${site} was built without ${wall.file}'s leave_off line: build it again`)
   const named = wall.publish !== undefined
   const repo = wall.publish?.repo ?? '<owner>/<public-repository>'
   const url = wall.publish?.url ?? 'https://<owner>.github.io/<public-repository>/'

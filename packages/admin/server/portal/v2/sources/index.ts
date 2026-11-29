@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Admitted, BoardKind, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../../config.ts'
-import { admit, dateOfRecord, NETWORK, type RawRecord } from '../membrane.ts'
+import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first
@@ -20,10 +20,24 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   /** What the snapshot read from Certified, and a library it read from its plain files (spec §11.3). Only a snapshot has them. */
   certified?: (show: 'groups' | 'updates', limit: number) => Admitted<WallItem>[]
   library?: (name: string, limit: number) => Admitted<WallItem>[]
+  /** A leave-off list was given, and nothing of a group on it is in this reader. */
+  leftOff?: true
+}
+/** The keeper's list of groups that asked not to be shown (READS.md §4): never published, and never repeated in an error. */
+export interface LeaveOff { dids: string[]; sites: string[] }
+const DID = /^did:(plc|web):[a-zA-Z0-9.:%-]+$/
+const host = (v: unknown): string | undefined => { if (typeof v !== 'string') return undefined; try { return new URL(/^[a-z]+:\/\//i.test(v) ? v : `https://${v}`).hostname.toLowerCase().replace(/^www\./, '') } catch { return undefined } }
+/** What the list says of a DID or a site. A list that is not one is refused rather than read as empty. */
+function leaveOffOf(list: LeaveOff | undefined) {
+  const bad = (): never => { throw new PortalConfigError('the leave-off list must be { dids: [...], sites: [...] }, each entry a DID or a site') }
+  if (list === undefined) return { did: () => false, site: () => false }
+  if (list === null || typeof list !== 'object' || !Array.isArray(list.dids) || !Array.isArray(list.sites)) return bad()
+  if (!list.dids.every(d => typeof d === 'string' && DID.test(d)) || !list.sites.every(s => { const h = host(s); return h !== undefined && h.includes('.') })) return bad()
+  const dids = new Set(list.dids), sites = list.sites.map(s => host(s)!)
+  return { did: (d: unknown) => typeof d === 'string' && dids.has(d), site: (v: unknown) => { const h = host(v); return h !== undefined && sites.some(s => h === s || h.endsWith(`.${s}`)) } }
 }
 interface Member { name: string; did: string; connect?: boolean }
 
-const NOT_NOTES = /^org\.orgosnetwork\.|^app\.certified\.actor\.organization$|^org\.hypercerts\.context\.attachment$/
 const words = (s: string) => s.replace(/[-_]+/g, ' ').trim()
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
@@ -50,7 +64,7 @@ function readSnapshot(dir: string) {
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number): Pick<IndexReader, 'certified' | 'library'> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: ReturnType<typeof leaveOffOf>): Pick<IndexReader, 'certified' | 'library'> {
   const fresh = () => {
     const at = Date.parse(readAt)
     if (Number.isNaN(at)) throw new PortalConfigError('the snapshot has no date: read the network again')
@@ -61,16 +75,20 @@ function readsOf(more: Record<string, any>, readAt: string, now: number): Pick<I
   return {
     certified(show, limit) {
       fresh()
-      const groups = list(more['certified/groups.json']?.groups), held = new Set(groups.map(g => g?.did))
+      const groups = list(more['certified/groups.json']?.groups).filter(g => g && typeof g.did === 'string' && DID.test(g.did) && typeof g.name === 'string' && g.name.trim() !== '' && !off.did(g.did) && !off.site(g.site))
+      const held = new Map<string, string>(groups.map(g => [g.did, g.name]))
       if (show === 'groups') return groups.map(record => admit('read from Certified', { of: 'group', record })).filter(ok).slice(0, limit)
-      return list(more['certified/updates.json']?.updates).filter(u => held.has(u?.did))
+      // an update is drawn under the name of the group that holds it here, never the name it carries
+      return list(more['certified/updates.json']?.updates).filter(u => u && held.has(u.did)).map(u => ({ ...u, short: { ...u.short, group: held.get(u.did) } }))
         .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
         .map(record => admit('read from Certified', { of: 'update', record })).filter(ok).slice(0, limit)
     },
     library(name, limit) {
       fresh()
       if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new PortalConfigError(`${JSON.stringify(name)} is not a library's name`)
-      return list(more[`libraries/${name}.json`]?.notes)
+      const lib = more[`libraries/${name}.json`]
+      if (off.site(lib?.home)) return []
+      return list(lib?.notes).filter(n => !off.site(n?.short?.link))
         .sort((a, b) => String(b.short?.date ?? '').localeCompare(String(a.short?.date ?? '')))
         .map(n => admit('published as plain files', n)).filter(ok).slice(0, limit)
     },
@@ -79,8 +97,9 @@ function readsOf(more: Record<string, any>, readAt: string, now: number): Pick<I
 
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
-export function openIndex(path: string, opts: { now?: number } = {}): IndexReader {
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return Object.assign(readerOf(s.roster, s.rows, s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now())) }
+export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
+  const off = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const }) : r)
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off))) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
@@ -94,7 +113,14 @@ export function openIndex(path: string, opts: { now?: number } = {}): IndexReade
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
-  return readerOf(rosterRows, rows)
+  return mark(readerOf(...without(off, rosterRows, rows)))
+}
+
+type Rows = { uri: string; did: string; collection: string; record_json: string }[]
+/** The roster and the records without any group on the list, nor any record that points at one. */
+function without<M extends { did: string | null }>(off: ReturnType<typeof leaveOffOf>, roster: M[], rows: Rows): [M[], Rows] {
+  const points = (r: Rows[number]) => { try { return off.did((JSON.parse(r.record_json) as { subject?: unknown }).subject) } catch { return false } }
+  return [roster.filter(m => !off.did(m.did)), rows.filter(r => !off.did(r.did) && !points(r))]
 }
 
 function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading?: { readAt: string; firstReading: boolean }): IndexReader {
@@ -105,9 +131,9 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
   const records: RawRecord[] = rows.flatMap(r => { try { return [{ member: byDid.get(r.did), collection: r.collection, uri: r.uri, record: JSON.parse(r.record_json) as Record<string, unknown> }] } catch { return [] } })
   /** The records the rule lets through, each with its raw read beside it for counting and joining. */
   const admitted = records.flatMap(raw => { const a = admit('published to the index', raw); return a ? [{ raw, a }] : [] })
-  const synth = (member: Member, kind: string, fields: WallItem) => admit('published to the index', { member, collection: `index#${kind}`, uri: '', record: fields as Record<string, unknown> })
+  const synth = (member: Member, kind: string, fields: WallItem) => admit('published to the index', { member, collection: '', uri: '', record: fields as Record<string, unknown>, made: MADE })
   const notes = (spec: IndexSpec) => admitted
-    .filter(({ raw }) => !NOT_NOTES.test(raw.collection) && (!spec.subject || raw.record.domain === spec.subject) && (!spec.member || raw.member?.did === spec.member) && dateOfRecord(raw.record))
+    .filter(({ raw }) => isNote(raw.collection) && (!spec.subject || raw.record.domain === spec.subject) && (!spec.member || raw.member?.did === spec.member) && dateOfRecord(raw.record))
     .sort((x, y) => { const a = dateOfRecord(x.raw.record)!, b = dateOfRecord(y.raw.record)!; return a < b ? 1 : a > b ? -1 : x.raw.uri.localeCompare(y.raw.uri) })
   const visible = roster.filter(m => m.connect !== false)
 
@@ -145,7 +171,7 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
       const topics = new Map<string, Set<string>>(), counts = new Map<string, number>()
       for (const { raw } of admitted) {
         const d = typeof raw.record.domain === 'string' ? raw.record.domain : undefined
-        if (!d || NOT_NOTES.test(raw.collection) || !raw.member) continue
+        if (!d || !isNote(raw.collection) || !raw.member) continue
         counts.set(d, (counts.get(d) ?? 0) + 1); topics.set(d, (topics.get(d) ?? new Set()).add(raw.member.name))
       }
       return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, spec.limit)

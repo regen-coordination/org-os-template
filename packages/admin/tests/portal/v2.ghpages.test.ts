@@ -16,7 +16,7 @@ function site() {
   writeFileSync(join(dir, 'assets', 'g.woff2'), 'font')
   writeFileSync(join(dir, 'assets', 'index-abc.js'), 'console.log(1)')
   writeFileSync(join(dir, 'assets', 'unused.woff2'), 'font')
-  writeFileSync(join(dir, 'api', 'portal.json'), '{"boards":[]}')
+  writeFileSync(join(dir, 'api', 'portal.json'), '{"name":"org-os","boards":[]}')
   writeFileSync(join(dir, '_headers'), '/*\n  Referrer-Policy: no-referrer\n')
   writeFileSync(join(dir, 'robots.txt'), 'User-agent: *\nAllow: /\n')
   return dir

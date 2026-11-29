@@ -2,13 +2,14 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { VARIANTS_OF, type Admitted, type BoardKind, type BoardModel, type WallItem, type WallModel } from '../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../config.ts'
-import { readList } from './membrane.ts'
+import { isNoteItem, noteTitle, readList } from './membrane.ts'
 import { drawsReadGroups, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
+import { titleRule } from './titles.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -37,6 +38,7 @@ const readDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = []
   const forMembers = deps.audience === 'members'
+  let may: ReturnType<typeof titleRule> | undefined
   for (const b of config.boards) {
     if (b.layer === 'member' && !forMembers) continue
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? VARIANTS_OF[b.kind][0]!, ...(b.lead ? { lead: b.lead } : {}) }
@@ -65,6 +67,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     }
     else if ('account' in s) board = { ...base, items: await readAccount(s.account, deps.fetch) }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
+    // a note's title is the one thing on a page another group wrote: it is checked against the people file (LD-2026-055 item 5)
+    if (board.items.some(i => isNoteItem(i))) { may ??= titleRule(repo); board = { ...board, items: board.items.filter(i => !isNoteItem(i) || may!(noteTitle(i))) } }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) boards.push(board)
   }
   return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }

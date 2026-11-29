@@ -22,6 +22,7 @@ describe('the account source', () => {
   const DID = 'did:plc:riverbend'
   const routes = {
     [`https://plc.directory/${DID}`]: { status: 200, body: { alsoKnownAs: ['at://riverbend.example'], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] } },
+    [`https://pds.example/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(DID)}&collection=org.orgosnetwork.profile&limit=1`]: { status: 200, body: { records: [{ uri: `at://${DID}/p/self`, value: { name: 'Riverbend Seed Library' } }] } },
     [`https://pds.example/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(DID)}&collection=org.orgosnetwork.need&limit=10`]: { status: 200, body: { records: [
       { uri: `at://${DID}/org.orgosnetwork.need/1`, value: { title: 'Cold storage advice', text: 'Our fridge is full.', status: 'open', createdAt: '2026-11-22T10:10:00Z', contact: M } },
       { uri: `at://${DID}/org.orgosnetwork.need/2`, value: { title: 'Old', status: 'closed' } },
@@ -30,7 +31,7 @@ describe('the account source', () => {
   it('reads the collection from the account\'s own PDS, with no credentials, through the membrane', async () => {
     const { f, seen } = fake(routes)
     const items = await readAccount({ did: DID, collection: 'org.orgosnetwork.need', limit: 10 }, f)
-    expect(items).toEqual([{ title: 'need', text: 'Cold storage advice', caption: 'Our fridge is full.', meta: 'riverbend.example', date: '2026-11-22' }])
+    expect(items).toEqual([{ title: 'need', text: 'Cold storage advice', meta: 'Riverbend Seed Library', date: '2026-11-22' }])
     expect(items.map(whyOf)).toEqual(['on the account'])
     expect(JSON.stringify(items)).not.toContain(M)
     expect(seen.every(s => s.auth === null)).toBe(true)

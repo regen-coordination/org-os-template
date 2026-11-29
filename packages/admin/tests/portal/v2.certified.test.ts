@@ -18,8 +18,8 @@ function snapshot(o: { certified?: boolean; library?: boolean; readAt?: string }
   const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
   if (o.certified !== false) {
     put('certified/groups.json', { asPublished: ['groups[].asPublished'], readAt: '2026-11-28T20:00:00Z', groups: [
-      { did: A, name: 'Seed Library', types: ['nonprofit', 'community-group'], place: { name: `${M} Street 22, Kitale, Kenya`, lat: 1.0157, lon: 35.0062 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: M }, logo: M },
-      { did: B, name: 'River Group', types: [], place: { name: 'Mérida, Venezuela' }, short: { link: `https://certified.app/${B}` }, asPublished: { about: M } },
+      { did: A, name: 'Seed Library', types: ['nonprofit', 'community-group'], place: { name: `${M} Street 1, Exampletown, Kenya`, lat: 10.1234, lon: 20.5678 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: M }, logo: M },
+      { did: B, name: 'River Group', types: [], place: { name: 'Ciudad Ejemplo, Venezuela' }, short: { link: `https://certified.app/${B}` }, asPublished: { about: M } },
       { did: 'did:plc:cccccccccccccccccccccccc', name: 'No Link', types: [], place: {}, short: { link: 'javascript:alert(1)' } },
     ] })
     put('certified/updates.json', { asPublished: ['updates[].asPublished'], readAt: '2026-11-28T20:00:00Z', updates: [
@@ -29,13 +29,13 @@ function snapshot(o: { certified?: boolean; library?: boolean; readAt?: string }
     ] })
   }
   if (o.library !== false) put('libraries/seeds.json', { name: 'seeds', title: 'Seeds Library', home: 'https://lib.example', status: 'read', notes: [
-    { id: '1', type: 'claim-evidence', publicUse: 'reviewed-for-explanation', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/api/1.json' }, asPublished: { title: 'A reviewed note', summary: M } },
-    { id: '2', type: 'claim-evidence', publicUse: 'source-linked-unreviewed', maturity: 'reviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/api/2.json' }, asPublished: { title: 'A note nobody reviewed' } },
-    { id: '3', type: 'claim-evidence', publicUse: 'ok-with-caveat', maturity: 'draft', review: 'unclear', short: { date: '2026-11-21', group: 'Seeds Library', link: 'https://lib.example/api/3.json' }, asPublished: { title: 'A note unclear' } },
-    { id: '4', type: 'claim-evidence', publicUse: 'internal', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/api/4.json' }, asPublished: { title: `${M} internal` } },
-    { id: '5', type: 'claim-evidence', publicUse: 'ok', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-24', group: 'Seeds Library', link: 'https://lib.example/api/5.json' }, asPublished: { title: `${M} not a word of the gate` } },
-    { id: '6', type: 'claim-evidence', publicUse: 'reviewed-for-guidance', maturity: 'held', review: 'reviewed', short: { date: '2026-11-25', group: 'Seeds Library', link: 'https://lib.example/api/6.json' }, asPublished: { title: `${M} held` } },
-    { id: '7', type: 'claim-evidence', publicUse: 'reviewed-for-guidance', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-19', group: 'Seeds Library', link: 'https://lib.example/api/7.json' }, asPublished: { title: 'A note reviewed for guidance' } },
+    { id: '1', type: 'claim-evidence', publicUse: 'reviewed-for-explanation', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/api/1.json', title: 'A reviewed note' }, asPublished: { title: M, summary: M } },
+    { id: '2', type: 'claim-evidence', publicUse: 'source-linked-unreviewed', maturity: 'reviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/api/2.json', title: 'A note nobody reviewed' }, asPublished: { title: M } },
+    { id: '3', type: 'claim-evidence', publicUse: 'ok-with-caveat', maturity: 'draft', review: 'unclear', short: { date: '2026-11-21', group: 'Seeds Library', link: 'https://lib.example/api/3.json', title: 'A note unclear' }, asPublished: { title: M } },
+    { id: '4', type: 'claim-evidence', publicUse: 'internal', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-23', group: 'Seeds Library', link: 'https://lib.example/api/4.json', title: `${M} internal` }, asPublished: { title: M } },
+    { id: '5', type: 'claim-evidence', publicUse: 'ok', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-24', group: 'Seeds Library', link: 'https://lib.example/api/5.json', title: `${M} not a word of the gate` }, asPublished: { title: M } },
+    { id: '6', type: 'claim-evidence', publicUse: 'reviewed-for-guidance', maturity: 'held', review: 'reviewed', short: { date: '2026-11-25', group: 'Seeds Library', link: 'https://lib.example/api/6.json', title: `${M} held` }, asPublished: { title: M } },
+    { id: '7', type: 'claim-evidence', publicUse: 'reviewed-for-guidance', maturity: 'reviewed', review: 'reviewed', short: { date: '2026-11-19', group: 'Seeds Library', link: 'https://lib.example/api/7.json', title: 'A note reviewed for guidance' }, asPublished: { title: M } },
   ] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: o.readAt ?? '2026-11-28T22:00:00Z', firstReading: true, accounts: [], files }))
   return dir
@@ -46,7 +46,7 @@ describe('the certified source', () => {
   it('a group is its name, place, kinds, point and link; nothing else of it leaves', () => {
     const items = open().certified!('groups', 10)
     expect(items.map(i => i.title)).toEqual(['Seed Library', 'River Group'])
-    expect(items[0]).toEqual({ title: 'Seed Library', text: 'Kenya', meta: 'nonprofit, community-group', href: 'https://certified.app/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', at: [1.02, 35.01] })
+    expect(items[0]).toEqual({ title: 'Seed Library', text: 'Kenya', meta: 'nonprofit, community-group', href: 'https://certified.app/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', at: [10.12, 20.57] })
     expect(items[1]!.at).toBeUndefined()
     expect(whyOf(items[0]!)).toBe('read from Certified')
     expect(JSON.stringify(items)).not.toContain(M)
@@ -95,8 +95,9 @@ describe('the library source', () => {
 })
 
 describe('in a portal file', () => {
+  const instance = () => { const r = mkdtempSync(join(tmpdir(), 'portal-r-')); mkdirSync(join(r, 'private')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(r, 'private', 'people.yaml'), 'people: []\n'); return r }
   const file = (b: string) => `portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n${b}\n`
-  const build = (b: string, index: ReturnType<typeof open>) => buildWall(mkdtempSync(join(tmpdir(), 'portal-r-')), parseWallConfig(file(b), 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index })
+  const build = (b: string, index: ReturnType<typeof open>) => buildWall(instance(), parseWallConfig(file(b), 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index })
   it('names the two sources', async () => {
     const w = await build('  - kind: record\n    source: { certified: { show: updates, limit: 5 } }\n  - kind: collections\n    source: { library: { name: seeds, limit: 5 } }', open())
     expect(w.boards.map(b => b.kind)).toEqual(['record', 'collections'])

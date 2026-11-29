@@ -45,7 +45,7 @@ import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from 
 import { mountPortal } from './portal/routes.ts'
 import { mountWalls } from './portal/v2/hubRoutes.ts'
 import { fileURLToPath } from 'node:url'
-import { openIndex } from './portal/v2/sources/index.ts'
+import { openIndex, type LeaveOff } from './portal/v2/sources/index.ts'
 import { openFunding } from './portal/v2/sources/funding.ts'
 import { parseRpcConfig } from './systems/chains.ts'
 import { SystemReader, READ_TTL_MS } from './systems/reader.ts'
@@ -183,12 +183,15 @@ export interface Running {
 /** The API plus the built UI on one port, bound to 127.0.0.1 only. Kept apart
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
+const readLeaveOff = (file: string): LeaveOff => { try { return JSON.parse(readFileSync(file, 'utf8')) as LeaveOff } catch { throw new Error('the leave-off list cannot be read as JSON') } }
 /** The walls' outside sources, opened once when named; one that cannot be opened is said once and left out. */
 function wallSources(): { index?: ReturnType<typeof openIndex>; funding?: ReturnType<typeof openFunding> } {
   const out: { index?: ReturnType<typeof openIndex>; funding?: ReturnType<typeof openFunding> } = {}
   const open = <T>(name: string, f: () => T): T | undefined => { try { return f() } catch (e) { console.error(`${name}: ${(e as Error).message}`); return undefined } }
   const ix = process.env.ORG_OS_NETWORK_INDEX, fd = process.env.ORG_OS_COFUND_DATASET
-  if (ix) { const r = open('ORG_OS_NETWORK_INDEX', () => openIndex(ix)); if (r) out.index = r }
+  // the keeper's leave-off list, when one is named; one that cannot be read leaves the index unread rather than unfiltered
+  const lo = process.env.ORG_OS_NETWORK_LEAVE_OFF
+  if (ix) { const r = open('ORG_OS_NETWORK_INDEX', () => openIndex(ix, lo ? { leaveOff: readLeaveOff(lo) } : {})); if (r) out.index = r }
   if (fd) { const r = open('ORG_OS_COFUND_DATASET', () => openFunding(fd)); if (r) out.funding = r }
   return out
 }

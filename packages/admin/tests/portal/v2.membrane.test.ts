@@ -37,10 +37,10 @@ describe('the membrane', () => {
 
   it('an index record: display fields only, and only from a member the index reads', () => {
     const r = admit('published to the index', rec('xyz.regencoordination.kb.encyclopediaEntry', { title: 'Local nodes', summary: 'How they start.', last_reviewed: '2026-09-20', public_use: 'ok-with-caveat', provenance: M, ai_assisted: true, url: 'https://knowledge.example/a' }))
-    expect(r).toEqual({ title: 'entry', text: 'Local nodes', caption: 'How they start.', meta: 'ReFi BCN', date: '2026-09-20', href: 'https://knowledge.example/a' })
-    expect(admit('published to the index', { ...rec('xyz.a.note', { title: 'x' }), member: undefined })).toBeNull()
-    expect(admit('published to the index', rec('xyz.a.note', { title: 'x' }, { ...member, connect: false } as typeof member))).toBeNull()
-    expect(admit('published to the index', rec('xyz.a.note', { title: 'x', public_use: 'internal-only' }))).toBeNull()
+    expect(r).toEqual({ title: 'entry', text: 'Local nodes', meta: 'ReFi BCN', date: '2026-09-20', href: 'https://knowledge.example/a' })
+    expect(admit('published to the index', { ...rec('xyz.a.kb.resource', { title: 'x', public_use: 'ok-with-caveat' }), member: undefined })).toBeNull()
+    expect(admit('published to the index', rec('xyz.a.kb.resource', { title: 'x', public_use: 'ok-with-caveat' }, { ...member, connect: false } as typeof member))).toBeNull()
+    expect(admit('published to the index', rec('xyz.a.kb.resource', { title: 'x', public_use: 'internal-only' }))).toBeNull()
   })
   it('a need or offer shows only while open', () => {
     expect(admit('published to the index', rec('org.orgosnetwork.need', { title: 'Cold storage', status: 'open', createdAt: '2026-11-22T10:10:00.000Z' }))).toMatchObject({ title: 'need', text: 'Cold storage', date: '2026-11-22' })

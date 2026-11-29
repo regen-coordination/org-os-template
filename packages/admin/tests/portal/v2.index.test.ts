@@ -30,10 +30,10 @@ function fixture() {
   rec(B, 'org.orgosnetwork.need', { title: 'Cold storage advice', text: 'Our fridge is full.', status: 'open', createdAt: '2026-11-22T10:10:00Z' })
   rec(B, 'org.orgosnetwork.offer', { title: 'Old offer', status: 'closed', createdAt: '2026-11-20T10:00:00Z' })
   rec(C, 'org.orgosnetwork.need', { title: `${M} from a group that asked not to be connected`, status: 'open', createdAt: '2026-11-23T10:00:00Z' })
-  rec(A, 'xyz.example.kb.entry', { title: 'Pooling grants', domain: 'funding-public-goods', last_reviewed: '2026-10-01', public_use: 'ok-with-caveat', provenance: M })
-  rec(B, 'xyz.example.kb.entry', { title: 'A seed fund', domain: 'funding-public-goods', createdAt: '2026-11-01T00:00:00Z', url: 'https://riverbend.example/fund' })
-  rec(B, 'xyz.example.kb.entry', { title: 'Soil notes', domain: 'soil', createdAt: '2026-11-02T00:00:00Z' })
-  rec(A, 'xyz.example.kb.entry', { title: `${M} internal`, domain: 'funding-public-goods', createdAt: '2026-11-03T00:00:00Z', public_use: 'internal' })
+  rec(A, 'xyz.example.kb.encyclopediaEntry', { title: 'Pooling grants', domain: 'funding-public-goods', last_reviewed: '2026-10-01', public_use: 'ok-with-caveat', provenance: M })
+  rec(B, 'xyz.example.kb.encyclopediaEntry', { title: 'A seed fund', domain: 'funding-public-goods', createdAt: '2026-11-01T00:00:00Z', url: 'https://riverbend.example/fund', public_use: 'ok-with-caveat' })
+  rec(B, 'xyz.example.kb.encyclopediaEntry', { title: 'Soil notes', domain: 'soil', createdAt: '2026-11-02T00:00:00Z', public_use: 'source-linked-unreviewed' })
+  rec(A, 'xyz.example.kb.encyclopediaEntry', { title: `${M} internal`, domain: 'funding-public-goods', createdAt: '2026-11-03T00:00:00Z', public_use: 'internal' })
   db.close()
   return dir
 }

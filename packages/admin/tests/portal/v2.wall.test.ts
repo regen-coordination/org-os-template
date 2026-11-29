@@ -75,8 +75,8 @@ describe('a wall', () => {
 
   it('a map board draws its members and links from the index', async () => {
     const cfg = parseWallConfig('portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: map\n    source: { index: {} }\n', 'net')
-    const { admit } = await import('../../server/portal/v2/membrane.ts')
-    const synth = (record: object) => admit('published to the index', { member: { name: 'the index', did: '' }, collection: 'index#x', uri: '', record: record as Record<string, unknown> })!
+    const { admit, MADE } = await import('../../server/portal/v2/membrane.ts')
+    const synth = (record: object) => admit('published to the index', { member: { name: 'the index', did: '' }, collection: '', uri: '', record: record as Record<string, unknown>, made: MADE })!
     const index = (kind: string) => kind === 'map' ? [synth({ title: 'A', caption: 'node' }), synth({ title: 'B', caption: 'node' }), synth({ title: 'A', text: 'B', caption: 'edge', meta: 'one side published' })] : []
     const model = await buildWall(repo(), cfg, { fetch: fetchFn, index })
     const html = renderToString(createElement(WallPage, { model }))

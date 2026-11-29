@@ -101,7 +101,7 @@ describe('parseWallConfig', () => {
       '  - kind: pools\n    source: { funding: { show: pools, limit: 5 } }',
       '  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }',
       '  - kind: networks\n    source: { index: { member: "did:plc:riverbend" } }',
-    ].join('\n')))
+    ].join('\n')).replace('starter: project\n', 'starter: project\nabout: "did:plc:riverbend"\n'))
     expect(c.boards.map(b => b.source)).toEqual([
       { account: { did: 'did:plc:riverbend', collection: 'org.orgosnetwork.need', limit: 10 } },
       { funding: { show: 'pools', limit: 5 } },

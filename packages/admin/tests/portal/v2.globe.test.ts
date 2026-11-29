@@ -17,13 +17,13 @@ const did = (c: string) => `did:plc:${c.repeat(24)}`
 function reads(opts: { points?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'portal-globe-')), files: Record<string, string> = {}
   const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
-  const at = opts.points === false ? {} : { lat: 1.02, lon: 35.01 }
+  const at = opts.points === false ? {} : { lat: 10.12, lon: 20.57 }
   put('certified/groups.json', { groups: [
-    { did: did('a'), name: 'Seed "Library" <x>', types: ['nonprofit'], place: { name: 'Kitale, Kenya', ...at }, short: { link: `https://certified.app/${did('a')}` } },
-    { did: did('b'), name: 'River Group', types: [], place: { name: 'Mérida, Venezuela' }, short: { link: `https://certified.app/${did('b')}` } },
+    { did: did('a'), name: 'Seed "Library" <x>', types: ['nonprofit'], place: { name: 'Exampletown, Kenya', ...at }, short: { link: `https://certified.app/${did('a')}` } },
+    { did: did('b'), name: 'River Group', types: [], place: { name: 'Ciudad Ejemplo, Venezuela' }, short: { link: `https://certified.app/${did('b')}` } },
   ] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files }))
-  return openIndex(dir)
+  return openIndex(dir, { leaveOff: { dids: [], sites: [] } })
 }
 const FILE = (more = '') => `portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: globe\n    source: { certified: { show: groups, limit: 300 } }\n${more}`
 const LINKS = '  - kind: links\n    source: { list: [{ title: One, href: "https://example.org/1" }] }\n'
@@ -45,7 +45,7 @@ describe('the globe board', () => {
       expect(p, v).toContain('<svg')
       expect(p, v).toContain(`href="https://certified.app/${did('a')}"`)
       expect(p, v).toContain('Seed &quot;Library&quot; &lt;x&gt;')
-      expect(p, v).toContain('data-lat="1.02"')
+      expect(p, v).toContain('data-lat="10.12"')
       expect(p, v).not.toContain('River Group') // no point: not placed by guess
     }
     expect(pane(h, 'rows')).toContain('River Group')

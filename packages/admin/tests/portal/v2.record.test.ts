@@ -14,20 +14,21 @@ const M = 'PRIVATE-MARKER', A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 function snapshot() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-record-')), files: Record<string, string> = {}
   const put = (rel: string, body: object) => { const t = JSON.stringify(body); mkdirSync(join(dir, rel, '..'), { recursive: true }); writeFileSync(join(dir, rel), t); files[rel] = createHash('sha256').update(t).digest('hex') }
-  put('certified/groups.json', { groups: [{ did: A, name: 'Seed <b>Library</b>', types: ['nonprofit'], place: { name: 'Kitale, Kenya', lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: `${M} led by a person` } }] })
+  put('certified/groups.json', { groups: [{ did: A, name: 'Seed <b>Library</b>', types: ['nonprofit'], place: { name: 'Exampletown, Kenya', lat: 1, lon: 35 }, short: { link: `https://certified.app/${A}` }, publicEmail: M, asPublished: { about: `${M} led by a person` } }] })
   put('certified/updates.json', { updates: [
     { did: A, short: { date: '2026-11-20T10:00:00Z', group: 'Seed <b>Library</b>', link: `https://certified.app/${A}/activity/old`, title: M }, title: M, text: M, asPublished: { title: M, text: M } },
     { did: A, short: { date: '2026-11-27T10:00:00Z', group: 'Seed <b>Library</b>', link: `https://certified.app/${A}/activity/new`, title: M }, asPublished: { title: M, text: M } },
   ] })
   put('libraries/seeds.json', { notes: [
-    { publicUse: 'reviewed-for-explanation', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1' }, asPublished: { title: 'A <i>reviewed</i> note', summary: M } },
-    { publicUse: 'source-linked-unreviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2' }, asPublished: { title: 'Nobody reviewed this', summary: M } },
+    { publicUse: 'reviewed-for-explanation', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1', title: 'A <i>reviewed</i> note' }, asPublished: { title: M, summary: M } },
+    { publicUse: 'source-linked-unreviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2', title: 'Nobody reviewed this' }, asPublished: { title: M, summary: M } },
   ] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files }))
   return openIndex(dir)
 }
 const FILE = `portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: record\n    source: { certified: { show: updates } }\n  - kind: collections\n    source: { library: { name: seeds } }\n`
-const wall = () => buildWall(mkdtempSync(join(tmpdir(), 'portal-r-')), parseWallConfig(FILE, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index: snapshot() })
+const instance = () => { const r = mkdtempSync(join(tmpdir(), 'portal-r-')); mkdirSync(join(r, 'private')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(r, 'private', 'people.yaml'), 'people: []\n'); return r }
+const wall = () => buildWall(instance(), parseWallConfig(FILE, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index: snapshot() })
 const pane = (h: string, board: string, v: string) => { const s = h.slice(h.indexOf(`id="${board}"`)); const at = s.indexOf(`data-variant="${v}"`); const next = s.indexOf('data-variant="', at + 1); const end = s.indexOf('</details>', at); return s.slice(at, next > 0 && next < end ? next : end) }
 
 describe('the record and the collections, drawn', () => {

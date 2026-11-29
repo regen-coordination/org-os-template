@@ -2,6 +2,7 @@
  *  Read strictly, as the first shape is (config.ts): an unknown key or value, or a board given a source it does not
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
+import { mayDraw } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
 import { BOARD_KINDS, VARIANTS_OF, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
@@ -57,8 +58,19 @@ const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
 /** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
 const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
 
-/** Whether a wall draws groups the page read for itself (Certified's), who never asked to be on it. */
-export const drawsReadGroups = (w: WallConfig): boolean => w.boards.some(b => 'certified' in b.source)
+/** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
+ *  reads the network's snapshot or index, whatever of it. */
+export const drawsReadGroups = (w: WallConfig): boolean => w.boards.some(b => 'certified' in b.source || 'library' in b.source || 'index' in b.source)
+
+const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
+/** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
+ *  message app, sign-in, query, number long enough to be a phone's, or address. */
+function contactPage(v: string): boolean {
+  let u: URL
+  try { u = new URL(v) } catch { return false }
+  return u.protocol === 'https:' && !/\s/.test(v) && !u.username && !u.password && !u.port && !u.search && !u.hash && /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname)
+    && !MESSENGERS.test(u.hostname) && !/@|%40/i.test(v) && !/(\d[\s().+_-]*){7,}/.test(decodeURIComponent(u.pathname)) && !/[?#]/.test(v)
+}
 
 /** Whether a file is in this shape: its top mapping has `portal`. A file that is not YAML is not. */
 export function isWallFile(text: string): boolean {
@@ -133,7 +145,10 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (k === 'account') {
       const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit'])
       const coll = text1(a.collection, `${at}.account.collection`); if (!NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
-      return { account: { did: didOf(a.did, `${at}.account.did`), collection: coll, limit: limitOf(a, `${at}.account`) } }
+      if (!mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
+      const did = didOf(a.did, `${at}.account.did`)
+      if (top.about !== did) bad(`${at}.account reads only the portal's own account: the file's about must be ${show(did)}`)
+      return { account: { did, collection: coll, limit: limitOf(a, `${at}.account`) } }
     }
     if (k === 'funding') {
       const f = mapping(val, `${at}.funding`, ['show', 'limit'])
@@ -189,7 +204,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const about = top.about === undefined ? undefined : text1(top.about, 'about')
 
   let leaveOff: string | undefined
-  if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); if (!HTTPS.test(u)) bad(`leave_off ${show(u)} must be an https:// page where a group can ask not to be shown`); leaveOff = u }
+  if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
 
   return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}) }
 }

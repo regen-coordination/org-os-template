@@ -12,6 +12,8 @@ import type { ListItem } from './shape.ts'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
+/** The title each admitted note shows. */
+const titles = new WeakMap<object, string | undefined>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 /** The framework's own gate on a record (`public_use`, toolkit-framework PUBLISHABLE_PUBLIC_USE): any other value is
@@ -21,13 +23,6 @@ export const PUBLIC_USE = ['ok-with-caveat', 'source-linked-unreviewed', 'review
 const unreviewed = (use: unknown) => use === 'source-linked-unreviewed'
 export const NETWORK = 'org.orgosnetwork'
 
-/** The first sentences of a long text, up to about `max` characters, never cut inside a word. */
-const firstSentences = (text: string, max: number): string => {
-  const para = text.split(/\n\s*\n/)[0]!.replace(/\s+/g, ' ').trim()
-  if (para.length <= max) return para
-  const cut = para.slice(0, max), end = cut.lastIndexOf('. ')
-  return end > max / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`
-}
 const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
 const day = (v: unknown): string | undefined => { const s = word(v); return s && ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s.slice(0, 10) : undefined }
@@ -48,21 +43,37 @@ export const kindWord = (collection: string) => KIND_WORDS[collection] ?? (colle
 export const dateOfRecord = (r: Record<string, unknown>): string | undefined => { for (const k of ['createdAt', 'last_reviewed']) { const s = word(r[k]); if (s && ISO.test(s) && !Number.isNaN(Date.parse(s))) return s } return undefined }
 
 /** A record an account published, as the index or the account read it: who published it, and the record. */
-export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown> }
+export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown>; made?: typeof MADE }
+/** The records a page may draw, and no others: the network's own, an organisation's Certified profile, an update, and a
+ *  commons' note of the six kinds about knowledge. A collection that is not here gives nothing, whatever it holds. */
+const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvidence|conceptLineage|resource|signal|optionEntry)$/
+const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
+export const isNote = (collection: string): boolean => NOTE.test(collection)
+export const mayDraw = (collection: string): boolean => ONE.has(collection) || isNote(collection)
+/** The marker of what an adapter counted or joined itself. A record cannot carry it: it is an object only this module has. */
+export const MADE = Symbol('made by the adapter')
+
+/** A note's public_use, in either spelling of the key: one of the gate's words, or nothing. Two that disagree are nothing. */
+function publicUse(r: Record<string, unknown>): string | undefined {
+  const said = ['public_use', 'publicUse'].filter(k => r[k] !== undefined).map(k => r[k])
+  return said.length > 0 && said.every(u => u === said[0] && typeof u === 'string' && PUBLIC_USE.includes(u)) ? said[0] as string : undefined
+}
+const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
+
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or
- *  offer only while open; a commons record only with a public_use the commons gives for the open. */
+ *  offer only while open; a note only with a public_use in the gate's words. What a group wrote about itself or its work
+ *  (a description, a summary, a text, an update's title) is not read here. */
 function publicRecord(raw: RawRecord): WallItem | null {
   const { member, collection, record } = raw
   if (!member || member.connect === false) return null
   // what the index adapter counted or joined from records it read (a member's card, a topic, an edge): display
   // fields only, the publisher still one the index reads
-  if (collection.startsWith('index#')) return item(record)
-  if (record.public_use !== undefined && !PUBLIC_USE.includes(String(record.public_use))) return null
+  if (raw.made === MADE) return item(record)
+  if (!mayDraw(collection)) return null
   if (collection === `${NETWORK}.profile`) return item({ title: word(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
   if (collection === 'app.certified.actor.organization') {
-    const long = word((record.longDescription as { value?: unknown } | undefined)?.value) ?? word(record.longDescription)
     const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))
-    return item({ title: word(record.displayName) ?? word(record.name) ?? member.name, text: word(record.shortDescription) ?? word(record.description) ?? (long ? firstSentences(long, 280) : undefined), href: site, meta: 'its Certified profile' })
+    return item({ title: word(record.displayName) ?? word(record.name) ?? member.name, href: site, meta: 'its Certified profile' })
   }
   if (collection === `${NETWORK}.link`) {
     const rel = word(record.relation)
@@ -70,11 +81,13 @@ function publicRecord(raw: RawRecord): WallItem | null {
   }
   if (collection === `${NETWORK}.need` || collection === `${NETWORK}.offer`) {
     if (record.status !== 'open') return null
-    return item({ title: kindWord(collection), text: record.title, caption: record.text, meta: member.name, date: dateOfRecord(record) })
+    return item({ title: kindWord(collection), text: record.title, meta: member.name, date: dateOfRecord(record) })
   }
   // an update on a group's work: the group, the date and where it was published (LD-2026-055 item 2), never its own title
   if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
-  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), caption: record.summary, meta: unreviewed(record.public_use) ? `${member.name} · unreviewed` : member.name, date: dateOfRecord(record), href: record.url })
+  const use = publicUse(record)
+  if (!use || !kept(record)) return null
+  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: unreviewed(use) ? `${member.name} · unreviewed` : member.name, date: dateOfRecord(record), href: record.url })
 }
 
 /** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
@@ -112,23 +125,28 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'on the account': publicRecord,
   'read from public pages': fundingEntry,
   // the network's reading of Certified: a group's name, country (never the place as written: it may be an address), kinds, point and page; an update's group, date and link.
-  // What a group wrote (`asPublished`, an older reading's `title` and `text`) is never read here.
+  // What a group wrote of itself or its work (`asPublished`, an older reading's `title` and `text`) is never read by this rule.
   'read from Certified': (raw: { of: 'group' | 'update'; record: Record<string, any> }) => {
     const link = https(raw.record.short?.link)
     if (!link) return null
     if (raw.of === 'update') return item({ title: raw.record.short.group, date: raw.record.short.date, href: link })
     const out = item({ title: raw.record.name, text: countryOf(raw.record.place?.name), meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string' && /^[a-z][a-z-]{0,39}$/.test(t)).join(', '), href: link })
     const { lat, lon } = raw.record.place ?? {}
-    if (typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.at = [Math.round(lat * 100) / 100, Math.round(lon * 100) / 100]
+    // a place that gives no country gives no point either: nothing else says where it is
+    if (out.text && typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.at = [Math.round(lat * 100) / 100, Math.round(lon * 100) / 100]
     return out
   },
-  // a library's own public files: the note's title, its date and where it is, with what its public_use says of review
+  // a library's own public files: the note's title, its date and where it is, with what its public_use says of review.
+  // The title is the one thing here the group wrote. It is the reading's `short.title`, which it gives only to a note the
+  // group published itself (READS.md 4b), never `asPublished.title`. It shows by LD-2026-055 item 5, after the names
+  // in the people file have been looked for in it (titles.ts). The summary does not.
   'published as plain files': (raw: Record<string, any>) => {
-    const use = String(raw.publicUse ?? ''), link = https(raw.short?.link)
-    if (!link || !PUBLIC_USE.includes(use) || ['held', 'deprecated', 'archived'].includes(String(raw.maturity ?? ''))) return null
+    const use = publicUse(raw) ?? '', link = https(raw.short?.link)
+    if (!link || !PUBLIC_USE.includes(use) || !kept(raw)) return null
     const mark = unreviewed(use) ? 'unreviewed' : raw.review === 'unclear' ? 'review unclear' : undefined
-    const group = word(raw.short?.group)
-    return item({ title: raw.asPublished?.title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
+    const group = word(raw.short?.group), title = word(raw.short?.title)
+    if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
+    return item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
   },
   // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
   'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
@@ -146,15 +164,21 @@ export function project(why: Why, raw: unknown): object | null {
 export function admit(why: 'development record, public fields', raw: unknown): Admitted<{ word: Standing; layer: string }>
 export function admit(why: Why, raw: unknown): Admitted<WallItem> | null
 export function admit(why: Why, raw: unknown): object | null {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError(`admit: ${JSON.stringify(raw)} is not an item`)
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError(`admit: what was read for "${why}" is not an item`)
   const out = project(why, raw)
   if (out === null) return null
   reasons.set(out, why)
+  if (why === 'published as plain files') titles.set(out, (out as WallItem).title)
+  else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
   return out
 }
 
 /** Why an item was let through; undefined for anything `admit` did not make. */
 export const whyOf = (x: object): Why | undefined => reasons.get(x)
+
+/** Which admitted items are notes, and the title each shows: what titles.ts looks for names in. */
+export const isNoteItem = (x: object): boolean => titles.has(x)
+export const noteTitle = (x: object): string | undefined => titles.get(x)
 
 /** The `list` source: items written in the portal file itself. */
 export function readList(spec: { list: ListItem[] }): Admitted<WallItem>[] {
