@@ -54,12 +54,15 @@ describe('L1: the six themes', () => {
   it('each sets the same tokens, with its text, greys and links at 4.5 to 1 on both grounds', () => {
     const lum = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0)
     const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05) }
+    expect(css()).toMatch(/\.wall-av \{[^}]*color-mix\(in srgb, var\(--ink\) 8%, transparent\)/)
     const names = (t: string) => [...block(t).matchAll(/--([a-z0-9-]+):/g)].map(m => m[1]).sort()
     for (const t of LOOK) {
       expect(names(t), t).toEqual(names('atlas')); expect(names(t).length, t).toBeGreaterThan(12)
       for (const g of ['ground', 'panel']) {
         for (const c of ['ink', 'mute', 'faint', 'link']) expect(ratio(token(t, c), token(t, g)), `${t}: ${c} on ${g}`).toBeGreaterThanOrEqual(4.5)
         expect(ratio(token(t, 'a1'), token(t, g)), `${t}: a1 (large text) on ${g}`).toBeGreaterThanOrEqual(3)
+        const tint = `#${[1, 3, 5].map(i => Math.round(parseInt(token(t, 'ink').slice(i, i + 2), 16) * 0.08 + parseInt(token(t, g).slice(i, i + 2), 16) * 0.92).toString(16).padStart(2, '0')).join('')}`
+        expect(ratio(token(t, 'mute'), tint), `${t}: an initial on its tint over ${g}`).toBeGreaterThanOrEqual(4.5)
       }
     }
   })
