@@ -144,3 +144,52 @@ test('the bridge verb is as it was', () => {
   assert.equal(cli(dir, 'bridge').status, 0);
   assert.deepEqual(pages(dir), ['reviewed', 'drafted', 'marked', 'silent']);
 });
+
+// The no-developer round, L3: what closing leaves in files git keeps.
+const MARKS = { publish: { unreviewed: 'marked' } };
+const MIXED = {
+  signal: { raw: { title: 'A raw signal', type: 'signal', signal_type: 'implementation', maturity: 'raw', ai_assisted: true, public_use: 'ok-with-caveat' }, ok: { title: 'A reviewed signal', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', public_use: 'reviewed-for-explanation' } },
+  'encyclopedia-entry': { e: { title: 'A reviewed page', type: 'encyclopedia-entry', page_type: 'concept', maturity: 'reviewed', public_use: 'reviewed-for-explanation' } },
+};
+const kept = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+
+test('where the library marks, closing copies no row nobody reviewed, and says which it left; its own card is one of them', async () => {
+  const dir = library(MARKS, MIXED);
+  const report = await close(dir);
+  assert.deepEqual(report.errors, []);
+  assert.match(kept(dir, 'data/signals.yaml'), /A reviewed signal/);
+  assert.doesNotMatch(kept(dir, 'data/signals.yaml'), /A raw signal/);
+  assert.equal(existsSync(join(dir, 'data/source-systems.yaml')), false);
+  assert.deepEqual(step(report, 'bridge').report.withheld.filter((w) => w.reason === 'not reviewed').map((w) => w.title).sort(), ['A raw signal', 'probe']);
+});
+
+test('marked to be shown unreviewed is for the surfaces that carry the mark: a row is not one', async () => {
+  const dir = library(MARKS, { signal: { m: { title: 'A marked signal', type: 'signal', signal_type: 'implementation', maturity: 'source-linked', public_use: 'source-linked-unreviewed' } } });
+  await close(dir);
+  assert.doesNotMatch(kept(dir, 'data/signals.yaml'), /A marked signal/);
+});
+
+test('without the setting the rows are what they were', async () => {
+  const dir = library({}, MIXED);
+  await close(dir);
+  for (const t of ['A raw signal', 'A reviewed signal']) assert.match(kept(dir, 'data/signals.yaml'), new RegExp(t));
+});
+
+test('render.site: false — a library with no site of its own: no page and no index is written for one, and closing says so', async () => {
+  const dir = library({ ...MARKS, render: { site: false } }, MIXED);
+  const report = await close(dir);
+  assert.deepEqual(report.errors, []);
+  assert.equal(existsSync(join(dir, 'src')), false);
+  assert.match(step(report, 'render.site').notRun, /no site/);
+  assert.ok(step(report, 'bridge').report.withheld.some((w) => w.title === 'A reviewed page' && /no site/.test(w.reason)));
+  assert.match(kept(dir, 'data/signals.yaml'), /A reviewed signal/);
+});
+
+test('without it, or with any other value, both are written as before', async () => {
+  for (const render of [undefined, { site: true }, { site: 'no' }]) {
+    const dir = library(render ? { render } : {}, MIXED);
+    await close(dir);
+    assert.ok(existsSync(join(dir, 'src/data/kms-index.json')), JSON.stringify(render));
+    assert.ok(existsSync(join(dir, 'src/content/docs/kb/a-reviewed-page.md')), JSON.stringify(render));
+  }
+});

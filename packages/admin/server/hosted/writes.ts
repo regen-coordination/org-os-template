@@ -151,6 +151,9 @@ export const HOSTED_WRITES: readonly HostedWrite[] = [
   // Added files stay on the machine they are added on, and a hosted Hub has no agent of the member's beside it.
   off('POST', '/api/knowledge/sources', 'HOSTED_OFF'),
   off('POST', '/api/knowledge/needs', 'HOSTED_OFF'),
+  off('POST', '/api/knowledge/publication', 'HOSTED_OFF'),
+  off('POST', '/api/knowledge/publication/address', 'HOSTED_OFF'),
+  off('POST', '/api/knowledge/publication/check', 'HOSTED_OFF'),
   off('POST', '/api/knowledge/loading/ask', 'HOSTED_OFF'),
   off('POST', '/api/knowledge/agent', 'HOSTED_OFF'),
   off('POST', '/api/knowledge/agent/start', 'HOSTED_OFF'),

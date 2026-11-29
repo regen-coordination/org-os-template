@@ -12,7 +12,7 @@ const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : typeof v === 'number' ? String(v) : null)
 
 /** A kms instance's facts, read once, for the three read-only answers below. */
-async function inputs(repo: string, now: string) {
+export async function selectionOf(repo: string, now: string) {
   const loaded = await kms(repo)
   if (!loaded.ok) throw new HttpError(404, loaded.reason)
   const k = loaded.kms
@@ -49,7 +49,7 @@ async function inputs(repo: string, now: string) {
 /** The public face of one entry — the projected object, exactly as the commons renders it (K-7, K-13). */
 export async function previewEntry(repo: string, type: string, slug: string, opts: { now?: string } = {}): Promise<{ entry: PublicFace; json: Record<string, unknown> | null }> {
   const now = opts.now ?? new Date().toISOString()
-  const { commons, k, all, config } = await inputs(repo, now)
+  const { commons, k, all, config } = await selectionOf(repo, now)
   const pub = commons('public')
   const entry = pub.entries.find((e: any) => e.schema === type && e.slug === slug)
   if (!entry) {
@@ -69,7 +69,7 @@ export async function previewEntry(repo: string, type: string, slug: string, opt
 /** The dry read: the real selection, run in memory, and every reason it found (spec §4.4, N4). */
 export async function dryRead(repo: string, opts: { now?: string } = {}): Promise<DryRead> {
   const now = opts.now ?? new Date().toISOString()
-  const { k, all, items, rejected, commons } = await inputs(repo, now)
+  const { k, all, items, rejected, commons } = await selectionOf(repo, now)
   const selected = new Set(items.map((i: any) => i.ref))
   const withheld = rejected
   let internal = 0
@@ -108,7 +108,7 @@ export async function dryRead(repo: string, opts: { now?: string } = {}): Promis
  *  never executes it (K-1) — the command is named, and the CLI is what writes. */
 export async function publishPlan(repo: string, opts: { now?: string } = {}): Promise<PublishPlan> {
   const now = opts.now ?? new Date().toISOString()
-  const { k, config, all, items, rejected, manifest, commons } = await inputs(repo, now)
+  const { k, config, all, items, rejected, manifest, commons } = await selectionOf(repo, now)
   const plane = str(asObject(config.publish).static_dir) ?? 'public'
   const role = k.planeRole(config)
   const objects = asObject(manifest.objects)

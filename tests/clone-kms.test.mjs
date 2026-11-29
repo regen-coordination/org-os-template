@@ -237,6 +237,26 @@ test("a new library shows an unreviewed note only when marked; its public plane 
   }
 });
 
+test("a new library has no site of its own, and leaves its public files out of git; its public plane and an instance with no library are not told so", () => {
+  const lib = clone(kmsConfigPath);
+  const plain = clone(plainConfigPath);
+  const planeCfg = variant((c) => { c.kms.public_plane = { instance: "test-public" }; });
+  const withPlane = clone(planeCfg.file);
+  const ignored = (dir, p) => spawnSync("git", ["-C", dir, "check-ignore", "-q", "--", p]).status === 0;
+  try {
+    assert.equal(lib.r.status, 0, lib.r.stderr);
+    assert.equal(yaml.load(readFileSync(path.join(lib.dst, "kms.yaml"), "utf-8")).render.site, false);
+    for (const d of [lib.dst, plain.dst]) spawnSync("git", ["-C", d, "init", "-q"]);
+    assert.equal(ignored(lib.dst, "public/index.html"), true);
+    assert.equal(ignored(lib.dst, "docs/public/x.md"), false);
+    assert.equal(ignored(plain.dst, "public/index.html"), false);
+    const plane = yaml.load(readFileSync(path.join(withPlane.dst, "repos", "test-public", "kms.yaml"), "utf-8"));
+    assert.notEqual(plane.render?.site, false);
+  } finally {
+    for (const d of [lib.dst, plain.dst, withPlane.dst, planeCfg.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
 test("a new library leaves added files and drafts out of git; an instance with no library is not given the lines", () => {
   const lib = clone(kmsConfigPath);
   const plain = clone(plainConfigPath);

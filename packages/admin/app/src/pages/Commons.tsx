@@ -127,6 +127,7 @@ export default function Commons() {
       >
         {canWrite && <ButtonLink href="/c/knowledge/load">Load</ButtonLink>}
         {!asPublic && v.counts.awaiting > 0 && <ButtonLink href="/c/knowledge/review">Review</ButtonLink>}
+        {canWrite && <ButtonLink href="/c/knowledge/publish">Close and publish</ButtonLink>}
         {!asPublic && <LibrarySwitch at="yours" />}
         {canWrite && <ButtonLink variant="ghost" href="/c/knowledge/setup">Set up the commons</ButtonLink>}
       </PageHead>

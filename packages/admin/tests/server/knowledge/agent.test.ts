@@ -182,7 +182,8 @@ describe('only drafts come back', () => {
   it.runIf(mac)('one too large, or more than it may give, are left, and that is said', async () => {
     await ready(`${DRAFT()}\nhead -c 400000 /dev/zero | tr '\\0' 'x' > .workorders/$ORDER/candidates/big.yaml\nfor i in $(seq 1 260); do echo "a: 1" > .workorders/$ORDER/candidates/n$i.yaml; done`)
     const last = await run()
-    expect(readdirSync(join(dir, '.workorders', (await order()).id, 'candidates')).length).toBeLessThanOrEqual(200); expect(last.sentence).toMatch(/left/)
+    const back = readdirSync(join(dir, '.workorders', (await order()).id, 'candidates'))
+    expect(back).toHaveLength(200); expect(back).toContain('00.yaml'); expect(back).not.toContain('big.yaml'); expect(last.sentence).toMatch(/left/)
   })
   it.runIf(mac)('taken in, they are unreviewed and not public, whatever they say of themselves', async () => {
     await ready(`${DRAFT()}\nprintf '  public_use: ok-with-caveat\\n  reviewed_by: steward-a\\n  id: mine\\n' >> .workorders/$ORDER/candidates/00.yaml`)
@@ -214,7 +215,10 @@ describe('shown running, with a stop', () => {
     expect(() => process.kill(pid, 0)).toThrow(); expect((await order()).drafts).toBe(0)
   }, 20_000)
   it.runIf(mac)('one that does not listen to a stop is ended all the same', async () => {
-    await ready(`trap '' TERM; while :; do sleep 0.1; done`); await startAgent(dir, { graceMs: 200 }); await new Promise(r => setTimeout(r, 200))
+    await ready(`trap '' TERM; echo up > up.txt; while :; do sleep 0.1; done`); await startAgent(dir, { graceMs: 200 })
+    const up = () => readdirSync(join(dir, '.workorders')).some(f => f.startsWith('run-') && existsSync(join(dir, '.workorders', f, 'up.txt')))
+    for (let i = 0; i < 200 && !up(); i++) await new Promise(r => setTimeout(r, 25))
+    expect(up()).toBe(true) // it is listening to nothing before it is asked to stop
     await stopAgent(dir); expect((await agentOf(dir)).running).toBeNull()
   }, 20_000)
   it.runIf(mac)('it ends by itself after its time', async () => {

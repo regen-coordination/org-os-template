@@ -20,6 +20,7 @@ import Entry from './pages/Entry.tsx'
 import CommonsSetup from './pages/CommonsSetup.tsx'
 import Review from './pages/Review.tsx'
 import Load from './pages/Load.tsx'
+import Publish from './pages/Publish.tsx'
 import RegistryList from './pages/RegistryList.tsx'
 import AllRecords from './pages/AllRecords.tsx'
 import RecordPage from './pages/Record.tsx'
@@ -269,6 +270,7 @@ function HubApp() {
           <Route path="/c/knowledge/setup" component={CommonsSetup} />
           <Route path="/c/knowledge/review" component={Review} />
           <Route path="/c/knowledge/load" component={Load} />
+          <Route path="/c/knowledge/publish" component={Publish} />
           <Route path="/c/knowledge/across" component={Across} />{/* the window (W1): before :type/:slug */}
           <Route path="/c/knowledge/across/:subject">{p => <Shelf key={p.subject} subject={decodeURIComponent(p.subject)} />}</Route>
           <Route path="/c/knowledge/:type/:slug">{p => <Entry key={`${p.type}/${p.slug}`} type={decodeURIComponent(p.type)} slug={decodeURIComponent(p.slug)} />}</Route>

@@ -118,7 +118,7 @@ export function bridge(ctx) {
     if (byPlan) { report.withheld.push({ schema, title: object.title, reason: byPlan }); continue; }
     if (registry.endsWith('/')) {
       // publish.unreviewed: marked — a page here is the site's own to draw, so it may drop the mark: reviewed entries only.
-      const reason = withholdReason(object) ?? (shownUnmarked(object, config) ? null : 'not reviewed') ?? (ctx.event === 'close' ? closingWithholds(object) : null);
+      const reason = (config.render?.site === false ? 'this library has no site of its own' : null) ?? withholdReason(object) ?? (shownUnmarked(object, config) ? null : 'not reviewed') ?? (ctx.event === 'close' ? closingWithholds(object) : null);
       if (reason) { report.withheld.push({ schema, title: object.title, reason }); continue; }
       try {
         const slug = fw.slugify(object.title || 'untitled');
@@ -126,6 +126,8 @@ export function bridge(ctx) {
       } catch (e) { report.errors.push(`${schema}: ${e.message}`); }
       continue;
     }
+    // publish.unreviewed: marked — a row in data/*.yaml carries no mark, is tracked, and generators read it: reviewed entries only.
+    if (!shownUnmarked(object, config)) { report.withheld.push({ schema, title: object.title, reason: 'not reviewed' }); continue; }
     // A type of a visibility-gated pack never reaches a registry row unless it clears its floor, and then only as its
     // declared public_fields: data/*.yaml are tracked and read by generators, so a canon-only field (contact_route,
     // intro_wanted) must not be written there (docs/CONNECTORS.md §3).

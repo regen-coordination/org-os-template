@@ -61,7 +61,8 @@ export interface GitIdent { name: string; email: string }
  *  absent, by git's configured identity, as 0.6. `allowEmpty`: `commitPaths` with no paths makes an empty commit (the
  *  record of a change to private data, L5 spec §10.3) instead of refusing. One options object for every commit helper
  *  (controller ruling P11). */
-export interface CommitOptions { ident?: GitIdent; allowEmpty?: boolean }
+/** `also`: a file outside what the server writes that this one caller names and writes itself (kms.yaml's address). */
+export interface CommitOptions { ident?: GitIdent; allowEmpty?: boolean; also?: readonly 'kms.yaml'[] }
 
 type OnExit = NonNullable<Partial<SimpleGitOptions>['errors']>
 
@@ -342,7 +343,7 @@ async function commitPathsBefore(repo: string, paths: string[], message: string,
     if (!opts.allowEmpty) throw new Error('no paths to commit')
     return commitEmpty(repo, message, trailers, opts.ident)
   }
-  for (const p of paths) assertWritablePath(repo, p)
+  for (const p of paths) if (!(opts.also as readonly string[] | undefined)?.includes(p)) assertWritablePath(repo, p)
   for (const p of paths) {
     if (await isIgnored(repo, p)) throw new Error(`guardrail: refusing to write ${p}: git ignores it, and a commit never carries what git was told to leave out.`)
   }
@@ -419,8 +420,8 @@ async function landedSha(repo: string, short: string): Promise<string> {
  *  part-way (the add went through, the commit did not). Still only `add`.
  *  A save starts only when the file has no uncommitted edits, so the file put
  *  back is the committed one and this leaves the index as the save found it. */
-export async function restageDataPaths(repo: string, paths: string[]): Promise<void> {
-  for (const p of paths) assertWritablePath(repo, p)
+export async function restageDataPaths(repo: string, paths: string[], opts: Pick<CommitOptions, 'also'> = {}): Promise<void> {
+  for (const p of paths) if (!(opts.also as readonly string[] | undefined)?.includes(p)) assertWritablePath(repo, p)
   await writer(repo).add(paths)
 }
 
@@ -759,6 +760,11 @@ export async function isIgnored(repo: string, path: string): Promise<boolean> {
     if (err instanceof GitExit && err.code === 1) return false
     throw err
   }
+}
+
+/** Every path that differs from HEAD, staged or not, and every file git does not know and is not told to leave out. */
+export async function changedPaths(repo: string): Promise<string[]> {
+  return (await simpleGit(repo).status(['--untracked-files=all'])).files.map(f => f.path).sort()
 }
 
 /** The tracked files that differ from HEAD, staged or not. Untracked files are not changes. */

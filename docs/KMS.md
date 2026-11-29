@@ -52,6 +52,7 @@ framework: '@regen-commons/toolkit-framework'
 | `planes` | `public: { instance, dir? }` makes this instance a canon; `role: public` makes it a public plane; `canon_dir`, `regate`. See [KMS-PLANES](KMS-PLANES.md). |
 | `geo.space` | When set, objects also get a `grc20Id` at first publish. |
 | `render.site_data` | Where `render site` and the lifecycle write the index for a site (default `src/data/kms-index.json`). |
+| `render.site` | `false` (the clone writes it in a new library): the library has no site of its own, so closing writes no page under `src/content/docs/kb/` and no `src/data/kms-index.json`. Anything else, or nothing: both are written. |
 | `render.fonts`, `render.labels` | For the readable pages (0.2.0): `house` (default) or `system` fonts; the words shown for a field. |
 | `store.on_collision` | `merge` or `suffix` (default): read by the framework's own CLI (`toolkit-framework store`), not by `org-os-kms`. |
 

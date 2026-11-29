@@ -7,6 +7,7 @@ import { acrossOf, entryShelfOf, shelfViewOf } from './across.ts'
 import { putForwardOf } from './put-forward.ts'
 import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
+import { checkAddress, publicZip, publicationOf, publish, setAddress, type ReadAddress } from './publication.ts'
 import { reviewQueueOf } from './review.ts'
 import { agentOf, setAgent, startAgent, stopAgent, type AgentSet } from './agent.ts'
 import { addFiles, askForDrafts, loadingOf, takeIn } from './loading.ts'
@@ -29,6 +30,8 @@ export interface KnowledgeRoutesDeps {
   /** The list in force of who asked not to be shown (a path; null: none), asked at each reading: the portals' own
    *  (portal/v2/leaveOffList.ts). Not given, the one the environment names. */
   leaveOff?: () => string | null
+  /** How the address of the public files is read back (L3). Tests give their own; else the server's guarded fetch. */
+  readAddress?: ReadAddress
 }
 
 /** Which runs are the commons': this lane's own operations, and the connector ingest that feeds the canon. */
@@ -57,7 +60,7 @@ async function readEdit(c: { req: { json: () => Promise<unknown> } }): Promise<E
   return { fields: fields as EditRequest['fields'], ...(typeof base === 'string' ? { base } : {}) }
 }
 
-export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), now = () => new Date().toISOString(), indexPath = null, leaveOff }: KnowledgeRoutesDeps): void {
+export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), now = () => new Date().toISOString(), indexPath = null, leaveOff, readAddress }: KnowledgeRoutesDeps): void {
   const runs = (): RunRow[] => (jobs ? jobs.list(undefined, 50).filter(j => isKnowledgeRun(j.op)).slice(0, 8).map(runRow) : [])
 
   // 0.7.2 (review I1): the canon is data/kb/**. A viewer the `files` section keeps it from is answered as for a route that
@@ -157,6 +160,27 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
 
   // The dry read: the selection run in memory. It writes nothing, and says so in its own answer.
   k.post('/api/knowledge/dry-read', async c => c.json(await dryRead(repo, { now: now() })))
+
+  /* ── close and publish (the no-developer round, L3): it never sends ──────────────────────────────────────────── */
+  k.get('/api/knowledge/publication', async c => c.json(await publicationOf(repo, readerOf(c), { now: now() })))
+  k.post('/api/knowledge/publication', async c => {
+    const actor = knownActorOf(c)
+    const body = await c.req.json().catch(() => null) as { seen?: unknown } | null
+    return c.json(await withLock(() => publish(repo, body?.seen, actor, { now: now() })))
+  })
+  k.post('/api/knowledge/publication/address', async c => {
+    const actor = knownActorOf(c)
+    const body = await c.req.json().catch(() => null) as { address?: unknown } | null
+    return c.json(await withLock(() => setAddress(repo, body?.address, actor)))
+  })
+  k.post('/api/knowledge/publication/check', async c => {
+    knownActorOf(c)
+    return c.json(await checkAddress(repo, readAddress))
+  })
+  k.get('/api/knowledge/publication/zip', async c => {
+    const { name, data } = await publicZip(repo)
+    return new Response(new Uint8Array(data), { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' } })
+  })
 
   // The preparation a run would make: joins, leaves, and the command that writes it.
   k.get('/api/knowledge/plan', async c => c.json(await publishPlan(repo, { now: now() })))

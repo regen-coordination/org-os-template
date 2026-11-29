@@ -56,7 +56,9 @@ export const OPS = {
     return { ok: true };
   } },
 
+  // render.site: false (the clone writes it in a new library): it has no site of its own, so nothing is written for one.
   'render.site': { kind: 'exec', write: false, run: (ctx) => {
+    if (ctx.config.render?.site === false) return { ok: true, notRun: 'this library has no site of its own (kms.yaml render.site: false)' };
     return renderSiteData({ dir: ctx.dir, target: ctx.config.target, adapter: ctx.config.adapter,
       outPath: (ctx.config.render && ctx.config.render.site_data) || 'src/data/kms-index.json' });
   } },

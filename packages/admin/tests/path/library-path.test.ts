@@ -4,9 +4,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { REAL_REPO } from '../fixtures.ts'
 import { startLauncher } from '../../launcher/serve.ts'
@@ -52,9 +52,10 @@ describe('the library path', () => {
     expect((await call('GET', '/api/actor')).body).toMatchObject({ id: 'operator' })
   }, 180_000)
 
-  it('is read after its dependencies are installed, as an agent installs them', async () => {
-    mkdirSync(join(repo, 'node_modules'), { recursive: true })
-    symlinkSync(dirname(createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs')).resolve('js-yaml/package.json')), join(repo, 'node_modules', 'js-yaml'), 'dir')
+  it('has what it needs from the moment it is made: nobody installs anything, and git sees nothing', async () => {
+    expect((await call('GET', '/api/knowledge/needs')).body).toEqual({ library: true, missing: [] })
+    expect(lstatSync(join(repo, 'node_modules', 'js-yaml')).isSymbolicLink()).toBe(false)
+    expect(git('status', '--porcelain')).toBe('')
     await restart()
     const k = await call('GET', '/api/knowledge')
     expect(k.body.configured, k.body.reason ?? '').toBe(true)
@@ -64,12 +65,14 @@ describe('the library path', () => {
     expect((await call('POST', '/api/knowledge/sources', { files: [{ name: 'spring call.md', text: '# Call\n\nBeds rest.\n' }] })).body).toMatchObject({ added: ['spring call.md'] })
     const { body } = await call('GET', '/api/knowledge/loading')
     const id = body.orders[0].id as string
+    const asked = await call('POST', '/api/knowledge/loading/ask', {}) // one button; the agent only writes files
+    expect(asked.body.orders).toEqual([id])
     const at = join(repo, '.workorders', id, 'candidates'); mkdirSync(at, { recursive: true })
     for (const [i, title] of ['Read and held', 'Only a draft', 'Nobody read it'].entries()) {
       writeFileSync(join(at, `0${i}.yaml`), stringify({ schema: 'claim-evidence', object: { title, type: 'claim-evidence', claim: `${title}.`, maturity: 'raw', ai_assisted: true, provenance: { origin: 'sources/spring call.md' } } }))
     }
     writeFileSync(join(repo, '.workorders', id, 'excluded.yaml'), stringify({ excluded: [] })) // the agent's record of what it left out (skill step 8)
-    const wo = join(repo, '.workorders', `${id}.yaml`); writeFileSync(wo, stringify({ ...parse(readFileSync(wo, 'utf8')), status: 'fulfilled' }))
+    writeFileSync(join(repo, '.workorders', id, 'done'), '')
     const took = await call('POST', `/api/knowledge/loading/${id}/take`, {})
     expect(took.status, JSON.stringify(took.body)).toBe(200)
     expect(took.body.notes).toEqual(['claim-evidence/read-and-held', 'claim-evidence/only-a-draft', 'claim-evidence/nobody-read-it'])
