@@ -41,6 +41,7 @@ describe.each(BOARDS)('%s', (_n, board) => {
   it.each(['atlas', 'plain'])('in %s draws no title that states an amount, and is not shorter for it', async theme => {
     const { page } = await build(board, { theme }); for (const t of PAID) expect(page, t).not.toContain(t); for (const t of ['How a seed room works', 'A second one', 'A third one']) expect(page, t).toContain(t)
   })
+  it('keeps to its limit, the newest of what is left', async () => { const { page } = await build(board, { notes: [...NOTES, [B, 'A fourth one']] }); expect(page).toContain('A third one'); expect(page).not.toContain('A fourth one') })
   it('tells the build how many were kept out, once', async () => { const { said } = await build(board); expect(said).toHaveLength(1); expect(said[0]![1]).toBe(3) })
   it('says nothing where there were none', async () => { expect((await build(board, { notes: [[B, 'How a seed room works'], [B, 'Live since 2026-06-16']] })).said).toEqual([]) })
   it('a board with nothing else is left out of the page, or has only what is not a note', async () => { const { m } = await build(board, { notes: PAID.map(t => [B, t] as [string, string]) }); expect(m.boards.flatMap(b => b.items).filter(i => JSON.stringify(i).match(/grant|raised|went/))).toEqual([]) })

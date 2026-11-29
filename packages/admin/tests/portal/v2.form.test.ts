@@ -148,7 +148,7 @@ describe('the Record of a network: updates and notes', () => {
     const m = await build(REC(6)); expect(m.boards[0]!.from!.words).toBe('Certified and libraries'); expect(m.foot!.leftOut).toContain('Notes not marked for public use')
     const n = await build(REC()); expect(n.boards[0]!.from!.words).toBe('Certified'); expect(n.foot!.leftOut).not.toContain('Notes not marked for public use')
   })
-  it('a plain theme draws both as it draws its rows', async () => { const t = text(html(await build(REC(6), { theme: 'plain' }))); expect(t).toContain('How a seed room works'); expect(t).toContain('Alder Commons') })
+  it('a plain theme draws both as it draws its rows', async () => { const t = text(html(await build(REC(6), { theme: 'plain' }))); expect(t).toContain('How a seed room works'); expect(t).toContain('Alder Commons'); expect(html(await build(REC(6), { theme: 'plain' }))).not.toMatch(/wall-f-|wall-filter/) })
 })
 
 describe('what looking at the real pages found', () => {
@@ -180,6 +180,9 @@ describe('the drawing of the ties', () => {
   const names = ['Alder Commons', 'Birch Library', 'Cedar Seed Cooperative', 'Dogwood Circle', 'Elm River Assembly', 'Fern Valley Network', 'Grove Knowledge Commons', 'Hazel Workshop', 'Juniper Coast Hub']
   const ties = ([[5, 0, 1], [5, 1, 1], [5, 2, 0], [5, 3, 0], [4, 5, 0], [6, 1, 1], [6, 7, 0], [8, 5, 1], [3, 4, 0], [7, 0, 0]] as const).map(([a, b, both]) => ({ a: names[a]!, b: names[b]!, both: both === 1 }))
   const SETS: [string, string[], typeof ties][] = [['nine', names, ties], ['two', names.slice(0, 2), [{ a: names[0]!, b: names[1]!, both: true }]], ['three in a row', names.slice(0, 3), [{ a: names[0]!, b: names[1]!, both: false }, { a: names[1]!, b: names[2]!, both: false }]], ['a star', names, names.slice(1).map(b => ({ a: names[0]!, b, both: false }))]]
+  // drawings where a name placed without looking lies on another or on a mark: found by trying 54 of them
+  const MORE = ['Alder', 'Birch Library', 'Cedar Seed Cooperative', 'Dogwood', 'Elm River Assembly', 'Fern Valley Network', 'Grove Knowledge Commons', 'Hazel Workshop', 'Ivy', 'Juniper Coast Hub', 'Kelp Forest Guild', 'Linden Street Kitchen', 'Maple', 'Nettle Farm', 'Oak Assembly', 'Pine Tool Library']
+  for (const n of [6, 11, 14, 15, 16]) for (const [k, ring] of [['a line', false], ['a ring', true], ['pairs', null]] as const) SETS.push([`${n} in ${k}`, MORE.slice(0, n), MORE.slice(0, n).flatMap((a, i, all) => (ring === null ? (i % 2 ? [{ a: all[i - 1]!, b: a, both: false }] : []) : i + 1 < n || ring ? [{ a, b: all[(i + 1) % n]!, both: false }] : []))])
   const box = (n: string, l: { x: number; y: number; anchor: string }) => { const w = n.length * 9.2, x0 = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2; return { x0, x1: x0 + w, y0: l.y - 13, y1: l.y + 4 } }
   it.each(SETS)('%s: no name lies on another, on a group, or outside the frame', (_n, ns, ts) => {
     const at = layTies(ns, ts), boxes = ns.map(n => box(n, at.get(n)!.label))
@@ -236,7 +239,7 @@ describe('one way to write a day, in the form', () => {
     const l = '  - { kind: links, source: { list: [{ title: One, date: 2026-11-28 }] } }\n  - { kind: cards, source: { list: [{ title: Two, date: 2026-11-28 }] } }\n'
     const h = html(await build(BOTH + l, { top: shelves(2), theme: t })).replace(/dateTime="[^"]*"/gi, ''); expect(h).not.toMatch(/\d{4}-\d{2}-\d{2}/); expect(h).toContain('28 Nov 2026')
   })
-  it('a plain theme writes it as it did', async () => { expect(html(await build('  - { kind: links, source: { list: [{ title: One, date: 2026-11-28 }] } }\n', { theme: 'plain' }))).toContain('2026-11-28') })
+  it('a plain theme writes it as it did', async () => { expect(html(await build('  - { kind: links, source: { list: [{ title: One, date: 2026-11-28 }] } }\n', { theme: 'plain' }))).toContain('2026-11-28'); const h = html(await build('  - { kind: links, source: { list: [{ title: One, date: 2026-11-28 }] } }\n', { theme: 'plain' })); for (const v of ['rows', 'cards']) { expect(pane(h, v), v).toContain('2026-11-28'); expect(pane(h, v), v).not.toContain('28 Nov') } })
 })
 
 const ORGS = (o = '') => `  - { kind: cards, heading: Organisations, source: { list: [{ title: Alder Commons, text: "“We keep seed.”", caption: its own words, href: "https://www.alder.example/about", read: 2026-11-28 }${o}] } }\n`
@@ -265,7 +268,7 @@ describe('a group read from its own public page', () => {
     expect(await one(ORGS(', { title: B }'))).toEqual({ label: 'Organisations', n: 2, unit: 'on this page', from: undefined })
   })
   it('did not ask to be here: the page needs the way to be left off, and the keeper’s list reaches it', async () => {
-    expect(drawsReadGroups(cfg(ORGS()))).toBe(true); expect(drawsReadGroups(cfg('  - { kind: cards, source: { list: [{ title: A, href: "https://a.example" }] } }\n'))).toBe(false)
+    expect(drawsReadGroups(cfg(ORGS(', { title: Ours }')))).toBe(true); expect(drawsReadGroups(cfg(ORGS()))).toBe(true); expect(drawsReadGroups(cfg('  - { kind: cards, source: { list: [{ title: A, href: "https://a.example" }] } }\n'))).toBe(false)
     const index = Object.assign(() => [], { leftOff: true as const, off: (h: string) => h === 'https://www.alder.example/about' }) as never
     expect((await build(ORGS(', { title: Other, href: "https://o.example", read: 2026-11-28 }'), { index })).boards[0]!.items.map(i => i.title)).toEqual(['Other'])
     const stop = Object.assign(() => [], { leftOff: true as const, off: () => { throw new Error('entry 1') } }) as never; await expect(build(ORGS(), { index: stop })).rejects.toThrow('entry 1')
