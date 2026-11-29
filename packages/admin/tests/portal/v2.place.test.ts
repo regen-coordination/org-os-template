@@ -21,7 +21,7 @@ describe('a place on a page is a country, or nothing', () => {
   })
 })
 
-/** Finding A5: these fixtures were once real addresses with a word changed. Every word and number a place fixture holds, here
+/** Finding A5: every word and number a place fixture holds, here
  *  and in the other v2 tests, must be on this list of invented ones or be a country: a real one stops the test. */
 describe('every place in a fixture is invented', () => {
   const INVENTED = new Set(`aaaa aaa invented road street avenue valley rural area exampletown sampleville exampleville example secretville plot place
