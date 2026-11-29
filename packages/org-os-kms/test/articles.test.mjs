@@ -131,10 +131,10 @@ test('a day that is no day is left out; the note stays reviewed', async () => {
 });
 
 test('the day a text was written, changed or put out is not the day a person read it: refused as a review’s day', async () => {
-  for (const day of ['last_updated', 'lastUpdated', 'last-updated', 'updated', 'updated_at', 'modified', 'last_modified', 'date', 'created', 'created_at', 'published', 'published_at', 'pubDate', 'LAST_UPDATED', 'meta.updated']) {
+  for (const day of ['last_updated', 'lastUpdated', 'last-updated', 'updated', 'updated_at', 'modified', 'last_modified', 'date', 'created', 'created_at', 'published', 'published_at', 'pubDate', 'LAST_UPDATED', 'meta.updated', 'review.last_updated', 'date.day']) {
     await refuses(site({ 'a.md': DONE }, { reviewed: { ...RULE, day } }), /reviewed\.day.*not the day a person read it/);
   }
-  for (const day of ['reviewed_on', 'review_date', 'updated.reviewed_on', 'last_reviewed']) assert.equal((await run(site({ 'a.md': DONE }, { reviewed: { ...RULE, day } }))).ok, true, day);
+  for (const day of ['reviewed_on', 'review_date', 'updated.reviewed_on', 'last_reviewed', 'review.date', 'reviewed.day', 'reviews.first.date']) assert.equal((await run(site({ 'a.md': DONE }, { reviewed: { ...RULE, day } }))).ok, true, day);
 });
 
 // ── reviewed, and drafted with AI ─────────────────────────────────────────────

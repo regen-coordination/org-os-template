@@ -55,11 +55,12 @@ include: all                           # or a field and its value. Required
 leave_out: { status: draft }           # optional
 fields: { subject: tags.domain }       # title and summary are `title` and `description` unless said here
 authors: leave-out                     # or as-written. Required once an article that goes out names an author
-reviewed: { when: { review_done: "true" }, by: a person, day: last_updated }   # optional
+reviewed: { when: { review_done: "true" }, by: a person, day: reviewed_on }   # optional
 ai: { when: { made_with: model } }     # optional, or: all
 ```
 
-Without `reviewed` nothing is reviewed, whatever an article says of itself, and the rule has to say that a person did it. Licences the repository states are reported and never written. One bad article refuses the
+Without `reviewed` nothing is reviewed, whatever an article says of itself, and the rule has to say that a person did it. `day` is the field with the day a person read it; one that says when the
+text was written, changed or put out is refused. An article drafted with AI is reviewed only with that day: without it, it goes out unreviewed and the report names it. Licences the repository states are reported and never written. One bad article refuses the
 run and nothing changes. In the output folder only files this wrote are replaced; an `api/` or a `.well-known/knowledge.json` of the site's own is refused. `--dry` only says what would go out.
 
 ## Publishing

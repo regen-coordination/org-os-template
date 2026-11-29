@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
-import { isDate } from '../claims.mjs';
 import { siteAddressProblem } from '../static/site-address.mjs';
 import { writeStaticSurface } from '../static/surface.mjs';
 
@@ -17,6 +16,16 @@ const MANIFEST = '.well-known/knowledge.json';
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** The front matter keys that name who wrote an article. */
 const AUTHOR_KEYS = ['author', 'authors', 'contributor', 'contributors', 'harvester', 'steward'];
+
+/** Names of fields that say when a text was written, changed or put out, and never when a person read it. */
+const NOT_A_REVIEW = /^(?:(?:last|date)?(?:updated|modified|changed|edited|created|published|posted|written)(?:at|on|date|time)?|(?:pub|publish|publication|publishing|update|modification|creation|post)(?:date|day|time))$/;
+const BARE = /^(?:date|day|time)$/;
+/** A bare `date` says it too, unless it stands under a review's own heading (`review.date`). */
+const saysWhenWritten = (path) => {
+  const names = path.toLowerCase().split('.').map((n) => n.replace(/[^a-z]/g, ''));
+  const last = names.pop();
+  return NOT_A_REVIEW.test(last) || (BARE.test(last) && !names.some((n) => n.startsWith('review')));
+};
 
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -70,6 +79,7 @@ function configOf(dir, name) {
     if (!isMap(c.reviewed) || !isWhen(c.reviewed.when)) problems.push(`${name}: reviewed needs a when: the field and value that say an article was reviewed`);
     if (c.reviewed?.by !== 'a person') problems.push(`${name}: reviewed has to say "by: a person". A review nobody did is not one`);
     if (c.reviewed?.day !== undefined && !text(c.reviewed.day)) problems.push(`${name}: reviewed.day has to name a field`);
+    else if (text(c.reviewed?.day) && saysWhenWritten(c.reviewed.day.trim())) problems.push(`${name}: reviewed.day is ${c.reviewed.day.trim()}, which is when the text was written, changed or put out, and not the day a person read it`);
   }
   if (c.ai !== undefined && c.ai !== 'all' && !(isMap(c.ai) && isWhen(c.ai.when))) problems.push(`${name}: ai is all, or a when with a field and its value`);
   return { config: { ...c, folder, fields: { title: 'title', summary: 'description', ...(isMap(c.fields) ? c.fields : {}) } }, problems };
@@ -102,7 +112,7 @@ function frontOf(file) {
 const namesOf = (v) => (Array.isArray(v) ? v.flatMap(namesOf) : isMap(v) ? namesOf(v.name) : text(v) ? [text(v)] : []);
 const isPresent = (v) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0);
 
-/** One article as it goes out. → { object } | { problem } */
+/** One article as it goes out. → { object, reviewWithoutDay } | { problem } */
 function noteOf(c, path, front) {
   const slug = path.slice(c.folder.length + 1).replace(/\.mdx?$/, '');
   const id = slug.replaceAll('/', '.');
@@ -114,17 +124,19 @@ function noteOf(c, path, front) {
   const authors = c.authors === 'as-written' ? signed.flatMap((k) => namesOf(front[k])) : [];
   if (authors.some((a) => a.includes('@'))) return { problem: `${path}: an author is written with an email, which is not published` };
   const url = c.page.replace('{slug}', slug);
-  const reviewed = c.reviewed !== undefined && meets(front, c.reviewed.when);
-  const day = reviewed && c.reviewed.day ? text(at(front, c.reviewed.day)) : null;
+  const said = c.reviewed !== undefined && meets(front, c.reviewed.when);
+  const day = said && c.reviewed.day ? fw.reviewDay(text(at(front, c.reviewed.day))) : null;
   const summary = text(at(front, c.fields.summary));
   const subject = c.fields.subject ? text(at(front, c.fields.subject)) : null;
   const licence = text(front.license) ?? text(front.licence);
   const ai = c.ai === 'all' || (c.ai !== undefined && meets(front, c.ai.when));
-  return { object: {
+  // The framework's own rule, for a copy that names nobody: what an agent drafted is reviewed only with the day.
+  const reviewed = said && (!ai || fw.namesItsReview({ last_reviewed: day }, { named: false }));
+  return { reviewWithoutDay: said && !reviewed, object: {
     title, type: 'resource', resource_type: 'article', url, ...(summary ? { summary } : {}), ...(subject ? { domain: subject } : {}),
     ...(authors.length ? { authors } : {}), ...(licence ? { license: licence } : {}), provenance: { origin: url },
     public_use: reviewed ? 'reviewed-for-explanation' : 'source-linked-unreviewed', maturity: reviewed ? 'reviewed' : 'source-linked',
-    ...(day && isDate(day) ? { last_reviewed: day.slice(0, 10) } : {}), ...(ai ? { ai_assisted: true } : {}), id,
+    ...(reviewed && day ? { last_reviewed: day } : {}), ...(ai ? { ai_assisted: true } : {}), id,
   } };
 }
 
@@ -175,7 +187,7 @@ function outputOf(dir, outDir) {
 }
 
 /** Write a group's articles as the plain files a commons reads.
- *  → { ok, refused: [a sentence each], report: { written, reviewed, unreviewed, leftOut, licences } } */
+ *  → { ok, refused: [a sentence each], report: { written, reviewed, unreviewed, reviewWithoutDay, leftOut, licences } } */
 export async function writeArticles({ dir = '.', outDir, config: name = 'articles.yaml', dry = false } = {}) {
   const refuse = (...refused) => ({ ok: false, refused, report: null });
   const { config: c, problems } = configOf(dir, name);
@@ -192,8 +204,8 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
     if (c.include !== 'all' && !meets(front, c.include)) { leftOut.push({ path, why: 'include' }); continue; }
     if (c.leave_out !== undefined && meets(front, c.leave_out)) { leftOut.push({ path, why: 'leave_out' }); continue; }
     if (text(front.draft) === 'true') { leftOut.push({ path, why: 'draft' }); continue; }
-    const { object, problem } = noteOf(c, path, front);
-    if (problem) problems.push(problem); else notes.push({ path, object });
+    const { object, problem, reviewWithoutDay } = noteOf(c, path, front);
+    if (problem) problems.push(problem); else notes.push({ path, object, reviewWithoutDay });
   }
   // Two that differ only in capitals are one file on many machines.
   const byId = new Map();
@@ -206,7 +218,7 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
   notes.sort((a, b) => (a.object.id < b.object.id ? -1 : 1));
   leftOut.sort((a, b) => (a.path < b.path ? -1 : 1));
   const reviewed = notes.filter((n) => n.object.maturity === 'reviewed').length;
-  const report = { written: notes.length, reviewed, unreviewed: notes.length - reviewed, leftOut, licences: licencesIn(dir) };
+  const report = { written: notes.length, reviewed, unreviewed: notes.length - reviewed, reviewWithoutDay: notes.filter((n) => n.reviewWithoutDay).map((n) => n.path), leftOut, licences: licencesIn(dir) };
   if (dry) return { ok: true, refused: [], report };
 
   // The one writer of these files writes them in a folder of its own, which holds nothing of the repository; then they are moved.
