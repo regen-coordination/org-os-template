@@ -24,6 +24,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** Whether an account is off: on the keeper's list, or saying itself that it is not to be connected. */
+  offAccount?: (did: string) => boolean
   /** Whether the keeper's leave-off list leaves this address off; it throws where that can't be told. Only with a list. */
   off?: (address: string) => boolean
   /** How much of it a page may draw: of what the membrane admitted, after the leave-off list, and `may` let through. */
@@ -130,7 +132,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
       const groups = this.certified!('groups', Infinity), names = Object.keys(more).filter(k => k.startsWith('libraries/')).map(k => k.slice(10, -5))
       const libs = names.map(n => this.library!(n, Infinity).filter(may)), index = (this as IndexReader)('latest', { limit: Infinity }).filter(may)
       return { groups: groups.length, updates: this.certified!('updates', Infinity).length, places: groups.filter(g => g.text).length, notes: index.length + libs.reduce((n, l) => n + l.length, 0),
-        publishers: new Set(index.map(i => i.meta?.replace(/ · unreviewed$/, ''))).size, accounts: roster, libraries: libs.filter(l => l.length > 0).length }
+        publishers: new Set(index.map(i => i.meta?.replace(/ · (unreviewed|its record says reviewed and drafted with AI)$/, ''))).size, accounts: roster, libraries: libs.filter(l => l.length > 0).length }
     },
     library(name, limit) {
       fresh()
@@ -147,8 +149,8 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff } = {}): IndexReader {
-  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader): IndexReader => (opts.leaveOff ? Object.assign(r, { leftOff: true as const, off: listed.site }) : r)
-  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path), off = withQuiet(listed, s.roster, s.rows); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length))) }
+  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: ReturnType<typeof leaveOffOf>): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, off: listed.site } : {})
+  if (existsSync(join(path, 'snapshot.json'))) { const s = readSnapshot(path), off = withQuiet(listed, s.roster, s.rows); return mark(Object.assign(readerOf(...without(off, s.roster, s.rows), s.reading), readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length)), off) }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
   if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
@@ -162,7 +164,8 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
-  return mark(readerOf(...without(withQuiet(listed, rosterRows, rows), rosterRows, rows)))
+  const off = withQuiet(listed, rosterRows, rows)
+  return mark(readerOf(...without(off, rosterRows, rows)), off)
 }
 
 type Rows = { uri: string; did: string; collection: string; record_json: string }[]
@@ -222,7 +225,8 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
         const [a, b] = roster.indexOf(byDid.get(x)!) < roster.indexOf(byDid.get(y)!) ? [byDid.get(x)!, byDid.get(y)!] : [byDid.get(y)!, byDid.get(x)!]
         pairs.set(`${a.did}|${b.did}`, { a, b, both: said.has(`${y}>${x}`) })
       }
-      const edges = [...pairs.values()].map(p => synth(index, 'edge', { title: p.a.name, text: p.b.name, caption: 'edge', meta: p.both ? 'both published' : 'one side published' }))
+      // a tie one side published runs from the group that says it
+      const edges = [...pairs.values()].map(p => { const [x, y] = p.both || said.has(`${p.a.did}>${p.b.did}`) ? [p.a, p.b] : [p.b, p.a]; return synth(index, 'edge', { title: x.name, text: y.name, caption: 'edge', meta: p.both ? 'both published' : 'one side published' }) })
       return [...nodes, ...edges].filter(ok)
     }
     if (kind === 'knows') {

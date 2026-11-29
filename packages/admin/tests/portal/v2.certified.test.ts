@@ -81,7 +81,7 @@ describe('the library source', () => {
   it('a note is its title, date and link, marked by what its public_use says, never its maturity', () => {
     const items = open().library!('seeds', 10)
     expect(items.map(i => [i.title, i.meta])).toEqual([
-      ['A note nobody reviewed', 'Seeds Library · unreviewed'], ['A note unclear', 'Seeds Library · review unclear'],
+      ['A note nobody reviewed', 'Seeds Library · unreviewed'], ['A note unclear', 'Seeds Library · its record says reviewed and drafted with AI'],
       ['A reviewed note', 'Seeds Library'], ['A note reviewed for guidance', 'Seeds Library'],
     ])
     expect(items[0]!.href).toBe('https://lib.example/api/2.json')

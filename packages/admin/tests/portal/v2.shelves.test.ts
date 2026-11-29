@@ -15,7 +15,7 @@ import { buildWall } from '../../server/portal/v2/wall.ts'
 // invented. Nothing here says a group posted or was asked.
 const NOTE = (t: string, o: Record<string, unknown> = {}) => ({ title: t, library: 'Reed Library', how: 'site', read: '2026-11-28', href: 'https://reed.example/note', ...o })
 const SHELVES = [
-  { name: 'Starting a place', lead: 'What someone starting needs.', notes: [NOTE('What a place is'), NOTE('Is yours ready', { read: '2026-11-20' }), NOTE('Founding team', { library: 'Grove Commons', how: 'files', review: 'unclear', href: undefined })] },
+  { name: 'Starting a place', lead: 'What someone starting needs.', notes: [NOTE('What a place is'), NOTE('Is yours ready', { read: '2026-11-20' }), NOTE('Founding team', { library: 'Grove Commons', how: 'files', review: 'unclear', href: undefined, account: 'did:plc:gggggggggggggggggggggggg' })] },
   { name: 'Money', notes: [NOTE('Four ways to fund', { library: 'Grove Commons', read: '2026-11-29', review: 'unreviewed', href: 'https://grove.example/four' }), NOTE('A pool for tools', { read: '2026-11-25' })] },
 ]
 const yaml = (o: { theme?: string; opening?: string; shelves?: unknown; boards?: string; leave?: string } = {}) => `portal: 2\nstarter: network\ntheme: ${o.theme ?? 'meadow'}\ncopy: { title: T, headline: H. }\n${o.leave ? `leave_off: ${o.leave}\n` : ''}${o.opening ? `opening: ${o.opening}\n` : ''}shelves: ${JSON.stringify(o.shelves ?? SHELVES)}\nboards:\n${o.boards ?? '  - { kind: collections, source: { shelves: true } }\n  - { kind: record, source: { shelves: true } }'}\n`
@@ -63,7 +63,7 @@ describe('the Collections board', () => {
   })
   it('each subject: its name, its lead, its count and the libraries its notes were read from', async () => {
     const b = await board('collections')
-    expect(b.shelves).toEqual([{ name: 'Starting a place', lead: 'What someone starting needs.', count: '3 notes from 2 libraries', libraries: ['Reed Library', 'Grove Commons'] }, { name: 'Money', count: '2 notes from 2 libraries', libraries: ['Grove Commons', 'Reed Library'] }])
+    expect(b.shelves).toEqual([{ name: 'Starting a place', lead: 'What someone starting needs.', count: '3 notes from 2 libraries', libraries: [{ name: 'Reed Library', notes: 2 }, { name: 'Grove Commons', notes: 1 }] }, { name: 'Money', count: '2 notes from 2 libraries', libraries: [{ name: 'Grove Commons', notes: 1 }, { name: 'Reed Library', notes: 1 }] }])
     expect(b.items.map(i => [i.shelf, i.title])).toEqual([['Starting a place', 'What a place is'], ['Starting a place', 'Is yours ready'], ['Starting a place', 'Founding team'], ['Money', 'Four ways to fund'], ['Money', 'A pool for tools']])
   })
   it('one note, one library are said in the singular', async () => {
@@ -72,7 +72,7 @@ describe('the Collections board', () => {
   it('each note: its title, its library, how it was read, when it was read, its mark', async () => {
     const i = (await board('collections')).items
     expect(i[0]).toMatchObject({ title: 'What a place is', text: 'Reed Library · read on its public site', date: '2026-11-28', dated: 'read', href: 'https://reed.example/note' })
-    expect(i[2]).toMatchObject({ title: 'Founding team', text: 'Grove Commons · read from its own files', meta: 'review unclear' }); expect((await board('collections', { shelves: [{ name: 'A', notes: [NOTE('From an account', { how: 'account' })] }] })).items[0]!.text).toBe('Reed Library · read from its own account'); expect(i[2]).not.toHaveProperty('href')
+    expect(i[2]).toMatchObject({ title: 'Founding team', text: 'Grove Commons · read from its own files', meta: 'its record says reviewed and drafted with AI' }); expect((await board('collections', { shelves: [{ name: 'A', notes: [NOTE('From an account', { how: 'account' })] }] })).items[0]!.text).toBe('Reed Library · read from its own account'); expect(i[2]).not.toHaveProperty('href')
     expect(i[3]).toMatchObject({ meta: 'unreviewed' }); expect(i[0]).not.toHaveProperty('meta')
   })
   it('draws each subject in its own section, its left column first, so that a phone reads it above the notes', async () => {
@@ -127,7 +127,7 @@ describe('every drawing says the same of a note', () => {
   const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10); return h.slice(i, j < 0 ? h.indexOf('</details>', i) : j) }
   it.each(LOOK_THEMES.flatMap(t => (['collections', 'record'] as const).flatMap(k => variantsOf(k, t).map(v => [t, k, v] as const))))('%s, %s, %s: the mark, the library and the day of reading', async (t, k, v) => {
     const h = html(await build({ theme: t, shelves: only, boards: `  - { kind: ${k}, source: { shelves: true } }` })), p = pane(h, v)
-    expect(p, 'mark').toContain('review unclear'); expect(p, 'library').toContain('Grove Commons'); expect(p, 'note').toContain('A marked note'); expect(p, 'day').toMatch(/28 Nov|2026-11-28/); expect((p.match(/review unclear/g) ?? []).length, 'once').toBe(1)
+    expect(p, 'mark').toContain('its record says reviewed and drafted with AI'); expect(p, 'library').toContain('Grove Commons'); expect(p, 'note').toContain('A marked note'); expect(p, 'day').toMatch(/28 Nov|2026-11-28/); expect((p.match(/its record says reviewed and drafted with AI/g) ?? []).length, 'once').toBe(1)
     if (v === 'tiles' || v === 'grid') expect(p, 'the tile says its library').toMatch(/wall-cap">[^<]*Grove Commons/) // the subject's own column names it too
   })
 })

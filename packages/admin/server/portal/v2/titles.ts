@@ -22,3 +22,12 @@ export function titleRule(repo: string): (title: string | undefined) => boolean 
   } catch { return none() }
   return title => title !== undefined && !names.some(n => plain(title).includes(n))
 }
+
+/** Whether a title states an amount of money. No page shows one (LD-2026-054 item 7), and a title is another group's words.
+ *  Some tokens are also words ("12 bread ovens") or names with a version ("Celo 2.0"): those count in capitals, or after. */
+const SUM = '\\d[\\d.,]*\\s?(?:k|m|bn|thousand|million|billion)?\\s?', CODE = '(?:USD[CT]?|cUSD|cEUR|EUR|GBP|BRL|DAI)'
+const AMOUNTS = [
+  /[$€£¥₿]\s?\d/, new RegExp(`${SUM}(?:${CODE}|W?ETH|CELO|BTC|GTC|USDGLO|dollars?|euros?|pounds?|reais)\\b`, 'i'), new RegExp(`\\b${CODE}\\s?\\d`, 'i'),
+  new RegExp(`${SUM}(?:BREAD|GLO|MATIC|POL|OP|ARB)\\b`),
+]
+export const statesAmount = (title: string | undefined): boolean => title !== undefined && AMOUNTS.some(a => a.test(title))

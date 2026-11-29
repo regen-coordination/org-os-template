@@ -33,7 +33,7 @@ const items = async (r: string) => (await build(r)).boards.flatMap(b => b.items)
 describe('a group\'s own library', () => {
   it('is what it published of what is its own, each marked by what its public_use says', async () => {
     const i = await items(repo())
-    expect(i.map(x => [x.title, x.meta, x.date]).sort()).toEqual([['Note 1', undefined, '2026-11-20'], ['Note 2', 'unreviewed', undefined], ['Note 3', 'review unclear', undefined]])
+    expect(i.map(x => [x.title, x.meta, x.date]).sort()).toEqual([['Note 1', undefined, '2026-11-20'], ['Note 2', 'unreviewed', undefined], ['Note 3', 'its record says reviewed and drafted with AI', undefined]])
     expect(i.find(x => x.title === 'Note 1')!.dated).toBe('reviewed')
     for (const t of ['Note 2', 'Note 3']) expect([i.find(x => x.title === t)!.dated, i.find(x => x.title === t)!.date], t).toEqual([undefined, undefined])
     expect(i.map(x => whyOf(x))).toEqual(['this group’s own library', 'this group’s own library', 'this group’s own library'])

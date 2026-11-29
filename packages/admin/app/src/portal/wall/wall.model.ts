@@ -53,7 +53,7 @@ export interface BoardModel {
   variant: string
   from?: WallFrom
   /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
-  shelves?: { name: string; lead?: string; count: string; libraries: string[] }[]
+  shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[] }[]
   items: Admitted<WallItem>[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>

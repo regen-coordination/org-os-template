@@ -24,17 +24,18 @@ export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as c
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
-export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account'; read: string; href?: string; review?: 'unreviewed' | 'unclear' }
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account'; read: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear' }
 /** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
 export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
-export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
+export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; /** The day this group's own page was read: it did not ask to be here. */ read?: string }
 export type SourceSpec =
   | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
   | { index: { limit: number; subject?: string; member?: string } }
   | { account: { did: string; collection: string; limit: number } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
-  | { certified: { show: 'groups' | 'updates'; limit: number } }
+  /** `notes`: how many of the libraries' notes a record draws among the updates. */
+  | { certified: { show: 'groups' | 'updates'; limit: number; notes?: number } }
   | { library: { name: string; limit: number } }
   | { library: { own: true; limit: number } }
   /** The file's own `shelves`. */
@@ -64,15 +65,15 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
-const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'review']
-const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
+const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review']
+const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read']
 
 /** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
 const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
 
 /** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
- *  reads the network's snapshot or index, whatever of it. */
-export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('library' in b.source && !('own' in b.source.library)))
+ *  reads the network's snapshot or index, whatever of it, and any list that says a group's page was read. */
+export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('list' in b.source && b.source.list.some(i => i.read !== undefined)) || ('library' in b.source && !('own' in b.source.library)))
 
 const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
 /** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
@@ -119,6 +120,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   // eyebrow reads before headline in the file and on the page
   const ordered: WallConfig['copy'] = { title: copy.title, ...(copy.eyebrow ? { eyebrow: copy.eyebrow } : {}), headline: copy.headline, ...(copy.description ? { description: copy.description } : {}), ...(copy.accent ? { accent: copy.accent } : {}) }
 
+  const dayOf = (v: unknown, at: string): string => { const d = text1(v instanceof Date ? v.toISOString().slice(0, 10) : v, at); if (!DAY.test(d) || Number.isNaN(Date.parse(d))) bad(`${at} ${show(d)} must be a day, YYYY-MM-DD`); return d }
   const item = (v: unknown, at: string): ListItem => {
     const m = mapping(v, at, ITEM)
     const out: ListItem = {}
@@ -131,6 +133,12 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       out.image = p
     }
     if (m.date !== undefined) { const d = m.date instanceof Date ? m.date.toISOString().slice(0, 10) : text1(m.date, `${at}.date`); if (!DAY.test(d)) bad(`${at}.date ${show(d)} must be a day, YYYY-MM-DD`); out.date = d }
+    if (m.read !== undefined) {
+      const d = dayOf(m.read, `${at}.read`)
+      if (out.date) bad(`${at} has a date and read: an item has one day`)
+      if (!out.href) bad(`${at}.read: a page that was read has an href`)
+      out.read = d
+    }
     if (!out.title && !out.image) bad(`${at} needs a title or an image`)
     return out
   }
@@ -169,10 +177,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     }
     if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
     if (k === 'certified') {
-      const f = mapping(val, `${at}.certified`, ['show', 'limit'])
+      const f = mapping(val, `${at}.certified`, ['show', 'limit', 'notes'])
       const what = oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`)
       if (kind === 'globe' && what !== 'groups') bad(`${at}: globe reads certified groups, not ${what}`)
-      return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50) } }
+      if (f.notes !== undefined && (kind !== 'record' || what !== 'updates' || !Number.isInteger(f.notes) || f.notes < 1 || f.notes > 50)) bad(`${at}.certified.notes ${show(f.notes)}: a record of updates may have from 1 to 50 of the libraries' notes among them`)
+      return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50), ...(f.notes !== undefined ? { notes: f.notes as number } : {}) } }
     }
     if (k === 'library') {
       const f = mapping(val, `${at}.library`, ['name', 'own', 'limit'])
@@ -197,9 +206,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const notes = (m.notes as unknown[]).map((x, j) => {
         const w = `${at}.notes[${j}]`, n = mapping(x, w, NOTE_KEYS)
         const how = oneOf(n.how, ['site', 'files', 'account'] as const, `${w}.how`)
-        const read = text1(n.read instanceof Date ? n.read.toISOString().slice(0, 10) : n.read, `${w}.read`); if (!DAY.test(read) || Number.isNaN(Date.parse(read))) bad(`${w}.read ${show(read)} must be a day, YYYY-MM-DD`)
+        const read = dayOf(n.read, `${w}.read`)
         const note: ShelfNote = { title: text1(n.title, `${w}.title`), library: text1(n.library, `${w}.library`), how, read }
         if (n.href !== undefined) { const h = text1(n.href, `${w}.href`); if (!HTTPS.test(h)) bad(`${w}.href ${show(h)} must be an https:// address`); note.href = h }
+        if (n.account !== undefined) { const a = text1(n.account, `${w}.account`); if (!DID.test(a)) bad(`${w}.account ${show(a)} must be a DID (did:plc:… or did:web:…)`); note.account = a }
+        if (!note.href && !note.account) bad(`${w} needs an href or an account: with neither, no one could ever be left off`)
         if (n.review !== undefined) note.review = oneOf(n.review, ['unreviewed', 'unclear'] as const, `${w}.review`)
         return note
       })

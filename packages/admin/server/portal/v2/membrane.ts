@@ -20,6 +20,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
  *  not for a public page. */
 export const PUBLIC_USE = ['ok-with-caveat', 'source-linked-unreviewed', 'reviewed-for-explanation', 'reviewed-for-guidance']
 /** What a page says of a note nobody has reviewed. It comes from `public_use`, never from `maturity`. */
+/** Of a note whose record says both that a person reviewed it and that AI drafted it (LD-2026-066). */
+const UNCLEAR = 'its record says reviewed and drafted with AI'
 const unreviewed = (use: unknown) => use === 'source-linked-unreviewed'
 export const NETWORK = 'org.orgosnetwork'
 
@@ -60,6 +62,13 @@ function publicUse(r: Record<string, unknown>): string | undefined {
 }
 /** A maturity that a review gives, and no other answer does: what kms, the Hub and the network's reading call reviewed. */
 const reviewGiven = (r: Record<string, unknown>) => typeof r.maturity === 'string' && ['reviewed', 'field-informed', 'pattern-generating'].includes(r.maturity)
+/** A real calendar day that has come: `2026-02-30` parses, and is none. */
+const pastDay = (v: unknown): boolean => { const d = day(v); return d !== undefined && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d && d <= new Date().toISOString().slice(0, 10) }
+/** A review, as a reader can see one: the maturity a review gives and the day. Who reviewed it is the library's own. */
+const hasReview = (r: Record<string, unknown>) => reviewGiven(r) && pastDay(r.last_reviewed)
+/** What a page says of a note's review (orders of 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-066). The AI mark is never cleared: a note
+ *  drafted with AI is said to be both where it has a review, and unreviewed where it has none; never reviewed alone. */
+const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) ? 'unreviewed' : !ai ? undefined : review ? UNCLEAR : 'unreviewed')
 const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
 
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or
@@ -89,7 +98,7 @@ function publicRecord(raw: RawRecord): WallItem | null {
   if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
   const use = publicUse(record)
   if (!use || !kept(record)) return null
-  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: unreviewed(use) ? `${member.name} · unreviewed` : member.name, date: dateOfRecord(record), href: record.url })
+  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: [member.name, markOf(use, record.ai_assisted === true, hasReview(record))].filter(Boolean).join(' · '), date: dateOfRecord(record), href: record.url })
 }
 
 /** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
@@ -116,7 +125,12 @@ const CLAIMED = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_o
 
 const RULES: { [W in Why]: (raw: any) => object | null } = {
   // Everything in a portal file is published with it: its own items, display fields only.
-  'in the portal file': (raw: ListItem) => item(raw as Record<string, unknown>),
+  'in the portal file': (raw: ListItem) => {
+    if (raw.read === undefined) return item(raw as Record<string, unknown>)
+    const out = item({ ...raw, date: raw.read })
+    if (out.date) out.dated = 'read'
+    return out
+  },
   'development record, public fields': (raw: Record<string, unknown>) => {
     if (typeof raw?.standing !== 'string' || !(STANDINGS as readonly string[]).includes(raw.standing)) throw new MembraneError(`a standing must be one of ${STANDINGS.join(', ')}`)
     if (typeof raw.layer !== 'string' || raw.layer.trim() === '') throw new MembraneError('a project record names its layer')
@@ -156,7 +170,10 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'published as plain files': (raw: Record<string, any>) => {
     const use = publicUse(raw) ?? '', link = https(raw.short?.link)
     if (!link || !PUBLIC_USE.includes(use) || !kept(raw)) return null
-    const mark = unreviewed(use) ? 'unreviewed' : raw.review === 'unclear' ? 'review unclear' : undefined
+    // the reading gives no day of a note that says both, so its own word stands for the day; an older one has that word alone
+    const said = raw.review === 'unclear' || raw.review === 'reviewed'
+    const unknown = raw.review !== undefined && !said && raw.review !== 'unreviewed'
+    const mark = unknown ? 'unreviewed' : raw.aiAssisted === undefined && raw.review === 'unclear' ? markOf(use, true, true) : markOf(use, raw.aiAssisted === true, said && reviewGiven(raw))
     const group = word(raw.short?.group), title = word(raw.short?.title)
     if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
     const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
@@ -169,7 +186,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'this group’s own library': (raw: { note: Record<string, unknown>; home: Record<string, unknown>; href?: unknown }) => {
     const both = [raw.note, raw.home], title = word(raw.note.title)
     if (!title || !both.every(r => publicUse(r) && kept(r) && !CLAIMED.some(k => Object.hasOwn(r, k)))) return null
-    const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : both.some(r => r.ai_assisted === true && r.maturity === 'reviewed') ? 'review unclear' : undefined
+    const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : markOf(undefined, both.some(r => r.ai_assisted === true), both.every(hasReview))
     // a day of review shows only where both records have a maturity a review gives: an earlier answer may have written it
     const out = item({ title, href: raw.href, meta: mark, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
     if (out.date) out.dated = 'reviewed'
@@ -181,7 +198,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
   'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
     const n = raw.note, [how, via] = HOW_READ[n.how]
-    const mark = n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? 'review unclear' : undefined
+    const mark = n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined
     const out = raw.as === 'record'
       ? item({ title: n.library, text: n.title, caption: via, meta: mark, href: n.href, date: n.read })
       : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
