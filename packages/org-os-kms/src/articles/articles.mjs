@@ -125,7 +125,7 @@ function noteOf(c, path, front) {
   if (authors.some((a) => a.includes('@'))) return { problem: `${path}: an author is written with an email, which is not published` };
   const url = c.page.replace('{slug}', slug);
   const said = c.reviewed !== undefined && meets(front, c.reviewed.when);
-  const day = said && c.reviewed.day ? fw.reviewDay(text(at(front, c.reviewed.day))) : null;
+  const day = c.reviewed?.day ? fw.reviewDay(text(at(front, c.reviewed.day))) : null;
   const summary = text(at(front, c.fields.summary));
   const subject = c.fields.subject ? text(at(front, c.fields.subject)) : null;
   const licence = text(front.license) ?? text(front.licence);
