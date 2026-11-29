@@ -10,8 +10,8 @@ import { baseRoutes } from '../test/data.ts'
 import { ViewAsProvider } from '../viewAs/ViewAs.tsx'
 import type { Loading, LoadingOrder } from '../api.ts'
 
-const order = (o: Partial<LoadingOrder> = {}): LoadingOrder => ({ id: 'wo-0123456789ab', source: 'sources/spring call.md', part: null, state: 'waiting', drafts: 0, problems: [], ask: 'Draft notes from sources/spring call.md.', ...o })
-const loading = (o: Partial<Loading> = {}): Loading => ({ configured: true, reason: null, leftOut: true, orders: [], ...o })
+const order = (o: Partial<LoadingOrder> = {}): LoadingOrder => ({ id: 'wo-0123456789ab', source: 'sources/spring call.md', part: null, state: 'waiting', drafts: 0, problems: [], ...o })
+const loading = (o: Partial<Loading> = {}): Loading => ({ configured: true, reason: null, leftOut: true, request: null, orders: [], ...o })
 const refuse = (status: number, error: string) => () => new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json' } })
 const show = (l: Loading | (() => Loading), over: Record<string, unknown> = {}) => {
   const r = fetchRoutes(baseRoutes({ 'GET /api/knowledge/loading': typeof l === 'function' ? () => l() : l, ...over }))
@@ -49,7 +49,7 @@ describe('adding files', () => {
   it('says where they stay, what may be added, and that the Hub starts no agent', async () => {
     show(loading())
     expect(await screen.findByText(/They stay on this machine, out of git/)).toBeTruthy()
-    expect(screen.getByText(/The Hub starts no agent/)).toBeTruthy()
+    expect(screen.getByText(/The Hub starts no agent by itself/)).toBeTruthy()
     const input = screen.getByLabelText('Add files') as HTMLInputElement
     expect(input.multiple).toBe(true); expect(input.accept).toBe('.md,.markdown,.txt,.csv')
   })
@@ -86,12 +86,11 @@ describe('adding files', () => {
 })
 
 describe('what is waiting', () => {
-  it('each file, where it stands, and what to give the agent', async () => {
+  it('each file, and where it stands', async () => {
     show(loading({ orders: [order(), order({ id: 'wo-aaaaaaaaaaaa', source: 'sources/long.md', part: '1/2', state: 'drafting' })] }))
     const one = await row('spring call.md')
-    expect(within(one).getByText('Waiting for your agent')).toBeTruthy()
-    expect(within(one).getByText('Draft notes from sources/spring call.md.')).toBeTruthy()
-    expect(within(await row('long.md, part 1 of 2')).getByText('Being drafted')).toBeTruthy()
+    expect(within(one).getByText('Not asked for yet')).toBeTruthy()
+    expect(within(await row('long.md, part 1 of 2')).getByText('Asked for')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Take/ })).toBeNull()
   })
 

@@ -111,9 +111,9 @@ export interface RefRow { slug: string; title: string; kind: string; glyph: stri
 export interface ProvenanceRow { field: string; value: string | null; published: boolean }
 
 /** One thing there is to draft from an added file (a long file is several). */
-export interface LoadingOrder { id: string; source: string; part: string | null; state: 'waiting' | 'drafting' | 'drafted' | 'taken' | 'refused'; drafts: number; problems: string[]; ask: string }
-/** `leftOut`: git leaves added files and drafts out here, so files may be added. */
-export interface Loading { configured: boolean; reason: string | null; leftOut: boolean; orders: LoadingOrder[] }
+export interface LoadingOrder { id: string; source: string; part: string | null; state: 'waiting' | 'drafting' | 'drafted' | 'taken' | 'refused'; drafts: number; problems: string[] }
+/** `leftOut`: git leaves added files and drafts out here, so files may be added. `request`: the one request an agent was last given. */
+export interface Loading { configured: boolean; reason: string | null; leftOut: boolean; request: string | null; orders: LoadingOrder[] }
 
 /** One note awaiting a person (the review queue), with what it says. */
 export interface ReviewNote { record: string; type: string; slug: string; title: string; why: string; drafted: boolean; maturity: string | null; publicUse: string | null; version: string; fields: { field: string; label: string; value: string }[]

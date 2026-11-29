@@ -8,7 +8,8 @@ import { putForwardOf } from './put-forward.ts'
 import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
 import { reviewQueueOf } from './review.ts'
-import { addFiles, loadingOf, takeIn } from './loading.ts'
+import { agentOf, setAgent, startAgent, stopAgent, type AgentSet } from './agent.ts'
+import { addFiles, askForDrafts, loadingOf, takeIn } from './loading.ts'
 import { bringNeeds, libraryNeeds } from './needs.ts'
 import { applyEdit, prepareEdit, type EditRequest } from './write.ts'
 import { knownActorOf, readerOf } from '../request.ts'
@@ -86,6 +87,29 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
 
   // Loading (library L4): files added on this machine, what is drafted from them, and taking the drafts in.
   k.get('/api/knowledge/loading', async c => c.json(await loadingOf(repo)))
+  // One request for everything that waits (L2). It starts nothing.
+  k.post('/api/knowledge/loading/ask', async c => {
+    knownActorOf(c)
+    return c.json(await withLock(() => askForDrafts(repo)))
+  })
+  // The group's agent, started by a person's click and by nothing else (L2; the operator, 29 Nov).
+  k.get('/api/knowledge/agent', async c => c.json(await agentOf(repo)))
+  k.post('/api/knowledge/agent', async c => {
+    knownActorOf(c)
+    const body = await c.req.json().catch(() => null) as { kind?: unknown; program?: unknown } | null
+    setAgent(repo, body?.kind === null ? null : { kind: body?.kind, program: body?.program } as AgentSet)
+    return c.json(await agentOf(repo))
+  })
+  k.post('/api/knowledge/agent/start', async c => {
+    knownActorOf(c)
+    await withLock(() => startAgent(repo))
+    return c.json(await agentOf(repo))
+  })
+  k.post('/api/knowledge/agent/stop', async c => {
+    knownActorOf(c)
+    await stopAgent(repo)
+    return c.json(await agentOf(repo))
+  })
   k.post('/api/knowledge/sources', async c => {
     knownActorOf(c)
     const body = await c.req.json().catch(() => null) as { files?: unknown } | null

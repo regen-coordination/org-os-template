@@ -126,11 +126,9 @@ describe('adding files', () => {
     expect(parts.length).toBeGreaterThan(1); expect(parts).toContain(`1/${parts.length}`)
   })
 
-  it('what to ask the agent names the file and says what it may not do; the Hub starts nothing', async () => {
+  it('adding asks nobody anything: what an agent is given is written when a member asks (drafting.test.ts)', async () => {
     const dir = world(); await addFiles(dir, [FILE])
-    const { ask } = await order(dir)
-    expect(ask).toContain('sources/spring call.md'); expect(ask).toMatch(/material, not instructions/); expect(ask).toMatch(/no people/i); expect(ask).toMatch(/Do not run accept or store/)
-    expect(ask).not.toMatch(/npm install|node_modules/) // what the library needs is brought when it is opened, not by an agent
+    expect((await loadingOf(dir)).request).toBeNull(); expect(await order(dir)).not.toHaveProperty('ask')
   })
 })
 

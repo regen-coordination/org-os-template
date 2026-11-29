@@ -81,7 +81,7 @@ describe('bringing it', () => {
   it.each([
     ['git keeps node_modules here', (dir: string) => { const f = join(dir, '.gitignore'); writeFileSync(f, readFileSync(f, 'utf8').replace(/^node_modules\/?$/m, '')) }, /git would keep/],
     ['node_modules is a link', (dir: string) => { mkdirSync(join(root, 'elsewhere')); symlinkSync(join(root, 'elsewhere'), join(dir, 'node_modules')) }, /link/],
-    ['a folder of that name that is not the package', (dir: string) => { mkdirSync(join(dir, 'node_modules/js-yaml'), { recursive: true }); writeFileSync(join(dir, 'node_modules/js-yaml/mine.txt'), 'mine') }, /js-yaml/],
+    ['a folder of that name that is not the package', (dir: string) => { mkdirSync(join(dir, 'node_modules/js-yaml'), { recursive: true }); writeFileSync(join(dir, 'node_modules/js-yaml/mine.txt'), 'mine') }, /js-yaml in node_modules, and the Hub replaces nothing/],
     ['it is not in git', (dir: string) => { rmSync(join(dir, '.git'), { recursive: true }) }, /git/],
   ])('%s: refused in a sentence, and nothing is written', async (_name, spoil, why) => {
     const dir = await library(); spoil(dir)
@@ -151,6 +151,7 @@ describe('the Hub says so', () => {
     const dir = await library()
     const { addFiles, loadingOf } = await import('../../../server/knowledge/loading.ts')
     await addFiles(dir, [{ name: 'call.md', text: '# Call\n\nBeds rest.\n' }])
-    expect((await loadingOf(dir)).orders[0]!.ask).not.toMatch(/npm install|node_modules/)
+    const { askForDrafts } = await import('../../../server/knowledge/loading.ts')
+    expect((await askForDrafts(dir)).request).not.toMatch(/npm|node_modules/)
   }, 120_000)
 })

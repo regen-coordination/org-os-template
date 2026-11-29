@@ -470,6 +470,11 @@ export const api = {
     fetchJSON<{ entry: import('../../server/knowledge/types.ts').PublicFace; json: Record<string, unknown> | null }>(
       `/api/knowledge/entry/${enc(type)}/${enc(slug)}/preview`),
   knowledgeDryRead: () => fetchJSON<import('../../server/knowledge/types.ts').DryRead>('/api/knowledge/dry-read', json('POST', {})),
+  knowledgeAsk: () => fetchJSON<{ request: string; orders: string[] }>('/api/knowledge/loading/ask', json('POST', {})),
+  knowledgeAgent: () => fetchJSON<import('../../server/knowledge/agent.ts').AgentView>('/api/knowledge/agent'),
+  knowledgeSetAgent: (set: { kind: string; program: string } | null) => fetchJSON<import('../../server/knowledge/agent.ts').AgentView>('/api/knowledge/agent', json('POST', set ?? { kind: null })),
+  knowledgeStartAgent: () => fetchJSON<import('../../server/knowledge/agent.ts').AgentView>('/api/knowledge/agent/start', json('POST', {})),
+  knowledgeStopAgent: () => fetchJSON<import('../../server/knowledge/agent.ts').AgentView>('/api/knowledge/agent/stop', json('POST', {})),
   knowledgeNeeds: () => fetchJSON<import('../../server/knowledge/needs.ts').Needs>('/api/knowledge/needs'),
   knowledgeBring: () => fetchJSON<import('../../server/knowledge/needs.ts').Brought>('/api/knowledge/needs', json('POST', {})),
   knowledgeLoading: () => fetchJSON<import('../../server/knowledge/types.ts').Loading>('/api/knowledge/loading'),
