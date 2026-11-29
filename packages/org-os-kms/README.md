@@ -41,6 +41,27 @@ Every page kms writes for people speaks the house element set (tokens generated 
 
 `scripts/shoot.mjs` is a dev-only page checker: `node scripts/shoot.mjs --html <file.html> --out <dir> --name <surface> [--widths 1440,390] [--themes light,dark] [--reflow 390,320] [--axe] [--full-page]`. It writes one JPEG per width and theme plus `<name>-report.json` (horizontal overflow at the reflow widths, every request that is not `file:` or `data:`, console errors, and with `--axe` the WCAG 2.x A/AA violations), and exits 1 on any finding. It needs `playwright-core` (and `axe-core` for `--axe`) and the installed Chrome; none are dependencies of this package. Set `KMS_SHOOT_MODULES` to a directory containing `node_modules/` with them, otherwise `packages/admin` and then this package are tried; exit code 2 means they were not found.
 
+## A group's finished articles, as they are
+
+A site that already has articles can offer them to a commons without a library and without redrafting: `org-os-kms articles --out dist`, called by the site's own build, writes the plain
+files for them (`src/articles/articles.mjs`). An article goes out as its title, its summary, its subject and the address of its page; its text stays there. The group says the rest in `articles.yaml`:
+
+```yaml
+name: A group's articles
+base_url: https://example.org          # where the files are served
+articles: src/content/docs             # the folder of .md and .mdx files
+page: https://example.org/{slug}/      # an article's own address; {slug} is its path without the ending
+include: all                           # or a field and its value. Required
+leave_out: { status: draft }           # optional
+fields: { subject: tags.domain }       # title and summary are `title` and `description` unless said here
+authors: leave-out                     # or as-written. Required once an article that goes out names an author
+reviewed: { when: { review_done: "true" }, by: a person, day: last_updated }   # optional
+ai: { when: { made_with: model } }     # optional, or: all
+```
+
+Without `reviewed` nothing is reviewed, whatever an article says of itself, and the rule has to say that a person did it. Licences the repository states are reported and never written. One bad article refuses the
+run and nothing changes. In the output folder only files this wrote are replaced; an `api/` or a `.well-known/knowledge.json` of the site's own is refused. `--dry` only says what would go out.
+
 ## Publishing
 
 `org-os-kms publish` (`src/ops.mjs`) selects what passes the framework floor (with the visibility

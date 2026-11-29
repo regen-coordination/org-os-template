@@ -193,6 +193,22 @@ test('include: all takes all but drafts', async () => {
   await run(dir);
   assert.deepEqual(notes(dir).map((n) => n.id), ['a', 'b']);
 });
+test('all but some: what leave_out names stays home', async () => {
+  const posts = { 'a.md': post(['title: A']), 'b.md': post(['title: B', 'status: draft']), 'c.md': post(['title: C', 'status: published']), 'd.md': post(['title: D', 'status: draft', 'kind: note']) };
+  const dir = site(posts, { include: 'all', leave_out: { status: 'draft' } });
+  const r = await run(dir);
+  assert.deepEqual(notes(dir).map((n) => n.id), ['a', 'c']);
+  assert.deepEqual(r.report.leftOut, [{ path: 'posts/b.md', why: 'leave_out' }, { path: 'posts/d.md', why: 'leave_out' }]);
+  const both = site(posts, { include: 'all', leave_out: { status: 'draft', kind: 'note' } });
+  await run(both);
+  assert.deepEqual(notes(both).map((n) => n.id), ['a', 'b', 'c'], 'every field of it has to be met');
+});
+test('leave_out narrows an include too', async () => {
+  const dir = site({ 'a.md': ONE, 'b.md': post(['title: B', 'status: published', 'kind: note']) }, { leave_out: { kind: 'note' } });
+  await run(dir);
+  assert.deepEqual(notes(dir).map((n) => n.id), ['a']);
+});
+test('a leave_out that says nothing is refused', async () => { for (const leave_out of ['draft', {}, [], { status: {} }, '']) await refuses(site(undefined, { leave_out }), /leave_out/); });
 test('a link in the articles is not followed, and is said', async () => {
   const dir = site();
   writeFileSync(join(dir, 'outside.md'), post(['title: Outside', 'status: published']));
@@ -200,6 +216,15 @@ test('a link in the articles is not followed, and is said', async () => {
   const r = await run(dir);
   assert.deepEqual(notes(dir).map((n) => n.id), ['soil']);
   assert.deepEqual(r.report.leftOut, [{ path: 'posts/out.md', why: 'a link' }]);
+});
+test('a folder of articles reached through a link is refused', async () => {
+  const away = mkdtempSync(join(tmpdir(), 'kms-away-'));
+  put(away, { 'posts/out.md': ONE });
+  for (const [at, articles] of [['linked', 'linked/posts'], ['direct', 'direct']]) {
+    const dir = site(undefined, { articles });
+    symlinkSync(at === 'linked' ? away : join(away, 'posts'), join(dir, at));
+    await refuses(dir, /articles/);
+  }
 });
 test('nothing to publish is refused: an empty library withdraws everything', async () => { await refuses(site({ 'a.md': post(['title: A', 'status: draft']) }), /no article/); });
 
@@ -232,6 +257,11 @@ test('an address that is not a public https one is refused', async () => {
 });
 test('a folder of articles or an output outside the folder is refused', async () => {
   for (const articles of ['../x', '/etc', '.', 'nowhere']) await refuses(site(undefined, { articles }), /articles/);
+  const away = mkdtempSync(join(tmpdir(), 'kms-away-')); put(away, { 'a.md': ONE });
+  const real = site();
+  for (const articles of [join('..', away.split('/').pop()), join(real, 'posts')]) { writeFileSync(join(real, 'articles.yaml'), JSON.stringify({ ...BASE, articles })); await refuses(real, /articles/); }
+  const inside = site(); const r = await run(inside, { outDir: join(inside, 'dist') });
+  assert.equal(r.ok, false); assert.match(r.refused.join(), /out/); assert.deepEqual(tree(inside), []);
   for (const outDir of ['../out', '/tmp/x', '.', '']) { const r = await run(site(), { outDir }); assert.equal(r.ok, false); assert.match(r.refused.join(), /out/); }
 });
 test('a missing or unreadable articles.yaml is refused', async () => {
@@ -252,6 +282,7 @@ test('what the site built is left as it was', async () => {
 test('an api folder or a manifest that is not its own is refused, untouched', async () => {
   await refuses(site(undefined, {}, { 'dist/api/search.json': 'theirs' }), /api.*not/);
   await refuses(site(undefined, {}, { 'dist/.well-known/knowledge.json': '{}' }), /knowledge\.json.*not/);
+  await refuses(site(undefined, {}, { 'dist/.well-known/knowledge.json': '{}' }), /knowledge\.json.*not/, { dry: true });
 });
 test('run again it removes its own old files and nothing else', async () => {
   const dir = site({ 'a.md': ONE, 'b.md': ONE });
@@ -262,6 +293,13 @@ test('run again it removes its own old files and nothing else', async () => {
   assert.ok(!existsSync(join(dir, 'dist/api/resource/b.json')));
   assert.ok(existsSync(join(dir, 'dist/api/resource/a.json')));
   assert.equal(readFileSync(join(dir, 'dist/api/theirs.json'), 'utf8'), 'theirs');
+});
+test('a file of the site’s own, where an article would now go, is refused and kept', async () => {
+  const dir = site({ 'a.md': ONE });
+  await run(dir);
+  writeFileSync(join(dir, 'dist/api/resource/b.json'), 'theirs');
+  writeFileSync(join(dir, 'posts/b.md'), ONE);
+  await refuses(dir, /api\/resource\/b\.json.*not/);
 });
 test('run twice on the same articles it writes the same bytes', async () => {
   const dir = site({ 'b.md': ONE, 'a/c.md': ONE });
@@ -292,7 +330,7 @@ test('its own list cannot send it outside', async () => {
   const at = join(dir, 'dist/api/written-by.json');
   for (const bad of ['../keep.txt', 'api/../../keep.txt', join(dir, 'keep.txt'), 'index.html']) {
     writeFileSync(join(dir, 'dist/index.html'), 'site');
-    writeFileSync(at, JSON.stringify({ ...JSON.parse(readFileSync(at, 'utf8')), files: [bad] }));
+    writeFileSync(at, JSON.stringify({ ...JSON.parse(readFileSync(at, 'utf8')), files: [...JSON.parse(readFileSync(at, 'utf8')).files, bad] }));
     assert.equal((await run(dir)).ok, false, bad);
     assert.equal(readFileSync(join(dir, 'keep.txt'), 'utf8'), 'mine'); assert.equal(readFileSync(join(dir, 'dist/index.html'), 'utf8'), 'site');
     writeFileSync(at, JSON.stringify({ writtenBy: 'org-os-kms articles', files: tree(dir).filter((p) => /^(api|\.well-known)\//.test(p)) }));
@@ -312,5 +350,5 @@ test('a refusal fails the build that called it', async () => {
   assert.notEqual(exitCodeFor('articles', r), 0);
 });
 test('the command asks for an output folder and knows its flags', async () => {
-  for (const args of [[], ['--out'], ['--out', 'dist', '--aply'], ['--out', 'dist', 'extra']]) { const r = await dispatch(['articles', '--dir', site(), ...args]); assert.ok(r.error || r.ok === false, args.join(' ')); assert.notEqual(exitCodeFor('articles', r), 0); }
+  for (const args of [[], ['--out'], ['--out', 'dist', '--aply'], ['--out', 'dist', 'extra'], ['--out', 'dist', '--config'], ['--out', 'dist', '--dry', 'yes']]) { const r = await dispatch(['articles', '--dir', site(), ...args]); assert.ok(r.error || r.ok === false, args.join(' ')); assert.notEqual(exitCodeFor('articles', r), 0); }
 });

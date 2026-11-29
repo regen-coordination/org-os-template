@@ -28,7 +28,7 @@ const lstat = (p) => lstatSync(p, { throwIfNoEntry: false });
 // ── the group's file ──────────────────────────────────────────────────────────
 
 const KNOWN = {
-  '': ['name', 'base_url', 'articles', 'page', 'include', 'fields', 'authors', 'reviewed', 'ai'],
+  '': ['name', 'base_url', 'articles', 'page', 'include', 'leave_out', 'fields', 'authors', 'reviewed', 'ai'],
   fields: ['title', 'summary', 'subject'], reviewed: ['when', 'by', 'day'], ai: ['when'],
 };
 /** A condition: one or more front matter fields, each with the one value it has to have. */
@@ -59,8 +59,11 @@ function configOf(dir, name) {
   const page = pageProblem(c.page);
   if (page) problems.push(`${name}: ${page}`);
   const folder = text(c.articles) ? relative(resolve(dir), resolve(dir, c.articles)) : '';
-  if (!folder || folder.startsWith('..') || isAbsolute(c.articles) || !lstat(join(dir, folder))?.isDirectory()) problems.push(`${name}: articles has to be a folder in here`);
+  // A link anywhere on the way would read what is not the group's.
+  const linked = folder.split(sep).some((_, i, parts) => lstat(join(dir, ...parts.slice(0, i + 1)))?.isSymbolicLink());
+  if (!folder || folder.startsWith('..') || isAbsolute(c.articles) || linked || !lstat(join(dir, folder))?.isDirectory()) problems.push(`${name}: articles has to be a folder in here`);
   if (c.include !== 'all' && !isWhen(c.include)) problems.push(`${name}: include has to say what goes out: all, or a field and its value`);
+  if (c.leave_out !== undefined && !isWhen(c.leave_out)) problems.push(`${name}: leave_out has to say what stays home: a field and its value`);
   if (c.fields !== undefined && !(isMap(c.fields) && Object.values(c.fields).every(text))) problems.push(`${name}: fields has to name front matter fields`);
   if (c.authors !== undefined && !['leave-out', 'as-written'].includes(c.authors)) problems.push(`${name}: authors is leave-out or as-written`);
   if (c.reviewed !== undefined) {
@@ -187,6 +190,7 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
     let front;
     try { front = frontOf(join(dir, path)); } catch { problems.push(`${path}: its front matter cannot be read`); continue; }
     if (c.include !== 'all' && !meets(front, c.include)) { leftOut.push({ path, why: 'include' }); continue; }
+    if (c.leave_out !== undefined && meets(front, c.leave_out)) { leftOut.push({ path, why: 'leave_out' }); continue; }
     if (text(front.draft) === 'true') { leftOut.push({ path, why: 'draft' }); continue; }
     const { object, problem } = noteOf(c, path, front);
     if (problem) problems.push(problem); else notes.push({ path, object });

@@ -88,7 +88,7 @@ export function dispatch(argv, opts = {}) {
     case 'articles': {
       // Called by a site's own build: a flag it does not know must not pass for one it does (a misspelt --dry would write).
       const odd = Object.keys(flags).filter((k) => !['dir', 'out', 'config', 'dry'].includes(k));
-      if (args.length || odd.length || [flags.out, flags.config ?? ''].some((v) => typeof v !== 'string') || ![undefined, true].includes(flags.dry)) return { error: 'articles: --out <folder> [--dir .] [--config articles.yaml] [--dry]' };
+      if (args.length || odd.length || ![undefined, true].includes(flags.dry)) return { error: 'articles: --out <folder> [--dir .] [--config articles.yaml] [--dry]' };
       return import('./articles/articles.mjs').then((m) => m.writeArticles({ dir, outDir: flags.out, ...(flags.config ? { config: flags.config } : {}), dry: flags.dry === true }));
     }
     case 'claims': {
