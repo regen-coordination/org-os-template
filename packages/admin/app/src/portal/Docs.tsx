@@ -27,7 +27,7 @@ export const DOC_KINDS: readonly { kind: DocumentKind; name: string }[] = [
 interface Group { kind: DocumentKind; name: string; documents: PortalDocument[] }
 
 /** The documents grouped by kind (ruling R40), in `DOC_KINDS`' order, a kind with none left out. Inside a kind: what is
- *  the own of each organisation `first` names (the portal's settings: the RKC's, then Regen Coordination's), or its
+ *  the own of each organisation `first` names (the portal's settings: the RKC's, then Reeds Cooperations'), or its
  *  projects' (a project homed in it or in its own list), in `first`'s order; then the rest A–Z by the title of what they
  *  are of, then those of nothing; in the model's order within each. */
 export function docGroups(documents: PortalDocument[], projects: PortalProject[] = [], organisations: PortalOrganisation[] = [], first: readonly string[] = []): Group[] {

@@ -676,7 +676,7 @@ async function commonsModel(repo: string, config: PortalConfig, opts: { view: 'p
 }
 
 /** An organisation's line: its own `line`, else its own text (`evidence`, an organisation's public description in the
- *  framework's allowlist; Regen Coordination's entry predates the pack's `line`), never a URL. */
+ *  framework's allowlist; an older entry predates the pack's `line`), never a URL. */
 function lineOf(o: Obj): string {
   const line = str(o.line)
   if (line) return line

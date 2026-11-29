@@ -45,7 +45,7 @@ const NAME_INSET = 46
  *  no people it has no people's frame), with "Inclusion is not endorsement." under it (and, in the members'
  *  preview, what a dashed card asks of whoever it belongs to: the settings' `confirm`): the unnumbered plate between the hero
  *  and 01 (iteration 4g), the macro picture above the rim radial's RKC-centred close-up — one board (board.ts), laid out
- *  by boardLayout.ts (iteration 4m): Regen Coordination's frame with the RKC's nested in it, the people under it; the
+ *  by boardLayout.ts (iteration 4m): Reeds Cooperations' frame with the RKC's nested in it, the people under it; the
  *  proposed container's frame, the other homes in a band under it, all open; the people not active in one card, "Also
  *  connected · n", with a button (`aria-expanded`) that opens it into their frame and closes it again (for this view
  *  only); and, behind the head's toggles ("Show: Docs & artifacts · Funding calls · Calls & funds", the house's

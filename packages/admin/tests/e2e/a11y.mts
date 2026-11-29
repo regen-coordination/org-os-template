@@ -108,7 +108,7 @@ try {
   if (!only || only.has('/portal')) {
     // the panels opened in turn (iteration 4k): the centre, a person (a chip of the centre's panel), the bridges, a network
     // it reaches; a project the fundraising is with (members only: in public nobody confirmed brings it)
-    const PANELS = ['Regen Knowledge Commons', 'Lu', 'People of the RKC', 'Joint fundraising', 'Regen Coordination', 'ReFi DAO', 'Weave']
+    const PANELS = ['Reeds Hearthold Commons', 'Nia', 'People of the RHC', 'Joint fundraising', 'Reeds Cooperations', 'Reach Guild', 'Willow']
     for (const width of WIDTHS) {
       for (const theme of THEMES) {
         const ctx = await browser.newContext({ viewport: { width, height: width >= 1200 ? 900 : 844 }, colorScheme: theme, reducedMotion: 'reduce', ...PINNED })
@@ -169,32 +169,32 @@ try {
           for (let i = 0; i < n; i++) await toggles.nth(i).click()
           await page.waitForTimeout(100)
           // a node of the radial pointed at (iteration 4k): its ties and what they reach lit, the quiet line drawn
-          const reach = page.locator('#network button.rim-node', { has: page.locator('.hnode-n', { hasText: /^ReFi DAO$/ }) })
-          if (!(await reach.count())) problems.push(`${where} ${width} ${theme}: no ReFi DAO on the radial`)
+          const reach = page.locator('#network button.rim-node', { has: page.locator('.hnode-n', { hasText: /^Reach Guild$/ }) })
+          if (!(await reach.count())) problems.push(`${where} ${width} ${theme}: no Reach Guild on the radial`)
           else {
             await reach.scrollIntoViewIfNeeded()
             await reach.hover()
             await page.waitForTimeout(100)
             runs++
-            for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with ReFi DAO pointed at on the radial at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+            for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with Reach Guild pointed at on the radial at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
             await page.mouse.move(0, 0)
           }
           for (const open of ['', ...PANELS]) {
             if (open) {
               // a person's panel opens from the centre's: its chip
-              const person = open === 'Lu'
+              const person = open === 'Nia'
               if (person) {
                 await page.locator('#network button.rim-centre').click()
                 await page.locator('.rim-panel:not([hidden])').waitFor()
               }
               const button = person
-                ? page.locator('.rim-panel:not([hidden]) .rim-group[aria-label="People"] button.portal-pill', { hasText: /^Lu/ })
+                ? page.locator('.rim-panel:not([hidden]) .rim-group[aria-label="People"] button.portal-pill', { hasText: /^Nia/ })
                 : page.locator('#network button.rim-node', { has: page.locator('.hnode-n', { hasText: new RegExp(`^${open}$`) }) })
-              // a panel the run names must be there to open: a renamed fixture fails here, not silently (Weave is not in public)
-              if (!(await button.count())) { if (!(open === 'Weave' && view === 'public')) problems.push(`${where} ${width} ${theme}: no node "${open}" to open`); continue }
+              // a panel the run names must be there to open: a renamed fixture fails here, not silently (Willow is not in public)
+              if (!(await button.count())) { if (!(open === 'Willow' && view === 'public')) problems.push(`${where} ${width} ${theme}: no node "${open}" to open`); continue }
               await button.click()
               // the people's pill on the arc opens in place (4o), a pill per person inside; on a narrow stage, its panel
-              const inPlace = open === 'People of the RKC' && (await page.locator('#network .rim-pill-open').count()) > 0
+              const inPlace = open === 'People of the RHC' && (await page.locator('#network .rim-pill-open').count()) > 0
               await page.locator(inPlace ? '#network .rim-pill-open:not([hidden])' : '.rim-panel:not([hidden])').waitFor()
               const row = page.locator('.rim-panel:not([hidden]) details.portal-prow:not([open]) > summary').first()
               if (await row.count()) await row.click()
@@ -203,7 +203,7 @@ try {
               await page.waitForTimeout(300)
               // the people's pill opened (4o; on a narrow stage its panel, 4n): a person's pill focused, only their lines lit,
               // their name on them
-              if (open === 'People of the RKC') {
+              if (open === 'People of the RHC') {
                 await page.locator(inPlace ? '#network .rim-pill-open button.portal-pill' : '.rim-panel:not([hidden]) .rim-group[aria-label="People"] button.portal-pill').first().focus()
                 await page.waitForTimeout(100)
               }

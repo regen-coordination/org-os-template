@@ -47,7 +47,7 @@ export interface MapLayout {
 export interface MapGroup {
   label: string; ids: string[]; columns?: number; span?: string[]; beside?: Record<string, string[]>; mirror?: boolean; under?: string
 }
-/** A labelled frame of a grouped layout. `tag` is said after its label in its eyebrow ("part of Regen Coordination");
+/** A labelled frame of a grouped layout. `tag` is said after its label in its eyebrow ("part of Reeds Cooperations");
  *  a `bare` frame is laid out but not drawn (a home with nothing on record: its card alone). */
 export interface GroupFrame { label: string; x: number; y: number; w: number; h: number; tag?: string; bare?: boolean }
 

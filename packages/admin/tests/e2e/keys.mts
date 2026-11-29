@@ -241,13 +241,13 @@ try {
   await step(net, 'an arrow moves to another card on the board', async () => (await onBoard()) && (await boardCard()) !== first)
   const rimNode = (f: Focus) => f.tag === 'button' && f.text.length > 0
   await tabTo(net, f => rimNode(f) && /The centre/.test(f.text), 'the rim radial\'s centre')
-  await step(net, 'Tab reaches the centre of the network', f => /Regen Knowledge Commons/.test(f.text))
+  await step(net, 'Tab reaches the centre of the network', f => /Reeds Hearthold Commons/.test(f.text))
   await net.keyboard.press('Tab')
-  await step(net, 'the next Tab is rim 1\'s one stop: Regen Coordination', f => /^Regen Coordination/.test(f.text))
+  await step(net, 'the next Tab is rim 1\'s one stop: Reeds Cooperations', f => /^Reeds Cooperations/.test(f.text))
   await net.keyboard.press('ArrowRight')
   // the next bridge along the rim (iteration 4n: rim 1 is the part_of parent, its people, the joint fundraising and the
   // container proposed for it)
-  await step(net, '→ moves along rim 1 to the next bridge: People of the RKC', f => /^People of the RKC/.test(f.text))
+  await step(net, '→ moves along rim 1 to the next bridge: People of the RHC', f => /^People of the RHC/.test(f.text))
   const bridge = await net.evaluate(() => (document.activeElement as HTMLElement).dataset.rimNode!)
   await net.keyboard.press('Enter')
   // the people's pill opens in place (4o): a pill per person inside it, focus on the first; no panel under the stage

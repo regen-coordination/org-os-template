@@ -111,7 +111,7 @@ const startsWithWords = (name: string, prefix: string) => {
 export function shownIn(name: string, label: string): string | undefined {
   if (!startsWithWords(name, label)) return undefined
   const after = name.trim().slice(label.trim().length)
-  if (/^['’]/u.test(after)) return undefined // a possessive ("Regen Coordination’s Safe") reads whole
+  if (/^['’]/u.test(after)) return undefined // a possessive ("Reeds Cooperations’s Safe") reads whole
   const rest = after.replace(/^[\s·:,–—-]+/u, '')
   return rest ? rest : undefined
 }
