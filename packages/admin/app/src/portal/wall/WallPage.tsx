@@ -194,6 +194,9 @@ function Cards({ items }: { items: BoardModel['items'] }) {
   )
 }
 
+/** A tenth of a degree, whatever arithmetic made it: no number on the page is finer than the point it came from. */
+const tenth = (n: number) => Math.round(n * 10) / 10
+
 /** A card for each group: its initials, its country, its kinds. */
 function GroupCards({ items }: { items: BoardModel['items'] }) {
   return <ul className="portal-cards wall-cards">{items.map((it, i) => (
@@ -220,12 +223,12 @@ function PlaceMap({ items, turns, look }: { items: BoardModel['items']; turns: b
           <use href="#wall-land" className="wall-land" />
           {placed.map((it, i) => {
             const [lat, lon] = it.at!
-            const dot = <circle className="wall-pin" cx={lon + 180} cy={90 - lat} r={1.8} data-lat={lat} data-lon={lon}><title>{it.title}</title></circle>
+            const dot = <circle className="wall-pin" cx={tenth(lon + 180)} cy={tenth(90 - lat)} r={1.8} data-lat={lat} data-lon={lon}><title>{it.title}</title></circle>
             return it.href ? <a key={i} href={it.href} aria-label={it.title}>{dot}</a> : <g key={i}>{dot}</g>
           })}
         </svg>
       )}
-      <figcaption className="portal-card-p">{`${placed.length} of ${items.length} have a point on the map.`}</figcaption>
+      <figcaption className="portal-card-p">{`${placed.length} of ${items.length} have a point on the map, to about 10 km.`}</figcaption>
     </figure>
   )
 }

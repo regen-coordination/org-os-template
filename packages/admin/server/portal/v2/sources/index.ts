@@ -28,17 +28,45 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   counts?: (may: (i: Admitted<WallItem>) => boolean) => { groups: number; updates: number; places: number; notes: number; publishers: number; accounts: number; libraries: number }
 }
 /** The keeper's list of groups that asked not to be shown (READS.md §4): never published, and never repeated in an error. */
-export interface LeaveOff { dids: string[]; sites: string[] }
+export interface LeaveOff { dids: string[]; sites: string[]; /** Addresses the keeper looked at: not the one meant. */ checked?: string[] }
 const DID = /^did:(plc|web):[a-zA-Z0-9.:%-]+$/
-const host = (v: unknown): string | undefined => { if (typeof v !== 'string') return undefined; try { return new URL(/^[a-z]+:\/\//i.test(v) ? v : `https://${v}`).hostname.toLowerCase().replace(/^www\./, '') } catch { return undefined } }
-/** What the list says of a DID or a site. A list that is not one is refused rather than read as empty. */
+/** Who asked to be left off (org-os-network docs/LEAVE-OFF.md §1; its rule, word for word): by account or by whole address, never by
+ *  host. Scheme, www., case, a last slash, a fragment and kms's own files are no difference. Where one address is inside the
+ *  other, by path or by subdomain, or they differ only after the `?`, it can't be told, and the build stops and asks. */
+const OWN_FILES = /\/(index\.html?|\.well-known\/knowledge\.json|api\/[^?]*\.json)$/
+interface Address { host: string; path: string; query: string }
+function addressOf(s: unknown): Address | null {
+  if (typeof s !== 'string') return null
+  let u: URL
+  try { u = new URL(s) } catch { return null }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+  let path = u.pathname
+  try { path = decodeURIComponent(path) } catch { /* as it is */ }
+  return { host: u.host.replace(/^www\./, ''), path: path.toLowerCase().replace(OWN_FILES, '').replace(/\/+$/, ''), query: u.search }
+}
+const sameAddress = (a: Address, b: Address) => a.host === b.host && a.path === b.path && a.query === b.query
+const inside = (a: string, b: string) => a.startsWith(`${b}/`)
+const near = (a: Address, b: Address) => (a.host === b.host ? a.path === b.path || inside(a.path, b.path) || inside(b.path, a.path) : a.host.endsWith(`.${b.host}`) || b.host.endsWith(`.${a.host}`))
+/** What the list says of a DID or a site. A list that is not one is refused rather than read as empty; what it holds is never said. */
 function leaveOffOf(list: LeaveOff | undefined) {
-  const bad = (): never => { throw new PortalConfigError('the leave-off list must be { dids: [...], sites: [...] }, each entry a DID or a site') }
+  const bad = (): never => { throw new PortalConfigError('the leave-off list must be { dids: [DIDs], sites: [https addresses], checked: [https addresses] }') }
   if (list === undefined) return { did: () => false, site: () => false }
-  if (list === null || typeof list !== 'object' || !Array.isArray(list.dids) || !Array.isArray(list.sites)) return bad()
-  if (!list.dids.every(d => typeof d === 'string' && DID.test(d)) || !list.sites.every(s => { const h = host(s); return h !== undefined && h.includes('.') })) return bad()
-  const dids = new Set(list.dids), sites = list.sites.map(s => host(s)!)
-  return { did: (d: unknown) => typeof d === 'string' && dids.has(d), site: (v: unknown) => { const h = host(v); return h !== undefined && sites.some(s => h === s || h.endsWith(`.${s}`)) } }
+  if (list === null || typeof list !== 'object' || !Array.isArray(list.dids) || (list.sites !== undefined && !Array.isArray(list.sites)) || (list.checked !== undefined && !Array.isArray(list.checked))) return bad()
+  if (!Object.keys(list).every(k => ['dids', 'sites', 'checked', 'note'].includes(k))) return bad()
+  const whole = (v: unknown) => { const a = addressOf(v); return a !== null && /^https:/i.test(String(v)) && a.host.includes('.') }
+  if (!list.dids.every(d => typeof d === 'string' && DID.test(d)) || ![...(list.sites ?? []), ...(list.checked ?? [])].every(whole)) return bad()
+  const dids = new Set(list.dids), sites = (list.sites ?? []).map(s => addressOf(s)!), checked = (list.checked ?? []).map(s => addressOf(s)!)
+  return {
+    did: (d: unknown) => typeof d === 'string' && dids.has(d),
+    site: (v: unknown) => {
+      const here = addressOf(v)
+      if (here === null) return false
+      if (sites.some(a => sameAddress(a, here))) return true
+      const i = sites.findIndex(a => near(a, here))
+      if (i < 0 || checked.some(a => sameAddress(a, here))) return false
+      throw new PortalConfigError(`the leave-off list: entry ${i + 1} of its sites could mean something this page would show, and it can’t be told. Put the address that is meant in "sites", or the one that is not in "checked". Nothing was built`)
+    },
+  }
 }
 interface Member { name: string; did: string; connect?: boolean }
 
@@ -76,6 +104,9 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Re
     if (days > MAX_AGE_DAYS) throw new PortalConfigError(`the snapshot is ${days} days old; at most ${MAX_AGE_DAYS}. Read the network again`)
   }
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : [])
+  // asked of everything the reading holds before any of it is drawn: where it can't be told, nothing is built
+  for (const g of list(more['certified/groups.json']?.groups)) if (g && !off.did(g.did)) off.site(g.site)
+  for (const f of Object.keys(more)) if (f.startsWith('libraries/')) { const lib = more[f]; if (!off.site(lib?.home)) for (const n of list(lib?.notes)) off.site(n?.short?.link) }
   return {
     certified(show, limit) {
       fresh()

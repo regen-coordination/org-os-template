@@ -93,7 +93,7 @@ describe('B1: the leave-off list', () => {
   const full = () => snap({ accounts: [{ name: 'Seed Library', did: A }, { name: `${M} River`, did: B }], library: { home: 'https://www.left.example/lib', notes: [{ publicUse: 'reviewed-for-explanation', short: { link: 'https://left.example/1', group: M, date: '2026-11-20', title: M }, asPublished: { title: M } }, { publicUse: 'reviewed-for-explanation', short: { link: 'https://elsewhere.example/2', group: M, date: '2026-11-21', title: M }, asPublished: { title: M } }] },
     groups: [{ did: A, name: 'Seed Library', short: { link: LINK } }, { did: B, name: `${M} River`, short: { link: `https://certified.app/${B}` } }, { did: 'did:plc:cccccccccccccccccccccccc', name: `${M} by site`, site: 'https://left.example/about', short: { link: 'https://certified.app/c' } }],
     records: { [KB]: [{ uri: 'at://b/1', did: B, value: note({ title: M }) }], 'org.orgosnetwork.link': [{ uri: 'at://a/1', did: A, value: { subject: B, relation: 'peerOf', network: M } }, { uri: 'at://a/2', did: A, value: { subject: B, relation: 'memberOf', network: M } }, { uri: 'at://a/3', did: A, value: { subject: 'did:plc:dddddddddddddddddddddddd', relation: 'memberOf', network: 'A network not on the list' } }] } })
-  const read = () => openIndex(full(), { leaveOff: { dids: [B], sites: ['left.example'] } })
+  const read = () => openIndex(full(), { leaveOff: { dids: [B], sites: ['https://left.example/lib', 'https://left.example/about'] } })
   it('holds everywhere a snapshot is read', () => {
     const r = read()
     for (const k of ['members', 'map', 'asks', 'knows', 'notes', 'libraries', 'latest', 'networks'] as const) expect(JSON.stringify(r(k, { limit: 50 })), k).not.toContain(M)
@@ -104,8 +104,10 @@ describe('B1: the leave-off list', () => {
   })
   it('a note that sits at a site on it is left out of another group\'s library too', () => {
     const n = (link: string, title: string) => ({ publicUse: 'reviewed-for-explanation', short: { link, group: 'L', date: '2026-11-20', title }, asPublished: { title: M } })
-    const r = openIndex(snap({ library: { home: 'https://kept.example', notes: [n('https://sub.left.example/1', M), n('https://kept.example/1', 'Kept')] } }), { leaveOff: { dids: [], sites: ['left.example'] } })
+    const r = openIndex(snap({ library: { home: 'https://kept.example', notes: [n('https://left.example/x/api/claim-evidence/1.json', M), n('https://kept.example/1', 'Kept')] } }), { leaveOff: { dids: [], sites: ['https://left.example/x'] } })
     expect(r.library!('seeds', 50).map(i => i.title)).toEqual(['Kept'])
+    // where it can't be told whether that site is meant, nothing is built (docs/LEAVE-OFF.md of the network)
+    expect(() => openIndex(snap({ library: { home: 'https://kept.example', notes: [n('https://sub.left.example/1', M)] } }), { leaveOff: { dids: [], sites: ['https://left.example'] } })).toThrow('entry 1')
   })
   it('a list that is not one is refused, and not repeated', () => {
     for (const bad of [{}, { dids: M, sites: [] }, { dids: [M], sites: [] }, { dids: [], sites: [7] }, [], null]) { let said = ''; try { openIndex(full(), { leaveOff: bad as any }) } catch (e) { said = (e as Error).message } expect(said, JSON.stringify(bad)).toContain('leave-off'); expect(said.includes(M)).toBe(false) }
@@ -158,7 +160,8 @@ describe('B3, B4, B6: the rest', () => {
   it('a group whose place gives no country has no pin', () => {
     const at = (place: object) => (admit('read from Certified', { of: 'group', record: { did: A, name: 'G', place, short: { link: LINK } } }) as any)
     for (const name of ['Example Street', '', undefined, 'Exampletown, Nowhere']) expect(at({ name, lat: 10.1, lon: 20.2 }).at, String(name)).toBeUndefined()
-    expect(at({ name: 'Exampletown, Kenya', lat: 10.123, lon: 20.456 }).at).toEqual([10.12, 20.46])
+    expect(at({ name: 'Exampletown, Kenya', lat: 10.123, lon: 20.456 }).at).toBeUndefined() // finer than about 10 km: no point (the operator, 29 Nov 2026)
+    expect(at({ name: 'Exampletown, Kenya', lat: 10.1, lon: 20.5 }).at).toEqual([10.1, 20.5])
   })
   it('an item that is not one is refused without repeating it', () => {
     for (const bad of [M, [M], [{ title: M }], 7]) { let said = ''; try { admit('published as plain files', bad) } catch (e) { said = (e as Error).message } expect(said, JSON.stringify(bad)).toContain('is not an item'); expect(said.includes(M)).toBe(false) }

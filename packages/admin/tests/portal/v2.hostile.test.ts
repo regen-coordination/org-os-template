@@ -95,7 +95,7 @@ function reads() {
   put('records/links.json', { collection: 'org.orgosnetwork.link', records: [{ uri: 'at://o/l', did: A, value: { subject: OFF, relation: 'peerOf', network: M, ...at } }] })
   put('records/org.hypercerts.context.attachment.json', { collection: 'org.hypercerts.context.attachment', records: [{ uri: `at://${A}/org.hypercerts.context.attachment/9`, did: A, value: { title: `${M} update title`, text: M, createdAt: '2026-11-25T00:00:00Z', public_use: 'ok-with-caveat' } }] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: A }, { name: `${M} left off`, did: OFF }], files }))
-  return openIndex(dir, { leaveOff: { dids: [OFF], sites: ['left.example'] } })
+  return openIndex(dir, { leaveOff: { dids: [OFF], sites: ['https://left.example/about'] } })
 }
 
 /** GitHub, plc.directory, a PDS and a calendar, answering as their public faces would: a private repository, an

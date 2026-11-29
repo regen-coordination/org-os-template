@@ -140,7 +140,9 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const out = item({ title: raw.record.name, text: countryOf(raw.record.place?.name), meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string' && /^[a-z][a-z-]{0,39}$/.test(t)).join(', '), href: link })
     const { lat, lon } = raw.record.place ?? {}
     // a place that gives no country gives no point either: nothing else says where it is
-    if (out.text && typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) out.at = [Math.round(lat * 100) / 100, Math.round(lon * 100) / 100]
+    // about 10 km, cut by the reading and never here: a finer one is no point (the operator, 29 Nov 2026); 0,0 is a map's empty form
+    const cut = (n: unknown, max: number): n is number => typeof n === 'number' && Math.abs(n) <= max && n === Math.round(n * 10) / 10
+    if (out.text && cut(lat, 90) && cut(lon, 180) && !(lat === 0 && lon === 0)) out.at = [lat, lon]
     return out
   },
   // a library's own public files: the note's title, its date and where it is, with what its public_use says of review.

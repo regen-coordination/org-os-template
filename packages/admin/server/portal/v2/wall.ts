@@ -67,6 +67,7 @@ function footOf(config: WallConfig, boards: BoardModel[], deps: WallDeps): { rea
   return { read: [...words.values()], leftOut: [
     ...(drawsReadGroups(config) && deps.index?.leftOff ? ['Groups that asked to be left off'] : []),
     ...(kinds.has('certified') ? ['Accounts Certified marks as tests', 'What a group wrote in an update'] : []),
+    ...(boards.some(b => b.kind === 'globe') ? ['Where a group is, closer than about 10 km'] : []),
     ...(kinds.has('library') || kinds.has('index') ? ['Notes not marked for public use'] : []),
   ] }
 }
