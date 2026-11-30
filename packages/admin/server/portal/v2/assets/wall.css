@@ -230,3 +230,7 @@
 [data-wall] .wall-card dl { margin: 0 0 12px; display: grid; gap: 6px; } [data-wall] .wall-card dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
 [data-wall] .wall-card dt { color: var(--faint); font: 12px var(--ui); } [data-wall] .wall-card dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; } [data-wall] .wall-card p { margin: 0 0 10px; font-size: 14px; }
 [data-wall] .wall-lread, [data-wall] .wall-face-n { min-width: 0; overflow-wrap: anywhere; } [data-wall] .wall-tie-k1 { white-space: nowrap; }
+/* each line's own reading, in a record of two */
+[data-wall] [data-read] { position: relative; } [data-wall] [data-read]::before { content: ""; position: absolute; inset-inline-start: -14px; inset-block-start: 20px; width: 7px; height: 7px; background: var(--a2); }
+[data-wall] [data-read="certified"]::before { background: var(--a1); border-radius: 50%; } [data-wall] .wall-lrow[data-read]::before { inset-block-start: 15px; }
+[data-wall] .wall-noplace { margin-top: 12px; } [data-wall] .wall-noplace > summary { font: 500 13px var(--ui); color: var(--link); cursor: pointer; } [data-wall] .wall-noplace .wall-faces { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }

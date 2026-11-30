@@ -64,6 +64,8 @@ export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | '
 export interface WallCount { from?: WallFrom['kind']; label: string; n: number; unit: string; text?: string; when?: string }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
+  /** What its way in says, at the top of the page; its heading where nothing. */
+  way?: string
   /** The drawing it opens with, one of variantsOf(kind, theme). */
   variant: string
   from?: WallFrom

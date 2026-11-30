@@ -29,7 +29,7 @@ export function WallPage({ model }: { model: WallModel }) {
             </div>
             <div>
               {copy.description && <p className="portal-desc">{copy.description}</p>}
-              {look && boards.length > 1 && <p className="wall-ways">{boards.slice(0, 3).map((b, i) => <a key={i} className={i === 0 ? 'wall-way wall-way-first' : 'wall-way'} href={`#${boardId(i)}`}>{b.heading}</a>)}</p>}
+              {look && boards.length > 1 && <p className="wall-ways">{boards.slice(0, 3).map((b, i) => <a key={i} className={i === 0 ? 'wall-way wall-way-first' : 'wall-way'} href={`#${boardId(i)}`}>{b.way ?? b.heading}</a>)}</p>}
             </div>
           </div>
           {model.opening && <ul className="wall-reads">{model.opening.map(c => (
@@ -102,6 +102,10 @@ const mixed = (b: BoardModel) => b.kind === 'record' && !b.items.some(i => i.dat
 const libraryOf = (it: Item): [string, string | undefined] => { const [who, ...mark] = (it.meta ?? '').split(' · '); return [who ?? '', mark.length ? mark.join(' · ') : undefined] }
 const aKind = (k: string) => `${/^[aeiou]/.test(k) ? 'an' : 'a'} ${k}`
 
+/** In a record of two readings, each line carries the mark of its own, and says it to a reader who can't see the mark. */
+const READ_FROM = { certified: <span className="sr-only">read from Certified</span>, index: <span className="sr-only">read from the network index</span> }
+const readOf = (both: boolean, from: keyof typeof READ_FROM) => (both ? { 'data-read': from } : {})
+
 /** What the groups posted: who, through what, when, and where to read it (LD-2026-055: never its title or its text), and
  *  among it, where the file asks for them, the notes their libraries hold. */
 function Stream({ items, ledger, shelvesAt, of }: { items: BoardModel['items']; ledger: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
@@ -111,21 +115,21 @@ function Stream({ items, ledger, shelvesAt, of }: { items: BoardModel['items']; 
     <section key={k}><h3 className="wall-month">{both ? <>{monthHead(k)}<span className="wall-month-n">{` · ${its.length}`}</span></> : monthHead(k, its.length)}</h3>
       <ul className="wall-lrows">{its.map((it, i) => {
         const day = <span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span>
-        if (noteIn(it)) { const [who, mark] = libraryOf(it); return <li className="wall-lrow" data-of="note" key={i}>{day}<b className="wall-lwho">{who}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{mark && <span className="wall-mark">{` · ${mark}`}</span>}<Open it={it} of={of} /></span></li> }
-        return <li className="wall-lrow" {...(both ? { 'data-of': 'update' } : {})} key={i}>{day}<b className="wall-lwho">{it.title}</b>{it.href ? <a href={it.href}>posted an update ↗</a> : <span>posted an update</span>}</li>
+        if (noteIn(it)) { const [who, mark] = libraryOf(it); return <li className="wall-lrow" data-of="note" {...readOf(both, 'index')} key={i}>{both && READ_FROM.index}{day}<b className="wall-lwho">{who}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{mark && <span className="wall-mark">{` · ${mark}`}</span>}<Open it={it} of={of} /></span></li> }
+        return <li className="wall-lrow" {...(both ? { 'data-of': 'update' } : {})} {...readOf(both, 'certified')} key={i}>{both && READ_FROM.certified}{day}<b className="wall-lwho">{it.title}</b>{it.href ? <a href={it.href}>posted an update ↗</a> : <span>posted an update</span>}</li>
       })}</ul></section>
   ))}</div>
   const lately = [...new Set(items.filter(i => !noteIn(i)).map(i => i.title ?? ''))]
   return <div className="wall-feed"><div className="wall-stream">{items.map((it, i) => {
     if (noteIn(it)) {
       const [who, mark] = libraryOf(it)
-      return <article className="wall-post" data-of="note" key={i}><Av name={who} /><div>
+      return <article className="wall-post" data-of="note" {...readOf(both, 'index')} key={i}><Av name={who} /><div>{both && READ_FROM.index}
         <p className="wall-prov"><b>{who}</b> {!who.endsWith(FROM_A_TEST) && <span className="wall-via">via its library</span>}{it.title && ` added ${aKind(it.title)}`}{it.date && <time dateTime={it.date}>{` · dated ${shortDay(it.date)}`}</time>}</p>
         <h3 className="wall-post-h">{it.text}{mark && <span className="wall-mark">{` · ${mark}`}</span>}</h3>
         {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}<Open it={it} of={of} />
       </div></article>
     }
-    return <article className="wall-post" {...(both ? { 'data-of': 'update' } : {})} key={i}><Av name={it.title ?? ''} /><div>
+    return <article className="wall-post" {...(both ? { 'data-of': 'update' } : {})} {...readOf(both, 'certified')} key={i}><Av name={it.title ?? ''} /><div>{both && READ_FROM.certified}
       <p className="wall-prov"><b>{it.title}</b> <span className="wall-via">via Certified</span> posted an update{it.date && <time dateTime={it.date}>{` · ${shortDay(it.date)}`}</time>}</p>
       {it.href && <a href={it.href}>Read it where the group published it ↗</a>}
     </div></article>
@@ -319,6 +323,7 @@ function PlaceMap({ items, turns, look }: { items: BoardModel['items']; turns: b
         </svg>
       )}
       <figcaption className="portal-card-p">{`${placed.length} of ${items.length} have a point on the map, to about 10 km.`}</figcaption>
+      {look && placed.length < items.length && <details className="wall-noplace"><summary>{`${items.length - placed.length} with no point on the map`}</summary><ul className="wall-faces">{items.filter(i => !i.at).map((it, i) => <li key={i}><Av name={it.title ?? ''} /><span className="wall-face-n">{it.href ? <a href={it.href}>{it.title}</a> : it.title}</span></li>)}</ul></details>}
     </figure>
   )
 }

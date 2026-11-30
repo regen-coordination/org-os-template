@@ -184,7 +184,8 @@ describe('L4: the globe\'s place', () => {
     const p = pane(await page(file({ boards: G })), 'globe')
     expect(p).toContain('Turn to')
     expect(p).toMatch(new RegExp(`<a class="wall-turn" href="https://certified\\.app/${A}" data-turn="1,2">`))
-    expect(p).not.toContain('River Group')
+    // a group with no point is not turned to, nor on the map: it is named under it, folded (spec 2026-11-29 §11)
+    expect(p.split('<details class="wall-noplace">')[0]).not.toContain('River Group')
   })
   it('the script turns to what the list holds, and reads nothing else', () => {
     const s = readFileSync(join(assets, 'wall-globe.js'), 'utf8')

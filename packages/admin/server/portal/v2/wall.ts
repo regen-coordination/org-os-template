@@ -139,7 +139,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= titleRule(repo))(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   for (const b of config.boards) {
     if (b.layer === 'member' && !forMembers) continue
-    const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
+    const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
     // no page shows an amount but the note's own group's (a holding default, 29 Nov 2026): what states one is kept out before
