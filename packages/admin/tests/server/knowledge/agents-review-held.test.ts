@@ -114,5 +114,5 @@ describe('whose words take the answer: every member that is not a person', () =>
   it('and where the roster cannot be read, anybody’s', async () => {
     const dir = by(REVIEWED_OUT); writeFileSync(join(dir, 'data/members.yaml'), 'members: [ { id: bot\n  - broken: [\n'); git(dir, 'commit -qam broken'); await applyOps(dir, [{ op: 'update', record: RECORD, set: { claim: OTHER } }], { message: 'm', trailers: { actor: 'member-b', change: 'chg_x' } }); expect(entry(dir)).toMatchObject({ claim: OTHER, maturity: 'draft' })
   })
-  it('a person’s do not', async () => { const dir = by(REVIEWED_OUT, 'member-b'); await applyOps(dir, [{ op: 'update', record: RECORD, set: { claim: OTHER } }], { message: 'm', trailers: { actor: 'member-b', change: 'chg_x' } }); expect(entry(dir)).toMatchObject({ claim: OTHER, ...REVIEWED_OUT }) })
+  it('a person’s take who and the day, and leave the rest', async () => { const dir = by(REVIEWED_OUT, 'member-b'); await applyOps(dir, [{ op: 'update', record: RECORD, set: { claim: OTHER } }], { message: 'm', trailers: { actor: 'member-b', change: 'chg_x' } }); const { reviewed_by: _w, last_reviewed: _d, ...rest } = REVIEWED_OUT as Record<string, unknown>; const e = entry(dir); expect(e).toMatchObject({ claim: OTHER, ...rest }); expect(e).not.toHaveProperty('reviewed_by'); expect(e).not.toHaveProperty('last_reviewed') })
 })

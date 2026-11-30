@@ -211,3 +211,11 @@ test('source system url_aliases, resource podcast_episode and commons_page, and 
     { tier: 'public', title: 'B', type: 'public-use-boundary', source_lineage: 'A report, 2024' });
   assert.equal('source_lineage' in publicView({ tier: 'public', source_lineage: '/Users/someone/notes.md' }, { schema: 'public-use-boundary' }), false, 'the source-name cut still runs last');
 });
+
+// 30 Nov, the breaks: every folder of a machine's that the rule names, by itself and in a sentence, as it is written and not.
+for (const at of ['users', 'home', 'root', 'volumes', 'private', 'tmp', 'var', 'mnt', 'media']) test(`publicView: a path under /${at}/ goes out in neither the lineage nor the provenance`, () => {
+  for (const path of [`/${at}/some-person/call.md`, `/${at.toUpperCase()}/some-person/call.md`, `\\${at}\\some-person\\call.md`]) for (const v of [path, `taken from ${path}`]) {
+    const o = publicView({ title: 'T', source_lineage: v, provenance: { origin: v, transformation: 'synthesized' } });
+    assert.equal(JSON.stringify(o).includes('some-person'), false, v); assert.equal(o.title, 'T');
+  }
+});
