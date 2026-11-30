@@ -6,8 +6,10 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { HttpError } from '../errors.ts'
 import { kms, kmsPresence } from './kms.ts'
+import { reviewFirstOf } from './review-first.ts'
 import { checksOf, daysSince, fieldRows, groupLanes, laneCounts, laneOf, provenanceOf, readState, refRow } from './model.ts'
-import type { CanonFile, CanonRow, EntryView, FieldRow, KindRow, KnowledgeView, Lane, Mark, PeerRow, PublicFace, RefRow, RunRow } from './types.ts'
+import { citesOf, sourceOf, subjectOf } from '../../lib/federation/shelf.mjs'
+import type { CanonFile, CanonRow, EntryView, FieldRow, KindRow, KnowledgeView, Lane, Mark, PeerRow, PublicFace, RefRow, RunRow, ShelfNote } from './types.ts'
 
 const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown): string | null =>
@@ -259,6 +261,30 @@ export async function readKnowledge(repo: string, opts: { now?: string; runs?: R
     },
     plane: planeView(repo, c.config, now),
   }
+}
+
+/** The group's own notes as the window's shelf reads them (W1): every lane, each with its subject (`domain`), the page it
+ *  was read from and the AT-URIs it names. A copy kms read from a peer is another library's, so it is left out. Reads only. */
+export async function readShelfNotes(repo: string, opts: { now?: string } = {}): Promise<
+  { configured: true; notes: ShelfNote[]; did: string | null; instance: string | null } | { configured: false; reason: string }> {
+  const now = opts.now ?? new Date().toISOString()
+  const presence = kmsPresence(repo)
+  if (!presence.ok) return { configured: false, reason: presence.reason }
+  let c: CanonRead
+  try { c = await readCanon(repo, now) } catch (err) {
+    if (err instanceof NotConfigured) return { configured: false, reason: err.message }
+    throw err
+  }
+  const loaded = await kms(repo)
+  if (!loaded.ok) return { configured: false, reason: loaded.reason }
+  const notes: ShelfNote[] = []
+  for (const it of c.all) {
+    const row = rowOf(it, c, loaded)
+    if (row.peer !== null) continue
+    const o = asObject(it.object)
+    notes.push({ ...row, subject: subjectOf(o), source: sourceOf(o), cites: citesOf(o), reviewFirst: reviewFirstOf(loaded.kms, o) !== null })
+  }
+  return { configured: true, notes, did: str(asObject(c.config.atproto).did) ?? str(asObject(c.knowledge).did), instance: str(c.config.instance) }
 }
 
 /** The plate's public plane: where it is written, what it writes, and when it was last written. */

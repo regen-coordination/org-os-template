@@ -335,6 +335,12 @@ export interface FedMigrationRow {
 }
 export interface FedReceived { ref: string | null; outcome: string; sentence: string; proposal?: string }
 export interface FedInvite { id: string; link: string; text: string; expires: string; staged?: true; commit?: string }
+// The window's shelf (W1): GET /api/knowledge/across… (server/knowledge/across.ts). Read-only.
+export type { AcrossView, ShelfView, EntryShelfView, Reading, SubjectRow, OwnNote, TheirNote, Line, ConnectedRow, ConnectedFile } from '../../server/knowledge/across.ts'
+export type { PutForwardView } from '../../server/knowledge/put-forward.ts'
+export type { Standing as ForwardStanding } from '../../lib/workspace/put-forward.mjs'
+// The member's window (/network): GET /api/federation/window (server/federation/window.ts). Read-only.
+export type { WindowView, WindowItem, WindowLink, DraftWhy } from '../../server/federation/window.ts'
 
 export const api = {
   status: () => fetchJSON<Status>('/api/status'),
@@ -393,6 +399,14 @@ export const api = {
   // The knowledge commons (spec §2): the canon as kms reads it, one entry, what the commons shows, the dry read, the
   // plan a run would make, and the canon's one write — a prepared edit and its apply (R-32). Reads write nothing.
   knowledge: () => fetchJSON<import('../../server/knowledge/types.ts').KnowledgeView>('/api/knowledge'),
+  /** The window (W1): the library across groups, a subject's shelf, an entry's shelf. Read-only, members only. */
+  knowledgeAcross: () => fetchJSON<import('../../server/knowledge/across.ts').AcrossView>('/api/knowledge/across'),
+  knowledgeShelf: (subject: string) => fetchJSON<import('../../server/knowledge/across.ts').ShelfView>(`/api/knowledge/across/${enc(subject)}`),
+  /** Putting a note forward (W2): what it would do, and where it stands. Read-only. */
+  knowledgePutForward: (type: string, slug: string) =>
+    fetchJSON<import('../../server/knowledge/put-forward.ts').PutForwardView>(`/api/knowledge/entry/${enc(type)}/${enc(slug)}/put-forward`),
+  knowledgeEntryShelf: (type: string, slug: string) =>
+    fetchJSON<import('../../server/knowledge/across.ts').EntryShelfView>(`/api/knowledge/across/entry/${enc(type)}/${enc(slug)}`),
   knowledgeEntry: (type: string, slug: string) =>
     fetchJSON<import('../../server/knowledge/types.ts').EntryView>(`/api/knowledge/entry/${enc(type)}/${enc(slug)}`),
   knowledgePreview: (type: string, slug: string) =>
@@ -538,6 +552,8 @@ export const api = {
   federationRecord: (id: string) => fetchJSON<{ id: string; text: string } & FedWrite>(`/api/federation/outgoing/${enc(id)}/record`, json('POST', {})),
   /** The saved copy of an invited request, as a download link: its text holds the invite, so the page never shows it. */
   federationRequestFile: (id: string) => `/api/federation/outgoing/${enc(id)}/request-file`,
+  /** The member's window (/network): who the org speaks as, its links, and what the network index holds for it. */
+  federationWindow: () => fetchJSON<import('../../server/federation/window.ts').WindowView>('/api/federation/window'),
   federationMigration: () => fetchJSON<{ rows: FedMigrationRow[]; kept: { private: number; noUrl: number } } | { problem: string }>('/api/federation/migration'),
   federationMigrate: (set: { index: number; did?: string; link?: string }[]) =>
     fetchJSON<{ set: number[]; notes?: string[] } & FedWrite>('/api/federation/migration', json('POST', { set })),

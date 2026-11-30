@@ -18,6 +18,7 @@
     { "registry": "imports", "class": "workspace" },
     { "path": "data/collections/**", "class": "workspace" },
     { "path": "data/kb/**", "class": "workspace" },
+    { "path": "knowledge/connected.yaml", "class": "workspace" },
     { "path": "memory/**", "class": "workspace" },
     { "path": "MEMORY.md", "class": "workspace" },
     { "path": "HEARTBEAT.md", "class": "workspace" },

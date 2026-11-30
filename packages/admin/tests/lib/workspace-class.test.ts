@@ -30,6 +30,7 @@ const WORKSPACE_ROWS: { registry?: string; path?: string; class: string }[] = [
   { registry: 'imports', class: 'workspace' },
   { path: 'data/collections/**', class: 'workspace' },
   { path: 'data/kb/**', class: 'workspace' },
+  { path: 'knowledge/connected.yaml', class: 'workspace' }, // the library's connections (the window, W3)
   { path: 'memory/**', class: 'workspace' },
   { path: 'MEMORY.md', class: 'workspace' },
   { path: 'HEARTBEAT.md', class: 'workspace' },

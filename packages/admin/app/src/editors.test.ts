@@ -36,7 +36,7 @@ describe('what each governed file is edited with (F-L3-3)', () => {
     expect(by('page')).toEqual(['pages/**'])
     expect(by('generated')).toEqual(['.well-known/**'])
     // DAO-OS L6 Task 19: the source editor is built; what had no path yet is edited whole there
-    expect(by('source')).toEqual(['finances', 'governance', 'knowledge-manifest', 'visibility', 'data/*.yaml', 'collections', 'data/imports.yaml',
+    expect(by('source')).toEqual(['knowledge/connected.yaml', 'finances', 'governance', 'knowledge-manifest', 'visibility', 'data/*.yaml', 'collections', 'data/imports.yaml',
       'memory/**', 'MEMORY.md', 'HEARTBEAT.md', 'docs/plans/**', 'docs/agent-plans/**', 'IDENTITY.md', 'federation.yaml', 'federation/**'])
     expect(by('none-yet')).toEqual([])
     expect(rowOf('governance')!.how).toMatch(/^The source editor \(\/files\/<path>\).*The governance check \(§7\.6\) runs on it/)

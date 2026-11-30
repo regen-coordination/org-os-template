@@ -586,3 +586,12 @@ describe('writes off, and a hosted Hub: no write control, and one line says why 
     expect(NETWORK_HOSTED).toBe(SERVER_NETWORK_HOSTED)
   })
 })
+
+describe('the way to the member\'s window', () => {
+  it('the head links to /network, whatever the cards say', async () => {
+    fetchRoutes(routes())
+    renderAt(<Federation />, '/federation')
+    const link = await screen.findByRole('link', { name: 'The network, from here' })
+    expect(link.getAttribute('href')).toBe('/network')
+  })
+})

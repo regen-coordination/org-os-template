@@ -320,6 +320,7 @@ A document registry's page links to the source editor (`/files/<path>`), where i
 | data/federation-requests.yaml, the requests a hub received | Its own routes, by design: a request’s arrival and decision write it, never an edit. |
 | data/invites.yaml, the hub’s invites | Its own routes, by design: it holds hashes and `used_by`, so only the invite routes write it, never an edit. |
 | data/kb/, the knowledge commons’ canon | Its own routes: the commons’ entry page prepares an edit and applies it in one commit, under the org’s rules. |
+| knowledge/connected.yaml, the library’s connections to other groups’ notes | Connect on a shelf, Remove the pointer and Mark as seen: each stages the file whole into your change, judged as the library is. |
 | pages/, the workspace’s pages | The page editor: a page is written in place, one commit per editing session; Suggest makes the edit a proposal. |
 | data/collections/, the records of the org’s own collections | The collection’s views and the record editor. |
 | the published files under .well-known/ | Generated from the data files, never edited (L8’s builder). |

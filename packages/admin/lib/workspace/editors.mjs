@@ -38,6 +38,8 @@ export const EDITORS = Object.freeze([
   row('data/meetings.yaml', 'workspace', 'record'),
   row('data/collections/**', 'workspace', 'record'),
   row('data/kb/**', 'workspace', 'knowledge'),
+  // The library's connections (the window, W3): pointers to other groups' notes, edited whole through the tray.
+  row('knowledge/connected.yaml', 'workspace', 'source'),
   row('data/systems.yaml', 'systems', 'record'),
   row('data/boards.yaml', 'records', 'board'),
   row('data/library.yaml', 'records', 'library'),

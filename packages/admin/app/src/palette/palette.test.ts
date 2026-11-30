@@ -127,6 +127,15 @@ describe('palette', () => {
     expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/deploy')
   })
 
+  // The member's window: the Network page, for the members' side only (its route is not a public read)
+  it('lists the Network page only when asked to, as a page', () => {
+    const resources = [res('project:p', 'project', 'organization', 'P')]
+    expect(places(resources, [], new Map(), { network: true }).filter(p => p.href === '/network')).toEqual([{ label: 'The network', href: '/network', detail: 'page' }])
+    expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/network')
+    expect(places(resources, [], new Map(), { network: true }).filter(p => p.href === '/c/knowledge/across')).toEqual([{ label: 'Across groups', href: '/c/knowledge/across', detail: 'page' }])
+    expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/c/knowledge/across')
+  })
+
   it('knows when the page is a record', () => {
     expect(recordContext('/r/person/github%3Asteward-a')).toEqual({ kind: 'person', id: 'github:steward-a' })
     expect(recordContext('/projects')).toBeNull()

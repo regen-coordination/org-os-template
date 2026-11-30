@@ -32,6 +32,9 @@ import Needs from './pages/Needs.tsx'
 import Systems from './pages/Systems.tsx'
 import MapTheRest from './pages/MapTheRest.tsx'
 import Federation from './pages/Federation.tsx'
+import Network from './pages/Network.tsx'
+import Across from './pages/Across.tsx'
+import Shelf from './pages/Shelf.tsx'
 import Roles from './pages/Roles.tsx'
 import AccountLinks from './pages/AccountLinks.tsx'
 import NetworkAccounts from './pages/NetworkAccounts.tsx'
@@ -219,6 +222,8 @@ function HubApp() {
           {/* The commons (spec §2): L6's collection route, so the workspace lane can absorb it. */}
           <Route path="/c/knowledge" component={Commons} />
           <Route path="/c/knowledge/setup" component={CommonsSetup} />
+          <Route path="/c/knowledge/across" component={Across} />{/* the window (W1): before :type/:slug */}
+          <Route path="/c/knowledge/across/:subject">{p => <Shelf key={p.subject} subject={decodeURIComponent(p.subject)} />}</Route>
           <Route path="/c/knowledge/:type/:slug">{p => <Entry key={`${p.type}/${p.slug}`} type={decodeURIComponent(p.type)} slug={decodeURIComponent(p.slug)} />}</Route>
           <Route path="/library/:id">{p => <Library id={safeDecode(p.id)} />}</Route>
           <Route path="/boards" component={Boards} />
@@ -241,6 +246,7 @@ function HubApp() {
           <Route path="/needs" component={Needs} />
           <Route path="/systems/map" component={MapTheRest} />{/* network N1: before /systems */}
           <Route path="/federation" component={Federation} />{/* network N2 Task 13 */}
+          <Route path="/network" component={Network} />{/* the member's window */}
           <Route path="/systems" component={Systems} />
           <Route path="/compose" component={Compose} />{/* DAO-OS L7 Task 17 */}
           <Route path="/deploy" component={Deploy} />{/* DAO-OS L7 Task 18 */}

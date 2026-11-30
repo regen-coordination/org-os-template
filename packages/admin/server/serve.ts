@@ -40,6 +40,8 @@ import { mountBootstrap } from './bootstrap/routes.ts'
 import { mountWizards } from './wizards/routes.ts'
 import { mountSystemsMap } from './systems/map-routes.ts'
 import { mountFederation } from './federation/routes.ts'
+import { mountWindow } from './federation/window.ts'
+import { networkIndexPath } from './network-index/read.ts'
 import { mountKnowledge } from './knowledge/routes.ts'
 import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from './operations/catalogue.ts'
 import { parseRpcConfig } from './systems/chains.ts'
@@ -107,6 +109,9 @@ export interface ServeOptions {
    *  CLI never passes it): `HOUSE_INSTANCE_WRITES`, hosted default off, and a hosted on refused while
    *  BEFORE_PILOT_OPEN is not empty. */
   instanceWrites?: InstanceWrites
+  /** The network index the Network page reads (the member's window): a SQLite file, opened read-only. Absent: the
+   *  admin flag `--network-index`, else ORG_OS_NETWORK_INDEX (`networkIndexPath`); null: none. */
+  networkIndex?: string | null
 }
 
 /** How often crew is asked again while an agent is seated: herdr's working, idle and blocked
@@ -178,7 +183,7 @@ export interface Running {
 /** The API plus the built UI on one port, bound to 127.0.0.1 only. Kept apart
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
-export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites }: ServeOptions): Promise<Running> {
+export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites, networkIndex = networkIndexPath(process.argv, process.env) }: ServeOptions): Promise<Running> {
   // Read once, before anything listens: the trunk must not follow a later checkout.
   // (A directory that is not a git repository has none; the server still serves what it can.)
   // Hosted, every commit is the Hub's (L9 §5.5): set before any git process starts, which all inherit it.
@@ -325,7 +330,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     mountWizards(a, { repo, hosted })
     mountSystemsMap(a, { repo, fetch })
     mountFederation(a, { repo, fetch, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, invalidate: () => federationChanged(), hosted, readOnly: instanceWrites === 'off' })
-    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock })
+    mountWindow(a, { repo, indexPath: networkIndex }) // the member's window (/network): read-only, never fetches
+    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock, indexPath: networkIndex }) // the window's shelf reads the same index
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).

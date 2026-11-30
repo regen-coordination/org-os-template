@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, type CheckRow, type EntryView, type RefRow } from '../api.ts'
+import { Link } from 'wouter'
+import { api, ApiError, type CheckRow, type EntryShelfView, type EntryView, type RefRow } from '../api.ts'
 import { Seg } from '../design/Seg.tsx'
 import { Note } from '../design/Note.tsx'
 import { Section } from '../design/Section.tsx'
@@ -18,6 +19,10 @@ import { useChanges } from '../changes/useChanges.ts'
 import { useActor } from '../actor.ts'
 import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
 import { glyphIcon, kindGlyph, LANE_MARK, markOf } from '../elements/knowledge/marks.ts'
+import { ShelfLines } from '../elements/knowledge/ShelfLines.tsx'
+import { TheirNoteRow } from '../elements/knowledge/TheirNoteRow.tsx'
+import { PutForward } from '../elements/knowledge/PutForward.tsx'
+import { ageNote, asOfReading, subjectHref } from '../elements/knowledge/acrossWords.ts'
 
 type Face = 'record' | 'public'
 
@@ -47,6 +52,8 @@ export default function Entry({ type, slug }: { type: string; slug: string }) {
   const asPublic = viewer.as === 'public'
   const face: Face = asPublic ? 'public' : chosen
   const editable = known && canWrite
+  // The window (W1): other groups' notes on this entry's subject. The members' view only, so never asked as Public.
+  const shelf = useQuery({ queryKey: ['knowledge', 'across', 'entry', type, slug], queryFn: () => api.knowledgeEntryShelf(type, slug), enabled: !asPublic })
 
   if (entry.isPending) return <div className="knowledge-page"><Note state="loading">Reading the entry…</Note></div>
   if (entry.error) return <div className="knowledge-page"><Note state="error">Couldn’t read this entry: {(entry.error as Error).message}</Note></div>
@@ -181,6 +188,7 @@ export default function Entry({ type, slug }: { type: string; slug: string }) {
             </div>
 
             <aside className="entry-aside">
+              <PutForward type={type} slug={slug} />
               <Section label="Checks" count={e.checks.length}>
                 <FieldTable label="Checks">
                   {e.checks.map(c => <Check key={c.field} row={c} />)}
@@ -195,6 +203,7 @@ export default function Entry({ type, slug }: { type: string; slug: string }) {
                     </DataList>
                   )}
               </Section>
+              {shelf.data && shelf.data.reading.configured && <OnTheShelf id={`${type}/${slug}`} v={shelf.data} />}
               <Section label="Provenance">
                 <FieldTable label="Provenance">
                   {e.provenance.length === 0
@@ -340,5 +349,29 @@ function PublicFace({ face }: { face: EntryView['publicFace'] }) {
           </>
         )}
     </div>
+  )
+}
+
+/** The window (W1) in the entry's aside: other groups' notes on the same subject, those with a line to this entry first,
+ *  and the way to the whole shelf. Shown only when an index is set; read-only. */
+function OnTheShelf({ id, v }: { id: string; v: EntryShelfView }) {
+  const names = new Map(v.theirs.map(n => [n.uri, `${n.library}’s “${n.title}”`]))
+  const nameOf = (x: string) => (x === id ? 'this note' : names.get(x) ?? 'a note')
+  const age = ageNote(v.reading)
+  return (
+    <Section label="In the collection" count={v.theirs.length}
+      note={v.subject ? <>{v.subject}, across groups · <Link href={subjectHref(v.subject)}>open the collection</Link></> : undefined}>
+      {!v.subject
+        ? <Note state="empty">This entry names no subject, so it is in no collection.</Note>
+        : v.reading.state === 'stopped' && age
+          ? <Note state="notYet">{age}</Note>
+          : v.theirs.length === 0
+            ? <Note state="empty">{`No other group the index reads has published on ${v.subject}.`}</Note>
+            : (
+              <DataList label="In the collection">
+                {v.theirs.map(n => <TheirNoteRow key={n.uri} note={n} asOf={asOfReading(v.reading)} below={<ShelfLines id={n.uri} lines={v.lines} nameOf={nameOf} />} />)}
+              </DataList>
+            )}
+    </Section>
   )
 }

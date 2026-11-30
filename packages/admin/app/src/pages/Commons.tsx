@@ -16,6 +16,7 @@ import { GatePlate } from '../elements/knowledge/GatePlate.tsx'
 import { CanonDataRow, Standline } from '../elements/knowledge/Standline.tsx'
 import { kindGlyph, LANE_MARK } from '../elements/knowledge/marks.ts'
 import { Publishing } from '../elements/knowledge/PreparedPublication.tsx'
+import { LibrarySwitch } from '../elements/knowledge/LibrarySwitch.tsx'
 import { announce } from '../parts/live.tsx'
 import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
 import type { PublishPlan } from '../api.ts'
@@ -123,6 +124,7 @@ export default function Commons() {
           ]),
         ]}
       >
+        {!asPublic && <LibrarySwitch at="yours" />}
         {canWrite && <ButtonLink variant="ghost" href="/c/knowledge/setup">Set up the commons</ButtonLink>}
       </PageHead>
       {v.sentence && <p className="meta">{v.sentence}</p>}

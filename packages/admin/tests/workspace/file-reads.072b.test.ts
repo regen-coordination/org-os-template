@@ -111,10 +111,12 @@ describe('C1, C2, I1: hosted routes a member reached a Steward-only record by', 
   it('the knowledge routes are not there for a member the canon (data/kb/**) is kept from', async () => {
     const h = await hosted(repoOf(FILES))
     try {
-      for (const path of ['/api/knowledge', '/api/knowledge/plan', '/api/knowledge/entry/claim/x']) {
+      for (const path of ['/api/knowledge', '/api/knowledge/plan', '/api/knowledge/entry/claim/x', '/api/knowledge/across', '/api/knowledge/across/funding', '/api/knowledge/across/entry/claim/x']) {
         expect([path, (await h.ask(path, {}, h.member)).status]).toEqual([path, 404])
       }
       expect((await h.ask('/api/knowledge', {}, h.steward)).status).toBe(200)
+      // The window's routes are there for one the canon is not kept from: the member's 404 above is the gate's, not a missing route.
+      expect((await h.ask('/api/knowledge/across', {}, h.steward)).status).toBe(200)
     } finally { await h.close() }
   }, 60_000)
 })

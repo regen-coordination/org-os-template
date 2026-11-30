@@ -170,7 +170,11 @@ export default function Federation() {
   const self = resources.data?.find(r => r.kind === 'instance' && r.facts.self === true)
   const ops = useQuery({ queryKey: ['operations', self?.id], queryFn: () => api.operations(self!.id), enabled: !!self })
   const runner = useRunner(self, ops.data)
-  const head = <PageHead title="Federation" about="Your networks and links. Nothing here reaches the network or atproto until you confirm it." />
+  const head = (
+    <PageHead title="Federation" about="Your networks and links. Nothing here reaches the network or atproto until you confirm it.">
+      <ButtonLink small variant="ghost" href="/network">The network, from here</ButtonLink>
+    </PageHead>
+  )
 
   if (resources.isPending) return <>{head}<Skeleton rows={4} shape="row" label="Federation" /></>
   if (resources.error) return <>{head}<Note state="error">{resources.error.message}</Note></>

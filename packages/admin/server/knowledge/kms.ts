@@ -82,6 +82,8 @@ export interface Kms {
   maturityMark: (maturity: string) => { shape: string; word: string } | null
   validateObject: (schema: string, object: Record<string, unknown>) => { errors?: string[]; ok?: boolean }
   isAwaitingReview: (object: Record<string, unknown>) => boolean
+  /** kms's own review rules, read on an object as an edit would leave it. */
+  checkInvariants: (object: Record<string, unknown>) => { ok: boolean; violations: string[] }
   isPublishable: (object: Record<string, unknown>, opts?: { schema?: string; types?: string[] }) => boolean
   publishableTypes: (config: any) => string[]
   publicView: (object: Record<string, unknown>) => Record<string, unknown>
@@ -141,6 +143,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         maturityMark: (m: string) => labels.MATURITY_MARK?.[m] ?? null,
         validateObject: fw.validateObject,
         isAwaitingReview: fw.isAwaitingReview,
+        checkInvariants: fw.checkInvariants,
         isPublishable: fw.isPublishable,
         publishableTypes: fw.publishableTypes,
         publicView: fw.publicView,

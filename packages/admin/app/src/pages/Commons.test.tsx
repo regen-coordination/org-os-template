@@ -228,6 +228,21 @@ describe('review fixes: the house’s rows, and View as Public (2026-11-04)', ()
     expect(screen.queryByText(/5 entries/)).toBeNull()
   })
 
+  it('the head holds the switch to Across groups, with Your library pressed (the window, W1)', async () => {
+    fetchRoutes(routes())
+    renderAt(<Commons />, '/c/knowledge')
+    await screen.findByRole('heading', { level: 1 })
+    const group = screen.getByRole('group', { name: 'Library' })
+    expect(within(group).getByRole('button', { name: 'Your library' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('previewing as Public: no switch — what other groups know is the members’ view', async () => {
+    fetchRoutes(routes({ 'GET /api/knowledge/plan': PLAN }))
+    atAs({ as: 'public' })
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('group', { name: 'Library' })).toBeNull()
+  })
+
   it('previewing as Members: the whole canon, and no action', async () => {
     fetchRoutes(routes({ 'GET /api/knowledge/plan': PLAN }))
     atAs({ as: 'members' })

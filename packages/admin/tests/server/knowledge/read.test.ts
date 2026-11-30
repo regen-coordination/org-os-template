@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 import { previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
-import { readEntry, readKnowledge } from '../../../server/knowledge/read.ts'
+import { readEntry, readKnowledge, readShelfNotes } from '../../../server/knowledge/read.ts'
 import { FIXTURE_NOW, makeBareRepo, makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
@@ -236,5 +236,52 @@ describe('a canon-shaped instance with no plane role: kms-admin shows what publi
     expect(row('draft-note').lane).not.toBe('published')
     expect(row('draft-note').why).not.toBe('in the selection')
     await expect(previewEntry(instance.dir, 'resource', 'draft-note', { now: FIXTURE_NOW })).rejects.toThrow(/No published entry resource\/draft-note/)
+  })
+})
+
+describe('readShelfNotes — the group’s own notes for the window’s shelf (W1)', () => {
+  /** Give living-mulch a subject and a web source, in the temp instance only. */
+  const withSubject = (dir: string) => {
+    const file = join(dir, 'data/kb/encyclopedia-entry.yaml')
+    const doc = parse(readFileSync(file, 'utf8'))
+    doc.entries['living-mulch'].domain = 'funding-public-goods'
+    doc.entries['living-mulch'].provenance = { origin: 'https://Example.org/report/' }
+    writeFileSync(file, stringify(doc))
+  }
+
+  it('carries each note’s subject, its source and the AT-URIs it names, in every lane', async () => {
+    instance = makeKmsInstance()
+    withSubject(instance.dir)
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    if (!read.configured) throw new Error(read.reason)
+    expect(read.did).toBe('did:plc:exampledao')
+    expect(read.instance).toBe('Example DAO Commons')
+    const living = read.notes.find(n => n.slug === 'living-mulch')!
+    expect(living).toMatchObject({ subject: 'funding-public-goods', source: 'https://example.org/report', lane: 'published', id: 'encyclopedia-entry/living-mulch' })
+    expect(living.cites).toEqual(['at://did:plc:hillsidepeer/org.hillside.resource/seedsaving1'])
+    expect(read.notes.find(n => n.slug === 'staff-handbook')).toMatchObject({ lane: 'internal', subject: null, source: null })
+    expect(read.notes.find(n => n.slug === 'seed-swap-notes')!.lane).toBe('awaiting')
+  })
+
+  it('leaves out the copies kms read from a peer: they are another library’s, not yours', async () => {
+    instance = makeKmsInstance()
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    if (!read.configured) throw new Error(read.reason)
+    expect(read.notes.some(n => n.slug === 'seed-saving')).toBe(false)
+    expect(read.notes.every(n => n.peer === null)).toBe(true)
+    expect(read.notes).toHaveLength(7)
+  })
+
+  it('writes nothing', async () => {
+    instance = makeKmsInstance()
+    const before = instance.snapshot()
+    await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    expect(instance.snapshot()).toEqual(before)
+  })
+
+  it('a repository with no canon says so in one sentence', async () => {
+    instance = makeBareRepo()
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    expect(read.configured).toBe(false)
   })
 })

@@ -20,6 +20,10 @@ describe('pathOf: the top bar’s path (§5.5)', () => {
   it('the deployment’s steps sit under Systems beside it (DAO-OS L7 Task 18)', () => {
     expect(pathOf('/deploy', {})).toEqual([{ label: 'Systems', href: '/systems' }, { label: 'Deploy', href: '/deploy' }])
   })
+  it('the member\'s window sits under Systems beside Federation', () => {
+    expect(pathOf('/network', {})).toEqual([{ label: 'Systems', href: '/systems' }, { label: 'Network', href: '/network' }])
+    expect(pathOf('/federation', {})).toEqual([{ label: 'Systems', href: '/systems' }, { label: 'Federation', href: '/federation' }])
+  })
 
   it('the Proposals tabs sit under Proposals', () => {
     expect(pathOf('/governance/decisions', {})).toEqual([

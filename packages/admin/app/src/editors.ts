@@ -50,6 +50,8 @@ export const GOVERNED_FILES: readonly GovernedFile[] = [
     how: 'Its own routes, by design: it holds hashes and `used_by`, so only the invite routes write it, never an edit.' },
   { target: 'data/kb/**', kind: 'path', path: 'own-routes', what: 'data/kb/, the knowledge commons’ canon',
     how: 'Its own routes: the commons’ entry page prepares an edit and applies it in one commit, under the org’s rules.' },
+  { target: 'knowledge/connected.yaml', kind: 'path', path: 'source', what: 'knowledge/connected.yaml, the library’s connections to other groups’ notes',
+    how: 'Connect on a shelf, Remove the pointer and Mark as seen: each stages the file whole into your change, judged as the library is.' },
   { target: 'pages/**', kind: 'path', path: 'page', what: 'pages/, the workspace’s pages',
     how: 'The page editor: a page is written in place, one commit per editing session; Suggest makes the edit a proposal.' },
   { target: 'data/collections/**', kind: 'path', path: 'record', what: 'data/collections/, the records of the org’s own collections',

@@ -41,6 +41,10 @@ export interface CanonRow {
   atUri: string | null
 }
 
+/** One of the group's own notes as the window's shelf reads it (W1): the row, its subject (`domain`), the page it was read
+ *  from (normalised, `sourceOf`) and the AT-URIs it names. */
+export type ShelfNote = CanonRow & { subject: string | null; source: string | null; cites: string[]; reviewFirst: boolean }
+
 export interface Lane { id: LaneId; word: string; movesOn: string; count: number; rows: CanonRow[] }
 
 /** A kind as the collection counts it: the schema, its label, its glyph, and how many the canon holds. */

@@ -5,7 +5,8 @@ import { REGISTRIES, registriesOf, registryDef, registryFileOf, type RegistryDef
 import { validateEntity, referrers, type Overlay, type Referrer } from '../schema.ts'
 import { addressability } from '../../lib/data-validate.mjs'
 import { classOf, publishes } from '../../lib/change-classes.mjs'
-import { canonReadDiffers, canonReadDiffersSentence, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
+import { canonObjects, canonReadDiffers, canonReadDiffersSentence, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
+import { addsBreach } from '../../lib/workspace/put-forward.mjs'
 import { checkFields } from '../knowledge/canon-text.ts'
 import { HttpError } from '../errors.ts'
 import { readConfig } from '../visibility/config.ts'
@@ -76,7 +77,8 @@ export const KNOWLEDGE_ID = (record: string): string =>
  *  names them, never the entry's identity (`id`, `type`, `slug`), each a text, a number, a yes/no, a list of those, or null to
  *  clear it (server/knowledge/canon-text.ts `checkFields`). A create, a delete or a whole-entry replace is refused. With
  *  `repo`, an op on a canon file kms reads differently from the house (anchors, merge keys, tags: ruling PF-R2, fail closed)
- *  is refused too, its sentence ending in `tail`. */
+ *  is refused too, its sentence ending in `tail`; so is one that, with the change's other ops on that entry, would break
+ *  one of kms's review rules it did not break before (lib/workspace/put-forward.mjs `addsBreach`). */
 export function knowledgeOpErrors(ops: StageOp[], defs: readonly RegistryDef[] = REGISTRIES, repo?: string,
   tail = 'Nothing was staged.'): RecordError[] {
   const differs = new Map<string, string | null>()
@@ -102,6 +104,14 @@ export function knowledgeOpErrors(ops: StageOp[], defs: readonly RegistryDef[] =
       if (!(err instanceof HttpError)) throw err
       const field = /^"([^"]+)"/.exec(err.message)?.[1] ?? ''
       return [{ record: op.record, field, message: err.message }]
+    }
+    if (repo !== undefined) {
+      const set = Object.assign({}, ...ops.flatMap(o => (isRecordOp(o) && o.op === 'update' && o.record === op.record ? [o.set] : [])))
+      let text: string | null = null
+      try { text = readFileSync(join(repo, rel), 'utf8') } catch { text = null }
+      const entry = canonObjects(text)?.get(parts.slug)
+      const breach = entry ? addsBreach(entry, set) : null
+      if (breach !== null) return [{ record: op.record, field: ['maturity', 'public_use', 'lifecycle_state', 'ai_assisted'].find(f => f in set) ?? '', message: `${breach} ${tail}` }]
     }
     return []
   })

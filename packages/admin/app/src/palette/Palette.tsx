@@ -178,7 +178,7 @@ export default function Palette() {
   const scopeList = scopes(path)
   const scope = scopeList[scopeAt % scopeList.length]!
   const named = new Set(findByAddress(query, all).map(r => `r:${r.id}`))
-  const items = !open ? [] : filterItems(paletteItems(all, places(placed, registries.data ?? [], systemsRead.entries, { sources: sees({}), deploy: composes }), canWrite ? opsSeen : [], {
+  const items = !open ? [] : filterItems(paletteItems(all, places(placed, registries.data ?? [], systemsRead.entries, { sources: sees({}), deploy: composes, network: sees({}) }), canWrite ? opsSeen : [], {
     hasChanges: staged, canApply: staged && !!view && view.rule.direct && view.stale.length === 0,
     record: canWrite && record && editable ? record : null, // only Edit reads it: offered where the record page offers Edit
     path, viewing: viewer.as === 'you' ? 'you' : viewer.as === 'public' ? 'public' : 'other', adds, portal,

@@ -166,3 +166,52 @@
 .fed-field-l { font-size: var(--fs-meta); color: var(--mute); }
 .fed-import { position: relative; cursor: pointer; }
 .fed-import:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+
+/* The Network page (the member's window, /network): the speaks-as strip as field rows; records as a ruled list (kind,
+   publisher and date in mute over the title in ink, the words that met in faint); a need beside the offer it meets, two
+   sides that stack on a phone; the drafted profile in a Mono well; the reasons Publish is unavailable as a plain list. */
+.net-strip { margin-block-end: var(--sp-11); min-width: 0; }
+.net-rows { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; border-block-start: var(--rule-w) solid var(--rule); }
+.net-row, .net-pair { display: grid; gap: var(--sp-3); min-width: 0; padding: var(--sp-8) 0; border-block-end: var(--rule-w) solid var(--rule); }
+.net-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--w-aside)), 1fr)); gap: var(--sp-5) var(--sp-10); }
+.net-pair > .net-why { grid-column: 1 / -1; }
+.net-side { display: grid; gap: var(--sp-3); min-width: 0; }
+.net-k { font-size: var(--fs-meta); line-height: var(--lh-row); color: var(--mute); overflow-wrap: anywhere; }
+.net-t { font: var(--fw-medium) var(--fs-body)/var(--lh-row) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.net-why { font-size: var(--fs-meta); line-height: var(--lh-row); color: var(--faint); overflow-wrap: anywhere; }
+.fed-line + .net-rows { margin-block-start: var(--sp-6); }
+.net-rec { margin-block-start: var(--sp-6); max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.net-reasons { margin: var(--sp-6) 0 0; padding-inline-start: var(--sp-10); display: grid; gap: var(--sp-3); font-size: var(--fs-meta); line-height: var(--lh-row); color: var(--mute); }
+
+/* The window's shelf (W1, layout A): yours beside other groups', two columns that stack on a phone; the lines under a
+   note as a block under its second line, a cite ruled solid and a shared source dashed; another group's name in ink. */
+.shelf-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--w-aside)), 1fr)); gap: var(--sp-5) var(--sp-10); align-items: start; min-width: 0; }
+.shelf-cols > .sect { min-width: 0; }
+.shelf-org { color: var(--ink); }
+.shelf-lines { flex-basis: 100%; display: grid; gap: var(--sp-2); margin-block-start: var(--sp-2); min-width: 0; }
+.shelf-line { display: flex; gap: var(--sp-3); padding-inline-start: var(--sp-4); border-inline-start: var(--rule-w) solid var(--rule); overflow-wrap: anywhere; }
+.shelf-line-same { border-inline-start-style: dashed; }
+.shelf-glyph { color: var(--faint); }
+.shelf-legend { margin-block-start: var(--sp-6); white-space: pre-wrap; }
+.shelf-cols > .sect { margin-block-start: 0; }
+
+/* Put forward (the window, W2): the standing in ink; the change as the tray's own rows (field, the old struck, the new). */
+.pf-standing { margin: 0 0 var(--sp-4); color: var(--ink); overflow-wrap: anywhere; }
+.pf-body { display: grid; gap: var(--sp-4); min-width: 0; }
+.pf-body > p { margin: 0; overflow-wrap: anywhere; }
+.pf-change { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-meta); }
+.pf-change li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.pf-change .k { color: var(--mute); }
+.pf-change .was { color: var(--faint); }
+.pf-body .btn { justify-self: start; }
+
+/* Connect (the window, W3): the panel's four lines and its one field; a reason or a note under another group's note. */
+.cn-panel { display: grid; gap: var(--sp-4); max-inline-size: var(--w-ed-min); }
+.cn-panel > p { margin: 0; overflow-wrap: anywhere; }
+.shelf-why { flex-basis: 100%; color: var(--mute); overflow-wrap: anywhere; }
+/* On a phone, a knowledge row with actions (Connect, Put forward, Mark as seen, Remove the pointer) puts them under the
+   row, so the title keeps the width (the W2+W3 look, 28 Nov). */
+@container frame (max-width: 759px) {
+  .knowledge-page .drow-li-act { grid-template-columns: minmax(0, 1fr); }
+  .knowledge-page .drow-act { flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); padding: 0 var(--sp-8) var(--sp-6); border-block-start: 0; }
+}
