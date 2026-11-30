@@ -9,7 +9,7 @@ import { renderAt } from '../../test/render.tsx'
 import { baseRoutes } from '../../test/data.ts'
 
 const P = '/api/knowledge/agent'
-const SET = { kind: 'claude-code', program: '/opt/tools/claude' }
+const SET = { kind: 'claude-code', name: 'Claude Code' }
 const view = (o: Record<string, unknown> = {}) => ({ set: SET, guard: 'macos', found: [], running: null, last: null, ...o })
 const refuse = (status: number, error: string) => () => new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json' } })
 const show = (v: unknown, over: Record<string, unknown> = {}, p: { may?: boolean; waiting?: number } = {}) => {
@@ -32,7 +32,7 @@ describe('starting it', () => {
     show(view(), { [`POST ${P}/start`]: refuse(409, 'An agent is already running here.') })
     fireEvent.click(await screen.findByRole('button', { name: /Start your agent/ })); expect(await screen.findByText('An agent is already running here.')).toBeTruthy()
   })
-  it('nothing waiting: nothing to start', async () => { show(view(), {}, { waiting: 0 }); await screen.findByText(/Your agent: \/opt\/tools\/claude/); expect(screen.queryByRole('button', { name: /Start/ })).toBeNull() })
+  it('nothing waiting: nothing to start', async () => { show(view(), {}, { waiting: 0 }); await screen.findByText(/Your agent: Claude Code\./); expect(screen.queryByRole('button', { name: /Start/ })).toBeNull() })
   it('who may not write is offered nothing', async () => { const { calls } = show(view(), {}, { may: false }); await waitFor(() => expect(calls.length).toBeGreaterThan(0)); expect(screen.queryByRole('button')).toBeNull() })
 })
 
@@ -48,11 +48,11 @@ describe('while it runs', () => {
 })
 
 describe('setting one up', () => {
-  it('those found on this machine are offered by their place; nobody types a command', async () => {
+  it('those found on this machine are offered by name; nobody types a command', async () => {
     let v = view({ set: null, found: [SET] }); const { calls } = show(() => v, { [`POST ${P}`]: () => { v = view(); return v } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Use /opt/tools/claude' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use Claude Code' }))
     expect(await screen.findByRole('button', { name: /Start your agent/ })).toBeTruthy()
-    expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([SET]); expect(screen.queryByRole('textbox')).toBeNull()
+    expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([{ kind: 'claude-code' }]); expect(screen.queryByRole('textbox')).toBeNull()
   })
   it('none found: one line, and the paste stays', async () => { show(view({ set: null })); expect(await screen.findByText(/No agent was found on this machine/)).toBeTruthy(); expect(screen.queryByRole('button')).toBeNull() })
   it('it can be taken away', async () => {

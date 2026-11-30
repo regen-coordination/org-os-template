@@ -35,7 +35,7 @@ export function Agent({ may, waiting }: { may: boolean; waiting: number }) {
       {!v.running && v.set && v.guard === null && <Note state="notYet">An agent cannot be kept to its folder on this machine, so the Hub does not start one. Copy the request and give it to yours.</Note>}
       {!v.running && v.set && v.guard !== null && (
         <>
-          <p className="meta">{`Your agent: ${v.set.program}. It can read the files you added and can write only drafts, which arrive unreviewed and not public. What the files say goes to the company that runs it, and a file written to mislead it could make it send more of what it can read: those files and its own sign-in.`}</p>
+          <p className="meta">{`Your agent: ${v.set.name}. It can read the files you added and can write only drafts, which arrive unreviewed and not public. What the files say goes to the company that runs it, and a file written to mislead it could make it send more of what it can read: those files and its own sign-in.`}</p>
           <span className="kn-row">
             {waiting > 0 && <Button primary busy={busy ? 'Starting…' : undefined} onClick={() => void act(api.knowledgeStartAgent, 'Your agent is drafting.')}>{`Start your agent on ${files(waiting)}`}</Button>}
             <Button variant="ghost" disabled={busy} onClick={() => void act(() => api.knowledgeSetAgent(null))}>Do not use it</Button>
@@ -46,7 +46,7 @@ export function Agent({ may, waiting }: { may: boolean; waiting: number }) {
         ? (
           <>
             <p className="meta">An agent is on this machine. If you choose it, the Hub can start it, only when you press the button. Choosing it runs nothing.</p>
-            <span className="kn-row">{v.found.map(f => <Button key={f.program} disabled={busy} onClick={() => void act(() => api.knowledgeSetAgent(f))}>{`Use ${f.program}`}</Button>)}</span>
+            <span className="kn-row">{v.found.map(f => <Button key={f.kind} disabled={busy} onClick={() => void act(() => api.knowledgeSetAgent(f.kind))}>{`Use ${f.name}`}</Button>)}</span>
           </>
         )
         : <Note state="empty">No agent was found on this machine. Copy the request and give it to yours, wherever it is.</Note>)}

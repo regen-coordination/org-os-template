@@ -125,8 +125,12 @@ describe('what comes back', () => {
     expect((await orders(dir))[0]).toMatchObject({ state: 'drafted' })
     expect((await takeIn(dir, id, A)).notes).toHaveLength(1)
   })
+  it.each([{ reviewed_by: 'steward-a' }, { last_reviewed: '2026-11-29' }])('one that says who reviewed it, or when, is refused whole: %o', async said => {
+    const { dir, id } = await asked(); agent(dir, id, [draft(said)]); const before = readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')
+    await expect(takeIn(dir, id, A)).rejects.toThrow(/does not say who reviewed it, or when/); expect(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).toBe(before)
+  })
   it('a draft arrives unreviewed and not public, whoever wrote it', async () => {
-    const { dir, id } = await asked(); agent(dir, id, [draft({ public_use: 'ok-with-caveat', reviewed_by: 'steward-a' })])
+    const { dir, id } = await asked(); agent(dir, id, [draft({ public_use: 'ok-with-caveat' })])
     await takeIn(dir, id, A)
     const e = parse(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).entries['beds-rest-in-winter']
     expect(e).toMatchObject({ maturity: 'raw', public_use: 'not-public-yet' }); expect(e).not.toHaveProperty('reviewed_by')

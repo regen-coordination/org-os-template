@@ -9,7 +9,7 @@ import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
 import { checkAddress, publicZip, publicationOf, publish, setAddress, type ReadAddress } from './publication.ts'
 import { reviewQueueOf } from './review.ts'
-import { agentOf, setAgent, startAgent, stopAgent, type AgentSet } from './agent.ts'
+import { agentOf, chooseAgent, startAgent, stopAgent } from './agent.ts'
 import { addFiles, askForDrafts, loadingOf, takeIn } from './loading.ts'
 import { bringNeeds, libraryNeeds } from './needs.ts'
 import { applyEdit, prepareEdit, type EditRequest } from './write.ts'
@@ -99,8 +99,8 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
   k.get('/api/knowledge/agent', async c => c.json(await agentOf(repo)))
   k.post('/api/knowledge/agent', async c => {
     knownActorOf(c)
-    const body = await c.req.json().catch(() => null) as { kind?: unknown; program?: unknown } | null
-    setAgent(repo, body?.kind === null ? null : { kind: body?.kind, program: body?.program } as AgentSet)
+    const body = await c.req.json().catch(() => null) as { kind?: unknown } | null
+    chooseAgent(repo, body?.kind)
     return c.json(await agentOf(repo))
   })
   k.post('/api/knowledge/agent/start', async c => {

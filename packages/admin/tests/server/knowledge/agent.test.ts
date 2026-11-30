@@ -11,18 +11,21 @@ import { createApp } from '../../../server/app.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
 import { addFiles, loadingOf, takeIn } from '../../../server/knowledge/loading.ts'
 import { agentOf, setAgent, startAgent, stopAgent, type AgentOptions } from '../../../server/knowledge/agent.ts'
+import { stateDir } from '../../../server/state.ts'
 import { HOSTED_WRITES } from '../../../server/hosted/writes.ts'
 import type { KnownActor } from '../../../server/actor.ts'
 import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
 const mac = process.platform === 'darwin'
 const A: KnownActor = { id: 'steward-a', name: 'Steward A', kind: 'person' }
+const NAMED = { kind: 'claude-code', name: 'Claude Code' }
 let instance: FixtureInstance, dir: string, root: string, program: string
 const git = (cmd: string) => execSync(`git -C "${dir}" ${cmd}`, { stdio: 'pipe' }).toString()
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'agent-')))
   mkdirSync(join(root, 'bin')); mkdirSync(join(root, 'home')); writeFileSync(join(root, 'home/private.txt'), 'MARK-HOME')
   vi.stubEnv('HOME', join(root, 'home')); vi.stubEnv('ORG_OS_ADMIN_HOME', join(root, 'state')); vi.stubEnv('ATPROTO_APP_PASSWORD', 'MARK-SECRET'); vi.stubEnv('SOME_API_KEY', 'MARK-KEY')
+  vi.stubEnv('PATH', `${join(root, 'bin')}:/usr/bin:/bin`) // no agent that is really on this machine is found, chosen or started by a test
   instance = makeKmsInstance(); dir = realpathSync(instance.dir)
   writeFileSync(join(dir, '.gitignore'), 'sources/\n.workorders/\n')
   writeFileSync(join(dir, 'data/members.yaml'), 'schema_version: "2.0"\nmembers:\n  - { id: steward-a, name: Steward A, kind: person, handles: { git: ["steward-a@example.test"] } }\n')
@@ -87,7 +90,7 @@ describe('only the agent the group set up', () => {
     expect((await agentOf(dir)).set).toBeNull(); await expect(startAgent(dir)).rejects.toThrow(/No agent is set up/)
     expect(existsSync(join(root, 'RAN'))).toBe(false)
   })
-  it('kept outside the repository', async () => { await ready(); expect(git('status --porcelain')).toBe(''); expect((await agentOf(dir)).set).toEqual({ kind: 'claude-code', program }) })
+  it('kept outside the repository', async () => { await ready(); expect(git('status --porcelain')).toBe(''); expect((await agentOf(dir)).set).toEqual(NAMED) })
   it.each([
     ['a kind the Hub does not know', () => ({ kind: 'shell', program }), /does not know/],
     ['a command with words in it', () => ({ kind: 'claude-code', program: `${program} --dangerously-skip-permissions` }), /not a program/],
@@ -103,7 +106,27 @@ describe('only the agent the group set up', () => {
   it('it can be taken away again', async () => { await ready(); setAgent(dir, null); await expect(startAgent(dir)).rejects.toThrow(/No agent is set up/) })
   it('the ones found on this machine are offered, and looking for them runs none', async () => {
     agent(`touch ${join(root, 'RAN')}`); vi.stubEnv('PATH', `${join(root, 'bin')}:/usr/bin:/bin`)
-    expect((await agentOf(dir)).found).toEqual([{ kind: 'claude-code', program }]); expect(existsSync(join(root, 'RAN'))).toBe(false)
+    expect((await agentOf(dir)).found).toEqual([NAMED]); expect(existsSync(join(root, 'RAN'))).toBe(false)
+  })
+  it('by its name and not its place: nothing the Hub answers holds where it is, found, chosen, refused or run', async () => {
+    agent(''); vi.stubEnv('PATH', `${join(root, 'bin')}:/usr/bin:/bin`)
+    const all = [await (await get('/api/knowledge/agent')).text(), await (await post('/api/knowledge/agent', { kind: 'claude-code' })).text(), await (await get('/api/knowledge/agent')).text()]
+    rmSync(program); const gone = await post('/api/knowledge/agent/start'); expect(gone.status).toBe(409); all.push(await gone.text())
+    for (const t of all) { expect(t).not.toContain(root); expect(t).not.toContain(program) }
+    expect(JSON.parse(all[2]!).set).toEqual(NAMED)
+  })
+  it.runIf(mac)('nor what the system says of it when it cannot be started', async () => {
+    await ready(); writeFileSync(program, '#!/no/such/interpreter\n'); const last = await run(); expect(last.ok).toBe(false)
+    expect(last.sentence).not.toContain(program); expect(await (await get('/api/knowledge/agent')).text()).not.toContain(program)
+  })
+  it('what is chosen is one that was found: a place a page sends is not taken', async () => {
+    const other = join(root, 'bin/other'); agent(''); agent('', other); vi.stubEnv('PATH', `${join(root, 'bin')}:/usr/bin:/bin`)
+    expect((await post('/api/knowledge/agent', { kind: 'claude-code', program: other })).status).toBe(200)
+    expect(readFileSync(join(stateDir(dir), 'agent.json'), 'utf8')).toBe(JSON.stringify({ kind: 'claude-code', program }))
+    expect((await post('/api/knowledge/agent', { kind: null })).status).toBe(200); vi.stubEnv('PATH', '/usr/bin:/bin')
+    const none = await post('/api/knowledge/agent', { kind: 'claude-code', program }); expect(none.status).toBe(422); expect(await none.text()).toMatch(/was not found on this machine/)
+    for (const kind of ['shell', 'constructor', 3, undefined, {}]) expect((await post('/api/knowledge/agent', { kind, program })).status, String(kind)).toBe(422)
+    expect((await agentOf(dir)).set).toBeNull()
   })
   it('a folder on the path that is inside the library offers nothing', async () => {
     const p = join(dir, 'bin'); mkdirSync(p); writeFileSync(join(p, 'claude'), '#!/bin/sh\n'); chmodSync(join(p, 'claude'), 0o755); vi.stubEnv('PATH', p)
@@ -189,8 +212,13 @@ describe('only drafts come back', () => {
     const back = readdirSync(join(dir, '.workorders', (await order()).id, 'candidates'))
     expect(back).toHaveLength(200); expect(back).toContain('00.yaml'); expect(back).not.toContain('big.yaml'); expect(last.sentence).toMatch(/left/)
   })
+  it.runIf(mac).each(['reviewed_by: steward-a', 'last_reviewed: 2026-11-29'])('one that says who reviewed it, or when, is refused whole (%s): nothing is taken in', async said => {
+    await ready(`${DRAFT()}\nprintf '  ${said}\\n' >> .workorders/$ORDER/candidates/00.yaml`); await run()
+    const before = readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')
+    await expect(takeIn(dir, (await order()).id, A)).rejects.toThrow(/does not say who reviewed it, or when/); expect(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).toBe(before)
+  })
   it.runIf(mac)('taken in, they are unreviewed and not public, whatever they say of themselves', async () => {
-    await ready(`${DRAFT()}\nprintf '  public_use: ok-with-caveat\\n  reviewed_by: steward-a\\n  id: mine\\n' >> .workorders/$ORDER/candidates/00.yaml`)
+    await ready(`${DRAFT()}\nprintf '  public_use: ok-with-caveat\\n  id: mine\\n' >> .workorders/$ORDER/candidates/00.yaml`)
     await run(); await takeIn(dir, (await order()).id, A)
     const e = parse(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).entries['beds-rest']
     expect(e).toMatchObject({ maturity: 'raw', ai_assisted: true, public_use: 'not-public-yet' }); for (const k of ['reviewed_by', 'id']) expect(e).not.toHaveProperty(k)

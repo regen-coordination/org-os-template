@@ -16,21 +16,23 @@ import { askForDrafts, sourcesOf } from './loading.ts'
 
 export type AgentKind = 'claude-code'
 export interface AgentSet { kind: AgentKind; program: string }
+/** An agent as a page is told of it: by name. Where it is on this machine stays with the Hub (LD-2026-065). */
+export interface AgentNamed { kind: AgentKind; name: string }
 export interface AgentView {
-  set: AgentSet | null
+  set: AgentNamed | null
   /** The guard that would hold it here; null: none the Hub knows, so it is not started. */
   guard: 'macos' | null
-  found: AgentSet[]
+  found: AgentNamed[]
   running: { since: string; files: number } | null
   last: { ok: boolean; sentence: string } | null
 }
 /** `guard`, `keep`, `timeoutMs` and `graceMs` are for tests. */
 export interface AgentOptions { guard?: 'macos' | null; keep?: boolean; timeoutMs?: number; graceMs?: number }
 
-/** The kinds the Hub knows how to call: the program's usual name, and the words it is given. They let it read and write files
+/** The kinds the Hub knows how to call: its name, the program's usual name, and the words it is given. They let it read and write files
  *  and nothing else; that is asked of the agent, and what holds it is the guard below. */
-const KINDS: Record<AgentKind, { name: string; args: (request: string) => string[] }> = {
-  'claude-code': { name: 'claude', args: request => ['-p', request, '--tools', 'Read,Write,Glob,Grep', '--allowedTools', 'Read,Write,Glob,Grep', '--strict-mcp-config', '--permission-mode', 'dontAsk'] },
+const KINDS: Record<AgentKind, { called: string; name: string; args: (request: string) => string[] }> = {
+  'claude-code': { called: 'Claude Code', name: 'claude', args: request => ['-p', request, '--tools', 'Read,Write,Glob,Grep', '--allowedTools', 'Read,Write,Glob,Grep', '--strict-mcp-config', '--permission-mode', 'dontAsk'] },
 }
 const SANDBOX = '/usr/bin/sandbox-exec'
 const ORDERS = '.workorders'
@@ -51,7 +53,7 @@ function programProblem(repo: string, given: { kind?: unknown; program?: unknown
   const p = given.program
   if (typeof p !== 'string' || !isAbsolute(p)) return 'Say the program’s whole place on this machine, from the root.'
   let real: string
-  try { real = realpathSync(p); if (!statSync(real).isFile()) throw new Error(); accessSync(real, constants.X_OK) } catch { return `${p} is not a program that can be run here.` }
+  try { real = realpathSync(p); if (!statSync(real).isFile()) throw new Error(); accessSync(real, constants.X_OK) } catch { return 'That is not a program that can be run here.' }
   const here = realpathSync(repo)
   if (inside(real, here) || inside(p, repo)) return 'That program is inside this library. What a library holds is never run.'
   return null
@@ -73,6 +75,18 @@ export function setAgent(repo: string, given: AgentSet | null): void {
   const at = agentFile(repo)
   writeFileSync(`${at}.tmp`, JSON.stringify({ kind: given.kind, program: given.program }))
   renameSync(`${at}.tmp`, at)
+}
+
+const namedAs = (s: AgentSet): AgentNamed => ({ kind: s.kind, name: KINDS[s.kind].called })
+
+/** Sets the agent of a kind that is found on this machine, or takes it away (`null`). A page names the kind and nothing else:
+ *  a place it sends is never taken. */
+export function chooseAgent(repo: string, kind: unknown): void {
+  if (kind === null) { setAgent(repo, null); return }
+  if (typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) throw new HttpError(422, 'The Hub does not know how to call that kind of agent. Nothing was set up.')
+  const found = foundHere(repo).find(f => f.kind === kind)
+  if (!found) throw new HttpError(422, `${KINDS[kind as AgentKind].called} was not found on this machine. Nothing was set up.`)
+  setAgent(repo, found)
 }
 
 /** The agents on this machine's path, by their place. Looked at, not run. */
@@ -191,7 +205,9 @@ export async function startAgent(repo: string, o: AgentOptions = {}): Promise<vo
         clearTimeout(timer)
         signal(child, 'SIGKILL') // whatever it started and left behind
         let end: { ok: boolean; sentence: string }
-        const tail = said.trim() === '' ? '' : ` It said: ${said.trim().slice(-1200)}`
+        // Its place on this machine is not said, as the system says it when a program can't be started.
+        const heard = said.trim().replaceAll(set.program, KINDS[set.kind].called)
+        const tail = heard === '' ? '' : ` It said: ${heard.slice(-1200)}`
         try {
           if (l.stopped === 'person') end = { ok: false, sentence: 'Stopped. Nothing of it was kept.' }
           else if (l.stopped === 'time') end = { ok: false, sentence: 'It took too long and was stopped. Nothing of it was kept.' }
@@ -235,8 +251,9 @@ export async function stopAgent(repo: string): Promise<void> {
 
 export async function agentOf(repo: string, o: AgentOptions = {}): Promise<AgentView> {
   const l = live.get(repo)
+  const set = readSet(repo)
   return {
-    set: readSet(repo), guard: o.guard === undefined ? guardHere() : o.guard, found: foundHere(repo),
+    set: set ? namedAs(set) : null, guard: o.guard === undefined ? guardHere() : o.guard, found: foundHere(repo).map(namedAs),
     running: l ? { since: l.since, files: l.files } : null, last: last.get(repo) ?? null,
   }
 }
