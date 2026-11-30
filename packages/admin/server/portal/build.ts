@@ -27,6 +27,7 @@ import { instanceMark } from '../instanceAssets.ts'
 import { COMMONS_VIEW } from '../../app/src/portal/settings.ts'
 import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
+import { hasReview, markOf } from './v2/membrane.ts'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
 import {
   CONNECTION_LABEL, confirmedOnly, ended, orgConsentOnly, rcFacts, withoutPeople,
@@ -158,7 +159,11 @@ function writingOf(repo: string, config: any): PortalModel['writing'] {
       const id = str(o.id)
       if (!title || !id) continue
       const path = pages ? `k/${type}/${id}.html` : `api/${type}/${id}.json`
-      out.push({ title, date: str(o.updated) ?? str(o.last_reviewed) ?? '', href: base ? `${base}/${path}` : path })
+      // what it says of review goes with it (LD-2026-065): a note nobody reviewed says so, one drafted with AI says both or that nobody
+      // did. An agent's note is dated by the day it was made and never by its review's, nor is one that says nobody reviewed it.
+      const ai = o.ai_assisted === true, mark = markOf(o.public_use ?? o.publicUse, ai, hasReview(o))
+      const date = ai ? str(o.created) : mark ? str(o.updated) ?? str(o.created) : str(o.updated) ?? str(o.last_reviewed)
+      out.push({ title, date: date ?? '', href: base ? `${base}/${path}` : path, ...(mark ? { mark } : {}) })
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
@@ -167,9 +172,12 @@ function writingOf(repo: string, config: any): PortalModel['writing'] {
 /** In the public view, the builder's own second lock behind the instance gate: the operator's review. A project, call,
  *  idea, opportunity, document, proposal, fund, tool or connection (relationship record) needs `maturity: reviewed` and a
  *  `last_reviewed`; an organisation, `maturity: reviewed` only. (A portal that gates organisations on their own yes asks
- *  an organisation for its `last_reviewed` too; `buildPortalModel` does that in its own step, after this one.) */
+ *  an organisation for its `last_reviewed` too; `buildPortalModel` does that in its own step, after this one.) Of a record
+ *  an agent drafted it asks, of every kind, what the review rule asks (LD-2026-065): a real day that has come, and who. */
 const reviewed = (schema: string, o: Obj): boolean =>
-  o.maturity === 'reviewed' && (schema === 'organization' || !blank(o.last_reviewed))
+  o.maturity === 'reviewed' && (schema === 'organization' || !blank(o.last_reviewed)) && (o.ai_assisted !== true || (hasReview(dayOf(o)) && /^\d{4}-\d{2}-\d{2}$/.test(String(dayOf(o).last_reviewed)) && typeof o.reviewed_by === 'string' && o.reviewed_by.trim() !== ''))
+/** A record with its day of review as text: YAML may have read it as a date. */
+const dayOf = (o: Obj): Obj => (o.last_reviewed instanceof Date && !Number.isNaN(o.last_reviewed.getTime()) ? { ...o, last_reviewed: o.last_reviewed.toISOString().slice(0, 10) } : o)
 
 /** The portal model, or null only when this instance has no kms or no `kms.yaml`, or does not carry the pack: the route
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance

@@ -66,10 +66,10 @@ const reviewGiven = (r: Record<string, unknown>) => typeof r.maturity === 'strin
 /** A real calendar day that has come: `2026-02-30` parses, and is none. */
 const pastDay = (v: unknown): boolean => { const d = day(v); return d !== undefined && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d && d <= new Date().toISOString().slice(0, 10) }
 /** A review, as a reader can see one: the maturity a review gives and the day. Who reviewed it is the library's own. */
-const hasReview = (r: Record<string, unknown>) => reviewGiven(r) && pastDay(r.last_reviewed)
+export const hasReview = (r: Record<string, unknown>) => reviewGiven(r) && pastDay(r.last_reviewed)
 /** What a page says of a note's review (orders of 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-066). The AI mark is never cleared: a note
  *  drafted with AI is said to be both where it has a review, and unreviewed where it has none; never reviewed alone. */
-const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) ? 'unreviewed' : !ai ? undefined : review ? UNCLEAR : 'unreviewed')
+export const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) ? 'unreviewed' : !ai ? undefined : review ? UNCLEAR : 'unreviewed')
 const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
 
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or

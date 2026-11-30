@@ -186,7 +186,8 @@ export interface PortalModel {
   treasury?: { threshold: number; signers: number; address: string; chains: string[]; readAt: string }
   /** The decisions ledger: `route` is who decided and how ("Council · route T3"), `date` ISO. */
   decisions: { id: string; title: string; route: string; date: string; state: 'open' | 'executed' | 'decided' }[]
-  writing: { title: string; date: string; href: string; id?: string }[]
+  /** `mark`: what a note says of its review, where it has to say something. `date` may be empty. */
+  writing: { title: string; date: string; href: string; id?: string; mark?: string }[]
   also: { name: string; href: string }[]
   daoUri?: string
   /** The Hub's origin ("" for the same one): Members links to `<origin>/sign-in`. Absent, there is no Members button. */
