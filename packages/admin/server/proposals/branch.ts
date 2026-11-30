@@ -41,6 +41,8 @@ export interface BuildResult {
   from: string
   /** Whether the ref was created or moved. */
   moved: boolean
+  /** The commit this call made from the ops, also where the existing tip is kept (then nothing refers to it). */
+  made?: string
 }
 
 /** The id shape a branch is built for: the one the server mints (final review I5), as `moveProposalBranch` takes it. */
@@ -178,7 +180,7 @@ export async function buildBranch(repo: string, proposal: BranchProposal, fromRe
   // 5. the ref moves only when the tree differs (the idempotence rule), or the tip says it holds another rev
   const tree = await resolveRev(repo, `${commit}^{tree}`)
   if (!opts.fresh && old !== null && (await resolveRev(repo, `${old}^`)) === from && (await resolveRev(repo, `${old}^{tree}`)) === tree && (await builtRev(repo, id)) === rev) {
-    return { tip: old, from, moved: false }
+    return { tip: old, from, moved: false, made: commit }
   }
   try {
     await moveProposalBranch(repo, id, commit, old)
@@ -189,7 +191,7 @@ export async function buildBranch(repo: string, proposal: BranchProposal, fromRe
     }
     throw err
   }
-  return { tip: commit, from, moved: true }
+  return { tip: commit, from, moved: true, made: commit }
 }
 
 
