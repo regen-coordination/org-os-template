@@ -182,7 +182,7 @@ function Card({ id, card }: { id: string; card: WallCard }) {
 
 function Tiles({ items, grid, of }: { items: BoardModel['items']; grid: boolean; of?: OpenOf | undefined }) {
   return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
-    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}<Open it={it} of={of} /></p></li>
+    <li className="wall-tile" key={i}><div className="wall-face"><span className="wall-face-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</span></div><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}<Open it={it} of={of} /></p></li>
   ))}</ul>
 }
 
