@@ -57,8 +57,8 @@ describe('readRepo', () => {
     const bob = await readRepo(BOB, { ...net, now: NOW }) as Reading
     expect(bob).toMatchObject({ did: BOB, pds: `https://${TWO}`, profile: null, links: [{ uri: b.uri, cid: b.cid }] })
     expect(hosts(net)).toEqual(['plc.directory', ONE, ONE, 'plc.directory', TWO, TWO])
-    expect(net.requests[1].url).toBe(`https://${ONE}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(ALICE)}&collection=example.orgosnetwork.link&limit=100`)
-    expect(net.requests[2].url).toContain('collection=example.orgosnetwork.profile')
+    expect(net.requests[1].url).toBe(`https://${ONE}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(ALICE)}&collection=org.orgosnetwork.link&limit=100`)
+    expect(net.requests[2].url).toContain('collection=org.orgosnetwork.profile')
   })
 
   it('pages through cursor, keeps the profile self only, and skips an invalid link record, counting it', async () => {
@@ -73,7 +73,7 @@ describe('readRepo', () => {
     expect(got.skipped).toBe(2)
     expect(got.profile?.uri).toBe(`at://${ALICE}/${PROFILE_NSID}/self`)
     expect(got.profile?.value.networks).toEqual([{ hub: ALICE, name: 'Regen Mesh' }])
-    expect(net.requests.filter(r => r.url.includes('collection=example.orgosnetwork.link'))).toHaveLength(4)
+    expect(net.requests.filter(r => r.url.includes('collection=org.orgosnetwork.link'))).toHaveLength(4)
     expect(net.requests.filter(r => r.url.includes('cursor=k2'))).toHaveLength(1)
   })
 

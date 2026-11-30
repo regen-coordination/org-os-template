@@ -258,6 +258,26 @@ describe('fleet adapter: one link state from every source', () => {
     expect(byFiles(repo, fed, await selfAddressesOf(repo, runCommand))).toMatchObject({ mutualByFiles: [0], membersByFiles: [] })
   })
 
+  // First-link rehearsal, gap L: a hub lists the practice by the address the practice publishes (identity.url), not by
+  // its git remote; that hub's files list it.
+  it("a remote federation.json that lists this instance by its identity.url lists it, as member and peer", async () => {
+    const yamlOf = (url: string | null) => ['identity:', '  name: "Fixture Org"', ...(url ? [`  url: "${url}"`] : []), 'join:', '  policy: open',
+      'peers:', '  - name: Far', '    url: https://far.example.org', ''].join('\n')
+    execSync('git remote add origin https://github.com/acme/fixture-org', { cwd: repo })
+    const { remoteCache } = await import('../../server/federation/remote.ts')
+    remoteCache(repo).put('https://far.example.org/.well-known/federation.json', { spec: 'org-os/federation/1',
+      networks: [{ name: 'Mesh', hub: 'https://fixture.example.org' }], peers: [{ name: 'Fixture Org', url: 'https://fixture.example.org/' }] })
+    const read = () => readFederation(parseYaml(readFileSync(join(repo, 'federation.yaml'), 'utf8')))
+
+    writeFileSync(join(repo, 'federation.yaml'), yamlOf('https://fixture.example.org/.well-known/federation.json'))
+    expect(byFiles(repo, read(), await selfAddressesOf(repo, runCommand))).toMatchObject({ mutualByFiles: [0], membersByFiles: [0] })
+    writeFileSync(join(repo, 'federation.yaml'), yamlOf(null))
+    expect(byFiles(repo, read(), await selfAddressesOf(repo, runCommand))).toMatchObject({ mutualByFiles: [], membersByFiles: [] })
+    // Not a public https address: never an own address.
+    writeFileSync(join(repo, 'federation.yaml'), yamlOf('http://fixture.example.org'))
+    expect(byFiles(repo, read(), await selfAddressesOf(repo, runCommand))).toMatchObject({ mutualByFiles: [], membersByFiles: [] })
+  })
+
   // Review fix round 1, I1: a hub named by a bare folder name only the disk resolves.
   it('a hub named by a bare folder name: our published record matches, no drift', async () => {
     writeFileSync(join(repo, 'federation.yaml'), ['identity:', '  name: "Fixture Org"', `  did: ${SELF}`,

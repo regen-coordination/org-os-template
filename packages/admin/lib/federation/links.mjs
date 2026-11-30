@@ -13,8 +13,8 @@ import { addressOf, sameAddress } from './peers.mjs'
 import { isPublishedPeer } from '../standards/federation.mjs'
 import { sha256Hex } from '../sha256.mjs'
 
-/** The lexicon authority of the network's records, until the network's own domain is fixed (knowledge-network phase 2). */
-export const NETWORK_AUTHORITY = 'example.orgosnetwork'
+/** The lexicon authority of the network's records: its domain, orgosnetwork.org, reversed. Every NSID below derives from it. */
+export const NETWORK_AUTHORITY = 'org.orgosnetwork'
 /** A link: { subject: did, relation, network?, createdAt }. */
 export const LINK_NSID = `${NETWORK_AUTHORITY}.link`
 /** The org's profile, key `self`: { name, …, networks: [{ hub: did, name }], createdAt }. */

@@ -198,7 +198,7 @@ describe('Published links', () => {
     const SENTENCES = [
       "Set this instance's DID first (identity.did).", "kms.yaml's atproto account isn't this instance's DID.",
       "Put the app password in the server's environment (ATPROTO_APP_PASSWORD).", "This DID's PDS isn't the one kms.yaml names.",
-      "The network's lexicon isn't set yet (example.*), so nothing is written to a live account.", 'Check the links first.',
+      "The network's lexicon is a placeholder (example.*), so nothing is written to a live account.", 'Check the links first.',
       "The last check of this instance's records failed. Check the links again.", 'This would remove every published link at once (3). Nothing was written.',
       'Nothing to publish.', "Nothing to publish. Your profile record couldn't be read, so it was left as it is.",
       "Publishing can't be planned here right now. Check the links, then try again.",

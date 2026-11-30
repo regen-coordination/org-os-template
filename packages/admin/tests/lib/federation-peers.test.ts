@@ -102,6 +102,25 @@ it('mutual when their entry for us has a ref that does not match but a url that 
   expect(linkState(peer('../hub'), self, '/v/me', io(fs)).state).toBe('mutual')
 })
 
+// First-link rehearsal, gap L: an instance's own public address is one of its addresses.
+it('selfAddresses counts a public identity.url, with or without its federation.json, once', () => {
+  const self = selfAddresses('/v/me', ['git@github.com:me-org/me-os.git'], io({}), 'https://me.example.org/.well-known/federation.json')
+  expect(self).toEqual([
+    { kind: 'path', path: '/v/me' },
+    { kind: 'github', owner: 'me-org', repo: 'me-os', path: '' },
+    { kind: 'url', href: 'https://me.example.org' },
+  ])
+  expect(selfAddresses('/v/me', [], io({}), 'https://github.com/Me-Org/me-os/')).toEqual(selfAddresses('/v/me', [], io({}), 'https://github.com/me-org/me-os'))
+  expect(selfAddresses('/v/me', ['https://github.com/me-org/me-os'], io({}), 'https://github.com/me-org/me-os')).toHaveLength(2)
+  for (const u of ['http://me.example.org', 'https://localhost', 'https://nas', '', null, 42])
+    expect(selfAddresses('/v/me', [], io({}), u), String(u)).toEqual([{ kind: 'path', path: '/v/me' }])
+})
+it('mutual when their entry for us names our identity.url and nothing else', () => {
+  const fs: Record<string, R> = { '/v/hub': { found: true, doc: { peers: [{ name: 'Me', url: 'https://me.example.org/' }] } } }
+  expect(linkState(peer('../hub'), selfAddresses('/v/me', [], io(fs)), '/v/me', io(fs)).state).toBe('claimed')
+  expect(linkState(peer('../hub'), selfAddresses('/v/me', [], io(fs), 'https://me.example.org'), '/v/me', io(fs)).state).toBe('mutual')
+})
+
 // Final review I2: single-label hosts and a trailing-dot localhost are not public; github.com/… without a scheme is.
 it('isPublicUrl refuses a host with no dot and a localhost written with a trailing dot', () => {
   for (const u of ['https://nas/', 'https://intranet', 'https://localhost./', 'https://box.local./', 'https://db.internal.'])

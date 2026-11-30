@@ -8,6 +8,42 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+## [0.7.7] — 2026-11-26
+
+**0.7.7 gives the network's records their real authority, `org.orgosnetwork`, and counts an instance's published address as its own.** The org-os network fixed its domain,
+`orgosnetwork.org`, and the two record types move from the placeholder `example.orgosnetwork` to
+`org.orgosnetwork.link` and `org.orgosnetwork.profile`. No record was ever written under the placeholder, because
+publishing refused it on every live account, so nothing is migrated and an instance has nothing to do (*Upgrading*).
+
+### Changed
+
+- **The network's lexicon authority is `org.orgosnetwork`** (`packages/admin/lib/federation/links.mjs`,
+  `NETWORK_AUTHORITY`). The link record is `org.orgosnetwork.link` and the profile `org.orgosnetwork.profile` (key
+  `self`); both derive from the one constant. Nothing reads the old `example.orgosnetwork` collections: none was ever
+  written on a live account.
+- **Publish links is offered on a live server.** The publisher still refuses any `example.*` collection on a live
+  account (ruling R10), and the network's own collections no longer are one, so Publish links runs once every other
+  gate holds: `identity.did`, the matching account in `kms.yaml`, `ATPROTO_APP_PASSWORD` in the server's environment,
+  the PDS the DID's document names, a fresh **Check links**, and the operator's confirmation. Its refusal sentence for
+  a placeholder now reads "The network's lexicon is a placeholder (example.*), …".
+
+### Fixed
+
+- **A hub that lists an instance by its published address lists it.** An instance's own addresses were its folder and
+  its `origin` remote, so a hub whose files name it by its `identity.url` read as not listing it, and its card kept
+  "their files don't list you" after a mutual link (`lib/federation/peers.mjs` `selfAddresses`,
+  `server/federation/link-state.ts`). `identity.url` now counts when it is a public https URL, with or without its
+  `/.well-known/federation.json`.
+
+### Upgrading
+
+- Nothing to do. No record exists under `example.orgosnetwork`, so there is nothing to move or withdraw, and
+  `federation.yaml` and `kms.yaml` are unchanged. The first **Publish links** on a live account writes under
+  `org.orgosnetwork`. Running federation between live accounts is still a separate go (`docs/FEDERATION.md`, *Before
+  the live pilot*).
+- The needs/offers pack's lexicons (`example.commons.need|offer`) are unchanged and still placeholders; `org-os-kms`
+  still refuses them on a live account.
+
 ## [0.7.6] — 2026-11-26
 
 **0.7.6 is the docs read against 0.7, and one fix in `org-os-kms publish`.** The public site now publishes the v2

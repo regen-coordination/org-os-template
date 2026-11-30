@@ -95,7 +95,7 @@ const build = () => {
 }
 
 const pdeps = (o: Partial<PublishDeps> = {}): PublishDeps => ({
-  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, allowPlaceholderLexicons: true, run: runCommand, ...o,
+  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, ...o,
 })
 
 /** What a confirmed `federation.check-links` of the hub leaves: its DID's document names `handle`, and the handle names
