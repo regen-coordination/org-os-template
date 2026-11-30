@@ -9,7 +9,8 @@
 // read from an https address is not here yet: it would fetch, and nothing in this module fetches.
 //
 // Who asked to be left off is taken out here (org-os-network docs/LEAVE-OFF.md §1a), where every screen reads, so that none can
-// forget it: members' screens too. The list is named by ORG_OS_NETWORK_LEAVE_OFF. The keeper's database holds everyone, so with
+// forget it: members' screens too. The list is the one in force (serve.ts): named by
+// ORG_OS_NETWORK_LEAVE_OFF, else the one a person keeps on the portals' screen. The keeper's database holds everyone, so with
 // no list nothing of it is shown; a snapshot was written with one. A list that cannot be read, is not one, or holds a request
 // that cannot be told, shows nothing: never everybody.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -144,7 +145,7 @@ function without(index: NetworkIndex, list: LeaveOff): NetworkIndex | null {
 
 /** The whole index, read-only, or why it can't be read; without who asked to be left off. Never throws, never writes. A snapshot
  *  past its days, or whose day can't be read, shows nobody: someone who asked after it was read would still be on it. `leaveOff`:
- *  the list's path, for tests; else the one this Hub names. */
+ *  the path of the list in force, which the Hub gives (null: none); not given, the one the environment names. */
 export function readNetworkIndex(path: string | null, opts: { now?: Date; leaveOff?: string | null } = {}): { index: NetworkIndex } | { problem: string } {
   const got = readWhole(path)
   if ('problem' in got) return got

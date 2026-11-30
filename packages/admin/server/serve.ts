@@ -47,6 +47,7 @@ import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from 
 import { mountPortal } from './portal/routes.ts'
 import { mountWalls, NOT_SHOWN } from './portal/v2/hubRoutes.ts'
 import { readLeaveOff } from './portal/v2/leaveOff.ts'
+import { listFile, type ListPlace } from './portal/v2/leaveOffList.ts'
 import { fileURLToPath } from 'node:url'
 import { openIndex } from './portal/v2/sources/index.ts'
 import { openFunding } from './portal/v2/sources/funding.ts'
@@ -210,6 +211,11 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
   if (hosted) useHubIdent(process.env)
   const startBranch = await repoStatus(repo).then(s => s.branch, () => undefined)
   const jobs = new JobStore(repo)
+  // One list of who asked not to be shown for everything that reads the network: the window, the shelf and the portals ask it at each
+  // reading, and each is handed it here, so that none reads without it.
+  const named = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
+  const list: ListPlace = { state: stateDir(repo), ...(named ? { named } : {}) }
+  const leaveOff = (): string | null => listFile(list) ?? null
   const systemReader = new SystemReader({ repo, fetch, rpc: parseRpcConfig(process.env.ORG_OS_RPC), safeApiKey: process.env.ORG_OS_SAFE_API_KEY?.trim() || undefined })
   const attention = new ServerAttention()
   // Rule 4 (L5 spec §12): a house does not run on a public repository. Hosted, that stops the start, before the store
@@ -350,14 +356,14 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     mountWizards(a, { repo, hosted })
     mountSystemsMap(a, { repo, fetch })
     mountFederation(a, { repo, fetch, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, invalidate: () => federationChanged(), hosted, readOnly: instanceWrites === 'off' })
-    mountWindow(a, { repo, indexPath: networkIndex }) // the member's window (/network): read-only, never fetches
-    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock, indexPath: networkIndex }) // the window's shelf reads the same index
+    mountWindow(a, { repo, indexPath: networkIndex, leaveOff }) // the member's window (/network): read-only, never fetches
+    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock, indexPath: networkIndex, leaveOff }) // the window's shelf reads the same index
     // The portal's model from the canon (network-map pack); the members' preview is guarded as /api/knowledge is.
     mountPortal(a, { repo })
     // The portals screen's reads (portal: 2 walls; slice 5): the list, a starter's file for New to stage, a preview, the
     // GitHub Pages dry run's manifest. The network's index is the Hub's own (the window's); co-fund's dataset only when named (
     // ORG_OS_COFUND_DATASET); a board that reads one not named says which.
-    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, open: lo => wallSources(networkIndex, lo), ...(process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim() ? { leaveOffNamed: process.env.ORG_OS_NETWORK_LEAVE_OFF.trim() } : {}) })
+    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, open: lo => wallSources(networkIndex, lo), ...(list.named !== undefined ? { leaveOffNamed: list.named } : {}), state: list.state })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).

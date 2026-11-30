@@ -33,6 +33,9 @@ export interface AcrossDeps {
   repo: string
   /** The index (a SQLite file or a snapshot directory), or null when none is set (`networkIndexPath`). */
   indexPath: string | null
+  /** The list in force of who asked not to be shown (a path; null: none), asked at each reading: the portals' own
+   *  (portal/v2/leaveOffList.ts). Not given, the one the environment names. */
+  leaveOff?: () => string | null
   now?: () => Date
 }
 
@@ -76,7 +79,7 @@ async function readBoth(deps: AcrossDeps) {
   const privateDids = fed.peers.filter(p => !isPublishedPeer(p) && p.did !== null).map(p => p.did as string)
   const excluded = new Set([...(selfDid ? [selfDid] : []), ...privateDids])
 
-  const read = readNetworkIndex(deps.indexPath, { now })
+  const read = readNetworkIndex(deps.indexPath, { now, ...(deps.leaveOff ? { leaveOff: deps.leaveOff() } : {}) })
   const index = 'index' in read ? read.index : null
   const age = readingAge(index?.rebuiltAt ?? null, now)
   const reading: Reading = {

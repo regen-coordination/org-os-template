@@ -3,7 +3,7 @@
  *  are on it is said; who is, never: what was asked to be added or taken off is not repeated, in an answer or an error.
  *  Each change is written down beside it first (leave-off-changes.jsonl): when, the member who made it, what was done and how many are
  *  on the list after it; never who. A change that can't be written down is not made. */
-import { appendFileSync, chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, lstatSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { leaveOffOf } from '../../../../show-rule/src/leave-off.mjs'
 import { HttpError } from '../../errors.ts'
@@ -12,8 +12,12 @@ import { readLeaveOff, type LeaveOff } from './leaveOff.ts'
 export interface ListPlace { /** The Hub's state folder. */ state: string; /** The one named for this Hub, where one is. */ named?: string }
 export interface ListSays { where: 'named' | 'here' | 'none'; /** How many are on it; null for one that can't be read. */ count: number | null }
 const ours = (p: ListPlace) => join(p.state, 'portals', 'leave-off.json')
-/** The file in force: the named one, whatever it holds; else the screen's, once there is one; else none. */
-export const listFile = (p: ListPlace): string | undefined => p.named ?? (existsSync(ours(p)) ? ours(p) : undefined)
+/** Whether something is there. Only its not being there is an answer of no: what can't be looked at (a link to nothing, a closed folder) is
+ *  there, and then nobody can read it, so nobody is shown; taken for no list, everybody would be. */
+const there = (file: string): boolean => { try { lstatSync(file); return true } catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT' } }
+/** The file in force, for everything of this Hub that reads the network (the portals, the window, the shelf; serve.ts hands it to each):
+ *  the named one, whatever it holds; else the screen's, once there is one; else none. Asked at each reading. */
+export const listFile = (p: ListPlace): string | undefined => p.named ?? (there(ours(p)) ? ours(p) : undefined)
 
 export function listSays(p: ListPlace): ListSays {
   const file = listFile(p)

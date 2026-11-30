@@ -65,6 +65,9 @@ export interface WindowDeps {
   repo: string
   /** The index file, or null when none is set (`networkIndexPath`). */
   indexPath: string | null
+  /** The list in force of who asked not to be shown (a path; null: none), asked at each reading: the portals' own
+   *  (portal/v2/leaveOffList.ts). Not given, the one the environment names. */
+  leaveOff?: () => string | null
   run?: Runner
   now?: () => Date
 }
@@ -84,7 +87,7 @@ export async function windowOf(deps: WindowDeps): Promise<WindowView> {
   const selfDid = links.selfDid
   const reading = selfDid ? atprotoCache(repo).get(selfDid)?.reading ?? null : null
   const kms = obj(readYamlObject(join(repo, 'kms.yaml')).atproto)
-  const read = readNetworkIndex(deps.indexPath, { now })
+  const read = readNetworkIndex(deps.indexPath, { now, ...(deps.leaveOff ? { leaveOff: deps.leaveOff() } : {}) })
   const index = 'index' in read ? read.index : null
   const records: IndexRecord[] = index?.records ?? []
   const members: IndexMember[] = index?.members ?? []
