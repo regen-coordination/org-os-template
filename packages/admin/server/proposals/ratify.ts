@@ -400,7 +400,11 @@ export async function applyRatifyMerge(repo: string, at: { trunk: string; commit
           else writeFileSync(join(repo, p), was)
         } catch { lost.push(p) }
       }
-      try { await stage(repo, written, plan.allowed) } catch { /* the bytes are back; the index still holds the merge's own text */ }
+      // One at a time: git adds nothing when one of the names is not there, and a new file just removed is not, so together it
+      // left every other file's new text in the index, which the abort rightly refuses to throw away.
+      for (const p of written) {
+        try { await stage(repo, [p], plan.allowed) } catch { /* the bytes are back; the index still holds what it held */ }
+      }
       return await undo(503, 'RATIFY_UNDONE', `${written.at(-1)} could not be written or staged (${firstLine(err)})` +
         (lost.length > 0 ? `, and ${lost.join(', ')} could not be put back to the merge's own text` : ''))
     }
