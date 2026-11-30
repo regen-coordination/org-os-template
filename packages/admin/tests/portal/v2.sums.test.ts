@@ -42,3 +42,19 @@ describe('what states none', () => {
   it.each(NONE.map(t => [t]))('%s', t => { expect(statesAmount(t)).toBe(false) })
   it('nothing, or an empty title', () => { expect([undefined, '', ' '].map(statesAmount)).toEqual([false, false, false]) })
 })
+
+// The network's own (org-os-network, test/portal/sums.test.mjs): what breaking the rule into 420 pieces showed to be held by no case above.
+const ALSO_SUMS = [
+  '2.5k CHF', '2b CHF', '2B CHF', '2 mil CHF', '2 lakh CHF', '2 crore CHF', '2mn CHF', '2bn CHF', '2 billion CHF', 'cUSD 5', 'cEUR 5', 'DAI 5', '40 VED', '2.5m  CHF', '2.5m (10%) CHF', '300 (~10%) CHF', '300 (10 %) CHF',
+  'a pool of 20,000', 'a budget of 20,000', 'a prize of 20,000', 'a donation of 20,000', 'a bounty of 20,000', 'a loan of 20,000', 'grants of 20,000', 'a grant of about 20,000', 'a grant of over 20,000', 'a grant of nearly 20,000', 'a grant of some 20,000',
+  'raised 2,5 million', 'raised 1.000', "raised 1'000", 'raised 1’000', 'raised 1 000', 'raise 40,000', 'raised about 40,000', 'raised over 40,000', 'raised nearly 40,000', 'raised some 40,000', '5 sDAI', '5 wETH', '1 dollar', '1 pound', '1 token',
+  'a thousand dollar idea', 'a million dollar idea', '300,000 of their treasury', '300,000+ in the treasury', '300,000 + in the treasury', 'a 50,000+ grant', 'a 50,000 + grant',
+]
+const ALSO_NONE = [
+  'v1.5 ETH', 'A1,5 CHF', 'raised 2mining rigs', '300 $a', 'aUSD 5', 'A3CAD 300', 'A3TOP 50000', 'XTOP 50000', 'xTOP 50000', '$TOP 50000', 'top 50,000', '12 CHFs', '5 tokenized assets', '15 OPEN calls', 'a multimillion dollar idea', 'a subtreasury of 400,000', 'praised 40,000 times', 'a migrant of 20,000', '50,000 roundtable guests',
+]
+describe('each piece of it', () => {
+  it.each(ALSO_SUMS.map(t => [t]))('a sum: %s', t => { expect(statesAmount(t)).toBe(true) })
+  it.each(ALSO_NONE.map(t => [t]))('none: %s', t => { expect(statesAmount(t)).toBe(false) })
+  it('a title as long as may be is read, what it grows into past that is not', () => { expect([statesAmount('a'.repeat(300)), statesAmount('\u00bd'.repeat(300)), statesAmount('\ufb03'.repeat(201))]).toEqual([false, true, true]) })
+})
