@@ -236,3 +236,8 @@
 [data-wall] [data-read] { position: relative; } [data-wall] [data-read]::before { content: ""; position: absolute; inset-inline-start: -14px; inset-block-start: 20px; width: 7px; height: 7px; background: var(--a2); }
 [data-wall] [data-read="certified"]::before { background: var(--a1); border-radius: 50%; } [data-wall] .wall-lrow[data-read]::before { inset-block-start: 15px; }
 [data-wall] .wall-noplace { margin-top: 12px; } [data-wall] .wall-noplace > summary { font: 500 13px var(--ui); color: var(--link); cursor: pointer; } [data-wall] .wall-noplace .wall-faces { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+/* a board's own page: everything it reads, in one table */
+[data-wall] .wall-all-p { margin: 18px 0 0; } [data-wall] .wall-all { color: var(--link); font: 500 13px var(--ui); } [data-wall] .wall-back { margin: 24px 0 8px; font: 13px var(--ui); } [data-wall] .wall-back a { color: var(--link); }
+[data-wall] .wall-table-f { overflow-x: auto; margin: 22px 0 40px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--panel); }
+[data-wall] .wall-table { inline-size: 100%; min-inline-size: 820px; border-collapse: collapse; font-size: 14px; } [data-wall] .wall-table th { font: 12px var(--ui); color: var(--faint); text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--edge-2); }
+[data-wall] .wall-table td { padding: 10px 14px; border-bottom: 1px solid var(--edge); vertical-align: top; overflow-wrap: anywhere; } [data-wall] .wall-table td:nth-child(5) { white-space: nowrap; } [data-wall] .wall-table tr:last-child td { border-bottom: 0; } [data-wall] .wall-table a { color: var(--link); }

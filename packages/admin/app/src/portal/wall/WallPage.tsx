@@ -57,6 +57,29 @@ export function WallPage({ model }: { model: WallModel }) {
   )
 }
 
+/** A board's own page: everything it reads, in one table, newest first; each row under every rule of the page it is part of. */
+export function BoardPage({ title, part, back }: { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string }; back: string }) {
+  const { board } = part, notes = board.items.every((_it, i) => board.cards?.[i])
+  const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: c.review } : { what: 'posted an update', href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+  return (
+    <div className="portal-page">
+      <a className="skip" href="#portal-main">Skip to the table</a>
+      <div className="portal"><main id="portal-main">
+        <p className="wall-back"><a href={back}>{`← ${title}`}</a></p>
+        <h1 className="portal-h1">{part.title}</h1>
+        {part.lead && <p className="portal-desc">{part.lead}</p>}
+        <p className="wall-shelf-n">{notes ? counted(rows.length, 'note') : counted(rows.length, 'line')}</p>
+        <div className="wall-table-f" tabIndex={0} role="region" aria-label={`${part.title}, the whole table`}>
+          <table className="wall-table"><thead><tr>{['What', 'Whose', 'Subject', 'Kind', 'When', 'It says'].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}><td>{r.href ? <a href={r.href}>{r.what}</a> : r.what}</td><td>{r.whose}</td><td>{r.subject}</td><td>{r.kind}</td><td>{r.date && shortDay(r.date)}</td><td>{r.says}</td></tr>)}</tbody></table>
+        </div>
+        {part.leaveOff && <p className="wall-leave">Is your group here and would rather not be? <a href={part.leaveOff}>Ask to be left off this page.</a></p>}
+      </main></div>
+    </div>
+  )
+}
+
 /** The headline, its accented words set apart. */
 function Headline({ text, accent }: { text: string; accent?: string | undefined }) {
   const at = accent ? text.indexOf(accent) : -1
@@ -191,6 +214,7 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
         {look && <div className="wall-tools">{control}{board.from && <p className="wall-from" data-from={board.from.kind}>{board.from.words}</p>}</div>}
         {look && mixed(board) && <fieldset className="wall-filter"><legend>Show</legend>{FILTERS.map(([k, w]) => <label key={k}><input type="radio" className={`wall-f-${k}`} name={`show-${id}`} value={k} defaultChecked={k === 'all'} />{w}</label>)}</fieldset>}
         {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board id={id} board={board} variant={v} look={look} shelvesAt={shelvesAt} of={of} /></div>)}
+        {board.all && <p className="wall-all-p"><a className="wall-all" href={board.all.href}>{`All ${board.all.n.toLocaleString('en-GB')}, in one table`}</a></p>}
         {board.cards?.map((c, i) => c && <Card key={i} id={cardId(i)} card={c} />)}
       </div>
     </details>

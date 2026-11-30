@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import type { Context, Hono } from 'hono'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import { WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
+import { BoardPage, WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
 import { HttpError } from '../../errors.ts'
 import { stateDir } from '../../state.ts'
 import { listPortals, PortalConfigError, readPortalFile } from '../config.ts'
@@ -25,7 +25,7 @@ import { buildHere, needsOf, zipAt } from './screenBuild.ts'
 import { SanitiseError } from '../sanitise.ts'
 import { BODY_MAX, checkDraft, drawDraft, newDraft, openDraft } from './screen.ts'
 import { drawsReadGroups, type WallConfig } from './shape.ts'
-import { buildWall } from './wall.ts'
+import { buildParts, buildWall, type WallPart } from './wall.ts'
 
 export const STARTER_WORDS = [
   { id: 'project', sentence: 'A project: what it gives a group, where it stands, the other tools, if you build, if you fund.' },
@@ -140,7 +140,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.get('/api/walls/:name/preview', async c => {
     const wall = wallOf(c.req.param('name'))
     let model
-    try { model = await buildWall(repo, wall, sources()) } catch (e) { return asHttp(e) }
+    try { model = await buildWall(repo, wall, sources()); await buildParts(repo, wall, model, sources()) } catch (e) { return asHttp(e) }
     return c.html(drawn(deps, wall, renderToString(createElement(WallPage, { model }))))
   })
 
@@ -167,6 +167,15 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     const f = c.req.param('file')
     if (!lookFontNames().includes(f)) throw new HttpError(404, 'no such font')
     return c.body(new Uint8Array(fontFile(f)), 200, { 'content-type': 'font/woff2' })
+  })
+
+  // a board's own page, beside the preview that names it
+  app.get('/api/walls/:name/:file{board-[0-9]+\\.html}', async c => {
+    const wall = wallOf(c.req.param('name'))
+    let part: WallPart | undefined
+    try { part = (await buildParts(repo, wall, await buildWall(repo, wall, sources()), sources())).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
+    if (!part) throw new HttpError(404, 'no such page')
+    return c.html(drawn(deps, wall, renderToString(createElement(BoardPage, { title: wall.copy.title, part, back: `preview#${part.at}` }))))
   })
 
   // the globe's script, where the preview page names it from

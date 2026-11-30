@@ -10,12 +10,12 @@ import { PortalPage } from '../../app/src/portal/PortalPage.tsx'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
-import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import { BoardPage, WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import type { WallConfig } from './v2/shape.ts'
 import { drawsReadGroups } from './v2/shape.ts'
 import { GLOBE_PATH, globeScript, loadsGlobe } from './v2/globe.ts'
 import { isLook, wearLook } from './v2/look.ts'
-import { buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
+import { buildParts, buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { MEMBERS_MODULE, middlewareSource } from './middleware.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
@@ -175,6 +175,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
   const model = await buildWall(repo, wall, { fetch: opts.fetch, audience, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const parts = await buildParts(repo, wall, model, { fetch: opts.fetch, audience, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   const json = JSON.stringify(model, null, 2)
   const people = peoplePath(repo)
   if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
@@ -188,6 +189,13 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
   if (isLook(wall.theme)) wearLook(opts.out, wall.theme)
   titlePage(opts.out, wall.copy.title)
+  // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
+  for (const p of parts) {
+    const page = readFileSync(join(opts.out, 'site', 'portal.html'), 'utf8'), drawn = renderToString(createElement(BoardPage, { title: wall.copy.title, part: p, back: `portal.html#${p.at}` }))
+    const i = page.indexOf(body), html = `${page.slice(0, i)}${drawn}${page.slice(i + body.length)}`.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(`${p.title} · ${wall.copy.title}`)}</title>`)
+    if (i < 0) throw new Error('the page was not found in what was written')
+    check(html); writeFileSync(join(opts.out, 'site', p.file), html)
+  }
   if (audience === 'members' && !opts.preview) sealMembers(opts.out)
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [...bare, ...(drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [])] }
 }

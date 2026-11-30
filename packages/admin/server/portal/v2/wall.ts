@@ -124,6 +124,28 @@ function cardsOf(items: BoardModel['items'], index?: IndexReader): (WallCard | n
   })
 }
 
+/** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
+ *  limit. Only a public build in one of the six themes has one, and only where there is more than the board draws. */
+export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string }
+export async function buildParts(repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> {
+  if (deps.audience === 'members' || !isLook(config.theme)) return []
+  const out: WallPart[] = []
+  for (const b of config.boards) {
+    if (!b.page) continue
+    const heading = b.heading ?? DEFAULT_HEADINGS[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading)
+    if (i < 0) continue
+    const [k, v] = Object.entries(b.source)[0] as [string, Record<string, unknown>]
+    const all = { ...v, limit: Infinity, ...('subjects' in v ? { subjects: Infinity } : {}), ...('notes' in v ? { notes: Infinity } : {}) }
+    const { opening: _o, ...rest } = config, { page: _p, ...board } = b
+    const { amounts: _a, empty: _e, say: _s, ...quiet } = deps
+    const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { [k]: all } as typeof b.source }] }, quiet)).boards[0]
+    if (!whole || whole.items.length <= model.boards[i]!.items.length) continue
+    out.push({ file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}) })
+    model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
+  }
+  return out
+}
+
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)

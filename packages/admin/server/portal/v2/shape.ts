@@ -42,7 +42,7 @@ export type SourceSpec =
   /** The file's own `shelves`. */
   | { shelves: true }
   | { members: string }
-export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; today?: string[]; next?: string[] }
+export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -67,12 +67,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves', 'test_accounts']
-const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'today', 'next']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 /** Words of a caveat that say it may not be shown yet. */
 const ASK_FIRST = /\bask\b[\s\S]*\bbefore\b|\b(do not|don['’]t|not to be|must not be) (show|shown|publish|published|share|shared)\b|\bpermission\b/i
 
+/** The boards that may have a page of their own: those that draw a part of what they read. */
+const PAGED: readonly BoardKind[] = ['record', 'collections', 'latest', 'notes']
 /** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
 const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
 
@@ -248,6 +250,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (b.variant !== undefined) out.variant = oneOf(b.variant, variantsOf(kind, theme), `${at}.variant`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
+    if (b.page !== undefined) {
+      if (b.page !== true) bad(`${at}.page must be true, or not there`)
+      if (layer || !PAGED.includes(kind) || !('index' in out.source || 'certified' in out.source || 'library' in out.source)) bad(`${at}.page: only a ${PAGED.join(', ')} board that reads a part of something has a page of its own`)
+      out.page = true
+    }
     if (b.way !== undefined) { out.way = text1(b.way, `${at}.way`); if (out.way.length > 60) bad(`${at}.way must be 60 characters at most: it is a button`) }
     for (const k of ['today', 'next'] as const) {
       if (b[k] === undefined) continue
