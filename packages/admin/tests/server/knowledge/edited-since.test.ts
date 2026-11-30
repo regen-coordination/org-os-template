@@ -124,6 +124,10 @@ governance:
   })
 })
 
+describe('what is prepared is what would be saved', () => {
+  it.each([['only the words', {}, false], ['the words and a review of them', WHO, true]])('%s', async (_n, also, kept) => { const dir = world(); const p = await prepareEdit(dir, 'claim-evidence', SLUG, { fields: { claim: 'New words.', ...also } as never }, { now: FIXTURE_NOW }, PERSON); const e = parse(p.text).entries[SLUG]; expect(e).toMatchObject({ claim: 'New words.', maturity: 'reviewed' }); expect('reviewed_by' in e).toBe(kept); expect('last_reviewed' in e).toBe(kept) })
+})
+
 describe('the words of it', () => {
   it('one sentence, said before saving', () => { expect(TAKES_REVIEW).toBe('A person reviewed this note as it was. Saving other words takes that review away, and the note waits for a person again.') })
 })

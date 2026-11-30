@@ -1,7 +1,6 @@
 import type { IconName } from '../../design/Icon.tsx'
 import type { Mark } from '../../design/StatusMark.tsx'
 import type { LaneId } from '../../api.ts'
-import { REVIEW_MATURITIES } from '../../../../lib/workspace/review-day.mjs'
 
 /** The house's marks (§6.1), by the shape kms gives a maturity or a check. An unknown shape is `open`: drawn, never
  *  dropped, and never mistaken for done. */
@@ -23,7 +22,7 @@ export const laneWord = (lane: LaneId, mark: { word: string; shape?: string } | 
 
 /** A note's maturity as it is said: a review's, of a note an agent drafted, as its mark says it: both, or Unreviewed. */
 export const maturityWord = (maturity: string | null, mark: { word: string } | null | undefined): string =>
-  (mark && REVIEW_MATURITIES.includes(maturity ?? '') && (mark.word === 'Unreviewed' || mark.word.startsWith('Its record says ')) ? mark.word : maturity ?? '—')
+  (mark && (mark.word === 'Unreviewed' || mark.word.startsWith('Its record says ')) ? mark.word : maturity ?? '—')
 
 /** The glyph for a canon kind: kms's own, by schema (KI §4-7). An unknown kind falls back to the page. */
 export const kindGlyph = (type: string): IconName => {

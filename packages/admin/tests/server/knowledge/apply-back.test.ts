@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp } from '../../../server/app.ts'
+import { ChangeStore } from '../../../server/changes/store.ts'
 import { mountProposals } from '../../../server/proposals/routes.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
 import { isStale, mergeOp, rebaseOp } from '../../../server/changes/merge.ts'
@@ -98,6 +99,21 @@ describe('Apply, where the words moved under one change that says two things', (
   it('where its own field moved on the trunk it is a conflict, as ever: nothing is written', async () => {
     const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER, maturity: 'draft' }); const was = readFileSync(join(dir, CLAIMS), 'utf8'); expect((await apply(dir)).status).toBe(409); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was)
   })
+  it('where another of its fields moved it is a conflict too', async () => {
+    const dir = await staged(SHOWN, { high_risk: true, audience: 'growers', ...MARKED }, { claim: OTHER, audience: 'bakers' }); const was = readFileSync(join(dir, CLAIMS), 'utf8'); expect((await apply(dir)).status).toBe(409); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was)
+  })
+  it.each([['who', { reviewed_by: X }], ['the day', { last_reviewed: '2026-11-28' }]])('what somebody else answered since (%s) holds up no withdrawal, as it holds up none alone', async (_n, since) => {
+    for (const set of [{ maturity: 'held' }, { maturity: 'held', ...MARKED }]) { const dir = await staged(SHOWN, set, { claim: OTHER, ...since }); const r = await apply(dir); expect(r.status, JSON.stringify(r.body)).toBe(200); expect(entry(dir)).toMatchObject({ maturity: 'held', claim: OTHER, ...since, public_use: 'ok-with-caveat' }); instance!.cleanup() }
+  })
+  it('a change that only takes back is applied whole, as ever', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held' }, { claim: OTHER }); expect((await view(dir)).stale).toEqual([]); expect((await view(dir)) as unknown).not.toHaveProperty('takesBack'); const r = await apply(dir); expect(r.status).toBe(200); expect(r.body).not.toHaveProperty('waiting'); expect(await sets(dir)).toEqual([]); expect(entry(dir)).toMatchObject({ maturity: 'held' })
+  })
+  it('what waits is of the words it was said of: it waits though the note is put back where it stood', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); await apply(dir); trunk(dir, { maturity: 'raw' }); expect((await view(dir)).stale).toEqual([0]); expect((await apply(dir)).status).toBe(409); expect(entry(dir)).toMatchObject({ public_use: 'ok-with-caveat' })
+  })
+  it('a wider use that the trunk made wider still is narrower now, and Keep mine carries it, as ever', async () => {
+    const dir = await staged({ ...RAW, public_use: 'internal-only' }, { public_use: 'ok-with-caveat' }, { claim: OTHER, public_use: 'reviewed-for-guidance', maturity: 'draft', lifecycle_state: 'extracted' }); const k = await keep(dir, 'mine'); expect(k.status, JSON.stringify(k.body)).toBe(200); expect(await sets(dir)).toEqual([{ public_use: 'ok-with-caveat' }])
+  })
   it('only what takes back: an answer alone, or a wider use alone, over moved words writes nothing', async () => {
     for (const set of [{ maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY }, MARKED]) {
       const dir = await staged(SHOWN, set, { claim: OTHER }); const was = readFileSync(join(dir, CLAIMS), 'utf8'); const r = await apply(dir); expect(r.status).toBe(409); expect(r.body).toMatchObject({ code: 'STALE' }); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was); instance!.cleanup()
@@ -113,7 +129,7 @@ describe('Apply, where the words moved under one change that says two things', (
     expect(await sets(dir)).toEqual([MARKED, ...(other ? [{ audience: 'growers' }] : [])])
   })
   it('its commit is an ordinary one: who, the rule and the change', async () => {
-    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); await apply(dir); const said = git(dir, 'log -1 --format=%B'); expect(said).toMatch(/Org-Actor: member-b/); expect(said).toMatch(/Org-Rule: /); expect(said).toMatch(/Org-Change: chg_/)
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); const { id } = (await view(dir)) as unknown as { id: string }; await apply(dir); const said = git(dir, 'log -1 --format=%B'); expect(said).toContain(`Org-Change: ${id}`); expect(said).toMatch(/Org-Actor: member-b/); expect(said).toMatch(/Org-Rule: /); expect(said).toMatch(/Org-Change: chg_/)
   })
 })
 
@@ -124,6 +140,9 @@ describe('what the tray offers', () => {
     for (const [set, since] of [[{ maturity: 'held', ...MARKED }, null], [MARKED, { claim: OTHER }], [{ maturity: 'held', ...MARKED }, { claim: OTHER, maturity: 'draft' }]] as const) { const dir = world(SHOWN); await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set }] }); if (since) trunk(dir, since); expect(await offers(dir), JSON.stringify(set)).toBeUndefined(); instance!.cleanup() }
   })
   it('nor where the rules ask for a proposal of it', async () => { const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }, ASKED_OF_ALL); expect(await offers(dir)).toBeUndefined() })
+  it('nor in a tray that revises a proposal, which Apply does not apply', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); const store = new ChangeStore(dir), c = store.load(ME.id)!; store.save({ ...c, revises: 'p-2026-11-30-001-abcd' }); expect(await offers(dir)).toBeUndefined()
+  })
   it('nor to a member that is no person, whose op changes words: what stands beside them may be what they take', async () => {
     const dir = world({ ...TRACED_BY_X, public_use: 'ok-with-caveat' }); const p = join(dir, 'data/members.yaml'); writeFileSync(p, readFileSync(p, 'utf8').replace('kind: person, handles: { git: ["member-b@example.test"] }', 'kind: agent, handles: { git: ["member-b@example.test"] }')); git(dir, 'commit -qam agent')
     expect((await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set: { audience: 'growers', maturity: 'draft', lifecycle_state: 'raw-lead', reviewed_by: null, ...MARKED } }] })).status).toBe(200); trunk(dir, { claim: OTHER }); const was = readFileSync(join(dir, CLAIMS), 'utf8')
@@ -134,6 +153,15 @@ describe('what the tray offers', () => {
 describe('what Keep mine says where it refuses', () => {
   const PRESS = /Take theirs keeps what in your change takes the note back, and gives up the rest/
   it.each(BACK)('beside %s: which press keeps the withdrawal', async (_n, back) => { const dir = await staged(from(back), { ...back, ...MARKED }, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).toMatch(PRESS); expect(JSON.stringify(k.body)).toMatch(MOVED) })
+  it('and where another of its fields moved, which is a conflict: Take theirs keeps it there too', async () => {
+    const dir = await staged(SHOWN, { high_risk: true, audience: 'growers', ...MARKED }, { claim: OTHER, audience: 'bakers' }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).toMatch(PRESS); await keep(dir, 'theirs'); expect(await sets(dir)).toEqual([{ high_risk: true }])
+  })
+  it('and not where Take theirs would not keep it', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER, reviewed_by: X }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).not.toMatch(PRESS); await keep(dir, 'theirs'); expect(await sets(dir)).toEqual([])
+  })
+  it('and not where what Take theirs keeps is an answer: the same words, standing elsewhere', async () => {
+    const dir = await staged(SHOWN, { maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY, ...MARKED }, { high_risk: true }); const k = await keep(dir, 'mine'); expect(k.status, JSON.stringify(k.body)).toBe(409); expect(JSON.stringify(k.body)).not.toMatch(PRESS); await keep(dir, 'theirs'); expect(await sets(dir)).toEqual([{ maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY }])
+  })
   it('and not where the change takes nothing back', async () => { const dir = await staged(SHOWN, MARKED, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).not.toMatch(PRESS) })
 })
 
@@ -150,9 +178,9 @@ describe('an answer says which words it was given on', () => {
     const dir = world(RAW); const other = Object.keys(parse(readFileSync(join(dir, CLAIMS), 'utf8')).entries).find(k => k !== SLUG); const read = await queue(dir); trunk(dir, { claim: OTHER })
     const r = await post(dir, '/api/changes/ops', { ops: [...(other ? [{ op: 'update', record: `knowledge:claim-evidence/${other}`, set: { audience: 'growers' } }] : []), ...answer('reviewed').map(op => ({ ...op, read }))] }); expect(r.status).toBe(422); expect((r.body as { errors: { record: string }[] }).errors.map(e => e.record)).toEqual([RECORD]); expect(await sets(dir)).toEqual([])
   })
-  it('a note that is gone since is said to have changed, and nothing is staged', async () => { const dir = world(RAW); const read = await queue(dir); const p = join(dir, CLAIMS), doc = parse(readFileSync(p, 'utf8')); delete doc.entries[SLUG]; writeFileSync(p, stringify(doc)); git(dir, 'commit -qam gone'); const r = await put(dir, read); expect(r.status).toBeGreaterThanOrEqual(400); expect(await sets(dir)).toEqual([]) })
+  it('a note that is gone since is refused by its own rule, and nothing is staged', async () => { const dir = world(RAW); const read = await queue(dir); const p = join(dir, CLAIMS), doc = parse(readFileSync(p, 'utf8')); delete doc.entries[SLUG]; writeFileSync(p, stringify(doc)); git(dir, 'commit -qam gone'); const r = await put(dir, read); expect(r.status).toBeGreaterThanOrEqual(400); expect(JSON.stringify(r.body)).not.toMatch(/changed since/); expect(await sets(dir)).toEqual([]) })
   it.each([['a note that is not there', 'knowledge:claim-evidence/nobody', 'x'], ['another record', 'projects:a', 'x']])('%s is refused by its own rule, not by this', async (_n, record, read) => {
-    const dir = world(RAW); const r = await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record, set: { maturity: 'draft' }, read }] }); expect(r.status).toBeGreaterThanOrEqual(400); expect(await sets(dir)).toEqual([])
+    const dir = world(RAW); const r = await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record, set: { maturity: 'draft' }, read }] }); expect(r.status).toBeGreaterThanOrEqual(400); expect(JSON.stringify(r.body)).not.toMatch(/changed since/); expect(await sets(dir)).toEqual([])
   })
   it('one that says nothing of it is staged as ever; one that says what is no text is no op', async () => {
     const dir = world(RAW); expect((await post(dir, '/api/changes/ops', { ops: answer('reviewed') })).status).toBe(200); for (const read of [7, null, {}, '']) expect((await put(dir, read)).status, JSON.stringify(read)).toBe(400)

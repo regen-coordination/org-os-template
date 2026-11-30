@@ -154,11 +154,16 @@ export function backPart(op: RecordStaged, current: Entry | null): { back: Recor
   if (op.op !== 'update' || current === null || !op.before || baseOf(current) === op.base || ownMoved(op, current)) return null
   const of = ofWords(op, current)
   if (of === null || !of.held || !(of.words || of.stands)) return null
-  const goes = (key: string) => SAYS.includes(key) && !of.gives(key) && !(of.answer && ANSWER.includes(key))
+  const goes = (key: string) => SAYS.includes(key) && !of.gives(key)
   const set = without(op.set, key => !goes(key))
-  if (Object.keys(set).length === 0) return null
   const back: RecordStaged = { op: 'update', record: op.record, set, base: baseOf(current), before: current }
   return ofWords(back, current)?.held === false ? { back, rest: { ...op, set: without(op.set, goes) } } : null
+}
+
+/** Whether Take theirs keeps something that takes the note back. */
+const keepsBack = (op: RecordStaged, current: Entry): boolean => {
+  const kept = rebaseOp(op, current, 'theirs')
+  return kept !== null && ofWords(kept, current)?.held === false
 }
 
 /** An update staged against an older version of the record whose fields the trunk has not changed, re-based on the record
@@ -194,7 +199,7 @@ export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' |
   if (op.op === 'delete') return { op: 'delete', record: op.record, base, before: current }
   if (op.op === 'update') {
     const of = ofWords(op, current)
-    if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of, backPart(op, current) !== null)
+    if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of, keepsBack(op, current))
     const whole = keptWhole(op.set, current, of !== null)
     const set = without(op.set, key => sameValue(op.set[key], current[key]) && !whole(key))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base, before: current }

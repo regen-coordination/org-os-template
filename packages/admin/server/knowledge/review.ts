@@ -29,7 +29,7 @@ const versionOf = (object: Record<string, unknown>): string => createHash('sha25
 /** The errors of staging an answer (an op that says what its note was read as) on a note that is other than it was read. Asked in
  *  the lock the tray is saved in. One that is not there, or no note, is told by its own rule. */
 export async function movedSinceRead(repo: string, ops: readonly StageOp[]): Promise<RecordError[]> {
-  const said = ops.flatMap(op => (op.op === 'update' && op.read !== undefined && op.record.startsWith('knowledge:') ? [{ record: op.record, read: op.read }] : []))
+  const said = ops.flatMap(op => (op.op === 'update' && op.read !== undefined ? [{ record: op.record, read: op.read }] : []))
   if (said.length === 0) return []
   const rows = await readRows(repo)
   const now = new Map(rows.configured ? rows.rows.map(({ row, object }) => [knowledgeRecord(row.type, row.slug), versionOf(object)]) : [])
