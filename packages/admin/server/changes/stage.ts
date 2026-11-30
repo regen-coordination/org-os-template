@@ -6,6 +6,7 @@ import { validateEntity, referrers, type Overlay, type Referrer } from '../schem
 import { addressability } from '../../lib/data-validate.mjs'
 import { classOf, publishes } from '../../lib/change-classes.mjs'
 import { canonObjects, canonReadDiffers, canonReadDiffersSentence, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
+import { changesWords } from '../../lib/workspace/said-of-words.mjs'
 import { addsBreach } from '../../lib/workspace/put-forward.mjs'
 import { checkFields } from '../knowledge/canon-text.ts'
 import { withAnswersGone } from '../knowledge/only-a-person.ts'
@@ -21,7 +22,7 @@ import { actorTrailer, type Actor } from '../actor.ts'
 import { effectiveRule, readRuleContext } from '../governance/effective.ts'
 import { deriveChangeState } from '../../lib/machines/change.mjs'
 import { pageReader, targetsOfPath } from '../../lib/workspace/targets.mjs'
-import { mergeOp, isStale, rebased } from './merge.ts'
+import { backPart, mergeOp, isStale, rebased } from './merge.ts'
 import {
   FILE_AND_RECORDS, fileClassOf, fileWidens, fileOpErrors, isFileOp, isFileStale, isRecordOp, mergeFileOp, mixedFileErrors, recordFilesOf, RECORDS_AND_FILE,
 } from '../workspace/files.ts'
@@ -31,7 +32,7 @@ import { isComposed } from '../../lib/compose.mjs'
 import { CHAIN_HELD_SENTENCE, chainHeldChanges } from '../../lib/chain-held.mjs'
 import { governanceNamesOf } from '../../lib/narrow.mjs'
 import { restoreProblems } from './restores.ts'
-import type { Change, ChangeView, Op, PrivateEntry, PrivatePlaceholder, RecordError, RecordOp, StageOp } from './types.ts'
+import type { Change, ChangeView, Op, PrivateEntry, PrivatePlaceholder, RecordError, RecordOp, RecordStaged, StageOp } from './types.ts'
 
 /** Whether an entry's id is `id`, as strings (F1's reading: an id of 42 is addressable as "42"). */
 export const named = (e: Entity, id: string): boolean => e.id !== undefined && e.id !== null && String(e.id) === id
@@ -623,6 +624,25 @@ export function staleOps(repo: string, ops: Op[]): number[] {
   return ops.flatMap((op, i) => ((isFileOp(op) ? isFileStale(repo, op) : isStale(op, read.current(op.record))) ? [i] : []))
 }
 
+/** What in a tray takes a note back though the words moved under what is said beside it (lib/workspace/said-of-words.mjs): the ops
+ *  to write now, by each op's place, and the tray as it is after; null when there is none, or when the rules do not let `actor` apply
+ *  them alone. A member that is no person: none where its op changes words, for what stands beside them may be what they take. */
+export function takingBack(repo: string, actor: Actor, ops: readonly Op[]): { back: RecordStaged[]; rest: Op[] } | null {
+  if (!('kind' in actor)) return null
+  const read = reader(repo)
+  const back: RecordStaged[] = []
+  const rest = ops.map(op => {
+    if (isFileOp(op) || op.op !== 'update') return op
+    const current = read.current(op.record)
+    const part = actor.kind !== 'person' && current !== null && changesWords(current, op.set) ? null : backPart(op, current)
+    if (part === null) return op
+    back.push(part.back)
+    return part.rest
+  })
+  if (back.length === 0 || !effectiveRule(readRuleContext(repo, actor), classesOf(back, repo), targetsOfOps(back, repo)).direct) return null
+  return { back, rest }
+}
+
 /** What GET /api/changes answers: the change, its classes, the rule for this actor, which ops are
  *  stale, and each op's record as it is now. Its private part (L5 §10.3) is listed in `private`, each op as the person
  *  who staged it wrote it when `privateOf` can read it from the store (the change file holds placeholders only). */
@@ -637,6 +657,7 @@ export function changeView(repo: string, actor: Actor, change: Change | null,
   const current = ops.map(op => (isFileOp(op) ? null : read.current(op.record)))
   const classes = changeClasses(change, repo)
   const stale = ops.flatMap((op, i) => ((isFileOp(op) ? isFileStale(repo, op) : isStale(op, current[i] ?? null)) ? [i] : []))
+  const takes = change?.revises === undefined ? takingBack(repo, actor, change?.ops ?? [])?.back.length ?? 0 : 0
   return {
     id: change?.id ?? '',
     actor: actorTrailer(actor),
@@ -648,6 +669,7 @@ export function changeView(repo: string, actor: Actor, change: Change | null,
     stale,
     current,
     state: deriveChangeState({ ops: [...ops, ...placeholders], stale }),
+    ...(takes > 0 ? { takesBack: takes } : {}),
     ...(placeholders.length > 0 ? { private: placeholders.map(p => ({ ref: p.ref, class: p.class, op: privateOf(p) })) } : {}),
     ...(change?.revises !== undefined && ops.length + placeholders.length > 0 ? { revises: change.revises } : {}),
   }

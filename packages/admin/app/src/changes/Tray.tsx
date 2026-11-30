@@ -4,7 +4,7 @@ import { Link, useLocation } from 'wouter'
 import { api, type ChangeView, type StageError } from '../api.ts'
 import { useActor } from '../actor.ts'
 import { useChanges } from './useChanges.ts'
-import { applyOutcome, fmt, heldCount, opRecord, opSummary, privateLine, privateSummary, recordName, ruleWords, stagedWords, staleWords, trayRows, trunkNow, type ApplyOutcome, type TrayAction } from './rows.ts'
+import { applyOutcome, fmt, heldCount, opRecord, opSummary, privateLine, privateSummary, recordName, ruleWords, stagedWords, staleWords, takesBackWords, tookBack, trayRows, trunkNow, type ApplyOutcome, type TrayAction } from './rows.ts'
 import { TrayOp, TrayPrivateOp } from './TrayOp.tsx'
 import { Button } from '../design/Button.tsx'
 import { ConfirmDialog } from '../design/ConfirmDialog.tsx'
@@ -75,6 +75,7 @@ export function TrayPanel({ view, primary, busy = false, notice = null, rowError
       </div>
       {notice}
       {view.stale.length > 0 && <p className="trayx-why" id={staleId}>{staleWords(view.stale.length)}</p>}
+      {view.rule.direct && (view.takesBack ?? 0) > 0 && <p className="trayx-why">{takesBackWords(view.takesBack!)}</p>}
       <div className="trayx-body">
         <ul className="trayx-ops" aria-label="Staged ops">
           {view.ops.map((op, n) => (
@@ -164,7 +165,7 @@ export default function Tray({ appliedMs = 4000, page = false }: { appliedMs?: n
   const view = ch.view
   const rows = view ? trayRows(view) : []
   const stale = view?.stale.length ?? 0
-  const canApply = known && !!view && heldCount(view) > 0 && view.rule.direct && stale === 0
+  const canApply = known && !!view && heldCount(view) > 0 && view.rule.direct && (stale === 0 || (view.takesBack ?? 0) > 0)
   // Which primary action the change gets (spec 3.14): Update proposal when it revises one, Apply when this
   // actor may decide alone, Propose when a proposal may be opened, else Apply held with the rule's sentence.
   const revises = view?.revises
@@ -266,7 +267,7 @@ export default function Tray({ appliedMs = 4000, page = false }: { appliedMs?: n
       t.send('FAIL') // only a machine still busy accepts it: whatever threw above, the tray never stays busy
     }
   }
-  const apply = () => act('apply', async () => { const done = await ch.apply(); setApplied({ commit: done.commit.slice(0, 7) }); collapse() }, 'APPLIED')
+  const apply = () => act('apply', async () => { const done = await ch.apply(); const commit = done.commit.slice(0, 7); setApplied({ commit, ...(done.waiting ? { text: tookBack(commit, done.waiting) } : {}) }); collapse() }, 'APPLIED')
   // Revise does not clear the change on the server (Propose does); the client does, as Apply's success does.
   const update = () => act('apply', async () => {
     if (!view || !revises) return
@@ -372,7 +373,7 @@ export default function Tray({ appliedMs = 4000, page = false }: { appliedMs?: n
     // proposal replaces the proposal's ops with the change whole, so it waits for every stale op to be settled.
     if (canPropose) return <Button primary ref={ref} disabled={busy || stale >= heldCount(view)} describedby={why} onClick={e => propose(e.currentTarget)}>Propose</Button>
     return <Button primary ref={ref} disabled={busy || !canApply} describedby={why ?? (view.rule.direct ? undefined : where === 'bar' ? ids.rule : ids.xrule)}
-      onClick={() => void apply()}>Apply</Button>
+      onClick={() => void apply()}>{stale > 0 && canApply ? 'Apply what takes a note back' : 'Apply'}</Button>
   }
   // The bar's line: the last git op, else the last private entry (a change may hold only a private part, PF-R111).
   const last = view.ops.at(-1)

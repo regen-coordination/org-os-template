@@ -438,7 +438,8 @@ export const api = {
   unstage: (n: number) => fetchJSON<ChangeView>(`/api/changes/ops/${n}`, { method: 'DELETE' }),
   rebase: (n: number, keep: 'mine' | 'theirs') => fetchJSON<ChangeView>(`/api/changes/ops/${n}/rebase`, json('POST', { keep })),
   discard: () => fetchJSON<void>('/api/changes', { method: 'DELETE' }),
-  apply: () => fetchJSON<{ commit: string }>('/api/changes/apply', json('POST', {})),
+  /** `waiting`: what takes a note back was written, and so many of the change's ops wait. */
+  apply: () => fetchJSON<{ commit: string; waiting?: number }>('/api/changes/apply', json('POST', {})),
   governance: () => fetchJSON<GovernanceView>('/api/governance'),
   decision: (anchor: string) => fetchJSON<{ markdown: string }>(`/api/governance/decisions/${enc(anchor)}`),
   actor: () => fetchJSON<Actor>('/api/actor'),

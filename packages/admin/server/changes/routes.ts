@@ -4,7 +4,7 @@ import { isKnown, actorTrailer, commitIdent, type Actor, type KnownActor } from 
 import { actorOf, knownActorOf, readerOf, requireReading, viewerOf } from '../request.ts'
 import { effectiveRule, hatsActedUnder, readRuleContext, ruleHats, ruleIds } from '../governance/effective.ts'
 import { ChangeStore, newChangeId } from './store.ts'
-import { stage, staleOps, changeView, changeClasses, classesOf, currentOf, targetsOf, targetsOfOps, validateChange } from './stage.ts'
+import { stage, staleOps, takingBack, changeView, changeClasses, classesOf, currentOf, targetsOf, targetsOfOps, validateChange } from './stage.ts'
 import { rebaseOp } from './merge.ts'
 import { fileBase, heldFileErrors, isFileOp, isRecordOp, keptPageErrors, rebaseFileOp } from '../workspace/files.ts'
 import { fileReader, readableTray, readableView, unreadPaths, unreadRefusal, type FileReader } from '../workspace/reads.ts'
@@ -377,6 +377,18 @@ export function mountChanges(app: Hono, { repo, withLock, notify, privateStore =
       const { store: reached, why } = reach(privateStore)
       if (placeholders.length > 0 && !reached) throw unavailable(why)
       const priv: PrivatePart = { store: reached, ops: placeholders.length > 0 ? stagedPrivate(reached!, change!) : [], staged: true, viewer: viewerOf(c), why }
+      // What takes a note back is written at once, and what was said beside it waits: nothing else of the tray goes with it.
+      const taking = takingBack(repo, actor, change!.ops)
+      if (taking) {
+        const { commit } = await applyAs(repo, actor, taking.back, {
+          change: change!.id,
+          precheck: () => checkApply(taking.back, staleOps(repo, taking.back), effectiveRule(readRuleContext(repo, actor), classesOf(taking.back, repo), targetsOfOps(taking.back, repo))),
+          private: { store: reached, ops: [], staged: false, viewer: viewerOf(c), why },
+        })
+        store.save({ ...change!, ops: taking.rest, updated: new Date().toISOString() })
+        notify({ type: 'changes' })
+        return Response.json({ commit: commit ?? '', waiting: taking.rest.length + placeholders.length })
+      }
       try {
         const { commit } = await applyAs(repo, actor, change!.ops, {
           change: change!.id,

@@ -16,6 +16,8 @@ import { highRisk, personReviewed, releases } from './unreviewed.mjs'
 export const ANSWER = Object.freeze(['maturity', 'lifecycle_state', 'reviewed_by', 'last_reviewed'])
 /** What else is said of the words, each by itself. */
 const ALONE = ['public_use', 'high_risk', 'publish']
+/** All that is said of the words. @type {readonly string[]} */
+export const SAYS = Object.freeze([...ANSWER, ...ALONE])
 /** Where a note stands. @type {readonly string[]} */
 export const STANDS = Object.freeze([...ANSWER, 'high_risk', 'publish', 'ai_assisted'])
 /** What says where a note stands, whose it is and what became of it. Every other field is its words. */

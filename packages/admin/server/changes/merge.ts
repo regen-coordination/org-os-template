@@ -3,7 +3,7 @@ import { StageError, parseRecord, recordId } from './records.ts'
 import type { Op, RecordOp, RecordStaged } from './types.ts'
 import type { RegistryDef } from '../registries.ts'
 import { registryNameOf, updated } from '../../lib/ops.mjs'
-import { ANSWER, STANDS, moved, saysOf, wordsMoved } from '../../lib/workspace/said-of-words.mjs'
+import { ANSWER, SAYS, STANDS, moved, saysOf, wordsMoved } from '../../lib/workspace/said-of-words.mjs'
 import { takesReview } from '../../lib/workspace/review-kept.mjs'
 import { HttpError } from '../errors.ts'
 
@@ -101,15 +101,22 @@ export function mergeOp<O extends Op>(ops: O[], incoming: RecordOp, current: Ent
   return out
 }
 
+/** Whether a field an update sets changed on the trunk since it was staged. */
+const ownMoved = (op: RecordStaged, current: Entry): boolean => op.op === 'update' && op.before !== null && Object.keys(op.set).some(key => !sameValue(current[key], op.before![key]))
+
 /** A knowledge note's op that says something of its words (lib/workspace/said-of-words.mjs): what it says, and whether the words,
  *  where the note stands, and the answer it had moved since; null when it says nothing. `before` null: nobody can say what the
  *  note was, so all are taken as moved. */
 function ofWords(op: RecordStaged, current: Entry) {
   if (op.op !== 'update' || registryNameOf(op.record) !== 'knowledge') return null
-  const says = saysOf(op.record.slice(op.record.indexOf(':') + 1).split('/')[0]!, op.set, current)
+  const kind = op.record.slice(op.record.indexOf(':') + 1).split('/')[0]!
+  const says = saysOf(kind, op.set, current)
   if (says === null) return null
   const was = op.before
-  return { ...says, known: was !== null, words: was === null || wordsMoved(was, current), stands: was === null || moved(STANDS, was, current), answer: was === null || moved(ANSWER, was, current) }
+  // Asked of the note as it was read too, while none of the op's own fields moved: a note taken back since shows nothing, and what
+  // would let it out is still that.
+  const read = was !== null && !ownMoved(op, current) ? saysOf(kind, op.set, was) : null
+  return { ...says, held: says.held || read?.held === true, gives: (key: string) => says.gives(key) || read?.gives(key) === true, known: was !== null, words: was === null || wordsMoved(was, current), stands: was === null || moved(STANDS, was, current), answer: was === null || moved(ANSWER, was, current) }
 }
 
 /** Whether a field of a note's answer is kept though the note has that value: where the answer says anything new, or is a review
@@ -119,10 +126,11 @@ function keptWhole(set: Entry, current: Entry, says: boolean): (key: string) => 
   return key => whole && ANSWER.includes(key)
 }
 
+const KEEPS_BACK = 'Take theirs keeps what in your change takes the note back, and gives up the rest of what it says of it.'
 const READ_AGAIN = 'Take theirs, read it as it is now, and say it again. Nothing was changed.'
 /** What is said where Keep mine would put it on words nobody read, or on a note that stands elsewhere. */
-const notCarried = (of: { known: boolean; words: boolean }): HttpError => new HttpError(409,
-  `${!of.known ? 'What this note said when you read it can’t be read here, so it cannot be told that its words are the same' : of.words ? 'Its words changed since you read it' : 'Where it stands changed since you read it'}, so what your change says of it is not kept. ${READ_AGAIN}`, 'WORDS_MOVED')
+const notCarried = (of: { known: boolean; words: boolean }, back: boolean): HttpError => new HttpError(409,
+  `${!of.known ? 'What this note said when you read it can’t be read here, so it cannot be told that its words are the same' : of.words ? 'Its words changed since you read it' : 'Where it stands changed since you read it'}, so what your change says of it is not kept. ${back ? `${KEEPS_BACK} ` : ''}${READ_AGAIN}`, 'WORDS_MOVED')
 
 /** Whether the record changed since the op was staged, where it matters to the op (the walk's I5, review G6): a create is
  *  stale when the record is there; an update whose `before` the tray kept is stale only when a field it sets changed on
@@ -133,12 +141,24 @@ export function isStale(op: RecordStaged, current: Entry | null): boolean {
   if (op.op === 'create') return current !== null
   if (baseOf(current) === op.base) return false
   if (op.op === 'update' && op.before && current !== null) {
-    const before = op.before
-    if (Object.keys(op.set).some(key => !sameValue(current[key], before[key]))) return true
+    if (ownMoved(op, current)) return true
     const of = ofWords(op, current)
     return of !== null && of.held && (of.words || of.stands)
   }
   return true
+}
+
+/** Of an op that is held on words that moved: what in it takes the note back, on the note as it is now, and what is left to wait;
+ *  null where it holds no such thing, or where a field of its own changed on the trunk, which is a conflict. */
+export function backPart(op: RecordStaged, current: Entry | null): { back: RecordStaged; rest: RecordStaged } | null {
+  if (op.op !== 'update' || current === null || !op.before || baseOf(current) === op.base || ownMoved(op, current)) return null
+  const of = ofWords(op, current)
+  if (of === null || !of.held || !(of.words || of.stands)) return null
+  const goes = (key: string) => SAYS.includes(key) && !of.gives(key) && !(of.answer && ANSWER.includes(key))
+  const set = without(op.set, key => !goes(key))
+  if (Object.keys(set).length === 0) return null
+  const back: RecordStaged = { op: 'update', record: op.record, set, base: baseOf(current), before: current }
+  return ofWords(back, current)?.held === false ? { back, rest: { ...op, set: without(op.set, goes) } } : null
 }
 
 /** An update staged against an older version of the record whose fields the trunk has not changed, re-based on the record
@@ -174,7 +194,7 @@ export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' |
   if (op.op === 'delete') return { op: 'delete', record: op.record, base, before: current }
   if (op.op === 'update') {
     const of = ofWords(op, current)
-    if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of)
+    if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of, backPart(op, current) !== null)
     const whole = keptWhole(op.set, current, of !== null)
     const set = without(op.set, key => sameValue(op.set[key], current[key]) && !whole(key))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base, before: current }

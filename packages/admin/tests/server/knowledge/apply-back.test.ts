@@ -1,0 +1,138 @@
+/** One change of a note may hold what takes it back and something more. Where the words moved, Apply writes what takes it back at
+ *  once, and the rest waits: a withdrawal is never held up by what was said beside it (the operator's orchestrator, 30 Nov). And
+ *  what the sitting sends says which words were read. A fresh instance each time. */
+import { execSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse, stringify } from 'yaml'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createApp } from '../../../server/app.ts'
+import { mountProposals } from '../../../server/proposals/routes.ts'
+import { mountKnowledge } from '../../../server/knowledge/routes.ts'
+import { isStale, mergeOp, rebaseOp } from '../../../server/changes/merge.ts'
+import { baseOf } from '../../../server/changes/canonical.ts'
+import { mergeLedgers } from '../../../lib/proposals.mjs'
+import { sittingOps } from '../../../lib/workspace/review.mjs'
+import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
+
+let instance: FixtureInstance | null = null
+afterEach(() => { instance?.cleanup(); instance = null })
+const CLAIMS = 'data/kb/claim-evidence.yaml', SLUG = 'seed-swap-notes', RECORD = `knowledge:claim-evidence/${SLUG}`
+const ME = { id: 'member-b', name: 'Member B', kind: 'person' }, DAY = '2026-11-29'
+const MEMBERS = `schema_version: "2.0"
+members:
+  - { id: member-b, name: Member B, kind: person, handles: { git: ["member-b@example.test"] } }
+  - { id: steward-a, name: Steward A, kind: person, handles: { git: ["steward-a@example.test"] } }
+`
+const ASKED = `schema_version: "2.0"
+governance:
+  model: consensus
+  roles:
+    maintainer: { members: [steward-a] }
+    member: { all: true }
+  rules:
+    - { id: publishing, applies_to: [workspace], propose: member, decide: { by: maintainer, method: approve, count: 1 } }
+  decisions: []
+`
+const git = (dir: string, c: string) => execSync(`git -C "${dir}" ${c}`, { stdio: 'pipe' }).toString()
+function world(o: Record<string, unknown>, rules?: string): string {
+  instance = makeKmsInstance(); const dir = instance.dir; const p = join(dir, CLAIMS)
+  const doc = parse(readFileSync(p, 'utf8')); Object.assign(doc.entries[SLUG], o); writeFileSync(p, stringify(doc).replace(/last_reviewed: (\d{4}-\d{2}-\d{2})$/gm, 'last_reviewed: "$1"')) // a day as the Hub writes it
+  writeFileSync(join(dir, 'data/members.yaml'), MEMBERS); if (rules) writeFileSync(join(dir, 'data/governance.yaml'), rules)
+  git(dir, 'init -q -b main'); git(dir, 'config user.email member-b@example.test'); git(dir, 'config user.name Test'); git(dir, 'add -A'); git(dir, 'commit -qm fixture'); return dir
+}
+const entry = (dir: string): Record<string, unknown> => parse(readFileSync(join(dir, CLAIMS), 'utf8')).entries[SLUG]
+async function post(dir: string, path: string, body: unknown) {
+  const app = createApp(dir, (a, ctx) => { mountProposals(a, { repo: dir, withLock: ctx.withLock, startBranch: 'main', now: () => new Date(FIXTURE_NOW) }); mountKnowledge(a, { repo: dir, withLock: ctx.withLock, now: () => FIXTURE_NOW }) })
+  const r = await app.request(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })
+  return { status: r.status, body: await r.json().catch(() => null) as unknown }
+}
+const answer = (verdict: string, by = ME.id, day = DAY) => sittingOps([{ record: RECORD, verdict }], { by, day })
+const X = 'steward-a', RAW = { maturity: 'raw', lifecycle_state: 'raw-lead' }
+const TRACED_BY_X = { maturity: 'source-linked', lifecycle_state: 'source-linked', reviewed_by: X }, TRACED_BY_ME = { ...TRACED_BY_X, reviewed_by: ME.id }
+const REVIEWED_BY_X = { maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: X, last_reviewed: '2026-11-28' }
+/** The note as it is on the trunk, changed there by somebody else and committed. */
+function trunk(dir: string, o: Record<string, unknown>) {
+  const p = join(dir, CLAIMS), doc = parse(readFileSync(p, 'utf8')); Object.assign(doc.entries[SLUG], o)
+  writeFileSync(p, stringify(doc).replace(/last_reviewed: (\d{4}-\d{2}-\d{2})$/gm, 'last_reviewed: "$1"')); git(dir, 'commit -qam outside')
+}
+const view = async (dir: string) => (await (await createApp(dir).request('/api/changes')).json()) as { ops: { set: Record<string, unknown> }[]; stale: number[] }
+async function waiting(had: Record<string, unknown>, mine: string, since: Record<string, unknown>, set: Record<string, unknown> = {}) {
+  const dir = world(had); const ops = answer(mine).map(op => ({ ...op, set: { ...op.set, ...set } }))
+  const st = await post(dir, '/api/changes/ops', { ops }); expect(st.status, JSON.stringify(st.body)).toBe(200); trunk(dir, since); return dir
+}
+const keep = (dir: string, which: 'mine' | 'theirs') => post(dir, '/api/changes/ops/0/rebase', { keep: which })
+const apply = (dir: string) => post(dir, '/api/changes/apply', {})
+const OTHER = 'Other words, that nobody read.', MOVED = /Its words changed since you read it/, UNTOLD = /cannot be told/
+const ASKED_OF_ALL = ASKED.replace('applies_to: [workspace]', 'applies_to: [workspace, publication]')
+const FOUR = ['maturity', 'lifecycle_state', 'reviewed_by', 'last_reviewed']
+const said = (e: Record<string, unknown>) => Object.fromEntries(FOUR.filter(k => e[k] !== undefined).map(k => [k, e[k]]))
+
+
+const SHOWN = { ...RAW, public_use: 'ok-with-caveat' }, MARKED = { public_use: 'source-linked-unreviewed' }
+const staged = async (had: Record<string, unknown>, set: Record<string, unknown>, since: Record<string, unknown>, rules?: string) => {
+  const dir = world(had, rules); const st = await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set }] }); expect(st.status, JSON.stringify(st.body)).toBe(200); trunk(dir, since); return dir
+}
+const sets = async (dir: string) => (await view(dir)).ops.map(o => o.set)
+const BACK: [string, Record<string, unknown>][] = [['held', { maturity: 'held' }], ['marked high risk', { high_risk: true }], ['deprecated', { maturity: 'deprecated' }], ['raw again and nobody’s', { maturity: 'raw', reviewed_by: null }]]
+const from = (back: Record<string, unknown>) => ('reviewed_by' in back ? { ...TRACED_BY_X, public_use: 'ok-with-caveat' } : SHOWN)
+
+describe('Apply, where the words moved under one change that says two things', () => {
+  it.each(BACK)('%s is written at once; the wider use beside it is not, and waits', async (_n, back) => {
+    const dir = await staged(from(back), { ...back, ...MARKED }, { claim: OTHER }); expect((await view(dir)).stale).toEqual([0])
+    const r = await apply(dir); expect(r.status, JSON.stringify(r.body)).toBe(200); expect(r.body).toMatchObject({ waiting: 1 }); expect((r.body as { commit: string }).commit).toMatch(/^[0-9a-f]{40}$/)
+    const e = entry(dir); expect(e).toMatchObject({ claim: OTHER, public_use: 'ok-with-caveat' }); for (const [k, v] of Object.entries(back)) expect(e[k] ?? null, k).toBe(v)
+    expect(await sets(dir)).toEqual([MARKED]); expect(git(dir, 'status --porcelain')).toBe('')
+  })
+  it.each(BACK)('%s, and what waits does not slip through after it: the note is not shown now, and the use is as wide as it was', async (_n, back) => {
+    const dir = await staged(from(back), { ...back, ...MARKED }, { claim: OTHER }); await apply(dir); expect((await view(dir)).stale).toEqual([0])
+    const was = readFileSync(join(dir, CLAIMS), 'utf8'); expect((await apply(dir)).status).toBe(409); expect((await keep(dir, 'mine')).status).toBe(409); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was); await keep(dir, 'theirs'); expect(await sets(dir)).toEqual([])
+  })
+  it('an answer beside a withdrawal waits the same', async () => {
+    const dir = await staged({ ...TRACED_BY_ME, public_use: 'ok-with-caveat' }, { maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY, public_use: 'internal-only' }, { claim: OTHER })
+    const r = await apply(dir); expect(r.status, JSON.stringify(r.body)).toBe(200); expect(entry(dir)).toMatchObject({ ...TRACED_BY_ME, public_use: 'internal-only', claim: OTHER }); expect(entry(dir)).not.toHaveProperty('last_reviewed'); expect(await sets(dir)).toEqual([{ maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY }])
+  })
+  it('a word edited beside it waits with the rest', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', audience: 'growers', ...MARKED }, { claim: OTHER }); expect((await apply(dir)).status).toBe(200); expect(entry(dir)).toMatchObject({ maturity: 'held' }); expect(entry(dir)).not.toMatchObject({ audience: 'growers' }); expect(await sets(dir)).toEqual([{ audience: 'growers', ...MARKED }])
+  })
+  it('where its own field moved on the trunk it is a conflict, as ever: nothing is written', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER, maturity: 'draft' }); const was = readFileSync(join(dir, CLAIMS), 'utf8'); expect((await apply(dir)).status).toBe(409); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was)
+  })
+  it('only what takes back: an answer alone, or a wider use alone, over moved words writes nothing', async () => {
+    for (const set of [{ maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: ME.id, last_reviewed: DAY }, MARKED]) {
+      const dir = await staged(SHOWN, set, { claim: OTHER }); const was = readFileSync(join(dir, CLAIMS), 'utf8'); const r = await apply(dir); expect(r.status).toBe(409); expect(r.body).toMatchObject({ code: 'STALE' }); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was); instance!.cleanup()
+    }
+  })
+  it('where the group’s rules ask for a proposal, nothing is applied by it', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }, ASKED_OF_ALL); const was = readFileSync(join(dir, CLAIMS), 'utf8'); const r = await apply(dir); expect(r.status).toBeGreaterThanOrEqual(400); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was); expect(await sets(dir)).toEqual([{ maturity: 'held', ...MARKED }])
+  })
+  it('another edit in the tray waits where it is, and is not written with it', async () => {
+    const dir = world(SHOWN); const other = Object.keys(parse(readFileSync(join(dir, CLAIMS), 'utf8')).entries).find(k => k !== SLUG)
+    const ops = [{ op: 'update', record: RECORD, set: { maturity: 'held', ...MARKED } }, ...(other ? [{ op: 'update', record: `knowledge:claim-evidence/${other}`, set: { audience: 'growers' } }] : [])]
+    expect((await post(dir, '/api/changes/ops', { ops })).status).toBe(200); trunk(dir, { claim: OTHER }); expect((await apply(dir)).status).toBe(200); expect(entry(dir)).toMatchObject({ maturity: 'held' })
+    expect(await sets(dir)).toEqual([MARKED, ...(other ? [{ audience: 'growers' }] : [])])
+  })
+  it('its commit is an ordinary one: who, the rule and the change', async () => {
+    const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); await apply(dir); const said = git(dir, 'log -1 --format=%B'); expect(said).toMatch(/Org-Actor: member-b/); expect(said).toMatch(/Org-Rule: /); expect(said).toMatch(/Org-Change: chg_/)
+  })
+})
+
+describe('what the tray offers', () => {
+  const offers = async (dir: string) => ((await view(dir)) as unknown as { takesBack?: number }).takesBack
+  it('how many of its ops hold something that can be taken back now', async () => { const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }); expect(await offers(dir)).toBe(1); await apply(dir); expect(await offers(dir)).toBeUndefined() })
+  it('not where nothing moved, nor where nothing is taken back, nor where its own field moved', async () => {
+    for (const [set, since] of [[{ maturity: 'held', ...MARKED }, null], [MARKED, { claim: OTHER }], [{ maturity: 'held', ...MARKED }, { claim: OTHER, maturity: 'draft' }]] as const) { const dir = world(SHOWN); await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set }] }); if (since) trunk(dir, since); expect(await offers(dir), JSON.stringify(set)).toBeUndefined(); instance!.cleanup() }
+  })
+  it('nor where the rules ask for a proposal of it', async () => { const dir = await staged(SHOWN, { maturity: 'held', ...MARKED }, { claim: OTHER }, ASKED_OF_ALL); expect(await offers(dir)).toBeUndefined() })
+  it('nor to a member that is no person, whose op changes words: what stands beside them may be what they take', async () => {
+    const dir = world({ ...TRACED_BY_X, public_use: 'ok-with-caveat' }); const p = join(dir, 'data/members.yaml'); writeFileSync(p, readFileSync(p, 'utf8').replace('kind: person, handles: { git: ["member-b@example.test"] }', 'kind: agent, handles: { git: ["member-b@example.test"] }')); git(dir, 'commit -qam agent')
+    expect((await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set: { audience: 'growers', maturity: 'draft', lifecycle_state: 'raw-lead', reviewed_by: null, ...MARKED } }] })).status).toBe(200); trunk(dir, { claim: OTHER }); const was = readFileSync(join(dir, CLAIMS), 'utf8')
+    expect(await offers(dir)).toBeUndefined(); expect((await apply(dir)).status).toBe(409); expect(readFileSync(join(dir, CLAIMS), 'utf8')).toBe(was)
+  })
+})
+
+describe('what Keep mine says where it refuses', () => {
+  const PRESS = /Take theirs keeps what in your change takes the note back, and gives up the rest/
+  it.each(BACK)('beside %s: which press keeps the withdrawal', async (_n, back) => { const dir = await staged(from(back), { ...back, ...MARKED }, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).toMatch(PRESS); expect(JSON.stringify(k.body)).toMatch(MOVED) })
+  it('and not where the change takes nothing back', async () => { const dir = await staged(SHOWN, MARKED, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).not.toMatch(PRESS) })
+})

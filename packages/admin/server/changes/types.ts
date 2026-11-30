@@ -30,7 +30,9 @@ export type ChangeState = 'empty' | 'staged' | 'stale' | 'applying'
 /** One op on private data in the tray of the person who staged it: its placeholder's ref and class, and the op itself
  *  as they typed it (null when the private store cannot be read). */
 export interface PrivateEntry { ref: string; class: string; op: StagedPrivateOp | null }
-export interface ChangeView extends Omit<Change, 'private'> { classes: string[]; rule: RuleSummary; stale: number[]; current: (Record<string, unknown> | null)[]; state: ChangeState; private?: PrivateEntry[] }
+export interface ChangeView extends Omit<Change, 'private'> { classes: string[]; rule: RuleSummary; stale: number[]; current: (Record<string, unknown> | null)[]; state: ChangeState; private?: PrivateEntry[]
+  /** How many ops hold something that takes a note back, which Apply writes now while the rest of them waits. */
+  takesBack?: number }
 /** `proposal`: the proposal a ratify wrote this governance.yaml row for (walk M4), when the row names one. */
 export interface DecisionRow { date: string; id: string; title: string; status: string; group: string | null; where: 'governance.yaml' | 'DECISIONS.md'; anchor?: string; proposal?: string }
 export interface GovernanceView { model: string | null; description: string | null; rules: RuleSummary[]; decisions: DecisionRow[]; problems: string[] }

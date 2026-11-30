@@ -128,6 +128,15 @@ export function staleWords(n: number): string {
   return `${n} op${n === 1 ? '' : 's'} changed on the trunk — choose what stands`
 }
 
+/** The stale change's line where some of it can be written now: what takes a note back, though the words moved under the rest. */
+export function takesBackWords(n: number): string {
+  return `${n} ${n === 1 ? 'op holds' : 'ops hold'} something that takes a note back: Apply writes that now, and the rest waits.`
+}
+/** What is said once it is written. */
+export function tookBack(commit: string, waiting: number): string {
+  return `What takes a note back is applied, commit ${commit}. ${waiting} ${waiting === 1 ? 'op waits' : 'ops wait'}.`
+}
+
 /** The Propose panel's line when some ops are stale (the walk's G6): they are not proposed, and stay. */
 export function staleStays(n: number): string {
   return `${n === 1 ? 'One op changed' : `${n} ops changed`} on the trunk, so ${n === 1 ? 'it is' : 'they are'} not proposed: ${n === 1 ? 'it stays' : 'they stay'} in your tray. The rest is proposed.`

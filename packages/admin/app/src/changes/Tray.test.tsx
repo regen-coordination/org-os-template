@@ -264,6 +264,21 @@ describe('Tray', () => {
     await waitFor(() => expect(calls.find(c => c.path === '/api/changes/ops/1/rebase')?.body).toEqual({ keep: 'theirs' }))
   })
 
+  describe('a note taken back, beside something that waits (round two)', () => {
+    const SAYS = /1 op holds something that takes a note back: Apply writes that now, and the rest waits\./
+    const back = (over: Record<string, unknown> = {}) => three({ stale: [1], current: [null, { status: 'won' }], takesBack: 1, ...over } as never)
+    it('Apply is offered for it by what it does, and says what is written and that the rest waits', async () => {
+      let held: unknown = back()
+      const { calls } = fetchRoutes(baseRoutes({ 'GET /api/changes': () => held, 'POST /api/changes/apply': () => { held = three({ stale: [1], current: [null, { status: 'won' }] }); return { commit: '0123456789abcdef', waiting: 2 } } }))
+      renderAt(<Tray />); const { panel } = await review(); expect(within(panel).getByText(SAYS)).toBeTruthy()
+      const press = within(panel).getByRole('button', { name: 'Apply what takes a note back' }) as HTMLButtonElement; expect(press.disabled).toBe(false); fireEvent.click(press)
+      expect(await screen.findByText('What takes a note back is applied, commit 0123456. 2 ops wait.')).toBeTruthy(); expect(calls.filter(c => c.path === '/api/changes/apply')).toHaveLength(1)
+    })
+    it.each([['nothing to take back', { takesBack: undefined }], ['the rule asks for a proposal', { rule: { ...three().rule, direct: false } }]])('%s: Apply is held while an op is stale, as it was', async (_n, over) => {
+      fetchRoutes(baseRoutes({ 'GET /api/changes': back(over) })); renderAt(<Tray />); const { panel } = await review(); expect(within(panel).queryByRole('button', { name: 'Apply what takes a note back' })).toBeNull(); expect(within(panel).queryByText(SAYS)).toBeNull()
+    })
+    it('where nothing is stale it is Apply, as it was', async () => { fetchRoutes(baseRoutes({ 'GET /api/changes': three() })); renderAt(<Tray />); const { panel } = await review(); expect(within(panel).getByRole('button', { name: 'Apply' })).toBeTruthy() })
+  })
   it('a stale file op offers Take theirs and the editor, never a blind Keep mine, and says why (T19 review M3, PF-R84)', async () => {
     const file = changeView({ ops: [{ op: 'file', path: 'memory/notes.md', text: 'mine\n', base: 'b1' }], stale: [0], current: [null],
       rule: { direct: true, sentence: 'you alone (solo maintainer)', source: 'implied by model: solo-maintainer' } })
