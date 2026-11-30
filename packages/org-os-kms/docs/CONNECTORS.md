@@ -90,7 +90,7 @@ Only these files are written under `<static_dir>/.well-known/`: `dao.json` (copi
 ## 5. Static surface facts
 
 - `<static_dir>/api/**` is **generated and wiped**: the whole `<static_dir>/api` subtree is deleted and rewritten on every publish that writes the surface (non-dry, `publish.static` not false). Do not hand-author files there. In instances that publish, commit it.
-- `publish.base_url` is required when the surface is on (without it the surface step fails). `@context` and index endpoint paths are absolute URLs built from it.
+- `publish.base_url` is required when the surface is on, and is the https address the files are really served at: a public host name, never `localhost`, a private name or an IP literal, with no user, query or fragment (`src/static/site-address.mjs`). Without one the surface step fails; where there is no PDS to write to either, `publish` refuses before an id is minted or a file written. `@context` and index endpoint paths are absolute URLs built from it.
 - Source-system cards appear in `knowledge.json` `sources` only when `source-system` is opted in (`publish.types_opt_in`) **and** the card's `public_use` is publishable. Cards written by connectors are stored `internal-only`, so they stay out until an operator reviews and changes them.
 - `publish.static_dir` must be a relative path inside the instance.
 

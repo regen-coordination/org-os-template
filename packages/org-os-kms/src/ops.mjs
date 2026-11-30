@@ -23,6 +23,7 @@ import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
 import { loadSharedLexicons, cutToPublicFields } from './pack-publish.mjs';
 import { scrubUnpublishedRefs } from './visibility.mjs';
+import { siteAddressProblem } from './static/site-address.mjs';
 import { getConnector, mergeConnectors } from './connectors/index.mjs';
 import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
@@ -96,6 +97,11 @@ export const OPS = {
     const target = join(dir, config.target);
     const adapter = fw.getAdapter(config.adapter);
     const report = { dry, ...(regate ? { regate } : {}), atproto: { status: 'not-configured' }, static: null };
+    // The public files carry the address they are served at: without a real one nothing is minted and nothing is written. Where
+    // there is a PDS to write to as well, the records do not depend on it, so the surface refuses on its own, below, as before.
+    const hasPds = Boolean(config.atproto?.did && config.atproto?.pds && config.atproto?.nsid_authority);
+    const addressProblem = dry || hasPds || config.publish?.static === false ? null : siteAddressProblem(config.publish?.base_url);
+    if (addressProblem) return { ok: false, report: { ...report, static: { status: 'failed', error: addressProblem } } };
 
     const all = adapter.list(target);
     // No role, but a canon-shaped knowledge base: selectPublic runs the canon gate too (src/planes/canon-gate.mjs), so a draft cannot
@@ -117,7 +123,7 @@ export const OPS = {
     // an instance with nowhere to publish would get tracked yaml rewritten on every close. The preview
     // (in-memory ids, report.minted) is unchanged.
     const at = config.atproto;
-    const hasTarget = Boolean(at?.did && at?.pds && at?.nsid_authority) || config.publish?.static !== false;
+    const hasTarget = hasPds || config.publish?.static !== false;
     const { minted, items: identified } = ensureIds({ adapter: config.adapter, target, items: candidates, write: !dry && hasTarget, mintGeo: Boolean(config.geo?.space) });
     report.minted = minted.length;
     // A visibility-gated type leaves the instance cut to its declared public_fields (ensureIds re-reads the canon, so it is cut after).

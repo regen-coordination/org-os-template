@@ -5,7 +5,7 @@ import { ButtonLink } from '../design/Button.tsx'
 import { Note } from '../design/Note.tsx'
 import { useMachine, type Guards } from '../machines.ts'
 import { wizard, wizardGuards } from '../../../lib/machines/wizard.mjs'
-import { cloneCommand, cloneConfigText, defaultFolder, orgProblem, youProblem, type Answers } from '../../../lib/open-instance.mjs'
+import { cloneCommand, cloneConfigText, defaultFolder, libraryOf, orgProblem, youProblem, type Answers } from '../../../lib/open-instance.mjs'
 import { WizardFrame, type WizardView } from './WizardFrame.tsx'
 import { useCanWrite } from '../viewAs/ViewAs.tsx'
 import { StepBody } from './Fields.tsx'
@@ -20,19 +20,19 @@ const CHOOSE = 'Choose one.'
  *  writes nothing but its draft, which sits outside any repository. In the launcher (`run` given; no instance behind it)
  *  there is no intro, start step or draft: it opens at the questions, the review's action is "Create it", which calls
  *  `run`, and Close (or Back from the first question) calls `onClose`. With `fixedFolder` (adopting a repo) the folder is
- *  that repo: the answer is preset, its field is not drawn, and the review's action asks to see what would be added. */
+ *  that repo: the answer is preset, its field is not drawn (nor the knowledge library's and its address, which are Create's only), and the review's action asks to see what would be added. */
 export default function OpenInstance({ def: given, run, base: folderBase, onClose, fixedFolder, initial }: { def: WizardDef; run?: (answers: Answers) => Promise<{ error: string } | void>; base?: string; onClose?: () => void; fixedFolder?: string; /** Answers preset by the caller (the launcher's Join door presets the type). */ initial?: Partial<Answers> }) {
   // With `run` (the launcher: no instance behind it) the start step is skipped, no draft is read or kept, and the review
   // creates the instance instead of showing the command.
   const steps = run ? given.steps.filter(s => s.id !== 'start') : given.steps
   const def = fixedFolder === undefined ? (run ? { ...given, steps } : given)
-    : { ...given, steps: steps.map(s => (s.fields ? { ...s, ...(s.id === 'org' ? { ask: 'What it is called and what kind it is.' } : {}), fields: s.fields.filter(f => f.id !== 'folder') } : s)) }
+    : { ...given, steps: steps.map(s => (s.fields ? { ...s, ...(s.id === 'org' ? { ask: 'What it is called and what kind it is.' } : {}), fields: s.fields.filter(f => f.id !== 'folder' && f.id !== 'library' && f.id !== 'address') } : s)) }
   const draft = useQuery({ queryKey: ['draft', def.id], queryFn: () => api.wizardDraft(def.id), retry: false, refetchOnWindowFocus: false, enabled: !run })
   const actor = useQuery({ queryKey: ['actor'], queryFn: api.actor, staleTime: 60_000, retry: false, enabled: !run })
   const [running, setRunning] = useState(false)
   const [runError, setRunError] = useState<string | null>(null)
   const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Draft>({ language: 'en', license: 'MIT', ...initial, ...(run ? { start: 'open' } : {}), ...(fixedFolder !== undefined ? { folder: fixedFolder } : {}) })
+  const [answers, setAnswers] = useState<Draft>({ language: 'en', license: 'MIT', library: 'none', ...initial, ...(run ? { start: 'open' } : {}), ...(fixedFolder !== undefined ? { folder: fixedFolder, library: 'none' } : {}) })
   const [folderTouched, setFolderTouched] = useState(fixedFolder !== undefined)
   const [copied, setCopied] = useState(false)
   const canWrite = useCanWrite()
@@ -50,7 +50,9 @@ export default function OpenInstance({ def: given, run, base: folderBase, onClos
     })
   }
 
-  const step = def.steps[Math.min(index, def.steps.length - 1)]!
+  const at = def.steps[Math.min(index, def.steps.length - 1)]!
+  // Only a library has public files, so only then is their address asked.
+  const step = at.fields && !libraryOf(answers) ? { ...at, fields: at.fields.filter(f => f.id !== 'address') } : at
   const invalid = step.id === 'start' ? (answers.start === 'open' ? null : CHOOSE) : step.id === 'org' ? orgProblem(answers) : youProblem(answers)
 
   const m = useMachine(wizard, {
@@ -135,6 +137,7 @@ export default function OpenInstance({ def: given, run, base: folderBase, onClos
           ask={adopting ? 'Nothing is written to your repo yet. Next you see every file it would add.' : 'Create it makes the folder and its first commit.'}
           writes={adopting ? 'Nothing in your repo yet. The files are made in a scratch folder first, so you can see what would be added.' : 'A new folder with the instance in it, and its first git commit.'}
           actions={{ ...(close ? { cancel: { ...close, disabled: running } } : {}), back: { label: 'Back', onClick: () => m.send('BACK'), disabled: running }, next: { label: adopting ? 'See what it adds' : 'Create it', onClick: () => void create(), disabled: running } }}>
+          {!adopting && <p className="wiz-note">Your name and address go into its first commit, so it knows who opened it. If you publish the repository, they are public.</p>}
           <p className="wiz-label">{adopting ? 'Repo' : 'Folder'}</p>
           <pre className="wiz-log">{answers.folder}</pre>
           <p className="wiz-label">Config</p>

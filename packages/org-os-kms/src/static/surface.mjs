@@ -7,6 +7,7 @@ import { publicViewOf, claimFloor } from '../claims.mjs';
 import { removePublicPages } from '../pages/owned.mjs';
 import { loadDrawing } from '../drawing.mjs';
 import { readReads } from '../reads.mjs';
+import { siteAddressProblem } from './site-address.mjs';
 
 // Never add extensions.yaml here: it is GENERATED below from the instance's packs, never copied from a hand-authored root file.
 const WELL_KNOWN_ALLOW = ['dao.json'];
@@ -17,8 +18,9 @@ const publicGeo = (g) => { if (!g || typeof g !== 'object') return undefined; co
 // Async: with publish.pages: true it loads the pages (and through them the map package) first, before anything is
 // written, so a missing map package fails the surface plainly and leaves the output folder as it was (R-38).
 export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config }) {
-  const baseUrl = config.publish?.base_url?.replace(/\/$/, '');
-  if (!baseUrl) throw new Error('publish.base_url is required for the static surface');
+  const problem = siteAddressProblem(config.publish?.base_url);
+  if (problem) throw new Error(problem);
+  const baseUrl = config.publish.base_url.replace(/\/$/, '');
   if (typeof outDir !== 'string' || !outDir || isAbsolute(outDir)) throw new Error('outDir must be a relative path inside dir');
   const rel = relative(resolve(dir), resolve(dir, outDir));
   if (!rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new Error('outDir must be a relative path inside dir');

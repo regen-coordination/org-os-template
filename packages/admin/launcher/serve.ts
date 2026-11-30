@@ -45,6 +45,9 @@ export interface LauncherOptions {
   lookup?: (host: string) => Promise<string[]>
 }
 
+/** What `clone-framework --author-operator` exits with when the address given is not git's on this machine. */
+const CREATOR_REFUSED = 3
+
 /** How long an adopt plan is held before it expires and its scratch folder is removed. */
 export const PLAN_TTL_MS = 30 * 60_000
 
@@ -232,9 +235,11 @@ export async function startLauncher(opts: LauncherOptions): Promise<{ port: numb
     if (problem) return c.json({ error: problem }, 409)
     // clone:framework makes the folder itself and refuses one that holds files; nothing is removed here if it fails.
     let result
-    try { result = await scaffold(answers as Answers, abs, { git: true }, opts.frameworkDir) } catch (err) {
+    try { result = await scaffold(answers as Answers, abs, { git: true, author: true }, opts.frameworkDir) } catch (err) {
       result = { code: 1, log: err instanceof Error ? err.message : String(err) }
     }
+    // Git on this machine has another address than the one given: the command's own sentence, and nothing was made.
+    if (result.code === CREATOR_REFUSED) return c.json({ error: result.log.split('\n').at(-1)!.replace(/^✗ /, '') }, 409)
     if (result.code !== 0) return c.json({ error: 'The framework could not create the instance. Whatever it made is left in the folder.', log: result.log }, 500)
     try { return c.json(await openFlow(realpathSync(abs), await landingIn(c))) } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 500)
@@ -269,6 +274,8 @@ export async function startLauncher(opts: LauncherOptions): Promise<{ port: numb
     const withFolder = { ...answers, folder: path } as Answers
     const bad = orgProblem(withFolder) ?? youProblem(withFolder)
     if (bad) return c.json({ error: bad }, 400)
+    // The library's packages would be many files in a repo that is someone's already: Create only, for now.
+    if (withFolder.library && withFolder.library !== 'none') return c.json({ error: "A knowledge library can't be added while adopting a repo yet. Nothing was written." }, 400)
     let plan: AdoptPlan
     try { plan = await planAdopt(path, withFolder, opts.frameworkDir) } catch (err) {
       if (err instanceof AdoptError) return c.json({ error: err.message, ...(err.log !== undefined ? { log: err.log } : {}) }, err.status)
