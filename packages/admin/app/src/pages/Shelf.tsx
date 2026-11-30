@@ -66,7 +66,8 @@ function connectOf(n: TheirNote, onConnect: (n: TheirNote) => void): { actions?:
 }
 
 /** Connected into your view (W3): the group's pointers on this subject, each with where it stands; Remove the pointer and
- *  Mark as seen stage their change to the connections file. A withdrawn note is named by its group, never its title. */
+ *  Mark as seen stage their change to the connections file. Of a note the reading does not hold nothing says whose it is:
+ *  its group may have asked to be left off. */
 function ConnectedSection({ v, asOf, onSaid }: { v: ShelfView; asOf: Date; onSaid: (said: string) => void }) {
   const stage = useConnectedStage(v.file)
   const act = (fn: (text: string | null) => { text: string } | { error: string }) => () => {
@@ -74,7 +75,7 @@ function ConnectedSection({ v, asOf, onSaid }: { v: ShelfView; asOf: Date; onSai
   }
   const remove = (c: ConnectedRow) => <Button small variant="ghost" onClick={act(t => removeConnection(t, c.subject, c.shelf))}>Remove the pointer</Button>
   const message = (c: ConnectedRow): string => c.state === 'withdrawn'
-    ? `A note from ${c.library} — withdrawn by them; the index no longer holds it (read ${v.reading.readAt ? shortDay(v.reading.readAt, asOf) : 'last'}).`
+    ? `Withdrawn: the index no longer holds it (read ${v.reading.readAt ? shortDay(v.reading.readAt, asOf) : 'last'}).`
     : c.state === 'nobody' ? `${c.library} now asks not to be connected, so it is no longer drawn here.`
       : 'Not read: the index is too old to say.'
   return (
@@ -88,7 +89,7 @@ function ConnectedSection({ v, asOf, onSaid }: { v: ShelfView; asOf: Date; onSai
           )
           : (
             <DataRow key={c.subject} kind="note" icon="book" title={message(c)} marks={[]}
-              second={<span className="faint" title={c.subject}>{c.state === 'not-read' ? c.subject : c.library}</span>}
+              second={<span className="faint">{c.state === 'nobody' ? c.library : `Kept by ${c.by}, ${shortDay(c.at, asOf)}`}</span>}
               action={remove(c)} />
           ))}
       </DataList>

@@ -124,12 +124,14 @@ describe('connected into your view', () => {
     expect(readConnections(stagedTexts(calls)[0]!.text).entries[0]!.seen).toBe('bafy-d')
   })
 
-  it('withdrawn by them: named by its group only, never its title', async () => {
-    show(view({ connected: [row({ state: 'withdrawn', theirs: null })] }))
+  // Who is no longer read may have asked to be left off, so nothing here says who: no name, no account, no title, nor the words a
+  // member kept beside it (the operator's orchestrator, 30 Nov).
+  it.each([['withdrawn', 'Withdrawn: the index no longer holds it (read 28 Nov).'], ['not-read', 'Not read: the index is too old to say.']])('%s: said so, when it was kept and by whom, and nothing that says whose it is', async (state, words) => {
+    const r = row({ state: state as never, theirs: null, note: 'the seed library across the river', library: 'did:plc:riverbend' }); const { calls } = show(view({ connected: [r] }))
     const s = await section()
-    expect(within(s).getByText('A note from Riverbend Commons — withdrawn by them; the index no longer holds it (read 28 Nov).')).toBeTruthy()
-    expect(within(s).queryByText(DONE.title)).toBeNull()
-    expect(within(s).getByRole('button', { name: 'Remove the pointer' })).toBeTruthy()
+    expect(within(s).getByText(words)).toBeTruthy(); expect(within(s).getByText('Kept by steward-a, 20 Nov')).toBeTruthy()
+    for (const no of [r.subject, r.subject.split('/')[2]!, 'did:plc', 'Riverbend', DONE.title, 'across the river']) expect(s.outerHTML, no).not.toContain(no)
+    fireEvent.click(within(s).getByRole('button', { name: 'Remove the pointer' })); await screen.findByText(/Staged in your change/); expect(readConnections(stagedTexts(calls)[0]!.text).entries).toEqual([])
   })
 
   it('their owner now asks not to be connected; not read when the index is too old', async () => {

@@ -196,7 +196,7 @@ describe('connections (the window, W3): the group’s pointers, read from its ow
     ])
     expect(shelf.connected[0]).toMatchObject({ note: 'the plain one', by: 'member-b', library: 'ReFi DAO', theirs: { title: 'Retro funding in practice', cid: 'bafy-plain' } })
     expect(shelf.connected[1]!.theirs!.cid).toBe('bafy-shared')
-    expect(shelf.connected[2]).toMatchObject({ library: 'ReFi DAO', theirs: null })
+    expect(shelf.connected[2]).toMatchObject({ state: 'withdrawn', library: '', note: null, theirs: null }) // it may have asked to be left off: whose it is, is not said
     expect(JSON.stringify(shelf.connected[2])).not.toContain('gone note')
     expect(shelf.connected[3]).toMatchObject({ library: 'Quiet Cove', theirs: null })
     expect(shelf.file.text).toContain(PLAIN.uri)
@@ -224,7 +224,7 @@ describe('connections (the window, W3): the group’s pointers, read from its ow
     writeIndex('2026-11-08T01:00:00.000Z')
     writePointers(pointer(GONE, 'bafy-gone'))
     const shelf = await shelfViewOf(deps(), 'funding-public-goods')
-    expect(shelf.connected.map(c => c.state)).toEqual(['not-read'])
+    expect(shelf.connected.map(c => [c.state, c.library, c.note])).toEqual([['not-read', '', null]])
   })
 
   it('an entry’s shelf carries the file and the same flags, so Connect works from the entry page', async () => {

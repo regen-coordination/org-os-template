@@ -53,7 +53,7 @@ export interface SubjectRow { subject: string; own: number; libraries: { name: s
 interface Base { configured: boolean; reason: string | null; instance: string | null; reading: Reading }
 export interface AcrossView extends Base { subjects: SubjectRow[]; lately: { ordered: boolean; items: TheirNote[] } }
 /** One of the group's pointers on a shelf (W3), with where it stands. `theirs` is the note as the index holds it, only
- *  while it is there and its owner lets it be connected: a withdrawn note is named by its group and address only. */
+ *  while it is there and its owner lets it be connected. `library` is empty, and `note` null, for one the reading does not hold. */
 export interface ConnectedRow {
   subject: string; shelf: string; note: string | null; by: string; at: string; seen: string | null
   state: 'current' | 'changed' | 'withdrawn' | 'nobody' | 'not-read'
@@ -120,7 +120,10 @@ async function readBoth(deps: AcrossDeps) {
     const rec = byUri.get(p.subject)
     const did = p.subject.split('/')[2] ?? ''
     const drawn = (state === 'current' || state === 'changed') && rec && !excluded.has(rec.did)
-    return { subject: p.subject, shelf: p.shelf, note: p.note ?? null, by: p.by, at: p.at, seen: p.seen, state, library: libraryOf(did), theirs: drawn ? theirNote(rec, libraryOf(rec.did)) : null }
+    // A note the reading does not hold may be of a group that asked to be left off: whose it is, is not said (the pointer stays in the
+    // group's own file, where it is kept).
+    const unread = state === 'withdrawn' || state === 'not-read'
+    return { subject: p.subject, shelf: p.shelf, note: unread ? null : p.note ?? null, by: p.by, at: p.at, seen: p.seen, state, library: unread ? '' : libraryOf(did), theirs: drawn ? theirNote(rec, libraryOf(rec.did)) : null }
   })
   const flagged = (notes: TheirNote[], subject: string): TheirNote[] => notes.map(n => ({ ...n, connected: pointers.some(p => p.subject === n.uri && p.shelf === subject) }))
   // Where each note stands when put forward (W2), from the proposals ledger, read once.
