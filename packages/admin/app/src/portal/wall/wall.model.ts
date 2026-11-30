@@ -31,6 +31,8 @@ export type Standing = typeof STANDINGS[number]
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
   | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection'
+/** Said after the name of an account the portal's file says is a test, wherever the name is. */
+export const FROM_A_TEST = ', from a test account'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
@@ -41,7 +43,9 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   /** What the date is of: never the group's word, one of three. */
   dated?: 'reviewed' | 'first read' | 'posted' | 'read'
   /** The subject of a commons it is under, and the library it was read from (spec 2026-11-29 §9). */
-  shelf?: string; library?: string }
+  shelf?: string; library?: string
+  /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
+  test?: true }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }

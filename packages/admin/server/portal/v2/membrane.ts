@@ -116,7 +116,7 @@ function fundingEntry(raw: RawFunding): WallItem | null {
 
 /** How a note was read, for a line of its own and for one that follows the library's name. */
 const HOW_READ: Record<ShelfNote['how'], readonly [string, string]> = {
-  site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'],
+  site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'], test: ['read from a test account', 'via a test account'],
 }
 /** The reading's word for what a date is of, in a reader's. Any other word is not repeated. */
 const DATED = new Map<unknown, NonNullable<WallItem['dated']>>([['reviewed', 'reviewed'], ['firstSeen', 'first read'], ['created', 'posted']])
@@ -198,7 +198,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
   'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
     const n = raw.note, [how, via] = HOW_READ[n.how]
-    const mark = n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined
+    // what the note's own line says beside it is said on the page, or the note is not on it (the file is refused: shape.ts)
+    const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · ') || undefined
     const out = raw.as === 'record'
       ? item({ title: n.library, text: n.title, caption: via, meta: mark, href: n.href, date: n.read })
       : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
@@ -206,6 +207,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const shelf = word(raw.shelf), library = word(n.library)
     if (shelf) out.shelf = shelf
     if (library) out.library = library
+    if (n.how === 'test') out.test = true
     return out
   },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {

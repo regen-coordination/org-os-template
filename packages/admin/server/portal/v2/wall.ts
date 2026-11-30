@@ -25,6 +25,8 @@ export interface WallDeps {
   audience?: 'public' | 'members'
   /** Told the heading of each board that had nothing to show and is left out of the page. */
   empty?: (heading: string) => void
+  /** Told, in a sentence, what of the file could not be used and stops nothing. */
+  say?: (sentence: string) => void
   /** Told how many notes of a board were kept out because their title states an amount of money. */
   amounts?: (heading: string, n: number) => void
   members?: MembersReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
@@ -115,6 +117,14 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
   if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: ReturnType<typeof titleRule> | undefined
+  // an account the file says is a test is called one wherever it is named, before anything of it is read
+  if (config.testAccounts && deps.index?.withTests) {
+    const { reader, missing } = deps.index.withTests(config.testAccounts)
+    deps = { ...deps, index: reader }
+    if (missing > 0) deps.say?.(`test_accounts names ${missing} account${missing === 1 ? '' : 's'} the reading does not hold`)
+  }
+  // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
+  for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= titleRule(repo))(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   for (const b of config.boards) {
     if (b.layer === 'member' && !forMembers) continue
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index) } : {}), ...(b.lead ? { lead: b.lead } : {}) }

@@ -24,7 +24,7 @@ export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as c
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
-export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account'; read: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear' }
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear' }
 /** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
 export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; /** The day this group's own page was read: it did not ask to be here. */ read?: string }
@@ -53,6 +53,8 @@ export interface WallConfig {
   leaveOff?: string
   /** The counts at the top: what the snapshot holds, or the page's own boards. */
   opening?: 'reads' | 'boards'
+  /** Accounts the keeper knows are tests: whatever is read from them says so. */
+  testAccounts?: string[]
   /** The subjects of a commons, for its Collections and Record. */
   shelves?: Shelf[]
 }
@@ -63,10 +65,12 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves']
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves', 'test_accounts']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
-const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review']
-const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read']
+const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask']
+const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
+/** Words of a caveat that say it may not be shown yet. */
+const ASK_FIRST = /\bask\b[\s\S]*\bbefore\b|\b(do not|don['’]t|not to be|must not be) (show|shown|publish|published|share|shared)\b|\bpermission\b/i
 
 /** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
 const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
@@ -123,6 +127,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const dayOf = (v: unknown, at: string): string => { const d = text1(v instanceof Date ? v.toISOString().slice(0, 10) : v, at); if (!DAY.test(d) || Number.isNaN(Date.parse(d))) bad(`${at} ${show(d)} must be a day, YYYY-MM-DD`); return d }
   const item = (v: unknown, at: string): ListItem => {
     const m = mapping(v, at, ITEM)
+    if (m.ask !== undefined) bad(`${at} says to ask ${text1(m.ask, `${at}.ask`)} before it is shown: ask first, and take ask out when they have answered`)
     const out: ListItem = {}
     for (const k of ['title', 'text', 'caption'] as const) if (m[k] !== undefined) out[k] = text1(m[k], `${at}.${k}`)
     if (m.href !== undefined) { const h = text1(m.href, `${at}.href`); if (!HTTPS.test(h)) bad(`${at}.href ${show(h)} must be an https:// address`); out.href = h }
@@ -205,12 +210,14 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (!Array.isArray(m.notes) || m.notes.length === 0) bad(`${at}.notes must be a list of at least one note, not ${show(m.notes)}`)
       const notes = (m.notes as unknown[]).map((x, j) => {
         const w = `${at}.notes[${j}]`, n = mapping(x, w, NOTE_KEYS)
-        const how = oneOf(n.how, ['site', 'files', 'account'] as const, `${w}.how`)
+        const how = oneOf(n.how, ['site', 'files', 'account', 'test'] as const, `${w}.how`)
         const read = dayOf(n.read, `${w}.read`)
         const note: ShelfNote = { title: text1(n.title, `${w}.title`), library: text1(n.library, `${w}.library`), how, read }
         if (n.href !== undefined) { const h = text1(n.href, `${w}.href`); if (!HTTPS.test(h)) bad(`${w}.href ${show(h)} must be an https:// address`); note.href = h }
         if (n.account !== undefined) { const a = text1(n.account, `${w}.account`); if (!DID.test(a)) bad(`${w}.account ${show(a)} must be a DID (did:plc:… or did:web:…)`); note.account = a }
         if (!note.href && !note.account) bad(`${w} needs an href or an account: with neither, no one could ever be left off`)
+        if (n.ask !== undefined) bad(`${w} says to ask ${text1(n.ask, `${w}.ask`)} before it is shown: ask first, and take ask out when they have answered`)
+        if (n.caveat !== undefined) { const v = text1(n.caveat, `${w}.caveat`).replace(/\s+/g, ' ').trim(); if (ASK_FIRST.test(v)) bad(`${w}.caveat says to ask first, not to show it, or that it needs permission: it is not shown until that is answered`); note.caveat = v }
         if (n.review !== undefined) note.review = oneOf(n.review, ['unreviewed', 'unclear'] as const, `${w}.review`)
         return note
       })
@@ -253,8 +260,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
   const about = top.about === undefined ? undefined : text1(top.about, 'about')
 
+  let testAccounts: string[] | undefined
+  if (top.test_accounts !== undefined) { testAccounts = strings(top.test_accounts, 'test_accounts'); if (testAccounts.length === 0 || !testAccounts.every(d => DID.test(d))) bad('test_accounts must be a list of at least one DID (did:plc:… or did:web:…)') }
+  shelves?.forEach((x, i) => x.notes.forEach((n, j) => { if (n.how === 'account' && n.account !== undefined && testAccounts?.includes(n.account)) bad(`shelves[${i}].notes[${j}].how says the group's own account, which test_accounts calls a test: say how: test`) }))
   let leaveOff: string | undefined
   if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(shelves ? { shelves } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
 }

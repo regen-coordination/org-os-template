@@ -1,6 +1,6 @@
 import type { BoardModel, Standing, WallModel } from './wall.model.ts'
 import { LAND } from './land.ts'
-import { STANDINGS, isLook, variantsOf } from './wall.model.ts'
+import { FROM_A_TEST, STANDINGS, isLook, variantsOf } from './wall.model.ts'
 import { layTies } from './ties.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
 import { PortalTop } from '../PortalTop.tsx'
@@ -81,7 +81,7 @@ function ReadStream({ items, ledger, shelvesAt }: { items: BoardModel['items']; 
   const mark = (it: Item) => it.meta && <span className="wall-mark">{` · ${it.meta}`}</span>
   if (ledger) return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
     <section key={k}><h3 className="wall-month">{monthHead(k, its.length)}</h3>
-      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{mark(it)}</span></li>)}</ul></section>
+      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{it.test && <span className="wall-mark">{` · ${it.caption}`}</span>}{mark(it)}</span></li>)}</ul></section>
   ))}</div>
   const post = (it: Item, i: number) => (
     <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
@@ -119,7 +119,7 @@ function Stream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledg
     if (noteIn(it)) {
       const [who, mark] = libraryOf(it)
       return <article className="wall-post" data-of="note" key={i}><Av name={who} /><div>
-        <p className="wall-prov"><b>{who}</b> <span className="wall-via">via its library</span>{it.title && ` added ${aKind(it.title)}`}{it.date && <time dateTime={it.date}>{` · dated ${shortDay(it.date)}`}</time>}</p>
+        <p className="wall-prov"><b>{who}</b> {!who.endsWith(FROM_A_TEST) && <span className="wall-via">via its library</span>}{it.title && ` added ${aKind(it.title)}`}{it.date && <time dateTime={it.date}>{` · dated ${shortDay(it.date)}`}</time>}</p>
         <h3 className="wall-post-h">{it.text}{mark && <span className="wall-mark">{` · ${mark}`}</span>}</h3>
         {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}
       </div></article>
@@ -138,7 +138,7 @@ function Stream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledg
 /** A collection's notes as tiles in a row, or a grid of them: the title on its face, where it lives beneath. */
 function Tiles({ items, grid }: { items: BoardModel['items']; grid: boolean }) {
   return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
-    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
+    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
   ))}</ul>
 }
 

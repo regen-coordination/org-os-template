@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Admitted, BoardKind, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import { FROM_A_TEST, type Admitted, type BoardKind, type WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { leaveOffOf as judge } from '../../../../lib/federation/leave-off.mjs'
 import type { LeaveOff } from '../leaveOff.ts'
@@ -26,6 +26,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** The same reader, the accounts named said to be tests wherever their names are, and how many of them it does not hold. */
+  withTests?: (dids: readonly string[]) => { reader: IndexReader; missing: number }
   /** Whether an account is off: on the keeper's list, or saying itself that it is not to be connected. */
   offAccount?: (did: string) => boolean
   /** Whether the keeper's leave-off list leaves this address off; it throws where that can't be told. Only with a list. */
@@ -77,7 +79,7 @@ function readSnapshot(dir: string) {
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number, tests: readonly string[] = []): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
   const fresh = () => {
     const at = Date.parse(readAt)
     if (Number.isNaN(at) || at - now > 86_400_000) throw new PortalConfigError('the snapshot has no date: read the network again')
@@ -92,7 +94,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Of
     fresh,
     certified(show, limit) {
       fresh()
-      const groups = list(more['certified/groups.json']?.groups).filter(g => g && typeof g.did === 'string' && DID.test(g.did) && typeof g.name === 'string' && g.name.trim() !== '' && !off.did(g.did) && !off.site(g.site))
+      const groups = list(more['certified/groups.json']?.groups).filter(g => g && typeof g.did === 'string' && DID.test(g.did) && typeof g.name === 'string' && g.name.trim() !== '' && !off.did(g.did) && !off.site(g.site)).map(g => (tests.includes(g.did) ? { ...g, name: g.name + FROM_A_TEST } : g))
       const held = new Map<string, string>(groups.map(g => [g.did, g.name]))
       if (show === 'groups') return groups.map(record => admit('read from Certified', { of: 'group', record })).filter(ok).slice(0, limit)
       // an update is drawn under the name of the group that holds it here, never the name it carries
@@ -130,11 +132,15 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: Off): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, off: listed.site } : {})
   if (existsSync(join(path, 'snapshot.json'))) {
     const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
-    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length)
-    const all = readerOf(...without(off, s.roster, s.rows), s.reading)
+    const make = (tests: readonly string[]): IndexReader => {
+    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests)
+    const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests)
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
     return mark(Object.assign(read, { reading: s.reading }, reads), off)
+    }
+    const held = new Set([...s.roster.map(a => a.did), ...(Array.isArray(s.more['certified/groups.json']?.groups) ? s.more['certified/groups.json'].groups.map((g: any) => g?.did) : [])])
+    return Object.assign(make([]), { withTests: (dids: readonly string[]) => ({ reader: make(dids), missing: dids.filter(d => !held.has(d)).length }) })
   }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
@@ -152,7 +158,8 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
   const off = everyWay(listed, rosterRows, rows)
-  return mark(readerOf(...without(off, rosterRows, rows)), off)
+  const make = (tests: readonly string[]): IndexReader => mark(readerOf(...without(off, rosterRows, rows), undefined, tests), off)
+  return Object.assign(make([]), { withTests: (dids: readonly string[]) => ({ reader: make(dids), missing: dids.filter(d => !rosterRows.some(m => m.did === d)).length }) })
 }
 
 type Rows = { uri: string; did: string; collection: string; record_json: string }[]
@@ -185,9 +192,9 @@ function without<M extends { did: string | null }>(off: Off, roster: M[], rows: 
   return [roster.filter(m => !off.did(m.did)), rows.filter(r => !off.did(r.did) && !points(r))]
 }
 
-function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading?: { readAt: string; firstReading: boolean }): IndexReader {
+function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading?: { readAt: string; firstReading: boolean }, tests: readonly string[] = []): IndexReader {
   // the roster in its order; a member without an account is listed with an empty DID and reads nothing
-  const roster: Member[] = rosterRows.map(m => ({ name: m.name, did: m.did ?? '', ...(m.connect === false ? { connect: false } : {}) }))
+  const roster: Member[] = rosterRows.map(m => ({ name: m.did && tests.includes(m.did) ? m.name + FROM_A_TEST : m.name, did: m.did ?? '', ...(m.connect === false ? { connect: false } : {}) }))
   const byDid = new Map(roster.filter(m => m.did).map(m => [m.did, m]))
   const index: Member = { name: 'the index', did: '' }
   const records: RawRecord[] = rows.flatMap(r => { try { return [{ member: byDid.get(r.did), collection: r.collection, uri: r.uri, record: JSON.parse(r.record_json) as Record<string, unknown> }] } catch { return [] } })
@@ -207,7 +214,8 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
         // its own words: the network's profile record, else its Certified organisation profile
         const profile = admitted.find(({ raw }) => raw.member === m && raw.collection === `${NETWORK}.profile`)
           ?? admitted.find(({ raw }) => raw.member === m && raw.collection === 'app.certified.actor.organization')
-        if (profile) return profile.a
+        // a test account's own profile does not take away what the file says of it
+        if (profile && !tests.includes(m.did)) return profile.a
         const n = admitted.filter(({ raw }) => raw.member === m).length
         return synth(m, 'member', { title: m.name, text: !m.did ? 'no account yet' : n ? 'publishing · nothing in its own words yet' : 'account · nothing published yet' })
       }).filter(ok).slice(0, Math.max(spec.limit, visible.length))
