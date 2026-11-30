@@ -39,6 +39,11 @@ describe('where each line was read', () => {
   it.each(LOOK_THEMES.map(t => [t]))('%s: in a record of updates and notes, each line carries the mark of its own reading, and says it in words', async t => {
     const h = await page(RECORD, t), lines = [...h.matchAll(/<(article|li) class="(wall-post|wall-lrow)"[^>]*data-read="([a-z]+)"[\s\S]*?<\/\1>/g)]; expect(new Set(lines.map(m => m[3]))).toEqual(new Set(['certified', 'index'])); for (const m of lines) expect(m[0]).toMatch(/<span class="sr-only">read from (Certified|the network index)<\/span>/)
   })
+  it.each([['stream', 'article'], ['ledger', 'li']])('in the %s, a note is of the index and an update of Certified, every one', async (v, tag) => {
+    const h = await page(RECORD), i = h.indexOf(`wall-pane-${v}"`), j = h.indexOf('wall-pane wall-pane-', i + 10), p = h.slice(i, j < 0 ? h.length : j), lines = [...p.matchAll(new RegExp(`<${tag} class="(?:wall-post|wall-lrow)"([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))]
+    const said = lines.map(l => [/data-of="(\w+)"/.exec(l[1]!)?.[1], /data-read="(\w+)"/.exec(l[1]!)?.[1], /sr-only">read from ([^<]+)</.exec(l[2]!)?.[1]]); expect(said.length).toBe(2); expect(said.sort()).toEqual([['note', 'index', 'the network index'], ['update', 'certified', 'Certified']])
+  })
+  it('a record of updates alone marks none of them', async () => { const h = await page('  - { kind: record, source: { certified: { show: updates, limit: 5 } } }\n'); expect(h).toContain('posted an update'); expect(h).not.toContain('data-read'); expect(h).not.toContain('read from Certified</span>') })
   it('a board of one reading says it once, as before', async () => { expect(await page(GLOBE)).not.toContain('data-read=') })
   it('a plain theme draws as it did', async () => { expect(await page(RECORD, 'plain')).not.toContain('data-read') })
 })
