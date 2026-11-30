@@ -36,7 +36,7 @@ const cfg = (boards: string, o: { theme?: string; top?: string } = {}) => parseW
 const build = (boards: string, o: { theme?: string; top?: string; index?: ReturnType<typeof reading>; people?: string; empty?: (h: string) => void } = {}) => buildWall(instance(o.people), cfg(boards, o), { fetch: offline, index: o.index ?? reading(), ...(o.empty ? { empty: o.empty } : {}) })
 const html = (m: WallModel) => renderToString(createElement(WallPage, { model: m })).replaceAll('<!-- -->', '')
 /** One drawing of a page that has one board. */
-const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10); return h.slice(i, j < 0 ? h.indexOf('</main>', i) : j) }
+const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10), c = h.indexOf('<aside class="wall-card"', i); return h.slice(i, j >= 0 ? j : c >= 0 ? c : h.indexOf('</main>', i)) }
 const text = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 const TIES = '  - { kind: map, heading: How the groups are tied, source: { index: {} } }\n'

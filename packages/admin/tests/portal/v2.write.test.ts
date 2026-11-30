@@ -18,7 +18,8 @@ const DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 const wall = (o: Partial<WallConfig> = {}): WallConfig => ({ shape: 2, file: 'portals/x.yaml', name: 'x', starter: 'network', theme: 'plain', copy: { title: 'T', headline: 'H.' }, boards: [{ kind: 'links', source: { list: [{ title: 'One' }] } }], audience: 'public', ...o })
 const SOURCE: Record<string, SourceSpec[]> = {
   list: [{ list: [{ title: 'A', text: 'B', href: 'https://example.org/a?b=1#c', caption: 'C', date: '2026-11-20' }, { image: 'data/a.png' }] }], development: [{ development: 'p-1' }], repository: [{ repository: 'o/r.x' }], portals: [{ portals: ['a', 'b-2'] }],
-  index: [{ index: { limit: 10 } }, { index: { limit: 3, subject: 'soil: and #water' } }, { index: { limit: 50, member: DID } }], account: [{ account: { did: DID, collection: 'xyz.a.kb.resource', limit: 4 } }],
+  // a collections board says how many subjects, and no other board does
+  index: [{ index: { limit: 10 } }, { index: { limit: 3, subject: 'soil: and #water' } }, { index: { limit: 50, member: DID } }, { index: { limit: 4, subjects: 6 } }], account: [{ account: { did: DID, collection: 'xyz.a.kb.resource', limit: 4 } }],
   funding: [{ funding: { show: 'pools', limit: 1 } }], calendar: [{ calendar: 'https://example.org/c.ics' }], certified: [{ certified: { show: 'groups', limit: 300 } }, { certified: { show: 'updates', limit: 50 } }],
   shelves: [{ shelves: true }],
   library: [{ library: { name: 'seeds', limit: 9 } }, { library: { own: true, limit: 50 } }], members: [{ members: 'decisions' }],
@@ -32,6 +33,7 @@ describe('the file a screen writes', () => {
   it('every kind, with every source it reads, in every theme, with every variant', () => {
     let n = 0
     for (const theme of THEMES) for (const kind of BOARD_KINDS) for (const k of SOURCES_OF[kind]) for (const source of SOURCE[k]!) for (const variant of [undefined, ...variantsOf(kind, theme)]) {
+      if ('index' in source && ('subjects' in source.index) !== (kind === 'collections')) continue
       if (kind === 'globe' && 'certified' in source && source.certified.show !== 'groups') continue
       const b: BoardSpec = { kind, source, ...(k === 'members' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
       if (b.layer && !['list', 'links', 'cards', 'calls', 'calendar'].includes(kind)) continue

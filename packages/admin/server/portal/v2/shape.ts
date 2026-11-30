@@ -18,7 +18,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
-  record: ['certified', 'shelves'], collections: ['library', 'shelves'], globe: ['certified'], runs: ['list'],
+  record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index'], globe: ['certified'], runs: ['list'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
@@ -30,7 +30,8 @@ export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; /** The day this group's own page was read: it did not ask to be here. */ read?: string }
 export type SourceSpec =
   | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
-  | { index: { limit: number; subject?: string; member?: string } }
+  /** `subjects`: how many subjects a collections board draws, `limit` notes of each. */
+  | { index: { limit: number; subject?: string; member?: string; subjects?: number } }
   | { account: { did: string; collection: string; limit: number } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
@@ -199,7 +200,13 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     }
     if (k === 'shelves') { if (val !== true) bad(`${at}.shelves must be true: the subjects are the file's own shelves`); if (top.shelves === undefined) bad(`${at}.shelves: the file has no shelves`); return { shelves: true } }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
-    const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
+    const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member', 'subjects'])
+    if (ix.subjects !== undefined && kind !== 'collections') bad(`${at}.index.subjects: only a collections board has subjects`)
+    if (kind === 'collections') {
+      if (!Number.isInteger(ix.subjects) || ix.subjects < 1 || ix.subjects > 50) bad(`${at}.index.subjects ${show(ix.subjects)} must be a whole number from 1 to 50: how many subjects the board draws`)
+      if (ix.subject !== undefined || ix.member !== undefined) bad(`${at}.index: a collections board is of subjects, not of one subject or one member`)
+      return { index: { subjects: ix.subjects as number, limit: limitOf(ix, `${at}.index`) } }
+    }
     return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
   }
   let shelves: Shelf[] | undefined

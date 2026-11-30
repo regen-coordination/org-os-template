@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'wouter'
 import { api, type WallPlan, type WallRow } from '../api.ts'
 import { useChanges } from '../changes/useChanges.ts'
 import { Button } from '../design/Button.tsx'
@@ -33,6 +34,7 @@ export default function Portals() {
     { key: 'publish', label: 'Publishes to', cell: r => r.shape !== 2 || r.error ? '—' : r.publish ? `${r.publish.target} · ${r.publish.repo}` : 'no repository named yet' },
     { key: 'acts', label: '', cell: r => r.shape === 2 && !r.error ? (
       <span className="rh-acts">
+        <Link href={`/portals/${encodeURIComponent(r.name)}`} aria-label={`Change ${r.name}`}>Change</Link>{' · '}
         <a href={`/api/walls/${encodeURIComponent(r.name)}/preview`} target="_blank" rel="noreferrer" aria-label={`Preview ${r.name}`}>Preview ↗</a>
         {' · '}<Button small onClick={() => void openPlan(r.name)} label={`Plan ${r.name}`}>Plan</Button>
       </span>
@@ -44,7 +46,7 @@ export default function Portals() {
       {list.error && <NoteBlock title={list.error.message} />}
       {list.data && (
         <Section label="The instance’s portals" count={list.data.portals.length}>
-          <Rows label="The instance’s portals" rows={list.data.portals} columns={columns} rowKey={r => r.name} empty={<Note state="empty">No portal yet: start one below.</Note>} />
+          <Rows label="The instance’s portals" rows={list.data.portals} columns={columns} rowKey={r => r.name} empty={<Note state="empty">No portal yet.</Note>} />
         </Section>
       )}
       {list.data && <NewPortal starters={list.data.starters} taken={list.data.portals.map(p => p.name)} />}

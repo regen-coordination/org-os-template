@@ -1,4 +1,5 @@
-import type { BoardModel, Standing, WallModel } from './wall.model.ts'
+import type { ReactNode } from 'react'
+import type { BoardModel, Standing, WallCard, WallModel } from './wall.model.ts'
 import { LAND } from './land.ts'
 import { FROM_A_TEST, STANDINGS, isLook, variantsOf } from './wall.model.ts'
 import { layTies } from './ties.ts'
@@ -77,17 +78,17 @@ const Av = ({ name }: { name: string }) => <span className="wall-av" aria-hidden
 type Item = BoardModel['items'][number]
 const SHOWN = 8
 /** A commons' record: the library a note was read from, how, and when it was read. Nobody posted it here. */
-function ReadStream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledger: boolean; shelvesAt?: string | undefined }) {
+function ReadStream({ items, ledger, shelvesAt, of }: { items: BoardModel['items']; ledger: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
   const mark = (it: Item) => it.meta && <span className="wall-mark">{` · ${it.meta}`}</span>
   if (ledger) return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
     <section key={k}><h3 className="wall-month">{monthHead(k, its.length)}</h3>
-      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{it.test && <span className="wall-mark">{` · ${it.caption}`}</span>}{mark(it)}</span></li>)}</ul></section>
+      <ul className="wall-lrows">{its.map((it, i) => <li className="wall-lrow" key={i}><span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span><b className="wall-lwho">{it.title}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{it.test && <span className="wall-mark">{` · ${it.caption}`}</span>}{mark(it)}<Open it={it} of={of} /></span></li>)}</ul></section>
   ))}</div>
   const post = (it: Item, i: number) => (
     <article className="wall-post" key={i}><Av name={it.title ?? ''} /><div>
       <p className="wall-prov"><b>{it.title}</b> <span className="wall-via">{it.caption}</span>{it.shelf && <span>{' in '}{shelvesAt ? <a href={`#${shelvesAt}`}>{it.shelf}</a> : it.shelf}</span>}{it.date && <time dateTime={it.date}>{` · read ${shortDay(it.date)}`}</time>}</p>
       <h3 className="wall-post-h">{it.text}{mark(it)}</h3>
-      {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}
+      {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}<Open it={it} of={of} />
     </div></article>
   )
   const rest = items.slice(SHOWN)
@@ -103,14 +104,14 @@ const aKind = (k: string) => `${/^[aeiou]/.test(k) ? 'an' : 'a'} ${k}`
 
 /** What the groups posted: who, through what, when, and where to read it (LD-2026-055: never its title or its text), and
  *  among it, where the file asks for them, the notes their libraries hold. */
-function Stream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledger: boolean; shelvesAt?: string | undefined }) {
-  if (items.some(i => i.dated === 'read')) return <ReadStream items={items} ledger={ledger} shelvesAt={shelvesAt} />
+function Stream({ items, ledger, shelvesAt, of }: { items: BoardModel['items']; ledger: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
+  if (items.some(i => i.dated === 'read')) return <ReadStream items={items} ledger={ledger} shelvesAt={shelvesAt} of={of} />
   const both = items.some(noteIn) && !items.every(noteIn)
   if (ledger) return <div className="wall-ledger">{byMonth(items).map(([k, its]) => (
     <section key={k}><h3 className="wall-month">{both ? <>{monthHead(k)}<span className="wall-month-n">{` · ${its.length}`}</span></> : monthHead(k, its.length)}</h3>
       <ul className="wall-lrows">{its.map((it, i) => {
         const day = <span className="wall-lday">{it.date ? shortDay(it.date).replace(/ \d{4}$/, '') : ''}</span>
-        if (noteIn(it)) { const [who, mark] = libraryOf(it); return <li className="wall-lrow" data-of="note" key={i}>{day}<b className="wall-lwho">{who}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{mark && <span className="wall-mark">{` · ${mark}`}</span>}</span></li> }
+        if (noteIn(it)) { const [who, mark] = libraryOf(it); return <li className="wall-lrow" data-of="note" key={i}>{day}<b className="wall-lwho">{who}</b><span className="wall-lread">{it.href ? <a href={it.href}>{it.text}</a> : <span>{it.text}</span>}{mark && <span className="wall-mark">{` · ${mark}`}</span>}<Open it={it} of={of} /></span></li> }
         return <li className="wall-lrow" {...(both ? { 'data-of': 'update' } : {})} key={i}>{day}<b className="wall-lwho">{it.title}</b>{it.href ? <a href={it.href}>posted an update ↗</a> : <span>posted an update</span>}</li>
       })}</ul></section>
   ))}</div>
@@ -121,7 +122,7 @@ function Stream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledg
       return <article className="wall-post" data-of="note" key={i}><Av name={who} /><div>
         <p className="wall-prov"><b>{who}</b> {!who.endsWith(FROM_A_TEST) && <span className="wall-via">via its library</span>}{it.title && ` added ${aKind(it.title)}`}{it.date && <time dateTime={it.date}>{` · dated ${shortDay(it.date)}`}</time>}</p>
         <h3 className="wall-post-h">{it.text}{mark && <span className="wall-mark">{` · ${mark}`}</span>}</h3>
-        {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}
+        {it.href && <a href={it.href} aria-label={`Open the note: ${it.text}`}>Open the note ↗</a>}<Open it={it} of={of} />
       </div></article>
     }
     return <article className="wall-post" {...(both ? { 'data-of': 'update' } : {})} key={i}><Av name={it.title ?? ''} /><div>
@@ -136,9 +137,25 @@ function Stream({ items, ledger, shelvesAt }: { items: BoardModel['items']; ledg
 }
 
 /** A collection's notes as tiles in a row, or a grid of them: the title on its face, where it lives beneath. */
-function Tiles({ items, grid }: { items: BoardModel['items']; grid: boolean }) {
+/** What opens a note's card: a button beside its title, in every drawing of it. */
+type OpenOf = (it: Item) => string | undefined
+const Open = ({ it, of }: { it: Item; of?: OpenOf | undefined }) => { const id = of?.(it); return id ? <> <button type="button" className="wall-open" popoverTarget={id} aria-label={`About this note: ${noteName(it)}`}>About it</button></> : null }
+const noteName = (it: Item) => it.shelf ? (it.dated === 'read' && it.caption ? it.text : it.title) ?? '' : it.text ?? it.title ?? ''
+/** A note's card (spec §11): facts about it, once in a page, opened without a script and closed with Esc or its own button. */
+function Card({ id, card }: { id: string; card: WallCard }) {
+  const line = (k: string, v: ReactNode) => v ? <div><dt>{k}</dt><dd>{v}</dd></div> : null
+  return <aside className="wall-card" popover="auto" id={id} aria-label={card.title}>
+    <h3>{card.title}</h3>
+    <dl>{line('Library', card.library)}{line('Subject', card.subject)}{line('Kind', card.kind)}{line('Read', [card.how, card.read && shortDay(card.read)].filter(Boolean).join(' · '))}{line('Review', [card.review, card.reviewed && shortDay(card.reviewed)].filter(Boolean).join(' · '))}</dl>
+    {card.href && <p><a href={card.href}>Open the note ↗</a></p>}
+    {card.from && <p>{'made from '}<a href={card.from.href}>{card.from.host}</a></p>}
+    <button type="button" className="wall-open" popoverTarget={id} popoverTargetAction="hide">Close</button>
+  </aside>
+}
+
+function Tiles({ items, grid, of }: { items: BoardModel['items']; grid: boolean; of?: OpenOf | undefined }) {
   return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
-    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p></li>
+    <li className="wall-tile" key={i}><div className="wall-face">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</div><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}<Open it={it} of={of} /></p></li>
   ))}</ul>
 }
 
@@ -147,6 +164,8 @@ function Tiles({ items, grid }: { items: BoardModel['items']; grid: boolean }) {
  *  items. Without `:has` every pane shows. */
 function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string; board: BoardModel; theme: string; shelvesAt?: string | undefined }) {
   const look = isLook(theme), kinds = variantsOf(board.kind, theme)
+  // each note's card is drawn once, after the drawings that lead to it
+  const cardId = (i: number) => `${id}-note-${i + 1}`, at = new Map<Item, number>(board.items.map((it, i) => [it, i])), of: OpenOf | undefined = board.cards ? it => { const i = at.get(it); return i !== undefined && board.cards![i] ? cardId(i) : undefined } : undefined
   // in the form, the drawing a board opens with is the first in its switch
   const all = look ? [board.variant, ...kinds.filter(v => v !== board.variant)] : kinds
   const control = all.length > 1 && (
@@ -167,7 +186,8 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
         {!look && control}
         {look && <div className="wall-tools">{control}{board.from && <p className="wall-from" data-from={board.from.kind}>{board.from.words}</p>}</div>}
         {look && mixed(board) && <fieldset className="wall-filter"><legend>Show</legend>{FILTERS.map(([k, w]) => <label key={k}><input type="radio" className={`wall-f-${k}`} name={`show-${id}`} value={k} defaultChecked={k === 'all'} />{w}</label>)}</fieldset>}
-        {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board id={id} board={board} variant={v} look={look} shelvesAt={shelvesAt} /></div>)}
+        {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board id={id} board={board} variant={v} look={look} shelvesAt={shelvesAt} of={of} /></div>)}
+        {board.cards?.map((c, i) => c && <Card key={i} id={cardId(i)} card={c} />)}
       </div>
     </details>
   )
@@ -179,13 +199,13 @@ const FILTERS = [['all', 'All'], ['updates', 'Updates'], ['notes', 'Notes']] as 
  *  Every other row leads with the title, as its card does. */
 const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites', 'map'])
 
-function Board({ id, board, variant, look, shelvesAt }: { id: string; board: BoardModel; variant: string; look: boolean; shelvesAt?: string | undefined }) {
+function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board: BoardModel; variant: string; look: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
   const { kind, items } = board
   // each subject of a commons beside its own notes; a phone reads the subject first
   if (board.shelves) return <>{board.shelves.map(s => (
     <section className="wall-shelf" key={s.name}>
       <div className="wall-shelf-l"><h3>{s.name}</h3>{s.lead && <p className="wall-shelf-p">{s.lead}</p>}<p className="wall-shelf-n">{s.count}</p><ul className="wall-shelf-libs">{s.libraries.map(l => <li key={l.name}>{`${l.name} · ${l.notes}`}</li>)}</ul></div>
-      <div className="wall-shelf-m"><Board id={id} board={{ ...board, shelves: undefined, items: items.filter(i => i.shelf === s.name) }} variant={variant} look={look} /></div>
+      <div className="wall-shelf-m"><Board id={id} board={{ ...board, shelves: undefined, items: items.filter(i => i.shelf === s.name) }} variant={variant} look={look} of={of} /></div>
     </section>
   ))}</>
   if (kind === 'picture') {
@@ -215,8 +235,8 @@ function Board({ id, board, variant, look, shelvesAt }: { id: string; board: Boa
     )
   }
   if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} look={look} />
-  if (variant === 'stream' || variant === 'ledger') return <Stream items={items} ledger={variant === 'ledger'} shelvesAt={shelvesAt} />
-  if (variant === 'tiles' || variant === 'grid') return <Tiles items={items} grid={variant === 'grid'} />
+  if (variant === 'stream' || variant === 'ledger') return <Stream items={items} ledger={variant === 'ledger'} shelvesAt={shelvesAt} of={of} />
+  if (variant === 'tiles' || variant === 'grid') return <Tiles items={items} grid={variant === 'grid'} of={of} />
   if (look && kind === 'globe' && variant === 'cards') return <GroupCards items={items} />
   if (look && kind === 'map') return variant === 'map' ? <Ties id={id} items={items} /> : <TieRows items={items} />
   if (variant === 'map') return <MapBoard items={items} />
@@ -231,6 +251,7 @@ function Board({ id, board, variant, look, shelvesAt }: { id: string; board: Boa
             <span className="portal-row-m">
               {it.href ? <a className="portal-row-t" href={it.href}>{lead(it)}</a> : <span className="portal-row-t">{lead(it)}</span>}
               {rest(it) ? <span className="portal-row-s">{rest(it)}</span> : null}
+              <Open it={it} of={of} />
             </span>
             {it.date && <span className="portal-row-id">{[it.dated, look ? shortDay(it.date) : it.date].filter(Boolean).join(' ')}</span>}
           </li>

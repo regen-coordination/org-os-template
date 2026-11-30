@@ -33,6 +33,7 @@ import Systems from './pages/Systems.tsx'
 import MapTheRest from './pages/MapTheRest.tsx'
 import Federation from './pages/Federation.tsx'
 import Portals from './pages/Portals.tsx'
+import PortalScreen from './pages/PortalScreen.tsx'
 import Roles from './pages/Roles.tsx'
 import AccountLinks from './pages/AccountLinks.tsx'
 import NetworkAccounts from './pages/NetworkAccounts.tsx'
@@ -283,6 +284,7 @@ function HubApp() {
           <Route path="/needs" component={Needs} />
           <Route path="/systems/map" component={MapTheRest} />{/* network N1: before /systems */}
           <Route path="/federation" component={Federation} />{/* network N2 Task 13 */}
+          <Route path="/portals/:name">{p => <PortalScreen key={p.name} name={safeDecode(p.name)} />}</Route>
           <Route path="/portals" component={Portals} />{/* portals slice 5: the instance's walls */}
           <Route path="/systems" component={Systems} />
           <Route path="/compose" component={Compose} />{/* DAO-OS L7 Task 17 */}

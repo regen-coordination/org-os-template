@@ -71,6 +71,14 @@ export const HOSTED_WRITES: readonly HostedWrite[] = [
   perMember('DELETE', '/api/wizards/:id/draft'),
   perMember('PUT', '/api/layout/:board'),
   perMember('DELETE', '/api/layout/:board'),
+  // The portals screen: a draft checked, or drawn. Neither writes.
+  read('POST', '/api/walls/:name/check'),
+  read('POST', '/api/walls/:name/see'),
+  // Who asked to be left off is kept on the keeper's own machine: a hosted Hub keeps no such list for anyone.
+  off('POST', '/api/leave-off/start', 'HOSTED_OFF'),
+  off('POST', '/api/leave-off', 'HOSTED_OFF'),
+  // A build is a folder on the machine the Hub runs on: hosted, that is nobody's.
+  off('POST', '/api/walls/:name/build', 'HOSTED_OFF'),
   // Sign-in and sign-out, as L5.
   session('POST', '/api/session/nonce'),
   session('POST', '/api/session'),

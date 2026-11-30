@@ -207,6 +207,7 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
   const visible = roster.filter(m => m.connect !== false)
 
   const read: IndexReader = (kind, spec) => {
+    if (kind === 'collections') return notes({ limit: Infinity }).map(n => admit('a note of a collection', n.raw)).filter(ok)
     if (kind === 'latest' || kind === 'notes') return notes(spec).slice(0, spec.limit).map(n => n.a)
     if (kind === 'asks' || kind === 'needs') return admitted.filter(({ raw }) => (raw.collection === `${NETWORK}.need` || (kind === 'asks' && raw.collection === `${NETWORK}.offer`)) && (!spec.member || raw.member?.did === spec.member)).slice(0, spec.limit).map(n => n.a)
     if (kind === 'members') {

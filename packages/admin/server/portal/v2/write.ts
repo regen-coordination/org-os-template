@@ -7,7 +7,7 @@ import { variantsOf } from '../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 
-const FIRST = '# Everything in this file is published with the portal: write nothing here that is not public.\n'
+export const FIRST = '# Everything in this file is published with the portal: write nothing here that is not public.\n'
 
 /** The file's own words for what a portal says. A key this does not know goes into the file, where the reader refuses it. */
 function docOf(c: WallConfig): Record<string, unknown> {

@@ -219,3 +219,14 @@
   [data-wall] .wall-globe-side, [data-wall] .wall-globe figcaption { grid-column: 1; grid-row: auto; }
   [data-wall] .wall-lrow { grid-template-columns: 54px minmax(0, 1fr); } [data-wall] .wall-lrow a, [data-wall] .wall-lrow > span:last-child { grid-column: 2; }
 }
+
+/* A note's card (spec 2026-11-29 §11): opened by its button, closed by Esc, by its own or by a press outside it. Where a browser
+   has no popover it is shown in its place, under the drawings. */
+[data-wall] .wall-open { appearance: none; border: 1px solid var(--edge); border-radius: 999px; background: none; color: inherit; font: 12px var(--ui); padding: 2px 10px; cursor: pointer; }
+[data-wall] .wall-open:hover { background: var(--ink); color: var(--panel); }
+[data-wall] .wall-card { inline-size: min(440px, calc(100vw - 32px)); max-block-size: 80vh; overflow: auto; margin: auto; padding: 22px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--ink); }
+[data-wall] .wall-card::backdrop { background: rgb(0 0 0 / 0.28); }
+[data-wall] .wall-card h3 { margin: 0 0 12px; font-size: 19px; line-height: 1.25; }
+[data-wall] .wall-card dl { margin: 0 0 12px; display: grid; gap: 6px; } [data-wall] .wall-card dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+[data-wall] .wall-card dt { color: var(--faint); font: 12px var(--ui); } [data-wall] .wall-card dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; } [data-wall] .wall-card p { margin: 0 0 10px; font-size: 14px; }
+[data-wall] .wall-lread, [data-wall] .wall-face-n { min-width: 0; overflow-wrap: anywhere; } [data-wall] .wall-tie-k1 { white-space: nowrap; }

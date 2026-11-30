@@ -21,6 +21,15 @@ export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
 export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
 export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly string[]).includes(theme)
 const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows'] }
+/** What a board is called where its file gives it no heading. */
+export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
+  picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
+  build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
+  facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
+  calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
+  record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
+  libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
+}
 /** The drawings a kind has in a theme, the first being the one it opens with. */
 export const variantsOf = (kind: BoardKind, theme: string): readonly string[] => (isLook(theme) && LOOK_VARIANTS[kind]) || VARIANTS_OF[kind]
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
@@ -30,7 +39,7 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
-  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection'
+  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
 /** Said after the name of an account the portal's file says is a test, wherever the name is. */
 export const FROM_A_TEST = ', from a test account'
 declare const ADMITTED: unique symbol
@@ -46,6 +55,8 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   shelf?: string; library?: string
   /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
   test?: true }
+/** What a note's card says (spec 2026-11-29 §11): facts about the note, and nothing of what it says. */
+export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }
@@ -59,6 +70,8 @@ export interface BoardModel {
   /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
   shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[] }[]
   items: Admitted<WallItem>[]
+  /** Each item's card, in their order, where its drawing has them. */
+  cards?: (WallCard | null)[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
   today?: string[]; next?: string[]

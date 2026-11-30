@@ -124,7 +124,7 @@ describe('the keeper\'s leave-off list', () => {
 describe('every drawing says the same of a note', () => {
   const only = [{ name: 'A', notes: [NOTE('A marked note', { library: 'Grove Commons', how: 'account', review: 'unclear' }), NOTE('A plain note')] }]
   // one board, one drawing at a time: a pane is a drawing, and every pane is in the page
-  const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10); return h.slice(i, j < 0 ? h.indexOf('</details>', i) : j) }
+  const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10), c = h.indexOf('<aside class="wall-card"', i); return h.slice(i, j >= 0 ? j : c >= 0 ? c : h.indexOf('</details>', i)) }
   it.each(LOOK_THEMES.flatMap(t => (['collections', 'record'] as const).flatMap(k => variantsOf(k, t).map(v => [t, k, v] as const))))('%s, %s, %s: the mark, the library and the day of reading', async (t, k, v) => {
     const h = html(await build({ theme: t, shelves: only, boards: `  - { kind: ${k}, source: { shelves: true } }` })), p = pane(h, v)
     expect(p, 'mark').toContain('its record says reviewed and drafted with AI'); expect(p, 'library').toContain('Grove Commons'); expect(p, 'note').toContain('A marked note'); expect(p, 'day').toMatch(/28 Nov|2026-11-28/); expect((p.match(/its record says reviewed and drafted with AI/g) ?? []).length, 'once').toBe(1)

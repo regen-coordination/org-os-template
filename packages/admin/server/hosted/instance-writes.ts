@@ -148,6 +148,14 @@ export const INSTANCE_WRITES: readonly InstanceWrite[] = [
   state('PUT', '/api/wizards/:id/draft'),
   state('DELETE', '/api/wizards/:id/draft'),
   state('PUT', '/api/layout/:board'),
+  // The portals screen: a draft checked, or drawn. Neither writes anywhere.
+  state('POST', '/api/walls/:name/check'),
+  state('POST', '/api/walls/:name/see'),
+  // The list of who asked to be left off, in the state folder: a group is left off whether writes are on or not.
+  state('POST', '/api/leave-off/start'),
+  state('POST', '/api/leave-off'),
+  // A build, a folder of the state: nothing of it in the repository.
+  state('POST', '/api/walls/:name/build'),
   state('DELETE', '/api/layout/:board'),
   // Sign-in and sign-out, the wallet's and the emailed link's.
   session('POST', '/api/session/nonce'),

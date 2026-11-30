@@ -4,14 +4,15 @@
  *  path under the group's rules; a wall's preview, drawn in its own theme; and its publish plan, the GitHub Pages
  *  dry run's manifest, staged in a temporary folder. There is no publish route: publishing is a later step, and the
  *  operator's word for each portal. Arranging by hand (P2) is not here. */
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
 import { HttpError } from '../../errors.ts'
+import { stateDir } from '../../state.ts'
 import { listPortals, PortalConfigError, readPortalFile } from '../config.ts'
 import { PortalExists, starterText } from './new.ts'
 import { dryRunWall } from './publishWall.ts'
@@ -19,6 +20,11 @@ import type { FundingReader } from './sources/funding.ts'
 import { GLOBE_PATH, globeScript } from './globe.ts'
 import { fontFile, isLook, lookCss, lookFontNames } from './look.ts'
 import type { IndexReader } from './sources/index.ts'
+import { changeList, listFile, listSays, startList, type ListPlace } from './leaveOffList.ts'
+import { buildHere, needsOf, zipAt } from './screenBuild.ts'
+import { SanitiseError } from '../sanitise.ts'
+import { BODY_MAX, checkDraft, drawDraft, newDraft, openDraft } from './screen.ts'
+import { drawsReadGroups, type WallConfig } from './shape.ts'
 import { buildWall } from './wall.ts'
 
 export const STARTER_WORDS = [
@@ -31,7 +37,11 @@ export const STARTER_WORDS = [
 
 /** Said where a board would read the network's index and this Hub can show none of it. Neither a path nor a group is said. */
 export const NOT_SHOWN = 'The network index set for this Hub can’t be read, or no list of who asked to be left off goes with it, so nothing of it is shown here.'
-export interface WallRoutesDeps { repo: string; appDist: string; fetch: typeof fetch; index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader }
+/** What a wall reads beyond its own instance. */
+export interface WallReads { index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader }
+export interface WallRoutesDeps extends WallReads { repo: string; appDist: string; fetch: typeof fetch; /** The Hub's state folder for this instance: the screen's list and its builds. */ state?: string
+  /** The leave-off list named for this Hub, where one is: it wins over the screen's. */ leaveOffNamed?: string
+  /** Opens what a wall reads under the list in force; asked again when the list changed. Without it, what is given above is read. */ open?: (leaveOffFile: string | undefined) => WallReads }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** A config fault as the screen should hear it: no such portal is 404, a starter's portal already there 409. */
@@ -41,9 +51,43 @@ function asHttp(err: unknown): never {
   throw err
 }
 
+/** What a drawn draft may do: be looked at. No script, no request but for the Hub's own styles, fonts and pictures. */
+const STILL = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; script-src 'none'"
+/** A wall drawn in its own theme, with the Hub's own stylesheets, as a page of its own. `still`: a draft's, where nothing runs. */
+function drawn(deps: WallRoutesDeps, wall: WallConfig, html: string, still = false): string {
+  // the Hub's own stylesheets: the built app's, else the source sheets the dev server serves
+  const built = join(deps.appDist, 'index.html')
+  const sheets = existsSync(built)
+    ? [...readFileSync(built, 'utf8').matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(m => m[0]).join('')
+    : ['design/fonts/fonts.css', 'design/skins/index.css', 'design/base.css', 'design/design.css'].map(s => `<link rel="stylesheet" href="/src/${s}">`).join('')
+  const look = isLook(wall.theme)
+  const skin = look ? ` data-skin="plain" data-wall="${esc(wall.theme)}"` : wall.theme === 'instance' ? '' : ` data-skin="${esc(wall.theme)}"`
+  const sheet = look ? `<style>${lookCss().replaceAll('/assets/', '/api/wall-look/')}</style>` : ''
+  const instance = wall.theme === 'instance' ? '<link rel="stylesheet" href="/instance-skin.css">' : ''
+  return `<!doctype html><html lang="en"${skin}><head><meta charset="utf-8">${still ? `<meta http-equiv="Content-Security-Policy" content="${STILL}">` : ''}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}${sheet}</head><body><div id="root">${html}</div></body></html>`
+}
+
+/** A body, sent as JSON and nothing else (so no page of another site can send one); it is never repeated. */
+async function json(c: Context): Promise<unknown> {
+  if (!/^application\/json\b/i.test(c.req.header('content-type') ?? '')) throw new HttpError(400, 'this is sent as JSON')
+  const text = await c.req.text()
+  if (text.length > BODY_MAX) throw new HttpError(400, 'that is too much for one portal')
+  try { return JSON.parse(text) } catch { throw new HttpError(400, 'what was sent is not JSON') }
+}
+
 export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   const { repo } = deps
-  const sources = { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}) }
+  const place: ListPlace = { state: deps.state ?? stateDir(repo), ...(deps.leaveOffNamed !== undefined ? { named: deps.leaveOffNamed } : {}) }
+  // what a wall reads, opened again when the list of who asked to be left off changed: nobody waits for a restart to be left off
+  let opened: { key: string; of: WallReads } | undefined
+  const sources = (): { fetch: typeof fetch } & WallReads => {
+    if (!deps.open) return { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}) }
+    const file = listFile(place)
+    let key = 'none'
+    if (file !== undefined) { try { const st = statSync(file); key = `${file} ${st.ino} ${st.mtimeMs} ${st.size}` } catch { key = `${file} gone` } }
+    if (opened?.key !== key) { let of: WallReads; try { of = deps.open(file) } catch { of = { noIndex: NOT_SHOWN } } opened = { key, of } }
+    return { fetch: deps.fetch, ...opened.of }
+  }
   const wallOf = (name: string) => {
     let read
     try { read = readPortalFile(repo, name) } catch (e) { return asHttp(e) }
@@ -67,20 +111,55 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     try { return c.json(starterText(repo, c.req.query('name') ?? '', c.req.query('starter') ?? '')) } catch (e) { return asHttp(e) }
   })
 
+  // who asked to be left off (spec §4): how many, and one added or taken off. Who is on it is in no answer.
+  app.get('/api/leave-off', c => c.json(listSays(place)))
+  app.post('/api/leave-off/start', async c => { await json(c); return c.json(startList(place)) })
+  app.post('/api/leave-off', async c => c.json(changeList(place, await json(c))))
+
+  // the screen's draft (spec 2026-11-29 §3): what the file says, a draft checked and turned into the file, a draft drawn. A draft
+  // is sent as JSON and nothing else, so a page of another site can send none; none of these writes.
+  const given = async (c: Context): Promise<{ wall: unknown; fit: boolean }> => {
+    const body = await json(c)
+    if (body === null || typeof body !== 'object') throw new HttpError(400, 'that is not a portal’s draft')
+    return { wall: (body as { wall?: unknown }).wall, fit: (body as { fit?: unknown }).fit === true }
+  }
+  app.get('/api/walls/new/draft', c => { try { return c.json(newDraft(repo, c.req.query('name') ?? '', c.req.query('starter') ?? '')) } catch (e) { return asHttp(e) } })
+  app.get('/api/walls/:name/draft', c => { try { return c.json(openDraft(repo, c.req.param('name'))) } catch (e) { return asHttp(e) } })
+  app.post('/api/walls/:name/check', async c => {
+    const { wall, fit } = await given(c)
+    try { const r = checkDraft(repo, c.req.param('name'), wall, { fit }); return c.json({ path: r.path, text: r.text, readsGroups: drawsReadGroups(r.wall), ...(fit ? { wall: r.wall } : {}) }) } catch (e) { return asHttp(e) }
+  })
+  app.post('/api/walls/:name/see', async c => {
+    const { wall } = await given(c)
+    try {
+      const r = checkDraft(repo, c.req.param('name'), wall), d = await drawDraft(repo, r.wall, sources())
+      return c.html(drawn(deps, r.wall, d.html, true), 200, { 'content-security-policy': STILL, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' })
+    } catch (e) { return asHttp(e) }
+  })
+
   app.get('/api/walls/:name/preview', async c => {
     const wall = wallOf(c.req.param('name'))
     let model
-    try { model = await buildWall(repo, wall, sources) } catch (e) { return asHttp(e) }
-    // the Hub's own stylesheets: the built app's, else the source sheets the dev server serves
-    const built = join(deps.appDist, 'index.html')
-    const sheets = existsSync(built)
-      ? [...readFileSync(built, 'utf8').matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(m => m[0]).join('')
-      : ['design/fonts/fonts.css', 'design/skins/index.css', 'design/base.css', 'design/design.css'].map(s => `<link rel="stylesheet" href="/src/${s}">`).join('')
-    const look = isLook(wall.theme)
-    const skin = look ? ` data-skin="plain" data-wall="${esc(wall.theme)}"` : wall.theme === 'instance' ? '' : ` data-skin="${esc(wall.theme)}"`
-    const sheet = look ? `<style>${lookCss().replaceAll('/assets/', '/api/wall-look/')}</style>` : ''
-    const instance = wall.theme === 'instance' ? '<link rel="stylesheet" href="/instance-skin.css">' : ''
-    return c.html(`<!doctype html><html lang="en"${skin}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}${sheet}</head><body><div id="root">${renderToString(createElement(WallPage, { model }))}</div></body></html>`)
+    try { model = await buildWall(repo, wall, sources()) } catch (e) { return asHttp(e) }
+    return c.html(drawn(deps, wall, renderToString(createElement(WallPage, { model }))))
+  })
+
+  app.get('/api/walls/:name/needs', c => { const wall = wallOf(c.req.param('name')); return c.json({ needs: needsOf({ repo, wall, appDist: deps.appDist, place, index: sources().index !== undefined }) }) })
+  app.post('/api/walls/:name/build', async c => {
+    await json(c)
+    const name = c.req.param('name'); wallOf(name)
+    const { noIndex: _none, ...reads } = sources()
+    try { return c.json(await buildHere({ repo, state: place.state, name, appDist: deps.appDist, ...reads })) } catch (e) {
+      if (e instanceof SanitiseError) throw new HttpError(400, 'the page would name somebody of the people file: take the name out')
+      if (e instanceof Error && /is a members portal/.test(e.message)) throw new HttpError(400, e.message)
+      return asHttp(e)
+    }
+  })
+  app.get('/api/walls/:name/builds/:at/zip', c => {
+    const name = c.req.param('name'), at = c.req.param('at'); wallOf(name)
+    const zip = zipAt(place.state, name, at)
+    if (!zip) throw new HttpError(404, 'no such build')
+    return c.body(new Uint8Array(zip), 200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${name}-${at}.zip"`, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' })
   })
 
   // the fonts of a wall's theme, for its preview: the names the sheet has, and no others
@@ -96,13 +175,13 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.get('/api/walls/:name/plan', async c => {
     const name = c.req.param('name')
     wallOf(name)
-    const out = join(mkdtempSync(join(tmpdir(), 'org-os-wall-plan-')), 'o')
+    const work = mkdtempSync(join(tmpdir(), 'org-os-wall-plan-')), out = join(work, 'o')
     try {
-      const manifest = await dryRunWall({ repo, name, appDist: deps.appDist, out, ...sources })
-      return c.json({ manifest, folder: join(out, 'dry') })
+      const manifest = await dryRunWall({ repo, name, appDist: deps.appDist, out, ...sources() })
+      return c.json({ manifest })
     } catch (e) {
       if (e instanceof Error && /the app is not built/.test(e.message)) throw new HttpError(409, 'the plan needs the Hub built (npm run build in packages/admin): it stages the built page')
       return asHttp(e)
-    }
+    } finally { rmSync(work, { recursive: true, force: true }) }
   })
 }

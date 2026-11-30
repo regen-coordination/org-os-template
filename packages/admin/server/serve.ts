@@ -185,13 +185,12 @@ export interface Running {
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
 /** The walls' outside sources, opened once when named; one that cannot be opened is said once and left out. */
-function wallSources(): { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } {
+function wallSources(lo: string | undefined): { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } {
   const out: { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } = {}
   const open = <T>(name: string, f: () => T): T | undefined => { try { return f() } catch (e) { console.error(`${name}: ${(e as Error).message}`); return undefined } }
   const ix = process.env.ORG_OS_NETWORK_INDEX, fd = process.env.ORG_OS_COFUND_DATASET
-  // the keeper's leave-off list, when one is named; one that cannot be read leaves the index unread rather than unfiltered, and
-  // with none the keeper's database is not read at all: the walls say so in a sentence, as the window does
-  const lo = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
+  // the keeper's leave-off list, when there is one (named, or the screen's); one that cannot be read leaves the index unread rather
+  // than unfiltered, and with none the keeper's database is not read at all: the walls say so in a sentence, as the window does
   if (ix) { const r = open('ORG_OS_NETWORK_INDEX', () => openIndex(ix, lo ? { leaveOff: readLeaveOff(lo) } : {})); if (r) out.index = r; else out.noIndex = NOT_SHOWN }
   if (fd) { const r = open('ORG_OS_COFUND_DATASET', () => openFunding(fd)); if (r) out.funding = r }
   return out
@@ -350,7 +349,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     // The portals screen's reads (portal: 2 walls; slice 5): the list, a starter's file for New to stage, a preview, the
     // GitHub Pages dry run's manifest. The network's index and co-fund's dataset only when named (ORG_OS_NETWORK_INDEX,
     // ORG_OS_COFUND_DATASET); a board that reads one not named says which.
-    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, ...wallSources() })
+    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, open: wallSources, ...(process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim() ? { leaveOffNamed: process.env.ORG_OS_NETWORK_LEAVE_OFF.trim() } : {}) })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).

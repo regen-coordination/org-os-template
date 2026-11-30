@@ -166,3 +166,8 @@
 .fed-field-l { font-size: var(--fs-meta); color: var(--mute); }
 .fed-import { position: relative; cursor: pointer; }
 .fed-import:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+
+/* The screen for making a portal (pages/PortalScreen.tsx): the lines of a list, and the page as it would be. */
+.ps-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--sp-4); align-items: center; margin-block-end: var(--sp-4); }
+.ps-frame { display: block; inline-size: 100%; block-size: 70vh; border: var(--rule-w) solid var(--rule); border-radius: var(--radius); background: var(--raised); }
+@media (max-width: 560px) { .ps-line { grid-template-columns: minmax(0, 1fr); } }
