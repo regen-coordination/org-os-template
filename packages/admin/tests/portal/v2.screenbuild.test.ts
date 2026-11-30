@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
+import { mkdtempSync } from './made.ts'
 
 // Build (spec 2026-11-29 §5): the public page, as it is saved, in a folder of the Hub's state and one zip of it, both holding exactly
 // what a host serves; from a folder of a site as from its root; and what a first build needs, said before it is asked for.

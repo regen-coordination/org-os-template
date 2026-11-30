@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
@@ -8,6 +8,7 @@ import { MEMBER_KINDS } from '../../lib/members.mjs'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { withRequest } from '../../server/request.ts'
+import { mkdtempSync } from './made.ts'
 
 // Who may change the list of those who asked not to be shown: a person of the group, and nobody else; and each change of it is written
 // down, with who and when, beside the list and nowhere else. Every name and address is invented.

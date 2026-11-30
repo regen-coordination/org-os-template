@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // A group says it does not want to be connected on its own network profile (`connecting: "nobody"`), which a snapshot
 // repeats on its account. It is not named, not counted, not pointed at and nothing of its is drawn, as if it were on the

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { withRequest } from '../../server/request.ts'
 import { readLeaveOff } from '../../server/portal/v2/leaveOff.ts'
+import { mkdtempSync } from './made.ts'
 
 // The keeper's list from the screen (spec 2026-11-29 §4): in the Hub's own state folder and never in the repository; how many are on
 // it and never who; none until someone starts one; the one named for the Hub wins. Every name and address is invented.

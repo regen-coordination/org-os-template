@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseNewArgs, parsePortalArgs } from '../../scripts/portal.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { mkdtempSync } from './made.ts'
 
 describe('portal new', () => {
   it('writes portals/<name>.yaml from the Project starter, and it reads', () => {

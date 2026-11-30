@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -8,6 +8,7 @@ import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { LOOK_THEMES, variantsOf, type WallModel } from '../../app/src/portal/wall/wall.model.ts'
 import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // A commons' wall, as decided on 29 Nov 2026 (spec 2026-11-29 §9, LD-2026-061): ONE Collections board holds every subject, each
 // with its left column (the subject, how many notes, the libraries they were read from); rows by default; a Record of the

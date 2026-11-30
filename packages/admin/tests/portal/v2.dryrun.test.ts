@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
+import { mkdtempSync } from './made.ts'
 
 function setup(extra = '') {
   const repo = mkdtempSync(join(tmpdir(), 'portal-dry-'))

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
@@ -9,6 +9,7 @@ import { starterText } from '../../server/portal/v2/new.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { wallText } from '../../server/portal/v2/write.ts'
 import { blobId } from '../../server/workspace/files.ts'
+import { mkdtempSync } from './made.ts'
 
 // The screen's routes (spec 2026-11-29 §2, §3): a draft is turned into the portal's file by the server and read back by the
 // engine before anything is answered; the preview is of the draft; nothing here writes to the instance or reaches anywhere.

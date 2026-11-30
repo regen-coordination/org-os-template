@@ -1,5 +1,5 @@
 /** `portal build`: the static site, assembled from a clean model; and the CLI's argument parser. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -10,6 +10,7 @@ import { SanitiseError, sanitise } from '../../server/portal/sanitise.ts'
 import { assembleSite, builtSite, buildPortalSite, writeHead } from '../../server/portal/site.ts'
 import { configFor, parsePortalArgs } from '../../scripts/portal.ts'
 import { HANDLES, PORTAL_NOW, RC_PEOPLE_WORDS, RC_PORTAL, makePortalInstance, makeRcInstance, makeVendor, type PortalInstance } from './fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 let vendor: { dir: string; cleanup: () => void }
 let instance: PortalInstance | null = null

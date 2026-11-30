@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -6,6 +6,7 @@ import { whyOf } from '../../server/portal/v2/membrane.ts'
 import { readAccount } from '../../server/portal/v2/sources/account.ts'
 import { parseIcs, readCalendar } from '../../server/portal/v2/sources/calendar.ts'
 import { openFunding } from '../../server/portal/v2/sources/funding.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
 function fake(routes: Record<string, { status: number; body: unknown }>) {

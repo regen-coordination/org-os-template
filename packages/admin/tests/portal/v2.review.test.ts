@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -10,6 +10,7 @@ import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.t
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 /** The independent read of 28 Nov 2026 (f7b63abf..300c9d93), each finding as a test. Every name and place is invented. */
 const M = 'PRIVATE-MARKER', A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'

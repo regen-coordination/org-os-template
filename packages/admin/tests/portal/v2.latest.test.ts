@@ -1,10 +1,10 @@
-import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '../../server/portal/v2/membrane.ts'
 import { readLatest } from '../../server/portal/v2/sources/index.ts'
+import { mkdtempSync } from './made.ts'
 
 /** An index file with the network index's two tables (org-os-network index/src/db.mjs), made in a temp dir. */
 function indexWith(records: { did: string; collection: string; rkey: string; record: object }[]) {

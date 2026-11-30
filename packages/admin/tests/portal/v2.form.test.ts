@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -12,6 +12,7 @@ import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.t
 import { layTies } from '../../app/src/portal/wall/ties.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // What was asked for on 29 Nov 2026 (LD-2026-067) on comparing the built pages with wall5: the graph of how groups are tied (from the link
 // records groups publish, and from nothing else), the Record's filter and side column, the commons' Record eight at a time, and

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { wallText } from '../../server/portal/v2/write.ts'
+import { mkdtempSync } from './made.ts'
 
 // A board's own page (LD-2026-051 item 1, spec 2026-11-29 §11): everything the board draws from, in one table, under every rule the
 // page is under. It is a file of the public build and of nothing else. Every name is invented.

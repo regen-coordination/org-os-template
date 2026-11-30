@@ -1,6 +1,6 @@
 /** What stands between a stranger and a members' view. Cloudflare's Functions can be skipped (a free plan's day used up, "fail
  *  open"), so nothing private may be in the folder of static files; and nothing is sent whose lock has not been tried here. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { parsePortalConfig } from '../../server/portal/config.ts'
 import { publishPortal, tryLock, type PublishDeps } from '../../server/portal/publish.ts'
 import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { PORTAL_NOW, makePortalInstance, makeVendor, type PortalInstance } from './fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 let vendor: { dir: string; cleanup: () => void }, instance: PortalInstance | null = null
 const temps: string[] = []

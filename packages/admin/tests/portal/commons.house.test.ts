@@ -3,7 +3,7 @@
  *  its images from `house/`, published beside the page at the addresses the skin names (`/instance-skin.css`,
  *  `/instance-assets/<file>`). Files copied as the instance keeps them; nothing of the instance written into the
  *  framework. An instance without `house/skin.css` builds exactly as before. */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ import { buildPortalModel } from '../../server/portal/build.ts'
 import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { readInstanceSkin } from '../../server/instanceSkin.ts'
 import { HEALTH, commons } from './commons.fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 const FILE = 'portals/river-commons.yaml'
 const BAR = `bar:

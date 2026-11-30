@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig, THEMES } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */
 const LOOK = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']

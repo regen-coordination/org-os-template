@@ -6,11 +6,12 @@
  *  fixture's pack copied beside them, `node_modules/js-yaml` linked. Each test then gets a fresh copy of
  *  `tests/fixtures/portal/` whose `packages` is a link to that vendor dir: `kmsSrc(repo)` finds kms there, and kms,
  *  loaded through its real path, finds the pack beside it. Nothing here reads a real vault or the demo instance. */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { mkdtempSync } from './made.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = join(HERE, '..', 'fixtures', 'portal')

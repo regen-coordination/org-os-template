@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -9,6 +9,7 @@ import { BOARD_KINDS } from '../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../../server/portal/config.ts'
 import { parseWallConfig, VARIANTS_OF } from '../../server/portal/v2/shape.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 const file = (board: string) => `portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n${board}\n`
 const LINKS = '  - kind: links\n    source: { list: [{ title: One, href: "https://example.org/1" }, { title: Two, href: "https://example.org/2", text: Second }] }'

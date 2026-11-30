@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { buildPortalSite } from '../../server/portal/site.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // No amounts (LD-2026-054 item 7), held as the default for every board that draws a note's title (product orchestrator, 29 Nov
 // 2026, 21:38 UTC, until it is decided): a title that states an amount of money is not drawn on a page that is not the note's

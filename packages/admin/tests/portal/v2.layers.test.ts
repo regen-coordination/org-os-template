@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -11,6 +11,7 @@ import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
 const HEAD = 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n'

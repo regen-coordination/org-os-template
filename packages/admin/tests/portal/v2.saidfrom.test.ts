@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -11,6 +11,7 @@ import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { wallText } from '../../server/portal/v2/write.ts'
+import { mkdtempSync } from './made.ts'
 
 const T = 'did:plc:tttttttttttttttttttttttt', G = 'did:plc:gggggggggggggggggggggggg'
 const offline = (() => { throw new Error('no fetch') }) as never

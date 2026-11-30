@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,6 +12,7 @@ import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openFunding } from '../../server/portal/v2/sources/funding.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 /** The hostile config suite (spec 2026-11-27 §3.4, test 1). One instance holds one private item per source, each
  *  carrying the marker; each config names it every way the shape allows. Pass: the marker is nowhere in what the

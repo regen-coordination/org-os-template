@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
 const A = 'did:plc:aaa', B = 'did:plc:bbb', C = 'did:plc:ccc'

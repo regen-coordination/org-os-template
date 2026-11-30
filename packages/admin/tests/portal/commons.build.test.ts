@@ -2,7 +2,7 @@
  *  `views` is exactly `[commons]` needs no centre and no network-map pack. Its model is the instance's name and the
  *  commons the config points at, read from its checkout and its node's /health; the site is built and checked as any
  *  other portal's. Every other config keeps today's rules. */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import { parsePortalConfig, PortalConfigError } from '../../server/portal/config
 import { buildPortalModel } from '../../server/portal/build.ts'
 import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { HEALTH, commons } from './commons.fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 const FILE = 'portals/river-commons.yaml'
 const parse = (yaml: string) => parsePortalConfig(yaml, 'river-commons')

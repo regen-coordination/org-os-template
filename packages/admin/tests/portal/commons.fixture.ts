@@ -1,7 +1,8 @@
 /** A small commons checkout for the Commons reader's tests, and its node's /health. */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { mkdtempSync } from './made.ts'
 
 function put(root: string, rel: string, body: unknown) {
   const file = join(root, rel)

@@ -1,7 +1,7 @@
 // The portal's inputs (DAO-OS L9 spec §3.2, §3.4): public only, and the secrets the scan refuses. The fixture instance
 // (tests/fixtures/portal) is a fresh repository under the temp directory with its private store beside it.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
@@ -10,6 +10,7 @@ import { parseCaip10 } from '../../lib/caip.mjs'
 import {
   ACTOR, CHECKED, PORTAL_ORIGIN, NOW, PROPOSAL, SENTINEL, SHOWN, TREASURY_READ_AT, WEARER, makePortalInstance, standInReader, type PortalInstance,
 } from '../fixtures/portal/instance.ts'
+import { mkdtempSync } from './made.ts'
 
 const bare = (account: string) => parseCaip10(account)!.address.toLowerCase()
 const lowered = (secrets: Set<string>) => new Set([...secrets].map(s => s.toLowerCase()))

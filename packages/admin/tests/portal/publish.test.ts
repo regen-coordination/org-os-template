@@ -1,11 +1,12 @@
 /** `portal publish`: build, deploy, check the login, print the link. Fakes only: no deploy, no network. */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { parsePortalConfig } from '../../server/portal/config.ts'
 import { checkPaths, publishPortal, wranglerDeploy, type PublishDeps } from '../../server/portal/publish.ts'
 import { PORTAL_NOW, makePortalInstance, makeVendor, type PortalInstance } from './fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 let vendor: { dir: string; cleanup: () => void }
 let instance: PortalInstance | null = null
