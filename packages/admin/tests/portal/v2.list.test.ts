@@ -98,6 +98,7 @@ describe.each(both)('%s: a request by address reaches the account that publishes
   it('where it can’t be told, nothing is opened, and what the keeper looked at is', () => {
     const r = rec(R, PROFILE, { name: 'River', homepage: 'https://river.example/kb' }); expect(() => shown(make([r]), ASK)).toThrow('entry 1'); expect(shown(make([r]), { ...ASK, checked: ['https://river.example/kb'] })).toContain('A river note')
   })
+  it('only what a group says of itself gives its address: one note of its own that has the address in it does not take the group off', () => { const s = shown(make([{ ...note(F, 'A note on a place'), value: { ...note(F, 'A note on a place').value, homepage: 'https://river.example', urls: [{ url: 'https://river.example' }] } }]), ASK); expect(s).toContain('A forest note') })
   it.each([['a DID', R], ['an at:// address', `at://${R}/${PROFILE}/self`], ['an at:// address with no path', `at://${R}`], ['a reference', { uri: `at://${R}/${PROFILE}/self`, cid: 'c' }]])('a record that points at it by %s goes with it, whoever published it', (_w, subject) => {
     const r = rec(F, NOTE, { title: 'About a neighbour', subject, public_use: 'ok-with-caveat', createdAt: '2026-11-22T00:00:00Z' })
     expect(shown(make([r]))).toContain('About a neighbour'); expect(shown(make([r]), { dids: [R] })).not.toContain('About a neighbour'); expect(shown(make([r, rec(R, PROFILE, { homepage: 'https://river.example' })]), ASK)).not.toContain('About a neighbour')
@@ -112,6 +113,7 @@ describe('one request, one group, every file of a snapshot', () => {
   it('an account whose profile gives it takes its Certified group with it', () => { expect(shown(snapshot([rec(R, PROFILE, { homepage: 'https://river.example' })]), ASK)).not.toMatch(/river/i) })
   it('a library listed under that account goes, and one that is not stays', () => { expect(shown(snapshot([], { libraries: lib({ did: R }) }), { dids: [R] })).not.toContain('A listed note'); expect(shown(snapshot([], { libraries: lib({ did: F }) }), { dids: [R] })).toContain('A listed note') })
   it('a request that names a library’s address takes off the library and not its group’s other records', () => { const s = shown(snapshot([], { libraries: lib({ did: R }) }), { sites: ['https://lib.example'] }); expect(s).not.toContain('A listed note'); expect(s).toContain('A river note') })
+  it('a request that names a library’s address takes off the notes it keeps elsewhere too', () => { const l = lib(), n = { ...l.notes[0]!, short: { ...l.notes[0]!.short, link: 'https://kept.example/1.json' } }; expect(shown(snapshot([], { libraries: { ...l, notes: [n] } }))).toContain('A listed note'); expect(shown(snapshot([], { libraries: { ...l, notes: [n] } }), { sites: ['https://lib.example'] })).not.toContain('A listed note') })
 })
 
 describe('a snapshot past its days shows nothing at all', () => {

@@ -10,6 +10,7 @@ import { LOOK_THEMES, variantsOf } from '../../app/src/portal/wall/wall.model.ts
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { wallText } from '../../server/portal/v2/write.ts'
 
 const T = 'did:plc:tttttttttttttttttttttttt', G = 'did:plc:gggggggggggggggggggggggg'
 const offline = (() => { throw new Error('no fetch') }) as never
@@ -23,6 +24,14 @@ describe('a commons’ note read from a test account', () => {
     const h = renderToString(createElement(WallPage, { model: await build('test', t, k) })); expect(text(h)).not.toMatch(/own account/)
     for (const v of variantsOf(k, t)) { const i = h.indexOf(`wall-pane-${v}"`), j = h.indexOf('wall-pane wall-pane-', i + 10); expect(text(h.slice(i, j < 0 ? h.indexOf('</details>', i) : j)), v).toContain('a test account') }
   })
+  it.each(['site', 'files', 'account'])('no drawing calls one read another way a test: %s', async how => { for (const k of ['collections', 'record']) expect(text(renderToString(createElement(WallPage, { model: await build(how, 'meadow', k) })))).not.toContain('test account') })
+  it('a caveat stands beside what the record says of review, and takes none of it away; and it states no amount', async () => {
+    const f = (o: object) => parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nshelves: ${JSON.stringify([{ name: 'S', notes: [note('test', o)] }])}\nboards:\n  - { kind: record, source: { shelves: true } }\n`, 'x')
+    const said = async (o: object) => text(renderToString(createElement(WallPage, { model: await buildWall(repo(), f(o), { fetch: offline }) })))
+    for (const review of ['unreviewed', 'unclear']) { const t = await said({ review, caveat: 'proposed in 2024' }); expect(t).toContain('proposed in 2024'); expect(t).toContain(review === 'unreviewed' ? 'unreviewed' : 'its record says reviewed and drafted with AI') }
+    await expect(said({ caveat: 'it cost $5,000' })).rejects.toThrow('amount')
+  })
+  it('both are kept when the file is written again', () => { const c = parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\ntest_accounts: ["${T}"]\nshelves: ${JSON.stringify([{ name: 'S', notes: [note('test', { caveat: 'proposed in 2024' })] }])}\nboards:\n  - { kind: record, source: { shelves: true } }\n`, 'x'); expect(parseWallConfig(wallText(c), 'x')).toEqual(c); expect(wallText(c)).toContain('proposed in 2024') })
   it('the other three say what they said', async () => { for (const [how, words] of [['site', 'on its public site'], ['files', 'from its own files'], ['account', 'from its own account']] as const) expect(text(renderToString(createElement(WallPage, { model: await build(how) })))).toContain(`read ${words}`) })
   it('a note that says its own account, when the file calls that account a test, stops the build', () => {
     const f = (how: string, t: string) => `portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\ntest_accounts: ["${t}"]\nshelves: ${JSON.stringify([{ name: 'S', notes: [note(how)] }])}\nboards:\n  - { kind: record, source: { shelves: true } }\n`

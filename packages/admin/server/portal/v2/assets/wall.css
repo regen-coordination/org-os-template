@@ -138,7 +138,7 @@
 [data-wall] .wall-via, [data-wall] .wall-prov time { font: 12px var(--ui); color: var(--faint); } [data-wall] .wall-post a { font-size: 13.5px; }
 [data-wall] .wall-av { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, transparent); border: 1px solid var(--edge); font: 600 12px var(--ui); color: var(--mute); }
 [data-wall] .wall-month { font: 500 12px var(--ui); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin: 18px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--edge); }
-[data-wall] .wall-lrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; align-items: baseline; }
+[data-wall] .wall-lrow { display: grid; grid-template-columns: 64px minmax(180px, 1fr) minmax(0, auto); gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; align-items: baseline; }
 [data-wall] .wall-lday { font: 12px var(--ui); color: var(--faint); min-width: 0; } [data-wall] .wall-lwho { font-weight: 600; }
 
 /* ── a commons' subjects: each beside its notes ───────────────────────── */

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { parsePortalConfig } from '../../server/portal/config.ts'
 import { publishPortal, tryLock, type PublishDeps } from '../../server/portal/publish.ts'
-import { buildPortalSite } from '../../server/portal/site.ts'
+import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { PORTAL_NOW, makePortalInstance, makeVendor, type PortalInstance } from './fixture.ts'
 
 let vendor: { dir: string; cleanup: () => void }, instance: PortalInstance | null = null
@@ -65,6 +65,10 @@ describe('publishing a members’ view', () => {
   it.each([['no user and no password', {}], ['no password', { PORTAL_SHARE_USER: USER }], ['no user', { PORTAL_SHARE_PASS: PASS }], ['an empty one', { PORTAL_SHARE_USER: USER, PORTAL_SHARE_PASS: '' }], ['a short one', { PORTAL_SHARE_USER: USER, PORTAL_SHARE_PASS: 'x'.repeat(15) }]])('%s: refused before anything is sent, in a sentence without them', async (_n, env) => { const p = publish({ env }); await expect(p.run()).rejects.toThrow('PORTAL_SHARE_USER and PORTAL_SHARE_PASS'); expect(p.deploy).not.toHaveBeenCalled(); expect(p.lines.join('\n')).not.toMatch(/published|ok: true|xxxx/) })
   it('a dry run needs neither, and sends nothing', async () => { const p = publish({ env: {}, dryRun: true }); expect((await p.run()).ok).toBe(true); expect(p.deploy).not.toHaveBeenCalled() })
   it('is sent when the lock holds here, and is ok when it holds there', async () => { const p = publish(); expect((await p.run()).ok).toBe(true); expect(p.deploy).toHaveBeenCalledTimes(1) })
+  it('is not sent, and not ok, when the lock does not hold here: a private line in the group’s own stylesheet, which anyone can read', async () => {
+    const inst = (instance ??= makePortalInstance(vendor.dir)); mkdirSync(join(inst.dir, 'house'), { recursive: true }); writeFileSync(join(inst.dir, 'house', 'skin.css'), '/* The alpha project. */ :root { --ink: #111 }')
+    for (const o of [{}, { env: {}, dryRun: true }]) { const p = publish(o); await expect(p.run()).rejects.toThrow('the lock'); expect(p.deploy).not.toHaveBeenCalled() }
+  })
   it('is never ok where the check with the login did not answer', async () => { for (const bad of [async (_u: string, i?: { headers?: object }) => { if (i?.headers) throw new Error('offline'); return { status: 401 } }, async () => ({ status: 401 })]) { const p = publish({ fetch: bad }); const r = await p.run(); expect(r.ok).toBe(false); expect(r.checks.some(c => c.login)).toBe(true); expect(p.lines.join('\n')).not.toContain('published:') } })
   it('an address that is open after it is sent: not ok, said at once, and no promise that it can be deleted', async () => { const p = publish({ fetch: async () => ({ status: 200 }) }); expect((await p.run()).ok).toBe(false); const t = p.lines.join('\n'); expect(t).toContain('may be open'); expect(t).not.toMatch(/Deployments → … → Delete/); expect(t).toMatch(/secrets? of the project|Fail closed|roll back/i) })
 })
@@ -78,7 +82,17 @@ describe('the lock, tried here before anything is sent', () => {
     ['one that does not run', out => writeFileSync(join(out, 'functions', '_middleware.js'), 'export const onRequest = (')], ['none at all', out => rmSync(join(out, 'functions'), { recursive: true })],
     ['a private word left in a static file', out => writeFileSync(join(out, 'site', 'left.txt'), readFileSync(join(out, 'members.mjs'), 'utf8'))], ['the page put back', out => writeFileSync(join(out, 'site', 'portal.html'), '<p>x</p>')],
     ['a second Function beside it', out => writeFileSync(join(out, 'functions', 'all.js'), 'export const onRequest = async () => new Response("all of it")')], ['routes that skip it', out => writeFileSync(join(out, 'site', '_routes.json'), '{"version":1,"include":["/x"],"exclude":["/*"]}')],
+    ['redirects that skip it', out => writeFileSync(join(out, 'site', '_redirects'), '/* /x.txt 200')], ['an empty folder where the model was', out => mkdirSync(join(out, 'site', 'api'))],
+    ['a private word in a page, as a page writes it', out => { const m = join(out, 'members.mjs'), word = "A grove's own words & seeds"; writeFileSync(m, readFileSync(m, 'utf8').replace(/^export const MODEL = .*$/m, () => `export const MODEL = ${JSON.stringify(JSON.stringify({ x: word }))}`)); writeFileSync(join(out, 'site', 'left.html'), '<p>A grove&#x27;s own words &amp; seeds</p>') }],
+    ['one whose refusal says it all', out => writeFileSync(join(out, 'functions', '_middleware.js'), `import { PAGE, MODEL } from '../members.mjs'\nexport const onRequest = async ({ request, env }) => { const ok = env.SHARE_PASS && env.SHARE_PASS.length >= 16 && request.headers.get('Authorization') === 'Basic ' + btoa(env.SHARE_USER + ':' + env.SHARE_PASS); const m = new URL(request.url).pathname !== '/portal'; return new Response(m ? MODEL : PAGE, { status: ok ? 200 : 401 }) }`)],
+    ['one that gives a member another page', out => { const f = join(out, 'functions', '_middleware.js'); writeFileSync(f, readFileSync(f, 'utf8').replace('return reply(PAGE,', "return reply('another page',")) }],
     ['a worker in its place', out => writeFileSync(join(out, 'site', '_worker.js'), 'export default {}')],
   ]
+  it('the app’s own file is nobody’s only while it is the app’s: the same name with a private word in it is refused', async () => {
+    const out = await build('members'), dist = app(), word = words(JSON.parse(builtSite(out).model)).find(w => /^[\w .,]+$/.test(w) && w !== 'Test Commons')!; expect(word).toBeTruthy()
+    writeFileSync(join(dist, 'assets', 'app-1.js'), word); writeFileSync(join(out, 'site', 'assets', 'app-1.js'), word); await expect(tryLock(out, dist)).resolves.toBeUndefined()
+    writeFileSync(join(dist, 'assets', 'app-1.js'), 'x'); await expect(tryLock(out, dist)).rejects.toThrow('the lock')
+  })
+  it('what it found is never repeated', async () => { const out = await build('members'), w = words(JSON.parse(builtSite(out).model)); writeFileSync(join(out, 'site', 'left.txt'), w.join('\n')); const e = await tryLock(out).catch(x => x as Error); for (const x of w) expect(String(e)).not.toContain(x) })
   it.each(broken)('%s: refused', async (_n, spoil) => { const out = await build('members'); spoil(out); await expect(tryLock(out)).rejects.toThrow('the lock') })
 })
