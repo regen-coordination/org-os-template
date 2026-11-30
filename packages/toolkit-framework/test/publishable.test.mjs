@@ -106,3 +106,11 @@ test('publicView: what only looks like one stays', () => {
   for (const kept of ['/repos/toolkit/a.md', 'repos/home/a.md', 'https://example.org/Users/a', 'https://example.org/home/a.md', 'https://example.org/~ana/a', 'at://did:plc:x/home/1', 'File: the report of 1999', 'a/b: c', 'users/guide.md', 'about ~ 30 farms', '~30 farms', 'either/or', 'ipfs://home/x', 'doi:10.1/Users/x'])
     assert.deepEqual(publicView({ title: 'T', source_lineage: kept, provenance: { origin: kept }, evidence: kept }), { title: 'T', source_lineage: kept, provenance: { origin: kept }, evidence: kept }, kept);
 });
+
+// 30 Nov, the breaks: every folder of a machine's that the rule names, by itself and in a sentence, as it is written and not.
+for (const at of ['users', 'home', 'root', 'volumes', 'private', 'tmp', 'var', 'mnt', 'media']) test(`publicView: a path under /${at}/ goes out in neither the lineage nor the provenance`, () => {
+  for (const path of [`/${at}/some-person/call.md`, `/${at.toUpperCase()}/some-person/call.md`, `\\${at}\\some-person\\call.md`]) for (const v of [path, `taken from ${path}`]) {
+    const o = publicView({ title: 'T', source_lineage: v, provenance: { origin: v, transformation: 'synthesized' } });
+    assert.equal(JSON.stringify(o).includes('some-person'), false, v); assert.equal(o.title, 'T');
+  }
+});

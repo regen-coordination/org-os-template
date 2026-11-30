@@ -319,3 +319,19 @@ test('a day written plain by hand is a date to kms: the copy of an agent’s not
   await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
   assert.equal(JSON.parse(readFileSync(join(dir, 'public/api/resource.json'), 'utf8')).items[0].last_reviewed, '2026-07-05');
 });
+
+// 30 Nov, the breaks: an address is one only with its own scheme, not one that ends as it does.
+for (const no of ['xhttps://example.org/a', 'shttp://example.org/a', 'web+https://example.org/a', 'a.https://example.org/a', 'a-https://example.org/a', '_https://example.org/a', 'xat://did:plc:abc/app.example.x/1', 'web+at://did:plc:abc/app.example.x/1']) test(`no link others can open: ${no}`, () => {
+  for (const o of [{ source_lineage: no }, { url: no }, { sourceUri: no }, { evidence: `see ${no}` }, { provenance: { origin: no } }]) assert.equal(hasOpenLink({ title: 'T', ...o }), false, JSON.stringify(o));
+});
+
+// 30 Nov, the breaks: the Hub and a dry run hand the pages the library's own objects, and the pages draw them as they go out.
+for (const mode of ['public', 'preview']) for (const [what, object] of [
+  ['traced, and it names no link others can open', { title: 'Alpha', type: 'resource', id: 'a1', ai_assisted: true, maturity: 'source-linked', public_use: 'source-linked-unreviewed', source_lineage: 'A book, 1999' }],
+  ['said to be reviewed, and nobody is named', { title: 'Alpha', type: 'resource', id: 'a1', ai_assisted: true, maturity: 'reviewed', public_use: 'ok-with-caveat', last_reviewed: '2026-07-05' }],
+]) test(`the pages draw a note as it goes out, whoever hands it to them (${mode}): ${what}`, async () => {
+  const { buildCommons } = await import('../src/pages/model.mjs');
+  const of = (o) => { const items = [{ schema: 'resource', ref: 'data/kb/resource.yaml#alpha', object: o }]; return buildCommons({ items, allItems: items, manifest: { objects: {} }, config: ON, now: '2026-11-30T00:00:00Z', mode }); };
+  const shown = asShown(object, ON); assert.notDeepEqual(shown, object, 'it goes out other than it is kept');
+  assert.deepEqual(of(object).entries, of(shown).entries);
+});

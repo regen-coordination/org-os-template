@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pathOf } from '../../app/src/frame/path.ts'
@@ -74,6 +75,17 @@ describe('the Hub reads one network index', () => {
   it('a group on the leave-off list is not in a portal', async () => {
     writeFileSync(join(root, 'off.json'), JSON.stringify({ dids: [SEEDS], sites: [] })); vi.stubEnv('ORG_OS_NETWORK_LEAVE_OFF', join(root, 'off.json'))
     await start({ networkIndex: index }); const r = await readers(); expect([r.window.configured, r.wall.drawn]).toEqual([true, false])
+  })
+  it('a list named with a space or a line end beside it is the list, for all three', async () => {
+    writeFileSync(join(root, 'off.json'), JSON.stringify({ dids: ['did:plc:somebodyelseaaaaaaaaaaa'], sites: [] })); vi.stubEnv('ORG_OS_NETWORK_LEAVE_OFF', ` ${join(root, 'off.json')} \n`)
+    await start({ networkIndex: index }); expect(reads(await readers())).toEqual([true, 1, true, true])
+  })
+  it('a wall that has its index and is refused for another reason says that reason, not that there is no list', async () => {
+    const keeper = join(root, 'keeper'); mkdirSync(join(keeper, 'data'), { recursive: true }); const db = new DatabaseSync(join(keeper, 'data', 'index.sqlite'))
+    db.exec('CREATE TABLE members (name TEXT, did TEXT, handle TEXT, pds TEXT); CREATE TABLE records (uri TEXT, did TEXT, collection TEXT, rkey TEXT, record_json TEXT)'); db.close()
+    writeFileSync(join(root, 'off.json'), JSON.stringify({ dids: [], sites: [] })); vi.stubEnv('ORG_OS_NETWORK_LEAVE_OFF', join(root, 'off.json'))
+    writeFileSync(join(repo, 'portals', 'net.yaml'), 'portal: 2\nstarter: network\ntheme: plain\nopening: reads\ncopy: { title: T, headline: H. }\nboards:\n  - kind: knows\n    source: { index: { limit: 5 } }\n')
+    await start({ networkIndex: keeper }); const p = await get('/api/walls/net/preview'); expect(p.status).toBe(400); expect(p.text).toContain('opening: reads counts'); expect(p.text).not.toContain('left off')
   })
 })
 

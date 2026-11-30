@@ -246,3 +246,11 @@ test('a day from outside is no review’s day, on a new copy', async () => {
   await runConnector(one({ title: 'New', type: 'resource', sourceUri: 'at://peer/x/new', last_reviewed: '2026-01-01', reviewed_by: 'theirs' }), ctx(dir));
   const o = resources(dir)[0].object; assert.equal('last_reviewed' in o, false); assert.equal('reviewed_by' in o, false);
 });
+
+// 30 Nov, the breaks: a copy that went out holds no name, so there the day alone says it was reviewed.
+for (const [what, said] of [['only the day', { reviewed_by: undefined, last_reviewed: '2026-07-05' }], ['only who', { reviewed_by: 'ours', last_reviewed: undefined }]]) test(`where the words change at the origin, ${what} goes with them too`, async () => {
+  const copy = Object.fromEntries(Object.entries({ ...reviewedHere, ...said }).filter(([, v]) => v !== undefined));
+  const dir = instance(); seed(dir, { old: copy });
+  await runConnector(one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v2' }), ctx(dir));
+  const o = resources(dir)[0].object; assert.equal(o.notes, 'v2'); assert.equal('last_reviewed' in o, false); assert.equal('reviewed_by' in o, false);
+});

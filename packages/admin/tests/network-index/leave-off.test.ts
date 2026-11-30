@@ -131,3 +131,10 @@ describe('every screen that reads the index', () => {
   })
   it('with no list, the database is on none of them, and each says why', async () => { const got = await asked(sqlite()); expect(got).not.toMatch(/River|Forest/); expect(got.split(JSON.stringify(NO_LIST).slice(1, -1)).length).toBeGreaterThan(2) })
 })
+
+// 30 Nov, the breaks: an address is a group's when the group says so of itself. A note that names somebody's site is not its own.
+describe.each(both)('%s: an address in a note is not the address of who wrote it', (_n, make) => {
+  it.each([['homepage', { homepage: 'https://river.example' }], ['instance', { instance: 'https://river.example' }], ['urls', { urls: [{ url: 'https://river.example' }] }]])('named in its %s', (_k, value) => {
+    expect(shown(read(make([rec(F, CE, { title: 'A forest note on the river', ...value })]), off({ sites: ['https://river.example'] })))).toMatch(/A forest note/)
+  })
+})
