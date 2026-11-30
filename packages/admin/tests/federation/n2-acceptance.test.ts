@@ -300,7 +300,7 @@ beforeAll(async () => {
     servers[who] = await startServer({
       repo, port: 0, fetch: fetchAll,
       // Ruling R12: the fake network in-process, for this server only, with its own app password.
-      network: { fetch: fetchAll, lookup: lookupAll, resolveTxt: net.resolveTxt,
+      network: { fetch: fetchAll, lookup: lookupAll, resolveTxt: net.resolveTxt, allowPlaceholderLexicons: true,
         env: { ATPROTO_APP_PASSWORD: who === 'node' ? NODE_PASSWORD : who === 'hub' ? HUB_PASSWORD : who === 'fern' ? FERN_PASSWORD : undefined } },
     })
   }

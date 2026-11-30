@@ -19,7 +19,7 @@
 // No file in the repository changes (R20): the network and a receipt under stateDir are all this writes.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { LINK_NSID, PROFILE_NSID, isDid, planLinks } from '../../../lib/federation/links.mjs'
+import { LINK_NSID, PROFILE_NSID, isDid, planLinks, NETWORK_AUTHORITY, NETWORK_NAME_HELD } from '../../../lib/federation/links.mjs'
 import { isPublishedPeer } from '../../../lib/standards/federation.mjs'
 import { HttpError } from '../../errors.ts'
 import { kms as loadKms, kmsPresence, type Kms } from '../../knowledge/kms.ts'
@@ -46,6 +46,7 @@ export const SENTENCES = Object.freeze({
   pdsMismatch: "This DID's PDS isn't the one kms.yaml names.",
   privatePds: "This instance's PDS isn't on a public address, so nothing is written to it: a PDS on a private network is refused.",
   placeholder: "The network's lexicon is a placeholder (example.*), so nothing is written to a live account.",
+  nameHeld: 'The network’s name, orgosnetwork.org, is not registered yet, so nothing is written under it.',
   /** R25, ruling R2 (no override exists, and there is no per-record withdraw). */
   massDelete: (n: number) => `This would remove every published link at once (${n}). Nothing was written.`,
   checkFirst: 'Check the links first.',
@@ -75,8 +76,8 @@ export interface PublishDeps {
   /** kms's functions; default, loaded through server/knowledge/kms.ts. */
   kms?: Pick<Kms, 'loadKmsConfig' | 'createClient'>
   now?: Date
-  /** Only tests and the acceptance script set it: lets an `example.*` collection be written (ruling R10). The network's
-   *  own collections are under a real authority, so it changes nothing unless a placeholder is set in their place. */
+  /** Only tests and the acceptance script set it: lets an `example.*` collection be written (ruling R10), and the
+   *  network's own while its name is held (`NETWORK_NAME_HELD`). */
   allowPlaceholderLexicons?: boolean
   /** The job's signal. */
   signal?: AbortSignal
@@ -124,6 +125,10 @@ const originOf = (u: unknown): string | null => {
  *  guard stays for a placeholder ever set in its place, as kms keeps one for its placeholder lexicons. */
 export const placeholderLexicon = (collections: readonly string[] = [LINK_NSID, PROFILE_NSID]): boolean =>
   collections.some(c => c.startsWith('example.'))
+
+/** Whether any of `collections` is under the network's name while writing under it is held (`NETWORK_NAME_HELD`). */
+export const heldCollection = (collections: readonly string[] = [LINK_NSID, PROFILE_NSID], held: boolean = NETWORK_NAME_HELD): boolean =>
+  held && collections.some(c => c.startsWith(`${NETWORK_AUTHORITY}.`))
 
 // ── the receipt (a cache for drawing the page; the PDS is the truth) ──────────────────────────────────────────────
 
@@ -281,6 +286,8 @@ async function prepare(repo: string, deps: PublishDeps, mode: Mode): Promise<Pre
   }
   // 6. No placeholder (`example.*`) lexicon on a live account (ruling R10).
   if (mode.lexicon && !deps.allowPlaceholderLexicons && placeholderLexicon()) throw new Refused(6, SENTENCES.placeholder)
+  // Nor anything under the network's own name until it is registered.
+  if (mode.lexicon && !deps.allowPlaceholderLexicons && heldCollection()) throw new Refused(6, SENTENCES.nameHeld)
   // 7. Our own records, read back: the PDS is the truth.
   if (mode.live) {
     const got = await readRepo(did, { fetch: deps.fetch, lookup: deps.lookup, signal: deps.signal, now })
@@ -520,6 +527,7 @@ export function publishUnavailable(r: Resource, repo: string, deps: Pick<Publish
   if (blocked && typeof blocked.step === 'number' && typeof blocked.sentence === 'string') gates.push({ step: blocked.step, sentence: blocked.sentence })
   if (!deps.env.ATPROTO_APP_PASSWORD) gates.push({ step: 4, sentence: SENTENCES.noPassword })
   if (!deps.allowPlaceholderLexicons && placeholderLexicon()) gates.push({ step: 6, sentence: SENTENCES.placeholder })
+  if (!deps.allowPlaceholderLexicons && heldCollection()) gates.push({ step: 6, sentence: SENTENCES.nameHeld })
   gates.sort((a, b) => a.step - b.step)
   if (gates.length > 0) return gates[0].sentence
   if (r.facts.toPublish === 0) return `${SENTENCES.nothing}${unreadNote(r.facts.profileWithheld === true)}`

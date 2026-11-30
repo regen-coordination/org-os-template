@@ -239,6 +239,10 @@ types are `org.orgosnetwork.link` and `org.orgosnetwork.profile` (key `self`). B
 placeholder `example.orgosnetwork`, which a live account refused, so no record was ever written under it. Publishing
 still refuses any `example.` authority on a live account.
 
+**Publishing is held.** `orgosnetwork.org` is not registered yet, so **Publish links** writes nothing and says so. One
+constant holds it (`NETWORK_NAME_HELD`, `packages/admin/lib/federation/links.mjs`), and a release changes it: no setting
+of one instance can. Reading other groups' records is not held.
+
 ### The migration list
 
 The Federation page lists each public peer with the DID and the relation a record for it would carry, from your

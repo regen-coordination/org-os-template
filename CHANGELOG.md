@@ -21,9 +21,11 @@ publishing refused it on every live account, so nothing is migrated and an insta
   `NETWORK_AUTHORITY`). The link record is `org.orgosnetwork.link` and the profile `org.orgosnetwork.profile` (key
   `self`); both derive from the one constant. Nothing reads the old `example.orgosnetwork` collections: none was ever
   written on a live account.
-- **Publish links is offered on a live server.** The publisher still refuses any `example.*` collection on a live
-  account (ruling R10), and the network's own collections no longer are one, so Publish links runs once every other
-  gate holds: `identity.did`, the matching account in `kms.yaml`, `ATPROTO_APP_PASSWORD` in the server's environment,
+- **Publish links is ready and held.** `orgosnetwork.org` is not registered yet, so nothing is written under its name:
+  **Publish links** is not offered, and says why. One constant holds it (`NETWORK_NAME_HELD` in `links.mjs`), not a
+  setting; a release turns it on once the domain is registered. Reading is not held. The publisher still refuses any
+  `example.*` collection on a live account (ruling R10). When it is turned on, Publish links runs once every other gate
+  holds: `identity.did`, the matching account in `kms.yaml`, `ATPROTO_APP_PASSWORD` in the server's environment,
   the PDS the DID's document names, a fresh **Check links**, and the operator's confirmation. Its refusal sentence for
   a placeholder now reads "The network's lexicon is a placeholder (example.*), …".
 

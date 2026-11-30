@@ -99,7 +99,7 @@ const request = (o: { id?: string; from?: Partial<{ name: string; type: string; 
 })
 
 const pdeps = (o: Partial<PublishDeps> = {}): PublishDeps => ({
-  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, ...o,
+  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, allowPlaceholderLexicons: true, ...o,
 })
 
 const build = () => {

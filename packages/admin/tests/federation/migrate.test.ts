@@ -144,7 +144,7 @@ const applyStaged = () => {
   commit('apply the staged change')
 }
 const pdeps = (o: Partial<PublishDeps> = {}): PublishDeps => ({
-  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, startBranch: 'main', ...o,
+  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, allowPlaceholderLexicons: true, startBranch: 'main', ...o,
 })
 const ownCheck = async () => atprotoCache(repo).put(SELF, await readRepo(SELF, { fetch: net.fetch, lookup: net.lookup, now: NOW }), NOW)
 
