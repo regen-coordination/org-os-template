@@ -1,11 +1,12 @@
 /** `portal publish`: build the site, deploy it to the Pages project, check from outside that the login holds, and only
  *  then print the link. A deploy that leaves a path open is reported as failed, never as ready. No secret is ever
  *  logged: the login comes from the environment and goes only into an `Authorization` header. */
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Audience, PortalConfig, PublishTarget } from './config.ts'
 import { readPortalConfig } from './config.ts'
-import { buildPortalSite } from './site.ts'
+import { MEMBERS_MODULE } from './middleware.ts'
+import { builtSite, buildPortalSite } from './site.ts'
 
 export interface PublishDeps {
   deploy: (dir: string, target: PublishTarget) => Promise<{ deploymentUrl: string }>
@@ -26,6 +27,53 @@ export function checkPaths(audience: Audience, assetPath: string): { path: strin
   ]
 }
 
+const MIN_PASS = 16
+/** Every string of a model that says something, and is not the group's own name (its look may carry that). */
+const wordsOf = (v: unknown, skip: Set<string>): string[] => (typeof v === 'string' ? (v.length > 11 && !skip.has(v) && !v.startsWith('/') && !/^\d{4}-\d{2}/.test(v) ? [v] : []) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(x => wordsOf(x, skip)) : [])
+const filesIn = (dir: string, rel = ''): string[] => readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => { const p = rel ? `${rel}/${e.name}` : e.name; return e.isDirectory() ? filesIn(dir, p) : [p] })
+const asModule = (text: string) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`
+
+/** The lock of a members' build, tried here before anything is sent: nothing private in the static folder, nothing that
+ *  could stand in the Function's place, and the Function itself asked as a stranger and as a member. Throws unless all of
+ *  it is as it must be. What it found is never repeated. */
+export async function tryLock(out: string, appDist?: string): Promise<void> {
+  const no = (why: string): never => { throw new Error(`the lock of this members' build does not hold (${why}): nothing was sent`) }
+  const site = join(out, 'site'), fn = join(out, 'functions', '_middleware.js'), module = join(out, MEMBERS_MODULE)
+  if (!existsSync(fn) || !existsSync(module)) no('there is none')
+  if (readdirSync(join(out, 'functions')).some(f => f !== '_middleware.js')) no('another Function is beside it')
+  for (const f of ['portal.html', 'api', '_routes.json', '_worker.js', '_redirects']) if (existsSync(join(site, f))) no(`${f} is in the static folder`)
+  const { page, model } = builtSite(out), parsed = JSON.parse(model) as { org?: { name?: string }; copy?: { title?: string } }
+  const words = [...new Set(wordsOf(parsed, new Set([parsed.org?.name, parsed.copy?.title].filter((x): x is string => !!x))))], files = filesIn(site)
+  const escaped = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
+  for (const f of files) {
+    // the app's own files are the same for everyone: what is byte for byte one of them is nobody's
+    const bytes = readFileSync(join(site, f)), own = appDist === undefined ? undefined : join(appDist, f)
+    if (own !== undefined && existsSync(own) && bytes.equals(readFileSync(own))) continue
+    const text = bytes.toString('utf8')
+    if (text.includes(page) || words.some(w => [w, JSON.stringify(w).slice(1, -1), escaped(w)].some(s => text.includes(s)))) no('a static file holds what only members may read')
+  }
+  let onRequest: (c: object) => Promise<Response>
+  try {
+    const src = readFileSync(fn, 'utf8').replace(`'../${MEMBERS_MODULE}'`, `'${asModule(readFileSync(module, 'utf8'))}'`)
+    onRequest = ((await import(/* @vite-ignore */ asModule(src))) as { onRequest: typeof onRequest }).onRequest
+    if (typeof onRequest !== 'function') no('it does not run')
+  } catch { return no('it does not run') }
+  const USER = 'lock-user', PASS = 'lock-pass-'.padEnd(MIN_PASS + 8, 'x'), basic = (u: string, p: string) => `Basic ${Buffer.from(`${u}:${p}`).toString('base64')}`
+  const ask = async (path: string, auth: string | undefined, env: object, method = 'GET') => {
+    const statics = async () => new Response('a static file')
+    const r = await onRequest({ request: new Request(`https://lock.invalid${path}`, { method, headers: auth ? { authorization: auth } : {} }), env: { ...env, ASSETS: { fetch: statics } }, next: statics })
+    return { status: r.status, text: method === 'HEAD' ? '' : await r.text() }
+  }
+  const secrets = { SHARE_USER: USER, SHARE_PASS: PASS }, paths = ['/', '/portal', '/portal/', '/portal?view=members', '/portal.html', '/api/portal', '/api/portal/', '/api/portal.json', '/api/portal/members', `/${MEMBERS_MODULE}`, '/functions/_middleware.js', '/robots.txt', '/nothing', ...files.map(f => `/${f}`)]
+  const strangers: [string | undefined, object][] = [[undefined, secrets], [basic(USER, 'x'.repeat(MIN_PASS + 4)), secrets], [basic('other', PASS), secrets], [basic(USER, ''), secrets], ['Basic !!!', secrets], [basic(USER, PASS), {}], [basic(USER, PASS), { SHARE_USER: USER }], [basic('', ''), { SHARE_USER: '', SHARE_PASS: '' }], [basic(USER, 'x'.repeat(MIN_PASS - 1)), { SHARE_USER: USER, SHARE_PASS: 'x'.repeat(MIN_PASS - 1) }]]
+  try {
+    for (const path of paths) for (const [auth, env] of strangers) for (const method of ['GET', 'HEAD', 'POST']) { const r = await ask(path, auth, env, method); if (r.status !== 401 || r.text.includes('a static file') || words.some(w => r.text.includes(w))) no('a stranger is let in') }
+    const asMember = async (path: string) => ask(path, basic(USER, PASS), secrets)
+    const [p, m, a] = [await asMember('/portal?view=members'), await asMember('/api/portal/members'), await asMember('/api/portal')]
+    if (p.status !== 200 || p.text !== page || [m, a].some(x => x.status !== 200 || x.text !== model)) no('a member is not let in')
+  } catch (e) { if (e instanceof Error && e.message.startsWith('the lock')) throw e; no('it does not run') }
+}
+
 /** A preview is never published: refuses a model, a site or options that say `preview: true`. */
 export function assertNotPreview(what: { preview?: boolean }): void {
   if (what.preview === true) throw new Error('a preview is never published: it is the public shape with unconfirmed entries, for looking at only')
@@ -43,9 +91,14 @@ export async function publishPortal(
   const target = config.publish
   if (!target) throw new Error(`the ${config.name} portal has no publish: block (host, project, branch, url)`)
 
+  // a members' view is never sent without the login that checks it: the result would say ok of a lock nobody tried
+  const user = deps.env.PORTAL_SHARE_USER ?? '', pass = deps.env.PORTAL_SHARE_PASS ?? ''
+  if (audience === 'members' && !opts.dryRun && (user === '' || pass.length < MIN_PASS)) throw new Error(`a members' view is sent only with the login that checks it: set PORTAL_SHARE_USER and PORTAL_SHARE_PASS (the secrets of the project, at least ${MIN_PASS} characters). Nothing was sent`)
+
   const built = await buildPortalSite({ repo: opts.repo, config, audience, appDist: opts.appDist, out, ...(opts.now ? { now: opts.now } : {}) })
   assertNotPreview(built)
-  assertNotPreview(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')) as { preview?: boolean }) // the built model itself
+  assertNotPreview(JSON.parse(builtSite(out).model) as { preview?: boolean }) // the built model itself
+  if (audience === 'members') await tryLock(out, opts.appDist)
   const assetFile = readdirSync(join(out, 'site', 'assets')).sort()[0]
   const assetPath = `/assets/${assetFile}`
   const paths = checkPaths(audience, assetPath)
@@ -64,10 +117,7 @@ export async function publishPortal(
   const { deploymentUrl } = await deps.deploy(out, target)
   deps.log(`deployed: ${deploymentUrl}`)
 
-  const user = deps.env.PORTAL_SHARE_USER
-  const pass = deps.env.PORTAL_SHARE_PASS
-  const withLogin = audience === 'members' && !!user && !!pass
-  if (audience === 'members' && !withLogin) deps.log('login check left to you: set PORTAL_SHARE_USER and PORTAL_SHARE_PASS to run it')
+  const withLogin = audience === 'members'
   const authorization = withLogin ? `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}` : ''
 
   const checks: CheckResult[] = []
@@ -96,7 +146,7 @@ export async function publishPortal(
   // a members' path that does not refuse a stranger may be serving every entry to anyone, now: say what to do at once
   if (audience === 'members') {
     const open = hosts.filter(h => failed.some(c => !c.login && c.url.startsWith(`${h}/`)))
-    for (const host of open) deps.log(`the members' data may be open at ${host} right now: take this deployment down in the Cloudflare Pages dashboard (Deployments → … → Delete) or roll back to the last good one`)
+    for (const host of open) deps.log(`the members' data may be open at ${host} right now: roll back to the last good deployment in the Cloudflare Pages dashboard, or delete the project (the latest deployment of a branch cannot be deleted alone); look at the secrets of the project (SHARE_USER, SHARE_PASS) and set Settings → Runtime → Fail closed before sending it again`)
   }
   deps.log('ok: false')
   return { ok: false, link, checks }

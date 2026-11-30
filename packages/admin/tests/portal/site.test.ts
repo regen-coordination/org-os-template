@@ -7,7 +7,7 @@ import { parsePortalConfig } from '../../server/portal/config.ts'
 import { buildPortalModel } from '../../server/portal/build.ts'
 import { peoplePath, readPeople } from '../../server/portal/people.ts'
 import { SanitiseError, sanitise } from '../../server/portal/sanitise.ts'
-import { assembleSite, buildPortalSite, writeHead } from '../../server/portal/site.ts'
+import { assembleSite, builtSite, buildPortalSite, writeHead } from '../../server/portal/site.ts'
 import { configFor, parsePortalArgs } from '../../scripts/portal.ts'
 import { HANDLES, PORTAL_NOW, RC_PEOPLE_WORDS, RC_PORTAL, makePortalInstance, makeRcInstance, makeVendor, type PortalInstance } from './fixture.ts'
 
@@ -60,8 +60,9 @@ describe('buildPortalSite', () => {
     const inst = (instance = makePortalInstance(vendor.dir))
     const out = join(tmp(), 'site')
     const r = await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: fakeApp(), out, now: PORTAL_NOW })
-    expect(r.files).toContain('site/api/portal.json')
-    const text = readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')
+    // what only members may read is in the module their Function imports, and in no static file
+    expect(r.files).toEqual(['functions/_middleware.js', 'members.mjs', 'site/_headers', 'site/assets/app-1.js', 'site/robots.txt'])
+    const text = builtSite(out).model
     expect(JSON.parse(text).view).toBe('members')
     for (const h of HANDLES) expect(text).not.toContain(h)
     expect(readFileSync(join(out, 'functions/_middleware.js'), 'utf8')).toContain('portal (members preview)')
@@ -73,7 +74,7 @@ describe('buildPortalSite', () => {
     const out = join(tmp(), 'site')
     const r = await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: fakeApp(), out, now: PORTAL_NOW })
     expect(r.warnings).toEqual(['project/alpha: line is 170 characters (over 160)'])
-    expect(readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')).not.toContain('characters (over')
+    expect(readFileSync(join(out, 'members.mjs'), 'utf8')).not.toContain('characters (over')
   })
   it('refuses a leak and writes nothing', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))
@@ -317,7 +318,7 @@ describe('the rc head', () => {
     const inst = (instance = makePortalInstance(vendor.dir))
     const out = join(tmp(), 'site')
     await buildPortalSite({ repo: inst.dir, config: CONFIG, audience: 'members', appDist: app(), out, now: PORTAL_NOW })
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toBe(readFileSync(join(app(), 'index.html'), 'utf8'))
+    expect(builtSite(out).page).toBe(readFileSync(join(app(), 'index.html'), 'utf8'))
   })
   it('names the licence: CC BY-SA 4.0, unless the instance LICENSE says another', async () => {
     const { buildPortalModel } = await import('../../server/portal/build.ts')

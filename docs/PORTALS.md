@@ -181,20 +181,25 @@ With no name and no `--config`, `build` takes the first portal in `portals/` by 
 
 The build writes a folder. It holds:
 
-- `site/`: the page, its files, `robots.txt`, and the headers.
+- `site/`: the files that are sent as they are, `robots.txt`, and the headers. For the public view, the page and the model too.
 - `functions/_middleware.js`: the login gate for the members view.
+- `members.mjs`: only for the members view. The page and the model, which the gate serves after the login. They are in no
+  static file: Cloudflare can serve static files without running the gate (see "Fail closed" below). Your look
+  (`house/skin.css`, its images) and the app's own files are static, and anyone can read them.
 - `profile-table.md`: only for a portal that writes its own head (a `skin`, `copy.title`, `copy.headline`,
   `copy.description`, `mark` or `og_image`): the organisations, their projects and the tools they use as a markdown
   table for a GitHub profile, from the same cleaned model, linked to `publish.url`. A preview's starts with a comment
   that says it is not public.
 
-For such a portal `site/portal.html` is the page itself, drawn on the build machine from the cleaned model
+For such a portal the page (`site/portal.html`, or in `members.mjs`) is the page itself, drawn on the build machine from the cleaned model
 (`api/portal.json`), so its text is in the served HTML for crawlers, link previews and readers without script; its head
 carries the title, the `copy.description`, the Open Graph tags and the mark as favicon. Any other portal's
 `portal.html` is the app's own page, filled in the browser. The `rc` foot's "Built" date is the build machine's local
 day.
 
 The data is cleaned first. If a person's handle is found in free text, the build stops before any file is written. If `kms.yaml` names a people file (`portal.people`) that is not there, the build stops too: without it the handle check cannot run.
+
+A members build cannot be looked at by opening its folder or serving `site/`: its page is behind the gate. Look at it in the Hub (`/portal?view=members`), or run the gate on your own machine with Cloudflare's `npx wrangler pages dev site`, with `SHARE_USER` and `SHARE_PASS` in a `.dev.vars` file you delete after.
 
 The folder stays on disk until you delete it, and it holds the cleaned model (for the members view, every entry). Delete it when you are done.
 
@@ -208,23 +213,32 @@ npm run portal -- publish river --audience members --dry-run
 
 When the plan looks right, run it again without `--dry-run`.
 
-Publish does six things, in order:
+Publish does seven things, in order:
 
-1. Checks that the config lets this view be published and has a `publish:` block. This happens before anything is built.
+1. Checks that the config lets this view be published and has a `publish:` block, and for the members view that `PORTAL_SHARE_USER` and `PORTAL_SHARE_PASS` are set in your shell (the project's own secrets, at least 16 characters). Without them nothing is built or sent. This happens before anything is built; a dry run does not need the login.
 2. Builds the clean model for the audience.
 3. Assembles the site folder.
-4. Deploys it to the Pages project (a dry run stops here and prints the plan).
-5. Checks the live result from outside, on both the new deployment address and the main address:
+4. For the members view, tries the lock on your own machine: no static file holds anything of the model, nothing in the folder could stand in the gate's place, a stranger is refused on every path and file, and the right login is let in. If any of it is not so, nothing is sent.
+5. Deploys it to the Pages project (a dry run stops here and prints the plan).
+6. Checks the live result from outside, on both the new deployment address and the main address:
    - Without the login, every members path must be refused (401).
-   - With the login, the pages must answer: `/` and `/portal` redirect (302), the rest return 200. This step needs `PORTAL_SHARE_USER` and `PORTAL_SHARE_PASS` set in your shell. If they are not set, the step is skipped and you are told to do it yourself.
+   - With the login, the pages must answer: `/` and `/portal` redirect (302), the rest return 200.
    - For a public portal, the pages must be open and the members data must not exist (404).
-6. Prints the link, only if every check passed. A dry run prints the link it would print.
+7. Prints the link, only if every check passed. A dry run prints the link it would print.
 
 Either way, it says where the built folder is: delete it when you are done.
 
-If a check fails, the portal is deployed but publish exits with an error and lists each failed address. Do not share the link. Fix the cause and publish again.
+If a check fails, the portal is deployed but publish exits with an error and lists each failed address. Do not share the link. If it says the members' data may be open, roll back to the last good deployment in the Cloudflare Pages dashboard, or delete the project (the latest deployment of a branch cannot be deleted alone), and change the project's secrets before you publish again.
 
 Publish never prints a password. It uses `wrangler` with your own Cloudflare login (or `CLOUDFLARE_API_TOKEN` in your environment). Nothing secret is passed on the command line.
+
+## Fail closed
+
+On Cloudflare's free plan an account has a daily number of requests that may run a Function. When they are used up, a project set to
+"fail open" serves its static files without running the gate, to anyone; one set to "fail closed" answers with an error. Set every
+project with a members view to fail closed: **Workers & Pages → the project → Settings → Runtime → Fail open / closed**. What protects the
+members view is that nothing of it is a static file; the setting keeps the rest shut too. A site published before this rule still
+holds its page and its model as static files: set it to fail closed, and publish it again.
 
 ## One-time setup, by hand
 

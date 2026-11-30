@@ -138,6 +138,7 @@ describe('publishPortal', () => {
   it('an open path fails the publish', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))
     const { d, lines } = deps({
+      env: { PORTAL_SHARE_USER: 'u', PORTAL_SHARE_PASS: PASS },
       fetch: (async (url: string) => ({ status: new URL(url).pathname === '/api/portal/members' ? 200 : 401 })) as unknown as typeof fetch,
     })
     const r = await publishPortal({ ...base(inst), dryRun: false }, d)
@@ -147,7 +148,7 @@ describe('publishPortal', () => {
     expect(all).toContain('deployed, but these checks failed:')
     expect(all).not.toContain('published:')
     // the members' data may be open now: one line per host, saying what to do at once
-    const open = (host: string) => `the members' data may be open at ${host} right now: take this deployment down in the Cloudflare Pages dashboard (Deployments → … → Delete) or roll back to the last good one`
+    const open = (host: string) => `the members' data may be open at ${host} right now: roll back to the last good deployment in the Cloudflare Pages dashboard, or delete the project (the latest deployment of a branch cannot be deleted alone); look at the secrets of the project (SHARE_USER, SHARE_PASS) and set Settings → Runtime → Fail closed before sending it again`
     expect(lines.filter(l => l.startsWith("the members' data may be open"))).toEqual([open('https://abc123.test-portal.pages.dev'), open('https://test-portal.pages.dev')])
   })
   it('a check that fails only with the login does not say the data may be open', async () => {
@@ -160,13 +161,11 @@ describe('publishPortal', () => {
     expect(r.ok).toBe(false)
     expect(lines.join('\n')).not.toContain('may be open')
   })
-  it('without the login env the login check is left to the operator', async () => {
+  it('without the login env nothing is sent: an ok with no login check run would be of a lock nobody tried', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))
-    const { d, lines } = deps()
-    const r = await publishPortal({ ...base(inst), dryRun: false }, d)
-    expect(r.checks).toHaveLength(14)
-    expect(r.ok).toBe(true)
-    expect(lines.join('\n')).toContain('login check left to you')
+    const { d, calls } = deps()
+    await expect(publishPortal({ ...base(inst), dryRun: false }, d)).rejects.toThrow('PORTAL_SHARE_USER and PORTAL_SHARE_PASS')
+    expect(calls.deploy).not.toHaveBeenCalled()
   })
 })
 

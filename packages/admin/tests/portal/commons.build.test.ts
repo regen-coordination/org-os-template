@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parsePortalConfig, PortalConfigError } from '../../server/portal/config.ts'
 import { buildPortalModel } from '../../server/portal/build.ts'
-import { buildPortalSite } from '../../server/portal/site.ts'
+import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { HEALTH, commons } from './commons.fixture.ts'
 
 const FILE = 'portals/river-commons.yaml'
@@ -117,8 +117,8 @@ describe('buildPortalSite, commons only', () => {
     const repo = instance()
     const out = join(tmp('commons-out-'), 'site')
     const r = await buildPortalSite({ repo, name: 'river-commons', audience: 'members', appDist: fakeApp(), out })
-    expect(r.files).toContain('site/api/portal.json')
-    const json = readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')
+    expect(r.files).toContain('members.mjs'); expect(r.files).not.toContain('site/api/portal.json')
+    const json = builtSite(out).model
     expect(JSON.parse(json).commons.koi.rid).toBe(HEALTH.node_rid)
     expect(json).not.toContain(repo)
     expect(r.stats).toEqual({ blankedSources: 0, droppedSources: 0, droppedGroup: [] })
@@ -130,7 +130,7 @@ describe('buildPortalSite, commons only', () => {
     writeFileSync(join(app, 'index.html'), '<html><head><title>org-os admin</title></head><body></body></html>')
     const out = join(tmp('commons-out-'), 'site')
     await buildPortalSite({ repo: instance(), name: 'river-commons', audience: 'members', appDist: app, out })
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toContain('<title>River Knowledge Commons</title>')
+    expect(builtSite(out).page).toContain('<title>River Knowledge Commons</title>')
     const mw = readFileSync(join(out, 'functions', '_middleware.js'), 'utf8')
     expect(mw).toContain('River Knowledge Commons portal')
     expect(mw).not.toContain('members preview')

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parsePortalConfig, PortalConfigError } from '../../server/portal/config.ts'
 import { buildPortalModel } from '../../server/portal/build.ts'
-import { buildPortalSite } from '../../server/portal/site.ts'
+import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
 import { readInstanceSkin } from '../../server/instanceSkin.ts'
 import { HEALTH, commons } from './commons.fixture.ts'
 
@@ -110,7 +110,7 @@ describe('the site carries the instance’s look', () => {
     expect(readFileSync(join(out, 'site', 'instance-skin.css'), 'utf8')).toContain(THEMES_CSS.trim())
     expect(readdirSync(join(out, 'site', 'instance-assets')).sort()).toEqual(['mark.png', 'wordmark-dark.svg'])
     expect(readFileSync(join(out, 'site', 'instance-assets', 'mark.png')).equals(PNG)).toBe(true)
-    const page = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    const { page } = builtSite(out)
     expect(page).toContain('<link rel="stylesheet" href="/instance-skin.css" /></head>')
     expect(r.files).toEqual(expect.arrayContaining(['site/instance-skin.css', 'site/instance-assets/mark.png']))
   })
@@ -122,6 +122,6 @@ describe('the site carries the instance’s look', () => {
     expect(existsSync(join(out, 'site', 'instance-skin.css'))).toBe(false)
     expect(existsSync(join(out, 'site', 'instance-assets'))).toBe(false)
     // only the page's title is the instance's own (titlePage); no skin is linked
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toBe(APP_HTML.replace('<title>x</title>', '<title>River DAO</title>'))
+    expect(builtSite(out).page).toBe(APP_HTML.replace('<title>x</title>', '<title>River DAO</title>'))
   })
 })
