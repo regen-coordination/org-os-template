@@ -32,7 +32,7 @@ import { transition } from '../../lib/machines/run.mjs'
 import { change as changeMachine, changeGuards, deriveChangeState } from '../../lib/machines/change.mjs'
 import type { Change, FileOp, Op, RuleSummary, StageOp } from './types.ts'
 import { labelledPageFile } from '../workspace/pages.ts'
-import { notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
+import { notAPersons } from '../knowledge/only-a-person.ts'
 
 export interface ChangeRoutesDeps {
   repo: string
@@ -288,7 +288,7 @@ export function mountChanges(app: Hono, { repo, withLock, notify, privateStore =
       refuseHeldByMove(split.store, split.private)
       const placeholders = split.private.length > 0 ? await stagePrivate(split.store!, change, actor.id, split.private) : change.private
       const { private: _was, ...rest } = change
-      return saveAndAnswer(c, actor, { ...rest, ...(placeholders?.length ? { private: placeholders } : {}) }, withAnswersGone(repo, actor.kind, ops))
+      return saveAndAnswer(c, actor, { ...rest, ...(placeholders?.length ? { private: placeholders } : {}) }, ops)
     }))
   })
 
