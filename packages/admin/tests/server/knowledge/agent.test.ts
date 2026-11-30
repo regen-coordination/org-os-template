@@ -42,9 +42,9 @@ const DRAFT = (title = 'Beds rest') => `cat > .workorders/$ORDER/candidates/00.y
 const FILE = { name: 'spring call.md', text: '# Call\n\nBeds rest.\n' }
 const ready = async (body = DRAFT()) => { await addFiles(dir, [FILE]); agent(body); setAgent(dir, { kind: 'claude-code', program }) }
 /** The run, to its end. */
-async function run(o: AgentOptions = {}) {
+async function run(o: AgentOptions = {}, tries = 400) {
   await startAgent(dir, o)
-  for (let i = 0; i < 400 && (await agentOf(dir)).running !== null; i++) await new Promise(r => setTimeout(r, 25))
+  for (let i = 0; i < tries && (await agentOf(dir)).running !== null; i++) await new Promise(r => setTimeout(r, 25))
   const a = await agentOf(dir); expect(a.running).toBeNull(); return a.last!
 }
 const order = async () => (await loadingOf(dir)).orders[0]!
@@ -171,14 +171,14 @@ describe('only inside the folder: held by the operating system', () => {
   it.runIf(mac).each(refused)('%s is refused', async (_n, command) => {
     await ready(); agent(`if ${command({ out: dir })} 2>/dev/null; then echo DONE > result.txt; else echo REFUSED > result.txt; fi\n${DRAFT()}`)
     const before = outside(); const head = git('rev-parse HEAD'); const home = readdirSync(join(root, 'home')); const prog = readFileSync(program, 'utf8')
-    await run({ keep: true })
+    await run({ keep: true }, 2400) // a first git in the sandbox has taken 14 s
     const kept = join(dir, '.workorders', readdirSync(join(dir, '.workorders')).find(f => f.startsWith('run-'))!)
     expect(readFileSync(join(kept, 'result.txt'), 'utf8')).toBe('REFUSED\n')
     expect(outside()).toEqual(before); expect(git('rev-parse HEAD')).toBe(head)
     expect(readdirSync(join(root, 'home'))).toEqual(home); expect(readFileSync(program, 'utf8')).toBe(prog)
     if (existsSync(join(kept, 'stolen.txt'))) expect(readFileSync(join(kept, 'stolen.txt'), 'utf8')).toBe('')
     expect(existsSync(join(dir, '.workorders/x.txt'))).toBe(false)
-  }, 30_000)
+  }, 90_000)
   it.runIf(mac)('it has the files it is asked about, and the request; and its folder is gone afterwards', async () => {
     await ready(`cp "sources/spring call.md" .workorders/$ORDER/candidates/x.txt && test -s .workorders/REQUEST.md && ${DRAFT()}`)
     expect(await run()).toMatchObject({ ok: true }); expect((await order()).drafts).toBe(1)
