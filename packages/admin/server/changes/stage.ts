@@ -8,6 +8,7 @@ import { classOf, publishes } from '../../lib/change-classes.mjs'
 import { canonObjects, canonReadDiffers, canonReadDiffersSentence, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
 import { changesWords } from '../../lib/workspace/said-of-words.mjs'
 import { addsBreach } from '../../lib/workspace/put-forward.mjs'
+import { asAsked } from '../../lib/workspace/words-take.mjs'
 import { checkFields } from '../knowledge/canon-text.ts'
 import { withAnswersGone } from '../knowledge/only-a-person.ts'
 import { HttpError } from '../errors.ts'
@@ -113,7 +114,7 @@ export function knowledgeOpErrors(ops: StageOp[], defs: readonly RegistryDef[] =
       let text: string | null = null
       try { text = readFileSync(join(repo, rel), 'utf8') } catch { text = null }
       const entry = canonObjects(text)?.get(parts.slug)
-      const breach = entry ? addsBreach(entry, set) : null
+      const breach = entry ? addsBreach(entry, asAsked(entry as Record<string, unknown>, set as Record<string, unknown>)) : null
       if (breach !== null) return [{ record: op.record, field: ['maturity', 'public_use', 'lifecycle_state', 'ai_assisted'].find(f => f in set) ?? '', message: `${breach} ${tail}` }]
     }
     return []

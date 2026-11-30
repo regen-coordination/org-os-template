@@ -5,7 +5,7 @@
 // commit first), then the branch is built, and a failure to build it does not undo the proposal. Clearing the
 // change is the caller's, once this returns. Callers hold the repository's write lock.
 
-import { notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
+import { notAPersons, sayingWhatGoes } from '../knowledge/only-a-person.ts'
 import { HttpError } from '../errors.ts'
 import { commitIdent, type Actor } from '../actor.ts'
 import { Refusal, StageRefusal, narrowedHereErrors } from '../changes/apply.ts'
@@ -119,7 +119,7 @@ export async function guardFetched(repo: string, trunk: string, now: Date, act =
 export async function propose(repo: string, actor: Extract<Actor, { id: string }>, change: Change, input: ProposeInput, deps: ProposeDeps = {},
   priv?: ProposedPrivate): Promise<ProposeResult> {
   const now = (deps.now ?? (() => new Date()))()
-  change = { ...change, ops: withAnswersGone(repo, actor.kind, change.ops) } // an agent's words take the answer a person gave
+  change = { ...change, ops: sayingWhatGoes(repo, actor.kind, change.ops) } // what its words take of a note is said in the ops
   const ops: Op[] = change.ops
   if (ops.length === 0 && !priv?.ops.length) throw new Refusal(400, { code: 'EMPTY', error: 'Nothing is staged: the change holds no ops to propose.' })
   // Council memory is written at once or not at all (R-L6-T15-2, Task 15 review I-1).

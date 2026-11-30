@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { answerGone, notAnAgents } from '../../lib/workspace/only-a-person.mjs'
+import { wordsTake } from '../../lib/workspace/words-take.mjs'
 import { canonObjects, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
 import { memberKind } from '../../lib/members.mjs'
 import { parseForWrite, readRegistry, registryPath } from '../registry.ts'
@@ -44,6 +45,21 @@ export function withAnswersGone<O extends StageOp>(repo: string, kind: string, o
     const gone = answerGone(note.entry, op.set)
     return Object.keys(gone).length === 0 ? op : { ...op, set: { ...op.set, ...gone } }
   })
+}
+
+/** The ops of a proposal by a member of `kind`, saying what their words take of the notes as they are now (lib/workspace/words-take.mjs):
+ *  what is approved is then what the build makes. */
+export function sayingWhatGoes<O extends StageOp>(repo: string, kind: string, ops: readonly O[]): O[] {
+  return ops.map(op => {
+    const note = noteOf(repo, op)
+    return note === null ? op : sayingWhatGoesOf(kind, op, note.entry)
+  })
+}
+/** The same of one op, on the note as `entry` has it. */
+export function sayingWhatGoesOf<O extends StageOp>(kind: string, op: O, entry: Record<string, unknown>): O {
+  if (op.op !== 'update') return op
+  const take = wordsTake(kind, entry, op.set)
+  return Object.keys(take).length === 0 ? op : { ...op, set: { ...op.set, ...take } }
 }
 
 /** The kind of the member a commit or a proposal names by id: 'person' for one the roster does not hold (someone signed in, or a

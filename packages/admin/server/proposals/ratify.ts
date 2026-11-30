@@ -32,6 +32,9 @@ import {
   commitMerge, isAncestor, mergeAbort, mergeInProgress, mergeNoFf, resolveRev, showFile,
   stageMergeFiles, stagedNames, trackedChanges, unmergedPaths, type CommitOptions, type GitIdent, type MergeStart,
 } from '../git.ts'
+import { kindOfMember } from '../knowledge/only-a-person.ts'
+import { notAnAgents } from '../../lib/workspace/only-a-person.mjs'
+import { saysItAll } from '../../lib/workspace/words-take.mjs'
 import { buildBranch, buildFailureWords, landingOps, type BranchProposal, type BuildResult } from './branch.ts'
 import { LANDING, refuseOutsideOpened, refuseRaisedPrivate, refuseRaisedTargets } from './opened.ts'
 import { closedLedgerText, readLedger, type LedgerOptions } from './ledger.ts'
@@ -609,6 +612,16 @@ export async function ratify(repo: string, actor: KnownActor, id: string, deps: 
   // the build, which refuses them.
   const landing = await landingOps(repo, trunk, entry.ops)
   if (!landing.stale) refuseOutsideOpened(repo, entry, landing.ops, held.map(h => String(h.class)), { not: 'Not ratified', instead: LANDING })
+  // What its words take of a note is said in the ops since they are written so; one opened before says less than would be landed.
+  const author = kindOfMember(repo, String(entry.author))
+  // What only a person writes of a note is refused by its own rule, at the build, which no revision opens.
+  const notes = landing.stale ? [] : landing.ops.flatMap(op => (op.op === 'update' && op.record.startsWith('knowledge:') ? [{ record: op.record, set: op.set, before: (op as { before?: Record<string, unknown> | null }).before ?? null }] : []))
+  const unsaid = notes.filter(n => n.before !== null && !saysItAll(author, n.before, n.set)
+    && (author === 'person' || notAnAgents(n.record.slice('knowledge:'.length).split('/')[0]!, n.before, n.set) === null))
+  if (unsaid.length > 0) {
+    throw refuse(409, 'NOT_SAID', `Not ratified: the words of ${unsaid.map(n => n.record).join(', ')} take its review, and the proposal does not say that the review goes. ` +
+      `Its author can Revise it, and it is approved as it then is. ${nothing}`)
+  }
   // What the chain holds of a deployed System, judged on the whole (git and the store, the git part as it lands and the
   // private part as the store holds it) before anything is built (the walk review's G2 b, carry-in 2): the private part is
   // applied here outside applyAs, and a System the store came to hold as deployed since Propose is judged now. 422, in a

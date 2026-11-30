@@ -29,6 +29,7 @@ import { Levels, raisedTouched } from '../visibility/gate.ts'
 import type { Op, RecordStaged, StageOp } from '../changes/types.ts'
 import { blobId } from '../workspace/files.ts'
 import { LANDING, refuseOutsideOpened } from './opened.ts'
+import { kindOfMember, sayingWhatGoesOf } from '../knowledge/only-a-person.ts'
 
 /** What a build needs of a proposal: its id, its author (the commit's `Org-Actor`) and its ops as the ledger stores them,
  *  a private placeholder among them (L5 §9.6: it changes no file; the store applies it at ratify). */
@@ -273,6 +274,7 @@ export async function landingOps(repo: string, rev: string, ops: readonly unknow
  *  placeholder is kept as it is, after the git ops: the trunk changes nothing it stands for. */
 async function chosenOps(repo: string, proposal: Proposal, from: string, choose: 'mine' | 'theirs'): Promise<LedgerOp[]> {
   const was = typeof proposal.base === 'string' && proposal.base !== '' ? await resolveRev(repo, proposal.base) : null
+  const author = kindOfMember(repo, String(proposal.author))
   const out: LedgerOp[] = []
   for (const op of gitOpsOf(proposal.ops) as LedgerOp[]) {
     // A file op (L6 §11.2): Keep mine restages its text on the file as the trunk holds it; Take theirs drops it.
@@ -304,7 +306,8 @@ async function chosenOps(repo: string, proposal: Proposal, from: string, choose:
     const kept = rebaseOp({ ...op, before } as RecordStaged, current, choose)
     if (kept === null) continue
     const { before: _before, ...rest } = kept
-    out.push(rest as LedgerOp)
+    // What its words take of the note as it now is, is said: its review may have come since (the rev is then another).
+    out.push((knowledge && current !== null ? sayingWhatGoesOf(author, rest as StageOp, current) : rest) as LedgerOp)
   }
   return [...out, ...(proposal.ops as unknown[]).filter(isPlaceholder) as LedgerOp[]]
 }

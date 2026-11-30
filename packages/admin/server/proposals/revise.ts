@@ -8,7 +8,8 @@
 // machine first, so a refusal is its sentence in a 409 `REFUSED`; every other refusal is in words, before anything is
 // written. Callers hold the repository's write lock.
 
-import { notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
+import { notAPersons, sayingWhatGoes } from '../knowledge/only-a-person.ts'
+import { withoutWhatGoes } from '../../lib/workspace/words-take.mjs'
 import { HttpError } from '../errors.ts'
 import { commitIdent, type Actor } from '../actor.ts'
 import { Refusal, StageRefusal, narrowedHereErrors } from '../changes/apply.ts'
@@ -115,7 +116,7 @@ export async function revise(repo: string, actor: KnownActor, id: string, ops: O
   const now = (deps.now ?? (() => new Date()))()
   const entry = entryOf(repo, id)
   permitted(repo, actor, entry, now, 'REVISE', undefined, false, deps.as)
-  ops = withAnswersGone(repo, actor.kind, ops) // an agent's words take the answer a person gave
+  ops = sayingWhatGoes(repo, actor.kind, ops) // what its words take of a note is said in the ops
   const held = placeholdersOf(entry.ops as unknown[])
   if (ops.length === 0 && (priv ? priv.ops.length === 0 : held.length === 0)) {
     throw new Refusal(400, { code: 'EMPTY', error: 'A revision holds the new ops; this one holds none.' })
@@ -299,7 +300,9 @@ export async function loadForRevision(repo: string, actor: KnownActor, id: strin
       const current = currentOf(repo, op.record)
       before = then !== null && baseOf(then) === op.base ? then : !isStale({ ...op, before: null }, current) ? current : null
     }
-    ops.push({ ...ledgerOp, before } as Op)
+    // What its words take of a note is worked out again when it is sent back, and is no part of what the tray keeps.
+    const bare = op.op === 'update' && op.record.startsWith('knowledge:') && before !== null ? { set: withoutWhatGoes(actor.kind, before, op.set) } : {}
+    ops.push({ ...ledgerOp, ...bare, before } as Op)
   }
   const at = now.toISOString()
   const change: Change = { id: newChangeId(), actor: actor.id, created: at, updated: at, ops, revises: id }
