@@ -91,6 +91,10 @@ describe('one button', () => {
     for (const no of ['Only a draft', 'A raw signal', 'Traced']) expect(kept, no).not.toContain(no)
     for (const f of ['data/signals.yaml', 'data/source-systems.yaml']) if (existsSync(join(dir, f))) expect(read(f)).not.toMatch(/raw-signal|A raw signal|alder-commons/)
   }, 120_000)
+  it('it closes first: the card closing writes of a note that may be shown is in the same commit', async () => {
+    const f = join(dir, 'data/kb/signal.yaml'); writeFileSync(f, (appendEntry(readFileSync(f, 'utf8'), 'seed-day', { title: 'A seed day', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: 'operator', ai_assisted: false, public_use: 'reviewed-for-explanation' }) as { text: string }).text); git('commit', '-qam', 'a signal')
+    await ok(); const cards = existsSync(join(dir, 'data/signals.yaml')) ? read('data/signals.yaml') : ''; expect(cards).toMatch(/seed-day|A seed day/); expect(git('show', '--name-only', '--format=', 'HEAD')).toMatch(/data\/signals\.yaml/)
+  }, 120_000)
   it('the library’s own text keeps its comments: only ids are added, and the second time nothing', async () => {
     const before = read(`data/kb/${KIND}.yaml`)
     await ok()
