@@ -46,16 +46,20 @@ function beforeTheTurn(object) {
 /** A note as it goes out. "Traced to its source" needs a link other people can open: without one, where the library marks, it goes
  *  out as a draft. The library's own object keeps the answer. */
 export function asShown(object, config, schema) {
-  if (markedOnly(config) && object.maturity === 'source-linked' && !hasOpenLink(object, schema)) return { ...object, maturity: 'draft' };
-  return planeRole(config) === 'public' ? object : withReviewDay(object);
+  const shown = markedOnly(config) && object.maturity === 'source-linked' && !hasOpenLink(object, schema) ? { ...object, maturity: 'draft' } : object;
+  return withReviewDay(shown, { named: planeRole(config) !== 'public' });
 }
 
-/** An agent's note said to be reviewed whose library does not say who, or when: its copy carries no day, so whoever reads it
- *  reads it as unreviewed (a reader goes by the day: the name stays home). Any other note is as it is. */
-export function withReviewDay(object) {
-  if (object.ai_assisted !== true || object.last_reviewed === undefined || !fw.REVIEW_MATURITIES.includes(object.maturity)) return object;
+/** The maturities of a note that was reviewed, and of one withdrawn from use since. */
+const ONCE_REVIEWED = [...fw.REVIEW_MATURITIES, 'deprecated', 'archived'];
+
+/** An agent's note that is not a review, or is said to be one by a library that does not say who, or when: its copy carries no
+ *  day, so whoever reads it reads it as unreviewed (a reader goes by the day: the name stays home). Any other note is as it
+ *  is. A public plane's copies hold no name (`named: false`): there the day is enough. */
+export function withReviewDay(object, { named = true } = {}) {
+  if (object.ai_assisted !== true || object.last_reviewed === undefined) return object;
   // Written plain by hand it is a date to YAML; a copy has it as the day, which is what a reader asks.
-  if (fw.namesItsReview(object)) return object.last_reviewed instanceof Date ? { ...object, last_reviewed: fw.reviewDay(object.last_reviewed) } : object;
+  if (ONCE_REVIEWED.includes(object.maturity) && fw.namesItsReview(object, { named })) return object.last_reviewed instanceof Date ? { ...object, last_reviewed: fw.reviewDay(object.last_reviewed) } : object;
   const { last_reviewed: _day, ...rest } = object;
   return rest;
 }

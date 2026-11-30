@@ -336,3 +336,34 @@ for (const mode of ['public', 'preview']) for (const [what, object] of [
   const shown = asShown(object, ON); assert.notDeepEqual(shown, object, 'it goes out other than it is kept');
   assert.deepEqual(of(object).entries, of(shown).entries);
 });
+
+// The seed and the orchestrator, 29 Nov 22:49: an agent's draft that was reviewed once kept the old day in its public copy.
+const ONCE = { ai_assisted: true, reviewed_by: 'steward-a', last_reviewed: '2026-07-05' };
+for (const [name, config] of [['a library', {}], ['a public plane', { planes: { role: 'public' } }]]) for (const maturity of ['raw', 'draft', 'candidate', 'source-linked', undefined]) {
+  test(`the copy of an agent’s note that is not a review (${maturity}) carries no review’s day: ${name}`, () => {
+    const x = { ...ONCE, maturity, public_use: 'ok-with-caveat' }; const before = structuredClone(x);
+    assert.equal('last_reviewed' in asShown(x, config), false); assert.deepEqual(x, before);
+  });
+}
+for (const maturity of ['raw', 'draft', 'candidate', 'source-linked', undefined]) test(`nor the entry made of it for the public (${maturity})`, () => {
+  assert.equal('last_reviewed' in publicEntryFor('resource', { title: 'T', ...ONCE, maturity, public_use: 'ok-with-caveat' }), false);
+});
+test('nor one that goes out with a draft’s word put in its place', () => {
+  const shown = asShown({ ...ONCE, maturity: 'source-linked', public_use: 'source-linked-unreviewed' }, ON);
+  assert.equal(shown.maturity, 'draft'); assert.equal('last_reviewed' in shown, false);
+});
+test('published, its copy has no day and its own file keeps it', async () => {
+  const p = await published({ pages: true }, { resource: { a: r('Alpha', { ...ONCE, maturity: 'draft', public_use: 'ok-with-caveat' }) } });
+  assert.equal('last_reviewed' in JSON.parse(p.read('api/resource.json')).items[0], false);
+  assert.equal(yaml.load(readFileSync(join(p.dir, 'data/kb/resource.yaml'), 'utf8')).entries.a.last_reviewed, '2026-07-05');
+});
+for (const maturity of ['reviewed', 'field-informed', 'pattern-generating', 'deprecated', 'archived']) test(`the day stays on a review, and on one withdrawn from use since (${maturity})`, () => {
+  assert.equal(asShown({ ...ONCE, maturity }, {}).last_reviewed, '2026-07-05');
+  assert.equal(asShown({ ...ONCE, reviewed_by: undefined, maturity }, { planes: { role: 'public' } }).last_reviewed, '2026-07-05', 'a public plane holds no name');
+});
+for (const maturity of ['deprecated', 'archived']) test(`one withdrawn (${maturity}) that names nobody carries none`, () => {
+  assert.equal('last_reviewed' in asShown({ ...ONCE, maturity, reviewed_by: undefined }, {}), false);
+});
+test('and every note without the AI mark is the object it was', () => {
+  for (const ai_assisted of [false, undefined, 'true']) for (const maturity of ['draft', 'source-linked', 'reviewed', undefined]) { const x = { ...ONCE, ai_assisted, maturity, reviewed_by: undefined }; assert.equal(asShown(x, {}), x); }
+});
