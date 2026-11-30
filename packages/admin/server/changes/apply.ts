@@ -11,8 +11,9 @@ import type { TrailerValues } from '../../lib/trailers.mjs'
 import { parseRecord, notDeleted } from './records.ts'
 import { entryErrors, deleteRefs, idErrors, project, validateChange, named, ledgerErrors, governanceShapeErrors, currentEntries, knowledgeOpErrors, classesOf } from './stage.ts'
 import { governanceEntries, writeGovernanceBlocks } from './governance-edit.ts'
-import { applyToText, judgeCanonWrite, type FieldValue } from '../knowledge/canon-text.ts'
+import { applyToText, entryOf, judgeCanonWrite, type FieldValue } from '../knowledge/canon-text.ts'
 import { kindOfMember, notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
+import { REVIEW_TAKEN, takesReview } from '../../lib/workspace/review-kept.mjs'
 import { kindOfFile, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
 import { formatLevel, restrictedFields } from '../../lib/visibility.mjs'
 import type { RecordError, StageOp } from './types.ts'
@@ -246,6 +247,16 @@ export async function applyOps(repo: string, all: StageOp[], opts: ApplyOptions)
       if (!now) throw new Error(`entity not found: ${id}`)
       s.text = updatedText(s.text, s.def, id, { ...now, ...op.set })
     }
+  }
+  // A review is of the words that were read: the review of an agent's note goes with them (lib/workspace/review-kept.mjs), by
+  // all that the change sets on it. The rules were asked above, of what was set; a proposal's branch is written here too.
+  for (const record of new Set(ops.map(op => op.record))) {
+    const { registry, id } = parseRecord(record, defs)
+    if (!spread(registry)) continue
+    const { type, slug } = knowledgeIdParts(id)!
+    const s = sources.get(fileOfOp(record))!
+    const set = Object.assign({}, ...ops.flatMap(op => (op.record === record && op.op === 'update' ? [op.set] : []))) as Record<string, unknown>
+    if (takesReview(entryOf(original.get(s.rel)!, type, slug), set)) s.text = applyToText(s.text, type, slug, REVIEW_TAKEN)
   }
   // A canon file is judged whole, before against after (PF-R3): only the entries its ops name move, and the commons' floor
   // grows only by them, and only when the change is a publication (its classes as the tray judges them, `classesOf`).

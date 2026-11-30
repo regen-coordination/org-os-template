@@ -22,6 +22,7 @@ import { glyphIcon, kindGlyph, LANE_MARK, markOf, laneWord } from '../elements/k
 import { ShelfLines } from '../elements/knowledge/ShelfLines.tsx'
 import { TheirNoteRow } from '../elements/knowledge/TheirNoteRow.tsx'
 import { PutForward } from '../elements/knowledge/PutForward.tsx'
+import { TAKES_REVIEW, takesReview } from '../../../lib/workspace/review-kept.mjs'
 import { ageNote, asOfReading, subjectHref } from '../elements/knowledge/acrossWords.ts'
 
 type Face = 'record' | 'public'
@@ -181,6 +182,7 @@ export default function Entry({ type, slug }: { type: string; slug: string }) {
                         )}
                       </span>
                     </div>
+                    {op && op.op === 'update' && takesReview(op.before ?? {}, op.set) && <Note state="notYet">{TAKES_REVIEW}</Note>}
                   </div>
                 </Section>
               )}

@@ -125,6 +125,23 @@ describe('the entry page', () => {
     expect(calls.some(c => c.path.endsWith('/apply'))).toBe(false)
   })
 
+  // The orchestrator, 29 Nov 23:31: changed words take the review of an agent's note, and the page says so before anything is saved.
+  describe('the words of an agent’s note a person reviewed', () => {
+    const SAID = 'A person reviewed this note as it was. Saving other words takes that review away, and the note waits for a person again.'
+    const held = (o: Record<string, unknown>) => { const t = tray(); Object.assign(t.routes, { 'GET /api/changes': () => changeView({ ops: [{ op: 'update', record: RECORD, base: 'b'.repeat(64), ...o }] as never, classes: ['workspace'] }) }); return t }
+    const AI = { ...BEFORE, ai_assisted: true, reviewed_by: 'steward-a', last_reviewed: '2026-11-28' }
+    it('said beside the change, before Apply', async () => {
+      const { calls } = fetchRoutes(routes({}, held({ before: AI, set: { audience: 'Everyone' } }))); at()
+      expect(within(await screen.findByRole('region', { name: /Your change/ })).getByText(SAID)).toBeTruthy(); expect(calls.some(c => c.method === 'POST')).toBe(false)
+    })
+    it.each([
+      ['a change of where it stands', { before: AI, set: { public_use: 'ok-with-caveat' } }], ['a note without the mark', { before: { ...AI, ai_assisted: false }, set: { audience: 'Everyone' } }],
+      ['one nobody reviewed', { before: { ...AI, last_reviewed: undefined }, set: { audience: 'Everyone' } }], ['a change that is itself a review', { before: AI, set: { audience: 'Everyone', reviewed_by: 'member-b', last_reviewed: '2026-11-29' } }],
+    ])('%s: nothing is said', async (_n, o) => {
+      fetchRoutes(routes({}, held(o))); at(); await screen.findByRole('region', { name: /Your change/ }); expect(screen.queryByText(SAID)).toBeNull()
+    })
+  })
+
   it('a second field keeps the first, and a reload keeps both: "Staged" is drawn from the tray (walk G7)', async () => {
     const t = tray()
     fetchRoutes(routes({}, t))

@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PUT_FORWARD_AI, addsBreach } from '../../lib/workspace/put-forward.mjs'
 import { answerGone, notAnAgents } from '../../lib/workspace/only-a-person.mjs'
+import { REVIEW_TAKEN, takesReview } from '../../lib/workspace/review-kept.mjs'
 import { HttpError } from '../errors.ts'
 import { applyToText, asObject, canonRel, checkFields, entryOf, judgeCanonWrite, type EditRequest, type FieldValue } from './canon-text.ts'
 import { Refusal } from '../changes/apply.ts'
@@ -121,9 +122,11 @@ export async function prepareEdit(repo: string, type: string, slug: string, requ
   const file = canonFile(repo, type)
   const before = entryOf(file.text, type, slug)
   fields = byMember(actor, type, before, fields)
-  const text = applyToText(file.text, type, slug, fields)
+  const set = applyToText(file.text, type, slug, fields)
+  await refuseAgainstRules(repo, before, entryOf(set, type, slug), fields)
+  // After the rules are asked: an edit of the words is not refused for the review it takes.
+  const text = takesReview(before, fields) ? applyToText(set, type, slug, REVIEW_TAKEN) : set
   const after = entryOf(text, type, slug)
-  await refuseAgainstRules(repo, before, after, fields)
   const classes = editClasses(type, slug, before, after, repo)
   return {
     type, slug, file: file.rel, base: file.base, record: knowledgeRecord(type, slug),
@@ -157,9 +160,11 @@ export async function applyEdit(repo: string, type: string, slug: string, reques
   if (Object.keys(real).length === 0) {
     return { commit: null, changed: false, classes: [String(classOf({ path: file.rel }))], sentence: 'Nothing to write: the entry already holds these values.' }
   }
-  const text = applyToText(file.text, type, slug, real)
+  const set = applyToText(file.text, type, slug, real)
+  await refuseAgainstRules(repo, before, entryOf(set, type, slug), fields)
+  // Judged by all that was given: the same name, or the same day, said again is still said.
+  const text = takesReview(before, fields) ? applyToText(set, type, slug, REVIEW_TAKEN) : set
   const after = entryOf(text, type, slug)
-  await refuseAgainstRules(repo, before, after, fields)
   const classes = editClasses(type, slug, before, after, repo)
   // The whole file, before against after (PF-R3): no other entry moves, and nothing becomes publishable undecided.
   judgeCanonWrite(file.text, text, type, new Set([slug]), classes.includes('publication'))

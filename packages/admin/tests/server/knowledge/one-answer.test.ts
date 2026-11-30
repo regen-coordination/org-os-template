@@ -132,9 +132,11 @@ describe('Reviewed is of the words that were read', () => {
   it('the same answer staged again over the one that waits does not make it fresh', async () => {
     const dir = await waiting(TRACED_BY_ME, 'reviewed', { claim: OTHER }); await post(dir, '/api/changes/ops', { ops: answer('reviewed') }); expect((await view(dir)).stale).toEqual([0]); expect((await apply(dir)).status).toBe(409)
   })
-  it.each([REVIEWED_BY_X, { maturity: 'candidate' }])('an edit that answers nothing is as it was: %o on the trunk is no conflict of it', async since => {
+  it.each([REVIEWED_BY_X, { maturity: 'candidate' }])('an edit that answers nothing is no conflict of what is said of it: %o on the trunk', async since => {
     const dir = world(TRACED_BY_X); expect((await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record: RECORD, set: { audience: 'growers' } }] })).status).toBe(200); trunk(dir, since)
-    expect((await view(dir)).stale).toEqual([]); expect((await apply(dir)).status).toBe(200); expect(entry(dir)).toMatchObject({ audience: 'growers', ...since })
+    expect((await view(dir)).stale).toEqual([]); expect((await apply(dir)).status).toBe(200); expect(entry(dir)).toMatchObject({ audience: 'growers', maturity: since.maturity })
+    // It changes the words, so a review given while it waited goes with them (round two's rule; the tray says so before Apply).
+    if ('last_reviewed' in since) { expect(entry(dir)).not.toHaveProperty('reviewed_by'); expect(entry(dir)).not.toHaveProperty('last_reviewed') }
   })
 })
 

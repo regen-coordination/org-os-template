@@ -83,6 +83,16 @@ describe('by another person, and proposed', () => {
   })
 })
 
+describe('where the note moved on the trunk since', () => {
+  it('"Keep mine" keeps who says so and the day too', async () => {
+    const dir = world(before[0]![1]); expect((await post(dir, '/api/changes/ops', { ops: answer('reviewed') })).status).toBe(200)
+    const p = join(dir, CLAIMS); writeFileSync(p, readFileSync(p, 'utf8').replace('maturity: source-linked', 'maturity: candidate')); git(dir, 'commit -qam outside')
+    const kept = await post(dir, '/api/changes/ops/0/rebase', { keep: 'mine' }); expect(kept.status, JSON.stringify(kept.body)).toBe(200)
+    const saved = await post(dir, '/api/changes/apply', {}); expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    expect(entry(dir)).toMatchObject({ maturity: 'reviewed', reviewed_by: ME.id, last_reviewed: DAY })
+  })
+})
+
 describe('and no more is let by than that', () => {
   it.each([['only the maturity', { maturity: 'reviewed' }], ['no name', { maturity: 'reviewed', last_reviewed: DAY }], ['no day', { maturity: 'reviewed', reviewed_by: ME.id }]])('old stamps already there, and the change gives %s: refused when staged, nothing in the tray', async (_n, set) => {
     const dir = world({ maturity: 'draft', lifecycle_state: 'extracted', reviewed_by: 'steward-a', last_reviewed: '2026-11-01' })

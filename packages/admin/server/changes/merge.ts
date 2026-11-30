@@ -4,6 +4,7 @@ import type { Op, RecordOp, RecordStaged } from './types.ts'
 import type { RegistryDef } from '../registries.ts'
 import { registryNameOf, updated } from '../../lib/ops.mjs'
 import { ANSWER, STANDS, moved, saysOf, wordsMoved } from '../../lib/workspace/said-of-words.mjs'
+import { takesReview } from '../../lib/workspace/review-kept.mjs'
 import { HttpError } from '../errors.ts'
 
 /** The record ops' engine (0.6): a file op (L6 §11.2) has its own, in server/workspace/files.ts. */
@@ -32,12 +33,14 @@ function withId(record: string, value: Entry, defs: Defs): Entry {
 }
 
 /** A field an edit sets to what the entry already has is no change, and is left out of the op. But for one: an edit that gives a
- *  knowledge note another maturity keeps who says so and the day, since a second answer by the same person, or on the same day, is
- *  still theirs, and the rules ask the change itself for both (lib/workspace/put-forward.mjs `addsBreach`). */
+ *  knowledge note another maturity, or that changes the words of one an agent drafted and a person reviewed, keeps who says so
+ *  and the day: said again by the same person, or on the same day, they are still said. The rules ask the change itself for
+ *  both (lib/workspace/put-forward.mjs `addsBreach`; review-kept.mjs `takesReview`). */
 const REVIEWERS = ['reviewed_by', 'last_reviewed']
 function changes(registry: string, set: Entry, before: Entry): Entry {
-  const answers = registry === 'knowledge' && 'maturity' in set && !sameValue(set.maturity, before.maturity)
-  return without(set, key => sameValue(set[key], before[key]) && !(answers && REVIEWERS.includes(key)))
+  const says = registry === 'knowledge'
+    && (('maturity' in set && !sameValue(set.maturity, before.maturity)) || takesReview(before, without(set, key => REVIEWERS.includes(key))))
+  return without(set, key => sameValue(set[key], before[key]) && !(says && REVIEWERS.includes(key)))
 }
 
 /** The first op on a record, against the entry as the file holds it now. */
@@ -109,6 +112,13 @@ function ofWords(op: RecordStaged, current: Entry) {
   return { ...says, known: was !== null, words: was === null || wordsMoved(was, current), stands: was === null || moved(STANDS, was, current), answer: was === null || moved(ANSWER, was, current) }
 }
 
+/** Whether a field of a note's answer is kept though the note has that value: where the answer says anything new, or is a review
+ *  of words that this edit changes (the same name, or the same day, is then still said). */
+function keptWhole(set: Entry, current: Entry, says: boolean): (key: string) => boolean {
+  const whole = says && (moved(ANSWER.filter(k => k in set), set, current) || takesReview(current, without(set, key => REVIEWERS.includes(key))))
+  return key => whole && ANSWER.includes(key)
+}
+
 const READ_AGAIN = 'Take theirs, read it as it is now, and say it again. Nothing was changed.'
 /** What is said where Keep mine would put it on words nobody read, or on a note that stands elsewhere. */
 const notCarried = (of: { known: boolean; words: boolean }): HttpError => new HttpError(409,
@@ -150,7 +160,7 @@ export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' |
     const of = ofWords(op, current)
     const gone = (key: string) => of !== null && ((ANSWER.includes(key) && of.answer) || (of.gives(key) && (of.words || (of.stands && !ANSWER.includes(key)))))
     // An answer none of which moved, on the same words, is kept whole: who says so and the day may be what the note had.
-    const whole = (key: string) => of !== null && ANSWER.includes(key) && moved(ANSWER.filter(k => k in op.set), op.set, current)
+    const whole = keptWhole(op.set, current, of !== null)
     const set = without(op.set, key => gone(key) || !sameValue(current[key], before[key]) || (sameValue(op.set[key], current[key]) && !whole(key)))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base: baseOf(current), before: current }
   }
@@ -165,7 +175,7 @@ export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' |
   if (op.op === 'update') {
     const of = ofWords(op, current)
     if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of)
-    const whole = (key: string) => of !== null && ANSWER.includes(key) && moved(ANSWER.filter(k => k in op.set), op.set, current)
+    const whole = keptWhole(op.set, current, of !== null)
     const set = without(op.set, key => sameValue(op.set[key], current[key]) && !whole(key))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base, before: current }
   }

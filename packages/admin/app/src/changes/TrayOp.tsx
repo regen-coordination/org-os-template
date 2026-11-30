@@ -7,6 +7,7 @@ import { StatusMark } from '../design/StatusMark.tsx'
 import { changeKeyHref } from '../hrefs.ts'
 import { fmt, opFieldWords, opFields, opKind, privateSummary, type PrivateEntryView } from './rows.ts'
 import { fileOpHref } from '../workspace/files.ts'
+import { TAKES_REVIEW, takesReview } from '../../../lib/workspace/review-kept.mjs'
 
 /** T19 review M3 (PF-R84): until Compare draws a diff for a file op (Task 21), a stale one is not kept blind over the trunk. */
 export const FILE_KEEP_MINE_WHY = 'Keep mine is not offered for a file edited whole until Compare can show what changed on the trunk: take theirs, then make your edit again on the file as it is now.'
@@ -50,6 +51,7 @@ export function TrayOp({ op, record, stale, onRemove, onKeepMine, onTakeTheirs, 
             </div>
           )
         })}
+        {op.op === 'update' && op.record.startsWith('knowledge:') && takesReview(op.before ?? {}, op.set) && <div className="trayop-chg"><span className="trayop-trunk">{TAKES_REVIEW}</span></div>}
         {stale && op.op === 'file' && <div className="trayop-chg"><span className="trayop-trunk">{FILE_KEEP_MINE_WHY}</span></div>}
         {stale && (
           <div className="trayop-acts">
