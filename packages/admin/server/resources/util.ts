@@ -31,11 +31,14 @@ export function instanceSlug(repo: string): string {
   return basename(repo)
 }
 
-/** The org's name as GET /api/status gives it: federation.yaml identity.name, else "org". */
-export function orgName(repo: string): string {
+/** The name the instance gives itself (federation.yaml identity.name), or null. */
+export function instanceName(repo: string): string | null {
   const identity = (readYamlObject(join(repo, 'federation.yaml')).identity ?? {}) as Record<string, unknown>
-  return str(identity.name) ?? 'org'
+  return str(identity.name)
 }
+
+/** The org's name as GET /api/status gives it: federation.yaml identity.name, else "org". */
+export const orgName = (repo: string): string => instanceName(repo) ?? 'org'
 
 /** The YAML front matter of a markdown file (between the first two `---` lines), or {}. */
 export function readFront(file: string): Record<string, unknown> {
