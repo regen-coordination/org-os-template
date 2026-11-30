@@ -22,7 +22,8 @@ const order = (d: string) => { const [at, n = '1'] = d.split('-') as [string, st
 
 /** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. */
 function relative(rel: string, text: string, there: (rel: string) => boolean): string {
-  if (rel.endsWith('.html')) return text.replace(/(\s(?:href|src)=")\/(?!\/)/g, '$1')
+  // a page opened from a folder is refused what it asks for across origins, its own sheet among it
+  if (rel.endsWith('.html')) return text.replace(/(\s(?:href|src)=")\/(?!\/)/g, '$1').replace(/<(?:link|script)\b[^>]*>/g, t => t.replace(/\scrossorigin(?:="[^"]*")?/i, ''))
   const up = '../'.repeat(rel.split('/').length - 1)
   // a stylesheet names every theme's fonts, and a page carries its own theme's: the rules of the others lead nowhere, and go
   return text.replace(/@font-face\s*\{[^}]*\}/g, rule => ([...rule.matchAll(/url\((['"]?)\/([^)'"?#]+)/g)].some(m => !there(m[2]!)) ? '' : rule)).replace(/url\((['"]?)\/(?!\/)/g, `url($1${up}`)

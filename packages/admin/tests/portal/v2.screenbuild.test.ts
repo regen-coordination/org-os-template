@@ -14,7 +14,7 @@ const MEMBER = '  - { kind: list, layer: member, heading: Decisions, source: { m
 function hub(files: Record<string, string> = { x: WALL() }, o: { app?: boolean; people?: string | null; off?: boolean } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'portal-br-')), appDist = mkdtempSync(join(tmpdir(), 'portal-bd-')), state = join(mkdtempSync(join(tmpdir(), 'portal-bs-')), 'state'); mkdirSync(join(repo, 'portals')); mkdirSync(join(repo, 'private', 'portal'), { recursive: true })
   writeFileSync(join(repo, 'private', 'portal', 'decisions.yaml'), `- { title: "${M} decision" }\n`)
-  if (o.app !== false) { mkdirSync(join(appDist, 'assets')); writeFileSync(join(appDist, 'assets', 'index-a.css'), '@font-face{src:url(/assets/a.woff2)}'); writeFileSync(join(appDist, 'assets', 'a.woff2'), 'f'); writeFileSync(join(appDist, 'assets', 'index-a.js'), 'x'); writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title><script type="module" src="/assets/index-a.js"></script><link rel="stylesheet" href="/assets/index-a.css"></head><body><div id="root"></div></body></html>') }
+  if (o.app !== false) { mkdirSync(join(appDist, 'assets')); writeFileSync(join(appDist, 'assets', 'index-a.css'), '@font-face{src:url(/assets/a.woff2)}'); writeFileSync(join(appDist, 'assets', 'a.woff2'), 'f'); writeFileSync(join(appDist, 'assets', 'index-a.js'), 'x'); writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title><script type="module" src="/assets/index-a.js"></script><link rel="stylesheet" crossorigin href="/assets/index-a.css"></head><body><div id="root"></div></body></html>') }
   if (o.people !== null) { writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(repo, 'private', 'people.yaml'), o.people ?? 'people: []\n') }
   for (const [n, t] of Object.entries(files)) writeFileSync(join(repo, 'portals', `${n}.yaml`), t)
   const app = new Hono(); app.onError((e, c) => c.json({ error: e.message }, (e instanceof HttpError ? e.status : 500) as 400))
@@ -39,6 +39,7 @@ describe('building', () => {
       for (const u of refs) { expect(u.startsWith('/'), `${f}: ${u}`).toBe(false); expect(existsSync(join(json.folder, f, '..', u.split(/[?#]/)[0]!)), `${f}: ${u}`).toBe(true) }
     }
   })
+  it.each(['linen', 'plain'])('%s: nothing in the page asks to be loaded across origins, which a browser refuses to a page opened from a folder', async theme => { const { json } = await hub({ x: WALL({ theme }) }).build(); const t = readFileSync(join(json.folder, 'index.html'), 'utf8'); expect(t).toContain('assets/index-a.css'); expect(t).not.toMatch(/crossorigin/i) })
   it('the zip holds the same files, byte for byte, .nojekyll with them', async () => {
     const h = hub(), { json } = await h.build(), r = await h.app.request(json.zip); expect(r.status).toBe(200); expect(r.headers.get('content-type')).toBe('application/zip'); expect(r.headers.get('content-disposition')).toMatch(/attachment; filename="x-\d/)
     const out = unzip(new Uint8Array(await r.arrayBuffer())); expect(h.walk(out)).toEqual(h.walk(json.folder)); for (const f of h.walk(out)) expect(readFileSync(join(out, f)).equals(readFileSync(join(json.folder, f))), f).toBe(true)

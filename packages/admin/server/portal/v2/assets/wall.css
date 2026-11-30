@@ -93,6 +93,8 @@
 [data-wall] .wall-board { position: relative; margin: 28px 0 0; padding: 26px 30px 30px; border: 1px solid var(--edge-2); border-radius: var(--r); background: color-mix(in srgb, var(--panel) 32%, transparent); scroll-margin-top: 70px; min-width: 0; }
 [data-wall] .wall-board:not([open]) { padding-bottom: 22px; }
 [data-wall] .wall-board-h { grid-template-columns: 34px minmax(0, 1fr); gap: 4px 18px; align-items: start; padding: 0 280px 14px 0; border-bottom: 1px solid var(--ink); margin-bottom: 22px; }
+/* a board with no lead still leaves its tools the room they take */
+[data-wall] .wall-board[open] > .wall-board-h { min-height: 88px; }
 [data-wall] .wall-board:not([open]) > .wall-board-h { border-bottom: 0; margin-bottom: 0; padding: 0; }
 [data-wall] .wall-board-h .portal-sec-no { font: 500 13px var(--ui); color: var(--faint); padding-top: 10px; margin: 0; grid-column: 1; grid-row: 1; }
 [data-wall] .wall-board-h::after { grid-column: 1; grid-row: 2; justify-self: start; font-size: 12px; }
@@ -209,7 +211,7 @@
   [data-wall] .portal-h1 { font-size: clamp(36px, 10vw, 60px); }
   [data-wall] .wall-reads { grid-template-columns: 1fr 1fr; }
   [data-wall] .wall-board { padding: 18px 16px 20px; margin-top: 18px; }
-  [data-wall] .wall-board-h { padding: 0 0 12px; }
+  [data-wall] .wall-board-h { padding: 0 0 12px; } [data-wall] .wall-board[open] > .wall-board-h { min-height: 0; }
   [data-wall] .wall-tools { position: static; justify-items: start; margin: 0 0 16px; max-width: none; }
   [data-wall] .wall-from { text-align: start; }
   [data-wall] .wall-variants { margin-block-start: 20px; }
@@ -222,7 +224,7 @@
 
 /* A note's card (spec 2026-11-29 §11): opened by its button, closed by Esc, by its own or by a press outside it. Where a browser
    has no popover it is shown in its place, under the drawings. */
-[data-wall] .wall-open { appearance: none; border: 1px solid var(--edge); border-radius: 999px; background: none; color: inherit; font: 12px var(--ui); padding: 2px 10px; cursor: pointer; }
+[data-wall] .wall-open { align-self: flex-start; justify-self: start; inline-size: max-content; appearance: none; border: 1px solid var(--edge); border-radius: 999px; background: none; color: inherit; font: 12px var(--ui); padding: 2px 10px; cursor: pointer; }
 [data-wall] .wall-open:hover { background: var(--ink); color: var(--panel); }
 [data-wall] .wall-card { inline-size: min(440px, calc(100vw - 32px)); max-block-size: 80vh; overflow: auto; margin: auto; padding: 22px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--ink); }
 [data-wall] .wall-card::backdrop { background: rgb(0 0 0 / 0.28); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearch } from 'wouter'
 import { api, ApiError, type LeaveOffSays, type WallBoardEdit, type WallBuilt, type WallDraft, type WallEdit, type WallItemEdit } from '../api.ts'
@@ -80,7 +80,7 @@ function Screen({ name, draft }: { name: string; draft: WallDraft }) {
     <>
       <Section label="Look">
         <FieldTable label="Theme"><FieldRow label="Theme" error={errOf('theme')}>
-          <div role="radiogroup" aria-label="Theme">{draft.choices.themes.map(t => <Choice key={t} type="radio" name="ps-theme" checked={wall.theme === t} label={cap(t)} onChange={() => edit(w => ({ ...w, theme: t }))} />)}</div>
+          <div role="radiogroup" aria-label="Theme" className="ps-themes">{draft.choices.themes.map(t => <Choice key={t} type="radio" name="ps-theme" checked={wall.theme === t} label={cap(t)} onChange={() => edit(w => ({ ...w, theme: t }))} />)}</div>
         </FieldRow></FieldTable>
         <FieldTable label="Its words">
           {copy('title', 'Title')}{copy('eyebrow', 'Small line')}{copy('headline', 'Headline')}{copy('accent', 'Words set apart', 'Words the headline has, drawn apart from the rest.')}{copy('description', 'Description')}
@@ -112,7 +112,9 @@ function changed(a: WallEdit, b: WallEdit): string[] {
   if (a.theme !== b.theme) out.push(`The theme: ${a.theme} to ${b.theme}`)
   if (a.opening !== b.opening) out.push('The counts at the top')
   if (a.leaveOff !== b.leaveOff) out.push('The page where a group asks not to be shown')
-  if (JSON.stringify(a.boards) !== JSON.stringify(b.boards)) out.push(`The boards: ${a.boards.filter(x => !x.layer).length} before, ${b.boards.filter(x => !x.layer).length} now`)
+  const of = (w: WallEdit) => w.boards.filter(x => !x.layer).map(x => JSON.stringify(x)), [x, y] = [of(a), of(b)]
+  if (x.length !== y.length) out.push(`The boards: ${x.length} before, ${y.length} now`)
+  else if (x.join() !== y.join()) out.push([...x].sort().join() === [...y].sort().join() ? 'The order of the boards' : 'What is in the boards')
   return out
 }
 
@@ -139,7 +141,9 @@ function Boards({ rows, theme, kinds, members, errorAt, edit, add }: { rows: Row
         const [sk, sv] = Object.entries(b.source)[0] as [string, Record<string, unknown>], items = itemsOf(b)
         const setSource = (v: unknown) => set(r.id, x => ({ ...x, source: { [sk]: v } }))
         return (
-          <FieldTable key={r.id} label={`Board ${i + 1}: ${h}`}>
+          <Fragment key={r.id}>
+          <h3 className="ps-board">{`${i + 1} · ${h}`}</h3>
+          <FieldTable label={`Board ${i + 1}: ${h}`}>
             <FieldRow label="Heading" htmlFor={`${p}-h`} error={errorAt(placeOf(r.id))}><input id={`${p}-h`} className="input" value={b.heading ?? ''} placeholder={DEFAULT_HEADINGS[b.kind as BoardKind]} onChange={e => set(r.id, x => withOut(x, 'heading', e.target.value))} /></FieldRow>
             <FieldRow label="Lead" htmlFor={`${p}-l`}><input id={`${p}-l`} className="input" value={b.lead ?? ''} onChange={e => set(r.id, x => withOut(x, 'lead', e.target.value))} /></FieldRow>
             <FieldRow label="Drawing" htmlFor={`${p}-v`}><select id={`${p}-v`} className="input" value={variantsOf(b.kind as BoardKind, theme).includes(b.variant ?? '') ? b.variant : ''} onChange={e => set(r.id, x => withOut(x, 'variant', e.target.value))}><option value="">The first of its kind</option>{variantsOf(b.kind as BoardKind, theme).map(v => <option key={v} value={v}>{cap(v)}</option>)}</select></FieldRow>
@@ -154,6 +158,7 @@ function Boards({ rows, theme, kinds, members, errorAt, edit, add }: { rows: Row
               </span>
             </FieldRow>
           </FieldTable>
+          </Fragment>
         )
       })}
       {members > 0 && <Note state="notYet">{`${members} ${members === 1 ? 'board' : 'boards'} for members ${members === 1 ? 'is' : 'are'} in the file: kept as ${members === 1 ? 'it is' : 'they are'}, and not drawn here.`}</Note>}
