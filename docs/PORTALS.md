@@ -200,6 +200,9 @@ The folder stays on disk until you delete it, and it holds the cleaned model (fo
 
 ## Publish it
 
+**Do not publish a members view with this version.** Its publish is being changed, and the change is not in it. Publish
+nothing from it until that release; what follows says how it works.
+
 Always try a dry run first. It builds, shows what it would do, and deploys nothing:
 
 ```

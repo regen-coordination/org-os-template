@@ -8,6 +8,146 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### Opening a library from the launcher
+
+**Added**
+
+- **The launcher's Create offers a knowledge library**: none, a plain one, one with needs and offers, or one with places. Every package the Hub reads the library with comes along, and a new
+  library can be read before anything is installed in it.
+- **Whoever creates a library can claim its handle with no terminal.** Its first commit is in the name and address the person gave, and the review screen says so before anything is made. An
+  address that git does not use here is refused first.
+
+**Changed**
+
+- **Public files carry the address they are really served at.** The wizard asks for it, and it may wait. Without an https address of a public host no public file is written, and where there is no
+  account to publish to no id is minted.
+
+**Upgrading**
+
+- A library whose `publish.base_url` is plain http or loopback can no longer write its public files. Set the address they are served at.
+
+### The window on the network
+
+**Added**
+
+- **The network as one organisation sees it**, read from a network index, for members, read-only: the Network page, Across groups, a subject's collection with the lines between the group's notes and
+  others', and an entry's. The page says how old the reading is.
+- **Putting a note forward** asks the group to publish it, through the Hub's own proposals.
+- **Another group's note can be connected** into the group's own view, in the group's own files.
+
+**Changed**
+
+- The tray refuses an edit that adds a breach of the review rules: an agent's draft marked reviewed, or a raw note put to a reviewed use. A note already in breach can be put right.
+- A "collection" is one subject read across libraries. Files and code still say shelf.
+
+### The library: closing that only plans, the review sitting, and loading from the Hub
+
+**Added**
+
+- **A review sitting**: one answer per note, on the text that was read, none ticked beforehand. A lane for reviewed notes.
+- **Loading from the Hub**: files are added on this machine, out of git; an agent's drafts are taken in raw, unreviewed and not public.
+- **`publish.unreviewed: marked`** (set in new libraries): a note nobody reviewed is shown only when it says so.
+
+**Changed**
+
+- **Closing only plans what it would publish.** It reaches no network and writes no public file.
+- **Only the answer Reviewed makes a note say reviewed**, and of the answers only it sets `last_reviewed`. Putting forward changes a note's public use and nothing else, and the answer stays in the library's record.
+- **No answer clears the AI mark, Reviewed included**, in the Hub or by the framework's own `promote`. A note an agent drafted is reviewed when it has a review's maturity, who reviewed it, and the day; only a review writes the day. The name stays in the library: public copies and readers go by the day.
+  Such a note says "its record says reviewed and drafted with AI"; without who or day it says unreviewed. A note without the mark is reviewed by its maturity, as before.
+- **A connector, a draft or a peer's copy brings no review.** Where an origin changes the words, the review goes with them and the mark stays.
+- **"Traced to its source" needs a link other people can open**, in a library that marks; without one it goes out as a draft, marked unreviewed. A note marked high risk does not go out unreviewed there, and is put forward in none.
+- **Put forward shows what would go out**, field by field, before anything is pressed.
+- **What a waiting change says of a note is said of the words that were read.** An answer (the maturity, where it now is, who says so, the day), a public use, high risk cleared, or the publish flag: if the note's words changed on the trunk meanwhile, the change is stale, and *Keep mine* refuses to put it on the new ones, in the tray and in a proposal. All of these are stale too when where the note stands moved; *Keep mine* then keeps an answer and refuses the others. An answer goes or stays whole: *Take theirs* keeps nobody's name under an answer they gave up. **What takes a note back is never held up by words that moved, or by where the note stands** (out of public use, held, deprecated where that lets nothing out and makes nothing count as reviewed, high risk set, a draft over a review). Where its own field moved it is a conflict, as before, and *Keep mine* carries it. In a proposal any change of the record asks for a replay, as before, and *Keep mine* carries it. One exception: a withdrawal in the same waiting change as something wider, or an answer that says more (a public use and then *held*), waits for a press; *Take theirs* keeps the withdrawal and gives up the rest.
+- **A member that is not a person (an agent, an organization, a role) makes no agent's note more reviewed.** An answer, high risk cleared, the publish flag and the AI mark cleared are refused to it at every door, in every build and ratify too. Where it changes the words of a note a person answered, the answer goes with them, whole, and is shown going before anybody presses, save to one who approved before a replay. What takes a note back stays open to it; who may widen a public use is the group's own rule, as before.
+
+**Fixed**
+
+- What the Hub writes is what kms reads: a plain date or number in any field was read differently by kms, and one review's day written so made it refuse the whole plan of a library with an account.
+- The review page scrolled into nothing, an entry did not show its lead, and the library's own card was in the review queue.
+- A library whose account changed is refused in a sentence before anything is planned, written or sent, a dry run included; until now its unchanged notes were
+  skipped as already published and nobody was told. A record already split over two accounts is refused too. Closing is not stopped by it and says why.
+- **One address rule** for the knowledge system, the launcher and the network's reader.
+
+**Upgrading**
+
+- A library made before this shows what it showed until its owners turn `publish.unreviewed` on.
+- A `publish.base_url` with a port, or a name ending in .lan, .home, .test or .arpa, is refused at publish; so is one whose last part does not start with a letter.
+- A library whose account changed must be moved by hand: the sentence says how.
+- The name of a file a library was loaded from, and a path from someone's machine, go out on no surface and in no commit message. What a note says is not cut, and `data/kb` still holds the path: keep the library's repository private.
+- An agent's note said to be reviewed with no name or no day reads as unreviewed, in every library. Marks cleared by an earlier release do not come back, and nothing tells those notes apart.
+- A Hub pointed at the keeper's database with no leave-off list shows nothing of it. A snapshot over 14 days shows nobody.
+- Not covered by the rule on words that moved: `claim_status` and `consent_atproto` (only where `publish.claims` is on), the AI mark cleared by hand, and a change of the note between the review page's last reading and the answer being put in the tray (one request).
+- Still so: a person can clear the AI mark or set a maturity, a name or a day by hand, on a note's page; an edit by hand that changes the words of a reviewed agent's note keeps its review (the next round takes it); the public copy of an agent's draft that was reviewed once can carry the old day, which no reader takes for a review; a date written plain by hand is a date to kms; closing copies notes into `data/*.yaml`. In the Hub's commons table the Maturity column, the entry page's Fields list and the lane's heading show the record's own word; the lane and the head beside them say both.
+- Still so: where a person reviews a note after a member that is not a person proposed words on it, a replay of that proposal takes the review with the words and the proposal doesn't say so; an approval given before counts, and the strict governance check names that landing.
+- A member is known by the roster: an agent working under a person's git address, or in a person's own browser session, is that person to the Hub; a member with no kind is a person; an agent whose rules let it write `data/members.yaml` could make itself one; a proposal whose agent is no longer a member is taken for a person's.
+- The framework's own `review promote`, and a hand edit of `data/kb` in a clone, ask nobody.
+- A note without the AI mark is as before: an agent may say reviewed of it, and its words leave a person's review on it.
+
+### Portals
+
+**Added**
+
+- **A portal from a file in the group's repository** (`portals/<name>.yaml`), in two shapes. Built from the group's own public records, with a members' view and a public one.
+- **The first shape** draws an instance's own records (the network-map pack) or a knowledge commons: projects, proposals, organisations, the map, and **people, each only with their own yes** in the
+  private people file; `people: none` draws none. In the Hub, `/portal` draws it, and `/portal?view=members` for members. A Hub without the pack draws the sample page, and says so, as before.
+- **`GET /api/portal` is open to anyone** who can reach the Hub, signed in or not: the public model, what kms gives the public and what is confirmed. Without the pack it answers `{ "configured": false }`.
+  `/api/portal/members` is refused to the public.
+- **`npm run portal -- publish <name>` sends a first-shape portal to Cloudflare Pages**, with the wrangler login of whoever runs it. Only where the file has a `publish:` block and that view set to be
+  published; `--dry-run` sends nothing. Unless `--audience public` is said it is the MEMBERS' view, behind a shared login. **Do not publish a members' view with this version**, and publish nothing from it until the release that changes it: its publish is being changed, and the change is not in it.
+- **The second shape (`portal: 2`) is a wall of boards**: each has a source, a variant, a theme and a layer. Each item passes a membrane that admits a few named fields; the rest never leaves the source. Sources:
+  lists, development, repository, portals, calendar, account, members' folder, funding (co-fund's records), the network index, Certified's groups and updates, a library's own files, and a group's own library. A wall is **never sent
+  anywhere**: for a static host (GitHub Pages) there is a dry run only.
+- **Public and members' builds.** In a public build a members' board is dropped before anything of it is read, and the public target refuses a members' build.
+- **A wall that draws groups that did not ask to be on it** can be built and looked at, and the build says what it lacks; its dry run is refused without a page where a group asks (`leave_off`) and a build
+  given the keeper's list. The page where a group asks is a plain https page: no email, phone or message app.
+- **One rule for who asked to be left off**, the window's own file. With no list the keeper's database is not opened, and a Hub's wall says so in a sentence; a list that is not one is refused. A snapshot past 14 days shows
+  nothing of it.
+- An agent's note says both or unreviewed, never reviewed alone. On latest, notes and a library's tiles, a title that states an amount of money, where it can tell that it does, is drawn only on its own group's page, and the build says how many were kept out.
+  Where a group is, only to about 10 km: a finer point is drawn as none.
+- **The first shape and the AI mark.** Of a record an agent drafted, the public view asks, of every kind, a review's maturity, a real day that has come and who reviewed it. Each note in the public model's list that has something to say of its review says it, and an agent's note is never dated by its review.
+- Starters (project, group, network, shelf, library), the Hub's Portals page (it lists, previews and shows the dry run), six themes with their fonts and licences.
+
+**Changed**
+
+- The house map and the portal's page gained drawings the portals need (HouseMap, MapPlate, PortalPage); one width token (`--w-portal-board`) is new in the house skin, and its copy in kms follows.
+
+**Upgrading**
+
+- A file of the first shape is read strictly: an unknown key or value stops the build and names the file.
+- `package.json` has one new script, `portal`, which runs the one in `packages/admin`. `tests/clone-manifest.txt` has one new line, for the new `docs/PORTALS.md`.
+- `npm run portal -- build` makes the MEMBERS' site unless `--audience public` is said.
+- Walls that read the network's index need `ORG_OS_NETWORK_LEAVE_OFF` (or `--leave-off`) when the index is the keeper's database.
+- Known: the Hub's **New portal** is refused, always ("portals/… is not a governed file, so it has no editor here. Nothing was staged."). Start one with `npm run portal -- new <name> --starter <kind>`. An empty list on that page still says "start one below".
+- Known: each press of Plan leaves a folder in the machine's temporary place, and the answer names it. A board of an account says "its own account": it cannot know that an account is a test one.
+
+### Giving up a merge
+
+**Fixed**
+
+- **Giving up a merge no longer refuses a file nobody edited.** A file put back byte for byte, or only touched, in a later second was refused and the merge was left pending. Only a real edit is refused now.
+- **A ratify that fails on a new file no longer stays stuck.** Each file is staged on its own.
+- The Hub's list of git commands gains `update-index`, in one shape: it refreshes the index and changes no file.
+
+### The consent page
+
+**Fixed**
+
+- The consent page names the Hub it is for: the instance's own name, or its address where it has none. Every Hub's said "ReFi DAO Hub".
+
+### Ratify, and a title that states a sum
+
+**Fixed**
+
+- **Ratify always rebuilds what it merges from what was approved**, and, on a Hub that writes, an open proposal's page draws its diff from the same.
+- **A title that states a sum is known by more of the ways a sum is written**: every sign and code of money, before or after a number, and the words about a large one. A title of more than 300 characters is not read, and is kept off other groups' pages.
+
+**Known**
+
+- Where a Hub's writes are off, and of a closed proposal, the page draws its branch.
+- The first visit to an open proposal after a Hub starts builds it, which takes about a second and runs the repository's hooks. One that can't be built is shown without a diff, with the reason.
+- Not told of a title: a sum in words ("half a million", "40 bucks"), and a token that is in no list.
+- The build says of every title it keeps out that it "states an amount of money"; of one over 300 characters it cannot know that.
+
 ## [0.7.7] — 2026-11-26
 
 **0.7.7 gives the network's records their real authority, `org.orgosnetwork`, and counts an instance's published address as its own.** The org-os network fixed its domain,
