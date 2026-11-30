@@ -12,6 +12,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { BoardPage, WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
 import { HttpError } from '../../errors.ts'
+import { knownActorOf } from '../../request.ts'
 import { stateDir } from '../../state.ts'
 import { listPortals, PortalConfigError, readPortalFile } from '../config.ts'
 import { PortalExists, starterText } from './new.ts'
@@ -111,10 +112,16 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     try { return c.json(starterText(repo, c.req.query('name') ?? '', c.req.query('starter') ?? '')) } catch (e) { return asHttp(e) }
   })
 
-  // who asked to be left off (spec §4): how many, and one added or taken off. Who is on it is in no answer.
+  // who asked to be left off (spec §4): how many, and one added or taken off. Who is on it is in no answer. A person changes it and nobody
+  // else, asked before what was sent is looked at: an agent that may draft a page may not say who is on it.
+  const person = (c: Context): string => {
+    const a = knownActorOf(c)
+    if (a.kind !== 'person') throw new HttpError(403, 'Only a person of the group changes the list of who asked not to be shown.')
+    return a.id
+  }
   app.get('/api/leave-off', c => c.json(listSays(place)))
-  app.post('/api/leave-off/start', async c => { await json(c); return c.json(startList(place)) })
-  app.post('/api/leave-off', async c => c.json(changeList(place, await json(c))))
+  app.post('/api/leave-off/start', async c => { const by = person(c); await json(c); return c.json(startList(place, by)) })
+  app.post('/api/leave-off', async c => { const by = person(c); return c.json(changeList(place, await json(c), by)) })
 
   // the screen's draft (spec 2026-11-29 §3): what the file says, a draft checked and turned into the file, a draft drawn. A draft
   // is sent as JSON and nothing else, so a page of another site can send none; none of these writes.

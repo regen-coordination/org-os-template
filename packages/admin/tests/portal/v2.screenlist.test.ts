@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -7,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { withRequest } from '../../server/request.ts'
 import { readLeaveOff } from '../../server/portal/v2/leaveOff.ts'
 
 // The keeper's list from the screen (spec 2026-11-29 §4): in the Hub's own state folder and never in the repository; how many are on
@@ -22,7 +24,10 @@ const FILE = 'portal: 2\nstarter: network\ntheme: atlas\ncopy: { title: T, headl
 function hub(named?: string) {
   const repo = mkdtempSync(join(tmpdir(), 'portal-lr-')), state = join(mkdtempSync(join(tmpdir(), 'portal-ls-')), 'state'), dir = reading(); mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'x.yaml'), FILE)
   writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: p.yaml }\n'); writeFileSync(join(repo, 'p.yaml'), 'people: []\n')
+  for (const a of [['init', '-q'], ['config', 'user.email', 'keeper@example.org']]) execFileSync('git', a, { cwd: repo, stdio: 'pipe' })
+  mkdirSync(join(repo, 'data')); writeFileSync(join(repo, 'data', 'members.yaml'), 'members:\n  - { id: keeper, name: Keeper, kind: person, handles: { git: keeper@example.org } }\n')
   const app = new Hono(); app.onError((e, c) => c.json({ error: e.message }, (e instanceof HttpError ? e.status : 500) as 400))
+  app.use('/api/*', withRequest({ repo, hosted: false, membership: null }))
   mountWalls(app, { repo, state, appDist: join(repo, 'none'), fetch: (() => { throw new Error('no fetch') }) as never, ...(named ? { leaveOffNamed: named } : {}), open: file => ({ index: openIndex(dir, file ? { leaveOff: readLeaveOff(file) } : {}) }) })
   const post = async (path: string, body: unknown = {}, type = 'application/json') => { const r = await app.request(path, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) }); const text = await r.text(); return { status: r.status, text, json: text.startsWith('{') ? JSON.parse(text) : undefined } }
   const get = async (path: string) => { const r = await app.request(path); return { status: r.status, text: await r.text() } }
