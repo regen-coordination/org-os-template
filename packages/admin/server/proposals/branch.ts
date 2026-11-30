@@ -93,8 +93,9 @@ export function buildFailureWords(err: Error): { words: string; left: string | n
 }
 
 /** How a build commits: `change` names the content commit's `Org-Change`; `ident` authors and commits it (L5 spec §6.4:
- *  `commitIdent` of the actor whose act builds it, the house for a signed-in actor; absent, git's identity, as 0.6). */
-export interface BuildOptions { change?: string; ident?: GitIdent }
+ *  `commitIdent` of the actor whose act builds it, the house for a signed-in actor; absent, git's identity, as 0.6).
+ *  `fresh`: the ref moves to the commit this build makes, whatever it held: nothing is kept, and `tip` is that commit. */
+export interface BuildOptions { change?: string; ident?: GitIdent; fresh?: boolean }
 
 /**
  * Build `proposal/<id>` on `fromRev` (the trunk tip `T`), or leave it be when it already holds exactly that.
@@ -176,7 +177,7 @@ export async function buildBranch(repo: string, proposal: BranchProposal, fromRe
 
   // 5. the ref moves only when the tree differs (the idempotence rule), or the tip says it holds another rev
   const tree = await resolveRev(repo, `${commit}^{tree}`)
-  if (old !== null && (await resolveRev(repo, `${old}^`)) === from && (await resolveRev(repo, `${old}^{tree}`)) === tree && (await builtRev(repo, id)) === rev) {
+  if (!opts.fresh && old !== null && (await resolveRev(repo, `${old}^`)) === from && (await resolveRev(repo, `${old}^{tree}`)) === tree && (await builtRev(repo, id)) === rev) {
     return { tip: old, from, moved: false }
   }
   try {
