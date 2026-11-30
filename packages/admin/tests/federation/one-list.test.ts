@@ -8,9 +8,11 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_LIST } from '../../server/network-index/read.ts'
+import { listFile } from '../../server/portal/v2/leaveOffList.ts'
 import { startServer, type Running } from '../../server/serve.ts'
 import { stateDir } from '../../server/state.ts'
 import { makeFixtureRepo, removeFixtureRepo } from '../fixtures.ts'
+import { asGitRepo, makeKmsInstance } from '../server/knowledge/fixture.ts'
 
 const SEEDS = 'did:plc:seedlibraryaaaaaaaaaaaaa', OTHER = 'did:plc:somebodyelseaaaaaaaaaaa', SITE = 'https://seeds.example'
 const NOTE = 'xyz.example.kb.claimEvidence', PROFILE = 'org.orgosnetwork.profile'
@@ -35,7 +37,7 @@ function keepers(): string {
   for (const r of RECORDS) db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,NULL)').run(r.uri, r.did, r.collection, 'k', 'bafy-1', JSON.stringify(r.value))
   db.close(); return p
 }
-const start = async (networkIndex: string) => { server = await startServer({ repo, port: 0, appDist: join(root, 'dist'), networkIndex, fetch: (() => { throw new Error('nothing is fetched here') }) as never } as never) }
+const start = async (networkIndex: string, at = repo) => { server = await startServer({ repo: at, port: 0, appDist: join(root, 'dist'), networkIndex, fetch: (() => { throw new Error('nothing is fetched here') }) as never } as never) }
 const ask = async (path: string, init?: RequestInit) => { const r = await fetch(`http://127.0.0.1:${server!.port}${path}`, init); return { status: r.status, text: await r.text() } }
 const post = (path: string, body: unknown = {}) => ask(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 /** Who of the Hub's readers shows the group: the window, the library across groups, one subject's shelf, a portal. */
@@ -83,6 +85,14 @@ describe.each([['a snapshot', snapshot], ['the keeper’s database', keepers]] a
   it('one that can’t be looked at is not taken for none: a file where its folder should be', async () => {
     mkdirSync(dirname(dirname(place())), { recursive: true }); writeFileSync(dirname(place()), 'x'); await start(make()); expect(await shown()).toEqual(NOBODY)
   })
+  it('one that can’t be looked at is not taken for none: its folder a link to nothing', async () => {
+    mkdirSync(dirname(dirname(place())), { recursive: true }); symlinkSync(join(root, 'not-mounted'), dirname(place())); await start(make()); expect(await shown()).toEqual(NOBODY)
+  })
+  it('its folder a link to a folder that is there: the list in it is the list', async () => {
+    mkdirSync(join(root, 'elsewhere')); writeFileSync(join(root, 'elsewhere', 'leave-off.json'), JSON.stringify({ dids: [SEEDS], sites: [], checked: [] }))
+    mkdirSync(dirname(dirname(place())), { recursive: true }); symlinkSync(join(root, 'elsewhere'), dirname(place())); await start(make()); expect(await shown()).toEqual(NOBODY)
+    writeFileSync(join(root, 'elsewhere', 'leave-off.json'), '{"dids":[]}'); expect(await shown()).toEqual(ALL)
+  })
   it.runIf(process.getuid?.() !== 0)('one that can’t be looked at is not taken for none: a folder that is closed', async () => {
     lay('{"dids":[]}'); await start(make()); expect(await shown()).toEqual(ALL); chmodSync(dirname(place()), 0); expect(await shown()).toEqual(NOBODY)
   })
@@ -102,5 +112,29 @@ describe('with no list at all', () => {
   it('a snapshot is shown: it was written with one', async () => { await start(snapshot()); expect(await shown()).toEqual(ALL) })
   it('the keeper’s database is not, in any of the four, and the window says why', async () => {
     await start(keepers()); expect(await shown()).toEqual(NOBODY); expect((await ask('/api/federation/window')).text).toContain(NO_LIST)
+  })
+})
+describe('whether there is a list, asked of the place alone', () => {
+  const at = () => join(root, 'hubs', 'one'), file = () => join(at(), 'portals', 'leave-off.json'), asked = () => listFile({ state: at() })
+  it('nothing there at all: none', () => { expect(asked()).toBeUndefined() })
+  it('the Hub’s folder and no list in it: none', () => { mkdirSync(join(at(), 'portals'), { recursive: true }); expect(asked()).toBeUndefined() })
+  it('the Hub’s folder a link to one that is there, with no list in it: none', () => { mkdirSync(join(root, 'disk')); mkdirSync(dirname(at())); symlinkSync(join(root, 'disk'), at()); expect(asked()).toBeUndefined() })
+  it('the Hub’s folder a link to nothing (a disk that is not there): there is one, and nobody can read it', () => { mkdirSync(dirname(at())); symlinkSync(join(root, 'disk'), at()); expect(asked()).toBe(file()) })
+  it('the folder above it a link to nothing: the same', () => { symlinkSync(join(root, 'disk'), dirname(at())); expect(asked()).toBe(file()) })
+  it('the folder above it a file: the same', () => { writeFileSync(dirname(at()), 'x'); expect(asked()).toBe(file()) })
+  it('a link that turns round on itself: the same', () => { mkdirSync(dirname(at())); symlinkSync(at(), at()); expect(asked()).toBe(file()) })
+  it('a folder where the list should be: there is one, and nobody can read it', () => { mkdirSync(file(), { recursive: true }); expect(asked()).toBe(file()) })
+  it('the named one is the list, whatever stands there', () => { expect(listFile({ state: at(), named: '/x/l.json' })).toBe('/x/l.json') })
+})
+describe('an entry’s own shelf', () => {
+  it('a group on the list is not beside an entry either', async () => {
+    const mine = asGitRepo(makeKmsInstance())
+    try {
+      const file = join(mine.dir, 'data/kb/encyclopedia-entry.yaml'); writeFileSync(file, readFileSync(file, 'utf8').replace(/^( +)title: Living mulch$/m, '$1title: Living mulch\n$1domain: seed-keeping'))
+      await start(snapshot(), mine.dir); const beside = async () => (await ask('/api/knowledge/across/entry/encyclopedia-entry/living-mulch')).text
+      expect(await beside()).toContain('A note on keeping seed')
+      const list = join(stateDir(mine.dir), 'portals', 'leave-off.json'); mkdirSync(dirname(list), { recursive: true }); writeFileSync(list, JSON.stringify({ dids: [SEEDS], sites: [], checked: [] }))
+      expect(await beside()).not.toContain('A note on keeping seed'); writeFileSync(list, '{"dids":'); expect(await beside()).not.toContain('A note on keeping seed')
+    } finally { await server?.close(); server = undefined; mine.cleanup() }
   })
 })

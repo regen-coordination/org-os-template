@@ -3,7 +3,7 @@
  *  are on it is said; who is, never: what was asked to be added or taken off is not repeated, in an answer or an error.
  *  Each change is written down beside it first (leave-off-changes.jsonl): when, the member who made it, what was done and how many are
  *  on the list after it; never who. A change that can't be written down is not made. */
-import { appendFileSync, chmodSync, lstatSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, lstatSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { leaveOffOf } from '../../../../show-rule/src/leave-off.mjs'
 import { HttpError } from '../../errors.ts'
@@ -12,9 +12,16 @@ import { readLeaveOff, type LeaveOff } from './leaveOff.ts'
 export interface ListPlace { /** The Hub's state folder. */ state: string; /** The one named for this Hub, where one is. */ named?: string }
 export interface ListSays { where: 'named' | 'here' | 'none'; /** How many are on it; null for one that can't be read. */ count: number | null }
 const ours = (p: ListPlace) => join(p.state, 'portals', 'leave-off.json')
-/** Whether something is there. Only its not being there is an answer of no: what can't be looked at (a link to nothing, a closed folder) is
- *  there, and then nobody can read it, so nobody is shown; taken for no list, everybody would be. */
-const there = (file: string): boolean => { try { lstatSync(file); return true } catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT' } }
+/** Whether a list is there. Only what is seen not to be there is none: the file is gone, and the nearest thing above it is a folder that
+ *  can be looked at. What can't be (a link to nothing, there or above, as a disk that is not mounted; a closed folder) may hold one, so it
+ *  is there, and nobody can read it and nobody is shown: taken for no list, everybody would be. */
+function there(file: string): boolean {
+  for (let at = file; ; at = dirname(at)) {
+    try { lstatSync(at) } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT' && at !== dirname(at)) continue; return true }
+    if (at === file) return true
+    try { statSync(at); return false } catch { return true }
+  }
+}
 /** The file in force, for everything of this Hub that reads the network (the portals, the window, the shelf; serve.ts hands it to each):
  *  the named one, whatever it holds; else the screen's, once there is one; else none. Asked at each reading. */
 export const listFile = (p: ListPlace): string | undefined => p.named ?? (there(ours(p)) ? ours(p) : undefined)
