@@ -202,7 +202,7 @@
 .pf-change { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-meta); }
 .pf-change li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 .pf-change .k { color: var(--mute); }
-.pf-change .was { color: var(--faint); }
+.pf-change .was { position: relative; color: var(--faint); }
 .pf-body .btn { justify-self: start; }
 
 /* Connect (the window, W3): the panel's four lines and its one field; a reason or a note under another group's note. */

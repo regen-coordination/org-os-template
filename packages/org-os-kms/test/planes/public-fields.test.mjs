@@ -16,6 +16,7 @@ const base = {
   maturity: "reviewed",
   public_use: "ok-with-caveat",
   ai_assisted: true,
+  reviewed_by: "steward-a",
   last_reviewed: "2026-09-21",
   source_lineage: "repos/ReFi-Barcelona/notes/x.md",
   provenance: {

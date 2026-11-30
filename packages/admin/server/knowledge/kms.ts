@@ -75,6 +75,8 @@ export interface Kms {
   buildCommons: (input: any) => any
   readReads: (dir: string) => Record<string, any>
   readManifest: (dir: string) => any
+  /** Why nothing may be published to `did` from this manifest, or null. An older kms in the instance has no such check. */
+  otherAccountReason?: (manifest: any, did: string | null | undefined) => string | null
   planeRole: (config: any) => string | null
   slugFromRef: (ref: string) => string
   glyphFor: (schema: string, entities?: any) => string
@@ -87,6 +89,8 @@ export interface Kms {
   isPublishable: (object: Record<string, unknown>, opts?: { schema?: string; types?: string[] }) => boolean
   publishableTypes: (config: any) => string[]
   publicView: (object: Record<string, unknown>) => Record<string, unknown>
+  /** A note as it goes out: traced with no link others can open is a draft, where the library marks (kms's `asShown`). */
+  asShown: (object: Record<string, unknown>, config: any) => Record<string, unknown>
   privateFields: readonly string[]
   publishablePublicUse: readonly string[]
   /** kms's own field labels (KI K-14), so a field row is named as the page names it. */
@@ -115,7 +119,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
   const present = kmsPresence(repo)
   if (!present.ok) return present
   try {
-    const [fw, config, gate, model, reads, manifest, role, icons, labels, client] = await Promise.all([
+    const [fw, config, gate, model, reads, manifest, role, icons, labels, client, unreviewed] = await Promise.all([
       load(repo, 'framework.mjs'),
       load(repo, 'config.mjs'),
       load(repo, 'gate.mjs'),
@@ -126,6 +130,8 @@ export async function kms(repo: string): Promise<KmsLoad> {
       load(repo, 'house/icons.mjs'),
       load(repo, 'pages/labels.mjs'),
       load(repo, 'atproto/client.mjs'),
+      // A copy of kms from before this rule has no such module or function, and shows a note as it is.
+      load(repo, 'unreviewed.mjs').catch(() => ({})),
     ]) as any[]
     return {
       ok: true,
@@ -136,6 +142,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         buildCommons: model.buildCommons,
         readReads: reads.readReads,
         readManifest: manifest.readManifest,
+        otherAccountReason: manifest.otherAccountReason,
         planeRole: role.planeRole,
         slugFromRef: manifest.slugFromRef,
         glyphFor: icons.glyphFor,
@@ -147,6 +154,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         isPublishable: fw.isPublishable,
         publishableTypes: fw.publishableTypes,
         publicView: fw.publicView,
+        asShown: unreviewed.asShown ?? ((o: Record<string, unknown>) => o),
         privateFields: fw.PRIVATE_FIELDS ?? [],
         publishablePublicUse: fw.PUBLISHABLE_PUBLIC_USE ?? [],
         labelFor: labels.labelFor,

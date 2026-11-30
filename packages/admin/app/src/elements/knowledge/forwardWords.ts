@@ -17,6 +17,14 @@ export function standingWords(s: Standing, me: string | null): string | null {
   }
 }
 
+const FIELDS: Record<string, string> = { public_use: 'Public use', maturity: 'Maturity' }
+const inWords = (v: unknown): string => { const t = String(v ?? '').replace(/[_-]+/g, ' ').trim(); return t === '' ? 'not set' : t[0]!.toUpperCase() + t.slice(1) }
+
+/** The change it proposes, in words a member reads, and only what it changes. */
+export function changeWords(change: { field: string; before: unknown; after: unknown }[]): { field: string; label: string; was: string; becomes: string }[] {
+  return change.filter(c => c.before !== c.after).map(c => ({ field: c.field, label: FIELDS[c.field] ?? inWords(c.field), was: inWords(c.before), becomes: inWords(c.after) }))
+}
+
 /** The standing's short word, for a row's mark on the shelf. */
 export function standingShort(s: Standing): string | null {
   const words: Record<Standing['state'], string | null> = { awaiting: 'Awaiting review', accepted: 'Accepted', 'on-the-shelf': null, 'not-accepted': 'Not accepted', withdrawn: 'Withdrawn', expired: 'Expired', none: null }
@@ -25,4 +33,5 @@ export function standingShort(s: Standing): string | null {
 
 export const ASKING = 'Putting forward is asking, not publishing. If the group accepts, the next publishing run puts it in the collection.'
 export const OTHERS = 'Your change holds other edits. Apply or propose them first, then put this forward on its own.'
+export const YOU_MAY = 'you may. Your group’s rules let you apply it yourself.'
 export const DIRECT = 'Your group’s rules let you publish this yourself: apply it from your change.'

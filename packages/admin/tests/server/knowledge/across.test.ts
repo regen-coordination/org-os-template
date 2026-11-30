@@ -1,7 +1,7 @@
 /** The window's read routes (W1): across groups, one subject's shelf, and an entry's shelf. Against a temp kms instance
  *  and a temp network index: the group's own notes, ReFi-DAO-like commons notes, the group's own published record, a
  *  private peer's note and a profile. Read-only: nothing on disk changes. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -70,8 +70,10 @@ beforeEach(() => {
   ].join('\n'))
   dir = mkdtempSync(join(tmpdir(), 'window-index-'))
   indexFile = join(dir, 'index.sqlite')
+  // The keeper’s database needs a list of who asked to be left off (tests/network-index/leave-off.test.ts): an empty one here.
+  const list = join(dir, 'leave-off.json'); writeFileSync(list, '{"dids":[]}'); vi.stubEnv('ORG_OS_NETWORK_LEAVE_OFF', list)
 })
-afterEach(() => { instance.cleanup(); rmSync(dir, { recursive: true, force: true }) })
+afterEach(() => { vi.unstubAllEnvs(); instance.cleanup(); rmSync(dir, { recursive: true, force: true }) })
 
 const deps = (indexPath: string | null = indexFile): AcrossDeps => ({ repo: instance.dir, indexPath, now: () => NOW })
 

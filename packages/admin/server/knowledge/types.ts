@@ -4,7 +4,7 @@
  *  than parsing `data/kb/*.yaml` a second way. The one write (a prepared edit's apply, T3) is its own module. */
 
 /** The four lanes, in the order the standline draws them (spec §3). */
-export type LaneId = 'draft' | 'awaiting' | 'published' | 'internal'
+export type LaneId = 'draft' | 'awaiting' | 'reviewed' | 'published' | 'internal'
 
 /** What the mark on a row is: L4 §6.1's shape and its word, together (never colour alone). */
 export interface Mark { shape: 'needs' | 'open' | 'ok' | 'done' | 'closed' | 'failed' | 'aged'; word: string }
@@ -109,6 +109,19 @@ export interface RefRow { slug: string; title: string; kind: string; glyph: stri
 
 /** A provenance row: a field, its value (or its absence), and whether the projection keeps it. */
 export interface ProvenanceRow { field: string; value: string | null; published: boolean }
+
+/** One thing there is to draft from an added file (a long file is several). */
+export interface LoadingOrder { id: string; source: string; part: string | null; state: 'waiting' | 'drafting' | 'drafted' | 'taken' | 'refused'; drafts: number; problems: string[]; ask: string }
+/** `leftOut`: git leaves added files and drafts out here, so files may be added. */
+export interface Loading { configured: boolean; reason: string | null; leftOut: boolean; orders: LoadingOrder[] }
+
+/** One note awaiting a person (the review queue), with what it says. */
+export interface ReviewNote { record: string; type: string; slug: string; title: string; why: string; drafted: boolean; maturity: string | null; publicUse: string | null; version: string; fields: { field: string; label: string; value: string }[]
+  /** It names no link others can open, so "Traced to its source" would go out as unreviewed (only where the library marks). */
+  sourceless: boolean }
+/** The notes awaiting a person, by the source they came from (null: they name none); and, apart and not counted, the agent's notes
+ *  a person already answered with another answer than Reviewed. */
+export interface ReviewQueue { configured: boolean; reason: string | null; count: number; groups: { source: string | null; notes: ReviewNote[] }[]; answered: ReviewNote[] }
 
 export interface FieldRow { field: string; label: string; value: string; kind: 'text' | 'longtext' | 'mono' | 'list' }
 

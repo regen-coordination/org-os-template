@@ -4,6 +4,7 @@
 import { execSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parse, stringify } from 'yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Hono } from 'hono'
 import { createApp } from '../../../server/app.ts'
@@ -11,9 +12,11 @@ import { mountProposals } from '../../../server/proposals/routes.ts'
 import { PUT_FORWARD_AI } from '../../../lib/workspace/put-forward.mjs'
 import { readLedger, updateEntry } from '../../../server/proposals/ledger.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
+import { previewEntry } from '../../../server/knowledge/gate.ts'
+import { readKnowledge } from '../../../server/knowledge/read.ts'
 import { putForwardOf } from '../../../server/knowledge/put-forward.ts'
 import { shelfViewOf } from '../../../server/knowledge/across.ts'
-import { PUT_FORWARD_SET } from '../../../lib/workspace/put-forward.mjs'
+import { AS_REVIEWED } from '../../../lib/workspace/put-forward.mjs'
 import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
@@ -73,10 +76,7 @@ describe('what putting forward would do', () => {
     expect(got.body).toMatchObject({
       record: RECORD, title: 'Staff handbook', lane: 'internal', offered: true, unavailable: null,
       standing: { state: 'none', proposal: null },
-      change: [
-        { field: 'public_use', before: 'internal-only', after: 'reviewed-for-explanation' },
-        { field: 'maturity', before: 'reviewed', after: 'reviewed' },
-      ],
+      change: [{ field: 'public_use', before: 'internal-only', after: 'reviewed-for-explanation' }],
       decides: { direct: false, proposable: true },
       name: 'Example DAO', account: 'did:plc:exampledao', shelf: 'funding-public-goods',
     })
@@ -89,6 +89,64 @@ describe('what putting forward would do', () => {
     writeFileSync(join(dir, 'kms.yaml'), readFileSync(join(dir, 'kms.yaml'), 'utf8').replace('  types_opt_in: [source-system]', '  types_opt_in: [source-system]\n  types_opt_out: [encyclopedia-entry]'))
     const got = await putForwardOf(dir, 'encyclopedia-entry', 'staff-handbook', { unknown: '' }, { now: FIXTURE_NOW })
     expect(got.unavailable).toBe('Your library does not publish Encyclopedia entry entries.')
+  })
+
+  const handbook = (dir: string, set: [string, string][]) => {
+    const f = join(dir, 'data/kb/encyclopedia-entry.yaml'); const doc = parse(readFileSync(f, 'utf8'))
+    for (const [k, v] of set) doc.entries['staff-handbook'][k] = v
+    writeFileSync(f, stringify(doc)); git(dir, 'commit -qam "fixture: the handbook"')
+    return putForwardOf(dir, 'encyclopedia-entry', 'staff-handbook', { unknown: '' }, { now: FIXTURE_NOW })
+  }
+  it('a note traced to its source: offered, marked unreviewed, its maturity not in the change', async () => {
+    expect(await handbook(world(), [['maturity', 'source-linked'], ['reviewed_by', 'member-b']])).toMatchObject({
+      offered: true, unavailable: null, change: [{ field: 'public_use', before: 'internal-only', after: 'source-linked-unreviewed' }],
+    })
+  })
+  it('the public face it would go out with: every field, as it would be, and nothing that stays home', async () => {
+    const got = await handbook(world(), [['maturity', 'source-linked'], ['reviewed_by', 'member-b'], ['ai_assisted', 'x'], ['notes', 'PRIVATE'], ['source_lineage', 'sources/call with Ana.md']])
+    const face = Object.fromEntries(got.face.map(f => [f.field, f.value]))
+    expect(face).toMatchObject({ title: 'Staff handbook', maturity: 'source-linked', public_use: 'source-linked-unreviewed', domain: 'funding-public-goods' })
+    for (const no of ['notes', 'reviewed_by', 'source_lineage', 'id']) expect(face, no).not.toHaveProperty(no)
+    expect(JSON.stringify(got.face)).not.toMatch(/PRIVATE|Ana|member-b/)
+    expect(got.face[0]!.field).toBe('title'); for (const f of got.face) { expect(typeof f.value).toBe('string'); expect(f.label).not.toBe('') }
+  })
+  it('and it is what kms writes: the same fields with the same values as its own public file', async () => {
+    const dir = world(); const got = await handbook(dir, [['provenance', { origin: 'A book, 1999', surfaced_by: 'x', transformation: 'quoted' }], ['tags', ['soil', 'water']]] as never)
+    const { createRequire } = await import('node:module')
+    const { publicView } = createRequire(new URL('../../../../org-os-kms/src/map.mjs', import.meta.url))('./framework.mjs') as { publicView: (o: unknown) => Record<string, unknown> }
+    const after = { ...parse(readFileSync(join(dir, 'data/kb/encyclopedia-entry.yaml'), 'utf8')).entries['staff-handbook'], ...Object.fromEntries(got.change.map(c => [c.field, c.after])) }
+    const { id: _id, ...view } = publicView(after)
+    expect(got.face.map(f => f.field).sort()).toEqual(Object.keys(view).sort())
+    expect(got.face.find(f => f.field === 'tags')!.value).toBe('soil, water'); expect(got.face.find(f => f.field === 'provenance')!.value).toBe('origin: A book, 1999 · transformation: quoted')
+  })
+  it('traced, with no link others can open: in a library that marks, its public face says draft, and its own page’s data too', async () => {
+    const marked = () => { const dir = world(); const k = join(dir, 'kms.yaml'); writeFileSync(k, readFileSync(k, 'utf8').replace('publish:\n', 'publish:\n  unreviewed: marked\n')); return dir }
+    const said = async (dir: string, lineage: string) => (await handbook(dir, [['maturity', 'source-linked'], ['reviewed_by', 'member-b'], ['source_lineage', lineage]])).face.find(f => f.field === 'maturity')!.value
+    expect(await said(marked(), 'A book, 1999')).toBe('draft')
+    const dir = marked(); expect(await said(dir, 'https://example.org/report')).toBe('source-linked')
+    expect(await said(world(), 'A book, 1999')).toBe('source-linked')
+    const bare = marked(); const got = await handbook(bare, [['maturity', 'source-linked'], ['reviewed_by', 'member-b'], ['source_lineage', 'A book, 1999']])
+    expect(got).toMatchObject({ offered: true, unavailable: null })
+    const f = join(bare, 'data/kb/encyclopedia-entry.yaml'); const doc = parse(readFileSync(f, 'utf8')); doc.entries['staff-handbook'].public_use = 'source-linked-unreviewed'; writeFileSync(f, stringify(doc))
+    const twin = (await previewEntry(bare, 'encyclopedia-entry', 'staff-handbook', { now: FIXTURE_NOW })).json; expect(twin).toMatchObject({ maturity: 'draft' })
+    expect(parse(readFileSync(f, 'utf8')).entries['staff-handbook'].maturity).toBe('source-linked')
+  })
+  it('a withdrawn note stays withdrawn: putting forward does not release it, and says why', async () => {
+    expect((await handbook(world(), [['maturity', 'held']])).unavailable).toBe('Even if accepted, it would not be published: it is withdrawn.')
+  })
+  it('a gated pack’s record has no place for the mark: in a library that marks, an unreviewed one is unavailable, in kms’s words', async () => {
+    const dir = world()
+    const marks = join(dir, 'kms.yaml')
+    writeFileSync(marks, readFileSync(marks, 'utf8').replace('publish:\n  types_opt_in: [source-system]', 'extensions: [org-os-needs-offers]\npublish:\n  unreviewed: marked\n  types_opt_in: [source-system, need]'))
+    const need = (maturity: string) => {
+      writeFileSync(join(dir, 'data/kb/need.yaml'), stringify({ schema_version: '1.0', entries: { seeds: { title: 'Seeds', type: 'need', id: 'id-seeds', subject: 'x', category: 'goods', text: 'Seeds.', status: 'open', visibility: 'public', maturity, reviewed_by: 'member-b', ai_assisted: false, public_use: 'not-public-yet' } } }))
+      git(dir, 'add -A'); git(dir, `commit -qm "fixture: ${maturity}"`)
+      return putForwardOf(dir, 'need', 'seeds', { unknown: '' }, { now: FIXTURE_NOW })
+    }
+    expect((await need('source-linked')).unavailable).toBe('Even if accepted, it would not be published: not reviewed: its public record has no place for the mark.')
+    expect((await need('reviewed')).unavailable).toBeNull()
+    // A kind of the framework's own has the place.
+    expect(await handbook(dir, [['maturity', 'source-linked']])).toMatchObject({ unavailable: null, change: [{ field: 'public_use', after: 'source-linked-unreviewed' }] })
   })
 
   it('a published note, and a peer’s copy, are not offered', async () => {
@@ -109,7 +167,7 @@ describe('where it stands', () => {
   it('put forward through the house’s own proposal: awaiting, with its id; withdrawn: offered again; the shelf says the same', async () => {
     const dir = world()
     const app = appOf(dir)
-    expect((await call(app, '/api/changes/ops', json('POST', { ops: [{ op: 'update', record: RECORD, set: { ...PUT_FORWARD_SET } }] }))).status).toBe(200)
+    expect((await call(app, '/api/changes/ops', json('POST', { ops: [{ op: 'update', record: RECORD, set: { ...AS_REVIEWED } }] }))).status).toBe(200)
     const proposed = await call(app, '/api/proposals', json('POST', { title: 'Put forward: Staff handbook' }))
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(201)
     const id = String(proposed.body.id)
@@ -137,13 +195,26 @@ describe('a note a person has to review first', () => {
     git(dir, `commit -qam "fixture: ${file}"`)
   }
   const of = (dir: string) => putForwardOf(dir, 'claim-evidence', 'seed-swap-notes', { unknown: '' }, { now: FIXTURE_NOW })
-  const put = [{ op: 'update', record: DRAFT, set: { ...PUT_FORWARD_SET } }]
+  const put = [{ op: 'update', record: DRAFT, set: { ...AS_REVIEWED } }]
 
   it('an agent’s draft is not offered, and says why; once a person answers for it, it is', async () => {
     const dir = world()
     expect(await of(dir)).toMatchObject({ offered: false, reviewFirst: 'Review it first: an agent drafted this note and no person has reviewed it.' })
-    edit(dir, 'ai_assisted: true', 'ai_assisted: false')
-    expect(await of(dir)).toMatchObject({ offered: true, reviewFirst: null })
+    edit(dir, 'maturity: raw', "maturity: reviewed\n    reviewed_by: member-b\n    last_reviewed: '2026-11-29'")
+    const got = await of(dir); expect(got).toMatchObject({ offered: true, reviewFirst: null, change: [{ field: 'public_use', after: 'reviewed-for-explanation' }] })
+    expect(Object.fromEntries(got.face.map(f => [f.field, f.value]))).toMatchObject({ maturity: 'reviewed', ai_assisted: 'yes' })
+  })
+  it('and wherever the Hub draws it, its mark says both, never reviewed alone', async () => {
+    const dir = world(); edit(dir, 'maturity: raw', "maturity: reviewed\n    reviewed_by: member-b\n    last_reviewed: '2026-11-29'")
+    const row = (await readKnowledge(dir, { now: FIXTURE_NOW })).lanes.flatMap(l => l.rows).find(r => r.slug === 'seed-swap-notes')!
+    expect(row).toMatchObject({ lane: 'reviewed', mark: { shape: 'done', word: 'Its record says reviewed and drafted with AI' } })
+    edit(dir, '    reviewed_by: member-b\n', ''); const unnamed = (await readKnowledge(dir, { now: FIXTURE_NOW })).lanes.flatMap(l => l.rows).find(r => r.slug === 'seed-swap-notes')!
+    expect(unnamed).toMatchObject({ lane: 'awaiting', mark: { word: 'Unreviewed' } })
+    edit(dir, 'ai_assisted: true', 'ai_assisted: false'); expect((await readKnowledge(dir, { now: FIXTURE_NOW })).lanes.flatMap(l => l.rows).find(r => r.slug === 'seed-swap-notes')!.mark).toMatchObject({ word: 'Reviewed' })
+  })
+  it('reviewed once and called a draft since: the old day does not answer for it', async () => {
+    const dir = world(); edit(dir, 'maturity: raw', "maturity: draft\n    reviewed_by: member-b\n    last_reviewed: '2026-11-01'")
+    expect(await of(dir)).toMatchObject({ offered: false, reviewFirst: 'Review it first: it was answered “A draft”, and an agent wrote it.' })
   })
 
   it('even when its file already says reviewed', async () => {
@@ -156,6 +227,34 @@ describe('a note a person has to review first', () => {
     const dir = world()
     edit(dir, 'ai_assisted: true', 'lifecycle_state: raw-lead')
     expect(await of(dir)).toMatchObject({ offered: false, reviewFirst: 'Review it first: this note is still a raw lead.' })
+  })
+
+  const answer = (dir: string, more: string) => edit(dir, 'maturity: raw', `maturity: source-linked\n    reviewed_by: member-b\n    lifecycle_state: source-linked${more}`)
+  it('an agent’s draft a person traced to its source: offered, marked unreviewed, and it stays an agent’s draft', async () => {
+    const dir = world(); answer(dir, '')
+    expect(await of(dir)).toMatchObject({ offered: true, reviewFirst: null, unavailable: null, change: [{ field: 'public_use', after: 'source-linked-unreviewed' }] })
+    const ok = await call(appOf(dir), '/api/changes/ops', json('POST', { ops: [{ op: 'update', record: DRAFT, set: { public_use: 'source-linked-unreviewed' } }] }))
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200)
+  })
+  it.each([['an agent’s, traced', ''], ['a person’s own', '\n    ai_assisted: false']])('marked high risk and not reviewed (%s): not offered, in words, in any library; reviewed, it is', async (_n, more) => {
+    const dir = world()
+    const p = join(dir, CLAIMS); const doc = parse(readFileSync(p, 'utf8')); Object.assign(doc.entries['seed-swap-notes'], { maturity: 'source-linked', reviewed_by: 'member-b', lifecycle_state: 'source-linked', high_risk: true, ...(more ? { ai_assisted: false } : {}) })
+    writeFileSync(p, stringify(doc)); git(dir, 'commit -qam "fixture: risk"')
+    expect(await of(dir)).toMatchObject({ offered: false, reviewFirst: 'Review it first: it is marked high risk, and no person has reviewed it.' })
+    Object.assign(doc.entries['seed-swap-notes'], { maturity: 'reviewed', last_reviewed: '2026-11-29' }); writeFileSync(p, stringify(doc)); git(dir, 'commit -qam "fixture: reviewed"')
+    expect(await of(dir)).toMatchObject({ offered: true, reviewFirst: null })
+  })
+  it.each([
+    ['nobody’s name is on the answer', (dir: string) => edit(dir, 'maturity: raw', 'maturity: source-linked\n    lifecycle_state: source-linked')],
+    ['it was called a draft', (dir: string) => edit(dir, 'maturity: raw', 'maturity: draft\n    reviewed_by: member-b')],
+    ['it is still a raw lead', (dir: string) => edit(dir, 'maturity: raw', 'maturity: source-linked\n    reviewed_by: member-b\n    lifecycle_state: raw-lead')],
+  ])('an agent’s draft is still refused where %s', async (_n, make) => {
+    const dir = world(); make(dir)
+    expect(await of(dir)).toMatchObject({ offered: false, reviewFirst: expect.stringMatching(/^Review it first/) })
+  })
+  it('and nothing lets it be called reviewed', async () => {
+    const dir = world(); answer(dir, '')
+    expect((await call(appOf(dir), '/api/changes/ops', json('POST', { ops: put }))).status).toBe(422)
   })
 
   it('a note that was never to be offered says nothing of review', async () => {
@@ -179,7 +278,7 @@ describe('a note a person has to review first', () => {
     expect(JSON.stringify(got.body)).toContain(PUT_FORWARD_AI)
     expect((await call(app, '/api/changes')).body.ops).toEqual([])
     expect(instance!.snapshot()[CLAIMS]).toBe(before)
-    const ok = await call(app, '/api/changes/ops', json('POST', { ops: [{ ...put[0], set: { ...PUT_FORWARD_SET, ai_assisted: false } }] }))
+    const ok = await call(app, '/api/changes/ops', json('POST', { ops: [{ ...put[0], set: { ...AS_REVIEWED, ai_assisted: false } }] }))
     expect(ok.status, JSON.stringify(ok.body)).toBe(200)
   })
 
@@ -193,7 +292,7 @@ describe('a note a person has to review first', () => {
     expect(JSON.stringify(got.body)).toMatch(/still a raw lead/)
     expect((await call(app, '/api/changes')).body.ops).toEqual([])
     expect(instance!.snapshot()[CLAIMS]).toBe(before)
-    const ok = await call(app, '/api/changes/ops', json('POST', { ops: [{ ...put[0], set: { ...PUT_FORWARD_SET, lifecycle_state: 'human-reviewed' } }] }))
+    const ok = await call(app, '/api/changes/ops', json('POST', { ops: [{ ...put[0], set: { ...AS_REVIEWED, lifecycle_state: 'human-reviewed' } }] }))
     expect(ok.status, JSON.stringify(ok.body)).toBe(200)
   })
 

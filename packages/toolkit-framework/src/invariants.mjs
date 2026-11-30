@@ -1,6 +1,7 @@
 // SP8 — the schema-enforceable subset of the 16 distinctions (architecture/invariants.md).
 // The rest are review-only (need human judgment) and live in the csis-review skill.
 import { SIX_STRUCTURAL_COMPONENTS } from './compatibility.mjs';
+import { REVIEW_MATURITIES, namesItsReview } from './util.mjs';
 
 /** Check the mechanically-enforceable invariants on an object. Returns { ok, violations }. */
 export function checkInvariants(obj = {}) {
@@ -15,9 +16,9 @@ export function checkInvariants(obj = {}) {
     }
   }
 
-  // AI-assisted ≠ Human-reviewed — can't claim reviewed maturity while flagged ai_assisted.
-  if (obj.ai_assisted === true && obj.maturity === 'reviewed') {
-    violations.push('AI-assisted content cannot claim maturity "reviewed" without human review — AI-assisted ≠ Human-reviewed');
+  // AI-assisted ≠ Human-reviewed — what an agent drafted claims a review's maturity only with who reviewed it, and the day.
+  if (obj.ai_assisted === true && REVIEW_MATURITIES.includes(obj.maturity) && !namesItsReview(obj)) {
+    violations.push(`AI-assisted content cannot claim maturity "${obj.maturity}" without human review (who, and the day) — AI-assisted ≠ Human-reviewed`);
   }
 
   // Inclusion ≠ Endorsement / raw ≠ reviewed — a raw item can't be public_use "reviewed-for-*".

@@ -288,7 +288,7 @@ describe('the entry page judges by the same floor, and proposes what it may not 
     instance = makeKmsInstance()
     const kms = join(instance.dir, 'kms.yaml')
     writeFileSync(kms, readFileSync(kms, 'utf8').replace('  types_opt_in: [source-system]\n', '  types_opt_in: [source-system]\n  types_opt_out: [claim-evidence]\n'))
-    const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes', { fields: { public_use: 'reviewed-for-guidance' } }, { now: FIXTURE_NOW })
+    const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes', { fields: { public_use: 'ok-with-caveat' } }, { now: FIXTURE_NOW })
     expect(edit.classes).toEqual(['workspace', 'publication'])
   })
 

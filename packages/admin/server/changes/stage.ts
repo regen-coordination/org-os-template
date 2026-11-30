@@ -8,7 +8,9 @@ import { classOf, publishes } from '../../lib/change-classes.mjs'
 import { canonObjects, canonReadDiffers, canonReadDiffersSentence, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
 import { addsBreach } from '../../lib/workspace/put-forward.mjs'
 import { checkFields } from '../knowledge/canon-text.ts'
+import { withAnswersGone } from '../knowledge/only-a-person.ts'
 import { HttpError } from '../errors.ts'
+import { markedOnlyIn } from '../knowledge/marked.ts'
 import { readConfig } from '../visibility/config.ts'
 import { receiptProblems, judgedOps } from '../../lib/receipts.mjs'
 import { readGovernance } from '../../lib/governance-read.mjs'
@@ -383,7 +385,7 @@ export function classesOf(ops: StageOp[], repo?: string): string[] {
 /** Whether `op` publishes (L6 §13), read against this repository: a file op through `fileWidens` (which reads the git pages
  *  for a page), a record op through `publishes` against the record it was staged against. */
 export function publishesHere(repo: string, op: StageOp): boolean {
-  return isFileOp(op) ? fileWidens(repo, op) : publishes(op, beforeOf(repo, op), readConfig(repo))
+  return isFileOp(op) ? fileWidens(repo, op) : publishes(op, beforeOf(repo, op), readConfig(repo), { markedOnly: markedOnlyIn(repo) })
 }
 
 /** Where each op is judged (L6 §3.2): one target list per op the change is judged by (`judgedOps`), most specific first: a
@@ -628,7 +630,8 @@ export function changeView(repo: string, actor: Actor, change: Change | null,
   privateOf: (p: PrivatePlaceholder) => PrivateEntry['op'], privateTargets?: string[][]): ChangeView {
   const read = reader(repo)
   // G6: shown re-based where the trunk moved past an op without touching its fields.
-  const ops = freshen(repo, change?.ops ?? [])
+  // As it would be written: an answer an agent's words take goes in what is shown, also where it was given since.
+  const ops = withAnswersGone(repo, 'kind' in actor ? actor.kind : 'person', freshen(repo, change?.ops ?? []))
   const placeholders = change?.private ?? []
   // A file op names no record: its current is null, and it is stale when the file's blob moved (L6 §11.2).
   const current = ops.map(op => (isFileOp(op) ? null : read.current(op.record)))

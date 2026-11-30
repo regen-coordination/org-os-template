@@ -54,6 +54,15 @@ test('accept enforces the born-rules: ai_assisted true + maturity raw + provenan
   assert.match(all, /provenance\.origin/);
 });
 
+test('accept refuses a draft that names its own review: the pair that makes an agent’s note reviewed is a person’s to write', () => {
+  for (const line of ['reviewed_by: Ana', "last_reviewed: '2026-07-05'"]) {
+    const { woDir, id } = setup(['good-source-system.yaml']);
+    writeFileSync(join(woDir, id, 'candidates', 'own.yaml'), `schema: source-system\nobject:\n  title: Own\n  type: wiki\n  steward: X\n  return_path: r\n  maturity: raw\n  ai_assisted: true\n  ${line}\n  provenance:\n    origin: x\n`);
+    const res = acceptWorkOrder({ workOrdersDir: woDir, id });
+    assert.equal(res.accepted, false, line); assert.match(res.errors.join(' | '), /own\.yaml: a draft does not say who reviewed it, or when/);
+  }
+});
+
 test('accept rejects file-key injection — candidate cannot control its own path (C1)', () => {
   const { woDir, id } = setup(['good-source-system.yaml']);
   writeFileSync(join(woDir, id, 'candidates', 'evil.yaml'),

@@ -2,7 +2,7 @@
 // file in a temp dir, and the page's sections worked out from it, the instance's federation file and the link states the
 // Federation page already uses. Every test runs in a fresh temp repository; nothing reaches the network, and the index
 // file is byte-for-byte the same after every read.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -71,6 +71,11 @@ const BASE = [
   rec(SELF, 'app.certified.actor.organization', 'self', { createdAt: '2026-05-31T10:39:58.832Z', urls: [] }),
 ]
 
+// The keeper’s database needs a list of who asked to be left off (tests/network-index/leave-off.test.ts): an empty one here.
+let listDir: string
+beforeEach(() => { listDir = mkdtempSync(join(tmpdir(), 'leave-off-')); writeFileSync(join(listDir, 'list.json'), '{"dids":[]}'); vi.stubEnv('ORG_OS_NETWORK_LEAVE_OFF', join(listDir, 'list.json')) })
+afterEach(() => { vi.unstubAllEnvs(); rmSync(listDir, { recursive: true, force: true }) })
+
 const get = async (path: string | null) => {
   const app = createApp(repo, a => mountWindow(a, { repo, indexPath: path, now: () => NOW }))
   const res = await app.request('/api/federation/window')
@@ -106,7 +111,7 @@ describe('readNetworkIndex: read-only, whole, never throws', () => {
   it('reads the members, when it was rebuilt and every record that parses; the file is unchanged after', () => {
     writeIndex(indexFile, BASE, db => db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?, ?, ?)').run(`at://${HUB}/x.y/bad`, HUB, 'x.y', 'bad', null, '{not json', 'now'))
     const before = hash(indexFile)
-    const got = readNetworkIndex(indexFile)
+    const got = readNetworkIndex(indexFile, { now: NOW })
     expect('index' in got).toBe(true)
     if (!('index' in got)) return
     expect(got.index.rebuiltAt).toBe('2026-11-26T01:25:00.000Z')
@@ -118,15 +123,15 @@ describe('readNetworkIndex: read-only, whole, never throws', () => {
 
   it('not set, missing, a folder, or not SQLite: a sentence, never a throw', () => {
     expect(readNetworkIndex(null)).toEqual({ problem: NO_INDEX })
-    expect(readNetworkIndex(join(dir, 'missing.sqlite'))).toEqual({ problem: UNREADABLE_INDEX })
-    expect(readNetworkIndex(dir)).toEqual({ problem: UNREADABLE_INDEX })
+    expect(readNetworkIndex(join(dir, 'missing.sqlite'), { now: NOW })).toEqual({ problem: UNREADABLE_INDEX })
+    expect(readNetworkIndex(dir, { now: NOW })).toEqual({ problem: UNREADABLE_INDEX })
     writeFileSync(join(dir, 'junk.sqlite'), 'not a database')
-    expect(readNetworkIndex(join(dir, 'junk.sqlite'))).toEqual({ problem: UNREADABLE_INDEX })
+    expect(readNetworkIndex(join(dir, 'junk.sqlite'), { now: NOW })).toEqual({ problem: UNREADABLE_INDEX })
   })
 
   it('gives the SQLite file’s records firstSeen null, and says it read SQLite', () => {
     writeIndex(indexFile, BASE)
-    const got = readNetworkIndex(indexFile)
+    const got = readNetworkIndex(indexFile, { now: NOW })
     if (!('index' in got)) throw new Error('expected an index')
     expect(got.index.source).toBe('sqlite')
     expect(got.index.records.every(r => r.firstSeen === null)).toBe(true)
@@ -148,7 +153,7 @@ describe('readNetworkIndex: a snapshot directory (SNAPSHOT.md §3, the window’
 
   it('reads the accounts, the reading time, and each record with its firstSeen; collection and rkey from the uri', () => {
     writeSnapshot({ 'snapshot.json': SNAPSHOT, [`records/${CE}.json`]: JSON.stringify({ records: [RECORD] }) })
-    const got = readNetworkIndex(dir)
+    const got = readNetworkIndex(dir, { now: new Date('2026-11-28T12:00:00.000Z') })
     if (!('index' in got)) throw new Error('expected an index')
     expect(got.index).toMatchObject({ source: 'snapshot', rebuiltAt: '2026-11-28T06:00:00.000Z', members: [{ name: 'Riverbend Commons', did: RIVER, handle: null }] })
     expect(got.index.records).toEqual([{ uri: RECORD.uri, did: RIVER, collection: CE, rkey: '3k1', cid: 'bafy-3k1', firstSeen: '2026-11-21T06:00:00.000Z', value: RECORD.value }])
@@ -160,15 +165,15 @@ describe('readNetworkIndex: a snapshot directory (SNAPSHOT.md §3, the window’
       'records/broken.json': '{not json',
       [`records/${CE}.json`]: JSON.stringify({ records: [RECORD, { did: RIVER, value: { title: 'no uri' } }, { uri: `at://${RIVER}/${CE}/3k2`, did: RIVER, value: 'not an object' }] }),
     })
-    const got = readNetworkIndex(dir)
+    const got = readNetworkIndex(dir, { now: new Date('2026-11-28T12:00:00.000Z') })
     if (!('index' in got)) throw new Error('expected an index')
     expect(got.index.records.map(r => r.rkey)).toEqual(['3k1'])
   })
 
   it('a directory with no snapshot.json, or one that does not parse, is unreadable', () => {
-    expect(readNetworkIndex(dir)).toEqual({ problem: UNREADABLE_INDEX })
+    expect(readNetworkIndex(dir, { now: new Date('2026-11-28T12:00:00.000Z') })).toEqual({ problem: UNREADABLE_INDEX })
     writeSnapshot({ 'snapshot.json': '[]' })
-    expect(readNetworkIndex(dir)).toEqual({ problem: UNREADABLE_INDEX })
+    expect(readNetworkIndex(dir, { now: new Date('2026-11-28T12:00:00.000Z') })).toEqual({ problem: UNREADABLE_INDEX })
   })
 })
 

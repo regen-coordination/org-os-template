@@ -65,6 +65,7 @@ export type { Problem } from '../../lib/data-validate.mjs'
 export type {
   KnowledgeView, EntryView, CanonRow, Lane, KindRow, PeerRow, RunRow, CheckRow, RefRow, ProvenanceRow, FieldRow,
   PublicFace, Mark, LaneId, CanonFile, RuleView, DryRead, PublishPlan, PreparedEdit,
+  ReviewNote, ReviewQueue, Loading, LoadingOrder,
 } from '../../server/knowledge/types.ts'
 
 /** The actor's change. `revises` is the proposal it updates, when it was loaded from one by Revise (spec 3.4
@@ -413,6 +414,11 @@ export const api = {
     fetchJSON<{ entry: import('../../server/knowledge/types.ts').PublicFace; json: Record<string, unknown> | null }>(
       `/api/knowledge/entry/${enc(type)}/${enc(slug)}/preview`),
   knowledgeDryRead: () => fetchJSON<import('../../server/knowledge/types.ts').DryRead>('/api/knowledge/dry-read', json('POST', {})),
+  knowledgeLoading: () => fetchJSON<import('../../server/knowledge/types.ts').Loading>('/api/knowledge/loading'),
+  knowledgeAddFiles: (files: { name: string; text: string }[]) =>
+    fetchJSON<{ added: string[]; already: string[]; refused: string[] }>('/api/knowledge/sources', json('POST', { files })),
+  knowledgeTakeIn: (id: string) => fetchJSON<{ commit: string | null; notes: string[] }>(`/api/knowledge/loading/${enc(id)}/take`, json('POST', {})),
+  knowledgeReview: () => fetchJSON<import('../../server/knowledge/types.ts').ReviewQueue>('/api/knowledge/review'),
   knowledgePlan: () => fetchJSON<import('../../server/knowledge/types.ts').PublishPlan>('/api/knowledge/plan'),
   knowledgePrepare: (type: string, slug: string, fields: Record<string, unknown>) =>
     fetchJSON<import('../../server/knowledge/types.ts').PreparedEdit>(

@@ -46,7 +46,8 @@ export function resetRegistryBindings() { packBindings.clear(); resetPackPublish
 /** org-os session lifecycle -> ordered framework op-names (resolved by src/ops.mjs). */
 export const LIFECYCLE_BINDINGS = {
   initialize: ['config.load', 'index.rebuild', 'review.list', 'render.dashboard', 'render.site'],
-  close: ['csis-review', 'bridge', 'emit-contributions', 'federate.check', 'index.rebuild', 'render.site', 'render.dashboard', 'publish', 'sync.push'],
+  // close ends with publish.plan, never publish: closing a session sends nothing (src/ops.mjs).
+  close: ['config.load', 'csis-review', 'bridge', 'emit-contributions', 'federate.check', 'index.rebuild', 'render.site', 'render.dashboard', 'publish.plan', 'sync.push'],
 };
 
 /** Group framework objects by their target org-os registry. */

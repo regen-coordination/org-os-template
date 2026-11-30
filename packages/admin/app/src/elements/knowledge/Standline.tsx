@@ -10,6 +10,7 @@ export { kindGlyph } from './marks.ts'
 /** The gate's own words, in the gap between lanes: what moves a row on (spec §3, §5-N1). */
 const GATE_OF: Record<string, { glyph: IconName; words: string }> = {
   awaiting: { glyph: 'needs', words: 'a person reads it' },
+  reviewed: { glyph: 'check', words: 'they say it holds' },
   published: { glyph: 'check', words: 'your rule' },
   internal: { glyph: 'arrow-right', words: 'a run applies it' },
 }
@@ -34,7 +35,7 @@ export function CanonDataRow({ row, href }: { row: CanonRow; href?: string }) {
   )
 }
 
-/** N1 · The standline: four lanes in pipeline order, the gate that decides each move standing in the gap, and a
+/** N1 · The standline: the lanes in pipeline order (five when a reviewed note waits to be put forward, else four), the gate that decides each move standing in the gap, and a
  *  grouped list at a narrow frame — both drawn from one array, so the two cannot disagree (spec §5-N1, R-26). Each
  *  lane's rows are a house DataList of data rows (review fix: no hand-drawn row). */
 export function Standline({ view, hrefOf }: { view: KnowledgeView; hrefOf?: (row: CanonRow) => string }) {
@@ -52,7 +53,7 @@ export function Standline({ view, hrefOf }: { view: KnowledgeView; hrefOf?: (row
         <div className="lane-empty">
           <p className="note note-empty"><Icon name="dashed-circle" size="sm" /><span className="note-t">
             {lane.id === 'draft' ? 'Nothing in draft. New adds an entry; it stays out of the commons until a run.'
-              : lane.id === 'internal' ? 'One decision, not a backlog.' : `Nothing ${lane.id === 'awaiting' ? 'waits for a person' : 'published'} yet.`}
+              : lane.id === 'internal' ? 'One decision, not a backlog.' : `Nothing ${lane.id === 'awaiting' ? 'waits for a person' : lane.id === 'reviewed' ? 'waits to be put forward' : 'published'} yet.`}
           </span></p>
         </div>
       )
@@ -70,7 +71,7 @@ export function Standline({ view, hrefOf }: { view: KnowledgeView; hrefOf?: (row
   ) : null
   return (
     <>
-      <div className="lanes">
+      <div className={view.lanes.length > 4 ? 'lanes lanes-5' : 'lanes'}>
         {view.lanes.map((lane, i) => (
           <span key={lane.id} className="contents">
             {i > 0 && (

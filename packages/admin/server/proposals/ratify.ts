@@ -32,6 +32,7 @@ import {
   authorEmail, commitMerge, isAncestor, moveProposalBranch, mergeAbort, mergeInProgress, mergeNoFf, resolveRev, showFile,
   stageMergeFiles, stagedNames, trackedChanges, unmergedPaths, type CommitOptions, type GitIdent, type MergeStart,
 } from '../git.ts'
+import { kindOfMember } from '../knowledge/only-a-person.ts'
 import { buildBranch, buildFailureWords, landingOps, type BranchProposal, type BuildResult } from './branch.ts'
 import { LANDING, refuseOutsideOpened, refuseRaisedPrivate, refuseRaisedTargets } from './opened.ts'
 import { closedLedgerText, readLedger, type LedgerOptions } from './ledger.ts'
@@ -632,7 +633,10 @@ export async function ratify(repo: string, actor: KnownActor, id: string, deps: 
   const tip = await resolveRev(repo, ref)
   // Hosted, a branch whose tip the Hub did not author (built before the instance moved to hosting, L9 §5.5) is built again.
   const foreign = deps.hosted === true && tip !== null && (await authorEmail(repo, tip)) !== HOUSE_IDENT.email
-  if (tip === null || foreign || (await resolveRev(repo, `${tip}^`)) !== trunk) {
+  // A branch already on the trunk's tip is merged as it is: one whose author is no person is built again, so what only a person
+  // writes of a note, and what an agent's words take, is asked of it whoever made it.
+  const asked = kindOfMember(repo, String(entry.author)) !== 'person'
+  if (tip === null || foreign || asked || (await resolveRev(repo, `${tip}^`)) !== trunk) {
     try {
       // buildBranch leaves a branch alone whose parent and tree are the new commit's; the foreign tip is therefore first set
       // back onto the trunk tip (compare-and-swap, a cache), so the build moves it to a commit the Hub authors.

@@ -6,7 +6,8 @@ export const collections = ['/api/protocols.json', '/api/affordances.json'];
 export function map({ collection, item }) {
   if (collection === '/api/protocols.json') return [{ schema: 'resource', object: {
     title: item.name, type: 'resource', url: item.communityLink, resource_type: item.entityType, notes: item.description,
-    related_concepts: item.domainIds || [], original_source: `openhaven:${item.id}`, steward: item.owner, last_reviewed: item.lastInvestigated,
+    related_concepts: item.domainIds || [], original_source: `openhaven:${item.id}`, steward: item.owner, // no lastInvestigated: the day a source last looked is no review's day
+   
     sourceUri: `${BASE}/api/protocols/${item.id}.json`, // stable origin identity: runConnector upserts on it, so upstream edits apply
     source_lineage: `${BASE}/api/protocols/${item.id}.json` } }];
   if (collection === '/api/affordances.json') return [{ schema: 'signal', object: {

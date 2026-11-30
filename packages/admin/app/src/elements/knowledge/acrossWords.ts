@@ -38,6 +38,7 @@ export function ageNote(r: Reading): string | null {
  *  reading ("first read 21 Nov"). Never "published on". */
 export function dateWords(d: TheirNote['date'], now: Date = new Date()): string | null {
   if (!d) return null
+  if (d.by === 'reviewed-ai') return `its record says reviewed and drafted with AI, ${shortDay(d.at, now)}`
   return d.by === 'created' ? shortDay(d.at, now) : `${d.by === 'reviewed' ? 'reviewed' : 'first read'} ${shortDay(d.at, now)}`
 }
 

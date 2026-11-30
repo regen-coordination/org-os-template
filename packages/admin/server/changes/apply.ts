@@ -12,6 +12,7 @@ import { parseRecord, notDeleted } from './records.ts'
 import { entryErrors, deleteRefs, idErrors, project, validateChange, named, ledgerErrors, governanceShapeErrors, currentEntries, knowledgeOpErrors, classesOf } from './stage.ts'
 import { governanceEntries, writeGovernanceBlocks } from './governance-edit.ts'
 import { applyToText, judgeCanonWrite, type FieldValue } from '../knowledge/canon-text.ts'
+import { kindOfMember, notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
 import { kindOfFile, knowledgeIdParts } from '../../lib/workspace/knowledge.mjs'
 import { formatLevel, restrictedFields } from '../../lib/visibility.mjs'
 import type { RecordError, StageOp } from './types.ts'
@@ -108,7 +109,12 @@ export async function applyOps(repo: string, all: StageOp[], opts: ApplyOptions)
   if (all.length === 0) throw new Refusal(400, { error: 'Nothing is staged: the change holds no ops to apply.', code: 'EMPTY' })
   // A file op (L6 §11.2) writes its file whole, beside the registry sources: the same guards, one write, one commit, the same
   // put-back. It is never beside record ops on its own file.
-  const ops = all.filter(isRecordOp)
+  // What a member that is not a person may not write of a note, and what its words take with them, asked of the member the commit
+  // names: the tray's Apply, and a proposal's branch, which carries its author's.
+  const kind = kindOfMember(repo, opts.trailers.actor ?? '')
+  const notTheirs = notAPersons(repo, kind, all, 'Nothing was written.')
+  if (notTheirs.length > 0) throw new StageRefusal(notTheirs)
+  const ops = withAnswersGone(repo, kind, all.filter(isRecordOp))
   const fileOps = all.filter(isFileOp)
   const mixed = mixedFileErrors(repo, all)
   if (mixed.length > 0) throw new StageRefusal(mixed)

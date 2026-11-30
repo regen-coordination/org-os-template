@@ -26,6 +26,24 @@ describe('the commons', () => {
     expect(screen.getAllByText('Moves on: a run.').length).toBeGreaterThan(0)
   })
 
+  it('a reviewed note nobody published has its own lane and count; without one, neither is drawn', async () => {
+    const base = knowledgeView()
+    const waits = { ...row('draft', 'Swaps raise variety'), lane: 'reviewed' as const, why: 'not public yet' }
+    const at = base.lanes.findIndex(l => l.id === 'published')
+    const lanes = [...base.lanes.slice(0, at), { id: 'reviewed' as const, word: 'Reviewed', movesOn: 'Moves on: someone puts it forward.', count: 1, rows: [waits] }, ...base.lanes.slice(at)]
+    fetchRoutes(routes({ 'GET /api/knowledge': { ...base, lanes } }))
+    const { unmount } = renderAt(<Commons />, '/c/knowledge')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getAllByText('Moves on: someone puts it forward.').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('waits to be put forward').length).toBe(1)
+    unmount()
+    fetchRoutes(routes())
+    renderAt(<Commons />, '/c/knowledge')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText('Moves on: someone puts it forward.')).toBeNull()
+    expect(screen.queryByText('waits to be put forward')).toBeNull()
+  })
+
   it('puts each row’s reason on the row, in the data’s words', async () => {
     fetchRoutes(routes())
     renderAt(<Commons />, '/c/knowledge')

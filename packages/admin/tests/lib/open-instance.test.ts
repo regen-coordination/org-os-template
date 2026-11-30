@@ -3,7 +3,7 @@
 // framework's command is the judge: it is asked, with --dry, whether it accepts what this makes.
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -124,6 +124,14 @@ describe('the knowledge library choice', () => {
     for (const url of ['https://t.example', 'https://t.example/x', 'http://t.example', 'https://127.0.0.1', 'https://[::1]', 'https://x.local', 'https://intranet', 'https://a@b.example', 'https://t.example?x', 'x']) {
       expect(orgProblem({ ...answers, library: 'plain', address: url }) === null, url).toBe(siteAddressProblem(url) === null)
     }
+  })
+
+  it('the launcher takes exactly the addresses kms takes and the network reads: one table, in both repositories', () => {
+    const { ok, no } = JSON.parse(readFileSync(new URL('../../../org-os-kms/test/fixtures/site-addresses.json', import.meta.url), 'utf8')) as { ok: string[]; no: (string | null)[] }
+    const taken = (address: string) => orgProblem({ ...answers, library: 'plain', address }) === null
+    for (const a of ok) expect(taken(a), a).toBe(true)
+    // An empty answer is "not known yet", and the launcher trims what was typed: neither is an address it takes.
+    for (const a of no) if (a !== null && a.trim() !== '' && a === a.trim()) expect(taken(a), a).toBe(false)
   })
 
   it('the wizard draws the same list', () => {

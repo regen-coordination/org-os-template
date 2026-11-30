@@ -2,11 +2,25 @@
 //
 // Putting a note forward (the window, W2; lf-work-os spec 2026-11-28-window-design §4): asking the group to publish one
 // of its own notes. It is the house's existing proposal — a record op on `knowledge:<type>/<slug>` in the `publication`
-// class, ratified by whoever the group's rule for publication names — with the Are.na change filled in. This module
-// only reads a note's standing from the proposals ledger. Pure; relative imports only, so the app may import it too.
+// class, ratified by whoever the group's rule for publication names — with the note's public use filled in. This module
+// says what that change is, and reads a note's standing from the proposals ledger. Pure but for the day it is; relative imports only, so the app may import it too.
 
-/** The change putting forward proposes: the Are.na gesture's, and nothing else. */
-export const PUT_FORWARD_SET = Object.freeze({ public_use: 'reviewed-for-explanation', maturity: 'reviewed' })
+import { REVIEW_MATURITIES, namesItsReview } from './review-day.mjs'
+
+/** A note said to be reviewed. Putting forward never writes it: kms's review rules are asked of it, and where they refuse it
+ *  a person has to review the note first. */
+export const AS_REVIEWED = Object.freeze({ public_use: 'reviewed-for-explanation', maturity: 'reviewed' })
+
+/** An agent's note of a review's maturity that does not say who reviewed it, or when. @param {Record<string, unknown>} o */
+const unanswered = o => o.ai_assisted === true && REVIEW_MATURITIES.includes(/** @type {string} */ (o.maturity)) && !namesItsReview(o)
+
+/** The change putting forward proposes: a public use, and nothing else. Only the answer Reviewed makes a note say reviewed,
+ *  so the maturity is never in it: a note a person reviewed is for explanation, any other goes out marked unreviewed.
+ *  @param {Record<string, unknown>} note @returns {{ public_use: string }} */
+export function putForwardSet(note) {
+  const reviewed = REVIEW_MATURITIES.includes(/** @type {string} */ (note.maturity)) && !unanswered(note)
+  return { public_use: reviewed ? AS_REVIEWED.public_use : 'source-linked-unreviewed' }
+}
 
 /** What is said of each breach of kms's review rules (toolkit-framework `checkInvariants`, the two that read a review): an
  *  agent's draft is not human-reviewed, and what is raw is not reviewed-for-anything. A tray that let one through would
@@ -23,7 +37,7 @@ export const PUT_FORWARD_AI = BREACHES.ai
 export function reviewBreaches(o) {
   const reviewedFor = /^reviewed-for/.test(String(o.public_use || ''))
   return [
-    ...(o.ai_assisted === true && o.maturity === 'reviewed' ? [BREACHES.ai] : []),
+    ...(unanswered(o) ? [BREACHES.ai] : []),
     ...(reviewedFor && o.lifecycle_state === 'raw-lead' ? [BREACHES.lead] : []),
     ...(reviewedFor && o.maturity === 'raw' ? [BREACHES.raw] : []),
   ]
@@ -34,6 +48,11 @@ export function reviewBreaches(o) {
  *  @param {Record<string, unknown>} set @returns {string | null} */
 export function addsBreach(entry, set) {
   const had = reviewBreaches(entry)
+  // Stamps that were already in it are of another answer, or of nobody's: the change that calls an agent's note reviewed says
+  // itself who and when.
+  const after = { ...entry, ...set }
+  const called = (/** @type {Record<string, unknown>} */ o) => REVIEW_MATURITIES.includes(/** @type {string} */ (o.maturity)) && !unanswered(o)
+  if (after.ai_assisted === true && called(after) && !(called(entry) && entry.ai_assisted === true) && !namesItsReview(set)) return BREACHES.ai
   return reviewBreaches({ ...entry, ...set }).find(b => !had.includes(b)) ?? null
 }
 

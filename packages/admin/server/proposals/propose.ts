@@ -5,6 +5,7 @@
 // commit first), then the branch is built, and a failure to build it does not undo the proposal. Clearing the
 // change is the caller's, once this returns. Callers hold the repository's write lock.
 
+import { notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
 import { HttpError } from '../errors.ts'
 import { commitIdent, type Actor } from '../actor.ts'
 import { Refusal, StageRefusal, narrowedHereErrors } from '../changes/apply.ts'
@@ -118,6 +119,7 @@ export async function guardFetched(repo: string, trunk: string, now: Date, act =
 export async function propose(repo: string, actor: Extract<Actor, { id: string }>, change: Change, input: ProposeInput, deps: ProposeDeps = {},
   priv?: ProposedPrivate): Promise<ProposeResult> {
   const now = (deps.now ?? (() => new Date()))()
+  change = { ...change, ops: withAnswersGone(repo, actor.kind, change.ops) } // an agent's words take the answer a person gave
   const ops: Op[] = change.ops
   if (ops.length === 0 && !priv?.ops.length) throw new Refusal(400, { code: 'EMPTY', error: 'Nothing is staged: the change holds no ops to propose.' })
   // Council memory is written at once or not at all (R-L6-T15-2, Task 15 review I-1).
@@ -134,6 +136,8 @@ export async function propose(repo: string, actor: Extract<Actor, { id: string }
   // judged on a reading kms does not share.
   const canon = knowledgeOpErrors(ops, registriesOf(repo), repo, 'Nothing was written.')
   if (canon.length > 0) throw new StageRefusal(canon)
+  const notTheirs = notAPersons(repo, actor.kind, ops, 'Nothing was written.') // what only a person writes of a note
+  if (notTheirs.length > 0) throw new StageRefusal(notTheirs)
 
   // 1. which rules (spec §3.4 step 1), then whether a proposal is needed at all (step 2)
   const ctx = readRuleContext(repo, actor)

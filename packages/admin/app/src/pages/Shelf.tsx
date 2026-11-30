@@ -12,7 +12,7 @@ import { LibrarySwitch } from '../elements/knowledge/LibrarySwitch.tsx'
 import { LINES_LEGEND, ShelfLines } from '../elements/knowledge/ShelfLines.tsx'
 import { TheirNoteRow } from '../elements/knowledge/TheirNoteRow.tsx'
 import { ageNote, asOfReading, readLine, shortDay } from '../elements/knowledge/acrossWords.ts'
-import { kindGlyph, LANE_MARK } from '../elements/knowledge/marks.ts'
+import { kindGlyph, LANE_MARK, laneWord } from '../elements/knowledge/marks.ts'
 import { entryHref } from './Commons.tsx'
 import { Button } from '../design/Button.tsx'
 import { ConnectPanel, useConnectedStage } from '../elements/knowledge/Connect.tsx'
@@ -49,7 +49,7 @@ function OwnNoteRow({ note, lines, nameOf, asOf }: { note: OwnNote; lines: Line[
       </>}
       trailing={out ? <StatusMark mark="done" label="In the collection" />
         : short ? <StatusMark mark={standing.state === 'awaiting' || standing.state === 'accepted' ? 'open' : 'closed'} label={short} />
-          : <StatusMark mark={lane.mark} label={lane.word} />}
+          : <StatusMark mark={lane.mark} label={laneWord(note.lane as keyof typeof LANE_MARK, note.mark as { word: string } | null)} />}
       action={offer ? <ButtonLink small variant="ghost" href={`${entryHref(note)}#put-forward`}>Put forward</ButtonLink> : undefined} />
   )
 }

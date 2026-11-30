@@ -44,7 +44,7 @@ If `ATPROTO_APP_PASSWORD` is not set, the atproto part of the report says `not-c
 5. In plan mode stops there and reports counts. With `--apply` and a password: logs in (`com.atproto.server.createSession`), writes entries, writes the publication and documents, and saves the manifest after each stage.
 6. Writes the static surface, and, if a publication exists, the standard.site verification file.
 
-`lifecycle close` ends with `publish` then `sync.push`, so `close` runs the plan mode. With `publish.apply: true` in `kms.yaml` the same step writes to the PDS, which is why that key should be set only deliberately. `sync.push` itself only reports that a git commit and push is a draft for you to run.
+`lifecycle close` ends with `publish.plan` then `sync.push`. The plan is `publish --dry`: it mints nothing, writes nothing and sends nothing, with `publish.apply: true` too; the report counts what is ready and names the command. `sync.push` itself only reports that a git commit and push is a draft for you to run.
 
 ## What it refuses to publish
 

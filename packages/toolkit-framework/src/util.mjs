@@ -10,9 +10,28 @@ export function slugify(s) {
     .replace(/^-+|-+$/g, '');
 }
 
+/** The maturities a review gives, and no other answer. */
+export const REVIEW_MATURITIES = Object.freeze(['reviewed', 'field-informed', 'pattern-generating']);
+
+/** A review's day, as YYYY-MM-DD: a real calendar day that has come (YAML reads an unquoted one as a date); else null. */
+export function reviewDay(v) {
+  const day = v instanceof Date && !Number.isNaN(v.getTime()) ? v.toISOString().slice(0, 10) : v;
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const at = new Date(`${day}T00:00:00.000Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day && day <= new Date().toISOString().slice(0, 10) ? day : null;
+}
+
+/** Whether a note says who reviewed it, and when. Asked only of one an agent drafted: the AI mark is never cleared, so this is
+ *  what tells a reviewed one from one nobody read. A copy that went out holds no name: there the day answers (`named: false`). */
+export function namesItsReview(object, { named = true } = {}) {
+  return reviewDay(object.last_reviewed) !== null && (!named || (typeof object.reviewed_by === 'string' && object.reviewed_by.trim() !== ''));
+}
+
+const REVIEWED_ONCE = [...REVIEW_MATURITIES, 'deprecated', 'archived'];
 /** The single definition of "awaiting review" — used by reviewQueue AND the derived index. */
-export function isAwaitingReview(object) {
-  return object.maturity === 'raw' || object.maturity === 'held' || object.ai_assisted === true;
+export function isAwaitingReview(object, opts) {
+  if (object.maturity === 'raw' || object.maturity === 'held') return true;
+  return object.ai_assisted === true && !(REVIEWED_ONCE.includes(object.maturity) && namesItsReview(object, opts));
 }
 
 // Two stored objects are "the same object" (idempotent update) when their ids match,

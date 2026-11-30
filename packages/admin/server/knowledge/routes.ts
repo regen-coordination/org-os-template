@@ -7,6 +7,8 @@ import { acrossOf, entryShelfOf, shelfViewOf } from './across.ts'
 import { putForwardOf } from './put-forward.ts'
 import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
+import { reviewQueueOf } from './review.ts'
+import { addFiles, loadingOf, takeIn } from './loading.ts'
 import { applyEdit, prepareEdit, type EditRequest } from './write.ts'
 import { knownActorOf, readerOf } from '../request.ts'
 import { fileReader } from '../workspace/reads.ts'
@@ -69,6 +71,24 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
     const { type, slug } = c.req.param()
     return c.json(await readEntry(repo, type, slug, { now: now() }))
   })
+
+  // Loading (library L4): files added on this machine, what is drafted from them, and taking the drafts in.
+  k.get('/api/knowledge/loading', async c => c.json(await loadingOf(repo)))
+  k.post('/api/knowledge/sources', async c => {
+    knownActorOf(c)
+    const body = await c.req.json().catch(() => null) as { files?: unknown } | null
+    if (!Array.isArray(body?.files) || body.files.length === 0) throw new HttpError(400, 'The body must be {"files": [{"name", "text"}]}.')
+    const files = body.files as { name: string; text: string }[]
+    return c.json(await withLock(() => addFiles(repo, files)))
+  })
+  k.post('/api/knowledge/loading/:id/take', async c => {
+    const actor = knownActorOf(c)
+    const { id } = c.req.param()
+    return c.json(await withLock(() => takeIn(repo, id, actor)))
+  })
+
+  // The review queue: what awaits a person, by source. A verdict is a tray op, so nothing here writes.
+  k.get('/api/knowledge/review', async c => c.json(await reviewQueueOf(repo, { now: now() })))
 
   k.get('/api/knowledge', async c => c.json(await readKnowledge(repo, { now: now(), runs: runs() })))
 

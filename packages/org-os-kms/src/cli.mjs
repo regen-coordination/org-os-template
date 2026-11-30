@@ -107,6 +107,8 @@ export function dispatch(argv, opts = {}) {
 const FAIL_ON_NOT_OK = new Set(['publish', 'ingest', 'validate', 'claims', 'certified']);
 export function exitCodeFor(verb, result) {
   if (result && result.error) return 1;
+  // Closing that stopped, or whose reads failed, is not a clean close (`initialize` keeps its fail-soft exit).
+  if (verb === 'lifecycle' && result?.event === 'close' && result.errors?.length) return 1;
   if (FAIL_ON_NOT_OK.has(verb) && result && result.ok === false) return 1;
   return 0;
 }

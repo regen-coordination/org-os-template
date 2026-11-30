@@ -15,7 +15,7 @@ import { mountProposals } from '../../../server/proposals/routes.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
 import { dryRead, previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
 import { readKnowledge } from '../../../server/knowledge/read.ts'
-import { PUT_FORWARD_SET } from '../../../lib/workspace/put-forward.mjs'
+import { AS_REVIEWED } from '../../../lib/workspace/put-forward.mjs'
 import { makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
@@ -78,7 +78,7 @@ describe('putting forward publishes only what the gate lets through', () => {
 
     // The member puts it forward: the tray's op, then the house's Propose, with their own words in the rationale.
     const record = 'knowledge:encyclopedia-entry/staff-handbook'
-    expect((await call(app, '/api/changes/ops', json('POST', { ops: [{ op: 'update', record, set: { ...PUT_FORWARD_SET } }] }))).status).toBe(200)
+    expect((await call(app, '/api/changes/ops', json('POST', { ops: [{ op: 'update', record, set: { ...AS_REVIEWED } }] }))).status).toBe(200)
     const proposed = await call(app, '/api/proposals', json('POST', { title: 'Put forward: Staff handbook', rationale: 'MARK-MEMBER: we use it every week.' }))
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(201)
     const id = String(proposed.body.id)

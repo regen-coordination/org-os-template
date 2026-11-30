@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Put forward, on the entry page (the window, W2): asking the group to publish one of its own notes. The panel says what
-// it asks, who decides, what would go out and under whose name; Put forward… stages the Are.na change in the tray and
+// it asks, who decides, what would go out and under whose name; Put forward… stages the change it shows in the tray and
 // opens the house's Propose. Then the note says where it stands.
 import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
@@ -21,6 +21,7 @@ const view = (over: Partial<PutForwardView> = {}): PutForwardView => ({
   record: RECORD, title: 'Living mulch', lane: 'internal', standing: NONE, offered: true, reviewFirst: null, unavailable: null,
   change: [{ field: 'public_use', before: 'internal-only', after: SET.public_use }, { field: 'maturity', before: 'field-informed', after: SET.maturity }],
   decides: { direct: false, proposable: true, sentence: 'Steward A decides publication (publishing). Propose it instead.' },
+  face: [{ field: 'title', label: 'Title', value: 'Living mulch' }, { field: 'ai_assisted', label: 'AI assisted', value: 'yes' }, { field: 'provenance', label: 'Provenance', value: 'origin: A book' }],
   goes: { dropped: 2 }, name: 'Example DAO', account: 'did:plc:exampledao', shelf: 'funding-public-goods', ...over,
 })
 const PF = 'GET /api/knowledge/entry/encyclopedia-entry/living-mulch/put-forward'
@@ -68,14 +69,42 @@ describe('put forward, on the entry page', () => {
     at()
     const s = await section()
     expect(within(s).getByText(/Putting forward is asking, not publishing\./)).toBeTruthy()
-    expect(within(s).getByText('reviewed-for-explanation')).toBeTruthy()
+    expect(within(s).getByText('Reviewed for explanation')).toBeTruthy()
     expect(within(s).getByText(/Steward A decides publication/)).toBeTruthy()
     expect(within(s).getByText(/2 references would be left out/)).toBeTruthy()
     expect(within(s).getByText(/Under whose name: Example DAO\. Your name stays in the proposal, inside the group\./)).toBeTruthy()
     expect(within(s).getByText(/In the collection funding-public-goods/)).toBeTruthy()
   })
 
-  it('Put forward… stages exactly the two fields and opens the house’s Propose, titled for the note', async () => {
+  it('says the change in words, and only what it changes (the look of 29 Nov: “maturity reviewed → reviewed”)', async () => {
+    const changes = async (over: Partial<PutForwardView>) => { fetchRoutes(routes(view(over))); const { unmount } = at(); const s = await section(); const t = within(s).queryAllByRole('listitem').map(li => li.textContent!.replace(/\s+/g, ' ').trim()); const all = s.textContent!; unmount(); return { t, all } }
+    const was = (b: unknown, m: unknown) => ({ change: [{ field: 'public_use', before: b, after: SET.public_use }, { field: 'maturity', before: m, after: SET.maturity }] })
+    const reviewed = await changes(was('not-public-yet', 'reviewed'))
+    expect(reviewed.t).toEqual(['Public usewas Not public yetReviewed for explanation'])
+    expect((await changes(was(null, 'field-informed'))).t).toEqual(['Public usewas not setReviewed for explanation', 'Maturitywas Field informedReviewed'])
+    expect((await changes(was(SET.public_use, SET.maturity))).t).toEqual([])
+    const direct = await changes({ ...was('not-public-yet', 'reviewed'), decides: { direct: true, proposable: false, sentence: 'Applies directly, in one commit, under workspace/direct,solo/direct.' } })
+    expect(direct.all).toContain('Who decides: you may. Your group’s rules let you apply it yourself.')
+    for (const raw of ['public_use', 'not-public-yet', 'reviewed-for-explanation', 'workspace/direct', 'solo/direct']) expect(direct.all, raw).not.toContain(raw)
+  })
+
+  it('shows the public face, field by field, before anything is pressed', async () => {
+    const { calls } = fetchRoutes(routes(view())); at()
+    const list = within(await section()).getByLabelText('What would go out')
+    const text = list.textContent!.replace(/\s+/g, ' ')
+    for (const t of ['Title', 'Living mulch', 'AI assisted', 'yes', 'Provenance', 'origin: A book']) expect(text).toContain(t)
+    expect(calls.filter(c => c.method === 'POST')).toEqual([])
+  })
+
+  it('Put forward… stages the change it shows, whatever it is, and nothing else', async () => {
+    const { calls } = fetchRoutes(routes(view({ change: [{ field: 'public_use', before: 'not-public-yet', after: 'source-linked-unreviewed' }] })))
+    at()
+    fireEvent.click(within(await section()).getByRole('button', { name: 'Put forward…' }))
+    expect(await screen.findByRole('complementary', { name: 'Propose' })).toBeTruthy()
+    expect(calls.filter(c => c.method === 'POST' && c.path === '/api/changes/ops').map(c => c.body)).toEqual([{ ops: [{ op: 'update', record: RECORD, set: { public_use: 'source-linked-unreviewed' } }] }])
+  })
+
+  it('Put forward… stages exactly the fields shown and opens the house’s Propose, titled for the note', async () => {
     const { calls } = fetchRoutes(routes(view()))
     at()
     fireEvent.click(within(await section()).getByRole('button', { name: 'Put forward…' }))

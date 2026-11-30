@@ -28,6 +28,7 @@ export function GatePlate({ view, onLane }: { view: KnowledgeView; onLane?: (lan
       <div>
         <div className="gp-cap">Where the entries stand</div>
         <div className="gp-counts">
+          {view.lanes.some(l => l.id === 'reviewed') && count('reviewed', 'Reviewed', 'waits to be put forward')}
           {count('published', 'Published', 'in the commons')}
           {count('awaiting', 'Awaiting review', 'a person’s turn')}
           {count('internal', 'Internal only', 'a decision, not a gap')}

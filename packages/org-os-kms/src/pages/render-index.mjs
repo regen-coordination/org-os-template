@@ -68,14 +68,16 @@ const byUpdated = (a, b) => (b.updated ?? '').localeCompare(a.updated ?? '') || 
 // Facets the filters offer: Kind, Maturity, Public use, Source — values as the rows carry them.
 const facetOf = {
   kind: (e) => [e.schema, e.kindLabel],
-  mat: (e) => [e.maturity ?? '', e.mark?.word ?? (e.maturity ? e.maturity : 'No maturity')],
-  use: (e) => [e.publicUse ?? '', publicUseWord(e.publicUse) ?? 'Not set'],
+  mat: (e) => e.unreviewed ? ['unreviewed', e.mark.word] : e.both ? [`${e.maturity}-ai`, e.mark.word] : [e.maturity ?? '', e.mark?.word ?? (e.maturity ? e.maturity : 'No maturity')],
+  use: (e) => e.saysUnreviewed ? ['unreviewed', e.mark.word] : [e.publicUse ?? '', publicUseWord(e.publicUse) ?? 'Not set'],
   from: (e) => [e.origin ? e.origin.peer : '', e.origin ? e.origin.peer : 'This commons'],
 };
 const FACETS = [['kind', 'Kind'], ['mat', 'Maturity'], ['use', 'Public use'], ['from', 'Source']];
-const rowData = (e) => ({ kind: e.schema, mat: e.maturity ?? '', use: e.publicUse ?? '', from: e.origin ? e.origin.peer : '', d: e.updated ?? '', t: e.title, k: e.kindLabel });
+const rowData = (e) => ({ kind: e.schema, mat: e.unreviewed ? 'unreviewed' : e.both ? `${e.maturity}-ai` : e.maturity ?? '', use: e.saysUnreviewed ? 'unreviewed' : e.publicUse ?? '', from: e.origin ? e.origin.peer : '', d: e.updated ?? '', t: e.title, k: e.kindLabel });
 
 function markFor(e) {
+  if (e.unreviewed) return mark('raw', { word: e.mark.word });
+  if (e.both && !e.deprecated) return mark(e.maturity, { word: e.mark.word });
   if (e.maturity && Object.hasOwn(MATURITY_MARK, e.maturity) && !(e.deprecated && MATURITY_MARK[e.maturity].shape !== 'closed')) return mark(e.maturity);
   if (e.deprecated) return mark('deprecated');
   return '<span></span>';
@@ -111,7 +113,7 @@ function tableRow(e, { up, preview, now }) {
   const href = e.origin ? outHref(e.origin.href) : `${up}${e.href}`;
   const dep = e.deprecated || e.mark?.shape === 'closed';
   const title = href ? `<a href="${esc(href)}">${esc(e.title)}${e.origin ? ' ↗' : ''}</a>` : esc(e.title);
-  const use = [preview && e.internal ? visibility('internal') : '', esc(publicUseWord(e.publicUse) ?? '')].filter(Boolean).join(' ');
+  const use = [preview && e.internal ? visibility('internal') : '', esc((e.saysUnreviewed ? e.mark.word : publicUseWord(e.publicUse)) ?? '')].filter(Boolean).join(' ');
   const src = e.origin ? `from ${esc(e.origin.peer)}` : 'This commons';
   return `<tr${dep ? ' class="dep"' : ''}${attrs(rowData(e))}><td class="c-t">${title}</td>`
     + `<td><span class="tk">${icon(houseGlyph(e.schema, e.glyphType))}${esc(e.kindLabel)}</span></td>`
@@ -272,7 +274,7 @@ export function renderIndex(commons, { kind = null, preview = false, fonts = 'ho
 export function searchIndex(commons) {
   return (commons.entries ?? []).filter((e) => !e.internal).flatMap((e) => {
     const h = e.origin ? outHref(e.origin.href) : e.href;
-    return h ? [{ t: e.title, k: e.kindLabel, h, s: e.summary ?? '' }] : [];
+    return h ? [{ t: e.title, k: e.unreviewed ? `${e.kindLabel} · ${e.mark.word}` : e.kindLabel, h, s: e.summary ?? '' }] : [];
   });
 }
 

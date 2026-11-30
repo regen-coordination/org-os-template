@@ -5,9 +5,9 @@
  *  without importing the entry page's module (which imports apply.ts). */
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { isMap, isScalar, parseDocument, stringify, visit, type Document, type Node as YamlNode, type Pair, type Scalar, type YAMLMap } from 'yaml'
+import { isMap, isScalar, parseDocument, visit, type Document, type Node as YamlNode, type Pair, type Scalar, type YAMLMap } from 'yaml'
 import { HttpError } from '../errors.ts'
-import { canonReadDiffers, canonReadDiffersSentence } from '../../lib/workspace/knowledge.mjs'
+import { canonReadDiffers, canonReadDiffersSentence, canonYaml } from '../../lib/workspace/knowledge.mjs'
 import { floorPublishable } from '../../lib/workspace/publishable.mjs'
 
 export const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
@@ -90,14 +90,14 @@ function pairSpan(text: string, pair: Pair): [number, number] {
 
 /** A field and its value as block YAML lines, at an indent. */
 function pairLines(field: string, value: FieldValue, indent: number): string {
-  const block = stringify({ [field]: value }, { lineWidth: 0 })
+  const block = canonYaml({ [field]: value })
   return block.split('\n').map(l => (l === '' ? l : `${' '.repeat(indent)}${l}`)).join('\n')
 }
 
 /** A value as one line of flow YAML, or null when it cannot be one (a list, a text with line breaks). */
 function inline(value: FieldValue): string | null {
   if (Array.isArray(value)) return null
-  const s = stringify(value, { lineWidth: 0 }).replace(/\n$/, '')
+  const s = canonYaml(value).replace(/\n$/, '')
   return s.includes('\n') ? null : s
 }
 

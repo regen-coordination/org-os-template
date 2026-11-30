@@ -158,7 +158,7 @@
 .wiz-ask { margin: 0; color: var(--mute); max-width: var(--w-prose); text-wrap: pretty; }
 .wiz-body .note { margin: 0; }
 /* choices and fields */
-.wiz-doors { display: grid; gap: var(--sp-6); margin: 0; padding: 0; border: 0; min-width: 0; }
+.wiz-doors { position: relative; display: grid; gap: var(--sp-6); margin: 0; padding: 0; border: 0; min-width: 0; }
 .wiz-doors legend { padding: 0; }
 .wiz-legend { margin-bottom: var(--sp-4); font: var(--fw-medium) var(--fs-label)/var(--lh-label) var(--sans); color: var(--mute); }
 .wiz-help { margin: 0; font-size: var(--fs-meta); line-height: var(--lh-body); color: var(--mute); max-width: var(--w-prose); }

@@ -140,6 +140,9 @@ export const HOSTED_WRITES: readonly HostedWrite[] = [
   perMember('POST', '/api/reads'),
   perMember('POST', '/api/notifications/read'),
   perMember('PUT', '/api/view-state/:collection'),
+  // Added files stay on the machine they are added on, and a hosted Hub has no agent of the member's beside it.
+  off('POST', '/api/knowledge/sources', 'HOSTED_OFF'),
+  off('POST', '/api/knowledge/loading/:id/take', 'HOSTED_OFF'),
   // The canon's dry read and a prepared edit write nothing.
   read('POST', '/api/knowledge/dry-read'),
   read('POST', '/api/knowledge/entry/:type/:slug/prepare'),

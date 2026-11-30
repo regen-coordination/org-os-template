@@ -15,7 +15,7 @@ import { commitMessage } from '../changes/records.ts'
 import { addWorktree, removeWorktree, moveProposalBranch, resolveRev, showFile, repoStatus, messageOf, treeDiffNames, GitExit, type GitIdent } from '../git.ts'
 import { stateDir } from '../state.ts'
 import { entriesFromText } from '../registry.ts'
-import { governanceRecord } from '../changes/canonical.ts'
+import { baseOf, governanceRecord } from '../changes/canonical.ts'
 import { rebaseOp, isStale } from '../changes/merge.ts'
 import { named } from '../changes/stage.ts'
 import { parseRecord } from '../changes/records.ts'
@@ -294,7 +294,10 @@ async function chosenOps(repo: string, proposal: Proposal, from: string, choose:
           `Keep mine, or Withdraw the proposal and write a new one. Nothing was changed.` })
       }
     }
-    const before = choose === 'theirs' && was !== null ? await recordAt(repo, was, op.record) : null
+    // A knowledge note's op is read against the note as it was whichever is chosen: what it says is of the words as they were.
+    const knowledge = op.record.startsWith('knowledge:')
+    const then = was !== null && (choose === 'theirs' || knowledge) ? await recordAt(repo, was, op.record) : null
+    const before = knowledge && (then === null || baseOf(then) !== op.base) ? null : then
     const kept = rebaseOp({ ...op, before } as RecordStaged, current, choose)
     if (kept === null) continue
     const { before: _before, ...rest } = kept

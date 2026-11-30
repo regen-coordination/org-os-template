@@ -34,8 +34,9 @@ export function dayWords(iso: string): string {
 }
 
 /** A record's own date with what it is: "published 2 Nov 2026" (its createdAt), "reviewed 20 Sep 2026" (last_reviewed). */
-export function dateLine(date: { at: string; by: 'created' | 'reviewed' } | null): string | null {
+export function dateLine(date: { at: string; by: 'created' | 'reviewed' | 'reviewed-ai' } | null): string | null {
   if (!date) return null
+  if (date.by === 'reviewed-ai') return `its record says reviewed and drafted with AI, ${dayWords(date.at)}`
   return `${date.by === 'created' ? 'published' : 'reviewed'} ${dayWords(date.at)}`
 }
 

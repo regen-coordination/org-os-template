@@ -52,8 +52,8 @@ export function defaultFolder(name, base) {
 function servesPublicFiles(url) {
   if (!/^https:\/\//i.test(url) || /[?#]/.test(url)) return false
   try {
-    const { username, password, hostname } = new URL(url)
-    return !username && !password && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(?!\d+$)[a-z0-9-]+$/.test(hostname) && !/\.(localhost|local|internal)$/.test(hostname)
+    const { username, password, port, hostname } = new URL(url)
+    return !username && !password && !port && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/.test(hostname) && !/\.(local|localhost|internal|lan|home|test|arpa)$/.test(hostname)
   } catch { return false }
 }
 

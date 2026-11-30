@@ -841,6 +841,8 @@ if (!dry) {
   if (existsSync(gitignorePath) && !readFileSync(gitignorePath, "utf-8").includes("docs/temp/")) {
     appendFileSync(gitignorePath, `\n${str("gitignore_comment")}\ndocs/temp/\n`);
   }
+  // A library's added files and the drafts made from them stay on the machine: transcripts hold people. At the root only.
+  if (kmsConfig) appendFileSync(gitignorePath, "\n/sources/\n/.workorders/\n");
 
   let repointed = 0;
   const repoint = (file) => {
@@ -957,6 +959,9 @@ if (kmsConfig) {
     // Where the public files will be served. kms checks it when it writes them: without one it writes none.
     if (kmsConfig.base_url) kms.publish = { ...(kms.publish || {}), base_url: kmsConfig.base_url };
     if (kmsConfig.federation_namespace) kms.federation_namespace = kmsConfig.federation_namespace;
+    // A new library shows a note nobody reviewed only when it is marked so (docs/KMS.md). An existing library is never given
+    // this: its owners turn it on. Nor is the public plane, which receives only what `export` requires to be reviewed.
+    kms.publish = { ...kms.publish, unreviewed: "marked" };
     // The public plane, when asked for: named in the canon's kms.yaml, and scaffolded as an
     // instance of its own under repos/ (gitignored by the canon — it is a separate repository).
     // It carries the same packs, so the types it opts into are known to it, and no gate.

@@ -16,6 +16,7 @@
 // peer's at:// address shows "from <peer>" with no link).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { UNREVIEWED } from '../unreviewed.mjs';
 import { page, dataRow, fieldRows, callout, visibility, mark, esc } from '../house/html.mjs';
 import { icon } from '../house/icons.mjs';
 import { renderSmallMap, mapCss } from '../house/fedmap.mjs';
@@ -63,7 +64,12 @@ const lead = (text) => String(text ?? '').split(/\n\s*\n/).map((b) => lines(b).j
 
 // ── rows ────────────────────────────────────────────────────────────────────
 const markKey = (m) => (m ? Object.keys(MATURITY_MARK).find((k) => MATURITY_MARK[k].word === m.word && MATURITY_MARK[k].shape === m.shape) : null);
-const markOf = (m) => { const k = markKey(m); return k ? mark(k) : ''; };
+const markOf = (m) => {
+  if (m?.word === UNREVIEWED) return mark('raw', { word: m.word });
+  const k = markKey(m); if (k) return mark(k);
+  // A word of its own on a known shape: what its record says, and drafted with AI.
+  const like = m ? Object.keys(MATURITY_MARK).find((x) => MATURITY_MARK[x].shape === m.shape) : null;
+  return like ? mark(like, { word: m.word }) : ''; };
 
 /**
  * renderEntry(entry, commons, { preview, fonts, now, mapHref }) → HTML string.

@@ -60,3 +60,49 @@ test('isPublishable refuses a held object even when public_use clears the floor;
     assert.equal(isPublishable({ type: 'resource', public_use: ok, maturity }), true, maturity);
   }
 });
+
+// A file a library was loaded from stays on its machine (sources/, out of git), and so does its name: a transcript's name may
+// hold a person. The library keeps it; no projection lets it out.
+const NAME = 'call with Ana about money';
+const FORMS = [`sources/${NAME}.md`, `./sources/${NAME}.md`, `/sources/${NAME}.md`, `sources\\${NAME}.md`, `Sources/${NAME}.md`, ` sources/${NAME}.md `, `sources/${NAME}.md (part 1/2)`, `file:sources/${NAME}.md`, `file:///home/x/lib/sources/${NAME}.md`, `/home/x/lib/sources/${NAME}.md`, `~/lib/sources/${NAME}.md`, `C:\\lib\\sources\\${NAME}.md`, `from sources/${NAME}.md`];
+test('publicView: a path under sources/ never goes out, in any form, in the lineage or anywhere in the provenance', () => {
+  for (const path of FORMS) {
+    const o = { title: 'T', type: 'claim-evidence', claim: 'c', source_lineage: path, provenance: { origin: path, transformation: 'synthesized', authorship: 'ai-assisted', where: { file: path }, all: [path, 'kept'] } };
+    const before = structuredClone(o);
+    const out = JSON.stringify(publicView(o));
+    assert.ok(!out.includes('Ana'), path);
+    assert.ok(out.includes('synthesized') && out.includes('kept') && out.includes('"claim":"c"'), path);
+    assert.deepEqual(o, before, 'the library’s own object is not touched');
+  }
+});
+test('publicView: nor as the whole of another field, or of an item in a list; and what a note says is never cut', () => {
+  const out = publicView({ title: 'T', claim: `Read in sources/${NAME}.md, line 3`, evidence: `sources/${NAME}.md`, tags: ['soil', `sources/${NAME}.md`], more: { a: `./sources/${NAME}.md`, b: 'kept' } });
+  assert.equal('evidence' in out, false); assert.deepEqual(out.tags, ['soil']); assert.deepEqual(out.more, { b: 'kept' });
+  assert.equal(out.claim, `Read in sources/${NAME}.md, line 3`); // prose is the author's: a person reads it before it goes out
+});
+test('publicView: every other lineage and origin stays as it was', () => {
+  for (const kept of ['repos/toolkit/docs/a.md', 'repos/toolkit/sources/a.md', 'https://example.org/sources/a', 'http://example.org/sources/a.md', 'at://did:plc:x/sources/1', 'resources/a.md', 'data-sources/a', 'Sources of water', 'sources', 'A book, 1999', 'ipfs://sources/x']) {
+    const o = { title: 'T', source_lineage: kept, provenance: { origin: kept }, url: kept };
+    assert.deepEqual(publicView(o), o, kept);
+  }
+  const d = new Date(0); assert.deepEqual(publicView({ title: 'T', last_reviewed: d, n: 1, f: false, z: null }), { title: 'T', last_reviewed: d, n: 1, f: false, z: null });
+});
+
+// A path from someone's machine holds the name of their home folder, whatever folder it is in.
+const HOME = 'ana-souza';
+const MACHINE = [`/Users/${HOME}/Desktop/call.md`, `/home/${HOME}/call.md`, `~/${HOME}/call.md`, `~${HOME}/call.md`, `C:\\Users\\${HOME}\\call.md`, `c:/Users/${HOME}/call.md`, `\\\\server\\${HOME}\\call.md`, `file:///Users/${HOME}/call.md`, `file:/Users/${HOME}/call.md`, `/Volumes/${HOME}/call.md`, `/private/tmp/${HOME}/call.md`, `/mnt/${HOME}/call.md`, `/media/${HOME}/call.md`, ` /Users/${HOME}/a b.md (part 1/2)`];
+test('publicView: a path from a machine never goes out, in the lineage or anywhere in the provenance, alone or in a sentence', () => {
+  for (const path of MACHINE) for (const said of [path, `read from ${path.trim()}`, `"${path.trim()}"`, `(${path.trim()})`]) {
+    const o = { title: 'T', claim: 'c', source_lineage: said, provenance: { origin: said, transformation: 'quoted', where: { file: said }, all: [said, 'kept'] } };
+    const out = JSON.stringify(publicView(o));
+    assert.ok(!out.includes(HOME), said); assert.ok(out.includes('quoted') && out.includes('kept'), said);
+  }
+});
+test('publicView: nor as the whole of another field; and what a note says is not cut', () => {
+  for (const path of MACHINE.filter((p) => !p.includes('('))) assert.deepEqual(publicView({ title: 'T', evidence: path, tags: ['soil', path] }), { title: 'T', tags: ['soil'] }, path);
+  const said = `Kept in /Users/${HOME}/Desktop, as they said`; assert.equal(publicView({ title: 'T', claim: said }).claim, said);
+});
+test('publicView: what only looks like one stays', () => {
+  for (const kept of ['/repos/toolkit/a.md', 'repos/home/a.md', 'https://example.org/Users/a', 'https://example.org/home/a.md', 'https://example.org/~ana/a', 'at://did:plc:x/home/1', 'File: the report of 1999', 'a/b: c', 'users/guide.md', 'about ~ 30 farms', '~30 farms', 'either/or', 'ipfs://home/x', 'doi:10.1/Users/x'])
+    assert.deepEqual(publicView({ title: 'T', source_lineage: kept, provenance: { origin: kept }, evidence: kept }), { title: 'T', source_lineage: kept, provenance: { origin: kept }, evidence: kept }, kept);
+});

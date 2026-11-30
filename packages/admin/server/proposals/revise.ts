@@ -8,6 +8,7 @@
 // machine first, so a refusal is its sentence in a 409 `REFUSED`; every other refusal is in words, before anything is
 // written. Callers hold the repository's write lock.
 
+import { notAPersons, withAnswersGone } from '../knowledge/only-a-person.ts'
 import { HttpError } from '../errors.ts'
 import { commitIdent, type Actor } from '../actor.ts'
 import { Refusal, StageRefusal, narrowedHereErrors } from '../changes/apply.ts'
@@ -114,6 +115,7 @@ export async function revise(repo: string, actor: KnownActor, id: string, ops: O
   const now = (deps.now ?? (() => new Date()))()
   const entry = entryOf(repo, id)
   permitted(repo, actor, entry, now, 'REVISE', undefined, false, deps.as)
+  ops = withAnswersGone(repo, actor.kind, ops) // an agent's words take the answer a person gave
   const held = placeholdersOf(entry.ops as unknown[])
   if (ops.length === 0 && (priv ? priv.ops.length === 0 : held.length === 0)) {
     throw new Refusal(400, { code: 'EMPTY', error: 'A revision holds the new ops; this one holds none.' })
@@ -124,6 +126,8 @@ export async function revise(repo: string, actor: KnownActor, id: string, ops: O
   // A knowledge op is a field edit of its entry, on a canon kms reads as the house does (Task 10, PF-R2), at Revise as at Stage.
   const canon = knowledgeOpErrors(ops, registriesOf(repo), repo, NOTHING)
   if (canon.length > 0) throw new StageRefusal(canon)
+  const notTheirs = notAPersons(repo, actor.kind, ops, NOTHING) // what only a person writes of a note
+  if (notTheirs.length > 0) throw new StageRefusal(notTheirs)
   refuseNarrowed(ops, readConfig(repo), 'Not revised') // a field narrowed since it was staged (R-L5-16.10)
   // A value typed beside a narrowing of its field in the same change is refused as Apply refuses it (PF-R15, L6 carries K1),
   // so it never sits in a ledger op.

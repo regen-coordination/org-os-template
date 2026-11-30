@@ -35,7 +35,7 @@ export interface WindowItem {
   kind: string
   title: string
   publisher: string
-  date: { at: string; by: 'created' | 'reviewed' } | null
+  date: { at: string; by: 'created' | 'reviewed' | 'reviewed-ai' } | null
   why?: string[]
 }
 export interface WindowLink { name: string; state: string; atproto: string; did: string | null }
@@ -83,7 +83,7 @@ export async function windowOf(deps: WindowDeps): Promise<WindowView> {
   const selfDid = links.selfDid
   const reading = selfDid ? atprotoCache(repo).get(selfDid)?.reading ?? null : null
   const kms = obj(readYamlObject(join(repo, 'kms.yaml')).atproto)
-  const read = readNetworkIndex(deps.indexPath)
+  const read = readNetworkIndex(deps.indexPath, { now })
   const index = 'index' in read ? read.index : null
   const records: IndexRecord[] = index?.records ?? []
   const members: IndexMember[] = index?.members ?? []

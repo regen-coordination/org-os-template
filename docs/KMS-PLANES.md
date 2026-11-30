@@ -191,7 +191,7 @@ The plane's `data/kb/source-system.yaml` must hold exactly one entry, the common
 { "ok": false, "report": { "refused": "canon", "reason": "this instance is a canon: it publishes nothing itself. Run `export` here, then `publish` in its public plane (<instance>)." } }
 ```
 
-and exits 1. The `publish` step of `lifecycle close` ends in the same refusal (though `lifecycle close` run from the CLI stops earlier, at `bridge`; see [KMS](KMS.md)). What leaves a canon leaves through `export`.
+and exits 1. `lifecycle close` in a canon reports its `publish.plan` step as not run, for the same reason, and closes well. What leaves a canon leaves through `export`.
 
 `publish` in a **public plane** first re-gates the plane against its canon: the same check as `validate`. The canon is looked for two levels up (`<canon>/repos/<plane>`, where the clone puts it) or at `planes.canon_dir`, and it counts only if its own `kms.yaml` names *this* plane. The report's `regate` is one of:
 

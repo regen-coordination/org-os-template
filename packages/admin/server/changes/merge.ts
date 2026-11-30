@@ -3,6 +3,8 @@ import { StageError, parseRecord, recordId } from './records.ts'
 import type { Op, RecordOp, RecordStaged } from './types.ts'
 import type { RegistryDef } from '../registries.ts'
 import { registryNameOf, updated } from '../../lib/ops.mjs'
+import { ANSWER, STANDS, moved, saysOf, wordsMoved } from '../../lib/workspace/said-of-words.mjs'
+import { HttpError } from '../errors.ts'
 
 /** The record ops' engine (0.6): a file op (L6 §11.2) has its own, in server/workspace/files.ts. */
 const isRecordStaged = (op: Op): op is RecordStaged => op.op !== 'file'
@@ -29,6 +31,15 @@ function withId(record: string, value: Entry, defs: Defs): Entry {
   return value
 }
 
+/** A field an edit sets to what the entry already has is no change, and is left out of the op. But for one: an edit that gives a
+ *  knowledge note another maturity keeps who says so and the day, since a second answer by the same person, or on the same day, is
+ *  still theirs, and the rules ask the change itself for both (lib/workspace/put-forward.mjs `addsBreach`). */
+const REVIEWERS = ['reviewed_by', 'last_reviewed']
+function changes(registry: string, set: Entry, before: Entry): Entry {
+  const answers = registry === 'knowledge' && 'maturity' in set && !sameValue(set.maturity, before.maturity)
+  return without(set, key => sameValue(set[key], before[key]) && !(answers && REVIEWERS.includes(key)))
+}
+
 /** The first op on a record, against the entry as the file holds it now. */
 function fresh(n: RecordOp, current: Entry | null, defs: Defs): RecordStaged | null {
   const id = idOf(n.record, defs)
@@ -45,7 +56,7 @@ function fresh(n: RecordOp, current: Entry | null, defs: Defs): RecordStaged | n
     return sameValue(value, current) ? null : { op: 'replace', record: n.record, value, base, before: current }
   }
   if (n.set.id !== undefined && String(n.set.id) !== id) throw fixedId(id, n.set.id)
-  const set = without(n.set, key => sameValue(n.set[key], current[key]))
+  const set = changes(registry, n.set, current)
   return Object.keys(set).length === 0 ? null : { op: 'update', record: n.record, set, base, before: current }
 }
 
@@ -68,7 +79,7 @@ function combine(e: RecordStaged, n: RecordOp, defs: Defs): RecordStaged | null 
   const before = e.before ?? {}
   if (e.op === 'update' && n.op === 'update') {
     const merged = { ...e.set, ...n.set }
-    const set = without(merged, key => sameValue(merged[key], before[key]))
+    const set = changes(registry, merged, before)
     return Object.keys(set).length === 0 ? null : { op: 'update', ...keep, set }
   }
   // Now a whole entry: an update or replace followed by a replace, or a replace followed by an update.
@@ -87,16 +98,35 @@ export function mergeOp<O extends Op>(ops: O[], incoming: RecordOp, current: Ent
   return out
 }
 
+/** A knowledge note's op that says something of its words (lib/workspace/said-of-words.mjs): what it says, and whether the words,
+ *  where the note stands, and the answer it had moved since; null when it says nothing. `before` null: nobody can say what the
+ *  note was, so all are taken as moved. */
+function ofWords(op: RecordStaged, current: Entry) {
+  if (op.op !== 'update' || registryNameOf(op.record) !== 'knowledge') return null
+  const says = saysOf(op.record.slice(op.record.indexOf(':') + 1).split('/')[0]!, op.set, current)
+  if (says === null) return null
+  const was = op.before
+  return { ...says, known: was !== null, words: was === null || wordsMoved(was, current), stands: was === null || moved(STANDS, was, current), answer: was === null || moved(ANSWER, was, current) }
+}
+
+const READ_AGAIN = 'Take theirs, read it as it is now, and say it again. Nothing was changed.'
+/** What is said where Keep mine would put it on words nobody read, or on a note that stands elsewhere. */
+const notCarried = (of: { known: boolean; words: boolean }): HttpError => new HttpError(409,
+  `${!of.known ? 'What this note said when you read it can’t be read here, so it cannot be told that its words are the same' : of.words ? 'Its words changed since you read it' : 'Where it stands changed since you read it'}, so what your change says of it is not kept. ${READ_AGAIN}`, 'WORDS_MOVED')
+
 /** Whether the record changed since the op was staged, where it matters to the op (the walk's I5, review G6): a create is
  *  stale when the record is there; an update whose `before` the tray kept is stale only when a field it sets changed on
- *  the trunk (another field changing is no conflict: `rebased` moves it on); with no `before` (the ledger stores none),
+ *  the trunk (another field changing is no conflict: `rebased` moves it on), or, where it says something of a knowledge note's
+ *  words, when they, or where it stands, moved, unless it takes the note back; with no `before` (the ledger stores none),
  *  and for a replace or a delete, any change of the record is. */
 export function isStale(op: RecordStaged, current: Entry | null): boolean {
   if (op.op === 'create') return current !== null
   if (baseOf(current) === op.base) return false
   if (op.op === 'update' && op.before && current !== null) {
     const before = op.before
-    return Object.keys(op.set).some(key => !sameValue(current[key], before[key]))
+    if (Object.keys(op.set).some(key => !sameValue(current[key], before[key]))) return true
+    const of = ofWords(op, current)
+    return of !== null && of.held && (of.words || of.stands)
   }
   return true
 }
@@ -108,14 +138,20 @@ export function rebased<O extends RecordStaged>(op: O, current: Entry | null): O
   return { ...op, base: baseOf(current), before: current }
 }
 
-/** The op brought up to date with the record as it is now; null when nothing is left of it. */
+/** The op brought up to date with the record as it is now; null when nothing is left of it. A person's answer about a knowledge
+ *  note goes or stays whole, and only what takes a note back is carried onto words that moved; a public use, the risk cleared or
+ *  the publish flag is not carried onto a note that stands elsewhere either. */
 export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' | 'theirs'): RecordStaged | null {
   // Not stale by its fields (G6): moved onto the record as it is now, whichever is chosen.
   if (!isStale(op, current)) return rebased(op, current)
   if (keep === 'theirs') {
     if (op.op !== 'update' || current === null) return null
     const before = op.before ?? {}
-    const set = without(op.set, key => !sameValue(current[key], before[key]) || sameValue(op.set[key], current[key]))
+    const of = ofWords(op, current)
+    const gone = (key: string) => of !== null && ((ANSWER.includes(key) && of.answer) || (of.gives(key) && (of.words || (of.stands && !ANSWER.includes(key)))))
+    // An answer none of which moved, on the same words, is kept whole: who says so and the day may be what the note had.
+    const whole = (key: string) => of !== null && ANSWER.includes(key) && moved(ANSWER.filter(k => k in op.set), op.set, current)
+    const set = without(op.set, key => gone(key) || !sameValue(current[key], before[key]) || (sameValue(op.set[key], current[key]) && !whole(key)))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base: baseOf(current), before: current }
   }
   if (current === null) {
@@ -127,7 +163,10 @@ export function rebaseOp(op: RecordStaged, current: Entry | null, keep: 'mine' |
   const base = baseOf(current)
   if (op.op === 'delete') return { op: 'delete', record: op.record, base, before: current }
   if (op.op === 'update') {
-    const set = without(op.set, key => sameValue(op.set[key], current[key]))
+    const of = ofWords(op, current)
+    if (of !== null && of.held && (of.words || (of.stands && Object.keys(op.set).some(key => !ANSWER.includes(key) && of.gives(key))))) throw notCarried(of)
+    const whole = (key: string) => of !== null && ANSWER.includes(key) && moved(ANSWER.filter(k => k in op.set), op.set, current)
+    const set = without(op.set, key => sameValue(op.set[key], current[key]) && !whole(key))
     return Object.keys(set).length === 0 ? null : { op: 'update', record: op.record, set, base, before: current }
   }
   return sameValue(op.value, current) ? null : { op: 'replace', record: op.record, value: op.value, base, before: current }

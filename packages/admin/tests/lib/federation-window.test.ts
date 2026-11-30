@@ -51,6 +51,10 @@ describe('a record, as the page names it', () => {
   it('its date: createdAt, else last_reviewed; nothing else', () => {
     expect(recordDate({ createdAt: '2026-05-31T10:39:58.832Z', last_reviewed: '2026-09-20' })).toEqual({ at: '2026-05-31T10:39:58.832Z', by: 'created' })
     expect(recordDate({ last_reviewed: '2026-09-20' })).toEqual({ at: '2026-09-20', by: 'reviewed' })
+    for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) expect(recordDate({ last_reviewed: '2026-09-20', ai_assisted: true, maturity, public_use: 'ok-with-caveat' })).toEqual({ at: '2026-09-20', by: 'reviewed-ai' })
+    for (const not of [{ maturity: 'source-linked' }, { maturity: 'draft' }, {}, { maturity: 'reviewed', public_use: 'source-linked-unreviewed' }, { maturity: 'reviewed', last_reviewed: '2999-01-01' }, { maturity: 'reviewed', last_reviewed: '2026-02-31' }]) expect(recordDate({ last_reviewed: '2026-09-20', ai_assisted: true, ...not }), JSON.stringify(not)).toBeNull()
+    expect(recordDate({ last_reviewed: '2026-09-20', ai_assisted: 'true' })).toEqual({ at: '2026-09-20', by: 'reviewed' })
+    expect(recordDate({ createdAt: '2026-11-02T08:00:00.000Z', last_reviewed: '2026-09-20', ai_assisted: true })).toMatchObject({ by: 'created' })
     expect(recordDate({ last_reviewed: 'soon' })).toBeNull()
     expect(recordDate({})).toBeNull()
   })

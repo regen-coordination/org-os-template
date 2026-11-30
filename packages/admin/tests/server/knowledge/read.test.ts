@@ -23,6 +23,14 @@ describe('readKnowledge — the collection', () => {
     expect(view.lanes.map(l => [l.id, l.count])).toEqual([['draft', 0], ['awaiting', 1], ['published', 6], ['internal', 1]])
   })
 
+  it('draws Reviewed between Awaiting review and Published, only when something is in it', async () => {
+    instance = makeKmsInstance()
+    const p = join(instance.dir, 'data/kb/claim-evidence.yaml'); writeFileSync(p, readFileSync(p, 'utf8').replace('maturity: raw', 'maturity: reviewed').replace('ai_assisted: true', 'ai_assisted: false'))
+    const view = await readKnowledge(instance.dir, { now: FIXTURE_NOW })
+    expect(view.lanes.map(l => [l.id, l.word, l.count])).toEqual([['draft', 'Draft', 0], ['awaiting', 'Awaiting review', 0], ['reviewed', 'Reviewed', 1], ['published', 'Published', 6], ['internal', 'Internal only', 1]])
+    expect(view.lanes[2]!.movesOn).toBe('Moves on: someone puts it forward.')
+  })
+
   it('names each row’s reason, so the standline’s second line is the data’s', async () => {
     instance = makeKmsInstance()
     const view = await readKnowledge(instance.dir, { now: FIXTURE_NOW })
@@ -124,6 +132,23 @@ describe('readKnowledge — the collection', () => {
 })
 
 describe('readEntry — one entry, as the record draws it', () => {
+  it('holds what the note says first, under its own name, whatever field its kind says it in (the look of 29 Nov)', async () => {
+    instance = makeKmsInstance()
+    const body = async (type: string, slug: string) => (await readEntry(instance!.dir, type, slug, { now: FIXTURE_NOW })).body.map(b => [b.field, b.text])
+    expect(await body('claim-evidence', 'seed-swap-notes')).toEqual([['claim', 'Swaps raise local variety.'], ['evidence', 'Counted at the autumn swap.']])
+    expect((await body('encyclopedia-entry', 'living-mulch'))[0]).toEqual(['summary', 'A cover crop kept growing between rows to hold soil and feed the next planting.'])
+    expect((await body('option-entry', 'three-sisters-guild'))[0]).toEqual(['use_cases', 'Small beds with a trellis.'])
+    expect((await readEntry(instance.dir, 'claim-evidence', 'seed-swap-notes', { now: FIXTURE_NOW })).body[0]!.label).toBe('Claim')
+  })
+
+  it('a note that says nothing of its own has no body, and the public face keeps its own lead and body apart', async () => {
+    instance = makeKmsInstance()
+    expect((await readEntry(instance.dir, 'resource', 'seed-saving', { now: FIXTURE_NOW })).body).toEqual([])
+    const face = (await readEntry(instance.dir, 'encyclopedia-entry', 'living-mulch', { now: FIXTURE_NOW })).publicFace
+    expect(face.lead).toBe('A cover crop kept growing between rows to hold soil and feed the next planting.')
+    expect(face.body.map(b => b.field)).toEqual(['known_tensions'])
+  })
+
   it('puts the broken reference and the internal one on the record, with the fix in words', async () => {
     instance = makeKmsInstance()
     const view = await readEntry(instance.dir, 'encyclopedia-entry', 'living-mulch', { now: FIXTURE_NOW })

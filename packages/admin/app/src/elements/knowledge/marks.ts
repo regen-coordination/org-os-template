@@ -11,9 +11,14 @@ export const markOf = (shape: string | null | undefined): Mark => (shape && SHAP
 export const LANE_MARK: Record<LaneId, { mark: Mark; word: string }> = {
   draft: { mark: 'open', word: 'Draft' },
   awaiting: { mark: 'needs', word: 'Awaiting review' },
+  reviewed: { mark: 'ok', word: 'Reviewed' },
   published: { mark: 'done', word: 'Published' },
   internal: { mark: 'closed', word: 'Internal only' },
 }
+
+/** A lane's word on one note: "Reviewed" is not said alone of one whose record says it was drafted with AI too (LD-2026-066). */
+export const laneWord = (lane: LaneId, mark: { word: string; shape?: string } | null | undefined): string =>
+  (lane === 'reviewed' && mark && mark.word.startsWith('Its record says ') ? mark.word : LANE_MARK[lane].word)
 
 /** The glyph for a canon kind: kms's own, by schema (KI §4-7). An unknown kind falls back to the page. */
 export const kindGlyph = (type: string): IconName => {

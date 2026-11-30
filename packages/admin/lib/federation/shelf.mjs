@@ -17,7 +17,7 @@ import { recordDate, recordKind, recordTitle } from './window.mjs'
 export const SNAPSHOT_LIMITS = Object.freeze({ warnDays: 2, stopDays: 14 })
 
 /** @typedef {import('./window.mjs').IndexRecord} IndexRecord */
-/** @typedef {{ at: string, by: 'created' | 'reviewed' | 'first-read' }} HonestDate */
+/** @typedef {{ at: string, by: 'created' | 'reviewed' | 'reviewed-ai' | 'first-read' }} HonestDate */
 /** `standing`: where the note stands when put forward (lib/workspace/put-forward.mjs), when the reader knows it. `reviewFirst`:
  *  a person has to review it before it may be put forward.
  *  @typedef {{ id: string, type: string, slug: string, title: string, lane: string, mark: unknown, atUri: string | null, updated: string | null, subject: string | null, source: string | null, cites: string[], reviewFirst: boolean, standing?: import('../workspace/put-forward.mjs').Standing }} OwnNote */

@@ -205,3 +205,35 @@ test("a public plane named like the canon, or with a path in its name, is refuse
     }
   }
 });
+
+test("a new library shows an unreviewed note only when marked; its public plane is not given the setting", () => {
+  const plain = clone(kmsConfigPath);
+  const planeCfg = variant((c) => { c.kms.public_plane = { instance: "test-public" }; });
+  const withPlane = clone(planeCfg.file);
+  try {
+    assert.equal(plain.r.status, 0, plain.r.stderr);
+    assert.deepEqual(yaml.load(readFileSync(path.join(plain.dst, "kms.yaml"), "utf-8")).publish, { unreviewed: "marked" });
+    assert.equal(withPlane.r.status, 0, withPlane.r.stderr);
+    assert.deepEqual(yaml.load(readFileSync(path.join(withPlane.dst, "kms.yaml"), "utf-8")).publish, { unreviewed: "marked" });
+    const plane = yaml.load(readFileSync(path.join(withPlane.dst, "repos", "test-public", "kms.yaml"), "utf-8"));
+    assert.equal("unreviewed" in plane.publish, false);
+  } finally {
+    for (const d of [plain.dst, withPlane.dst, planeCfg.dir]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test("a new library leaves added files and drafts out of git; an instance with no library is not given the lines", () => {
+  const lib = clone(kmsConfigPath);
+  const plain = clone(plainConfigPath);
+  const ignored = (dir, p) => spawnSync("git", ["-C", dir, "check-ignore", "-q", "--", p]).status === 0;
+  try {
+    assert.equal(lib.r.status, 0, lib.r.stderr);
+    assert.equal(plain.r.status, 0, plain.r.stderr);
+    for (const d of [lib.dst, plain.dst]) spawnSync("git", ["-C", d, "init", "-q"]);
+    for (const p of ["sources/spring call.md", ".workorders/wo-0123456789ab.yaml", "sources/", ".workorders/"]) assert.equal(ignored(lib.dst, p), true, p);
+    for (const p of ["data/kb/resource.yaml", "data/sources.yaml", "docs/sources/x.md", "knowledge/sources/x.md"]) assert.equal(ignored(lib.dst, p), false, p);
+    assert.doesNotMatch(readFileSync(path.join(plain.dst, ".gitignore"), "utf-8"), /^\/sources\//m);
+  } finally {
+    for (const d of [lib.dst, plain.dst]) rmSync(d, { recursive: true, force: true });
+  }
+});

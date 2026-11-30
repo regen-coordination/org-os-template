@@ -40,6 +40,7 @@ describe('the words (pure)', () => {
     const now = new Date('2026-11-28T07:00:00Z')
     expect(dateWords({ at: '2026-11-03T10:00:00.000Z', by: 'created' }, now)).toBe('3 Nov')
     expect(dateWords({ at: '2026-09-20', by: 'reviewed' }, now)).toBe('reviewed 20 Sep')
+    expect(dateWords({ at: '2026-09-20', by: 'reviewed-ai' }, now)).toBe('its record says reviewed and drafted with AI, 20 Sep')
     expect(dateWords({ at: '2026-11-21T06:00:00.000Z', by: 'first-read' }, now)).toBe('first read 21 Nov')
     expect(dateWords(null)).toBeNull()
   })

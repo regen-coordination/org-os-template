@@ -1,0 +1,14 @@
+{
+  "note": "One address rule: what may be a library's public address, as the knowledge system writes it (org-os, packages/org-os-kms), the launcher takes it and the index reads it (org-os-network). The same file is in both repositories; a test in each holds it to one checksum and every reader of an address to it. No real address is in it.",
+  "ok": [
+    "https://t.example", "https://t.example/", "https://library.example.org/notes", "https://library.example.org/notes/", "HTTPS://t.example", "https://T.Example",
+    "https://t.example:443", "https://xn--bcher-kva.example", "https://a-b.c-d.example", "https://a.b.c.d.example", "https://9.example", "https://t.xn--p1ai"
+  ],
+  "no": [
+    null, "", "   ", "t.example", "//t.example", "http://t.example", "ftp://t.example", "javascript:alert(1)", "https://", "https:///",
+    " https://t.example", "https://t.example ", "https://t.example\n", "https://u:p@t.example", "https://u@t.example", "https://t.example?x=1", "https://t.example?", "https://t.example#x", "https://t.example#",
+    "https://t.example:8443", "https://t.example:80", "https://t.example.", "https://t.1", "https://t.1a", "https://t.e", "https://intranet",
+    "https://127.0.0.1", "https://127.1", "https://2130706433", "https://0x7f.1", "https://0.0.0.0", "https://10.0.0.5", "https://192.168.1.4", "https://8.8.8.8", "https://[::1]",
+    "https://localhost", "https://LOCALHOST", "https://localhost.", "https://x.localhost", "https://mac.local", "https://box.internal", "https://nas.lan", "https://nas.home", "https://x.test", "https://x.arpa", "https://x.LAN"
+  ]
+}

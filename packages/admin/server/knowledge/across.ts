@@ -75,7 +75,7 @@ async function readBoth(deps: AcrossDeps) {
   const privateDids = fed.peers.filter(p => !isPublishedPeer(p) && p.did !== null).map(p => p.did as string)
   const excluded = new Set([...(selfDid ? [selfDid] : []), ...privateDids])
 
-  const read = readNetworkIndex(deps.indexPath)
+  const read = readNetworkIndex(deps.indexPath, { now })
   const index = 'index' in read ? read.index : null
   const age = readingAge(index?.rebuiltAt ?? null, now)
   const reading: Reading = {

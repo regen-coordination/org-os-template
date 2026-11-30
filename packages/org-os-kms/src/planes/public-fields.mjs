@@ -37,6 +37,9 @@
 //   D4 `additional_provenance` stays private.
 //   D5/D6 as above.
 //   D7 this module, its generated mirror, and the two drift tests.
+import { withoutSourceNames } from '../framework.mjs';
+import { withReviewDay } from '../unreviewed.mjs';
+
 import { PRIVATE_FIELDS } from "../framework.mjs";
 
 /** The fields every published object carries whatever its schema — the ones that make an object
@@ -310,7 +313,12 @@ export function publicEntryFor(schema, canonObject, policy = DEFAULT_FIELD_POLIC
     if (Array.isArray(v) && v.some(isPlainObject)) continue; // an array of objects needs a nested rule
     setOwn(out, k, v);
   }
-  return out;
+  // The name stays home, so the check for it is made here: without it the copy has no day, and reads as unreviewed.
+  if (out.last_reviewed !== undefined) {
+    const { last_reviewed: day } = withReviewDay(canonObject);
+    if (day === undefined) delete out.last_reviewed; else out.last_reviewed = day;
+  }
+  return withoutSourceNames(out);
 }
 
 /** Every key the allowlist drops from `canonObject` that is NOT already a known-private field, as

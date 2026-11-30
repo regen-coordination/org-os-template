@@ -11,8 +11,8 @@ import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 import { siteAddressProblem } from '../src/static/site-address.mjs';
 
-const GOOD = ['https://t.example', 'https://t.example/', 'https://library.example.org/notes', 'https://example.org:8443'];
-const BAD = ['', '   ', undefined, null, 5, 'example.org', 'http://example.org', 'ftp://example.org', 'https://', 'https://user:pass@example.org', 'https://example.org?x=1', 'https://example.org#x',
+const GOOD = ['https://t.example', 'https://t.example/', 'https://library.example.org/notes'];
+const BAD = ['https://example.org:8443', 'https://nas.lan', '', '   ', undefined, null, 5, 'example.org', 'http://example.org', 'ftp://example.org', 'https://', 'https://user:pass@example.org', 'https://example.org?x=1', 'https://example.org#x',
   'http://127.0.0.1:4799', 'https://127.0.0.1', 'https://127.1', 'https://2130706433', 'https://[::1]', 'https://0.0.0.0', 'https://10.0.0.5', 'https://192.168.1.4', 'https://8.8.8.8',
   'https://localhost', 'https://localhost:4799', 'https://x.localhost', 'https://mac.local', 'https://box.internal', 'https://intranet', 'https://LOCALHOST', 'https://localhost.'];
 

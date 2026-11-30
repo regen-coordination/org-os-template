@@ -34,6 +34,7 @@
 .knowledge-page { container: knowledge / inline-size; display: grid; gap: var(--sp-13); min-width: 0; }
 .lanes { display: grid; grid-template-columns: minmax(0, 1fr) var(--sp-14) minmax(0, 1fr) var(--sp-14) minmax(0, 1fr) var(--sp-14) minmax(0, 1fr);
   border: var(--rule-w) solid var(--rule); border-radius: var(--radius); background: var(--raised); overflow: hidden; box-shadow: var(--shadow-card); }
+.lanes-5 { grid-template-columns: minmax(0, 1fr) var(--sp-14) minmax(0, 1fr) var(--sp-14) minmax(0, 1fr) var(--sp-14) minmax(0, 1fr) var(--sp-14) minmax(0, 1fr); }
 .lane { display: grid; align-content: start; gap: var(--sp-5); padding: var(--sp-8) 0 0; min-width: 0; }
 .lane-h { display: grid; gap: var(--sp-3); padding: 0 var(--sp-8) var(--sp-6); }
 .lane-h .t { display: flex; align-items: baseline; gap: var(--sp-6); font: var(--fw-strong) var(--fs-ui)/var(--lh-tiny) var(--sans); color: var(--ink); }
@@ -78,7 +79,7 @@
 .pbrand .op { border-top: 0; padding: 0; }
 .pbrand .op .chg { display: flex; gap: var(--sp-4); align-items: baseline; flex-wrap: wrap; font-size: var(--fs-tiny); }
 .pbrand .op .chg .k { color: var(--mute); }
-.pbrand .op .chg .was { color: var(--faint); font-family: var(--mono); }
+.pbrand .op .chg .was { position: relative; color: var(--faint); font-family: var(--mono); }
 .pbrand .op .chg .new { font-family: var(--mono); }
 .pbrand .kn-row { justify-content: space-between; }
 .stack { display: grid; gap: var(--sp-11); min-width: 0; }

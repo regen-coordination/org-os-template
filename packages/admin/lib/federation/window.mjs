@@ -11,6 +11,7 @@
 // - `meeting`: the org's own needs against others' offers, and its offers against others' needs.
 // - `draftProfile`: the `org.orgosnetwork.profile` record the org would publish, from its federation file.
 
+import { REVIEW_MATURITIES, reviewDay } from '../workspace/review-day.mjs'
 import { PROFILE_NSID, LINK_NSID, NETWORK_AUTHORITY } from './links.mjs'
 import { isPublicUrl } from './peers.mjs'
 
@@ -95,11 +96,17 @@ export function recordTitle(value) {
 }
 
 /** The date a record gives itself: `createdAt` (a datetime), else `last_reviewed` (a day); null when neither reads.
- *  @param {Record<string, unknown>} value @returns {{ at: string, by: 'created' | 'reviewed' } | null} */
+ *  @param {Record<string, unknown>} value @returns {{ at: string, by: 'created' | 'reviewed' | 'reviewed-ai' } | null} */
 export function recordDate(value) {
   const created = str(value.createdAt)
   if (created && /^\d{4}-\d{2}-\d{2}T/.test(created) && !Number.isNaN(Date.parse(created))) return { at: created, by: 'created' }
   const reviewed = str(value.last_reviewed)
+  // What an agent drafted has a review's day only with a review's maturity and a real day that has come; it says both, never
+  // reviewed alone. A copy holds no name, so the day answers for it. Without the AI mark, as ever.
+  if (value.ai_assisted === true) {
+    const day = REVIEW_MATURITIES.includes(/** @type {string} */ (value.maturity)) && value.public_use !== 'source-linked-unreviewed' ? reviewDay(reviewed) : null
+    return day === null ? null : { at: day, by: 'reviewed-ai' }
+  }
   if (reviewed && /^\d{4}-\d{2}-\d{2}$/.test(reviewed) && !Number.isNaN(Date.parse(`${reviewed}T00:00:00.000Z`))) return { at: reviewed, by: 'reviewed' }
   return null
 }
@@ -107,7 +114,7 @@ export function recordDate(value) {
 /** A record's date as milliseconds, or -Infinity when it gives none (undated sorts last). */
 const when = (/** @type {IndexRecord} */ r) => {
   const d = recordDate(r.value)
-  return d ? Date.parse(d.by === 'reviewed' ? `${d.at}T00:00:00.000Z` : d.at) : -Infinity
+  return d ? Date.parse(d.by !== 'created' ? `${d.at}T00:00:00.000Z` : d.at) : -Infinity
 }
 /** Newer first, then by uri. */
 const newerFirst = (/** @type {IndexRecord} */ a, /** @type {IndexRecord} */ b) => when(b) - when(a) || (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0)

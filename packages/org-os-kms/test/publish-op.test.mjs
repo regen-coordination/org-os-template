@@ -29,10 +29,11 @@ const fakeClientFactory = (log) => () => ({
 });
 const env = { ATPROTO_APP_PASSWORD: 'pw' };
 
-test('publish registered; bound after render.site, before sync.push', () => {
+test('publish registered; closing binds its plan, never publish itself, after render.site and before sync.push', () => {
   assert.ok(OPS.publish && OPS.publish.write === true);
   const c = LIFECYCLE_BINDINGS.close;
-  assert.ok(c.indexOf('publish') > c.indexOf('render.site')); assert.equal(c.indexOf('publish'), c.indexOf('sync.push') - 1);
+  assert.ok(c.indexOf('publish.plan') > c.indexOf('render.site')); assert.equal(c.indexOf('publish.plan'), c.indexOf('sync.push') - 1);
+  for (const ops of Object.values(LIFECYCLE_BINDINGS)) assert.ok(!ops.includes('publish'));
 });
 
 test('publish: gates by schema (card not published by default), mints, writes PDS + manifest + static', async () => {

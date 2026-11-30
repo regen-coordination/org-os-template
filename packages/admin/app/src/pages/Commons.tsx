@@ -14,7 +14,7 @@ import { DataList } from '../elements/rows/DataList.tsx'
 import { DataRow } from '../elements/rows/DataRow.tsx'
 import { GatePlate } from '../elements/knowledge/GatePlate.tsx'
 import { CanonDataRow, Standline } from '../elements/knowledge/Standline.tsx'
-import { kindGlyph, LANE_MARK } from '../elements/knowledge/marks.ts'
+import { kindGlyph, LANE_MARK, laneWord } from '../elements/knowledge/marks.ts'
 import { Publishing } from '../elements/knowledge/PreparedPublication.tsx'
 import { LibrarySwitch } from '../elements/knowledge/LibrarySwitch.tsx'
 import { announce } from '../parts/live.tsx'
@@ -124,6 +124,8 @@ export default function Commons() {
           ]),
         ]}
       >
+        {canWrite && <ButtonLink href="/c/knowledge/load">Load</ButtonLink>}
+        {!asPublic && v.counts.awaiting > 0 && <ButtonLink href="/c/knowledge/review">Review</ButtonLink>}
         {!asPublic && <LibrarySwitch at="yours" />}
         {canWrite && <ButtonLink variant="ghost" href="/c/knowledge/setup">Set up the commons</ButtonLink>}
       </PageHead>
@@ -217,7 +219,7 @@ function Run({ run }: { run: RunRow }) {
 const COLUMNS: Column<CanonRow>[] = [
   { key: 'title', label: 'Title', cell: r => <Link href={entryHref(r)}>{r.title}</Link>, sort: r => r.title },
   { key: 'kind', label: 'Kind', cell: r => r.type, sort: r => r.type },
-  { key: 'lane', label: 'Lane', cell: r => LANE_MARK[r.lane].word, sort: r => r.lane },
+  { key: 'lane', label: 'Lane', cell: r => laneWord(r.lane, r.mark), sort: r => r.lane },
   { key: 'maturity', label: 'Maturity', cell: r => r.maturity ?? '—', sort: r => r.maturity ?? '' },
   { key: 'public', label: 'Public use', cell: r => r.publicUse ?? '—', sort: r => r.publicUse ?? '' },
   { key: 'updated', label: 'Updated', cell: r => r.updated ?? '—', sort: r => r.updated ?? '', mono: true, right: true },

@@ -18,7 +18,7 @@ import { suggestTitle } from '../changes/ProposePanel.tsx'
 import { useChanges } from '../changes/useChanges.ts'
 import { useActor } from '../actor.ts'
 import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
-import { glyphIcon, kindGlyph, LANE_MARK, markOf } from '../elements/knowledge/marks.ts'
+import { glyphIcon, kindGlyph, LANE_MARK, markOf, laneWord } from '../elements/knowledge/marks.ts'
 import { ShelfLines } from '../elements/knowledge/ShelfLines.tsx'
 import { TheirNoteRow } from '../elements/knowledge/TheirNoteRow.tsx'
 import { PutForward } from '../elements/knowledge/PutForward.tsx'
@@ -110,7 +110,7 @@ export default function Entry({ type, slug }: { type: string; slug: string }) {
     <div className="knowledge-page">
       <RecordHeader
         variant="record" kind={row.type} id={row.id} title={asPublic ? e.publicFace.title : row.title}
-        state={asPublic ? undefined : lane.mark} stateWord={asPublic ? undefined : lane.word}
+        state={asPublic ? undefined : lane.mark} stateWord={asPublic ? undefined : laneWord(row.lane, row.mark)}
         visibility={row.lane === 'published' ? { level: 'public' } : { level: 'members' }}
         meta={asPublic ? [] : [
           `${row.type} · entry`,

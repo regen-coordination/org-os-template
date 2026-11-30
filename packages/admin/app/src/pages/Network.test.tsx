@@ -70,6 +70,7 @@ describe('the words (pure)', () => {
     expect(dayWords('2026-09-20')).toBe('20 Sep 2026')
     expect(dayWords('2026-11-02T08:00:00.000Z')).toBe('2 Nov 2026')
     expect(dateLine({ at: '2026-09-20', by: 'reviewed' })).toBe('reviewed 20 Sep 2026')
+    expect(dateLine({ at: '2026-09-20', by: 'reviewed-ai' })).toBe('its record says reviewed and drafted with AI, 20 Sep 2026')
     expect(dateLine({ at: '2026-11-02T08:00:00.000Z', by: 'created' })).toBe('published 2 Nov 2026')
     expect(dateLine(null)).toBeNull()
   })
