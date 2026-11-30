@@ -25,9 +25,17 @@ export function titleRule(repo: string): (title: string | undefined) => boolean 
 
 /** Whether a title states an amount of money. No page shows one (LD-2026-054 item 7), and a title is another group's words.
  *  Some tokens are also words ("12 bread ovens") or names with a version ("Celo 2.0"): those count in capitals, or after. */
-const SUM = '\\d[\\d.,]*\\s?(?:k|m|bn|thousand|million|billion)?\\s?', CODE = '(?:USD[CT]?|cUSD|cEUR|EUR|GBP|BRL|DAI)'
+// A number that stands by itself (not ERC20's, not ERC-20's), as people write one: 12,000 · 12 000 · 2.5m · 1M+ · ~300,000 (~10%).
+const MANY = '(?:k|m|mn|bn|b|mil|thousand|million|billion|lakh|crore)'
+const SUM = `(?<![A-Za-z\\d]|[A-Za-z]-|\\d[.,])\\d[\\d.,'’\\u00a0\\u202f ]*${MANY}?\\s?\\+?\\s?(?:\\(~?\\d+\\s?%\\)\\s?)?`
+/** A number large enough to be a sum where the words about it say so. */
+const BIG = `~?(?:\\d{1,3}(?:[.,'’ ]\\d{3})+|\\d{5,}|\\d+(?:[.,]\\d+)?\\s?${MANY}\\b)`
+const CODE = '(?:USD[CT]?|cUSD|cEUR|EUR|GBP|BRL|DAI)', OF = '(?:grant|round|pool|budget|prize|donation|bounty|loan)'
 const AMOUNTS = [
-  /[$€£¥₿]\s?\d/, new RegExp(`${SUM}(?:${CODE}|W?ETH|CELO|BTC|GTC|USDGLO|dollars?|euros?|pounds?|reais)\\b`, 'i'), new RegExp(`\\b${CODE}\\s?\\d`, 'i'),
-  new RegExp(`${SUM}(?:BREAD|GLO|MATIC|POL|OP|ARB)\\b`),
+  /[$€£¥₿]\s?\.?\d/, new RegExp(`${SUM}[$€£¥₿](?![A-Za-z])`, 'i'), new RegExp(`\\b${CODE}\\s?\\d`, 'i'),
+  new RegExp(`${SUM}(?:${CODE}|c(?:REAL|KES)|(?:w|s)?x?DAI|(?:w|st|r)?ETH|CELO|BTC|GTC|USDGLO|MCO2|BCT|NCT|KLIMA|(?:[A-Z][a-z]+ |US )?dollars?|euros?|pounds?|reais|pesos|rupees|tokens?)\\b`, 'i'),
+  new RegExp(`${SUM}(?:BREAD|GLO|MATIC|POL|OP|ARB)\\b`), new RegExp(`\\b(?:thousand|million|billion)[- ]dollar`, 'i'),
+  new RegExp(`${BIG}\\s?\\+?\\s?(?:\\(~?\\d+\\s?%\\)\\s?)?(?:in|of) (?:the|its|their|a|[\\w.-]+['’]s?) treasury`, 'i'), new RegExp(`\\btreasury of ${BIG}`, 'i'),
+  new RegExp(`\\braise[sd]? (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`\\b${OF}s? of (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`${BIG}\\s?\\+? (?:\\w+ )?${OF}\\b`, 'i'),
 ]
 export const statesAmount = (title: string | undefined): boolean => title !== undefined && AMOUNTS.some(a => a.test(title))
