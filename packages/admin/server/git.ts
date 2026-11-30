@@ -64,6 +64,10 @@ export interface GitIdent { name: string; email: string }
 /** `also`: a file outside what the server writes that this one caller names and writes itself (kms.yaml's address). */
 export interface CommitOptions { ident?: GitIdent; allowEmpty?: boolean; also?: readonly 'kms.yaml'[] }
 
+const ALSO = 'kms.yaml'
+/** Whether `p` is the one file outside what the server writes, and the caller named it: the exact name, whatever else it lists. */
+const namedAlso = (p: string, opts: Pick<CommitOptions, 'also'>): boolean => p === ALSO && opts.also?.includes(ALSO) === true
+
 type OnExit = NonNullable<Partial<SimpleGitOptions>['errors']>
 
 /** The client every git process of this module starts from: `errors` decides what counts as a failure. With `ident`,
@@ -343,7 +347,7 @@ async function commitPathsBefore(repo: string, paths: string[], message: string,
     if (!opts.allowEmpty) throw new Error('no paths to commit')
     return commitEmpty(repo, message, trailers, opts.ident)
   }
-  for (const p of paths) if (!(opts.also as readonly string[] | undefined)?.includes(p)) assertWritablePath(repo, p)
+  for (const p of paths) if (!namedAlso(p, opts)) assertWritablePath(repo, p)
   for (const p of paths) {
     if (await isIgnored(repo, p)) throw new Error(`guardrail: refusing to write ${p}: git ignores it, and a commit never carries what git was told to leave out.`)
   }
@@ -421,7 +425,7 @@ async function landedSha(repo: string, short: string): Promise<string> {
  *  A save starts only when the file has no uncommitted edits, so the file put
  *  back is the committed one and this leaves the index as the save found it. */
 export async function restageDataPaths(repo: string, paths: string[], opts: Pick<CommitOptions, 'also'> = {}): Promise<void> {
-  for (const p of paths) if (!(opts.also as readonly string[] | undefined)?.includes(p)) assertWritablePath(repo, p)
+  for (const p of paths) if (!namedAlso(p, opts)) assertWritablePath(repo, p)
   await writer(repo).add(paths)
 }
 
@@ -764,7 +768,7 @@ export async function isIgnored(repo: string, path: string): Promise<boolean> {
 
 /** Every path that differs from HEAD, staged or not, and every file git does not know and is not told to leave out. */
 export async function changedPaths(repo: string): Promise<string[]> {
-  return (await simpleGit(repo).status(['--untracked-files=all'])).files.map(f => f.path).sort()
+  return (await simpleGit(repo).status()).files.map(f => f.path).sort()
 }
 
 /** The tracked files that differ from HEAD, staged or not. Untracked files are not changes. */

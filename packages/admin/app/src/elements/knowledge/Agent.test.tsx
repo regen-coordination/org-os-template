@@ -44,7 +44,7 @@ describe('while it runs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop it' }))
     expect(await screen.findByText('Stopped. Nothing of it was kept.')).toBeTruthy(); expect(posts(calls)).toEqual([`${P}/stop`])
   })
-  it('is announced to who cannot see it', async () => { show(running); expect((await screen.findByText(/Your agent is drafting/)).closest('[role="status"]')).toBeTruthy() })
+  it('started, it is said to who cannot see it, once, through the page’s one region', async () => { let v = view(); show(() => v, { [`POST ${P}/start`]: () => { v = running; return v } }); fireEvent.click(await screen.findByRole('button', { name: /Start your agent/ })); await waitFor(() => expect(screen.getByTestId('live').textContent).toBe('Your agent is drafting.')) })
 })
 
 describe('setting one up', () => {

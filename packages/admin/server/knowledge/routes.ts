@@ -7,6 +7,7 @@ import { acrossOf, entryShelfOf, shelfViewOf } from './across.ts'
 import { putForwardOf } from './put-forward.ts'
 import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
+import { personOf } from './person.ts'
 import { checkAddress, publicZip, publicationOf, publish, setAddress, type ReadAddress } from './publication.ts'
 import { reviewQueueOf } from './review.ts'
 import { agentOf, chooseAgent, startAgent, stopAgent } from './agent.ts'
@@ -84,7 +85,7 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
   // is said, and brought when a member asks.
   k.get('/api/knowledge/needs', async c => c.json(libraryNeeds(repo)))
   k.post('/api/knowledge/needs', async c => {
-    knownActorOf(c)
+    personOf(repo, c)
     return c.json(await withLock(() => bringNeeds(repo)))
   })
 
@@ -92,24 +93,24 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
   k.get('/api/knowledge/loading', async c => c.json(await loadingOf(repo)))
   // One request for everything that waits (L2). It starts nothing.
   k.post('/api/knowledge/loading/ask', async c => {
-    knownActorOf(c)
+    personOf(repo, c)
     return c.json(await withLock(() => askForDrafts(repo)))
   })
   // The group's agent, started by a person's click and by nothing else (L2; the operator, 29 Nov).
   k.get('/api/knowledge/agent', async c => c.json(await agentOf(repo)))
   k.post('/api/knowledge/agent', async c => {
-    knownActorOf(c)
+    personOf(repo, c)
     const body = await c.req.json().catch(() => null) as { kind?: unknown } | null
     chooseAgent(repo, body?.kind)
     return c.json(await agentOf(repo))
   })
   k.post('/api/knowledge/agent/start', async c => {
-    knownActorOf(c)
+    personOf(repo, c)
     await withLock(() => startAgent(repo))
     return c.json(await agentOf(repo))
   })
   k.post('/api/knowledge/agent/stop', async c => {
-    knownActorOf(c)
+    personOf(repo, c)
     await stopAgent(repo)
     return c.json(await agentOf(repo))
   })
@@ -164,12 +165,12 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
   /* ── close and publish (the no-developer round, L3): it never sends ──────────────────────────────────────────── */
   k.get('/api/knowledge/publication', async c => c.json(await publicationOf(repo, readerOf(c), { now: now() })))
   k.post('/api/knowledge/publication', async c => {
-    const actor = knownActorOf(c)
+    const actor = personOf(repo, c)
     const body = await c.req.json().catch(() => null) as { seen?: unknown } | null
     return c.json(await withLock(() => publish(repo, body?.seen, actor, { now: now() })))
   })
   k.post('/api/knowledge/publication/address', async c => {
-    const actor = knownActorOf(c)
+    const actor = personOf(repo, c)
     const body = await c.req.json().catch(() => null) as { address?: unknown } | null
     return c.json(await withLock(() => setAddress(repo, body?.address, actor)))
   })

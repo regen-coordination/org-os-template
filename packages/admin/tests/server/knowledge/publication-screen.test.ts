@@ -3,7 +3,7 @@
  *  exactly those. It never sends, leaves nothing uncommitted, and copies no unreviewed note into a file git keeps. A real
  *  clone in temporary folders; no network: the address is read back from a reader the test gives. */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
@@ -13,6 +13,8 @@ import { REAL_REPO } from '../../fixtures.ts'
 import { scaffold } from '../../../launcher/scaffold.ts'
 import { createApp } from '../../../server/app.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
+import { commitDataPaths, restageDataPaths } from '../../../server/git.ts'
+import { stateDir } from '../../../server/state.ts'
 import { bringNeeds } from '../../../server/knowledge/needs.ts'
 import { appendEntry } from '../../../lib/workspace/loading.mjs'
 
@@ -151,6 +153,17 @@ describe('one button', () => {
     expect((await post(P, { seen })).status).toBe(503)
     expect(snapshot()).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was); expect(git('status', '--porcelain')).toBe('')
   }, 120_000)
+  /** A member of `kind` under the group's own rules: as it was set up, and where a rule lets every member publish alone. */
+  const member = (kind: string, rule?: string) => {
+    const m = join(dir, 'data/members.yaml'); writeFileSync(m, `${readFileSync(m, 'utf8').trimEnd()}\n  - { id: bot, name: Bot, kind: ${kind}, handles: { git: ["bot@alder.example"] } }\n`)
+    if (rule) { const g = join(dir, 'data/governance.yaml'); const doc = parseDocument(existsSync(g) ? readFileSync(g, 'utf8') : 'governance: {}\n'); const j = doc.toJS() as { governance?: Record<string, unknown> }; doc.set('governance', { ...(j.governance ?? {}), model: 'consensus', roles: { maintainer: { members: ['bot'] }, member: { all: true } }, rules: [{ id: 'all', applies_to: 'all', propose: 'member', decide: { by: rule, method: 'direct' } }] }); writeFileSync(g, String(doc)) }
+    git('add', '-A', 'data'); git('commit', '-qm', 'a member'); git('config', 'user.email', 'bot@alder.example')
+  }
+  it.each([['agent', undefined], ['agent', 'member'], ['agent', 'maintainer'], ['organization', 'member'], ['role', 'member'], ['organization', 'maintainer']])('a member that is no person (%s, the rule by %s) sets no address and publishes nothing, and nothing is written', async (kind, rule) => {
+    const { seen } = await get(); member(kind, rule); const before = snapshot(); const was = git('rev-parse', 'HEAD'); const k = read('kms.yaml')
+    const one = await post(`${P}/address`, { address: 'https://elsewhere.example' }); expect(one.status, await one.text()).toBe(403); const shown = await get(); expect(shown.may).toMatchObject({ direct: false, sentence: expect.stringMatching(/Only a person/) }); const again = shown.seen; expect(typeof again).toBe('string'); const two = await post(P, { seen: again ?? seen }); expect(two.status, await two.text()).toBe(403)
+    expect(read('kms.yaml')).toBe(k); expect(git('rev-parse', 'HEAD')).toBe(was); expect(snapshot()).toEqual(before)
+  }, 120_000)
   it('someone no member is: refused, and nothing is written', async () => {
     const { seen } = await get()
     git('config', 'user.email', 'nobody@example.test'); const before = snapshot()
@@ -254,4 +267,60 @@ describe('check the address', () => {
     expect(got.ok).toBe(false); expect(got.lines.join(' ')).toMatch(/did not answer/)
   }, 120_000)
   it('writes nothing', async () => { const before = snapshot(); await check(serve()); expect(snapshot()).toEqual(before) }, 120_000)
+})
+
+describe('what anybody else saves meanwhile is theirs', () => {
+  const HAND = 'data/hand.yaml', KB = `data/kb/${KIND}.yaml`
+  /** The library's own kms, with a hand that does `what` while it runs `verb`, on the real library. */
+  const while_ = (verb: string, what: string) => { const c = join(dir, 'packages/org-os-kms/src/cli.mjs'); writeFileSync(c, `import { appendFileSync as __a, writeFileSync as __w } from 'node:fs'\nif (process.argv[2] === ${JSON.stringify(verb)}) { const __at = p => ${JSON.stringify(dir)} + '/' + p; const __dir = process.argv[process.argv.indexOf('--dir') + 1]; ${what} }\n${readFileSync(c, 'utf8').replace(/^#!.*\n/, '')}`) }
+  const hook = (what: string) => { mkdirSync(join(dir, '.git/hooks'), { recursive: true }); writeFileSync(join(dir, '.git/hooks/pre-commit'), `#!/bin/sh\n${what}\nexit 1\n`, { mode: 0o755 }) }
+  const nothingLeft = () => { const at = join(stateDir(dir), 'closing'); expect(existsSync(at) ? readdirSync(at) : []).toEqual([]) }
+  afterEach(nothingLeft)
+  it('a file saved while it closes is neither committed under the closer’s name nor taken away', async () => {
+    while_('lifecycle', `__w(__at('${HAND}'), 'mine: 1\\n'); __a(__at('data/members.yaml'), '# mine\\n')`); await ok()
+    expect(read(HAND)).toBe('mine: 1\n'); expect(read('data/members.yaml').endsWith('# mine\n')).toBe(true); const names = git('show', '--name-only', '--format=', 'HEAD'); expect(names).not.toContain('hand'); expect(names).not.toContain('members'); expect(names).toContain(KB)
+    expect(git('status', '--porcelain').split('\n').map(l => l.trim()).filter(l => !l.includes('packages/')).sort()).toEqual([`?? ${HAND}`, 'M data/members.yaml'].sort())
+  }, 120_000)
+  it('closing fails: what was saved meanwhile stands, and nothing of closing is there', async () => {
+    while_('lifecycle', `__w(__at('${HAND}'), 'mine: 1\\n'); __a(__at('data/members.yaml'), '# mine\\n'); console.log('{"errors":["stopped here"]}'); process.exit(1)`); const before = snapshot(), was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status).toBe(503); expect(await res.text()).toMatch(/stopped here.*Nothing was written/)
+    expect(read(HAND)).toBe('mine: 1\n'); expect(read('data/members.yaml').endsWith('# mine\n')).toBe(true); const after = snapshot(); delete after[HAND]; after['data/members.yaml'] = before['data/members.yaml']!; expect(after).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was)
+  }, 120_000)
+  it('a note saved while it closes: refused, named, left as it was saved, and nothing is written', async () => {
+    while_('lifecycle', `__a(__at('${KB}'), '# mine\\n')`); const before = snapshot(), was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status).toBe(409); const said = await res.text(); expect(said).toContain(KB); expect(said).toMatch(/saved while the library was being closed.*left as it is.*Nothing was written/)
+    expect(read(KB)).toBe(`${before[KB]}# mine\n`); const after = snapshot(); after[KB] = before[KB]!; expect(after).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was); expect(existsSync(join(dir, 'public'))).toBe(false)
+  }, 120_000)
+  it('words saved while the public files are made are not in them', async () => {
+    while_('publish', `const __t = __at('${KB}'); __w(__t + '.x', ''); __a(__t, '# mine\\n')`); const res = await publish(); const all = existsSync(join(dir, 'public')) ? everyFile(join(dir, 'public')).map(f => read(`public/${f}`)).join('\n') : ''; expect(all).not.toContain('mine'); expect([200, 409]).toContain(res.status); expect(read(KB)).toContain('# mine')
+  }, 120_000)
+  it('words of a note that closing does not touch, saved while the public files are made: what is published is what was shown', async () => {
+    await ok(); writeFileSync(join(dir, 'x'), ''); rmSync(join(dir, 'x')); while_('publish', `const { readFileSync: __r } = await import('node:fs'); const __t = __at('${KB}'); __w(__t, __r(__t, 'utf8').replace('claim: Read and held.', 'claim: Words nobody was shown.'))`)
+    const res = await publish(); expect(read(KB)).toContain('Words nobody was shown'); expect(everyFile(join(dir, 'public')).map(f => read(`public/${f}`)).join('\n')).not.toContain('Words nobody was shown'); expect([200, 409]).toContain(res.status)
+  }, 120_000)
+  it('the commit fails: closing’s own is put back, and what was saved meanwhile stands', async () => {
+    hook(`printf 'mine: 1\\n' > ${HAND}; printf '# mine\\n' >> data/members.yaml`); const before = snapshot(), was = git('rev-parse', 'HEAD'); const { seen } = await get(); const res = await post(P, { seen }); expect(res.status).toBe(503); expect(await res.text()).toMatch(/could not be committed.*Nothing was written/)
+    expect(read(HAND)).toBe('mine: 1\n'); expect(read('data/members.yaml').endsWith('# mine\n')).toBe(true); const after = snapshot(); delete after[HAND]; after['data/members.yaml'] = before['data/members.yaml']!; expect(after).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was); expect(git('diff', '--cached', '--name-only')).toBe('')
+  }, 120_000)
+  it('the commit fails, and a file closing wrote was saved over meanwhile: it is left, named, and it is not said that nothing was written', async () => {
+    hook(`printf '# mine\\n' >> ${KB}`); const { seen } = await get(); const res = await post(P, { seen }); expect(res.status).toBe(503); const said = await res.text(); expect(said).toContain(KB); expect(said).toMatch(/left as it is/); expect(said).not.toMatch(/Nothing was written/); expect(read(KB).endsWith('# mine\n')).toBe(true)
+  }, 120_000)
+  it('what closing writes elsewhere is refused, and is not in the library', async () => {
+    while_('lifecycle', "__w(__dir + '/kms-notes.txt', 'x'); __w(__dir + '/src-extra.txt', 'x')"); const before = snapshot(); const res = await publish(); expect(res.status).toBe(409); expect(await res.text()).toMatch(/Closing here also writes kms-notes\.txt.*Nothing was written/); expect(snapshot()).toEqual(before)
+  }, 120_000)
+  it.each([['in the data', () => { const at = join(dir, 'data/kb/linked.yaml'); writeFileSync(join(root, 'outside.yaml'), 'entries: {}\n'); symlinkSync(join(root, 'outside.yaml'), at) }], ['the folder of the public files', () => { mkdirSync(join(root, 'elsewhere')); symlinkSync(join(root, 'elsewhere'), join(dir, 'public')) }]])('a link %s: refused, and nothing is written through it', async (_n, make) => {
+    make(); git('add', '-A', 'data'); try { git('commit', '-qm', 'a link') } catch { /* nothing to commit */ } const res = await publish(); expect(res.status, await res.clone().text()).toBe(409); if (existsSync(join(root, 'outside.yaml'))) expect(readFileSync(join(root, 'outside.yaml'), 'utf8')).toBe('entries: {}\n'); if (existsSync(join(root, 'elsewhere'))) expect(readdirSync(join(root, 'elsewhere'))).toEqual([])
+  }, 120_000)
+})
+
+describe('the address is written in this library’s own kms.yaml, and in no other file', () => {
+  it('kms.yaml is a link: refused, and what it points at is as it was', async () => {
+    const at = join(root, 'theirs.yaml'); renameSync(join(dir, 'kms.yaml'), at); symlinkSync(at, join(dir, 'kms.yaml')); git('add', '-A', 'kms.yaml'); git('commit', '-qm', 'a link'); const was = readFileSync(at, 'utf8')
+    const res = await post(`${P}/address`, { address: 'https://elsewhere.example' }); expect(res.status).toBe(409); expect(await res.text()).toMatch(/not a plain file.*Nothing was written/); expect(readFileSync(at, 'utf8')).toBe(was)
+  }, 120_000)
+  it('the commit fails and kms.yaml was saved meanwhile: it is left, and it is not said that nothing was written', async () => {
+    mkdirSync(join(dir, '.git/hooks'), { recursive: true }); writeFileSync(join(dir, '.git/hooks/pre-commit'), "#!/bin/sh\nprintf '# mine\\n' >> kms.yaml\nexit 1\n", { mode: 0o755 })
+    const res = await post(`${P}/address`, { address: 'https://elsewhere.example' }); expect(res.status).toBe(503); const said = await res.text(); expect(said).toMatch(/left as it is/); expect(said).not.toMatch(/Nothing was written/); expect(read('kms.yaml').endsWith('# mine\n')).toBe(true)
+  }, 120_000)
+  it.each(['README.md', 'package.json', '../kms.yaml', 'data/../kms.yaml', './kms.yaml'])('the one exception is that exact name, whatever a caller lists: %s', async name => {
+    const opts = { also: [name, 'kms.yaml'] as never }; await expect(commitDataPaths(dir, [name], 'x', { actor: 'operator', change: 'x' }, opts)).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, [name], opts)).rejects.toThrow(/guardrail|outside|refus/i)
+  }, 120_000)
 })

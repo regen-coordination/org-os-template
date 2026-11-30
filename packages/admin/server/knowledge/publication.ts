@@ -3,14 +3,15 @@
  *  zip of exactly those; and a look at the address they are served at. It never sends: kms runs in its own process with a
  *  short environment, so without the account's password, and nothing here is given one. What was shown is what is written.
  *
- *  Order: ids for what goes out, written by the canon's own writer (kms's own would re-print the file and lose its comments);
- *  closing; one commit of exactly the paths that changed; the public files. Until the commit, a failure puts every file back. */
+ *  Order: a copy of what kms reads (closing-copy.ts); in it ids for what goes out, written by the canon's own writer (kms's own
+ *  would re-print the file and lose its comments), closing, and the public files; then what closing wrote, into the library and one
+ *  commit of exactly those paths, and the public files. Before that commit a failure leaves the library as it was. */
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseDocument } from 'yaml'
-import { actorTrailer, commitIdent, type Actor, type KnownActor } from '../actor.ts'
+import { actorTrailer, commitIdent, isKnown, type Actor, type KnownActor } from '../actor.ts'
 import { classOf } from '../../lib/change-classes.mjs'
 import { targetsOfPath } from '../../lib/workspace/targets.mjs'
 import { HttpError } from '../errors.ts'
@@ -20,9 +21,11 @@ import { networkFetch } from '../net.ts'
 import { instanceSlug } from '../resources/util.ts'
 import { zip } from '../../lib/zip.mjs'
 import { applyToText, canonRel } from './canon-text.ts'
+import { bringBack, closingCopy, savedMeanwhile, takeBack, type Change, type ClosingCopy } from './closing-copy.ts'
 import { publishPlan, selectionOf } from './gate.ts'
 import { kmsModule, kmsSrc } from './kms.ts'
 import { libraryNeeds } from './needs.ts'
+import { ONLY_A_PERSON_HERE } from './person.ts'
 import { readKnowledge } from './read.ts'
 import { editTargets, ruleOf } from './write.ts'
 
@@ -117,7 +120,7 @@ export async function publicationOf(repo: string, actor: Actor, opts: { now?: st
     seen: createHash('sha256').update(JSON.stringify([value, folder, goes.map((g: any) => [g.record, g.mark, g.hash]), leaves])).digest('hex'),
     address: { value, problem: await addressProblem(repo, value) },
     folder: folder ?? 'public', leftOut: await isIgnored(repo, `${folder ?? 'public'}/`).catch(() => false),
-    refused, sends: false, may: { direct: rule.direct, sentence: rule.sentence },
+    refused, sends: false, may: isKnown(actor) && actor.kind !== 'person' ? { direct: false, sentence: ONLY_A_PERSON_HERE } : { direct: rule.direct, sentence: rule.sentence },
     written: files.length > 0 ? { files: files.length, at: statSync(join(out, files[0]!)).mtime.toISOString() } : null,
     goes: goes.map(({ hash: _h, ...g }: Goes & { hash: string }) => g), leaves, stays,
   }
@@ -127,11 +130,11 @@ export async function publicationOf(repo: string, actor: Actor, opts: { now?: st
 
 /** kms's own command, the instance's copy, in its own process. The environment is named, never passed on: the account's
  *  password is not in it, so whatever kms.yaml says nothing can be sent. */
-function runKms(repo: string, args: string[]): Promise<{ code: number; out: string }> {
+function runKms(repo: string, dir: string, args: string[]): Promise<{ code: number; out: string }> {
   return new Promise(resolve => {
     const env: Record<string, string> = {}
     for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR']) { const v = process.env[name]; if (v !== undefined) env[name] = v }
-    const child = spawn(process.execPath, [join(kmsSrc(repo), 'cli.mjs'), ...args, '--dir', repo], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false })
+    const child = spawn(process.execPath, [join(kmsSrc(repo), 'cli.mjs'), ...args, '--dir', dir], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false })
     let out = ''
     const hear = (d: Buffer): void => { out = `${out}${d.toString('utf8')}`.slice(-200_000) }
     child.stdout.on('data', hear); child.stderr.on('data', hear)
@@ -153,7 +156,7 @@ function whyOf(out: string): string {
   return out.trim().split('\n').at(-1)?.slice(0, 300) ?? 'it gave no reason'
 }
 
-/** What closing may write that git keeps: the library's own data. Anything else it wrote is put back, and it is refused. */
+/** What closing may write that git keeps: the library's own data. Where it writes anything else it is refused, in the copy. */
 const CLOSES = ['data']
 
 export async function publish(repo: string, seen: unknown, actor: KnownActor, opts: { now?: string } = {}): Promise<{ files: number; commit: string | null; sent: false }> {
@@ -170,56 +173,69 @@ export async function publish(repo: string, seen: unknown, actor: KnownActor, op
   if (existsSync(join(repo, v.folder)) && !lstatSync(join(repo, v.folder)).isDirectory()) throw no(`${v.folder} is not a folder here.`)
   if (seen !== v.seen) throw no('What would go out has changed since it was shown. Look at it again.')
 
-  const held = new Map<string, Buffer>()
-  for (const dir of [...CLOSES, 'src']) for (const f of filesIn(join(repo, dir))) held.set(`${dir}/${f}`, readFileSync(join(repo, dir, f)))
-  const back = async (): Promise<void> => {
-    const ours = (await changedPaths(repo)).filter(f => !dirty.includes(f))
-    for (const p of ours) {
-      const was = held.get(p)
-      if (was) writeFileSync(join(repo, p), was)
-      else if (CLOSES.concat('src').some(d => p.startsWith(`${d}/`)) && existsSync(join(repo, p))) rmSync(join(repo, p))
-    }
-    for (const [p, was] of held) if (!existsSync(join(repo, p))) { mkdirSync(dirname(join(repo, p)), { recursive: true }); writeFileSync(join(repo, p), was) }
-    for (const p of ours.filter(f => CLOSES.some(d => f.startsWith(`${d}/`)))) await restageDataPaths(repo, [p]).catch(() => {})
+  let copy: ClosingCopy
+  try { copy = closingCopy(repo, v.folder) } catch (err) {
+    throw no(`${err instanceof Error ? err.message : String(err)}, so the library is not closed from here.`)
   }
-
-  let commit: string | null = null
   try {
+    // Whatever was saved while the copy was made is not in what was shown.
+    if ((await changedPaths(repo)).some(ours) || (await publicationOf(repo, actor, opts)).seen !== seen || !copy.asTaken()) throw no('The library changed while it was read. Look at it again.')
     // Ids for what goes out, written in place. kms finds them there and mints none.
     const { items } = await selectionOf(repo, opts.now ?? new Date().toISOString())
     for (const it of items as any[]) {
       if (typeof obj(it.object).id === 'string' && obj(it.object).id !== '') continue
       const type = String(it.schema); const slug = String(it.ref).split('#').at(-1)!
-      const abs = join(repo, canonRel(type))
+      const abs = join(copy.dir, canonRel(type))
       writeFileSync(abs, applyToText(readFileSync(abs, 'utf8'), type, slug, { id: randomUUID() }))
     }
-    const closed = await runKms(repo, ['lifecycle', 'close'])
+    const closed = await runKms(repo, copy.dir, ['lifecycle', 'close'])
     if (closed.code !== 0) throw no(`Closing stopped: ${whyOf(closed.out)}`, 503)
-    const changed = (await changedPaths(repo)).filter(f => !dirty.includes(f))
-    const strange = changed.filter(p => !CLOSES.some(d => p.startsWith(`${d}/`)))
-    if (strange.length > 0) throw no(`Closing here also writes ${strange.slice(0, 3).join(', ')}, which the Hub does not commit. Close it from a terminal, or say in kms.yaml that this library has no site (render.site: false).`)
-    if (changed.length > 0) {
-      const classes = [...new Set(changed.map(p => String(classOf({ path: p }))))]
-      const targets = changed.map(p => targetsOfPath(p, () => null) ?? [String(classOf({ path: p }))])
+    // What git was told to leave out (a cache) is not committed, and stays in the copy.
+    const changes: Change[] = []
+    for (const c of copy.changed()) if (!(await isIgnored(repo, c.path))) changes.push(c)
+    const strange = changes.filter(c => !CLOSES.some(d => c.path.startsWith(`${d}/`)))
+    if (strange.length > 0) throw no(`Closing here also writes ${strange.slice(0, 3).map(c => c.path).join(', ')}, which the Hub does not commit. Close it from a terminal, or say in kms.yaml that this library has no site (render.site: false).`)
+    // Made from the same copy, so what is published is what was shown and closed, whatever is saved meanwhile.
+    const wrote = await runKms(repo, copy.dir, ['publish'])
+    if (wrote.code !== 0) throw no(`The public files could not be made: ${whyOf(wrote.out)}`, 503)
+    const made = copy.changed()
+    // What publishing writes beside its folder is not the Hub's to commit, nor to leave behind.
+    const beside: Change[] = []
+    for (const c of made.filter(x => !x.path.startsWith(`${v.folder}/`))) if (!(await isIgnored(repo, c.path))) beside.push(c)
+    const files = made.filter(c => c.path.startsWith(`${v.folder}/`))
+    if (beside.length > 0) throw no(`Publishing here also writes ${beside.slice(0, 3).map(c => c.path).join(', ')}, which the Hub does not commit. Publish it from a terminal.`)
+    // From here to the commit nothing waits: what is in the library is read, and written, in one step.
+    const meanwhile = savedMeanwhile(repo, [...changes, ...files])
+    if (meanwhile.length > 0) throw no(`${meanwhile.slice(0, 3).join(', ')} was saved while the library was being closed, and is left as it is. Look at it again.`)
+    let commit: string | null = null
+    if (changes.length > 0) {
+      const classes = [...new Set(changes.map(c => String(classOf({ path: c.path }))))]
+      const targets = changes.map(c => targetsOfPath(c.path, () => null) ?? [String(classOf({ path: c.path }))])
       const rule = ruleOf(repo, actor, classes, targets)
       if (!rule.direct || rule.rule === null) throw no(rule.sentence, 403)
       const hat = hatsActedUnder(readRuleContext(repo, actor), classes, targets).join(', ')
+      bringBack(repo, changes)
       try {
-        commit = await commitDataPaths(repo, changed, `knowledge: closed, with ${v.goes.length} ${v.goes.length === 1 ? 'note' : 'notes'} that may be shown`,
+        commit = await commitDataPaths(repo, changes.map(c => c.path), `knowledge: closed, with ${v.goes.length} ${v.goes.length === 1 ? 'note' : 'notes'} that may be shown`,
           { actor: actorTrailer(actor), rule: rule.rule, change: `library-close:${v.seen.slice(0, 12)}`, ...(hat !== '' ? { hat } : {}) }, { ident: commitIdent(actor) })
-      } catch (err) { throw no(`It could not be committed: ${err instanceof Error ? err.message : String(err)}.`, 503) }
+      } catch (err) {
+        const left = takeBack(repo, changes)
+        for (const c of changes) if (!left.includes(c.path)) await restageDataPaths(repo, [c.path]).catch(() => {})
+        const why = `It could not be committed: ${err instanceof Error ? err.message : String(err)}.`
+        if (left.length === 0) throw no(why, 503)
+        throw new HttpError(503, `${why} Everything closing wrote was put back but ${left.slice(0, 3).join(', ')}, which was saved meanwhile and is left as it is.`)
+      }
     }
-  } catch (err) {
-    if (commit === null) await back()
-    throw err
-  }
-
-  const wrote = await runKms(repo, ['publish'])
-  if (wrote.code !== 0) throw new HttpError(503, `The library is closed and committed, and the public files were not written: ${whyOf(wrote.out)}`)
-  const out = join(repo, v.folder)
-  // A host that treats a folder as a site's source leaves out what begins with a dot unless this is there.
-  writeFileSync(join(out, '.nojekyll'), '')
-  return { files: filesIn(out).length, commit, sent: false }
+    const late = savedMeanwhile(repo, files)
+    if (late.length > 0) throw new HttpError(503, `The library is closed and committed, and the public files were not written: ${late.slice(0, 3).join(', ')} changed meanwhile.`)
+    try { bringBack(repo, files) } catch (err) {
+      throw new HttpError(503, `The library is closed and committed, and the public files were not all written: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    const out = join(repo, v.folder)
+    // A host that treats a folder as a site's source leaves out what begins with a dot unless this is there.
+    writeFileSync(join(out, '.nojekyll'), '')
+    return { files: filesIn(out).length, commit, sent: false }
+  } finally { copy.gone() }
 }
 
 /* ── the address, the zip, and the look at the address ─────────────────────────────────────────────────────────── */
@@ -231,20 +247,25 @@ export async function setAddress(repo: string, address: unknown, actor: KnownAct
   const rule = ruleOf(repo, actor, ['publication'], [['publication']])
   if (!rule.direct || rule.rule === null) throw new HttpError(403, `${rule.sentence} ${NOTHING}`)
   const abs = join(repo, 'kms.yaml')
+  if (!existsSync(abs) || !lstatSync(abs).isFile()) throw new HttpError(409, `kms.yaml is not a plain file in this library, so the address is not written there. ${NOTHING}`)
   const was = readFileSync(abs, 'utf8')
   if ((await changedPaths(repo)).includes('kms.yaml')) throw new HttpError(409, `kms.yaml holds changes that are not committed. Commit or undo them first. ${NOTHING}`)
   const doc = parseDocument(was)
   if (doc.errors.length > 0) throw new HttpError(409, `kms.yaml cannot be read: ${doc.errors[0]!.message}. ${NOTHING}`)
   doc.setIn(['publish', 'base_url'], address)
   const hat = hatsActedUnder(readRuleContext(repo, actor), ['publication'], [['publication']]).join(', ')
-  writeFileSync(abs, doc.toString({ lineWidth: 0 }))
+  const next = doc.toString({ lineWidth: 0 })
+  if (!lstatSync(abs).isFile() || readFileSync(abs, 'utf8') !== was) throw new HttpError(409, `kms.yaml was saved meanwhile. ${NOTHING}`)
+  writeFileSync(abs, next)
   try {
     await commitDataPaths(repo, ['kms.yaml'], 'knowledge: the address its public files will be served at',
       { actor: actorTrailer(actor), rule: rule.rule, change: 'library-address', ...(hat !== '' ? { hat } : {}) }, { ident: commitIdent(actor), also: ['kms.yaml'] })
   } catch (err) {
+    const why = `It could not be committed: ${err instanceof Error ? err.message : String(err)}.`
+    if (!lstatSync(abs).isFile() || readFileSync(abs, 'utf8') !== next) throw new HttpError(503, `${why} kms.yaml was saved meanwhile and is left as it is.`)
     writeFileSync(abs, was)
     await restageDataPaths(repo, ['kms.yaml'], { also: ['kms.yaml'] }).catch(() => {})
-    throw new HttpError(503, `It could not be committed: ${err instanceof Error ? err.message : String(err)}. ${NOTHING}`)
+    throw new HttpError(503, `${why} ${NOTHING}`)
   }
   return { address }
 }

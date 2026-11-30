@@ -76,7 +76,7 @@ export default function Publish() {
       )}
 
       {wrong && <Note state="error">{wrong}</Note>}
-      {said && <p role="status">{said}</p>}
+      {said && <p>{said}</p>}
       {ready && (!canWrite ? null : v.may.direct
         ? <Button primary busy={busy === 'publish' ? 'Closing and writing…' : undefined} disabled={busy !== null && busy !== 'publish'} onClick={() => void publish()}>Close and write the public files</Button>
         : <Note state="notYet">{v.may.sentence}</Note>)}

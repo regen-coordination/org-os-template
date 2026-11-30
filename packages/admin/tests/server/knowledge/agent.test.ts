@@ -267,3 +267,13 @@ describe('shown running, with a stop', () => {
   })
   it('stopping when nothing runs is nothing', async () => { await stopAgent(dir); expect((await agentOf(dir)).last).toBeNull() })
 })
+
+describe('a person’s doors (LD-2026-058)', () => {
+  const DOORS: [string, unknown][] = [['/api/knowledge/agent', { kind: 'claude-code' }], ['/api/knowledge/agent/start', undefined], ['/api/knowledge/agent/stop', undefined], ['/api/knowledge/loading/ask', undefined], ['/api/knowledge/needs', undefined]]
+  const as = (kind: string) => { const m = join(dir, 'data/members.yaml'); writeFileSync(m, `${readFileSync(m, 'utf8')}  - { id: bot, name: Bot, kind: ${kind}, handles: { git: ["bot@example.test"] } }\n`); git('commit -qam member'); git('config user.email bot@example.test') }
+  it.each(['agent', 'organization', 'role'].flatMap(kind => DOORS.map(([path, body]) => [kind, path, body] as const)))('a member that is %s: %s is refused, and nothing runs or is written', async (kind, path, body) => {
+    await ready('touch ran.txt\n'); as(kind); const before = outside(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBe(403); expect(await r.text()).toMatch(/Only a person/); expect(outside()).toEqual(before); expect((await agentOf(dir)).running).toBeNull()
+  })
+  it.each(DOORS)('a person’s is as it was: %s', async (path, body) => { await ready(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBeLessThan(400); await stopAgent(dir) })
+})
+

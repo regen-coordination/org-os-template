@@ -26,7 +26,7 @@ export function Agent({ may, waiting }: { may: boolean; waiting: number }) {
       <b>Your agent</b>
       {v.running && (
         <>
-          <p role="status">{`Your agent is drafting from ${files(v.running.files)}, since ${v.running.since.slice(11, 16)} UTC.`}</p>
+          <p>{`Your agent is drafting from ${files(v.running.files)}, since ${v.running.since.slice(11, 16)} UTC.`}</p>
           <Button busy={busy ? 'Stopping…' : undefined} onClick={() => void act(api.knowledgeStopAgent)}>Stop it</Button>
         </>
       )}
