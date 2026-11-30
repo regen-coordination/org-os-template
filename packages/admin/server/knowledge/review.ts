@@ -6,6 +6,7 @@ import { kms } from './kms.ts'
 import { readRows } from './read.ts'
 import { knowledgeRecord } from './write.ts'
 import type { ReviewNote, ReviewQueue } from './types.ts'
+import type { RecordError, StageOp } from '../changes/types.ts'
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 
@@ -20,6 +21,20 @@ const text = (v: unknown): string | null => str(v) ?? (typeof v === 'number' ? S
 function sourceOf(o: Record<string, unknown>): string | null {
   const origin = o.provenance !== null && typeof o.provenance === 'object' ? (o.provenance as Record<string, unknown>).origin : null
   return str(o.source_lineage) ?? str(origin)
+}
+
+/** What a note was read as: the whole of it. */
+const versionOf = (object: Record<string, unknown>): string => createHash('sha256').update(JSON.stringify(object)).digest('hex')
+
+/** The errors of staging an answer (an op that says what its note was read as) on a note that is other than it was read. Asked in
+ *  the lock the tray is saved in. One that is not there, or no note, is told by its own rule. */
+export async function movedSinceRead(repo: string, ops: readonly StageOp[]): Promise<RecordError[]> {
+  const said = ops.flatMap(op => (op.op === 'update' && op.read !== undefined && op.record.startsWith('knowledge:') ? [{ record: op.record, read: op.read }] : []))
+  if (said.length === 0) return []
+  const rows = await readRows(repo)
+  const now = new Map(rows.configured ? rows.rows.map(({ row, object }) => [knowledgeRecord(row.type, row.slug), versionOf(object)]) : [])
+  return said.filter(x => now.has(x.record) && now.get(x.record) !== x.read)
+    .map(x => ({ record: x.record, field: '', message: 'It changed since you read it, so your answer on it was not put in: read it again. Nothing was staged.' }))
 }
 
 export async function reviewQueueOf(repo: string, opts: { now?: string } = {}): Promise<ReviewQueue> {
@@ -41,7 +56,7 @@ export async function reviewQueueOf(repo: string, opts: { now?: string } = {}): 
     const source = sourceOf(object)
     const note: ReviewNote = {
       record: knowledgeRecord(row.type, row.slug), type: row.type, slug: row.slug, title: row.title,
-      why: row.why, drafted: object.ai_assisted === true, maturity: row.maturity, publicUse: row.publicUse, version: createHash('sha256').update(JSON.stringify(object)).digest('hex'), fields, sourceless: sourceless(object),
+      why: row.why, drafted: object.ai_assisted === true, maturity: row.maturity, publicUse: row.publicUse, version: versionOf(object), fields, sourceless: sourceless(object),
     }
     // Answered before, with another answer than Reviewed: not asked again, and there for a second look.
     if (given) before.push(note)

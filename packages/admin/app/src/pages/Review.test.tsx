@@ -114,7 +114,8 @@ describe('the sitting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Put 1 answer in your change' }))
     expect(await screen.findByText(/1 answer is in your change/)).toBeTruthy()
     expect(staged(calls)).toHaveLength(1)
-    expect((staged(calls)[0]!.body as { ops: unknown[] }).ops).toEqual([{ op: 'update', record: 'knowledge:claim-evidence/a',
+    // What it was read as goes with it: the Hub refuses it where the note moved between this and the staging.
+    expect((staged(calls)[0]!.body as { ops: unknown[] }).ops).toEqual([{ op: 'update', record: 'knowledge:claim-evidence/a', read: 'v1-a',
       set: { maturity: 'reviewed', reviewed_by: 'steward-a', lifecycle_state: 'human-reviewed', last_reviewed: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) } }])
     expect(screen.getByRole('link', { name: 'Open your change' }).getAttribute('href')).toBe('/changes')
     expect(calls.filter(c => c.path === '/api/changes/apply')).toEqual([])

@@ -49,7 +49,9 @@ export default function Review() {
       const now = new Map([...again.groups.flatMap(g => g.notes), ...again.answered].map(n => [n.record, n.version]))
       const moved = notes.filter(n => ops.some(o => o.record === n.record) && now.get(n.record) !== n.version)
       const still = ops.filter(o => !moved.some(n => n.record === o.record))
-      if (still.length > 0) await ch.stage(still)
+      // And each says what its note was read as: the Hub refuses it where the note moved between that reading and this.
+      const read = new Map(notes.map(n => [n.record, n.version]))
+      if (still.length > 0) await ch.stage(still.map(o => ({ ...o, read: read.get(o.record)! })))
       const put = still.length > 0 ? `${answers(still.length)} ${still.length === 1 ? 'is' : 'are'} in your change. Nothing is written until you apply or propose it.` : ''
       const text = [put, ...moved.map(n => `${n.title} changed since you read it, so your answer on it was not put in: read it again.`)].filter(Boolean).join(' ')
       setSaid({ text, done: still.length > 0 }); setGiven({}); announce(text)

@@ -33,6 +33,7 @@ import { change as changeMachine, changeGuards, deriveChangeState } from '../../
 import type { Change, FileOp, Op, RuleSummary, StageOp } from './types.ts'
 import { labelledPageFile } from '../workspace/pages.ts'
 import { notAPersons } from '../knowledge/only-a-person.ts'
+import { movedSinceRead } from '../knowledge/review.ts'
 
 export interface ChangeRoutesDeps {
   repo: string
@@ -65,7 +66,11 @@ export function readStageOps(body: unknown, repo?: string): StageOp[] {
     }
     if (!isObject(op) || typeof op.op !== 'string' || !OPS.has(op.op) || typeof op.record !== 'string' || op.record === '') throw bad
     if (op.op === 'delete') return { op: 'delete', record: op.record }
-    if (op.op === 'update') { if (!isObject(op.set)) throw bad; return { op: 'update', record: op.record, set: op.set } }
+    if (op.op === 'update') {
+      if (!isObject(op.set)) throw bad
+      if (op.read !== undefined && (typeof op.read !== 'string' || op.read === '')) throw bad
+      return { op: 'update', record: op.record, set: op.set, ...(op.read !== undefined ? { read: op.read } : {}) }
+    }
     if (!isObject(op.value)) throw bad
     return { op: op.op as 'create' | 'replace', record: op.record, value: op.value }
   })
@@ -233,7 +238,9 @@ export function mountChanges(app: Hono, { repo, withLock, notify, privateStore =
 
   app.post('/api/changes/ops', async c => {
     // A record read through the gate carries its level; written back unchanged, that `visibility` is left out (R-L5-13.4).
-    const incoming = readStageOps(await jsonBody(c), repo).map(op => (isFileOp(op) ? op : withoutEchoOp(repo, op)))
+    const sent = readStageOps(await jsonBody(c), repo).map(op => (isFileOp(op) ? op : withoutEchoOp(repo, op)))
+    // What a note was read as is asked below, and is no part of what the tray keeps.
+    const incoming = sent.map((op): StageOp => { if (op.op !== 'update') return op; const { read: _read, ...kept } = op; return kept })
     return answer(() => withLock(async () => {
       const actor = knownActorOf(c)
       const now = new Date().toISOString()
@@ -275,6 +282,8 @@ export function mountChanges(app: Hono, { repo, withLock, notify, privateStore =
       // A page the private store keeps is never written back into git by a file op (Task 20 review C1, PF-R95).
       const kept = keptPageErrors(repo, reach(privateStore).store, incoming, 'Nothing was staged.')
       if (kept.length > 0) return Response.json({ errors: kept }, { status: 422 })
+      const other = await movedSinceRead(repo, sent)
+      if (other.length > 0) return Response.json({ errors: other }, { status: 422 })
       // What only a person writes of a note, asked of what was sent and not of what changes by it: the same name said again is said.
       const notTheirs = notAPersons(repo, actor.kind, incoming, 'Nothing was staged.')
       if (notTheirs.length > 0) return Response.json({ errors: notTheirs }, { status: 422 })

@@ -3,7 +3,7 @@ import type { StagedPrivateOp } from '../private/ops.ts'
 /** The change engine's shapes (docs/superpowers/specs/2026-10-16-org-os-0.6-platform-architecture-design.md
  *  §4.3, Change). The client re-exports them through app/src/api.ts. */
 export type RecordOp =
-  | { op: 'update'; record: string; set: Record<string, unknown> }          // record = '<registry>:<id>'
+  | { op: 'update'; record: string; set: Record<string, unknown>; read?: string }          // record = '<registry>:<id>'; `read`: what a note was read as, asked when it is staged and not kept
   | { op: 'create'; record: string; value: Record<string, unknown> }
   | { op: 'delete'; record: string }
   | { op: 'replace'; record: string; value: Record<string, unknown> }        // whole-entry, from the source toggle

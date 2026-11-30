@@ -136,3 +136,25 @@ describe('what Keep mine says where it refuses', () => {
   it.each(BACK)('beside %s: which press keeps the withdrawal', async (_n, back) => { const dir = await staged(from(back), { ...back, ...MARKED }, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).toMatch(PRESS); expect(JSON.stringify(k.body)).toMatch(MOVED) })
   it('and not where the change takes nothing back', async () => { const dir = await staged(SHOWN, MARKED, { claim: OTHER }); const k = await keep(dir, 'mine'); expect(k.status).toBe(409); expect(JSON.stringify(k.body)).not.toMatch(PRESS) })
 })
+
+describe('an answer says which words it was given on', () => {
+  const queue = async (dir: string) => { const app = createApp(dir, (a, ctx) => mountKnowledge(a, { repo: dir, withLock: ctx.withLock, now: () => FIXTURE_NOW })); const v = await (await app.request('/api/knowledge/review')).json() as { groups: { notes: { record: string; version: string }[] }[]; answered: { record: string; version: string }[] }; return [...v.groups.flatMap(g => g.notes), ...v.answered].find(n => n.record === RECORD)!.version }
+  const put = (dir: string, read: unknown) => post(dir, '/api/changes/ops', { ops: answer('reviewed').map(op => ({ ...op, read })) })
+  it('the words it was read with: staged, and nothing of it is kept in the tray', async () => {
+    const dir = world(RAW); const r = await put(dir, await queue(dir)); expect(r.status, JSON.stringify(r.body)).toBe(200); expect(Object.keys((await view(dir)).ops[0]!).sort()).toEqual(['base', 'before', 'op', 'record', 'set'])
+  })
+  it.each([['a word', { claim: OTHER }], ['where it stands', { high_risk: true }], ['a word that came', { limits: 'new' }]])('%s moved between reading and staging: refused in words, and nothing is staged', async (_n, since) => {
+    const dir = world(RAW); const read = await queue(dir); trunk(dir, since); const r = await put(dir, read); expect(r.status, JSON.stringify(r.body)).toBe(422); expect(JSON.stringify(r.body)).toMatch(/changed since you read it/); expect(await sets(dir)).toEqual([])
+  })
+  it('several answers in one request: those whose note moved are named, and nothing of the request is staged', async () => {
+    const dir = world(RAW); const other = Object.keys(parse(readFileSync(join(dir, CLAIMS), 'utf8')).entries).find(k => k !== SLUG); const read = await queue(dir); trunk(dir, { claim: OTHER })
+    const r = await post(dir, '/api/changes/ops', { ops: [...(other ? [{ op: 'update', record: `knowledge:claim-evidence/${other}`, set: { audience: 'growers' } }] : []), ...answer('reviewed').map(op => ({ ...op, read }))] }); expect(r.status).toBe(422); expect((r.body as { errors: { record: string }[] }).errors.map(e => e.record)).toEqual([RECORD]); expect(await sets(dir)).toEqual([])
+  })
+  it('a note that is gone since is said to have changed, and nothing is staged', async () => { const dir = world(RAW); const read = await queue(dir); const p = join(dir, CLAIMS), doc = parse(readFileSync(p, 'utf8')); delete doc.entries[SLUG]; writeFileSync(p, stringify(doc)); git(dir, 'commit -qam gone'); const r = await put(dir, read); expect(r.status).toBeGreaterThanOrEqual(400); expect(await sets(dir)).toEqual([]) })
+  it.each([['a note that is not there', 'knowledge:claim-evidence/nobody', 'x'], ['another record', 'projects:a', 'x']])('%s is refused by its own rule, not by this', async (_n, record, read) => {
+    const dir = world(RAW); const r = await post(dir, '/api/changes/ops', { ops: [{ op: 'update', record, set: { maturity: 'draft' }, read }] }); expect(r.status).toBeGreaterThanOrEqual(400); expect(await sets(dir)).toEqual([])
+  })
+  it('one that says nothing of it is staged as ever; one that says what is no text is no op', async () => {
+    const dir = world(RAW); expect((await post(dir, '/api/changes/ops', { ops: answer('reviewed') })).status).toBe(200); for (const read of [7, null, {}, '']) expect((await put(dir, read)).status, JSON.stringify(read)).toBe(400)
+  })
+})
