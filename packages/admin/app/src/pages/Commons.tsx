@@ -14,7 +14,7 @@ import { DataList } from '../elements/rows/DataList.tsx'
 import { DataRow } from '../elements/rows/DataRow.tsx'
 import { GatePlate } from '../elements/knowledge/GatePlate.tsx'
 import { CanonDataRow, Standline } from '../elements/knowledge/Standline.tsx'
-import { kindGlyph, LANE_MARK, laneWord } from '../elements/knowledge/marks.ts'
+import { kindGlyph, LANE_MARK, laneWord, maturityWord } from '../elements/knowledge/marks.ts'
 import { Publishing } from '../elements/knowledge/PreparedPublication.tsx'
 import { Needs } from '../elements/knowledge/Needs.tsx'
 import { LibrarySwitch } from '../elements/knowledge/LibrarySwitch.tsx'
@@ -223,7 +223,7 @@ const COLUMNS: Column<CanonRow>[] = [
   { key: 'title', label: 'Title', cell: r => <Link href={entryHref(r)}>{r.title}</Link>, sort: r => r.title },
   { key: 'kind', label: 'Kind', cell: r => r.type, sort: r => r.type },
   { key: 'lane', label: 'Lane', cell: r => laneWord(r.lane, r.mark), sort: r => r.lane },
-  { key: 'maturity', label: 'Maturity', cell: r => r.maturity ?? '—', sort: r => r.maturity ?? '' },
+  { key: 'maturity', label: 'Maturity', cell: r => maturityWord(r.maturity, r.mark), sort: r => r.maturity ?? '' },
   { key: 'public', label: 'Public use', cell: r => r.publicUse ?? '—', sort: r => r.publicUse ?? '' },
   { key: 'updated', label: 'Updated', cell: r => r.updated ?? '—', sort: r => r.updated ?? '', mono: true, right: true },
 ]

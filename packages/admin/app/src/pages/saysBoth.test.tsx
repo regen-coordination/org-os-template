@@ -26,6 +26,12 @@ describe('said as both, and never as reviewed alone', () => {
     fetchRoutes({ ...baseRoutes(), 'GET /api/knowledge': { ...base, lanes } }); renderAt(<Commons />, '/c/knowledge'); await screen.findByRole('heading', { level: 1 })
     fireEvent.click(screen.getByRole('button', { name: 'Table' })); const table = await screen.findByRole('table'); expect(within(table).getAllByText(BOTH).length).toBeGreaterThan(0); expect(alone(table)).toEqual([])
   })
+  it.each([['one a person reviewed', note, BOTH], ['one that says so and names nobody: it waits', row('awaiting', 'Living mulch', { maturity: 'reviewed', mark: { shape: 'aged', word: 'Unreviewed' } }), 'Unreviewed'],
+    ['a person’s own, reviewed', row('draft', 'Living mulch', { lane: 'reviewed', maturity: 'reviewed', mark: { shape: 'done', word: 'Reviewed' } }), 'reviewed'], ['a raw one', row('awaiting', 'Living mulch'), 'raw'], ['one with no maturity', row('draft', 'Living mulch', { maturity: null, mark: null }), '—']])('the commons’ table, its Maturity: %s', async (_n, r, said) => {
+    const base = knowledgeView(); fetchRoutes({ ...baseRoutes(), 'GET /api/knowledge': { ...base, lanes: [{ id: r.lane, word: 'A lane', movesOn: '', count: 1, rows: [r] }] } }); renderAt(<Commons />, '/c/knowledge'); await screen.findByRole('heading', { level: 1 })
+    fireEvent.click(screen.getByRole('button', { name: 'Table' })); const table = await screen.findByRole('table'); const at = within(table).getAllByRole('columnheader').findIndex(h => /Maturity/.test(h.textContent ?? '')); const line = within(table).getAllByRole('row')[1]!
+    expect(line.querySelectorAll('td,th')[at]!.textContent).toBe(said)
+  })
   it('a shelf', async () => {
     const view = { configured: true, reason: null, instance: 'Hollow Oak Collective', reading: { configured: true, problem: null, readAt: '2026-11-28T06:00:00.000Z', days: 0, state: 'fresh', accounts: 3 }, subject: 'mulch',
       yours: [{ id: note.id, type: note.type, slug: note.slug, title: note.title, lane: 'reviewed', mark: note.mark, atUri: null, updated: '2026-11-12', subject: 'mulch', source: null, cites: [], reviewFirst: false }], theirs: [], lines: [], connected: [], file: { text: null, base: null } }
