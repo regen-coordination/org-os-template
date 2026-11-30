@@ -1,0 +1,51 @@
+/* The portal's Commons view (app/src/portal/Commons.tsx), imported by design.css after portal.css. House tokens only,
+   so an instance's skin colours it (refi-dao-os docs/agent-plans/2026-11-16-commons-portal.md). */
+
+/* The board: four columns and their arrows; under 900px they stack and the arrows turn down. */
+.commons-board { margin: 0 0 var(--sp-12); padding: var(--sp-10); background: var(--raised); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-plate); }
+.commons-flow { display: flex; align-items: stretch; gap: var(--sp-6); }
+.commons-col { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1 1 0; min-width: 0; }
+.commons-centre { justify-content: center; text-align: center; padding: var(--sp-8); background: var(--accent-soft); border-radius: var(--radius-portal-card); }
+.commons-total { margin: 0; font: var(--fw-display) var(--fs-d-fig)/var(--lh-ui) var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.commons-sub { margin: 0; font-size: var(--fs-meta); color: var(--mute); }
+.commons-arrow { align-self: center; color: var(--faint); }
+.commons-cap { margin-block-start: var(--sp-8); font-size: var(--fs-tiny); color: var(--mute); }
+
+.commons-list { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.commons-list > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3); min-width: 0; }
+.commons-k { color: var(--ink); }
+.commons-n { margin-inline-start: auto; color: var(--ink); font-variant-numeric: tabular-nums; }
+.commons-line { flex-basis: 100%; font-size: var(--fs-meta); color: var(--mute); overflow-wrap: anywhere; }
+
+/* A proposed peer is dashed: not yet connected. */
+.commons-peer { padding: var(--sp-4) var(--sp-6); border: var(--rule-w) solid var(--rule-strong); border-radius: var(--radius); }
+.commons-peer[data-state="proposed"] { border-style: dashed; color: var(--mute); }
+
+/* A status or access label. A snapshot is quiet, never the accent a live node takes. */
+.commons-pill { display: inline-flex; align-items: center; block-size: var(--h-chip); padding-inline: var(--sp-6); border: var(--rule-w) solid var(--rule-strong);
+  border-radius: var(--radius-chip); font-size: var(--fs-tiny); color: var(--mute); white-space: nowrap; }
+.commons-pill[data-status="live"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.commons-pill[data-status="degraded"], .commons-pill[data-status="starting"] { background: var(--attn-soft); color: var(--attn); border-color: transparent; }
+.commons-pill[data-status="snapshot"] { border-style: dashed; }
+
+/* What's inside: counts as tiles. */
+.commons-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-node-min), 1fr)); gap: var(--sp-6); margin: 0 0 var(--sp-10); padding: 0; list-style: none; }
+.commons-tiles > li { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-6); border: var(--rule-w) solid var(--rule); border-radius: var(--radius); }
+.commons-tiles .commons-n { margin: 0; font: var(--fw-display) var(--fs-d-fact)/var(--lh-d-sec) var(--display); }
+.commons-note { margin: 0; color: var(--mute); max-inline-size: var(--w-portal-lead); }
+
+/* Ways in: one block per system. IDs, DIDs and lexicons are long unbroken strings: they wrap anywhere (390px). */
+.commons-way { padding-block: var(--sp-10); border-block-start: var(--rule-w) solid var(--rule); }
+.commons-way:first-of-type { border-block-start: 0; padding-block-start: 0; }
+.commons-way-t { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); margin: 0 0 var(--sp-4); font-size: var(--fs-d-row); }
+.commons-id { font-family: var(--mono); font-size: var(--fs-code); overflow-wrap: anywhere; }
+
+/* Asks and next steps. */
+.commons-steps { display: flex; flex-direction: column; gap: var(--sp-10); margin: 0; padding-inline-start: var(--sp-10); }
+.commons-step-t { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin: 0 0 var(--sp-3); font-size: var(--fs-d-row); }
+.commons-steps p { margin: 0; color: var(--mute); max-inline-size: var(--w-portal-lead); }
+
+@media (max-width: 899px) {
+  .commons-flow { flex-direction: column; }
+  .commons-arrow { transform: rotate(90deg); }
+}

@@ -1,0 +1,26 @@
+# fund — one of the network's own funds: a Gardens pool, a Safe, a vault, as its records name it. No field holds a
+# person: `signers` is a count, never a list (a signer, if ever named, is a role in the private people file).
+# `address` and `url` only when a source gives a real one (never "TBD"); amounts only in `line`, as the source states
+# them, with its own caveat.
+id: fund
+version: 0.1.0
+extends: frontmatter
+description: One of the network's own funds, as its records name it.
+required: [title, kind, of, status]
+fields:
+  kind:
+    enum: [gardens-pool, safe-multisig, octant-vault, artizen-fund]
+  chain: { type: string }              # the chain's name, as the source gives it
+  address: { type: string }            # 0x… (40 hex), only from a source
+  of: { type: string }                 # the organisation or project slug it belongs to
+  status:
+    enum: [active, early, paused, ended]
+  line: { type: string }               # one or two lines: what it is and where it stands
+  url: { type: string }                # its public page (the pool's, the Safe's), only from a source
+  signers: { type: number }            # a whole count (validateEntry); never who
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

@@ -117,3 +117,19 @@ describe('every skin can be read', () => {
     expect(ratio('#767676', '#ffffff')).toBeCloseTo(4.54, 2)
   })
 })
+
+/** The rc board's small mono labels (spec 2026-11-12 §8; the final review's dark-mode note): the plate's "Read from its own
+ *  records" (`--faint` on the plate, `--raised`), a frame's label (`--faint` on the map canvas, `--sunken`), a connection's
+ *  "part of" (`--mute` on `--sunken`) and a card's sublabel ("1 project", "active": `--mute` on the card, `--raised`).
+ *  Measured in the browser at 6.49, 6.49, 7.12 and 7.71:1 in rc dark, with no opacity at rest; pinned here by name so a
+ *  change to rc's dark tokens cannot take one of them under 4.5:1. */
+describe('the rc board labels can be read in both schemes', () => {
+  const LABELS = [['faint', 'raised'], ['faint', 'sunken'], ['mute', 'sunken'], ['mute', 'raised']] as const
+  for (const scheme of ['light', 'dark'] as const) {
+    it(`rc ${scheme}: every board label pair is 4.5:1 or more`, () => {
+      const c = coloursOf('rc', scheme)
+      const low = LABELS.map(([fg, bg]) => [`${fg} on ${bg}`, ratio(c[fg]!, c[bg]!)] as const).filter(([, r]) => r < 4.5)
+      expect(low, `rc ${scheme}`).toEqual([])
+    })
+  }
+})

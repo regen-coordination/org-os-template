@@ -481,6 +481,25 @@ describe('the caption (§8.5)', () => {
     await drawn()
     expect(document.querySelector('.hcap')!.textContent).toBe('Select a node to read about it here.')
   })
+
+  it('on the portal, a card that stands for a frame has its control beside the link: a button, aria-expanded, named; only when a handler is given (iteration 4j)', () => {
+    const onToggle = vi.fn()
+    const data = { ...PORTAL_NODES[0]!, toggle: { open: false, label: 'The cards in Somewhere', onToggle } }
+    const { container, rerender } = render(<HouseNode data={data} variant="portal" tabIndex={0} />)
+    const button = screen.getByRole('button', { name: 'The cards in Somewhere' })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.closest('a')).toBeNull()
+    expect(container.querySelector('a.hnode')!.contains(button)).toBe(false)
+    fireEvent.click(button)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    rerender(<HouseNode data={{ ...data, toggle: { ...data.toggle, open: true } }} variant="portal" tabIndex={0} />)
+    expect(screen.getByRole('button', { name: 'The cards in Somewhere' }).getAttribute('aria-expanded')).toBe('true')
+    // no handler (the still list on the server) or not the portal: no button
+    rerender(<HouseNode data={{ ...data, toggle: { open: false, label: 'x' } }} variant="portal" tabIndex={0} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    rerender(<HouseNode data={data} variant="members" />)
+    expect(screen.getAllByRole('button')).toHaveLength(1) // the node itself
+  })
 })
 
 describe('map.css (§8.3, §8.4)', () => {

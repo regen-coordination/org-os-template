@@ -1,0 +1,218 @@
+/** The portal file's second shape (`portal: 2`, spec 2026-11-27 §3.1): a wall of boards, each with its own source.
+ *  Read strictly, as the first shape is (config.ts): an unknown key or value, or a board given a source it does not
+ *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
+import { parse } from 'yaml'
+import { mayDraw } from './membrane.ts'
+import { PortalConfigError } from '../config.ts'
+import { BOARD_KINDS, LOOK_THEMES, VARIANTS_OF, variantsOf, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+
+export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
+
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'members'] as const
+export type SourceKind = typeof SOURCE_KINDS[number]
+/** Which sources each board reads (§3.2): a wrong pair stops the build. */
+export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
+  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members'], links: ['list', 'members'],
+  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members'], latest: ['index'],
+  facts: ['list', 'account'], work: ['portals', 'list'], networks: ['index', 'list'], needs: ['account', 'index', 'list'],
+  calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
+  map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
+  libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
+  record: ['certified'], collections: ['library'], globe: ['certified'], runs: ['list'],
+}
+export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
+export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
+
+export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string }
+export type SourceSpec =
+  | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
+  | { index: { limit: number; subject?: string; member?: string } }
+  | { account: { did: string; collection: string; limit: number } }
+  | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
+  | { calendar: string }
+  | { certified: { show: 'groups' | 'updates'; limit: number } }
+  | { library: { name: string; limit: number } }
+  | { library: { own: true; limit: number } }
+  | { members: string }
+export interface BoardSpec { kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; today?: string[]; next?: string[] }
+export interface WallConfig {
+  shape: 2; file: string; name: string
+  starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
+  copy: WallCopy
+  boards: BoardSpec[]
+  publish?: { target: 'github-pages'; repo: string; url: string }
+  audience: 'public' | 'members'
+  /** An https page where a group asks not to be shown. Never an address or a number (LD-2026-054 item 5). */
+  leaveOff?: string
+  /** The counts at the top: what the snapshot holds, or the page's own boards. */
+  opening?: 'reads' | 'boards'
+}
+
+const NAME = /^[a-z0-9][a-z0-9-]*$/
+const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
+const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'today', 'next']
+const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date']
+
+/** What a members' board may be (decisions, calls, working notes): never a list of people or groups. */
+const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', 'calendar']
+
+/** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
+ *  reads the network's snapshot or index, whatever of it. */
+export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || ('library' in b.source && !('own' in b.source.library)))
+
+const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
+/** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
+ *  message app, sign-in, query, number long enough to be a phone's, or address. */
+function contactPage(v: string): boolean {
+  let u: URL
+  try { u = new URL(v) } catch { return false }
+  return u.protocol === 'https:' && !/\s/.test(v) && !u.username && !u.password && !u.port && !u.search && !u.hash && /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname)
+    && !MESSENGERS.test(u.hostname) && !/@|%40/i.test(v) && !/(\d[\s().+_-]*){7,}/.test(decodeURIComponent(u.pathname)) && !/[?#]/.test(v)
+}
+
+/** Whether a file is in this shape: its top mapping has `portal`. A file that is not YAML is not. */
+export function isWallFile(text: string): boolean {
+  try { const d = parse(text); return d !== null && typeof d === 'object' && !Array.isArray(d) && 'portal' in d } catch { return false }
+}
+
+export function parseWallConfig(text: string, name: string, file = `portals/${name}.yaml`): WallConfig {
+  const bad = (why: string): never => { throw new PortalConfigError(`${file}: ${why}`) }
+  const show = (v: unknown) => (typeof v === 'string' ? `"${v}"` : JSON.stringify(v))
+  if (!NAME.test(name)) bad(`the name ${show(name)} must be lowercase letters, digits and hyphens`)
+  let doc: unknown
+  try { doc = parse(text) } catch (e) { return bad(`not valid YAML (${(e as Error).message.split('\n')[0]})`) }
+  const mapping = (v: unknown, at: string, keys: string[]): Record<string, any> => {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) bad(`${at} must be a mapping, not ${show(v)}`)
+    for (const k of Object.keys(v as object)) if (!keys.includes(k)) bad(`${at === 'the file' ? '' : `${at}: `}unknown key "${k}" (expected ${keys.join(', ')})`)
+    return v as Record<string, any>
+  }
+  const text1 = (v: unknown, at: string): string => { if (typeof v !== 'string' || v.trim() === '') bad(`${at} must be a non-empty string, not ${show(v)}`); return v as string }
+  const strings = (v: unknown, at: string): string[] => { if (!Array.isArray(v)) bad(`${at} must be a list, not ${show(v)}`); return (v as unknown[]).map((x, i) => text1(x, `${at}[${i}]`)) }
+  const oneOf = <T extends string>(v: unknown, all: readonly T[], at: string): T => {
+    if (typeof v !== 'string' || !(all as readonly string[]).includes(v)) bad(`${at} ${show(v)} must be one of ${all.join(', ')}`)
+    return v as T
+  }
+
+  const top = mapping(doc, 'the file', TOP)
+  if (top.portal !== 2) bad(`portal must be 2 (the shape of the file), not ${show(top.portal)}`)
+  const starter = oneOf(top.starter, STARTERS, 'starter')
+  const theme = oneOf(top.theme, THEMES, 'theme')
+  const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description', 'accent'])
+  const copy: WallConfig['copy'] = { title: text1(c.title, 'copy.title'), headline: text1(c.headline, 'copy.headline') }
+  if (c.eyebrow !== undefined) copy.eyebrow = text1(c.eyebrow, 'copy.eyebrow')
+  if (c.description !== undefined) copy.description = text1(c.description, 'copy.description')
+  if (c.accent !== undefined) { copy.accent = text1(c.accent, 'copy.accent'); if (!copy.headline.includes(copy.accent)) bad(`copy.accent ${show(copy.accent)} must be words the headline has`) }
+  // eyebrow reads before headline in the file and on the page
+  const ordered: WallConfig['copy'] = { title: copy.title, ...(copy.eyebrow ? { eyebrow: copy.eyebrow } : {}), headline: copy.headline, ...(copy.description ? { description: copy.description } : {}), ...(copy.accent ? { accent: copy.accent } : {}) }
+
+  const item = (v: unknown, at: string): ListItem => {
+    const m = mapping(v, at, ITEM)
+    const out: ListItem = {}
+    for (const k of ['title', 'text', 'caption'] as const) if (m[k] !== undefined) out[k] = text1(m[k], `${at}.${k}`)
+    if (m.href !== undefined) { const h = text1(m.href, `${at}.href`); if (!HTTPS.test(h)) bad(`${at}.href ${show(h)} must be an https:// address`); out.href = h }
+    if (m.image !== undefined) {
+      const p = text1(m.image, `${at}.image`)
+      if (p.startsWith('/') || p.split('/').includes('..') || /^[a-z]+:/i.test(p)) bad(`${at}.image ${show(p)} must be a path inside the repo`)
+      if (!/\.(png|jpe?g|svg|webp)$/i.test(p)) bad(`${at}.image ${show(p)} must end in .png, .jpg, .jpeg, .svg or .webp`)
+      out.image = p
+    }
+    if (m.date !== undefined) { const d = m.date instanceof Date ? m.date.toISOString().slice(0, 10) : text1(m.date, `${at}.date`); if (!DAY.test(d)) bad(`${at}.date ${show(d)} must be a day, YYYY-MM-DD`); out.date = d }
+    if (!out.title && !out.image) bad(`${at} needs a title or an image`)
+    return out
+  }
+  const source = (v: unknown, at: string, kind: BoardKind): SourceSpec => {
+    const m = mapping(v, at, [...SOURCE_KINDS])
+    const keys = Object.keys(m)
+    if (keys.length !== 1) bad(`${at} names ${keys.length === 0 ? 'no source' : keys.join(' and ')}; a board reads one source`)
+    const k = keys[0] as SourceKind
+    if (!SOURCES_OF[kind].includes(k)) bad(`${at}: ${kind} reads ${SOURCES_OF[kind].join(' or ')}, not ${k}`)
+    const val = m[k]
+    if (k === 'list') { if (!Array.isArray(val)) bad(`${at}.list must be a list, not ${show(val)}`); return { list: (val as unknown[]).map((x, i) => item(x, `${at}.list[${i}]`)) } }
+    if (k === 'development') { const id = text1(val, `${at}.development`); if (!NAME.test(id)) bad(`${at}.development ${show(id)} must be a project id`); return { development: id } }
+    if (k === 'repository') { const s = text1(val, `${at}.repository`); if (!SLUG.test(s)) bad(`${at}.repository ${show(s)} must be owner/name`); return { repository: s } }
+    if (k === 'portals') {
+      const names = strings(val, `${at}.portals`)
+      for (const n of names) if (!NAME.test(n)) bad(`${at}.portals: ${show(n)} is not a portal name`)
+      return { portals: names }
+    }
+    const limitOf = (m: Record<string, any>, where: string, max = 50) => {
+      const n = m.limit === undefined ? 10 : m.limit
+      if (!Number.isInteger(n) || n < 1 || n > max) bad(`${where}.limit ${show(n)} must be a whole number from 1 to ${max}`)
+      return n as number
+    }
+    const didOf = (v: unknown, where: string) => { const d = text1(v, where); if (!DID.test(d)) bad(`${where} ${show(d)} must be a DID (did:plc:… or did:web:…)`); return d }
+    if (k === 'account') {
+      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit'])
+      const coll = text1(a.collection, `${at}.account.collection`); if (!NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
+      if (!mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
+      const did = didOf(a.did, `${at}.account.did`)
+      if (top.about !== did) bad(`${at}.account reads only the portal's own account: the file's about must be ${show(did)}`)
+      return { account: { did, collection: coll, limit: limitOf(a, `${at}.account`) } }
+    }
+    if (k === 'funding') {
+      const f = mapping(val, `${at}.funding`, ['show', 'limit'])
+      return { funding: { show: oneOf(f.show, ['funders', 'pools', 'calls'] as const, `${at}.funding.show`), limit: limitOf(f, `${at}.funding`) } }
+    }
+    if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
+    if (k === 'certified') {
+      const f = mapping(val, `${at}.certified`, ['show', 'limit'])
+      const what = oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`)
+      if (kind === 'globe' && what !== 'groups') bad(`${at}: globe reads certified groups, not ${what}`)
+      return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50) } }
+    }
+    if (k === 'library') {
+      const f = mapping(val, `${at}.library`, ['name', 'own', 'limit'])
+      if (f.own !== undefined) {
+        if (f.own !== true || f.name !== undefined) bad(`${at}.library is own: true, or a name; not both, and own is nothing else`)
+        return { library: { own: true, limit: limitOf(f, `${at}.library`) } }
+      }
+      const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
+      return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
+    }
+    if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
+    const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member'])
+    return { index: { limit: limitOf(ix, `${at}.index`), ...(ix.subject !== undefined ? { subject: text1(ix.subject, `${at}.index.subject`) } : {}), ...(ix.member !== undefined ? { member: didOf(ix.member, `${at}.index.member`) } : {}) } }
+  }
+  if (!Array.isArray(top.boards) || top.boards.length === 0) bad(`boards must be a list of at least one board, not ${show(top.boards)}`)
+  const boards: BoardSpec[] = (top.boards as unknown[]).map((v, i) => {
+    const at = `boards[${i}]`
+    const b = mapping(v, at, BOARD)
+    const kind = oneOf(b.kind, BOARD_KINDS, `${at}.kind`)
+    const layer = b.layer === undefined ? undefined : oneOf(b.layer, ['member'] as const, `${at}.layer`)
+    if (layer && !MEMBER_KINDS.includes(kind)) bad(`${at}: ${kind} is not a kind a members' board may be (${MEMBER_KINDS.join(', ')})`)
+    const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind), ...(layer ? { layer } : {}) }
+    // a portal file is published whole, so a members' board's items are never in it (§11.2)
+    if (layer && !('members' in out.source) && !('calendar' in out.source)) bad(`${at}: a members' board reads members or calendar`)
+    if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
+    if (b.variant !== undefined) out.variant = oneOf(b.variant, variantsOf(kind, theme), `${at}.variant`)
+    if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
+    if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
+    for (const k of ['today', 'next'] as const) {
+      if (b[k] === undefined) continue
+      if (kind !== 'standing') bad(`${at}.${k}: only a standing board has ${k}`)
+      out[k] = strings(b[k], `${at}.${k}`)
+    }
+    return out
+  })
+
+  let publish: WallConfig['publish']
+  if (top.publish !== undefined) {
+    const p = mapping(top.publish, 'publish', ['target', 'repo', 'url'])
+    oneOf(p.target, ['github-pages'] as const, 'publish.target')
+    const repo = text1(p.repo, 'publish.repo'); if (!SLUG.test(repo)) bad(`publish.repo ${show(repo)} must be owner/name`)
+    const url = text1(p.url, 'publish.url'); if (!HTTPS.test(url)) bad(`publish.url ${show(url)} must be an https:// address`)
+    publish = { target: 'github-pages', repo, url }
+  }
+  const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
+  const about = top.about === undefined ? undefined : text1(top.about, 'about')
+
+  let leaveOff: string | undefined
+  if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
+
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+}

@@ -187,13 +187,13 @@ describe('a wizard in the path (walk M14)', () => {
 // C9 (§14.1, E-75): the Skin select left the frame (Appearance is the org switcher's); while two skins ship, ⌘K still
 // offers them, "Skin: Bare" among them. SkinPicker.tsx and its test are deleted (ledger).
 describe('the skins', () => {
-  it('are not a select in the frame, and ⌘K offers Skin: Bare and Skin: Hub', async () => {
+  it('are not a select in the frame, and ⌘K offers Skin: Bare, Skin: Hub, Skin: Regen Coordination and Skin: Plain', async () => {
     renderAt(<App />, '/all')
     await screen.findByRole('heading', { level: 1, name: 'All records' })
     expect(screen.queryByRole('combobox', { name: 'Skin' })).toBeNull()
     expect(document.querySelector('.nav-skin')).toBeNull()
     fireEvent.keyDown(window, { key: 'k', metaKey: true })
     fireEvent.change(await screen.findByRole('combobox', { name: /^Search/ }), { target: { value: 'skin' } })
-    await waitFor(() => expect([...document.querySelectorAll('.pal-o .pal-l')].map(l => l.textContent)).toEqual(['Skin: Bare', 'Skin: Hub']))
+    await waitFor(() => expect([...document.querySelectorAll('.pal-o .pal-l')].map(l => l.textContent)).toEqual(['Skin: Bare', 'Skin: Hub', 'Skin: Regen Coordination', 'Skin: Plain']))
   })
 })

@@ -30,6 +30,8 @@ const PLACES: Place[] = [
   { href: '/network', label: 'Network', parent: '/systems' },
   // the window (W1): the library across groups, a second view of the knowledge page; a subject's shelf under it
   { href: '/c/knowledge/across', label: 'Across groups', parent: '/c/knowledge' },
+  // portals slice 5 (spec 2026-11-27 §7): the instance's portals, under Workspace beside its Sources
+  { href: '/portals', label: 'Portals', parent: WORKSPACE },
   ...INSTANCE_LINKS.filter(l => !HOUSE_SECTIONS.some(s => s.href === l.href)),
   { href: '/parts', label: 'Parts' },
   ...GROUPS.map(g => ({ href: `/parts/${g.id}`, label: g.label, parent: '/parts' })),

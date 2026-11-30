@@ -1,0 +1,57 @@
+/* The instance's shared bar over a portal (app/src/portal/PortalBar.tsx): org-os 0.7.1's sites bar rules (frame.css,
+   "The sites bar"), carried here for the portal, which has no frame. House tokens only; an instance skin
+   (/instance-skin.css) restyles it. One change from the house's: the phone rules answer to the viewport (there is no
+   frame container here). */
+.sites { position: relative; z-index: 31; display: flex; align-items: center; gap: var(--sp-8); block-size: var(--h-topbar); min-width: 0;
+  padding-inline: var(--sp-12) var(--sp-10); border-block-end: var(--rule-w) solid var(--rule); font-size: var(--fs-ui); color: var(--mute); }
+.sites-lockup { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; }
+.sites-home { display: inline-flex; align-items: center; gap: var(--sp-5); flex: none; color: var(--ink); font-weight: var(--fw-strong);
+  text-decoration: none; white-space: nowrap; }
+.sites-mark { display: none; flex: none; }
+.sites-slash { color: var(--rule-strong); }
+.sites-switch { position: relative; min-width: 0; }
+.sites-switch > summary { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-ctl);
+  color: var(--ink); font-weight: var(--fw-medium); white-space: nowrap; list-style: none; cursor: pointer; transition: color var(--dur-1) var(--ease); }
+.sites-switch > summary::-webkit-details-marker { display: none; }
+.sites-chev { flex: none; color: var(--faint); transition: rotate var(--dur-1) var(--ease); }
+.sites-switch[open] .sites-chev { rotate: 180deg; }
+/* the list of sites: a menu over the page, on the pop surface, so the page never shows through the words */
+.sites-panel { position: absolute; inset-block-start: calc(100% + var(--sp-4)); inset-inline-start: 0; z-index: 32; inline-size: var(--w-sites);
+  padding: var(--sp-4); background: var(--pop); border: var(--rule-w) solid transparent; border-radius: var(--radius-pop); box-shadow: var(--shadow-pop); }
+.sites-l { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.sites-a { display: grid; grid-template-columns: var(--h-dot) minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--sp-6);
+  padding: var(--sp-5) var(--sp-6); border-radius: calc(var(--radius-pop) - var(--sp-4)); color: var(--ink); text-decoration: none;
+  transition: background-color var(--dur-1) var(--ease); }
+.sites-a[aria-current] { background: var(--accent-soft); }
+.sites-dot { box-sizing: border-box; inline-size: var(--h-dot); block-size: var(--h-dot); border: var(--rule-w) solid var(--edge); border-radius: var(--radius-chip); }
+.sites-dot.lit { border: 0; background: var(--accent); }
+.sites-text { display: grid; min-width: 0; }
+.sites-label { font-weight: var(--fw-medium); }
+.sites-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: var(--fs-meta); }
+.sites-out { color: var(--faint); }
+.sites-nav { display: flex; align-items: center; gap: var(--sp-10); min-width: 0; margin-inline-start: auto; }
+.sites-nav-a { color: var(--mute); text-decoration: none; white-space: nowrap; }
+.sites-nav-a:hover { color: var(--ink); }
+.sites-nav + .sites-tools { margin-inline-start: var(--sp-10); }
+@media (max-width: 859px) { .sites-nav { display: none; } .sites-nav + .sites-tools { margin-inline-start: auto; } }
+.sites-tools { display: flex; align-items: center; gap: var(--sp-6); flex: none; margin-inline-start: auto; }
+.sites-theme { display: inline-flex; align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-5); border: 0; border-radius: var(--radius-ctl);
+  background: transparent; color: var(--mute); font: inherit; white-space: nowrap; cursor: pointer; transition: color var(--dur-1) var(--ease); }
+.sites-swatch { flex: none; inline-size: var(--h-dot); block-size: var(--h-dot); border-radius: var(--radius-chip); background: var(--accent); }
+:is(.sites-home, .sites-switch > summary, .sites-a, .sites-theme):focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+@media (hover: hover) {
+  .sites-theme:hover, .sites-theme[aria-expanded="true"] { color: var(--ink); }
+  .sites-a:not([aria-current]):hover { background: var(--wash); }
+}
+/* the phone: the list of sites spans the screen under the bar, so no line is cut at its edge; a theme's note and the
+   picker's face name are left to wider screens */
+@media (max-width: 759px) {
+  .sites { padding-inline: var(--sp-11); }
+  .sites-switch { position: static; }
+  .sites-panel { inset-inline: var(--sp-11); inline-size: auto; }
+  .sites-tools .menu .mi .end > span { display: none; }
+}
+@media (max-width: 419px) { .sites-theme-nm { display: none; } }
+
+/* The portal page wears its world's ground (an instance skin's --page-bg: glow and grain), its paper without one. */
+.portal-page { background: var(--page-bg, var(--paper)); }

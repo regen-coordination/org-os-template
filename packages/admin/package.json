@@ -12,6 +12,7 @@
     "start": "npm run build && tsx server/index.ts",
     "open": "npm run build && tsx launcher/index.ts",
     "dev": "tsx watch server/index.ts",
+    "portal": "tsx scripts/portal.ts",
     "dev:app": "vite app",
     "e2e": "npm run build && tsx tests/e2e/golden.mts && tsx tests/e2e/claim.mts && tsx tests/e2e/proposals.mts && tsx tests/e2e/signin.mts && tsx tests/e2e/workspace.mts && tsx tests/e2e/compose.mts",
     "e2e:parts": "npm run build && tsx tests/e2e/parts.mts",

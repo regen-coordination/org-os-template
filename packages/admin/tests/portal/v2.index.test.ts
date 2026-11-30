@@ -1,0 +1,85 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+import { openIndex } from '../../server/portal/v2/sources/index.ts'
+
+const M = 'PRIVATE-MARKER'
+const A = 'did:plc:aaa', B = 'did:plc:bbb', C = 'did:plc:ccc'
+/** An index folder as the network repository keeps one: members.json (the roster) and data/index.sqlite. */
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'portal-index-dir-'))
+  mkdirSync(join(dir, 'data'))
+  writeFileSync(join(dir, 'members.json'), JSON.stringify({ members: [
+    { name: 'Valley Commons', did: A, handle: 'valley.example', source: M },
+    { name: 'Riverbend Seeds', did: B, handle: 'riverbend.example' },
+    { name: 'Quiet Group', did: C, handle: 'quiet.example', connect: false },
+    { name: 'No Account Yet', did: null, handle: null },
+  ] }))
+  const db = new DatabaseSync(join(dir, 'data', 'index.sqlite'))
+  db.exec('CREATE TABLE members (name TEXT, did TEXT, handle TEXT, pds TEXT); CREATE TABLE records (uri TEXT PRIMARY KEY, did TEXT, collection TEXT, rkey TEXT, record_json TEXT)')
+  for (const [n, d] of [['Valley Commons', A], ['Riverbend Seeds', B], ['Quiet Group', C], ['No Account Yet', null]]) db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run(n, d, null, d ? 'https://pds.example' : null)
+  const put = db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?)')
+  let k = 0
+  const rec = (did: string, collection: string, record: object) => put.run(`at://${did}/${collection}/${++k}`, did, collection, String(k), JSON.stringify(record))
+  rec(B, 'org.orgosnetwork.profile', { name: 'Riverbend Seed Library', description: 'We keep and lend seed.', homepage: 'https://riverbend.example', membranes: [M] })
+  rec(A, 'org.orgosnetwork.link', { subject: B, relation: 'hasMember', network: 'Valley Commons', createdAt: '2026-11-22T10:00:00Z' })
+  rec(B, 'org.orgosnetwork.link', { subject: A, relation: 'memberOf', network: 'Valley Commons', createdAt: '2026-11-22T10:05:00Z' })
+  rec(A, 'org.orgosnetwork.link', { subject: C, relation: 'hasMember', network: 'Valley Commons', createdAt: '2026-11-22T10:06:00Z' })
+  rec(B, 'org.orgosnetwork.need', { title: 'Cold storage advice', text: 'Our fridge is full.', status: 'open', createdAt: '2026-11-22T10:10:00Z' })
+  rec(B, 'org.orgosnetwork.offer', { title: 'Old offer', status: 'closed', createdAt: '2026-11-20T10:00:00Z' })
+  rec(C, 'org.orgosnetwork.need', { title: `${M} from a group that asked not to be connected`, status: 'open', createdAt: '2026-11-23T10:00:00Z' })
+  rec(A, 'xyz.example.kb.encyclopediaEntry', { title: 'Pooling grants', domain: 'funding-public-goods', last_reviewed: '2026-10-01', public_use: 'ok-with-caveat', provenance: M })
+  rec(B, 'xyz.example.kb.encyclopediaEntry', { title: 'A seed fund', domain: 'funding-public-goods', createdAt: '2026-11-01T00:00:00Z', url: 'https://riverbend.example/fund', public_use: 'ok-with-caveat' })
+  rec(B, 'xyz.example.kb.encyclopediaEntry', { title: 'Soil notes', domain: 'soil', createdAt: '2026-11-02T00:00:00Z', public_use: 'source-linked-unreviewed' })
+  rec(A, 'xyz.example.kb.encyclopediaEntry', { title: `${M} internal`, domain: 'funding-public-goods', createdAt: '2026-11-03T00:00:00Z', public_use: 'internal' })
+  db.close()
+  return dir
+}
+const all = (dir: string, kind: Parameters<ReturnType<typeof openIndex>>[0], spec: Parameters<ReturnType<typeof openIndex>>[1] = { limit: 10 }) => openIndex(dir, { leaveOff: { dids: [], sites: [] } })(kind, spec)
+
+describe('the index source', () => {
+  it('members: each in the roster\'s order, in its own words when it published a profile; never one that asked not to be connected', () => {
+    const items = all(fixture(), 'members')
+    expect(items.map(i => i.title)).toEqual(['Valley Commons', 'Riverbend Seed Library', 'No Account Yet'])
+    expect(items[1]).toMatchObject({ text: 'We keep and lend seed.', href: 'https://riverbend.example' })
+    expect(items[0]!.text).toBe('publishing · nothing in its own words yet')
+    expect(items[2]!.text).toBe('no account yet')
+  })
+  it('the map: a link both sides published is solid, one side faint; none to a group that asked not to be connected', () => {
+    const items = all(fixture(), 'map')
+    const edges = items.filter(i => i.caption === 'edge')
+    expect(edges).toEqual([{ title: 'Valley Commons', text: 'Riverbend Seeds', caption: 'edge', meta: 'both published' }])
+    expect(items.filter(i => i.caption === 'node').map(i => i.title)).toEqual(['Valley Commons', 'Riverbend Seeds', 'No Account Yet'])
+  })
+  it('asks: open needs and offers only', () => {
+    expect(all(fixture(), 'asks').map(i => i.text)).toEqual(['Cold storage advice'])
+  })
+  it('what they know: topics by how many notes, from public records only', () => {
+    expect(all(fixture(), 'knows')).toEqual([
+      { title: 'funding public goods', text: '2 notes', meta: 'Riverbend Seeds, Valley Commons' },
+      { title: 'soil', text: '1 note', meta: 'Riverbend Seeds' },
+    ])
+  })
+  it('notes on a subject, newest first; libraries on that shelf with their counts', () => {
+    const dir = fixture()
+    expect(all(dir, 'notes', { limit: 10, subject: 'funding-public-goods' }).map(i => i.text)).toEqual(['A seed fund', 'Pooling grants'])
+    expect(all(dir, 'libraries', { limit: 10, subject: 'funding-public-goods' })).toEqual([
+      { title: 'Riverbend Seeds', text: '1 note on this shelf' }, { title: 'Valley Commons', text: '1 note on this shelf' },
+    ])
+  })
+  it('networks of one member', () => {
+    expect(all(fixture(), 'networks', { limit: 10, member: B })).toEqual([{ title: 'Valley Commons', text: 'member of' }])
+  })
+  it('no marker reaches any board', () => {
+    const dir = fixture()
+    for (const kind of ['members', 'map', 'asks', 'knows', 'notes', 'libraries', 'networks', 'latest', 'cites'] as const) {
+      expect(JSON.stringify(all(dir, kind, { limit: 50, member: C }))).not.toContain(M)
+      expect(JSON.stringify(all(dir, kind, { limit: 50 }))).not.toContain(M)
+    }
+  })
+  it('a folder that is not an index stops the build', () => {
+    expect(() => openIndex(mkdtempSync(join(tmpdir(), 'not-index-')))).toThrow('no index')
+  })
+})

@@ -10,7 +10,8 @@ import { useSlotOpen } from '../parts/panels.tsx'
 import { useCanConverse, useViewer, useVisibilitySource } from '../viewAs/ViewAs.tsx'
 import { HouseEdge, edgeGeometry, edgeId, labelAlong, labelFits, labelSize, relationSentence, selectedPath, type Box, type HouseEdgeData } from './HouseEdge.tsx'
 import { HouseNode, statesFor, type MapNodeData, type NodeState } from './HouseNode.tsx'
-import { LAYOUT, layoutMap, type MapLayout, type MapLink, type Placed } from './layers.ts'
+import { LAYOUT, crossesFrame, layoutGroups, layoutMap, type MapGroup, type MapLayout, type MapLink, type Placed } from './layers.ts'
+import { eyebrowBox, gridOf, labelSpot, routeGeometry, type Point } from './route.ts'
 import { MapCaption } from './MapCaption.tsx'
 import { ZOOM, clampZoom, mapKeyOf, nearestInDirection } from './mapKeys.ts'
 import { FLOW_RUNS, FLOW_RUN_MS, flowDirection, type ValueFlow } from './valueFlow.ts'
@@ -43,6 +44,34 @@ export interface HouseMapProps {
   onReset?(): void
   /** The canvas's name, for a map that is not of Systems ("Organization map, 12 records"). */
   label?: string
+  /** Lay the map out in these labelled groups (layers.ts `layoutGroups`: a network's projects by home, its people beside
+   *  their projects) instead of by authority. A node in no group is not drawn. Not with `positions`. */
+  groups?: MapGroup[]
+  /** `groups` as the canvas's width asks (a network's board sets its frames in more columns on a wider canvas). */
+  groupsAt?: (width: number) => MapGroup[]
+  /** `false` draws no edge's label (a map whose node facts already say them, the people beside their projects), and a
+   *  function draws only the labels it accepts; each relation stays in both nodes' descriptions, as a label too long for
+   *  its edge does (§8.4). */
+  edgeLabels?: boolean | ((link: MapLink) => boolean)
+  /** The links drawn only while a node at one of their ends is pointed at or focused (a person's links to the projects
+   *  across the board), then labelled and drawn as on; at rest they are not drawn, and each stays in both nodes'
+   *  descriptions. */
+  revealEdges?(link: MapLink): boolean
+  /** On a grouped map: a link whose line would run through a frame that holds neither of its ends, or behind another
+   *  node (layers.ts `crossesFrame`), is drawn only while revealed, as `revealEdges`' links are. */
+  revealCrossing?: boolean
+  /** The layout the caller makes for a canvas width, of the nodes shown (the portal's board, portal/boardLayout.ts),
+   *  in place of `groups`. Not with `positions`. */
+  layoutAt?(width: number, shown: ReadonlySet<string>): MapLayout
+  /** Lines in right angles round the nodes (map/route.ts): each leaves and enters at the midpoint of a facing side, and
+   *  its label sits on a straight run where it covers no node and no other label (else it is not drawn). */
+  routed?: boolean
+  /** Whether a line drawn while revealed draws its label (all of them, without it): a line whose words its node already
+   *  says (a person's role) is drawn bare. */
+  revealedLabel?(link: MapLink): boolean
+  /** The name a node draws at the width it is laid out at (`narrow`: on a map under 680px), in place of its `shown`; its
+   *  full name stays its accessible name and its title. */
+  nameAt?(node: MapNodeData, width: number, narrow: boolean): string | undefined
 }
 
 /** What the map hands its caller with a node: the need the node is lit for, and its move mode (C6 fix I-1). */
@@ -74,6 +103,8 @@ function keptLayout(ids: string[], positions: Record<string, { x: number; y: num
   return { nodes: shifted, width: Math.max(...shifted.map(n => n.x + n.w)), height: Math.max(...shifted.map(n => n.y + LAYOUT.nodeH)), mainSafe: null, narrow: false }
 }
 const boxOf = (p: Placed): Box => ({ x: p.x, y: p.y, w: p.w, h: heightOf(p) })
+/** A grouped layout's frames as drawn: mirrored with its nodes on a right-to-left page. */
+const groupFramesOf = (layout: MapLayout, rtl: boolean) => (layout.frames ?? []).map(f => (rtl ? { ...f, x: layout.width - f.x - f.w } : f))
 
 /** The canvas's width, as it is drawn. */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
@@ -167,7 +198,11 @@ function MapView(p: HouseMapProps) {
   useEffect(() => { setDragging({}) }, [kept])
   const layout = useMemo(() => (kept
     ? keptLayout(shown.map(d => d.item.id), kept)
-    : layoutMap(shown.map(d => d.item), links, { width: Math.max(0, width - 2 * pad.side) })), [shown, links, width, pad.side, kept])
+    : p.layoutAt
+      ? p.layoutAt(Math.max(0, width - 2 * pad.side), new Set(byId.keys()))
+      : p.groups
+      ? layoutGroups((p.groupsAt ? p.groupsAt(Math.max(0, width - 2 * pad.side)) : p.groups).map(g => ({ ...g, ids: g.ids.filter(id => byId.has(id)) })), { width: Math.max(0, width - 2 * pad.side) })
+      : layoutMap(shown.map(d => d.item), links, { width: Math.max(0, width - 2 * pad.side) })), [shown, byId, links, width, pad.side, kept, p.groups, p.groupsAt, p.layoutAt])
   // Laid out left to right; mirrored on a right-to-left page.
   const placed = useMemo(() => {
     const ns = rtl ? layout.nodes.map(n => ({ ...n, x: layout.width - n.x - n.w })) : layout.nodes
@@ -221,6 +256,21 @@ function MapView(p: HouseMapProps) {
 
   // Roving focus: the node Tab lands on is the one focus last stood on, else the selected one, else the main Safe.
   const [focused, setFocused] = useState<string | null>(null)
+  // The node whose revealed links are drawn: the one pointed at, else the one last tapped, else the one focus stands on
+  // while it is in the canvas. Only a map that reveals links keeps any of this, so the DAO's map never redraws for a hover.
+  const reveals = p.revealEdges !== undefined || p.revealCrossing === true
+  const [pointed, setPointed] = useState<string | null>(null)
+  const [tapped, setTapped] = useState<string | null>(null)
+  const [focusIn, setFocusIn] = useState(false)
+  const active = reveals ? pointed ?? tapped ?? (focusIn ? focused : null) : null
+  // the last pointer pressed: a touch has no hover, so its first tap on a node with hidden links shows them (below);
+  // a key pressed ends it, so Enter (or a screen reader's click) after a touch is never mistaken for a tap
+  const touch = useRef(false)
+  // focus moving to another node takes over from a tap: a keyboard user sees the links of the card focus is on
+  const focusOn = (id: string) => {
+    setFocused(id)
+    if (reveals) setTapped(t => (t !== null && t !== id ? null : t))
+  }
   // On the portal only a node with a page is a link to land on.
   const reachable = members ? placed : placed.filter(n => byId.get(n.id)?.href)
   const can = (id: string | null | undefined) => (id && reachable.some(n => n.id === id) ? id : null)
@@ -239,21 +289,70 @@ function MapView(p: HouseMapProps) {
     return [{
       id: n.id, type: 'house', position: { x: n.x, y: n.y }, width: n.w, height: heightOf(n), draggable: movable, selectable: false, focusable: false,
       data: {
-        node: { ...d, states: states(d) }, big: n.big, variant: p.variant, tabIndex: n.id === stop ? 0 : -1,
-        describedBy: relations.has(n.id) ? descId(i) : undefined, onFocus: setFocused,
+        node: { ...d, ...(p.nameAt ? { shown: p.nameAt(d, n.w, narrow) } : {}), states: states(d) }, big: n.big, variant: p.variant, tabIndex: n.id === stop ? 0 : -1,
+        describedBy: relations.has(n.id) ? descId(i) : undefined, onFocus: focusOn,
       },
     }]
   })
 
-  const edges: Edge<HouseEdgeData>[] = links.map(k => {
-    const g = edgeGeometry(boxOf(at.get(k.from)!), boxOf(at.get(k.to)!))
-    const dir = flowDirection(p.flow, k.from, k.to)
-    const on = path?.edges.has(edgeId(k)) ?? false
-    const fits = labelFits(g.length, labelAlong(g, labelSize(k.label)))
-    return {
-      id: edgeId(k), source: k.from, target: k.to, type: 'house', focusable: false, selectable: false,
-      data: { d: g.d, label: fits ? k.label : null, labelX: g.x, labelY: g.y, on, dim: path !== null && !on, flow: dir && phase ? { dir, phase } : null },
+  // A grouped layout's frames, laid out with it (mirrored with it on a right-to-left page).
+  const groupFrames = useMemo(() => groupFramesOf(layout, rtl), [layout, rtl])
+  // the right-angle routes (`routed`): one grid per layout, round every node and frame eyebrow; each route worked out
+  // once, the first time its line is drawn
+  const routeOf = useMemo(() => {
+    if (!p.routed) return null
+    // a grouped layout's lanes stay on its canvas: at most a little into the canvas's own margin
+    const edge = Math.min(pad.side, pad.top) / 2
+    const grid = gridOf(placed.map(boxOf), groupFrames, layout.lanes, layout.band, layout.lanes ? { x: -edge, y: -edge, w: layout.width + 2 * edge, h: layout.height + 2 * edge } : undefined)
+    const cache = new Map<string, Point[]>()
+    return (k: MapLink): Point[] => {
+      const id = edgeId(k)
+      let r = cache.get(id)
+      if (!r) { r = grid.route(boxOf(at.get(k.from)!), boxOf(at.get(k.to)!)); cache.set(id, r) }
+      return r
     }
+  }, [p.routed, placed, at, groupFrames, layout.lanes, layout.band, layout.width, layout.height, pad.side, pad.top])
+  // a grouped layout leaves a node in no group undrawn, and its edges with it
+  const pathOf = (k: MapLink) => (routeOf ? routeGeometry(routeOf(k)) : edgeGeometry(boxOf(at.get(k.from)!), boxOf(at.get(k.to)!), layout.across === true))
+  const drawable = useMemo(() => links.filter(k => at.has(k.from) && at.has(k.to)), [links, at])
+  // which links rest unseen: worked out once per layout and set of links, never on a hover or a tap
+  const quietIds = useMemo(() => {
+    const frames = groupFramesOf(layout, rtl)
+    const hushed = new Set(layout.hush ?? [])
+    const isQuiet = (k: MapLink) => p.revealEdges?.(k) === true || hushed.has(edgeId(k))
+      || (p.revealCrossing === true && layout.frames !== undefined && crossesFrame(pathOf(k).d, at.get(k.from)!, at.get(k.to)!, frames, placed))
+    return new Set(drawable.filter(isQuiet).map(edgeId))
+  }, [drawable, layout, rtl, placed, p.revealEdges, p.revealCrossing])
+  /** The nodes with a link drawn only while revealed: on a touch, their first tap reveals, the second follows. */
+  const hides = (id: string) => drawable.some(k => (k.from === id || k.to === id) && quietIds.has(edgeId(k)))
+  // a routed line's label: on a straight run, clear of every node and of the labels placed before it, nearer the end
+  // that is not the hub (labelSpot tries the run into the line's last card first): the node lit, else the end with
+  // more lines at rest — so on a trunk several lines share, each word sits where its own line turns off
+  const labelsTaken: Box[] = routeOf ? [...placed.map(boxOf), ...groupFrames.filter(f => !f.bare).map(eyebrowBox)] : []
+  const resting = new Map<string, number>()
+  for (const k of drawable) if (!quietIds.has(edgeId(k))) for (const id of [k.from, k.to]) resting.set(id, (resting.get(id) ?? 0) + 1)
+  const towardLeaf = (k: MapLink, pts: Point[], awake: boolean): Point[] => {
+    const hubIsTo = awake ? k.to === active : (resting.get(k.to) ?? 0) > (resting.get(k.from) ?? 0)
+    return hubIsTo ? [...pts].reverse() : pts
+  }
+  const edges: Edge<HouseEdgeData>[] = drawable.flatMap(k => {
+    const quiet = quietIds.has(edgeId(k))
+    const awake = quiet && active !== null && (k.from === active || k.to === active)
+    if (quiet && !awake) return []
+    const g = pathOf(k)
+    const dir = flowDirection(p.flow, k.from, k.to)
+    const on = awake || (path?.edges.has(edgeId(k)) ?? false)
+    const wanted = awake ? p.revealedLabel?.(k) ?? true : typeof p.edgeLabels === 'function' ? p.edgeLabels(k) : p.edgeLabels !== false
+    let spot: { x: number; y: number } | null = null
+    if (wanted && routeOf) {
+      const size = labelSize(k.label)
+      spot = labelSpot(towardLeaf(k, routeOf(k), awake), size, labelsTaken)
+      if (spot) labelsTaken.push({ x: spot.x - size.w / 2, y: spot.y - size.h / 2, w: size.w, h: size.h })
+    } else if (wanted && labelFits(g.length, labelAlong(g, labelSize(k.label)))) spot = { x: g.x, y: g.y }
+    return [{
+      id: edgeId(k), source: k.from, target: k.to, type: 'house', focusable: false, selectable: false,
+      data: { d: g.d, label: spot ? k.label : null, labelX: spot?.x ?? g.x, labelY: spot?.y ?? g.y, on, dim: path !== null && !on, flow: dir && phase ? { dir, phase } : null, ...(k.dashed ? { dashed: true } : {}) },
+    }]
   })
 
   // The linked group's dashed frame, round its nodes.
@@ -275,7 +374,18 @@ function MapView(p: HouseMapProps) {
   const drawnKey = kept
     ? `${width}|${layout.nodes.map(n => n.id).sort().join(';')}`
     : `${width}|${placed.map(n => `${n.id}@${n.x},${n.y}`).join(';')}`
-  useEffect(() => { if (nodes.length) fit() }, [drawnKey])
+  // and once more when the canvas has changed its height since the last draw (React Flow reads its size a moment later: a
+  // board grown by a toggle was otherwise fitted to its old height, drawn smaller)
+  const drawnHeight = useRef<number | null>(null)
+  useEffect(() => {
+    if (!nodes.length) return
+    fit()
+    const grew = drawnHeight.current !== null && drawnHeight.current !== height
+    drawnHeight.current = height
+    if (!grew) return
+    const t = setTimeout(fit, 60)
+    return () => clearTimeout(t)
+  }, [drawnKey])
 
   const focusNode = (id: string) => {
     setFocused(id)
@@ -325,6 +435,7 @@ function MapView(p: HouseMapProps) {
 
   const panelOpen = useSlotOpen('right') !== null
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    touch.current = false
     // in the nudge toolbar the buttons keep their own keys (Enter and Space press them); Escape still cancels
     const inBar = (e.target as Element).closest?.('.hmap-move') != null
     if (moving && inBar && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endMove(false); return }
@@ -392,6 +503,10 @@ function MapView(p: HouseMapProps) {
   return (
     <div className={`hmap hmap-${p.variant}`} ref={box}>
       <div className="hmap-canvas" ref={canvas} role="group" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}
+        onFocus={reveals ? () => setFocusIn(true) : undefined}
+        onBlur={reveals ? e => { if (!(e.relatedTarget instanceof Element && canvas.current?.contains(e.relatedTarget))) setFocusIn(false) } : undefined}
+        onPointerDownCapture={reveals ? e => { touch.current = e.pointerType === 'touch' || e.pointerType === 'pen' } : undefined}
+        onPointerMoveCapture={reveals ? e => { if (e.pointerType === 'mouse') touch.current = false } : undefined}
         style={{ height: shown.length ? height : undefined }}>
         {shown.length === 0
           ? <NoteBlock title="Nothing on the map yet." line="Systems appear here once they are added." />
@@ -404,11 +519,30 @@ function MapView(p: HouseMapProps) {
               // walk M16: the first draw's fit (the effect below) can run before the canvas can pan and zoom, and then does
               // nothing; once it is ready it fits again, so a narrow screen never opens with its nodes cut off
               onInit={fit}
+              onNodeMouseEnter={reveals ? (_, n) => { if (!touch.current) setPointed(n.id) } : undefined}
+              onNodeMouseLeave={reveals ? () => setPointed(null) : undefined}
+              onPaneClick={reveals ? () => setTapped(null) : undefined}
               onNodeClick={(e, n) => {
+                // a touch has no hover: the first tap on a node with hidden links shows them, the second follows its link.
+                // Only a real tap (a pointer's click, detail > 0, after a touch or pen press): Enter's click and a screen
+                // reader's (detail 0) always go through.
+                const tap = reveals && touch.current && e.detail > 0
+                if (tap && hides(n.id) && tapped !== n.id) { e.preventDefault(); setTapped(n.id); return }
+                if (tap) setTapped(n.id)
                 if (!members) return
                 if ((e.target as Element).closest('.hnode-dot')) p.onInspect?.(n.id, actsOf(n.id))
                 else p.onSelect?.(n.id, actsOf(n.id))
               }}>
+              {groupFrames.length > 0 && (
+                <ViewportPortal>
+                  {groupFrames.filter(f => !f.bare).map((f, i) => (
+                    <div key={`${i}-${f.label}`} className="hmap-linked hmap-group" aria-hidden="true"
+                      style={{ transform: `translate(${f.x}px, ${f.y}px)`, width: f.w, height: f.h }}>
+                      <span className="hmap-linked-k">{f.tag ? `${f.label} · ${f.tag}` : f.label}</span>
+                    </div>
+                  ))}
+                </ViewportPortal>
+              )}
               {frame && (
                 <ViewportPortal>
                   <div className="hmap-linked" aria-hidden="true"

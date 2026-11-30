@@ -2,10 +2,13 @@
    for body and meta, Mono for addresses; generous space. The portal is a page outside the frame, so its one breakpoint,
    900px, is the viewport's (CC-15's exemption). Every length is a token. */
 
-.portal-page { background: var(--paper); color: var(--ink); min-height: 100dvh; }
+.portal-page { background: var(--paper); color: var(--ink); min-height: 100dvh; overflow-x: clip; }
 .portal { max-inline-size: var(--w-portal); margin-inline: auto; padding-inline: var(--sp-13); }
+.portal-shared { margin: var(--sp-12) 0 0; color: var(--mute); font-size: var(--fs-meta); }
 .portal-notice { margin: 0; padding: var(--sp-7) var(--sp-13); background: var(--wash); color: var(--mute); font-size: var(--fs-meta);
   line-height: var(--lh-body); text-align: center; text-wrap: pretty; }
+.portal-preview { margin: 0 0 var(--sp-7); padding: var(--sp-5) var(--sp-7); background: var(--attn-soft); color: var(--ink); font-size: var(--fs-meta);
+  line-height: var(--lh-body); text-wrap: pretty; }
 .portal-eyebrow { margin: 0; font: var(--fw-medium) var(--fs-micro)/var(--lh-label) var(--mono); letter-spacing: var(--ls-eyebrow);
   text-transform: uppercase; color: var(--faint); overflow-wrap: anywhere; }
 
@@ -19,7 +22,8 @@
   letter-spacing: var(--ls-title); overflow-wrap: anywhere; }
 .portal-nav { display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-meta); color: var(--mute); }
 .portal-nav-a { color: inherit; text-decoration: none; white-space: nowrap; }
-.portal-nav-a:focus-visible, .portal-sheet-a:focus-visible, .portal-row a:focus-visible, .portal-foot a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+.portal-link { color: inherit; text-decoration: none; white-space: nowrap; }
+.portal-nav-a:focus-visible, .portal-link:focus-visible, .portal-sheet-a:focus-visible, .portal-row a:focus-visible, .portal-foot a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .portal-menu { display: none; position: relative; }
 .portal-menu > summary { list-style: none; cursor: pointer; }
 .portal-menu > summary::-webkit-details-marker { display: none; }
@@ -29,7 +33,7 @@
 .portal-sheet-a { display: flex; align-items: center; block-size: var(--h-ctl-touch); padding-inline: var(--sp-8); border-radius: var(--radius-sm);
   color: var(--ink); font-size: var(--fs-body); text-decoration: none; }
 @media (hover: hover) {
-  .portal-nav-a:hover, .portal-foot a:hover { color: var(--ink); }
+  .portal-nav-a:hover, .portal-link:hover, .portal-foot a:hover { color: var(--ink); }
   .portal-sheet-a:hover { background: var(--wash); }
   .portal-row-w a:hover { text-decoration: underline; }
 }
@@ -37,6 +41,7 @@
 /* 2. The hero: two columns 1.25 : 1, bottom-aligned; the H1 with one moss phrase; the facts, figure over label */
 .portal-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--sp-14); align-items: end;
   padding-block: var(--sp-16) var(--sp-14); }
+.portal-hero-wide { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); padding-block: var(--sp-10) var(--sp-6); }
 .portal-h1 { margin: var(--sp-10) 0 0; font: var(--fw-display) var(--fs-d-hero)/var(--lh-d-hero) var(--display); font-variation-settings: "SOFT" var(--soft-hero);
   letter-spacing: var(--ls-display); text-wrap: balance; overflow-wrap: anywhere; }
 .portal-h1 em { font-style: italic; color: var(--accent); }
@@ -48,12 +53,38 @@
 
 /* 3. The map plate */
 .portal-plate { background: var(--raised); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-plate); box-shadow: var(--shadow-raise); overflow: hidden; }
+/* the network's board (iteration 4o): from a 1168px page its plate leaves the page's column, up to --w-portal-board wide,
+   centred, the page's side margin kept: the room goes to the space between its frames */
+@media (min-width: 1168px) {
+  .portal-plate-board { box-sizing: border-box; inline-size: max(100%, min(var(--w-portal-board), 100vw - 2 * var(--sp-13))); margin-inline-start: 50%; translate: -50% 0; }
+}
 .portal-plate-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-6) var(--sp-10); padding: var(--sp-12) var(--sp-12) 0; }
 .portal-plate-t { margin: 0; font: var(--fw-regular) var(--fs-d-card)/var(--lh-title) var(--display); font-variation-settings: "SOFT" var(--soft); letter-spacing: var(--ls-title); }
+.portal-plate-note { margin: var(--sp-4) 0 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.portal-plate-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
+/* the board's toggles (iteration 4h): "Show:" and the house's segmented buttons, wrapping on a narrow plate */
+.portal-plate-show { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); margin-block-start: var(--sp-6); }
+.portal-plate-show .portal-plate-note { margin: 0; }
+.portal-plate-show .seg { flex-wrap: wrap; }
+/* a card that stands for a frame's worth of cards (iteration 4j): a home, the people with no project of their own — its
+   open/close button sits at the card's edge, beside the link, never inside it */
+.portal-plate .hnode-wrap { position: relative; inline-size: 100%; block-size: var(--h-node); }
+.portal-plate .hnode.has-fold .hnode-t { padding-inline-end: var(--sp-12); }
+.portal-plate .hnode-fold { position: absolute; inset-block-start: var(--sp-4); inset-inline-end: var(--sp-4); inline-size: var(--sp-12); block-size: var(--sp-12); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-chip); background: transparent; color: var(--mute); cursor: pointer; }
+@media (hover: hover) { .portal-plate .hnode-fold:hover { background: var(--sunken); color: var(--ink); } }
+.portal-plate .hnode-fold:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .portal-plate .hmap-canvas { border: 0; border-radius: 0; background-color: transparent; }
+/* the network's board (iteration 4g, back above the rim radial): a person not confirmed, or withdrawn (the members'
+   preview only), what is not yet confirmed, and what is proposed, not agreed — the container under discussion, a
+   proposal still being prepared — dashed (the record's small map, .mini-n.is-dashed) */
+.portal-plate .hnode:is(.is-unconfirmed, .is-proposed) { border-style: dashed; box-shadow: none; }
 /* the map before it lays itself out (on the server, without script): its nodes as a still list of the same links */
 .portal-map-still { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: var(--sp-12); list-style: none; }
 .portal-map-still > li { min-width: 0; }
+/* a network's board: its three still lists, each under its name */
+.portal-map-still-h { padding: var(--sp-12) var(--sp-12) 0; }
+.portal-map-still-h + .portal-map-still { padding-block-start: var(--sp-8); }
+.portal-map-still > li > .portal-band-line { margin-block-start: var(--sp-4); }
 
 /* 4. The numbered sections: the sticky label column, the lead, the section's elements */
 .portal-sec { display: grid; grid-template-columns: var(--w-portal-label) minmax(0, 1fr); gap: var(--sp-14); padding-block: var(--sp-17) var(--sp-15);
@@ -113,6 +144,129 @@
   border-radius: var(--radius-chip); font: var(--fw-medium) var(--fs-tiny)/var(--lh-ui) var(--sans); color: var(--mute); white-space: nowrap; }
 .portal-pill.is-done { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 
+/* A record row is a native disclosure that opens to the record: a project's fields beside its small map (the house's
+   mini map). */
+.portal-sec-tag { margin: var(--sp-8) 0 0; }
+.portal-band-line { margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); text-wrap: pretty; }
+.portal-prow > summary { list-style: none; cursor: pointer; }
+.portal-prow > summary::-webkit-details-marker { display: none; }
+.portal-prow-li:first-child > .portal-prow > .drow { border-block-start: 0; }
+.portal-prow[open] > .drow { background: var(--wash); }
+.portal-prow-contact { max-inline-size: var(--w-chip); overflow: hidden; text-overflow: ellipsis; }
+.portal-rec { display: grid; gap: var(--sp-10); min-width: 0; padding: var(--sp-10) var(--sp-10) var(--sp-12); border-block-start: var(--rule-w) solid var(--rule); }
+.portal-rec-line { margin: 0; max-inline-size: var(--w-prose); color: var(--ink); font-size: var(--fs-body); line-height: var(--lh-body); text-wrap: pretty; }
+.portal-rec-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--sp-12); align-items: start; }
+.portal-rec a, .portal-row-s a { color: inherit; }
+.portal-rec .fields-v a, .portal-rec .rh-meta a { color: var(--ink); }
+.portal-src { margin: 0; padding-inline-start: var(--sp-10); font-size: var(--fs-tiny); line-height: var(--lh-tiny); overflow-wrap: anywhere; }
+.portal-src li + li { margin-block-start: var(--sp-3); }
+.portal-faint { color: var(--faint); }
+.portal-rec .mini-n.is-dashed { border-style: dashed; box-shadow: none; }
+.portal-rec a:focus-visible, .rim-panel a:focus-visible, .portal-row-s a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+@media (hover: hover) { .portal-prow > summary.drow:hover { background: var(--row-hover); } a.portal-row-t:hover { text-decoration: underline; } }
+/* The network: the rim radial (iteration 4k, rimLayout.ts places it). No frame: its stage spans the viewport, the RKC on
+   top, the bridges under it and what they reach on an arc below, in the house's map nodes and edges; a node opens its
+   panel under the stage (the house's record rows on the raised surface). A dashed outline: not yet confirmed, or
+   proposed. Under 900px the same nodes are stacked groups, each bridge a heading over what it reaches. */
+.rim-stage { position: relative; inline-size: 100vw; inset-inline-start: 50%; translate: -50% 0; }
+.rim-canvas { position: relative; min-width: 0; }
+.rim-part { position: relative; }
+/* the network's number, as every numbered section shows its own, over the stage at the page's left edge */
+.rim-no { max-inline-size: calc(var(--w-portal) - 2 * var(--sp-13)); margin: var(--sp-10) auto var(--sp-6); }
+.rim-lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
+.rim-arc { fill: none; stroke: var(--rule); stroke-width: var(--rule-w); }
+/* the outer rim, as the sketch draws it: a dotted arc through what it reaches */
+.rim-arc.is-rim-2 { stroke: var(--rule-strong); stroke-dasharray: var(--dash); stroke-linecap: round; }
+/* a line a person carries: dotted and green (the house's accent is moss) */
+.rim-lines .hedge.is-person, .rim-key .hedge.is-person { stroke: var(--accent); stroke-dasharray: var(--dash); stroke-linecap: round; }
+/* calm at rest (4o): a person's line is faint and thin until the people's pill, a person or an end of it is pointed at,
+   focused or opened */
+.rim-lines .hedge.is-person:not(.is-on) { opacity: var(--o-edge-dim); stroke-width: var(--rule-w); }
+.rim-lines .hedge.is-dash, .rim-key .hedge.is-dash { stroke-dasharray: var(--dash-flow); stroke-linecap: round; }
+.rim-node { position: absolute; inset-block-start: 0; inset-inline-start: 0; z-index: 1; translate: -50% -50%; inline-size: max-content;
+  max-inline-size: calc(var(--w-portal-label) * .7); block-size: auto; border-radius: var(--radius-chip); justify-items: center; text-align: center; font: inherit; }
+.rim-node .hnode-t { justify-content: center; }
+.rim-node :is(.hnode-n, .hnode-f) { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; }
+.rim-node.rim-centre { inline-size: calc(var(--h-node-big) * 2); block-size: calc(var(--h-node-big) * 2); max-inline-size: none; padding: var(--sp-10); }
+.rim-stage .hnode:is(.is-unconfirmed, .is-proposed) { border-style: dashed; box-shadow: none; }
+/* lit: what a person pointed at holds on the rims, the people on a project pointed at */
+.rim-stage .hnode.is-lit { border-color: var(--accent); box-shadow: 0 0 0 var(--rule-w-mark) var(--accent-soft); }
+/* the people's pill opened in place (4o): centred where it was, over the other nodes, a pill per person inside it */
+.rim-pill-open { position: absolute; z-index: 3; translate: -50% -50%; display: grid; gap: var(--sp-4); inline-size: max-content;
+  max-inline-size: var(--w-portal-lead); padding: var(--sp-6) var(--sp-8) var(--sp-8); background: var(--raised); border: var(--rule-w) solid var(--accent);
+  border-radius: var(--radius-plate); box-shadow: var(--shadow-raise); }
+.rim-pill-open[hidden] { display: none; }
+.rim-pill-open:focus { outline: none; }
+.rim-pill-open-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); }
+.rim-pill-open .rim-chips { justify-content: center; margin: 0; }
+.rim-pill-open > .portal-eyebrow { text-align: center; }
+.rim-pill-open .rim-chips.is-quiet .portal-pill { color: var(--mute); }
+.rim-pill-open .portal-pill:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+@media (hover: hover) { .rim-pill-open .portal-pill:hover { border-color: var(--accent); } }
+.rim-edge-label.is-dim { opacity: var(--o-edge-dim); }
+.rim-label, .rim-edge-label { position: absolute; z-index: 1; translate: -50% -50%; margin: 0; white-space: nowrap; background: var(--paper);
+  padding-inline: var(--sp-4); pointer-events: none; }
+.rim-slot { position: relative; z-index: 2; }
+.rim-panel { max-inline-size: calc(var(--w-portal) - 2 * var(--sp-13)); margin: 0 auto var(--sp-14); background: var(--raised);
+  border: var(--rule-w) solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow-card); outline: none; }
+/* a project's row in the centre's panel is a button that opens its node: no button face of the browser's (its dark face failed contrast) */
+.rim-panel button.drow { inline-size: 100%; box-sizing: border-box; border-inline: 0; border-block-end: 0; background: transparent; font: inherit; text-align: start; cursor: pointer; }
+@media (hover: hover) { .rim-panel button.drow:hover { background: var(--row-hover); } }
+.rim-panel:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: calc(-1 * var(--focus-w)); }
+.rim-panel-h { display: flex; align-items: flex-start; gap: var(--sp-8); padding: var(--sp-10) var(--sp-10) var(--sp-8); }
+.rim-panel-h > div { display: grid; gap: var(--sp-5); flex: 1; min-width: 0; }
+.rim-panel-h .portal-card-t { margin: 0; }
+.rim-panel-h .portal-band-line { max-inline-size: var(--w-portal-lead); }
+.rim-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin: var(--sp-3) 0 0; }
+.rim-chips:empty { display: none; }
+.rim-chips .portal-pill { cursor: pointer; background: transparent; color: var(--ink); }
+.rim-chips .portal-pill.is-dash { border-style: dashed; }
+.rim-group { border-block-start: var(--rule-w) solid var(--rule); }
+.rim-group > .portal-eyebrow { padding: var(--sp-8) var(--sp-10) var(--sp-4); }
+.rim-group > .portal-band-line, .rim-group > .rim-chips { margin: 0; padding: 0 var(--sp-10) var(--sp-10); }
+.rim-group .dlist { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.rim-group .portal-ledger { padding-inline: var(--sp-10); }
+.rim-sub > .portal-eyebrow { padding: var(--sp-6) var(--sp-10) var(--sp-3); }
+.rim-sub > .rim-chips { margin: 0; padding: 0 var(--sp-10) var(--sp-6); }
+.rim-group > .rim-sub:last-of-type > .rim-chips { padding-block-end: var(--sp-10); }
+.rim-down { margin: 0; padding: var(--sp-8) var(--sp-10) var(--sp-10); border-block-start: var(--rule-w) solid var(--rule); }
+/* under a group's record rows (its call's): the same room above it, so the link is clear of the row */
+.rim-group > .portal-band-line.rim-down { padding-block-start: var(--sp-8); }
+.rim-more { max-inline-size: calc(var(--w-portal) - 2 * var(--sp-13)); margin: var(--sp-12) auto 0; }
+.rim-more > .portal-eyebrow { margin-block-end: var(--sp-6); }
+.rim-legend { max-inline-size: calc(var(--w-portal) - 2 * var(--sp-13)); margin: var(--sp-10) auto var(--sp-14); text-align: center; }
+.rim-key { display: inline-flex; align-items: center; gap: var(--sp-4); margin-inline-start: var(--sp-8); white-space: nowrap; }
+.rim-key svg { inline-size: var(--sp-12); block-size: var(--sp-3); overflow: visible; }
+.rim-key .hedge { stroke-width: var(--stroke-edge-on); }
+/* under 900px: the bridges as headings over what they reach, the chips as rows in the flow */
+.rim-rows { display: grid; gap: var(--sp-8); padding-inline: var(--sp-10); max-inline-size: calc(var(--w-portal) - 2 * var(--sp-13)); margin: 0 auto; }
+.rim-rows > div:first-child { display: grid; justify-items: center; }
+.rim-rows-g { display: grid; gap: var(--sp-4); padding-block-start: var(--sp-6); border-block-start: var(--rule-w) solid var(--rule); }
+.rim-rows-g > .rim-node:first-child { font-weight: var(--fw-strong); }
+.rim-rows-g > .rim-node:not(:first-child) { margin-inline-start: var(--sp-10); inline-size: auto; }
+.rim-node.is-row { position: static; translate: none; inline-size: auto; max-inline-size: none; justify-items: start; text-align: start; box-sizing: border-box; }
+.rim-node.is-row .hnode-t { justify-content: flex-start; }
+/* under 900px, what the people carry that another bridge's group holds: plain rows, not buttons (each node has one) */
+.rim-rows-carried { display: grid; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.rim-node.is-carried { margin-inline-start: var(--sp-10); border-style: dashed; box-shadow: none; background: transparent; cursor: default; }
+.rim-node.rim-centre.is-row { inline-size: calc(var(--h-node-big) * 2); justify-items: center; text-align: center; }
+.rim-node.rim-centre.is-row .hnode-t { justify-content: center; }
+/* Funding, Docs and Ways to participate: a group's small heading over its rows */
+.portal-grp { margin-block: var(--sp-12) var(--sp-4); }
+.portal-grp:first-child { margin-block-start: 0; }
+.portal-sec-c > [data-group] + [data-group] { margin-block-start: var(--sp-12); }
+/* An unconfirmed person's name, in a row's line or a chip: the legend's dashed outline as a glyph after it */
+.portal-unconf { display: inline-block; inline-size: var(--sp-6); block-size: var(--sp-6); margin-inline-start: var(--sp-3);
+  border: var(--rule-w) dashed var(--rule-strong); border-radius: var(--radius-chip); vertical-align: middle; }
+/* Ways in: a compact row that is the organisation's link; its line on one line, the word for where it goes at its end */
+.portal-way .drow-s { flex-wrap: nowrap; }
+.portal-way-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-way-go { color: var(--ink); text-decoration: underline; }
+.portal-way-none { color: var(--mute); }
+/* by the list's own width (the `rows` container): the contact goes from a narrow row; the record's map goes under its fields */
+@container rows (max-width: 440px) { .portal-prow-contact { display: none; } }
+@container rows (max-width: 640px) { .portal-rec-cols { grid-template-columns: minmax(0, 1fr); } }
+
 /* What is not public, in its place: a lock and "Members only", nothing more (§6.3) */
 .portal-mo { display: inline-flex; align-items: center; gap: var(--sp-5); margin: 0; padding: var(--sp-6) var(--sp-8); border: var(--rule-w) dashed var(--rule-strong);
   border-radius: var(--radius-sm); color: var(--mute); font-size: var(--fs-meta); }
@@ -126,15 +280,24 @@
 
 /* 44px on a coarse pointer (§13), after the rules they enlarge */
 @media (pointer: coarse) {
-  .portal-nav-a, .portal-foot a, .portal-row-w a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
+  .portal-nav-a, .portal-link, .portal-foot a, .portal-row-w a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
+  /* a record's links and a group's lines of links are lists of places to go, not words in a sentence */
+  .portal-rec a:not(.mini-n), .rim-down a { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
+  .rim-chips .portal-pill { min-block-size: var(--h-ctl-touch); }
   .portal-menu > summary, .portal-members { min-block-size: var(--h-ctl-touch); min-inline-size: var(--h-ctl-touch); }
+  /* the board's fold buttons (a hit area, the glyph stays small), a record row's summary, and the skip link when focused */
+  .portal-plate .hnode-fold::after { content: ""; position: absolute; inset: calc((var(--sp-12) - var(--h-ctl-touch)) / 2); }
+  .portal-prow > summary { min-block-size: var(--h-ctl-touch); }
+  .skip:focus { display: inline-flex; align-items: center; min-block-size: var(--h-ctl-touch); }
 }
 
-/* Under 900px of the viewport: one column, the label above its lead, the sections fold into Menu; Members stays */
+/* Under 900px of the viewport: one column, the label above its lead, the sections and the portal's own links fold into
+   Menu (the sheet lists them); Members stays */
 @media (max-width: 899px) {
   .portal { padding-inline: var(--sp-10); }
   .portal-notice { padding-inline: var(--sp-10); }
   .portal-nav-a { display: none; }
+  .portal-link { display: none; }
   .portal-menu { display: block; }
   .portal-hero { grid-template-columns: minmax(0, 1fr); gap: var(--sp-11); padding-block: var(--sp-13); }
   .portal-facts { gap: var(--sp-11); }
@@ -145,9 +308,130 @@
   .portal-cards { grid-template-columns: minmax(0, 1fr); }
   .portal-row { grid-template-columns: minmax(0, 1fr) auto; }
   .portal-row-id { grid-column: 1 / -1; }
+  .rim-panel, .rim-more, .rim-legend, .rim-no { margin-inline: var(--sp-10); }
+  .portal-rec { padding-inline: var(--sp-8); }
 }
 
 /* /parts/portal: the portal in a box of its own, and a portal's sections listed */
 .pg-portal { border: var(--rule-w) solid var(--rule); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-raise); }
 .pg-portal .portal-page { min-height: 0; }
 .pg-portal-secs { display: grid; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; }
+
+/* The rc skin (spec 2026-11-12 §5, §8): the mark as itself (no solid square), the hero a static band in the brand gradient,
+   the tagline a paragraph under the H1. --brand-gradient and --font-display exist only in rc, so they are used only here. Nothing moves. */
+/* A heading never breaks mid-word. The house breaks anywhere so a long word cannot overflow its 240px label column; at
+   the rc skin's heading size "Organisations" is wider than 240px and broke as "Organisation s". Whole words only; from
+   900px the column grows to its longest single word (min-content), so a multi-word name wraps at its spaces, and under 900px the label sits above its lead, full width. */
+[data-skin="rc"] .portal-sec-t { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+@media (min-width: 900px) { [data-skin="rc"] .portal-sec { grid-template-columns: minmax(var(--w-portal-label), min-content) minmax(0, 1fr); } }
+[data-skin="rc"] .portal-seal { background: none; border-radius: 0; }
+/* the org's name wraps at its spaces, never inside a word ("Coordinatio/n" at 390px) */
+[data-skin="rc"] .portal-name { overflow-wrap: normal; }
+[data-skin="rc"] .portal-hero-rc { padding-inline: var(--sp-13); border-radius: var(--radius); background: var(--brand-gradient); color: var(--ink); }
+/* the band is light in both themes, so the dark theme's ink (light) gives way to its dark pole */
+@media (prefers-color-scheme: dark) { :root[data-skin="rc"]:not([data-theme="light"]) .portal-hero-rc { color: var(--on-solid); } }
+:root[data-skin="rc"][data-theme="dark"] .portal-hero-rc { color: var(--on-solid); }
+[data-skin="rc"] .portal-hero-rc .portal-h1 { margin-block-start: 0; font-family: var(--font-display); }
+[data-skin="rc"] .portal-hero-rc .portal-desc, [data-skin="rc"] .portal-hero-rc .portal-fact-l { color: inherit; }
+[data-skin="rc"] .portal-sub { margin: var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-d-body); line-height: var(--lh-d-body); }
+[data-skin="rc"] .portal-hero-mark { display: block; inline-size: var(--sp-17); block-size: auto; margin-block-end: var(--sp-8); }
+@media (max-width: 899px) { [data-skin="rc"] .portal-hero-mark { inline-size: var(--sp-16); } }
+
+/* A wall's boards (portal: 2, app/src/portal/wall/WallPage.tsx): the picture, the standing's four-word scale, and a
+   card's points. Everything else is the portal's own cards and ledger rows. */
+.wall-picture { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-picture img { display: block; max-inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-scale { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
+.wall-scale li { padding: var(--sp-4) var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--faint);
+  font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--mono); }
+.wall-scale li[aria-current] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.wall-cards { margin: 0; padding: 0; list-style: none; } /* a list of cards on the band's edge, as the portal's own cards sit */
+/* A card's title as a link: its own class, because the top bar's (.portal-link) folds away under 900px and never wraps. */
+.wall-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.wall-link:hover { text-decoration: underline; }
+.wall-link:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+.wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+/* A wall's board in its frame: it folds (details), and a switch shows one drawing at a time (no script). */
+.wall-board { margin-block-end: var(--sp-12); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-board-h { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-8); align-items: baseline; padding: var(--sp-12); cursor: pointer; list-style: none; }
+.wall-board-h::-webkit-details-marker { display: none; }
+.wall-board-h::after { content: '\25BE'; color: var(--faint); }
+.wall-board:not([open]) > .wall-board-h::after { content: '\25B8'; }
+.wall-board-h:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
+.wall-board-h h2 { margin: 0; }
+.wall-board-b { display: grid; gap: var(--sp-12); min-inline-size: 0; padding: 0 var(--sp-12) var(--sp-12); }
+.wall-variants { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: 0; border: 0; color: var(--mute); font-size: var(--fs-meta); }
+.wall-variants label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
+.wall-pane { min-inline-size: 0; }
+@supports selector(:has(*)) {
+  .wall-board:has(.wall-v-rows:checked) .wall-pane:not(.wall-pane-rows),
+  .wall-board:has(.wall-v-cards:checked) .wall-pane:not(.wall-pane-cards),
+  .wall-board:has(.wall-v-map:checked) .wall-pane:not(.wall-pane-map),
+  .wall-board:has(.wall-v-globe:checked) .wall-pane:not(.wall-pane-globe),
+  .wall-board:has(.wall-v-flat:checked) .wall-pane:not(.wall-pane-flat),
+  .wall-board:has(.wall-v-stream:checked) .wall-pane:not(.wall-pane-stream),
+  .wall-board:has(.wall-v-ledger:checked) .wall-pane:not(.wall-pane-ledger),
+  .wall-board:has(.wall-v-tiles:checked) .wall-pane:not(.wall-pane-tiles),
+  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid) { display: none; }
+}
+.wall-leave { margin: var(--sp-12) 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+/* A wall's opening, where each board was read from, and its foot (a theme of its own draws them larger: wall.css). */
+.wall-ways { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-10) 0 0; }
+.wall-way { color: var(--accent); font-size: var(--fs-meta); }
+.wall-way-first { font-weight: var(--fw-medium); }
+.wall-reads { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-portal-label), 1fr)); gap: var(--sp-8); margin: var(--sp-12) 0; padding: 0; list-style: none; }
+.wall-read { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); }
+.wall-read-l { display: block; color: var(--faint); font-size: var(--fs-meta); }
+.wall-read-n { font: var(--fw-regular) var(--fs-d-fact)/var(--lh-ui) var(--display); }
+.wall-read-u { margin-inline-start: var(--sp-4); color: var(--mute); font-size: var(--fs-meta); }
+.wall-read-t { margin: var(--sp-4) 0 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-read-w { color: var(--faint); font-size: var(--fs-tiny); }
+.wall-lead { grid-column: 2; margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--sp-8); }
+.wall-from { margin: 0; color: var(--faint); font-size: var(--fs-meta); }
+.wall-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--w-portal-label), 1fr)); gap: var(--sp-12); margin: var(--sp-14) 0; padding-block-start: var(--sp-10); border-block-start: var(--rule-w) solid var(--rule); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-foot h2 { margin: 0 0 var(--sp-4); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-foot ul { margin: 0; padding: 0; list-style: none; }
+/* The record, a collection's tiles, and a group's card. */
+.wall-stream { display: grid; gap: var(--sp-8); }
+.wall-post { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); }
+.wall-prov { margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
+.wall-prov b { color: var(--ink); }
+.wall-via { color: var(--faint); }
+.wall-post a { font-size: var(--fs-meta); }
+.wall-av { display: grid; place-items: center; flex: none; inline-size: var(--w-portal-seal); block-size: var(--w-portal-seal); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--mute); font-size: var(--fs-tiny); }
+.wall-ledger { display: grid; gap: var(--sp-8); }
+.wall-month { margin: 0; color: var(--faint); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-lrows { margin: 0; padding: 0; list-style: none; }
+.wall-lrow { display: flex; flex-wrap: wrap; gap: var(--sp-8); padding-block: var(--sp-4); border-block-end: var(--rule-w) solid var(--rule); font-size: var(--fs-meta); }
+.wall-lday { color: var(--faint); min-inline-size: var(--sp-14); }
+.wall-lwho { flex: 1; }
+.wall-tiles { display: flex; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; overflow-x: auto; }
+.wall-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-portal-label), 1fr)); overflow: visible; }
+.wall-tile { flex: none; inline-size: var(--w-portal-label); max-inline-size: 100%; }
+.wall-face { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); color: var(--ink); overflow-wrap: anywhere; }
+.wall-cap { margin: var(--sp-4) 0 0; color: var(--faint); font-size: var(--fs-tiny); }
+.wall-card-h { display: flex; gap: var(--sp-8); align-items: center; min-inline-size: 0; }
+.wall-place { margin: 0; color: var(--faint); font-size: var(--fs-tiny); }
+.wall-tags { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin: 0; }
+.wall-tag { padding: var(--sp-1) var(--sp-4); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-chip); color: var(--mute); font-size: var(--fs-tiny); }
+.wall-globe-side { display: grid; gap: var(--sp-4); align-content: start; }
+.wall-turn-h { margin: 0; color: var(--faint); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
+.wall-turn { display: flex; gap: var(--sp-8); align-items: center; color: var(--ink); font-size: var(--fs-meta); text-decoration: none; }
+.wall-turn small { display: block; color: var(--faint); font-size: var(--fs-tiny); }
+/* Where the groups are: a flat map of points, and the globe the script draws from them (its canvas reads these tokens). */
+.wall-land-defs { position: absolute; }
+.wall-places { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-places svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }
+.wall-globe canvas { display: block; inline-size: 100%; max-inline-size: var(--w-portal-lead); aspect-ratio: 1; margin-inline: auto; touch-action: pan-y; cursor: grab; }
+.wall-land { fill: none; stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-linecap: round; }
+.wall-pin { fill: var(--accent); stroke: var(--paper); stroke-width: var(--stroke-edge); vector-effect: non-scaling-stroke; }
+a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
+.wall-globe-now { min-block-size: var(--lh-ui); margin: 0; text-align: center; color: var(--mute); font-size: var(--fs-meta); }
+/* A wall's map board: members on a ring, solid links published by both sides, faint by one. */
+.wall-map { display: grid; gap: var(--sp-8); margin: 0; }
+.wall-map svg { display: block; inline-size: 100%; block-size: auto; border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); background: var(--raised); }
+.wall-map-edge { stroke: var(--ink); stroke-width: var(--stroke-edge-on); }
+.wall-map-faint { stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-dasharray: var(--dash); }
+.wall-map-node { fill: var(--paper); stroke: var(--accent); stroke-width: var(--stroke-edge-on); }
+.wall-map-label { fill: var(--ink); font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--sans); }

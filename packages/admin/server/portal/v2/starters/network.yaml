@@ -1,0 +1,38 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Network portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter network`.
+# Its boards read the network's index (build with --index <the index folder>): only what members published from
+# their own accounts, never a member that asked not to be connected, needs and offers while open.
+portal: 2
+starter: network
+about: organization/{{name}}
+theme: plain
+copy:
+  title: "{{name}}"
+  eyebrow: "A network of groups"
+  headline: "One sentence: what the groups in this network share."
+# leave_off: "https://…"             # the page where a group asks not to be shown; a page that draws groups needs it to be published
+boards:                              # what the groups did and know, where they are, what the page runs on, how to come in
+  - kind: record
+    lead: "What the groups posted lately on their own accounts. Their words are there."
+    source: { certified: { show: updates, limit: 12 } }
+  - kind: knows
+    heading: Collections
+    source: { index: { limit: 8 } }
+  - kind: asks
+    source: { index: {} }
+  - kind: globe
+    lead: "Where the groups this page reads are, as they publish it. Being read here is not joining anything."
+    source: { certified: { show: groups, limit: 300 } }
+  - kind: map
+    source: { index: {} }
+  - kind: runs
+    source:
+      list:
+        - { title: "org-os", text: "Each group keeps its structure, library and decisions as files it owns.", href: "https://github.com/regen-coordination/org-os-template" }
+        - { title: "Certified", text: "Accounts, profiles, places and updates on AT Protocol.", href: "https://certified.app" }
+  - kind: joining
+    source:
+      list:
+        - { title: "Who can join", text: "A group, not a person: one sentence on which groups." }
+        - { title: "How", text: "Publish a link to the network from your group's account; the network publishes its half." }
+audience: public

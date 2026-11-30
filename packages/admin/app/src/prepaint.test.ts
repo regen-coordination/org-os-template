@@ -8,8 +8,8 @@ const html = readFileSync(join(process.cwd(), 'app/index.html'), 'utf8') // vite
 const inline = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''
 
 /** Runs the page's inline script against a stand-in document and storage; returns what it set on <html>. */
-function run(opts: { stored?: string | null; refuse?: boolean; fallback?: string }): string | undefined {
-  const root = { dataset: {} as Record<string, string> }
+function run(opts: { stored?: string | null; refuse?: boolean; fallback?: string; page?: Record<string, string> }): string | undefined {
+  const root = { dataset: { ...(opts.page ?? {}) } as Record<string, string> }
   const storage = { getItem: (k: string) => { if (opts.refuse) throw new Error('refused'); return k === SKIN_KEY ? opts.stored ?? null : null } }
   const code = inline.replaceAll('%VITE_ORG_OS_SKIN%', opts.fallback ?? '%VITE_ORG_OS_SKIN%')
   new Function('document', 'localStorage', code)({ documentElement: root }, storage)
@@ -38,6 +38,11 @@ describe('the skin before the first paint (index.html)', () => {
     expect(run({ refuse: true, fallback: 'bare' })).toBe('bare')
     expect(run({ refuse: true })).toBeUndefined()
     expect(run({ stored: '"><script>', fallback: 'bare' })).toBe('bare')
+  })
+
+  it("leaves a skin the build locked into the page alone", () => {
+    expect(run({ stored: 'bare', fallback: 'house', page: { skin: 'rc', skinLock: '' } })).toBe('rc')
+    expect(run({ stored: 'bare', page: { skin: 'rc' } })).toBe('bare')
   })
 
   it('says that no choice draws house, the stylesheet\'s plain :root', () => {

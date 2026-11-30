@@ -1,0 +1,31 @@
+# project — a project of the network, with the organisation it lives in (its home). Fields are flat.
+# NO field holds a person: the lead and participants live only in the private people file, never in an entry.
+# `steward` is inherited from frontmatter and is never set (validateEntry refuses it).
+id: project
+version: 0.1.0
+extends: frontmatter
+description: A project of the network, mapped to its home organisation.
+required: [title, line, home, status]
+fields:
+  line: { type: string }               # one line: what it is
+  home: { type: string }               # an organization slug, or `independent`
+  home_name: { type: string }          # used when the home has no organization entry
+  moving_to: { type: string }          # organization slug; a move in progress is this field, never a status
+  status:
+    enum: [active, early, paused, ended]
+  links: { type: array }               # "label|https://…"
+  weave: { type: string }              # url
+  contact_fallback: { type: string }   # the home's channel
+  hatched_from: { type: string }       # "<instance>:<idea-id>" or "idea/<slug>"
+  from_proposal: { type: string }
+  linear: { type: array }              # "label|https://linear.app/…" — link only
+  lead_consent:
+    enum: [yes, no, unasked]           # default unasked
+  withdrawn: { type: string }          # date the yes was withdrawn, optional
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  consent_note: { type: string }       # PRIVATE (framework PRIVATE_FIELDS): date and channel of the yes
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

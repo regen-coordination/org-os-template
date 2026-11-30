@@ -88,8 +88,10 @@ describe('the skins on disk', () => {
   const files = readdirSync(dir).filter(f => f.endsWith('.css') && f !== 'index.css').map(f => f.replace(/\.css$/, '')).sort()
   const imported = [...read(`${dir}index.css`).matchAll(/@import '\.\/([a-z0-9-]+)\.css'/g)].map(m => m[1]!).sort()
 
-  it('registers house and bare only, house is the fallback', () => {
-    expect(SKINS.map(s => s.id).sort()).toEqual(['bare', 'house'])
+  it('registers bare, house, plain and rc, house is the fallback', () => {
+    expect(SKINS.map(s => s.id).sort()).toEqual(['bare', 'house', 'plain', 'rc'])
+    expect(SKINS.find(s => s.id === 'plain')?.label).toBe('Plain') // the one-pagers' look (portals spec 2026-11-27 §3.6)
+    expect(SKINS.find(s => s.id === 'rc')?.label).toBe('Regen Coordination')
     expect(SKINS.find(s => s.id === 'house')?.label).toBe('Hub') // C9 (E-75, Q66, ledger): the house skin is read as the Hub's; its id stays
     expect(FALLBACK_SKIN).toBe('house')
   })
@@ -106,7 +108,25 @@ describe('the skins on disk', () => {
     const bare = names(lightOf('bare')).sort()
     expect(bare.length).toBeGreaterThan(60)
     expect(names(lightOf('house')).sort(), 'house').toEqual(bare)
-    for (const { id } of SKINS) expect(names(lightOf(id)).sort(), id).toEqual(bare)
+    for (const { id } of SKINS.filter(s => s.id !== 'rc')) expect(names(lightOf(id)).sort(), id).toEqual(bare)
+  })
+
+  // the rc skin (the RC public portal): bare's token set plus the two tokens DESIGN.md names that the Hub has no use for
+  it('rc defines every token bare defines, plus --brand-gradient and --font-display, in its light block and in both dark blocks', () => {
+    const bare = names(lightOf('bare')).sort()
+    expect(names(lightOf('rc')).sort()).toEqual([...bare, 'brand-gradient', 'font-display'].sort())
+    // both dark blocks carry the colours and shadows house's dark carries, and agree with each other
+    const house = names(darkOverrideOf('house')).sort()
+    expect(names(darkOverrideOf('rc')).sort()).toEqual(house)
+    expect(names(darkMediaOf('rc')).sort()).toEqual(house)
+    expect(declarations(lightOf('rc'))['brand-gradient']).toBe('linear-gradient(180deg, #aab8c1 0%, #d4c8b8 50%, #e0b789 100%)')
+    expect(declarations(lightOf('rc'))['font-display']).toMatch(/^"Poppins"/)
+  })
+
+  it('rc answers only to its own data-skin: it never claims the plain :root', () => {
+    const css = skinCss('rc').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).not.toMatch(/(^|[{},])\s*:root(?!\[data-skin="rc")/m)
+    expect(css).toContain(':root[data-skin="rc"] {')
   })
 
   it('have a light and a dark for every colour: under the system preference and under the override', () => {
@@ -206,8 +226,14 @@ describe('the parts hold no look of their own', () => {
   it('use only tokens every skin defines', () => {
     const defined = new Set(names(lightOf('bare')))
     for (const [name, css] of Object.entries(sheets)) {
-      const used = [...css.matchAll(/var\(--([a-z0-9-]+)\)/g)].map(m => m[1]!).filter(n => !defined.has(n))
+      // a rule under [data-skin="rc"] may use what only rc defines (--brand-gradient, --font-display), and nothing else it lacks
+      const rcRules = css.match(/[^{}]*\[data-skin="rc"\][^{]*\{[^}]*\}/g) ?? []
+      const rcOnly = new Set(['brand-gradient', 'font-display'])
+      const outside = rcRules.reduce((rest, r) => rest.replace(r, ''), css)
+      const used = [...outside.matchAll(/var\(--([a-z0-9-]+)\)/g)].map(m => m[1]!).filter(n => !defined.has(n))
       expect(used, name).toEqual([])
+      const inside = [...rcRules.join('\n').matchAll(/var\(--([a-z0-9-]+)\)/g)].map(m => m[1]!).filter(n => !defined.has(n) && !rcOnly.has(n))
+      expect(inside, `${name} (rc rules)`).toEqual([])
     }
   })
 

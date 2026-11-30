@@ -1,0 +1,37 @@
+/** The `calendar` source (spec 2026-11-27 §3.3): a public calendar's address (.ics), read with no credentials at
+ *  build time. Only what is coming (from the build's day), soonest first: each event's title, day and https link. */
+import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import { PortalConfigError } from '../../config.ts'
+import { admit } from '../membrane.ts'
+
+/** The VEVENTs of an iCalendar text: SUMMARY, DTSTART (a day or a UTC time) and URL; folded lines unfolded. */
+export function parseIcs(text: string): { summary?: string; start?: string; url?: string }[] {
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const out: { summary?: string; start?: string; url?: string }[] = []
+  let ev: Record<string, string> | null = null
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { ev = {}; continue }
+    if (line === 'END:VEVENT') { if (ev) out.push({ ...(ev.SUMMARY ? { summary: ev.SUMMARY } : {}), ...(ev.DTSTART ? { start: ev.DTSTART } : {}), ...(ev.URL ? { url: ev.URL } : {}) }); ev = null; continue }
+    if (!ev) continue
+    const m = /^([A-Z-]+)(;[^:]*)?:(.*)$/.exec(line)
+    if (!m) continue
+    const [, key, , value] = m
+    if (key === 'SUMMARY') ev.SUMMARY = value!.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ')
+    if (key === 'URL') ev.URL = value!
+    if (key === 'DTSTART') { const d = /^(\d{4})(\d{2})(\d{2})(T(\d{2})(\d{2})(\d{2})Z?)?/.exec(value!); if (d) ev.DTSTART = d[4] ? `${d[1]}-${d[2]}-${d[3]}T${d[5]}:${d[6]}:${d[7]}Z` : `${d[1]}-${d[2]}-${d[3]}` }
+  }
+  return out
+}
+
+export async function readCalendar(url: string, fetchFn: typeof fetch, now = new Date(), limit = 10): Promise<Admitted<WallItem>[]> {
+  const bad = (why: string): never => { throw new PortalConfigError(`calendar ${url}: ${why}`) }
+  let r: Response
+  try { r = await fetchFn(url, { headers: { accept: 'text/calendar', 'user-agent': 'org-os-portal' }, credentials: 'omit' }) } catch { return bad('could not reach it; a build that reads a calendar needs the network') }
+  if (r.status !== 200) bad(`answered ${r.status}; a calendar board reads only a public address`)
+  const today = now.toISOString().slice(0, 10)
+  return parseIcs(await r.text())
+    .filter(e => e.start && e.start.slice(0, 10) >= today)
+    .sort((a, b) => a.start!.localeCompare(b.start!))
+    .slice(0, limit)
+    .map(e => admit('a public calendar', e)).filter((x): x is Admitted<WallItem> => x !== null)
+}

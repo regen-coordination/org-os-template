@@ -1,0 +1,29 @@
+entries:
+  # Public: the proposer's yes and the review. Centred on a public project and on one that is not.
+  joint-bid:
+    title: The joint bid
+    line: A joint application to Opportunity A.
+    opportunity: opp-a
+    status: drafting
+    centred_on: [alpha, zeta]
+    partners: [home-a, home-b]
+    weave: https://weave.example/joint-bid
+    proposer_consent: 'yes'
+    consent_note: 2026-11-05 by email CONSENT-NOTE-BID
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/funding.md
+    last_checked: '2026-11-05'
+  # Members only: its proposer has not been asked.
+  quiet-bid:
+    title: The quiet bid
+    line: An idea for Opportunity B.
+    opportunity: opp-b
+    status: idea
+    centred_on: [beta]
+    proposer_consent: unasked
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/funding.md

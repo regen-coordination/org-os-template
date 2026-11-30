@@ -10,6 +10,7 @@
          written when unset); none set means the stylesheet's house (its plain :root). main.tsx checks
          it against the skins the client ships. The key is skin.ts's SKIN_KEY. */
       (function () {
+        if (document.documentElement.dataset.skinLock !== undefined) return; /* a portal build wrote its own skin and locked it */
         var v = null;
         try { v = localStorage.getItem('org-os-admin.skin'); } catch (e) {}
         if (!/^[a-z0-9-]+$/.test(v || '')) v = '%VITE_ORG_OS_SKIN%';

@@ -3,3 +3,5 @@
    tie goes to the later sheet (skins.test.ts holds the order). */
 @import './house.css';
 @import './bare.css';
+@import './rc.css';
+@import './plain.css';

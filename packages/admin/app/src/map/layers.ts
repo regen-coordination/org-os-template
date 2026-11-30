@@ -16,10 +16,40 @@ export interface MapItem {
   failed?: true
   /** A System composed and not deployed (`isComposedRead`): never the main Safe (whole-platform walk I1). */
   composed?: true
+  /** The labelled group a grouped map draws the node in (a network's project: its home, or "Independent"). */
+  group?: string
 }
-export interface MapLink { from: string; to: string; label: string }
+export interface MapLink { from: string; to: string; label: string
+  /** Drawn dashed: a link of the records not yet confirmed (a draft). */
+  dashed?: boolean }
 export interface Placed { id: string; layer: Layer; x: number; y: number; w: number; big: boolean }
-export interface MapLayout { nodes: Placed[]; width: number; height: number; mainSafe: string | null; narrow: boolean }
+export interface MapLayout {
+  nodes: Placed[]; width: number; height: number; mainSafe: string | null; narrow: boolean
+  /** The labelled frames of a grouped layout (`layoutGroups`), each round its nodes. */
+  frames?: GroupFrame[]
+  /** A grouped layout of single columns side by side: its edges run side to side (HouseEdge's `across`). */
+  across?: boolean
+  /** A routed layout's lanes: how far from a frame's border, inside it and outside it, its lines may run besides a
+   *  card's margin (the board's: the middle of a frame's padding; the middle of the gutter between two frames). */
+  lanes?: { inside: number[]; outside: number[] }
+  /** A routed layout's frame padding: a line had rather not run inside it, along the frame. */
+  band?: number
+  /** Links (`from>to`) that rest unseen at this width, though the map would draw them at rest (the board's links between
+   *  frames, on a map of one column: they would run the board's whole height). */
+  hush?: string[]
+}
+/** A group of a grouped map: its label (a project's home, "People") and its nodes, in order; at most `columns` across
+ *  (2 by default). `span` are ids drawn across the whole group, each on a row of its own (a node whose words must be read
+ *  whole). `beside` makes the group two columns: each of its ids in the first, and what it lists for that id in the
+ *  second, beside it from its row down (a person, and the projects that connect through them); `mirror` swaps the two
+ *  columns (what is beside first, then the id). `under` names the label of another group this one is drawn directly
+ *  below, in that group's column (a home that is part of another home). */
+export interface MapGroup {
+  label: string; ids: string[]; columns?: number; span?: string[]; beside?: Record<string, string[]>; mirror?: boolean; under?: string
+}
+/** A labelled frame of a grouped layout. `tag` is said after its label in its eyebrow ("part of Reeds Cooperations");
+ *  a `bare` frame is laid out but not drawn (a home with nothing on record: its card alone). */
+export interface GroupFrame { label: string; x: number; y: number; w: number; h: number; tag?: string; bare?: boolean }
 
 /** The spec's numbers. The node widths equal house.css's `--w-node-min`, `--w-node` and `--w-node-big` (CC-12).
  *  `nodeH` and `bigH` are the heights a node and the big node are laid out at, and drawn at (house.css's `--h-node`
@@ -261,4 +291,200 @@ function placeNarrow(order: Map<RowLayer, MapItem[]>, linked: MapItem[], main: s
     }
   }
   return { nodes, width: Math.max(width, x0 + grid) }
+}
+
+/** A grouped layout's numbers: the frame's padding round its nodes and the line its label takes above them (the linked
+ *  group's frame, HouseMap's FRAME), the one gap between frames (across and down), a group's
+ *  columns by default, and the least width a node keeps on a wide canvas before a row holds one frame fewer; and the
+ *  frame's eyebrow (house.css: Mono 10, spaced .08em, inset --sp-8): about how wide each of its letters is, and its inset. */
+export const GROUP = { pad: 12, head: 20, frameGap: 24, columns: 2, nodeLeast: 176, eyebrowCh: 6.8, labelInset: 12 } as const
+
+/** A group's columns: with `beside`, two when anything is beside and one when nothing is (its ids are a column, never
+ *  laid two across); else `columns` (no more than it has ids). */
+export const columnsOf = (gr: MapGroup) => (gr.beside
+  ? (Object.values(gr.beside).some(v => v.length) ? 2 : 1)
+  : Math.max(1, Math.min(gr.columns ?? GROUP.columns, gr.ids.length)))
+
+/** Lays a map out in labelled groups, for a canvas `width` wide: each group a frame holding its nodes on a grid at most
+ *  `columns` across (a `span` id on a row of its own, `beside` ids in the second column by theirs), in the order given;
+ *  the frames left to right in that order (a group `under` another drawn directly below it, centred in its column),
+ *  wrapping onto rows that fit the width, a frame gap apart (across and down), each row
+ *  centred. Wide, every node takes the widest width (`nodeMin`–`nodeMax`) at which as many
+ *  one-column frames fit across as keep it at least `GROUP.nodeLeast`. Narrow, every frame takes the whole width, one
+ *  under another. An id in two groups is drawn in the first. Pure: the same groups give the same layout. */
+export function layoutGroups(groups: MapGroup[], opts: { width: number }): MapLayout {
+  const width = opts.width
+  const narrow = width < LAYOUT.narrowAt
+  const { colGap: g, nodeMin, nodeMax, nodeH } = LAYOUT
+  const { pad, head, frameGap: gap } = GROUP
+  const kept = keptGroups(groups)
+  if (!kept.length) return { nodes: [], width: 0, height: 0, mainSafe: null, narrow, frames: [] }
+  const across = kept.every(gr => columnsOf(gr) === 1 || gr.beside !== undefined || (gr.span?.length ?? 0) > 0)
+  const fit = (cols: number, nw: number) => cols * nw + (cols - 1) * g + 2 * pad
+  // wide: as many one-column frames across as keep a node at least nodeLeast wide, and the node width they leave
+  const k = Math.max(1, Math.floor((width + gap) / (GROUP.nodeLeast + 2 * pad + gap)))
+  const wide = Math.max(nodeMin, Math.min(nodeMax, Math.floor((width - (k - 1) * gap) / k) - 2 * pad))
+  const make = (wide: number) => kept.map(gr => {
+    let cols = columnsOf(gr)
+    let nw = narrow ? Math.max(1, Math.floor((width - 2 * pad - (cols - 1) * g) / cols)) : wide
+    while (cols > 1 && fit(cols, nw) > width && !gr.beside) cols--
+    if (fit(cols, nw) > width) nw = Math.max(1, Math.floor((width - 2 * pad - (cols - 1) * g) / cols))
+    const span = new Set(gr.span ?? [])
+    const cells: { id: string; col: number; row: number; across: boolean }[] = []
+    let row = 0, col = 0
+    for (const id of gr.ids) {
+      if (gr.beside) {
+        const by = gr.beside[id] ?? []
+        const [own, side] = gr.mirror && cols > 1 ? [1, 0] : [0, 1]
+        cells.push({ id, col: own, row, across: false })
+        by.forEach((b, j) => cells.push({ id: b, col: side, row: row + j, across: false }))
+        row += Math.max(1, by.length)
+        continue
+      }
+      if (span.has(id) && cols > 1) {
+        if (col > 0) { row++; col = 0 }
+        cells.push({ id, col: 0, row, across: true })
+        row++
+        continue
+      }
+      cells.push({ id, col, row, across: false })
+      if (++col === cols) { row++; col = 0 }
+    }
+    const rows = col > 0 ? row + 1 : row
+    return { gr, cols, nw, cells, w: fit(cols, nw), h: head + 2 * pad + rows * nodeH + (rows - 1) * g }
+  })
+  // the columns: each group with the groups drawn under it (`under`), one below another, as wide as the widest
+  let boxes = make(wide)
+  let units = stacked(boxes)
+  // the columns do not fit across at that width: narrower nodes, down to the least, until they do (else they wrap onto rows)
+  const across1 = (us: typeof units) => us.reduce((s, u) => s + u.w, 0) + (us.length - 1) * gap <= width
+  if (!narrow && units.length > 1 && !across1(units)) {
+    for (let nw = wide - 2; nw >= nodeMin; nw -= 2) {
+      const next = make(nw)
+      const us = stacked(next)
+      if (across1(us)) { boxes = next; units = us; break }
+    }
+  }
+  const shelves: (typeof units)[] = []
+  let used = 0
+  for (const u of units) {
+    const row = shelves.at(-1)
+    if (row && !narrow && used + gap + u.w <= width) { row.push(u); used += gap + u.w } else { shelves.push([u]); used = u.w }
+  }
+  const total = Math.max(width, ...units.map(u => u.w))
+  const nodes: Placed[] = []
+  const frames: GroupFrame[] = []
+  let top = 0
+  for (const row of shelves) {
+    const sum = row.reduce((s, u) => s + u.w, 0)
+    const between = Math.min(row.length - 1, 1) * gap // the one gap, across as down; the row is centred
+    let x = Math.max(0, (total - sum - between * (row.length - 1)) / 2)
+    for (const u of row) {
+      let y = top
+      for (const b of u.boxes) {
+        const bx = x + (u.w - b.w) / 2 // centred in its column
+        frames.push({ label: b.gr.label, x: bx, y, w: b.w, h: b.h })
+        for (const c of b.cells) {
+          nodes.push({
+            id: c.id, layer: 3, x: bx + pad + c.col * (b.nw + g), y: y + head + pad + c.row * (nodeH + g),
+            w: c.across ? b.cols * b.nw + (b.cols - 1) * g : b.nw, big: false,
+          })
+        }
+        y += b.h + gap
+      }
+      x += u.w + between
+    }
+    top += Math.max(...row.map(u => u.h)) + gap
+  }
+  return { nodes, width: total, height: top - gap, mainSafe: null, narrow, frames, across }
+}
+
+/** The columns of a grouped layout, in the order of their top groups: each group not drawn under another (`under`
+ *  naming no group, or itself), with every group whose `under` leads up to it below it, in the order given; as wide as
+ *  its widest, as tall as its groups and the gaps between. A loop of `under` is cut at the earliest group in it. */
+function stacked<B extends { gr: MapGroup; w: number; h: number }>(boxes: B[]): { boxes: B[]; w: number; h: number }[] {
+  const byLabel = new Map<string, B>()
+  for (const b of boxes) if (!byLabel.has(b.gr.label)) byLabel.set(b.gr.label, b)
+  const index = new Map(boxes.map((b, i) => [b, i]))
+  const parentOf = (b: B) => (b.gr.under !== undefined && b.gr.under !== b.gr.label ? byLabel.get(b.gr.under) : undefined)
+  const rootOf = (b: B): B => {
+    const chain: B[] = [b]
+    for (let p = parentOf(b); p; p = parentOf(p)) {
+      const at = chain.indexOf(p)
+      if (at >= 0) return chain.slice(at).reduce((m, x) => (index.get(x)! < index.get(m)! ? x : m))
+      chain.push(p)
+    }
+    return chain.at(-1)!
+  }
+  const roots = boxes.map(rootOf)
+  const units: { boxes: B[]; w: number; h: number }[] = []
+  boxes.forEach((b, i) => {
+    if (roots[i] !== b) return
+    const members = [b, ...boxes.filter((x, j) => j !== i && roots[j] === b)]
+    units.push({
+      boxes: members, w: Math.max(...members.map(x => x.w)),
+      h: members.reduce((s, x) => s + x.h, 0) + (members.length - 1) * GROUP.frameGap,
+    })
+  })
+  return units
+}
+
+/** Each id once (the first group wins, an id before what is beside it), and no empty group. */
+function keptGroups(groups: MapGroup[]): MapGroup[] {
+  const seen = new Set<string>()
+  const fresh = (id: string) => {
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  }
+  return groups.map(gr => {
+    const ids: string[] = []
+    const beside: Record<string, string[]> = {}
+    for (const id of gr.ids) {
+      if (!fresh(id)) continue
+      ids.push(id)
+      if (gr.beside?.[id]) beside[id] = gr.beside[id]!.filter(fresh)
+    }
+    return { ...gr, ids, ...(gr.beside ? { beside } : {}) }
+  }).filter(gr => gr.ids.length)
+}
+
+/** Whether a link's drawn path (HouseEdge's `d`: a line or one cubic, sampled) runs through what it has nothing to do
+ *  with: a frame that holds neither of its ends, or another node. On a grouped board HouseMap draws such a link only while
+ *  one of its ends is pointed at, focused or tapped (`revealCrossing`), so at rest no line runs through another home or
+ *  behind a card. */
+export function crossesFrame(d: string, a: Placed, b: Placed, frames: readonly GroupFrame[], nodes: readonly Placed[] = []): boolean {
+  const pts = samplePath(d)
+  const centre = (p: Placed) => ({ x: p.x + p.w / 2, y: p.y + LAYOUT.nodeH / 2 })
+  const holds = (f: GroupFrame, c: { x: number; y: number }) => c.x >= f.x && c.x <= f.x + f.w && c.y >= f.y && c.y <= f.y + f.h
+  const boxes = [
+    ...frames.filter(f => !holds(f, centre(a)) && !holds(f, centre(b))).map(f => ({ x: f.x + 1, y: f.y + 1, w: f.w - 2, h: f.h - 2 })),
+    ...nodes.filter(n => n.id !== a.id && n.id !== b.id).map(n => ({ x: n.x + 1, y: n.y + 1, w: n.w - 2, h: LAYOUT.nodeH - 2 })),
+  ]
+  return pts.slice(1).some((q, i) => boxes.some(r => segmentMeetsBox(pts[i]!, q, r)))
+}
+
+/** The points along a path of HouseEdge's form — `M x y L x y`, a right-angle route `M x y L x y L x y …`, or
+ *  `M x y C x y x y x y` — a cubic in 16 steps. */
+export function samplePath(d: string): { x: number; y: number }[] {
+  const n = (d.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number)
+  if (!d.includes('C')) return n.length >= 4 && n.length % 2 === 0 ? Array.from({ length: n.length / 2 }, (_, k) => ({ x: n[2 * k]!, y: n[2 * k + 1]! })) : []
+  if (n.length !== 8) return []
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = n as [number, number, number, number, number, number, number, number]
+  return Array.from({ length: 17 }, (_, k) => {
+    const t = k / 16, u = 1 - t
+    return { x: u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, y: u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3 }
+  })
+}
+
+/** Liang–Barsky: whether the segment p→q meets the box. */
+function segmentMeetsBox(p: { x: number; y: number }, q: { x: number; y: number }, r: { x: number; y: number; w: number; h: number }): boolean {
+  const dx = q.x - p.x, dy = q.y - p.y
+  let t0 = 0, t1 = 1
+  for (const [num, den] of [[p.x - r.x, -dx], [r.x + r.w - p.x, dx], [p.y - r.y, -dy], [r.y + r.h - p.y, dy]] as const) {
+    if (den === 0) { if (num < 0) return false; continue }
+    const t = num / den
+    if (den < 0) { if (t > t1) return false; if (t > t0) t0 = t } else { if (t < t0) return false; if (t < t1) t1 = t }
+  }
+  return t0 <= t1
 }

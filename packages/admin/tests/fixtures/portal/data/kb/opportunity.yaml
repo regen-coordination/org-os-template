@@ -1,0 +1,21 @@
+entries:
+  opp-a:
+    title: Opportunity A
+    funder: Funder A
+    url: https://fund.example/a
+    close_date: '2026-12-01'
+    is_open: true
+    mechanism: grants
+    fits: [alpha, gamma, zeta]
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/funding.md
+  opp-b:
+    title: Opportunity B
+    funder: Funder B
+    url: https://fund.example/b
+    fits: [alpha]
+    maturity: draft
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/funding.md

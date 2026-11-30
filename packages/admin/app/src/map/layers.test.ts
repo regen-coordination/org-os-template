@@ -5,7 +5,8 @@ import {
   CROSSED, CYCLE, MAIN_SAFE, MAP_COUNCIL, MAP_GARDEN, MAP_GITCOIN, MAP_ITEMS, MAP_KARMA, MAP_STARTER, MAP_LINKS, MAP_NETWORK,
   MAP_OPERATIONS, MAP_SIGNER, MAP_TREASURY, MAP_VOTES, MAP_WALLET, ONE_SAFE, SAFE_UNDER_SAFE, TIES, UNLINKED,
 } from '../test/fixtures/house/map.ts'
-import { LAYOUT, layerOf, layoutMap, mainSafeOf, type MapLayout, type MapLink, type Placed } from './layers.ts'
+import { edgeGeometry } from './HouseEdge.tsx'
+import { GROUP, LAYOUT, columnsOf, crossesFrame, layerOf, samplePath, layoutGroups, layoutMap, mainSafeOf, type MapLayout, type MapLink, type Placed } from './layers.ts'
 
 const byId = (l: MapLayout) => new Map(l.nodes.map(n => [n.id, n]))
 const centre = (n: Placed) => n.x + n.w / 2
@@ -251,5 +252,213 @@ describe('LAYOUT', () => {
     expect([t['w-node-min'], t['w-node'], t['w-node-big']]).toEqual([`${LAYOUT.nodeMin}px`, `${LAYOUT.nodeMax}px`, `${LAYOUT.big}px`])
     // B7-4: the heights a row is laid out at are the heights the map draws its nodes at
     expect([t['h-node'], t['h-node-big']]).toEqual([`${LAYOUT.nodeH}px`, `${LAYOUT.bigH}px`])
+  })
+})
+
+describe('layoutGroups (a network map, grouped)', () => {
+  const groups = [
+    { label: 'Reach Guild', ids: ['a', 'b', 'c'] }, { label: 'Reeds Cooperations', ids: ['d'] },
+    { label: 'Meadow Lab', ids: ['e', 'a'] }, { label: 'Empty', ids: [] }, { label: 'Independent', ids: ['f', 'g'] },
+  ]
+  for (const width of [1000, 340]) {
+    it(`each node once, inside its labelled frame, none overlapping, every frame within the width (${width})`, () => {
+      const l = layoutGroups(groups, { width })
+      expect(l.nodes.map(n => n.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+      expect(l.frames!.map(f => f.label)).toEqual(['Reach Guild', 'Reeds Cooperations', 'Meadow Lab', 'Independent'])
+      expect(overlaps(l)).toEqual([])
+      const at = byId(l)
+      groups.filter(g => g.ids.length).forEach(g => {
+        const f = l.frames!.find(x => x.label === g.label)!
+        for (const id of g.ids.filter(id => g.label !== 'Meadow Lab' || id !== 'a')) {
+          const n = at.get(id)!
+          expect(n.x >= f.x + GROUP.pad && n.x + n.w <= f.x + f.w - GROUP.pad && n.y >= f.y + GROUP.head + GROUP.pad && n.y + LAYOUT.nodeH <= f.y + f.h, id).toBe(true)
+        }
+        expect(f.x >= 0 && f.x + f.w <= width, g.label).toBe(true)
+      })
+      l.frames!.forEach((f, i) => l.frames!.slice(i + 1).forEach(o => {
+        expect(f.x + f.w <= o.x || o.x + o.w <= f.x || f.y + f.h <= o.y || o.y + o.h <= f.y, `${f.label}/${o.label}`).toBe(true)
+      }))
+      expect(l.narrow).toBe(width < LAYOUT.narrowAt)
+    })
+  }
+
+  it('a group goes at most `columns` across, and is the same for the same groups', () => {
+    const l = layoutGroups([{ label: 'People', ids: ['p1', 'p2', 'p3'], columns: 1 }], { width: 1000 })
+    expect(new Set(l.nodes.map(n => n.x)).size).toBe(1)
+    // single columns side by side run their edges side to side; a grid of two does not
+    expect(l.across).toBe(true)
+    expect(layoutGroups(groups, { width: 1000 }).across).toBe(false)
+    // narrow: every frame takes the whole width, one under another
+    const n = layoutGroups([{ label: 'People', ids: ['p1'], columns: 1 }, { label: 'Projects', ids: ['x', 'y'], columns: 1 }], { width: 358 })
+    expect(n.frames!.map(f => [f.x, f.w])).toEqual([[0, 358], [0, 358]])
+    expect(n.frames![1]!.y).toBe(n.frames![0]!.h + GROUP.frameGap)
+    expect(layoutGroups(groups, { width: 1000 })).toEqual(layoutGroups(groups, { width: 1000 }))
+    expect(layoutGroups([], { width: 1000 }).nodes).toEqual([])
+  })
+})
+
+describe('layoutGroups as one board (a column per home, from the core out; the people with what is beside them)', () => {
+  const ids = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i + 1}`)
+  const board = [
+    { label: 'Reeds Hearthold Commons', ids: ids('k', 7), columns: 1 }, { label: 'Its calls', ids: ids('s', 1), columns: 1 },
+    { label: 'Reeds Cooperations', ids: ids('c', 2), columns: 1 }, { label: 'Reach Guild', ids: ids('r', 3), columns: 1 },
+    { label: 'Meadow Lab', ids: ids('m', 1), columns: 1 }, { label: 'Brook Cooperative', ids: ids('b', 1), columns: 1 },
+    { label: 'People', ids: ids('p', 4), beside: { p1: ['i1'], p3: ['i2', 'i3', 'i4'] } },
+    { label: 'Joint fundraising', ids: ids('j', 5), columns: 2, span: ['j1'] },
+  ]
+  const all = board.flatMap(g => [...g.ids, ...Object.values(g.beside ?? {}).flat()])
+  const frame = (l: MapLayout, label: string) => l.frames!.find(f => f.label === label)!
+
+  for (const width of [976, 1400, 700, 334, 326]) {
+    it(`each node once inside its frame, nothing overlapping, within the width (${width})`, () => {
+      const l = layoutGroups(board, { width })
+      expect(l.nodes.map(n => n.id).sort()).toEqual([...all].sort())
+      expect(overlaps(l)).toEqual([])
+      const at = byId(l)
+      for (const g of board) {
+        const f = frame(l, g.label)
+        for (const id of [...g.ids, ...Object.values(g.beside ?? {}).flat()]) {
+          const n = at.get(id)!
+          expect(n.x >= f.x + GROUP.pad && n.x + n.w <= f.x + f.w - GROUP.pad && n.y >= f.y + GROUP.head + GROUP.pad && n.y + LAYOUT.nodeH <= f.y + f.h, `${width} ${id}`).toBe(true)
+        }
+        expect(f.x >= 0 && f.x + f.w <= width, `${width} ${g.label}`).toBe(true)
+      }
+      l.frames!.forEach((f, i) => l.frames!.slice(i + 1).forEach(o => {
+        expect(f.x + f.w <= o.x || o.x + o.w <= f.x || f.y + f.h <= o.y || o.y + o.h <= f.y, `${width} ${f.label}/${o.label}`).toBe(true)
+      }))
+      expect(l.across).toBe(true)
+      // the frames in the order given: reading along each row, then down
+      const read = [...l.frames!].sort((a, b) => a.y - b.y || a.x - b.x).map(f => f.label)
+      expect(read).toEqual(board.map(g => g.label))
+    })
+  }
+
+  it('every home alike: one column, one node width; wide, as many across as keep a node at least GROUP.nodeLeast', () => {
+    for (const width of [976, 1400]) {
+      const l = layoutGroups(board, { width })
+      const homes = board.filter(g => g.columns === 1)
+      const widths = new Set(homes.flatMap(g => g.ids.map(id => byId(l).get(id)!.w)))
+      expect(widths.size, `${width}`).toBe(1)
+      expect([...widths][0]!).toBeGreaterThanOrEqual(GROUP.nodeLeast)
+      for (const g of homes) expect(new Set(g.ids.map(id => byId(l).get(id)!.x)).size).toBe(1)
+      // the core's column first, at the top
+      expect(frame(l, 'Reeds Hearthold Commons').y).toBe(0)
+      expect(frame(l, 'Reeds Hearthold Commons').x).toBeLessThan(frame(l, 'Its calls').x)
+    }
+    // on a phone: every frame at the whole width, one under another
+    const n = layoutGroups(board, { width: 334 })
+    for (const f of n.frames!) expect([f.x, f.w], f.label).toEqual([0, 334])
+    expect(layoutGroups(board, { width: 976 })).toEqual(layoutGroups(board, { width: 976 }))
+  })
+
+  it('beside: each person in the first column, what is beside them in the second from their row down; the next person after it', () => {
+    for (const width of [976, 334]) {
+      const at = byId(layoutGroups(board, { width }))
+      const [p1, p2, p3, p4] = ['p1', 'p2', 'p3', 'p4'].map(id => at.get(id)!)
+      const row = LAYOUT.nodeH + LAYOUT.colGap
+      expect(at.get('i1')!.y).toBe(p1!.y)
+      expect(at.get('i1')!.x).toBeGreaterThan(p1!.x + p1!.w)
+      expect(p2!.y).toBe(p1!.y + row)
+      expect([at.get('i2')!.y, at.get('i3')!.y, at.get('i4')!.y]).toEqual([p3!.y, p3!.y + row, p3!.y + 2 * row])
+      expect(p4!.y).toBe(p3!.y + 3 * row)
+      expect(new Set([p1, p2, p3, p4].map(p => p!.x)).size).toBe(1)
+    }
+    // an id beside someone that an earlier group already drew is drawn there, once
+    const l = layoutGroups([{ label: 'A', ids: ['i1'], columns: 1 }, { label: 'People', ids: ['p1'], beside: { p1: ['i1', 'i2'] } }], { width: 976 })
+    expect(l.nodes.map(n => n.id)).toEqual(['i1', 'p1', 'i2'])
+  })
+})
+
+describe('layoutGroups: a node drawn across its group (span)', () => {
+  it('takes a row of its own, the group’s whole inner width, the others on the grid around it', () => {
+    for (const width of [976, 334]) {
+      const l = layoutGroups([
+        { label: 'People', ids: ['p1'], columns: 1 },
+        { label: 'Joint fundraising', ids: ['a', 'b', 'container', 'c', 'd'], columns: 3, span: ['container'] },
+      ], { width })
+      const at = byId(l)
+      const f = l.frames!.find(x => x.label === 'Joint fundraising')!
+      const c = at.get('container')!
+      expect(c.w, `${width}`).toBe(f.w - 2 * GROUP.pad)
+      expect(c.y).toBeGreaterThan(at.get('a')!.y)
+      expect(at.get('c')!.y).toBeGreaterThan(c.y)
+      expect(overlaps(l)).toEqual([])
+    }
+  })
+})
+
+describe('layoutGroups: a beside group with nothing beside, and links that would cross a frame', () => {
+  it('a beside group with nothing beside is one column, never two', () => {
+    expect(columnsOf({ label: 'People', ids: ['p1', 'p2', 'p3'], beside: {} })).toBe(1)
+    expect(columnsOf({ label: 'People', ids: ['p1', 'p2'], beside: { p1: [] } })).toBe(1)
+    expect(columnsOf({ label: 'People', ids: ['p1', 'p2'], beside: { p1: ['i1'] } })).toBe(2)
+    expect(columnsOf({ label: 'A', ids: ['a', 'b', 'c'] })).toBe(2)
+    const l = layoutGroups([{ label: 'People', ids: ['p1', 'p2', 'p3'], beside: {} }], { width: 976 })
+    expect(new Set(l.nodes.map(n => n.x)).size).toBe(1)
+    expect(l.frames![0]!.w).toBe(l.nodes[0]!.w + 2 * GROUP.pad)
+  })
+
+  it('crossesFrame: a drawn path through a frame that holds neither end, or behind another node; never one between neighbours', () => {
+    // three frames in one column, as on a phone; the paths as HouseEdge draws them
+    const l = layoutGroups([{ label: 'A', ids: ['a1', 'a2', 'a3'], columns: 1 }, { label: 'B', ids: ['b1'], columns: 1 }, { label: 'C', ids: ['c1'], columns: 1 }], { width: 360 })
+    const at = new Map(l.nodes.map(n => [n.id, n]))
+    const box = (p: Placed) => ({ x: p.x, y: p.y, w: p.w, h: LAYOUT.nodeH })
+    const crosses = (x: string, y: string) => {
+      const [a, b] = [at.get(x)!, at.get(y)!]
+      return crossesFrame(edgeGeometry(box(a), box(b), l.across === true).d, a, b, l.frames!, l.nodes)
+    }
+    expect(crosses('a1', 'a2')).toBe(false) // next to it, in its frame
+    expect(crosses('a3', 'b1')).toBe(false) // to the next frame
+    expect(crosses('a1', 'a3')).toBe(true) // behind a2
+    expect(crosses('a3', 'c1')).toBe(true) // through B
+    expect(samplePath('M0 0 L10 5')).toEqual([{ x: 0, y: 0 }, { x: 10, y: 5 }])
+    expect(samplePath('M0 0 C5 0 5 10 10 10')).toHaveLength(17)
+  })
+})
+
+describe('layoutGroups: a group drawn under another (a home part of another), and a mirrored beside (iteration 4h)', () => {
+  const frame = (l: MapLayout, label: string) => l.frames!.find(f => f.label === label)!
+  it('`under`: directly below its parent’s frame, in the same column (centred in it), wherever it is listed; the rest beside', () => {
+    for (const width of [976, 1392]) {
+      const l = layoutGroups([
+        { label: 'Child', ids: ['c1', 'c2', 'c3', 'c4'], columns: 2, under: 'Parent' },
+        { label: 'Parent', ids: ['p1', 'p2'], columns: 1 },
+        { label: 'Other', ids: ['o1'], columns: 1 },
+      ], { width })
+      const [p, c, o] = [frame(l, 'Parent'), frame(l, 'Child'), frame(l, 'Other')]
+      expect(c.y).toBe(p.y + p.h + GROUP.frameGap) // directly below
+      expect(c.x + c.w / 2).toBeCloseTo(p.x + p.w / 2) // the same column
+      expect(o.y).toBe(p.y) // the next column, on the same shelf
+      expect(o.x).toBeGreaterThanOrEqual(Math.max(p.x + p.w, c.x + c.w))
+      expect(l.height).toBe(c.y + c.h)
+      // the parent's column comes where the parent is listed: first, its child under it
+      expect(l.frames!.map(f => f.label)).toEqual(['Parent', 'Child', 'Other'])
+      // nothing overlaps
+      const boxes = l.nodes.map(n => ({ ...n, h: LAYOUT.nodeH }))
+      for (const a of boxes) for (const b of boxes) if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true)
+    }
+  })
+
+  it('`under` a group that is not drawn (or itself, or in a loop) is a column of its own; narrow, the child still follows its parent', () => {
+    const lone = layoutGroups([{ label: 'Child', ids: ['c1'], columns: 1, under: 'Nobody' }, { label: 'Empty', ids: [], columns: 1 }], { width: 976 })
+    expect(lone.frames!.map(f => f.y)).toEqual([0])
+    const loop = layoutGroups([{ label: 'A', ids: ['a'], columns: 1, under: 'B' }, { label: 'B', ids: ['b'], columns: 1, under: 'A' }], { width: 976 })
+    expect(loop.frames!.map(f => f.label)).toEqual(['A', 'B']) // cut at the earliest: B under A
+    expect(frame(loop, 'B').y).toBeGreaterThan(frame(loop, 'A').y)
+    const narrow = layoutGroups([{ label: 'Child', ids: ['c1'], columns: 1, under: 'Parent' }, { label: 'Other', ids: ['o1'], columns: 1 }, { label: 'Parent', ids: ['p1'], columns: 1 }], { width: 358 })
+    expect(narrow.frames!.map(f => f.label)).toEqual(['Other', 'Parent', 'Child'])
+  })
+
+  it('`mirror`: what is beside each id in the first column, the id in the second, level with it', () => {
+    const l = layoutGroups([{ label: 'People', ids: ['p1', 'p2'], beside: { p1: ['i1', 'i2'] }, mirror: true }], { width: 976 })
+    const at = new Map(l.nodes.map(n => [n.id, n]))
+    expect(at.get('i1')!.x).toBeLessThan(at.get('p1')!.x)
+    expect(at.get('i1')!.y).toBe(at.get('p1')!.y)
+    expect(at.get('i2')!.x).toBe(at.get('i1')!.x)
+    expect(at.get('p2')!.x).toBe(at.get('p1')!.x)
+    expect(at.get('p2')!.y).toBe(at.get('i2')!.y + LAYOUT.nodeH + LAYOUT.colGap)
+    // with nothing beside anyone, one column
+    const one = layoutGroups([{ label: 'People', ids: ['p1', 'p2'], beside: {}, mirror: true }], { width: 976 })
+    expect(new Set(one.nodes.map(n => n.x)).size).toBe(1)
   })
 })

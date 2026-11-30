@@ -1,0 +1,6 @@
+version: "0.5"
+identity:
+  name: "Test Commons"
+  type: "Network"
+  description: "A commons of test projects. It is invented for the portal builder's tests."
+  since: "2026"

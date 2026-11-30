@@ -15,8 +15,12 @@ export function instanceSkin(): string {
 
 export const storedSkin = (): string | null => { const v = recall(SKIN_KEY); return isSkin(v) ? v : null }
 
-/** What shows: this browser's choice, else the instance default. */
-export const chosenSkin = (): string => storedSkin() ?? instanceSkin()
+/** What shows: a skin the build locked into the page (`data-skin-lock`, written beside `data-skin` by `portal build`),
+ *  else this browser's choice, else the instance default. The Hub's page carries no lock. */
+export function chosenSkin(root: HTMLElement = document.documentElement): string {
+  const locked = root.dataset.skinLock !== undefined && isSkin(root.dataset.skin) ? root.dataset.skin! : null
+  return locked ?? storedSkin() ?? instanceSkin()
+}
 
 export function applySkin(id: string, root: HTMLElement = document.documentElement): void {
   root.dataset.skin = isSkin(id) ? id : FALLBACK_SKIN

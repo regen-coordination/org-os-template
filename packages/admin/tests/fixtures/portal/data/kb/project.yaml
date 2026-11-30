@@ -1,0 +1,117 @@
+entries:
+  # Public: consented and reviewed. Its lead is confirmed and has a contact.
+  alpha:
+    title: Alpha
+    line: The alpha project.
+    home: home-a
+    status: active
+    links:
+      - "Site|https://alpha.example"
+      - "Old|ftp://alpha.example/files"
+    linear:
+      - "KC-1 · alpha|https://linear.app/test/issue/KC-1"
+    hatched_from: idea/hatched-idea
+    weave: https://weave.example/alpha
+    contact_fallback: the alpha forum
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 by email CONSENT-NOTE-ALPHA
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+    provenance:
+      origin: repos/test-src/projects.md
+      sources:
+        - https://alpha.example/about
+        - repos/test-src/elsewhere.md
+      facts:
+        line: https://alpha.example/readme
+        home: repos/test-src/homes.md
+    last_checked: '2026-11-05'
+  # Public, with an unpublished home and an unconfirmed lead (who has a contact).
+  beta:
+    title: Beta
+    line: The beta project.
+    home: home-b
+    status: early
+    contact_fallback: the beta channel
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+    last_checked: '2026-11-04'
+  # Consented and reviewed, but its home has no entry and it is not independent: never public.
+  gamma:
+    title: Gamma
+    line: The gamma project.
+    home: home-missing
+    home_name: Home Missing
+    status: paused
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  # Public, no lead and no fallback: the home's url is its contact.
+  delta:
+    title: Delta
+    line: The delta project.
+    home: home-a
+    status: active
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  # Public, independent.
+  epsilon:
+    title: Epsilon
+    line: The epsilon project.
+    home: independent
+    home_name: Independent
+    status: ended
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  # Members only: no yes.
+  zeta:
+    title: Zeta
+    line: The zeta project.
+    home: home-a
+    status: active
+    lead_consent: unasked
+    maturity: draft
+    public_use: requires-community-consent
+    source_lineage: repos/test-src/projects.md
+  # Members only: a yes, but not reviewed.
+  theta:
+    title: Theta
+    line: The theta project.
+    home: home-a
+    status: early
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: draft
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md
+  # Public. Its connections (relationship-record.yaml) cite text sources (never shown publicly) and an organisation
+  # with no entry (never named publicly), and it is moving to that unknown organisation.
+  iota:
+    title: Iota
+    line: The iota project.
+    home: home-a
+    status: active
+    moving_to: no-such-org
+    lead_consent: 'yes'
+    consent_note: 2026-11-05 on a call
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/projects.md

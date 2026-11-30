@@ -1,0 +1,41 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Group portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter group`.
+# It names no person: a board shows roles and counts, never who wears them. Each board reads one source: list
+# (written here), portals (other portals of this instance), index (the network's index: build with --index),
+# account (records your group's own account published), calendar (a public .ics address).
+portal: 2
+starter: group
+about: organization/{{name}}
+theme: plain
+copy:
+  title: "{{name}}"
+  eyebrow: "What kind of group it is · since when"
+  headline: "One sentence: who the group is and what it does."
+boards:
+  - kind: facts
+    heading: At a glance
+    source:
+      list:
+        - { title: "Members", text: "how many, and how many hold a role" }
+        - { title: "Where", text: "the place or the network it works in" }
+  - kind: work
+    heading: What it works on
+    source: { portals: [] }            # its Project portals, by name; or a list
+  - kind: networks
+    heading: Networks
+    source: { index: { member: "did:plc:yourgroupsdid" } }
+  - kind: needs
+    heading: What it needs
+    source: { index: { member: "did:plc:yourgroupsdid" } }
+  - kind: calls
+    heading: Calls and ways in
+    source:
+      list:
+        - { title: "The next open call", date: 2026-12-02, href: "https://example.org/call" }
+  - kind: joining
+    heading: Joining
+    source:
+      list:
+        - { title: "Who can join", text: "One sentence on who the group welcomes." }
+        - { title: "How", text: "One sentence on how to ask." }
+audience: public

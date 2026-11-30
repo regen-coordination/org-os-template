@@ -1,0 +1,22 @@
+# call — a recurring call. The host is an organization slug; no person is named.
+id: call
+version: 0.1.0
+extends: frontmatter
+description: A recurring call a network holds.
+required: [title, host, cadence, timezone, for_whom]
+fields:
+  host: { type: string }               # organization slug
+  cadence: { type: string }
+  timezone: { type: string }
+  for_whom: { type: string }
+  join_url: { type: string }
+  join_ask: { type: string }           # the contact text, shown as "ask <contact>" when the link is private
+  host_consent:
+    enum: [yes, no, unasked]
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  consent_note: { type: string }       # PRIVATE (framework PRIVATE_FIELDS): date and channel of the yes
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

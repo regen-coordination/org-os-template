@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
 import { Shell, useFrame } from './design/Shell.tsx'
 import Nav, { HouseBottom } from './Nav.tsx'
@@ -37,6 +37,7 @@ import Federation from './pages/Federation.tsx'
 import Network from './pages/Network.tsx'
 import Across from './pages/Across.tsx'
 import Shelf from './pages/Shelf.tsx'
+import Portals from './pages/Portals.tsx'
 import Roles from './pages/Roles.tsx'
 import AccountLinks from './pages/AccountLinks.tsx'
 import NetworkAccounts from './pages/NetworkAccounts.tsx'
@@ -81,6 +82,7 @@ import { useBoards } from './boards/queries.ts'
 import { PortalPage } from './portal/PortalPage.tsx'
 import SignInLinkPage from './pages/SignInLinkPage.tsx'
 import Launcher from './launcher/Launcher.tsx'
+import type { PortalModel } from './portal/portal.ts'
 import { PORTAL_PUBLIC } from './test/fixtures/house/portal.ts'
 import { FIXED_NOW } from './test/fixtures/parts.ts'
 
@@ -163,17 +165,57 @@ function Dock() {
   return location === '/changes' ? null : <Tray />
 }
 
-/** The portal at /portal, outside the frame: no sidebar, no tray, nothing that needs a member (§12). Here it is
- *  drawn from fixtures and says so: a Hub with a portal origin (hosted, ORG_OS_PORTAL_ORIGIN) sends /portal and /door to
- *  the real portal, built from the org's public records (server/portal/), before the app is served, and links to it
- *  (D-5); one without (a local Hub) has only this sample page, and links to it nowhere. */
+const FIXTURE_NOTICE = 'Sample values: this portal is drawn from fixtures. The real one is built from the org’s public records.'
+const MEMBERS_BANNER = "Members' preview: every entry is shown, and the ones not yet confirmed are labelled. This view is not public."
+/** A commons portal's members view has no unconfirmed entries to label: it is the same page, shared behind a sign-in. */
+export const COMMONS_MEMBERS_BANNER = 'Shared behind a sign-in: this page is not public.'
+const NO_MEMBERS_PREVIEW = "This Hub has no members' preview, so this is the public view."
+const MEMBERS_REFUSED = 'The members’ preview is not open to you here, so this is the public view.'
+
+type PortalAnswer = { model: PortalModel | null; line: string | null; members: boolean; at: Date }
+
+/** What /portal draws: with ?view=members the members' model; refused, or a Hub without the map, the public one with a
+ *  line saying so. `{ configured: false }` or a failure is no model: the fixtures draw instead. */
+async function readPortal(members: boolean, portal: string | undefined): Promise<PortalAnswer> {
+  const take = (a: PortalModel | { configured: false }): PortalModel | null => ('configured' in a ? null : a)
+  const at = new Date()
+  let line: string | null = null
+  if (members) {
+    try {
+      const model = take(await api.portalMembers(portal))
+      if (model) return { model, line: null, members: true, at }
+      line = NO_MEMBERS_PREVIEW
+    } catch { line = MEMBERS_REFUSED }
+  }
+  try { return { model: take(await api.portal(portal)), line, members: false, at } } catch { return { model: null, line, members: false, at } }
+}
+
+/** The portal at /portal, outside the frame: no sidebar, no tray, nothing that needs a member (§12). It is drawn from the
+ *  instance's own model (GET /api/portal; ?view=members is the members' preview, GET /api/portal/members; ?portal=<name>
+ *  one of its portals, else its first). An instance without the network map, or a build that fails, draws the fixtures
+ *  and says so. A Hub with a portal origin (hosted, ORG_OS_PORTAL_ORIGIN) sends /portal and /door to the real portal,
+ *  built from the org's public records (server/portal/), before the app is served, and links to it (D-5). */
 function PortalRoute() {
-  useEffect(() => { document.title = PORTAL_PUBLIC.org.name }, [])
+  const params = new URLSearchParams(useSearch())
+  const members = params.get('view') === 'members'
+  const portal = params.get('portal') || undefined
+  // Not a query: /portal is outside the Hub's providers, and the page needs no cache, only the one read per view.
+  const [answered, setAnswered] = useState<{ members: boolean; portal: string | undefined; answer: PortalAnswer } | null>(null)
+  useEffect(() => {
+    let live = true
+    void readPortal(members, portal).then(answer => { if (live) setAnswered({ members, portal, answer }) })
+    return () => { live = false }
+  }, [members, portal])
+  const answer = answered && answered.members === members && answered.portal === portal ? answered.answer : undefined
+  const model = answer ? (answer.model ?? PORTAL_PUBLIC) : null
+  useEffect(() => { if (model) document.title = model.org.name }, [model])
+  const notice = answer
+    ? [answer.model ? answer.line : null, answer.members ? (answer.model?.commons ? COMMONS_MEMBERS_BANNER : MEMBERS_BANNER) : null, answer.model ? null : FIXTURE_NOTICE].filter(Boolean).join(' ') || undefined
+    : undefined
   // /portal is outside the Hub's frame (which mounts the page's live region in PanelProvider), so it carries its own:
   // the portal's Copy says "Copied 0x…" to someone (4.1.3, B4). The two are never mounted at once.
   return <>
-    <PortalPage model={PORTAL_PUBLIC} now={FIXED_NOW}
-      notice="Sample values: this portal is drawn from fixtures. The real one is built from the org’s public records." />
+    {model && <PortalPage model={model} now={answer?.model ? answer.at : FIXED_NOW} notice={notice} />}
     <LiveRegion />
   </>
 }
@@ -251,6 +293,7 @@ function HubApp() {
           <Route path="/systems/map" component={MapTheRest} />{/* network N1: before /systems */}
           <Route path="/federation" component={Federation} />{/* network N2 Task 13 */}
           <Route path="/network" component={Network} />{/* the member's window */}
+          <Route path="/portals" component={Portals} />{/* portals slice 5: the instance's walls */}
           <Route path="/systems" component={Systems} />
           <Route path="/compose" component={Compose} />{/* DAO-OS L7 Task 17 */}
           <Route path="/deploy" component={Deploy} />{/* DAO-OS L7 Task 18 */}
