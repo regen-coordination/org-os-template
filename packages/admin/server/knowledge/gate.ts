@@ -137,6 +137,7 @@ export async function publishPlan(repo: string, opts: { now?: string } = {}): Pr
     refused,
     command: 'org-os-kms publish --apply',
     plane,
+    sends: (process.env.ATPROTO_APP_PASSWORD ?? '') !== '',
     classes: selectedSlugs.size === 0 ? [] : ['publication'],
     counts: {
       joins, unchanged, leaves, withheld: rejected.length,

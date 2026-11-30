@@ -2,7 +2,7 @@
  *  calls leaves the instance byte for byte as it was. */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dryRead, previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
 import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
@@ -39,6 +39,15 @@ describe('dryRead — the selection, run in memory', () => {
     await publishPlan(instance.dir, { now: FIXTURE_NOW })
     await previewEntry(instance.dir, 'encyclopedia-entry', 'living-mulch', { now: FIXTURE_NOW })
     expect(instance.snapshot()).toEqual(before)
+  })
+})
+
+describe('publishPlan — whether a run from here would send', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+  it.each([['a password', 'x y z', true], ['none', '', false], ['only spaces', '  ', true]])('%s set where the Hub runs', async (_n, v, sends) => {
+    vi.stubEnv('ATPROTO_APP_PASSWORD', v); instance = makeKmsInstance()
+    const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
+    expect(plan.sends).toBe(sends); expect(JSON.stringify(plan)).not.toContain('x y z')
   })
 })
 

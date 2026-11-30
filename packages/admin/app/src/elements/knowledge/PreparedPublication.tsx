@@ -72,7 +72,11 @@ export function PreparedPublication({ plan, onRun, detail = true }: { plan: Publ
   )
 }
 
-/** The commons page's publishing block: the plan, read when the page opens; the card draws it. */
+/** Said in place of the run, where one from here would write to the group's account (the operator, 29 Nov, 9b). */
+const SENDS = 'A password for your group’s account is set where this Hub runs, so a run would write to the account. It is not offered on this page.'
+
+/** The commons page's publishing block: the plan, read when the page opens; the card draws it. Where a run would write to the
+ *  group's account it is not offered here; the plan stays, and closing and publishing the files has a page of its own. */
 export function Publishing({ onRun, detail = true }: { onRun?: (plan: PublishPlan) => void; detail?: boolean }) {
   const plan = useQuery({ queryKey: ['knowledge', 'plan'], queryFn: api.knowledgePlan })
   const { known } = useActor()
@@ -80,7 +84,8 @@ export function Publishing({ onRun, detail = true }: { onRun?: (plan: PublishPla
     <>
       {plan.isPending && <Note state="loading">Reading the commons…</Note>}
       {plan.error && <Note state="error">Couldn’t prepare a publication: {(plan.error as Error).message}</Note>}
-      {plan.data && <PreparedPublication plan={plan.data} detail={detail} onRun={known && onRun ? () => onRun(plan.data!) : undefined} />}
+      {plan.data && <PreparedPublication plan={plan.data} detail={detail} onRun={known && onRun && !plan.data.sends ? () => onRun(plan.data!) : undefined} />}
+      {known && onRun && plan.data?.sends && <Note state="notYet">{SENDS}</Note>}
       {!known && plan.data && <Note state="notYet">A reader cannot run a publication. Sign in with a member’s wallet.</Note>}
     </>
   )

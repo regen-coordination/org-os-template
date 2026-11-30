@@ -185,6 +185,21 @@ describe('publishing, from the commons page', () => {
     expect(screen.getByRole('button', { name: 'Run it' })).toBeTruthy()
   })
 
+  // Luiz, 29 Nov (9b): where a password for the group's account is set, a run from here would write to the account.
+  it('where a password is set there is no run here: it is said in words, and the plan and the way to close and publish stay', async () => {
+    const { calls } = fetchRoutes(routes({ 'GET /api/knowledge/plan': { ...plan, sends: true } }))
+    renderAt(<Commons />, '/c/knowledge')
+    expect(await screen.findByText(/\+1 join the commons/)).toBeTruthy()
+    for (const name of [/Run it/, /Refused/, /Confirm/]) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByText('A password for your group’s account is set where this Hub runs, so a run would write to the account. It is not offered on this page.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Close and publish' })).toBeTruthy(); expect(calls.filter(c => c.method === 'POST')).toEqual([])
+  })
+  it('where none is set it is as it was, and nothing is said of a password', async () => {
+    fetchRoutes(routes({ 'GET /api/knowledge/plan': { ...plan, sends: false } }))
+    renderAt(<Commons />, '/c/knowledge')
+    expect(await screen.findByRole('button', { name: 'Run it' })).toBeTruthy(); expect(screen.queryByText(/A password for your group/)).toBeNull()
+  })
+
   it('says how many of the entries a run would publish are still awaiting review', async () => {
     fetchRoutes(routes({ 'GET /api/knowledge/plan': { ...plan, counts: { ...plan.counts, awaiting: 1 } } }))
     renderAt(<Commons />, '/c/knowledge')

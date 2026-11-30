@@ -192,6 +192,8 @@ export interface PublishPlan {
   refused: string | null
   command: string
   plane: string
+  /** Whether a run from this Hub would write to the group's account: a password for it is set where the Hub runs. */
+  sends: boolean
   classes: string[]
   counts: { joins: number; unchanged: number; leaves: number; withheld: number; internal: number; awaiting: number }
   calls: { n: number; what: string; where: string }[]
