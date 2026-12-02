@@ -106,3 +106,17 @@ describe('and no more is said than goes', () => {
     as(dir, 'member-b'); await fine(act(dir, id, 'replay')); expect(ledger(dir, id).rev).toBe(rev); as(dir, 'member-c'); await fine(act(dir, id, 'ratify')); expect(check(dir)).toBe('')
   }, 60_000)
 })
+
+// What ratify asks of a proposal opened before its ops said what its words take, by whom it was opened (the breaks of 2 Dec).
+describe('one opened before, as ratify asks it', () => {
+  const opened = (dir: string, id: string, set: Record<string, unknown>) => { const p = join(dir, 'data/proposals.yaml'), doc = parse(readFileSync(p, 'utf8')), e = doc.proposals.find((x: { id: string }) => x.id === id); e.ops[0].set = set; e.rev = revOf(e.ops); for (const ev of e.events) if (ev.rev) ev.rev = e.rev; writeFileSync(p, stringify(doc)); git(dir, 'commit --allow-empty -qam before') }
+  const NOT_SAID = /does not say that the review goes/
+  it('an agent’s that says only who and the day go says less than its words take, and is not landed: the refusal names the note', async () => {
+    const dir = world({}, 'bot'); const id = await propose(dir, WORDS); opened(dir, id, { ...WORDS, ...GONE }); as(dir, 'member-c'); await fine(act(dir, id, 'events', { kind: 'approve' }))
+    const r = await act(dir, id, 'ratify'); expect(r.status, JSON.stringify(r.body)).toBe(409); expect(JSON.stringify(r.body)).toContain(`the words of ${RECORD} take its review`); expect(note(dir)).toMatchObject(REVIEWED)
+  }, 60_000)
+  it('an agent’s that says the note was reviewed is refused by Only a person, which no revision opens, and is not told to Revise', async () => {
+    const dir = world({}, 'bot'); const id = await propose(dir, WORDS); opened(dir, id, { ...WORDS, ...GONE, maturity: 'field-informed' }); as(dir, 'member-c'); await fine(act(dir, id, 'events', { kind: 'approve' }))
+    const r = await act(dir, id, 'ratify'); expect(r.status, JSON.stringify(r.body)).toBeGreaterThanOrEqual(400); expect(JSON.stringify(r.body)).not.toMatch(NOT_SAID); expect(note(dir)).toMatchObject(REVIEWED)
+  }, 60_000)
+})
