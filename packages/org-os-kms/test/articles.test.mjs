@@ -1,7 +1,7 @@
 // packages/org-os-kms/test/articles.test.mjs — a group's finished articles, published as they are (spec lf-work-os 2026-11-29).
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { writeArticles } from '../src/articles/articles.mjs';
@@ -11,9 +11,13 @@ const BASE = { name: 'A group', base_url: 'https://group.example', articles: 'po
 const put = (dir, files) => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } };
 const post = (lines, body = 'The article itself.') => `---\n${lines.join('\n')}\n---\n\n${body}\n`;
 const ONE = post(['title: Soil first', 'description: Why soil comes first.', 'status: published']);
+/** Every folder made here is taken away when the file ends, and only these. */
+const made = [];
+const folder = (name) => { const dir = mkdtempSync(join(tmpdir(), name)); made.push(dir); return dir; };
+after(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
 /** A folder with articles.yaml (JSON is YAML) and posts. */
 function site(posts = { 'soil.md': ONE }, config = {}, more = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'kms-articles-'));
+  const dir = folder('kms-articles-');
   const all = { ...BASE, ...config };
   for (const k of Object.keys(all)) if (all[k] === undefined) delete all[k];
   put(dir, { 'articles.yaml': JSON.stringify(all), ...Object.fromEntries(Object.entries(posts).map(([p, t]) => [`posts/${p}`, t])), ...more });
@@ -257,7 +261,7 @@ test('a link in the articles is not followed, and is said', async () => {
   assert.deepEqual(r.report.leftOut, [{ path: 'posts/out.md', why: 'a link' }]);
 });
 test('a folder of articles reached through a link is refused', async () => {
-  const away = mkdtempSync(join(tmpdir(), 'kms-away-'));
+  const away = folder('kms-away-');
   put(away, { 'posts/out.md': ONE });
   for (const [at, articles] of [['linked', 'linked/posts'], ['direct', 'direct']]) {
     const dir = site(undefined, { articles });
@@ -296,7 +300,7 @@ test('an address that is not a public https one is refused', async () => {
 });
 test('a folder of articles or an output outside the folder is refused', async () => {
   for (const articles of ['../x', '/etc', '.', 'nowhere']) await refuses(site(undefined, { articles }), /articles/);
-  const away = mkdtempSync(join(tmpdir(), 'kms-away-')); put(away, { 'a.md': ONE });
+  const away = folder('kms-away-'); put(away, { 'a.md': ONE });
   const real = site();
   for (const articles of [join('..', away.split('/').pop()), join(real, 'posts')]) { writeFileSync(join(real, 'articles.yaml'), JSON.stringify({ ...BASE, articles })); await refuses(real, /articles/); }
   const inside = site(); const r = await run(inside, { outDir: join(inside, 'dist') });
@@ -353,7 +357,7 @@ test('a refused second run leaves the first one’s files', async () => {
   assert.equal(notes(dir).length, 1);
 });
 test('it never writes or removes through a link', async () => {
-  const away = mkdtempSync(join(tmpdir(), 'kms-away-'));
+  const away = folder('kms-away-');
   for (const at of ['dist', 'dist/api', 'dist/.well-known', 'dist/api/resource']) {
     const dir = site();
     mkdirSync(dirname(join(dir, at)), { recursive: true });
