@@ -3,7 +3,7 @@
  *  exactly those. It never sends, leaves nothing uncommitted, and copies no unreviewed note into a file git keeps. A real
  *  clone in temporary folders; no network: the address is read back from a reader the test gives. */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
@@ -306,6 +306,34 @@ describe('what anybody else saves meanwhile is theirs', () => {
   it('what closing writes elsewhere is refused, and is not in the library', async () => {
     while_('lifecycle', "__w(__dir + '/kms-notes.txt', 'x'); __w(__dir + '/src-extra.txt', 'x')"); const before = snapshot(); const res = await publish(); expect(res.status).toBe(409); expect(await res.text()).toMatch(/Closing here also writes kms-notes\.txt.*Nothing was written/); expect(snapshot()).toEqual(before)
   }, 120_000)
+  // The breaks of 2 Dec: each guard below was the only one that would have said it.
+  const API = `public/api/${KIND}.json`
+  it('a file closing writes anew is taken away again when the commit fails', async () => {
+    while_('lifecycle', "__w(__dir + '/data/kb/new-card.yaml', 'x: 1\\n')"); hook(':'); const before = snapshot(), was = git('rev-parse', 'HEAD')
+    const res = await publish(); expect(res.status).toBe(503); expect(existsSync(join(dir, 'data/kb/new-card.yaml'))).toBe(false); expect(snapshot()).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was)
+  }, 120_000)
+  it('a link made meanwhile where closing writes a file anew: refused, and nothing is written through it', async () => {
+    writeFileSync(join(root, 'outside.yaml'), 'theirs: 1\n')
+    while_('lifecycle', `const { symlinkSync: __s } = await import('node:fs'); __w(__dir + '/data/kb/new-card.yaml', 'x: 1\\n'); __s(${JSON.stringify(join(root, 'outside.yaml'))}, __at('data/kb/new-card.yaml'))`)
+    const was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status, await res.clone().text()).toBe(409); expect(await res.text()).toContain('data/kb/new-card.yaml')
+    expect(readFileSync(join(root, 'outside.yaml'), 'utf8')).toBe('theirs: 1\n'); expect(git('rev-parse', 'HEAD')).toBe(was)
+  }, 120_000)
+  it('what publishing writes beside its folder is refused, and is not in the library', async () => {
+    while_('publish', "__w(__dir + '/kms-beside.txt', 'x')"); const before = snapshot(), was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status).toBe(409); expect(await res.text()).toMatch(/Publishing here also writes kms-beside\.txt.*Nothing was written/)
+    expect(snapshot()).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was)
+  }, 120_000)
+  it('a public file saved in the library while they are made: refused before anything is committed, and left as it was saved', async () => {
+    while_('publish', `const { mkdirSync: __m } = await import('node:fs'); process.on('exit', () => { __m(__at('public/api'), { recursive: true }); __w(__at('${API}'), 'mine') })`)
+    const was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status, await res.clone().text()).toBe(409); expect(await res.text()).toContain(API); expect(read(API)).toBe('mine'); expect(git('rev-parse', 'HEAD')).toBe(was)
+  }, 120_000)
+  it('a public file saved while it commits: closed and committed, the public files not written, and that file left as it was saved', async () => {
+    mkdirSync(join(dir, '.git/hooks'), { recursive: true }); writeFileSync(join(dir, '.git/hooks/pre-commit'), `#!/bin/sh\nmkdir -p public/api && printf mine > ${API}\nexit 0\n`, { mode: 0o755 })
+    const was = git('rev-parse', 'HEAD'); const res = await publish(); expect(res.status, await res.clone().text()).toBe(503); expect(await res.text()).toMatch(/closed and committed, and the public files were not written/); expect(read(API)).toBe('mine'); expect(git('rev-parse', 'HEAD')).not.toBe(was)
+  }, 120_000)
+  it('a link at the top that points nowhere: refused, named, and nothing is written', async () => {
+    symlinkSync(join(root, 'nowhere'), join(dir, 'pack.yaml')); expect(lstatSync(join(dir, 'pack.yaml')).isSymbolicLink()).toBe(true); const before = snapshot(), was = git('rev-parse', 'HEAD')
+    const res = await publish(); expect(res.status, await res.clone().text()).toBe(409); expect(await res.text()).toMatch(/pack\.yaml is a link/); expect(snapshot()).toEqual(before); expect(git('rev-parse', 'HEAD')).toBe(was); expect(existsSync(join(root, 'nowhere'))).toBe(false)
+  }, 120_000)
   it.each([['in the data', () => { const at = join(dir, 'data/kb/linked.yaml'); writeFileSync(join(root, 'outside.yaml'), 'entries: {}\n'); symlinkSync(join(root, 'outside.yaml'), at) }], ['the folder of the public files', () => { mkdirSync(join(root, 'elsewhere')); symlinkSync(join(root, 'elsewhere'), join(dir, 'public')) }]])('a link %s: refused, and nothing is written through it', async (_n, make) => {
     make(); git('add', '-A', 'data'); try { git('commit', '-qm', 'a link') } catch { /* nothing to commit */ } const res = await publish(); expect(res.status, await res.clone().text()).toBe(409); if (existsSync(join(root, 'outside.yaml'))) expect(readFileSync(join(root, 'outside.yaml'), 'utf8')).toBe('entries: {}\n'); if (existsSync(join(root, 'elsewhere'))) expect(readdirSync(join(root, 'elsewhere'))).toEqual([])
   }, 120_000)
@@ -319,6 +347,9 @@ describe('the address is written in this library’s own kms.yaml, and in no oth
   it('the commit fails and kms.yaml was saved meanwhile: it is left, and it is not said that nothing was written', async () => {
     mkdirSync(join(dir, '.git/hooks'), { recursive: true }); writeFileSync(join(dir, '.git/hooks/pre-commit'), "#!/bin/sh\nprintf '# mine\\n' >> kms.yaml\nexit 1\n", { mode: 0o755 })
     const res = await post(`${P}/address`, { address: 'https://elsewhere.example' }); expect(res.status).toBe(503); const said = await res.text(); expect(said).toMatch(/left as it is/); expect(said).not.toMatch(/Nothing was written/); expect(read('kms.yaml').endsWith('# mine\n')).toBe(true)
+  }, 120_000)
+  it('kms.yaml itself, where no caller lists it: refused like any file outside the data', async () => {
+    await expect(commitDataPaths(dir, ['kms.yaml'], 'x', { actor: 'operator', change: 'x' })).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, ['kms.yaml'])).rejects.toThrow(/guardrail|outside|refus/i)
   }, 120_000)
   it.each(['README.md', 'package.json', '../kms.yaml', 'data/../kms.yaml', './kms.yaml'])('the one exception is that exact name, whatever a caller lists: %s', async name => {
     const opts = { also: [name, 'kms.yaml'] as never }; await expect(commitDataPaths(dir, [name], 'x', { actor: 'operator', change: 'x' }, opts)).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, [name], opts)).rejects.toThrow(/guardrail|outside|refus/i)

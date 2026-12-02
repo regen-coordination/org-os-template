@@ -189,7 +189,7 @@ describe('connections (the window, W3): the group’s pointers, read from its ow
   it('each pointer on the subject with its state; a withdrawn one by address only; theirs drawn only when current or changed', async () => {
     writeIndex('2026-11-27T06:00:00.000Z', [QUIET_NOTE, QUIET_PROFILE])
     writePointers(pointer(PLAIN.uri, 'bafy-plain', 'funding-public-goods', 'the plain one')
-      + pointer(SHARED.uri, 'bafy-old') + pointer(GONE, 'bafy-gone') + pointer(QUIET_NOTE.uri, 'bafy-quiet') + pointer(CARBON.uri, 'bafy-carbon', 'carbon-markets'))
+      + pointer(SHARED.uri, 'bafy-old') + pointer(GONE, 'bafy-gone', 'funding-public-goods', 'gone note') + pointer(QUIET_NOTE.uri, 'bafy-quiet') + pointer(CARBON.uri, 'bafy-carbon', 'carbon-markets'))
     const shelf = await shelfViewOf(deps(), 'funding-public-goods')
     expect(shelf.connected.map(c => [c.subject, c.state])).toEqual([
       [PLAIN.uri, 'current'], [SHARED.uri, 'changed'], [GONE, 'withdrawn'], [QUIET_NOTE.uri, 'nobody'],
@@ -222,9 +222,10 @@ describe('connections (the window, W3): the group’s pointers, read from its ow
 
   it('the index too old: pointers by address only, not read, never withdrawn', async () => {
     writeIndex('2026-11-08T01:00:00.000Z')
-    writePointers(pointer(GONE, 'bafy-gone'))
+    writePointers(pointer(GONE, 'bafy-gone', 'funding-public-goods', 'unread note'))
     const shelf = await shelfViewOf(deps(), 'funding-public-goods')
     expect(shelf.connected.map(c => [c.state, c.library, c.note])).toEqual([['not-read', '', null]])
+    expect(JSON.stringify(shelf.connected)).not.toContain('unread note')
   })
 
   it('an entry’s shelf carries the file and the same flags, so Connect works from the entry page', async () => {
