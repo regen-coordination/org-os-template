@@ -93,8 +93,11 @@ describe('a group’s own library on its wall', () => {
     writeFileSync(kms, text.replace(/^\s*unreviewed: *marked.*\n/m, ''))
     const file = join(repo, `data/kb/${KIND}.yaml`), doc = parse(readFileSync(file, 'utf8')); doc.entries[DRAFT].last_reviewed = '2026-11-20'; writeFileSync(file, stringify(doc))
     const done = await publish(); expect(done.ok, JSON.stringify(done.report)).toBe(true)
-    const out = JSON.parse(readFileSync(join(repo, `public/api/${KIND}.json`), 'utf8')).items.find((n: Note) => n.title === 'Draft note')
-    expect(out).toMatchObject({ maturity: 'draft', last_reviewed: expect.stringMatching(/^2026-11-20/) }) // it is public, and carries the day: the case is real
+    const api = join(repo, `public/api/${KIND}.json`), copy = JSON.parse(readFileSync(api, 'utf8')), out = copy.items.find((n: Note) => n.title === 'Draft note')
+    // It is public, and since 959fdcd9 its copy carries no day of review: kms takes it out of an agent's note that is not a review.
+    expect(out).toMatchObject({ maturity: 'draft' }); expect('last_reviewed' in out).toBe(false)
+    // The wall's own guard, kept tested: the old day put back into the copy by hand, as a copy published before that cure has it.
+    out.last_reviewed = '2026-11-20'; writeFileSync(api, JSON.stringify(copy))
     // the draft is shared with a caveat nobody wrote (LD-2026-081 item 14): its mark says so
     const d = await drawn(); expect(d['Draft note']).toEqual(['unreviewed · caveat not yet written', undefined, undefined]); expect(d['Read note']).toEqual([BOTH, undefined, undefined])
   })
