@@ -12,7 +12,7 @@ import { isKnown, type Actor } from '../actor.ts'
 import { Refusal } from '../changes/apply.ts'
 import { MachineRefusal } from '../machines.ts'
 import { readRuleContext } from '../governance/effective.ts'
-import { diffText, isAncestor, resolveRev, showFile } from '../git.ts'
+import { diffText, isAncestor, mergesSaying, messageOf, resolveRev, showFile } from '../git.ts'
 import type { RuleSummary } from '../changes/types.ts'
 import { currentOf } from '../changes/stage.ts'
 import { OUTCOME_TTL_MS } from '../systems/reader.ts'
@@ -21,7 +21,7 @@ import { readLedger, resolveTrunk } from './ledger.ts'
 import { canWrite, cannotWrite, mayCheck, currentAttach, judgedBy, proposalContext, readOutcome, recordOutcome, type OutcomeSource } from './events.ts'
 import type { ProposeDeps } from './propose.ts'
 import { actHats, decidersOf, liveEvents, methodOf, type Proposal } from '../../lib/proposals.mjs'
-import { HOUSE_IDENT } from '../../lib/trailers.mjs'
+import { HOUSE_IDENT, TRAILER, parseTrailers } from '../../lib/trailers.mjs'
 import { gitOpsOf } from '../../lib/ops.mjs'
 import { pagesMadePublic, splitPage } from '../../lib/workspace/pages.mjs'
 import { gitPages } from '../workspace/files.ts'
@@ -289,9 +289,27 @@ async function visitRead(repo: string, actor: Actor, entry: Proposal, deps: Deta
   return attention
 }
 
-/** The diff of proposal `id` against the trunk. An open proposal's is drawn from a commit this process built from the ledger's
+/** The merge on the trunk that ratified `entry`: a merge whose trailers name the proposal and, where the ledger records it,
+ *  its decision; the newest such. Null where the trunk holds none. Reads only. */
+async function landedMerge(repo: string, trunk: string, entry: Proposal): Promise<string | null> {
+  const id = String(entry.id)
+  const closed = entry.closed !== null && typeof entry.closed === 'object' ? entry.closed as { decision?: unknown } : {}
+  const decision = typeof closed.decision === 'string' && closed.decision !== '' ? closed.decision : null
+  const words = [`${TRAILER.proposal}: ${id}`, ...(decision ? [`${TRAILER.decision}: ${decision}`] : [])]
+  for (const sha of await mergesSaying(repo, `refs/heads/${trunk}`, words)) {
+    const said = parseTrailers(await messageOf(repo, sha))
+    if (said.proposal === id && (decision === null || said.decision === decision)) return sha
+  }
+  return null
+}
+
+/** The diff of proposal `id` against the trunk. A ratified proposal's is what its merge brought: the commit ratify built from
+ *  the approved ops, against the trunk it was built on, whatever a branch of its name holds since. An open proposal's is
+ *  drawn from a commit this process built from the ledger's
  *  ops (inside the write lock, once per ops and place), never from what its branch holds: the branch only says where, its
- *  parent when that is on the trunk and holds its current rev, else the trunk's tip. A closed one's is its branch, as kept; so is an open one's while writes are off, when it holds the rev.
+ *  parent when that is on the trunk and holds its current rev, else the trunk's tip. Any other closed one's is its branch, as kept,
+ *  where the branch still holds its rev, and none, with the reason, where it does not; so is an open one's while writes are off.
+ *  Nothing is built for these: a build is a write.
  *  Null, with the reason, when there is nothing to draw. A build that failed at the proposal's rev and the trunk's tip is
  *  not tried again by a visit until one of them moves: its note is answered. */
 async function diffOf(repo: string, id: string, deps: DetailDeps): Promise<{ diff: string | null; note?: string }> {
@@ -302,6 +320,10 @@ async function diffOf(repo: string, id: string, deps: DetailDeps): Promise<{ dif
   const read = () => entriesOf(repo).find(e => String(e.id) === id) ?? null
   const draw = async (rev: string) => ({ diff: await diffText(repo, `refs/heads/${trunk}`, rev) })
   const first = read()
+  if (first && first.state === 'ratified') {
+    const merge = await landedMerge(repo, trunk, first)
+    if (merge) return { diff: await diffText(repo, `${merge}^2^`, `${merge}^2`) }
+  }
   if (first && first.state === 'open') {
     /** Where the branch stands, if that is a commit of the trunk and the branch holds the current rev; else null. */
     const standsOn = async (entry: Proposal, tip: string | null): Promise<string | null> => {
@@ -356,6 +378,10 @@ async function diffOf(repo: string, id: string, deps: DetailDeps): Promise<{ dif
   }
   if ((await resolveRev(repo, ref)) === null) {
     return { diff: null, note: `There is no diff to show: proposal ${id} is ${first?.state ?? 'not in the ledger'}, and its branch proposal/${id} is not in this repository.` }
+  }
+  // A closed proposal with nothing to read on the trunk: its branch only while it holds the rev it was closed at.
+  if (first && first.state !== 'open' && (await builtRev(repo, id)) !== first.rev) {
+    return { diff: null, note: `There is no diff to show: proposal ${id} is ${first.state}, and its branch proposal/${id} no longer holds what it proposed.` }
   }
   return draw(ref)
 }

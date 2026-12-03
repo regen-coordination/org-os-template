@@ -43,7 +43,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   'merge-file': ['-p'],
   'merge-tree': ['--write-tree', '--name-only'],
   push: [],
-  'rev-list': ['--first-parent', '--reverse', '--count'],
+  'rev-list': ['--first-parent', '--reverse', '--count', '--merges', '--grep', '--fixed-strings', '--all-match'],
   'rev-parse': ['--git-path', '--verify', '-q'],
   show: [],
   'update-index': ['-q', '--unmerged', '--refresh'],
@@ -530,6 +530,12 @@ export async function resolveRev(repo: string, rev: string): Promise<string | nu
  *  commits beneath a merge's second parent are not in it. */
 export async function trunkLine(repo: string, a: string, b: string): Promise<string[]> {
   return lines(await run('rev-list', ['--first-parent', '--reverse', `${a}..${b}`], repo))
+}
+
+/** The merge commits `rev` holds whose message has each of `words` in it (fixed strings, all of them), newest first. A
+ *  search: the caller reads each message to know what it is. */
+export async function mergesSaying(repo: string, rev: string, words: string[]): Promise<string[]> {
+  return lines(await run('rev-list', ['--merges', '--fixed-strings', '--all-match', ...words.flatMap(w => ['--grep', w]), rev], repo))
 }
 
 /** The paths that differ between two revisions (names only). */
