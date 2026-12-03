@@ -17,6 +17,7 @@ import { GLOBE_PATH, globeScript, loadsGlobe } from './v2/globe.ts'
 import { isLook, wearLook } from './v2/look.ts'
 import { buildParts, buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { MEMBERS_MODULE, middlewareSource } from './middleware.ts'
+import { usedBy } from './v2/targets/githubPages.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
 import { nameHits, pageNameProblems, sanitise, SanitiseError, type CleanStats } from './sanitise.ts'
@@ -198,7 +199,14 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   }
   if (audience === 'members' && !opts.preview) sealMembers(opts.out)
   // with no Function to send / to the page, the page is the site's index too, as it was written last
-  if (opts.static) cpSync(join(opts.out, 'site', 'portal.html'), join(opts.out, 'site', 'index.html'))
+  if (opts.static) {
+    const site = join(opts.out, 'site')
+    cpSync(join(site, 'portal.html'), join(site, 'index.html'))
+    // a link shows the page: only what it uses leaves with it, not the app's script, a font nobody names, or its model
+    const used = usedBy(site)
+    for (const rel of listFiles(site)) if (rel.startsWith('assets/') && !used.has(rel)) unlinkSync(join(site, rel))
+    unlinkSync(join(site, 'api', 'portal.json')); rmdirSync(join(site, 'api'))
+  }
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [...bare, ...(drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [])] }
 }
 

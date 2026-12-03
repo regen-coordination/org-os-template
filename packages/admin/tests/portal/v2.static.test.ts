@@ -35,6 +35,15 @@ describe('a public wall built as plain static files', () => {
     expect(readFileSync(join(out, 'site', 'robots.txt'), 'utf8')).toBe('User-agent: *\nDisallow: /\n')
   })
 
+  it('holds only what the page uses: its stylesheet and what that names, not the app\'s script, not a font nobody names, not the model', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'portal-st-d-')); mkdirSync(join(d, 'assets'))
+    writeFileSync(join(d, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title><script type="module" src="/assets/app.js"></script><link rel="stylesheet" href="/assets/s.css"></head><body><div id="root"></div></body></html>')
+    writeFileSync(join(d, 'assets', 'app.js'), 'the app'); writeFileSync(join(d, 'assets', 's.css'), '@font-face{src:url(/assets/f.woff2)}'); writeFileSync(join(d, 'assets', 'f.woff2'), 'f'); writeFileSync(join(d, 'assets', 'g.woff2'), 'g')
+    const at = (o: { static?: boolean }) => { const out = join(mkdtempSync(join(tmpdir(), 'portal-st-o-')), 'o'); return buildPortalSite({ repo: repo(HEAD + WORDED + BOARDS), name: 'c', audience: 'public', preview: true, ...o, appDist: d, out, fetch: offline }).then(() => files(join(out, 'site')).map(f => relative(join(out, 'site'), f)).sort()) }
+    expect(await at({ static: true })).toEqual(['_headers', 'assets/f.woff2', 'assets/s.css', 'index.html', 'portal.html', 'robots.txt'])
+    expect(await at({})).toEqual(['_headers', 'api/portal.json', 'assets/app.js', 'assets/f.woff2', 'assets/g.woff2', 'assets/s.css', 'portal.html', 'robots.txt'])
+  })
+
   it('a build without it keeps its Function, as before', async () => {
     expect(existsSync(join(await build(HEAD + BOARDS), 'functions', '_middleware.js'))).toBe(true)
   })

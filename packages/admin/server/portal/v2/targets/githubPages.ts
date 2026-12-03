@@ -33,7 +33,7 @@ function walk(dir: string, rel = ''): string[] {
 /** The site's files the page uses: what its HTML links or loads under /assets, and what those stylesheets point to
  *  (fonts, images), followed until nothing new is found. A wall loads no script but
  *  its globe's, when it has one, so the app's bundle stays behind. */
-function usedBy(site: string): Set<string> {
+export function usedBy(site: string): Set<string> {
   const used = new Set<string>()
   const todo = [readFileSync(join(site, 'portal.html'), 'utf8')]
   const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
