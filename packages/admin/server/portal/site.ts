@@ -76,7 +76,7 @@ export function prerenderPortal(model: PortalModel, now: Date): string {
 /** A preview is a public-shaped build that is never public: the members' headers and robots (not cached, not indexed),
  *  and the public middleware (no login). `body`, when given, is the prerendered page, put into the app's empty root;
  *  `check` reads the finished `portal.html` before anything is written, and throws to refuse it. */
-export function assembleSite(opts: { json: string; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string; scriptless?: boolean }): string[] {
+export function assembleSite(opts: { json: string; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string; scriptless?: boolean; /** Plain static files: no Function beside the site. */ static?: boolean }): string[] {
   const { json, audience, appDist, out, realm, head, body } = opts
   const kept = opts.preview ? 'members' : audience
   if (!existsSync(join(appDist, 'index.html'))) throw new Error('the app is not built: run `npm run build` in packages/admin')
@@ -108,7 +108,7 @@ export function assembleSite(opts: { json: string; audience: Audience; preview?:
   put('site/_headers', HEADERS[kept])
   put('site/robots.txt', ROBOTS[kept])
   if (opts.profile !== undefined) put('profile-table.md', opts.profile)
-  put('functions/_middleware.js', middlewareSource({ audience, realm }))
+  if (!opts.static) put('functions/_middleware.js', middlewareSource({ audience, realm }))
   return listFiles(out).sort()
 }
 
@@ -170,7 +170,7 @@ export function builtSite(out: string): { page: string; model: string; sealed: b
 /** A wall (`portal: 2`) as a site: its model read through the membrane (v2/wall.ts), drawn on the server and served
  *  as plain HTML with the app's stylesheet and none of its script (the client would draw the first shape's page
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
-export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
+export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
@@ -184,7 +184,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   const check = (html: string) => { const problems = pageNameProblems(html, peopleFile, {}); if (problems.length) throw new SanitiseError(problems) }
   const head: SiteHead = { ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
   // the wall is the page: the app's module script would mount the first shape's portal over it
-  assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true })
+  assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true, ...(opts.static ? { static: true } : {}) })
   if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
   if (isLook(wall.theme)) wearLook(opts.out, wall.theme)
@@ -197,19 +197,24 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
     check(html); writeFileSync(join(opts.out, 'site', p.file), html)
   }
   if (audience === 'members' && !opts.preview) sealMembers(opts.out)
+  // with no Function to send / to the page, the page is the site's index too, as it was written last
+  if (opts.static) cpSync(join(opts.out, 'site', 'portal.html'), join(opts.out, 'site', 'index.html'))
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [...bare, ...(drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [])] }
 }
 
-export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
+export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; /** Plain static files, for a public wall only: no Function beside the site, the page also as index.html. */ static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
   const { repo, audience } = opts
   const preview = opts.preview === true
   if (preview && audience !== 'public') throw new Error('a preview is a build of the public view only')
+  const STATIC = 'only a public wall (portal: 2) is built as plain static files: a members\' page needs its Function, and so does a portal of the first shape'
+  if (opts.static && audience !== 'public') throw new Error(STATIC)
   // a wall (`portal: 2`) is built by its own path; any other file exactly as before (spec 2026-11-27 §3.5)
   const named = opts.config ? undefined : (opts.name || listPortals(repo)[0])
   if (named !== undefined) {
     const read = readPortalFile(repo, named)
-    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}), ...(opts.static ? { static: true } : {}) })
   }
+  if (opts.static) throw new Error(STATIC)
   const portal = opts.config ?? opts.name
   const model = await buildPortalModel(repo, { view: audience, ...(preview ? { preview } : {}), ...(opts.now ? { now: opts.now } : {}), ...(portal !== undefined ? { portal } : {}) })
   if (!model) throw new Error('this instance has no portal to build (no kms canon with the network-map pack)')

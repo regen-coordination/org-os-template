@@ -129,7 +129,7 @@ describe('configFor', () => {
 
 describe('parsePortalArgs', () => {
   it('reads a command, a name and flags', () => {
-    expect(parsePortalArgs(['build', 'rkc', '--audience', 'public', '--repo', '/x'])).toEqual({ command: 'build', name: 'rkc', audience: 'public', preview: false, repo: '/x', dryRun: false })
+    expect(parsePortalArgs(['build', 'rkc', '--audience', 'public', '--repo', '/x'])).toEqual({ command: 'build', name: 'rkc', audience: 'public', preview: false, static: false, repo: '/x', dryRun: false })
     expect(parsePortalArgs(['publish', 'rkc', '--dry-run', '--repo', '/x']).dryRun).toBe(true)
     expect(parsePortalArgs(['build', '--repo', '/x']).audience).toBe('members')
   })

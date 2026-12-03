@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { readLeaveOff, type LeaveOff } from '../server/portal/v2/leaveOff.ts'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]'
 
 export interface NewArgs { command: 'new'; name: string; starter: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts). */
@@ -28,16 +28,17 @@ export function parseNewArgs(rest: string[]): NewArgs {
   return { command: 'new', name, starter, repo }
 }
 
-export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
+export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; static: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   const [command, ...rest] = argv
   if (command !== 'build' && command !== 'publish') return fail(`unknown command ${JSON.stringify(command ?? '')}`)
-  const r: ReturnType<typeof parsePortalArgs> = { command, audience: 'members', preview: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
+  const r: ReturnType<typeof parsePortalArgs> = { command, audience: 'members', preview: false, static: false, repo: process.env.INIT_CWD ?? process.cwd(), dryRun: false }
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!
     const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
     if (a === '--audience') { const v = value(); if (v !== 'members' && v !== 'public') fail(`unknown audience ${JSON.stringify(v)}`); r.audience = v as Audience }
     else if (a === '--preview') r.preview = true
+    else if (a === '--static') r.static = true // plain static files: no Function beside the site
     else if (a === '--repo') r.repo = value()
     else if (a === '--config') r.config = value()
     else if (a === '--out') r.out = value()
@@ -51,6 +52,7 @@ export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish';
   }
   // a preview is only ever looked at: never published, never members'
   if (r.preview && (r.command !== 'build' || r.audience !== 'public')) fail('--preview is a build of the public view only')
+  if (r.static && (r.command !== 'build' || r.audience !== 'public')) fail('--static is a build of the public view only')
   // a publish names what it publishes: never "the first portal" by accident
   if (r.command === 'publish' && r.name === undefined && r.config === undefined) fail('publish needs a portal name or --config <file>')
   return r
@@ -121,7 +123,7 @@ async function main(): Promise<void> {
   const index = args.index ? resolve(args.index) : undefined
   const { openIndex } = await import('../server/portal/v2/sources/index.ts')
   const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
-  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, ...(args.static ? { static: true } : {}), appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)
   console.log(`cleaned: ${r.stats.blankedSources} sources blanked, ${r.stats.droppedSources} sources dropped, ${r.stats.droppedGroup.length} entries dropped`)
