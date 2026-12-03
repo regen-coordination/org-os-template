@@ -57,9 +57,12 @@ describe('a portal\'s file is a publication', () => {
     expect(GOVERNED_FILES.filter(f => f.target === 'portals/**' || f.target === 'kms.yaml').map(f => [f.target, f.path])).toEqual([['portals/**', 'source'], ['kms.yaml', 'source']])
   })
 
-  it('the server may write a portal\'s file and kms.yaml, and still never the people file they name', () => {
+  it('the server may write a portal\'s file, and kms.yaml only where the caller names it, and still never the people file they name', () => {
     setup()
-    for (const ok of ['portals/x.yaml', 'portals/rkc.yaml', 'kms.yaml']) expect(() => assertWritablePath(repo, ok), ok).not.toThrow()
+    for (const ok of ['portals/x.yaml', 'portals/rkc.yaml']) expect(() => assertWritablePath(repo, ok), ok).not.toThrow()
+    // The seam with round two (3 Dec): kms.yaml is off the server's list; a file op of it names it (`also`), nothing else does.
+    expect(() => assertWritablePath(repo, 'kms.yaml')).toThrow(/^guardrail: refusing to write kms\.yaml/)
+    expect(() => assertWritablePath(repo, 'kms.yaml', { also: ['kms.yaml'] })).not.toThrow()
     for (const bad of ['portals/', 'kms.yml', 'private/people.yaml', 'portals/../private/people.yaml']) expect(() => assertWritablePath(repo, bad), bad).toThrow(/^guardrail: refusing to write /)
   })
 
