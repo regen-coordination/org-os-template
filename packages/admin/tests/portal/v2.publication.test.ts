@@ -85,6 +85,20 @@ describe('a portal\'s file is a publication', () => {
     expect((await (await app.request('/api/changes')).json()).ops).toHaveLength(1)
   })
 
+  it('a person changes the line of kms.yaml that names the people file and saves it: one commit, the file as staged', async () => {
+    setup()
+    const KMS = 'portal: { people: private/people.yaml }\n', NEXT = 'portal: { people: private/other.yaml }\n'
+    const before = Number(git(repo, 'rev-list --count HEAD').trim())
+    const r = await stage('kms.yaml', NEXT, blobId(KMS))
+    expect(r.status, await r.clone().text()).toBe(200)
+    expect((await r.json()).classes).toEqual(['publication'])
+    const a = await app.request('/api/changes/apply', json({}))
+    expect(a.status, await a.clone().text()).toBe(200)
+    expect(read('kms.yaml')).toBe(NEXT)
+    expect(Number(git(repo, 'rev-list --count HEAD').trim())).toBe(before + 1)
+    expect(git(repo, 'status --porcelain')).toBe('')
+  })
+
   it('the line of kms.yaml that names the people file is changed the same way: an agent may not save it', async () => {
     setup({ agent: true })
     const KMS = 'portal: { people: private/people.yaml }\n'
