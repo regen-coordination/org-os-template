@@ -15,6 +15,10 @@ import { classOf, governedClassOf } from '../../lib/change-classes.mjs'
 import { GOVERNED_FILES } from '../../app/src/editors.ts'
 import { blobId } from '../../server/workspace/files.ts'
 import { assertWritablePath } from '../../server/git.ts'
+import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
+import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 
 let repo: string
 let app: Hono
@@ -85,5 +89,59 @@ describe('a portal\'s file is a publication', () => {
     expect((await r.json()).classes).toEqual(['publication'])
     expect((await app.request('/api/changes/apply', json({}))).status).not.toBe(200)
     expect(read('kms.yaml')).toBe(KMS)
+  })
+})
+
+/** The Hub as served: the change routes and the walls' routes on one app (server/serve.ts mounts both). `first`: an instance
+ *  with no portal yet, so no portals/ folder. */
+function served(o: { agent?: boolean; first?: boolean } = {}) {
+  if (o.first) {
+    repo = makeChangeRepo(SOLO)
+    if (o.agent) { writeFileSync(join(repo, 'data', 'members.yaml'), MEMBERS_YAML.replace('    name: "Steward A"\n', '    name: "Steward A"\n    kind: "agent"\n')); git(repo, 'add -A'); git(repo, 'commit -qm "fixture: an agent"') }
+  } else setup(o)
+  const appDist = mkdtempSync(join(tmpdir(), 'portal-pub-d-'))
+  writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
+  // as serve.ts does: through createApp's extend, so the routes come before its /api/* catch-all
+  app = createApp(repo, a => mountWalls(a, { repo, appDist, fetch: (() => { throw new Error('nothing is fetched here') }) as unknown as typeof fetch }))
+}
+/** New portal, as the Hub's page does it (app/src/pages/Portals.tsx): the starter's file, then staged with no base. */
+async function newPortal(name: string, starter = 'project') {
+  const f = await (await app.request(`/api/walls/new?name=${name}&starter=${starter}`)).json() as { path: string; text: string }
+  const r = await app.request('/api/changes/ops', json({ ops: [{ op: 'file', path: f.path, text: f.text, base: null }] }))
+  return { f, r }
+}
+
+describe('New portal works in the Hub', () => {
+  it('a person makes a group\'s first portal: the starter staged, saved in one commit, and it reads', async () => {
+    served({ first: true })
+    const before = Number(git(repo, 'rev-list --count HEAD').trim())
+    const { f, r } = await newPortal('garden')
+    expect(f.path).toBe('portals/garden.yaml')
+    expect(r.status, await r.clone().text()).toBe(200)
+    expect((await r.json()).classes).toEqual(['publication'])
+    const a = await app.request('/api/changes/apply', json({}))
+    expect(a.status, await a.clone().text()).toBe(200)
+    expect(read('portals/garden.yaml')).toBe(f.text)
+    expect(Number(git(repo, 'rev-list --count HEAD').trim())).toBe(before + 1)
+    expect(parseWallConfig(read('portals/garden.yaml'), 'garden').starter).toBe('project')
+    expect((await (await app.request('/api/walls')).json()).portals.map((p: { name: string }) => p.name)).toEqual(['garden'])
+  })
+
+  it('beside a portal there already: a second one, and the first untouched', async () => {
+    served()
+    const { r } = await newPortal('second', 'network')
+    expect(r.status, await r.clone().text()).toBe(200)
+    expect((await app.request('/api/changes/apply', json({}))).status).toBe(200)
+    expect(read('portals/x.yaml')).toBe(PORTAL)
+    expect(parseWallConfig(read('portals/second.yaml'), 'second').starter).toBe('network')
+  })
+
+  it('an agent stages a new portal, and it is not made: no file, the change still staged', async () => {
+    served({ agent: true, first: true })
+    const { r } = await newPortal('garden')
+    expect(r.status, await r.clone().text()).toBe(200)
+    expect((await app.request('/api/changes/apply', json({}))).status).not.toBe(200)
+    expect(existsSync(join(repo, 'portals', 'garden.yaml'))).toBe(false)
+    expect((await (await app.request('/api/changes')).json()).ops).toHaveLength(1)
   })
 })
