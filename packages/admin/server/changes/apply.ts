@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { knowledgeFileDef, registriesOf, registryDef, registryFileOf, type RegistryDef } from '../registries.ts'
 import { parseForWrite, entriesFromText, updatedText, createdText, deletedText, knowledgeEntries } from '../registry.ts'
-import { assertWritablePath, commitPaths, restageDataPaths, uncommittedDataPaths, hiddenDataPaths, type GitIdent } from '../git.ts'
+import { assertWritablePath, commitPaths, restageDataPaths, uncommittedDataPaths, hiddenDataPaths, type CommitOptions, type GitIdent } from '../git.ts'
 import { assertGitSafe, gitSafetyProblems } from '../private/guard.ts'
 import { commitPolicy, readConfig } from '../visibility/config.ts'
 import { HttpError } from '../errors.ts'
@@ -81,9 +81,9 @@ const firstLine = (err: unknown) => (err instanceof Error ? err.message : String
  * write, so the write is refused (409 `DIRTY`, `paths` naming every such file). The sentence names the first
  * file. Shared by Apply and the proposal ledger, so neither is a way around the other.
  */
-export async function guardFiles(repo: string, rels: string[]): Promise<void> {
-  const hiddenAll = await hiddenDataPaths(repo, rels)
-  const dirtyAll = await uncommittedDataPaths(repo, rels)
+export async function guardFiles(repo: string, rels: string[], opts: Pick<CommitOptions, 'also'> = {}): Promise<void> {
+  const hiddenAll = await hiddenDataPaths(repo, rels, opts)
+  const dirtyAll = await uncommittedDataPaths(repo, rels, opts)
   const paths = [...new Set([...hiddenAll.map(h => h.path), ...dirtyAll])]
   const [hidden] = hiddenAll
   if (hidden) {
@@ -145,9 +145,11 @@ export async function applyOps(repo: string, all: StageOp[], opts: ApplyOptions)
     }
   }
   const rels = [...recordRels, ...fileOps.map(op => op.path), ...assetsIn.map(a => a.path)]
+  // kms.yaml is written only where a caller names it (git.ts `also`): here, a file op of it, a person's save of it whole.
+  const also: CommitOptions['also'] = fileOps.some(op => op.path === 'kms.yaml') ? ['kms.yaml'] : []
 
   // 1. The reviewed save's guards, over every file this apply writes.
-  await guardFiles(repo, rels)
+  await guardFiles(repo, rels, { also })
   await opts.precheck?.()
 
   // 2. Each file as it is now; one the YAML library cannot rewrite is refused for what is wrong with it.
@@ -316,7 +318,7 @@ export async function applyOps(repo: string, all: StageOp[], opts: ApplyOptions)
     step = 'commit'
     // The last step in this try: commitPaths throws only when no commit was made, so the put-back
     // below never runs over a change git already holds.
-    const made = await commitPaths(repo, changed.map(s => s.rel), opts.message, opts.trailers, { ident: opts.ident })
+    const made = await commitPaths(repo, changed.map(s => s.rel), opts.message, opts.trailers, { ident: opts.ident, also })
     // DAO-OS L6 R-9a (Task 9): a page or record this commit deletes takes its conversation with it (queued, never awaited).
     try { targetsGone(repo, goneOfFiles(repo, changed.filter(c => c.bytes === undefined))) } catch { /* the commit stands */ }
     return { commit: made }
@@ -330,12 +332,12 @@ export async function applyOps(repo: string, all: StageOp[], opts: ApplyOptions)
     let staged = ''
     const tracked = changed.filter(s => s.before !== null).map(s => s.rel)
     if (tracked.length > 0) {
-      await restageDataPaths(repo, tracked).catch(() => {
+      await restageDataPaths(repo, tracked, { also }).catch(() => {
         staged = ' The git index may still hold the refused change: run `git status` in the repository.'
       })
     }
     // A new file: `add` records its removal if the refused commit had staged it; if it never was, there is nothing to put back.
-    for (const s of changed.filter(c => c.before === null)) await restageDataPaths(repo, [s.rel]).catch(() => {})
+    for (const s of changed.filter(c => c.before === null)) await restageDataPaths(repo, [s.rel], { also }).catch(() => {})
     const names = listed(changed.map(s => s.rel))
     const why = step === 'commit' ? `git refused the commit to ${names} (${firstLine(err)})` : `${names} could not be written (${firstLine(err)})`
     const back = lost.length === 0

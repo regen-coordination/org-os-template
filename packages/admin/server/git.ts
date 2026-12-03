@@ -61,7 +61,8 @@ export interface GitIdent { name: string; email: string }
  *  absent, by git's configured identity, as 0.6. `allowEmpty`: `commitPaths` with no paths makes an empty commit (the
  *  record of a change to private data, L5 spec §10.3) instead of refusing. One options object for every commit helper
  *  (controller ruling P11). */
-/** `also`: a file outside what the server writes that this one caller names and writes itself (kms.yaml's address). */
+/** `also`: a file outside what the server writes that a caller names and writes itself: kms.yaml, by its address route and
+ *  by a person's save of it whole in the tray (a file op, class publication). */
 export interface CommitOptions { ident?: GitIdent; allowEmpty?: boolean; also?: readonly 'kms.yaml'[] }
 
 const ALSO = 'kms.yaml'
@@ -252,9 +253,11 @@ const firstLine = (text: string): string => text.trim().split('\n')[0] ?? ''
 /** The files the server may write: the records, the pages, the identity files and the agent layer. `<dir>/` is
  *  everything under it, a portal's file among them. DECISIONS.md is ratify's alone (`{ ratify: true }`). */
 // `knowledge/connected.yaml`: the library's connections (the window, W3), the one file under knowledge/ the server writes.
-const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md', 'knowledge/connected.yaml', 'kms.yaml']
+// kms.yaml is not on it: only a caller that names it writes it (`also`), so no third caller can.
+const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md', 'knowledge/connected.yaml']
 // `federation/outgoing/` is the node's own requests to join a network (N2 Task 8); governed as class identity.
 // `portals/` and `kms.yaml` are publications (portal screen spec §12, 1): the screen's file, staged whole; a person saves it.
+// kms.yaml through `also`, above.
 const WRITABLE_DIRS = ['data/', 'pages/', 'memory/', 'docs/plans/', 'docs/agent-plans/', 'federation/outgoing/', 'portals/']
 /** Never written, whatever a list says: git's own, the platform's private state, and what is generated from the records. */
 const NEVER: readonly [string, string][] = [
@@ -267,10 +270,10 @@ const NEVER: readonly [string, string][] = [
  * Throws, before any git runs, unless the server may write `path` (DAO-OS L6 §11.3): a plain path relative to the
  * repository (no `.` or `..` segment, nothing absolute, nothing git could read as a flag) under `data/`, `pages/`,
  * `memory/`, `docs/plans/` or `docs/agent-plans/`, `federation/outgoing/`, `portals/`, or exactly `IDENTITY.md`, `federation.yaml`, `MEMORY.md`,
- * `HEARTBEAT.md` or `kms.yaml`; `DECISIONS.md` only with `ratify`. Never `.git/`, `.org-os/` or `.well-known/`. A path git ignores is
+ * `HEARTBEAT.md`; `kms.yaml` only where the caller names it (`also`); `DECISIONS.md` only with `ratify`. Never `.git/`, `.org-os/` or `.well-known/`. A path git ignores is
  * `commitPaths`' to refuse: it takes git to know.
  */
-export function assertWritablePath(repo: string, path: string, opts: { ratify?: boolean } = {}): void {
+export function assertWritablePath(repo: string, path: string, opts: { ratify?: boolean } & Pick<CommitOptions, 'also'> = {}): void {
   const refuse = (why: string): never => { throw new Error(`guardrail: refusing to write ${path}: ${why}.`) }
   if (typeof path !== 'string' || path === '') refuse('there is no path')
   if (isAbsolute(path) || path.startsWith('/')) refuse('it is an absolute path, and the server writes only inside the repository')
@@ -280,14 +283,15 @@ export function assertWritablePath(repo: string, path: string, opts: { ratify?: 
   if (!resolve(repo, path).startsWith(resolve(repo) + sep)) refuse('it is outside the repository')
   for (const [dir, why] of NEVER) if (path.startsWith(dir)) refuse(why)
   if (path === 'DECISIONS.md') { if (opts.ratify) return; refuse('it is written by ratify only') }
+  if (namedAlso(path, opts)) return
   if (WRITABLE_FILES.includes(path) || WRITABLE_DIRS.some(dir => path.startsWith(dir) && path.length > dir.length)) return
-  refuse('it is not a file the server writes (data/, pages/, portals/, federation/outgoing/, IDENTITY.md, federation.yaml, kms.yaml and the agent layer)')
+  refuse('it is not a file the server writes (data/, pages/, portals/, federation/outgoing/, IDENTITY.md, federation.yaml and the agent layer)')
 }
 
 /** Which of `paths` differ from the last commit, staged or not. A save commits
  *  the whole file, so edits already sitting in it would be committed with it. */
-export async function uncommittedDataPaths(repo: string, paths: string[]): Promise<string[]> {
-  for (const p of paths) assertWritablePath(repo, p)
+export async function uncommittedDataPaths(repo: string, paths: string[], opts: Pick<CommitOptions, 'also'> = {}): Promise<string[]> {
+  for (const p of paths) assertWritablePath(repo, p, opts)
   const status = await simpleGit(repo).status(['--', ...paths])
   return status.files.map(f => f.path)
 }
@@ -298,8 +302,8 @@ export interface HiddenPath { path: string; flag: 'assume-unchanged' | 'skip-wor
  *  --assume-unchanged` or `--skip-worktree`). `git status` calls such a file
  *  clean whatever it holds, so `uncommittedDataPaths` cannot speak for it.
  *  `git ls-files -v` marks the first with a lower-case letter, the second with S. */
-export async function hiddenDataPaths(repo: string, paths: string[]): Promise<HiddenPath[]> {
-  for (const p of paths) assertWritablePath(repo, p)
+export async function hiddenDataPaths(repo: string, paths: string[], opts: Pick<CommitOptions, 'also'> = {}): Promise<HiddenPath[]> {
+  for (const p of paths) assertWritablePath(repo, p, opts)
   return hiddenOf(repo, paths)
 }
 

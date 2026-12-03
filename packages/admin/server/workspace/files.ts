@@ -261,7 +261,8 @@ export function filePathErrors(repo: string, op: FileOp): RecordError[] {
   const refused = wholeFileRefusal(editor)
   if (refused !== null) return no(refused)
   if (editor === null || governedClassOf(op.path) === null) return no(NOT_GOVERNED(op.path))
-  try { assertWritablePath(repo, op.path) } catch (err) {
+  // A file op is the one way a person saves kms.yaml whole (class publication), so it names it (git.ts `also`).
+  try { assertWritablePath(repo, op.path, { also: ['kms.yaml'] }) } catch (err) {
     return no(`${(err instanceof Error ? err.message : String(err)).replace(/^guardrail: /, 'Not staged: ')} Nothing was staged.`)
   }
   if (placeRefused(repo, op.path)) return no(NOT_GOVERNED(op.path))
