@@ -18,7 +18,7 @@ import { assetHeaders, INSTANCE_ASSETS_PREFIX, readInstanceAsset } from './insta
 import { storeAccess } from './private/ops.ts'
 import { reconcilePrivate } from './private/proposals.ts'
 import { repoStatus } from './git.ts'
-import { watchData, watchPaths } from './watcher.ts'
+import { watchData, watchPaths, watching } from './watcher.ts'
 import { ADAPTERS, ResourceStore } from './resources/index.ts'
 import type { AdapterContext } from './resources/types.ts'
 import { mountResources } from './resources/routes.ts'
@@ -566,8 +566,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
       emit = broadcast
       federationChanged = () => { store.invalidateAdapter('federation'); store.invalidateAdapter('fleet'); scheduleRefresh() }
       afterJob = op => { const known = opById(op); if (known) for (const name of refreshedAdapters(known)) store.invalidateAdapter(name); scheduleRefresh() }
-      const resourceWatcher = watchPaths(repo, store.watchPaths().filter(p => existsSync(join(repo, p))),
-        rel => { if (store.invalidate(rel)) scheduleRefresh() })
+      const resourcePaths = store.watchPaths().filter(p => existsSync(join(repo, p)))
+      const resourceWatcher = watchPaths(repo, resourcePaths, rel => { if (store.invalidate(rel)) scheduleRefresh() })
       const crewPoll = setInterval(() => {
         if (store.liveSeats()) { store.invalidateAdapter('crew'); scheduleRefresh() }
       }, CREW_POLL_MS)
@@ -580,7 +580,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
       const presenceSweep = setInterval(() => presence.sweep(), PRESENCE_BEAT_MS / 4)
       presenceSweep.unref()
       // The baseline the first resources-changed is measured from, and each resource's level then.
-      store.refresh().then(async () => events.noteGraph(await store.graph())).catch(reportRefreshFailure).then(() => systemsRetry.afterRefresh())
+      const baseline = store.refresh().then(async () => events.noteGraph(await store.graph())).catch(reportRefreshFailure).then(() => systemsRetry.afterRefresh())
       attention.onChange = () => { store.invalidateAdapter('server'); scheduleRefresh() }
       const remoteWatch = hosted ? new RemoteWatch({ repo, fetch, everyMs: REMOTE_RECHECK_MS, attention }) : null
       remoteWatch?.start()
@@ -610,7 +610,10 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
       } : undefined
       const backups = privateStore ? scheduleBackups({ store: privateStore, repo, hosted, attention, everyMs: backupEveryMs, ...(backupEnv ? { env: backupEnv } : {}) }) : null
 
-      resolve({
+      // The Hub says it has started only once it hears every file it watches and its first reading of the resources is
+      // made: a change before then was told to nobody (not heard yet, or already held by that first reading).
+      void Promise.all([watching(watcher, 1), watching(decisionsWatcher, 1), watching(pagesWatcher, 1),
+        watching(resourceWatcher, resourcePaths.length), baseline]).then(() => resolve({
         port: (server.address() as AddressInfo).port,
         startBranch,
         privateStore,
@@ -649,7 +652,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
           await emailSignIn?.settled()
           privateStore?.close()
         },
-      })
+      }))
     })
   })
 }

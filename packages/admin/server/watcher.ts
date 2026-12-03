@@ -27,6 +27,18 @@ export function watchData(repo: string, onChange: (registry: string) => void, op
   return watcher
 }
 
+/** Settles once `watcher` watches the `paths` it was given (chokidar's 'ready'; a path that is not there is ready at
+ *  once), at once when it was given none (chokidar never says ready then), and never later than `capMs`, so a start is
+ *  not held by a watcher that cannot say it. */
+export function watching(watcher: FSWatcher, paths: number, capMs = 5000): Promise<void> {
+  if (paths === 0) return Promise.resolve()
+  return new Promise(done => {
+    const cap = setTimeout(done, capMs)
+    cap.unref()
+    watcher.once('ready', () => { clearTimeout(cap); done() })
+  })
+}
+
 /** Watch repository-relative paths, files or folders; report each change as a repository-
  *  relative path written with `/`, which is what the resource store's adapters watch. */
 export function watchPaths(repo: string, rels: string[], onChange: (rel: string) => void, options?: ChokidarOptions): FSWatcher {
