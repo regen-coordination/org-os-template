@@ -11,6 +11,8 @@
     { "registry": "invites", "class": "identity" },
     { "path": "federation/**", "class": "identity" },
     { "registry": "visibility", "class": "publication" },
+    { "path": "portals/**", "class": "publication" },
+    { "path": "kms.yaml", "class": "publication" },
     { "path": "pages/**", "class": "workspace" },
     { "registry": "tasks", "class": "workspace" },
     { "registry": "meetings", "class": "workspace" },

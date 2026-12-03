@@ -329,6 +329,8 @@ A document registry's page links to the source editor (`/files/<path>`), where i
 | an instance’s own data files outside the registry list, such as data/horizon.yaml and data/access-grants.yaml | The source editor (/files/<path>): the file edited whole, staged into your change, checked when staged and again when applied. Rules govern each as a record of the org. |
 | data/collections.yaml, the collections and their saved views | The source editor (/files/<path>): the file edited whole, staged into your change, checked when staged and again when applied. New collection and Save view on the Workspace write their definitions through their own routes. |
 | memory/**; MEMORY.md; HEARTBEAT.md; docs/plans/**; docs/agent-plans/** | The source editor (/files/<path>): the file edited whole, staged into your change, checked when staged and again when applied. The agents’ own tools commit it too. A viewer signed in to the Hub reads it only when they decide under its workspace rule (0.7.1). |
+| portals/, the portals’ files | The source editor (/files/<path>): the file edited whole, staged into your change, checked when staged and again when applied. The portal’s screen stages it too. Each is a publication: an agent may prepare a change, and only a person saves it. |
+| kms.yaml, the library’s settings, with the file a portal checks names against | The source editor (/files/<path>): the file edited whole, staged into your change, checked when staged and again when applied. A publication: an agent may prepare a change, and only a person saves it. |
 
 ## The workspace
 

@@ -43,6 +43,10 @@ export const EDITORS = Object.freeze([
   row('data/library.yaml', 'records', 'library'),
   row('data/governance.yaml', 'governance', 'rules+source'),
   row('data/visibility.yaml', 'publication', 'visibility+source'),
+  // A portal's file is a publication (spec 2026-11-29-portal-screen-design §12, 1), and so is kms.yaml, whose `portal.people`
+  // names the file every title is checked against: the Hub's screen stages them whole; an agent prepares, a person saves.
+  row('portals/**', 'publication', 'source'),
+  row('kms.yaml', 'publication', 'source'),
   row('data/collections.yaml', 'workspace', 'collections+source'),
   row('data/finances.yaml', 'records', 'source'),
   row('data/knowledge-manifest.yaml', 'records', 'source'),

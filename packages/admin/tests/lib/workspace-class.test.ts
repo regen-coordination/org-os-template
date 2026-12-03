@@ -52,6 +52,8 @@ describe('the class table (L6 §3.1)', () => {
         { registry: 'invites', class: 'identity' },
         { path: 'federation/**', class: 'identity' },
         { registry: 'visibility', class: 'publication' },
+        { path: 'portals/**', class: 'publication' },
+        { path: 'kms.yaml', class: 'publication' },
         ...WORKSPACE_ROWS,
         { registry: '*', class: 'records' },
       ],
