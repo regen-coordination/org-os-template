@@ -239,7 +239,7 @@ function FindTable({ id, board, of }: { id: string; board: BoardModel; of?: Open
   const kinds = [...new Set(rows.map(r => r.kind).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b)).slice(0, FIND_KINDS)
   const radios = (legend: string, all: string, k: 's' | 'k', values: string[]) => values.length > 1 && (
     <fieldset className="wall-find-f"><legend>{legend}</legend>
-      <label><input type="radio" className="wall-fq-all" name={`find-${k}-${id}`} value="all" defaultChecked />{all}</label>
+      <label><input type="radio" name={`find-${k}-${id}`} value="all" defaultChecked />{all}</label>
       {values.map((v, i) => <label key={v}><input type="radio" className={`wall-fq-${k}${i}`} name={`find-${k}-${id}`} value={v} />{v}</label>)}
     </fieldset>
   )

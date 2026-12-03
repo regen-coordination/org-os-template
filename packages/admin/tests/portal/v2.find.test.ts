@@ -64,7 +64,7 @@ describe('a table narrowed by subject and kind, with no script', () => {
 
   it('narrows by subject: one radio for each subject, and all of them first; no kind where the notes say none', async () => {
     const r = repo(), h = await html(r, wall('  - { kind: collections, source: { shelves: true } }\n', { shelves: SHELVES }))
-    expect(h).toMatch(/<fieldset class="wall-find-f"><legend>Subject<\/legend><label><input type="radio" class="wall-fq-all" name="find-s-board-1" checked="" value="all"\/>All subjects<\/label><label><input type="radio" class="wall-fq-s0" name="find-s-board-1" value="Soil"\/>Soil<\/label><label><input type="radio" class="wall-fq-s1" name="find-s-board-1" value="Water"\/>Water<\/label><\/fieldset>/)
+    expect(h).toMatch(/<fieldset class="wall-find-f"><legend>Subject<\/legend><label><input type="radio" name="find-s-board-1" checked="" value="all"\/>All subjects<\/label><label><input type="radio" class="wall-fq-s0" name="find-s-board-1" value="Soil"\/>Soil<\/label><label><input type="radio" class="wall-fq-s1" name="find-s-board-1" value="Water"\/>Water<\/label><\/fieldset>/)
     expect(h).not.toContain('<legend>Kind</legend>')
     expect(rowTags(h)).toEqual([' class="wall-fr wall-fs-0"', ' class="wall-fr wall-fs-0"', ' class="wall-fr wall-fs-1"'])
   })
