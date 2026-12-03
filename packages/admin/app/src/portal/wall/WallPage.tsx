@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { BoardModel, Standing, WallCard, WallModel } from './wall.model.ts'
 import { LAND } from './land.ts'
-import { FROM_A_TEST, STANDINGS, isLook, variantsOf } from './wall.model.ts'
+import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from './wall.model.ts'
 import { layTies } from './ties.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
 import { PortalTop } from '../PortalTop.tsx'
@@ -94,7 +94,7 @@ function Headline({ text, accent }: { text: string; accent?: string | undefined 
 }
 
 /** The kinds drawn one way only have no switch. */
-const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map', globe: 'Globe', flat: 'Flat map', stream: 'Stream', ledger: 'Ledger', tiles: 'Tiles', grid: 'Grid' }
+const VARIANT_WORDS: Record<string, string> = { rows: 'Rows', cards: 'Cards', map: 'Map', globe: 'Globe', flat: 'Flat map', stream: 'Stream', ledger: 'Ledger', tiles: 'Tiles', grid: 'Grid', table: 'Table' }
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** "27 Nov 2026" from a day. */
@@ -230,12 +230,42 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
 
 const FILTERS = [['all', 'All'], ['updates', 'Updates'], ['notes', 'Notes']] as const
 
+/** A Collections board's table (spec 2026-11-29 §12, 4; C2): its notes, narrowed by subject and by kind with radio inputs and
+ *  the stylesheet's `:has`, no script. Without `:has` every row shows. A radio for each of the first FIND_SUBJECTS subjects (in
+ *  the board's order) and FIND_KINDS kinds (by name), where there are two or more; the browser's own find finds a word. */
+function FindTable({ id, board, of }: { id: string; board: BoardModel; of?: OpenOf | undefined }) {
+  const rows = board.find ?? []
+  const subjects = [...new Set(rows.map(r => r.subject).filter((v): v is string => !!v))].slice(0, FIND_SUBJECTS)
+  const kinds = [...new Set(rows.map(r => r.kind).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b)).slice(0, FIND_KINDS)
+  const radios = (legend: string, all: string, k: 's' | 'k', values: string[]) => values.length > 1 && (
+    <fieldset className="wall-find-f"><legend>{legend}</legend>
+      <label><input type="radio" className="wall-fq-all" name={`find-${k}-${id}`} value="all" defaultChecked />{all}</label>
+      {values.map((v, i) => <label key={v}><input type="radio" className={`wall-fq-${k}${i}`} name={`find-${k}-${id}`} value={v} />{v}</label>)}
+    </fieldset>
+  )
+  return (
+    <div className="wall-find">
+      {radios('Subject', 'All subjects', 's', subjects)}
+      {radios('Kind', 'All kinds', 'k', kinds)}
+      <div className="wall-table-f" tabIndex={0} role="region" aria-label={`${board.heading}, a table`}>
+        <table className="wall-table"><thead><tr>{['Note', 'Kind', 'Subject', 'Library', 'When', 'It says'].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => {
+            const s = r.subject ? subjects.indexOf(r.subject) : -1, k = r.kind ? kinds.indexOf(r.kind) : -1, it = r.card !== undefined ? board.items[r.card] : undefined
+            return <tr key={i} className={['wall-fr', s >= 0 ? `wall-fs-${s}` : '', k >= 0 ? `wall-fk-${k}` : ''].filter(Boolean).join(' ')}>
+              <td>{r.href ? <a href={r.href}>{r.title}</a> : r.title}{it && <Open it={it} of={of} />}</td><td>{r.kind}</td><td>{r.subject}</td><td>{r.library}</td><td>{r.date && [r.dated, shortDay(r.date.slice(0, 10))].filter(Boolean).join(' ')}</td><td>{r.says}</td></tr>
+          })}</tbody></table>
+      </div>
+    </div>
+  )
+}
+
 /** The boards whose rows lead with the item's text, its title being the kind of thing it is (a note, a need, a licence).
  *  Every other row leads with the title, as its card does. */
 const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites', 'map'])
 
 function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board: BoardModel; variant: string; look: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
   const { kind, items } = board
+  if (variant === 'table') return <FindTable id={id} board={board} of={of} />
   // each subject of a commons beside its own notes; a phone reads the subject first
   if (board.shelves) return <>{board.shelves.map(s => (
     <section className="wall-shelf" key={s.name}>

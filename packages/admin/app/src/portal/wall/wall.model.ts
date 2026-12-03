@@ -20,7 +20,9 @@ export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
 /** The six themes of the form that was chosen (LD-2026-054). The form is theirs: a wall in any other theme draws as it did. */
 export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
 export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly string[]).includes(theme)
-const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows'] }
+const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows', 'table'] }
+/** How many subjects and kinds a Collections board's table has a radio for: what the stylesheet narrows (portal.css). */
+export const FIND_SUBJECTS = 16, FIND_KINDS = 8
 /** What a board is called where its file gives it no heading. */
 export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
@@ -62,6 +64,9 @@ export interface WallCopy { title: string; eyebrow?: string; headline: string; d
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }
 /** A count at the top of a wall: how many, of what, read from where and when. */
 export interface WallCount { from?: WallFrom['kind']; label: string; n: number; unit: string; text?: string; when?: string }
+/** A row of a Collections board's table (spec 2026-11-29 §12, 4): facts of a note, nothing it says. `card`: the item whose card it opens. */
+export interface WallFind { title: string; href?: string; subject?: string; kind?: string; library?: string; /** Its day, and what the day is of. */ date?: string; dated?: string
+  /** What every drawing says of it: its mark, and the caveat its line gives. */ says?: string; card?: number }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
   /** Its own page, where it has one and draws less than it reads: how many are on it. */
@@ -79,6 +84,8 @@ export interface BoardModel {
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
   today?: string[]; next?: string[]
+  /** The notes its table holds: those it draws, or, on a group's own library, all of them. */
+  find?: WallFind[]
 }
 export interface WallModel {
   name: string; theme: string; copy: WallCopy; boards: BoardModel[]

@@ -9,7 +9,7 @@ import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
-import { readOwnLibrary } from './sources/own.ts'
+import { ownFacts, readOwnLibrary } from './sources/own.ts'
 import { statesAmount, titleRule } from './titles.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
@@ -203,6 +203,15 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (b.kind === 'collections' && 'index' in s) { const c = collectionsOf(board.items, s.index.subjects ?? 1, s.index.limit); board = { ...board, variant: b.variant ?? (variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(config.shelves!, board.items) }
     if (look) { const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards } }
+    // the table (§12, 4): on a group's own library all its notes, under the same rule for names; anywhere else what the board draws
+    if (look && b.kind === 'collections') {
+      const own = 'library' in s && 'own' in s.library
+      board = { ...board, find: own
+        ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= titleRule(repo))(noteTitle(i))).map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(i.meta ? { says: i.meta } : {}) }))
+        : board.items.map((it, i) => { const c = board.cards?.[i]; const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
+            const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = c ? c.review : it.meta
+            return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c ? { card: i } : {}) } }) }
+    }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)

@@ -79,7 +79,7 @@ describe('the Collections board', () => {
   it('draws each subject in its own section, its left column first, so that a phone reads it above the notes', async () => {
     const h = html(await build()); const a = h.indexOf('Starting a place'), c = h.indexOf('What a place is'), d = h.indexOf('Money')
     expect(h).toContain('wall-shelf'); expect(a).toBeLessThan(c); expect(c).toBeLessThan(d)
-    expect((h.match(/class="wall-shelf"/g) ?? []).length).toBe(2 * variantsOf('collections', 'meadow').length)
+    expect((h.match(/class="wall-shelf"/g) ?? []).length).toBe(2 * variantsOf('collections', 'meadow').filter(v => v !== 'table').length) // the table is one, narrowed by subject
     for (const s of ['3 notes from 2 libraries', 'Reed Library', 'Grove Commons', 'What someone starting needs.']) expect(h, s).toContain(s)
   })
   it('plain themes draw it too, each note under its subject', async () => { const h = html(await build({ theme: 'plain' })); expect(h).toContain('Starting a place'); expect(h).toContain('3 notes from 2 libraries') })

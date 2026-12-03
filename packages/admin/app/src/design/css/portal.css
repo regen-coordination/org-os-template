@@ -360,6 +360,9 @@
 .wall-board-h:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-board-h h2 { margin: 0; }
 .wall-board-b { display: grid; gap: var(--sp-12); min-inline-size: 0; padding: 0 var(--sp-12) var(--sp-12); }
+.wall-find-f { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-12); padding: 0; border: 0; font-size: var(--fs-meta); }
+.wall-find-f legend { float: left; margin-right: var(--sp-8); color: var(--mute); }
+.wall-find-f label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
 .wall-variants { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: 0; border: 0; color: var(--mute); font-size: var(--fs-meta); }
 .wall-variants label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
 .wall-pane { min-inline-size: 0; }
@@ -372,7 +375,33 @@
   .wall-board:has(.wall-v-stream:checked) .wall-pane:not(.wall-pane-stream),
   .wall-board:has(.wall-v-ledger:checked) .wall-pane:not(.wall-pane-ledger),
   .wall-board:has(.wall-v-tiles:checked) .wall-pane:not(.wall-pane-tiles),
-  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid) { display: none; }
+  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid),
+  .wall-board:has(.wall-v-table:checked) .wall-pane:not(.wall-pane-table) { display: none; }
+  /* a Collections board's table, narrowed by subject and kind (WallPage FindTable; FIND_SUBJECTS 16, FIND_KINDS 8) */
+  .wall-find:has(.wall-fq-s0:checked) .wall-fr:not(.wall-fs-0),
+  .wall-find:has(.wall-fq-s1:checked) .wall-fr:not(.wall-fs-1),
+  .wall-find:has(.wall-fq-s2:checked) .wall-fr:not(.wall-fs-2),
+  .wall-find:has(.wall-fq-s3:checked) .wall-fr:not(.wall-fs-3),
+  .wall-find:has(.wall-fq-s4:checked) .wall-fr:not(.wall-fs-4),
+  .wall-find:has(.wall-fq-s5:checked) .wall-fr:not(.wall-fs-5),
+  .wall-find:has(.wall-fq-s6:checked) .wall-fr:not(.wall-fs-6),
+  .wall-find:has(.wall-fq-s7:checked) .wall-fr:not(.wall-fs-7),
+  .wall-find:has(.wall-fq-s8:checked) .wall-fr:not(.wall-fs-8),
+  .wall-find:has(.wall-fq-s9:checked) .wall-fr:not(.wall-fs-9),
+  .wall-find:has(.wall-fq-s10:checked) .wall-fr:not(.wall-fs-10),
+  .wall-find:has(.wall-fq-s11:checked) .wall-fr:not(.wall-fs-11),
+  .wall-find:has(.wall-fq-s12:checked) .wall-fr:not(.wall-fs-12),
+  .wall-find:has(.wall-fq-s13:checked) .wall-fr:not(.wall-fs-13),
+  .wall-find:has(.wall-fq-s14:checked) .wall-fr:not(.wall-fs-14),
+  .wall-find:has(.wall-fq-s15:checked) .wall-fr:not(.wall-fs-15),
+  .wall-find:has(.wall-fq-k0:checked) .wall-fr:not(.wall-fk-0),
+  .wall-find:has(.wall-fq-k1:checked) .wall-fr:not(.wall-fk-1),
+  .wall-find:has(.wall-fq-k2:checked) .wall-fr:not(.wall-fk-2),
+  .wall-find:has(.wall-fq-k3:checked) .wall-fr:not(.wall-fk-3),
+  .wall-find:has(.wall-fq-k4:checked) .wall-fr:not(.wall-fk-4),
+  .wall-find:has(.wall-fq-k5:checked) .wall-fr:not(.wall-fk-5),
+  .wall-find:has(.wall-fq-k6:checked) .wall-fr:not(.wall-fk-6),
+  .wall-find:has(.wall-fq-k7:checked) .wall-fr:not(.wall-fk-7) { display: none; }
 }
 .wall-leave { margin: var(--sp-12) 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* A wall's opening, where each board was read from, and its foot (a theme of its own draws them larger: wall.css). */

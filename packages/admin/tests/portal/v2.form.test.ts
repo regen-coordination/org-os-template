@@ -231,7 +231,7 @@ describe('the Collections board of a commons', () => {
     const t = text(html(await build(BOTH, { top: shelves(3), theme: 'meadow' }))); expect(t).toContain('Reed Library · 2'); expect(t).toContain('Grove Commons · 1')
   })
   it('the drawing it opens with is first in its switch', async () => {
-    const h = html(await build(BOTH, { top: shelves(1), theme: 'meadow' })), i = h.indexOf('<fieldset'), f = h.slice(i, h.indexOf('</fieldset>', i)); expect([...f.matchAll(/value="([a-z]+)"/g)].map(x => x[1])).toEqual(['rows', 'tiles', 'grid'])
+    const h = html(await build(BOTH, { top: shelves(1), theme: 'meadow' })), i = h.indexOf('<fieldset'), f = h.slice(i, h.indexOf('</fieldset>', i)); expect([...f.matchAll(/value="([a-z]+)"/g)].map(x => x[1])).toEqual(['rows', 'tiles', 'grid', 'table'])
   })
 })
 
