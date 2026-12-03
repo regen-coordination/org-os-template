@@ -15,6 +15,10 @@ import { classOf, governedClassOf } from '../../lib/change-classes.mjs'
 import { GOVERNED_FILES } from '../../app/src/editors.ts'
 import { blobId } from '../../server/workspace/files.ts'
 import { assertWritablePath } from '../../server/git.ts'
+import { heldFileErrors } from '../../server/workspace/files.ts'
+import { notCommitted } from '../../lib/workspace/editors.mjs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { existsSync, mkdtempSync } from 'node:fs'
@@ -143,5 +147,49 @@ describe('New portal works in the Hub', () => {
     expect((await app.request('/api/changes/apply', json({}))).status).not.toBe(200)
     expect(existsSync(join(repo, 'portals', 'garden.yaml'))).toBe(false)
     expect((await (await app.request('/api/changes')).json()).ops).toHaveLength(1)
+  })
+})
+
+/** The rough edge of 3 Dec (ruling of the product orchestrator, 22:11 UTC): a portal file on disk that git does not hold yet
+ *  was refused in the words of a file no rule governs. To the one who reads every file (the person at the machine) the words
+ *  now say it is not committed yet; to anyone else, and for an ignored file or any other path, the old words stay, which say
+ *  nothing of whether a file exists (files.ts heldFileErrors). The CLI does not commit: that is a rule change, not made here. */
+describe('a portal file git does not hold yet says so, to the one who reads every file', () => {
+  const NOT = (p: string) => `${p} is not a governed file, so it has no editor here. Nothing was staged.`
+  const ALL = Object.assign(() => true, { all: true as const })
+  const op = (path: string) => ({ op: 'file' as const, path, text: CHANGED, base: blobId(PORTAL) })
+  const said = async (path: string, may: ((p: string) => boolean) & { all?: true }) => (await heldFileErrors(repo, [op(path)], may)).map(e => e.message)
+
+  it('the screen\'s Save, at the machine: the file is not committed yet, and committing it makes it changeable here', async () => {
+    setup(); writeFileSync(join(repo, 'portals', 'fresh.yaml'), PORTAL)
+    const r = await stage('portals/fresh.yaml', CHANGED, blobId(PORTAL))
+    expect(r.status).toBe(422)
+    const m = (await r.json()).errors.map((e: { message: string }) => e.message)
+    expect(m).toEqual([`${notCommitted('portals/fresh.yaml')} Nothing was staged.`])
+    expect(m[0]).toMatch(/^portals\/fresh\.yaml is not committed yet: commit it/)
+  })
+
+  it('to a reader who does not read every file, for a file git ignores, and for any other path: the words that say nothing', async () => {
+    setup()
+    writeFileSync(join(repo, 'portals', 'fresh.yaml'), PORTAL)
+    writeFileSync(join(repo, '.gitignore'), 'portals/hidden.yaml\n'); writeFileSync(join(repo, 'portals', 'hidden.yaml'), PORTAL)
+    writeFileSync(join(repo, 'data', 'loose.yaml'), 'x: 1\n')
+    expect(await said('portals/fresh.yaml', ALL)).toEqual([`${notCommitted('portals/fresh.yaml')} Nothing was staged.`])
+    expect(await said('portals/fresh.yaml', () => true)).toEqual([NOT('portals/fresh.yaml')])
+    expect(await said('portals/hidden.yaml', ALL)).toEqual([NOT('portals/hidden.yaml')])
+    expect(await said('data/loose.yaml', ALL)).toEqual([NOT('data/loose.yaml')])
+    expect(await said('portals/gone.yaml', ALL)).toEqual([])
+  })
+
+  it('portal new on the command line says the same, and commits nothing', () => {
+    repo = makeChangeRepo(SOLO)
+    const head = git(repo, 'rev-parse HEAD')
+    const r = spawnSync('npx', ['tsx', fileURLToPath(new URL('../../scripts/portal.ts', import.meta.url)), 'new', 'garden', '--starter', 'project', '--repo', repo],
+      { encoding: 'utf8', cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stdout).toContain('wrote portals/garden.yaml')
+    expect(r.stdout).toContain(notCommitted('portals/garden.yaml'))
+    expect(git(repo, 'rev-parse HEAD')).toBe(head)
+    expect(git(repo, 'status --porcelain')).toContain('?? portals/')
   })
 })

@@ -111,7 +111,10 @@ async function main(): Promise<void> {
   if (argv[0] === 'new') {
     const n = parseNewArgs(argv.slice(1))
     const { newPortal } = await import('../server/portal/v2/new.ts')
-    console.log(`wrote ${newPortal(resolve(n.repo), n.name, n.starter)}: every board in it is yours to change`)
+    const { notCommitted } = await import('../lib/workspace/editors.mjs')
+    const rel = newPortal(resolve(n.repo), n.name, n.starter)
+    console.log(`wrote ${rel}: every board in it is yours to change`)
+    console.log(notCommitted(rel)) // it commits nothing: a CLI that commits is a rule change, not made here
     return
   }
   const args = parsePortalArgs(argv)

@@ -15,7 +15,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { join, sep } from 'node:path'
 import type { Hono } from 'hono'
 import { parseDocument } from 'yaml'
-import { EDITORS, editorFor, wholeFileRefusal } from '../../lib/workspace/editors.mjs'
+import { EDITORS, editorFor, notCommitted, wholeFileRefusal } from '../../lib/workspace/editors.mjs'
 import { CHANGE_CLASSES, classOf, governedClassOf, publishes, widens } from '../../lib/change-classes.mjs'
 import { isFileOp as isFileOpLib } from '../../lib/ops.mjs'
 import { readGovernance } from '../../lib/governance-read.mjs'
@@ -315,7 +315,7 @@ export async function isHeld(repo: string, path: string): Promise<boolean> {
 /** Each file op's path checked whole (`filePathErrors`, then git's half of `isHeld`): what the stage route asks before it
  *  stages and apply asks before it writes, so a file op on an ignored, untracked or linked path is refused early, in the
  *  ungoverned sentence, and nothing is written. */
-export async function heldFileErrors(repo: string, ops: readonly FileOp[], may: (path: string) => boolean = () => true): Promise<RecordError[]> {
+export async function heldFileErrors(repo: string, ops: readonly FileOp[], may: ((path: string) => boolean) & { all?: true } = () => true): Promise<RecordError[]> {
   const out: RecordError[] = []
   for (const op of ops) {
     const path = filePathErrors(repo, op)
@@ -323,9 +323,17 @@ export async function heldFileErrors(repo: string, ops: readonly FileOp[], may: 
     // 0.7.1 D6 (PR7-R94): a path the stager may not read is one they may not write whole either, refused in the same words
     // as a path no rule governs, so a staged op (and Keep mine's merge over the file) never carries its text to them.
     if (!may(op.path)) { out.push({ record: op.path, field: 'path', message: NOT_GOVERNED(op.path) }); continue }
-    if (!(await gitHolds(repo, op.path))) out.push({ record: op.path, field: 'path', message: NOT_GOVERNED(op.path) })
+    if (!(await gitHolds(repo, op.path))) out.push({ record: op.path, field: 'path', message: (await uncommittedPortal(repo, op.path, may)) ? `${notCommitted(op.path)} Nothing was staged.` : NOT_GOVERNED(op.path) })
   }
   return out
+}
+
+/** A portal file on disk that git does not hold yet and does not ignore, asked by one who reads every file (the person at
+ *  the machine, who sees the disk anyway): the one case the refusal says plainly (3 Dec). Anyone else, an ignored file, a
+ *  link and any other path get the ungoverned words, which say nothing of whether a file exists. */
+async function uncommittedPortal(repo: string, path: string, may: { all?: true }): Promise<boolean> {
+  if (may.all !== true || !/^portals\/[^/]+\.ya?ml$/.test(path)) return false
+  try { if (!lstatSync(join(repo, path)).isFile()) return false; return !(await isIgnored(repo, path)) } catch { return false }
 }
 
 /** DAO-OS L6 Task 20 review C1 (PF-R95): a page's file, `pages/<id>.md`. */
