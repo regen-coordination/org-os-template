@@ -126,7 +126,7 @@ function cardsOf(items: BoardModel['items'], index?: IndexReader): (WallCard | n
 
 /** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
  *  limit. Only a public build in one of the six themes has one, and only where there is more than the board draws. */
-export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string }
+export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }
 export async function buildParts(repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> {
   if (deps.audience === 'members' || !isLook(config.theme)) return []
   const out: WallPart[] = []
@@ -140,7 +140,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     const { amounts: _a, empty: _e, say: _s, ...quiet } = deps
     const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { [k]: all } as typeof b.source }] }, quiet)).boards[0]
     if (!whole || whole.items.length <= model.boards[i]!.items.length) continue
-    out.push({ file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}) })
+    out.push({ file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
   }
   return out
@@ -208,5 +208,5 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
   const opening = config.opening === 'reads' ? readCounts(deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= titleRule(repo))(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !ofShelves.has(b) || b.kind === 'collections').slice(0, 4).map(b => countOf(b)) : undefined
-  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(config, boards, deps) } : {}), ...(config.leaveOff && drawsReadGroups(config) ? { leaveOff: config.leaveOff } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
+  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

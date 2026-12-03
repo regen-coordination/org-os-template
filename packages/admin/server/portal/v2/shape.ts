@@ -52,6 +52,9 @@ export interface WallConfig {
   audience: 'public' | 'members'
   /** An https page where a group asks not to be shown. Never an address or a number (LD-2026-054 item 5). */
   leaveOff?: string
+  /** The line at the foot in the file's own words: its text, and the words in it that carry the link to leave_off. A page
+   *  with them shows the line whatever it reads (a hand-made list of groups is groups too); one without keeps the rule. */
+  leaveOffWords?: { text: string; link: string }
   /** The counts at the top: what the snapshot holds, or the page's own boards. */
   opening?: 'reads' | 'boards'
   /** Accounts the keeper knows are tests: whatever is read from them says so. */
@@ -66,7 +69,7 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'opening', 'shelves', 'test_accounts']
+const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -280,6 +283,14 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   shelves?.forEach((x, i) => x.notes.forEach((n, j) => { if (n.how === 'account' && n.account !== undefined && testAccounts?.includes(n.account)) bad(`shelves[${i}].notes[${j}].how says the group's own account, which test_accounts calls a test: say how: test`) }))
   let leaveOff: string | undefined
   if (top.leave_off !== undefined) { const u = text1(top.leave_off, 'leave_off'); let ok = false; try { ok = contactPage(u) } catch { /* an address that cannot be read is not a page */ } if (!ok) bad('leave_off must be a plain https:// page where a group can ask not to be shown: no message app, email, phone number, sign-in or query in its address'); leaveOff = u }
+  let leaveOffWords: WallConfig['leaveOffWords']
+  if (top.leave_off_words !== undefined) {
+    if (leaveOff === undefined) bad('leave_off_words needs leave_off: the page its link goes to')
+    const w = mapping(top.leave_off_words, 'leave_off_words', ['text', 'link'])
+    const text = text1(w.text, 'leave_off_words.text'), link = text1(w.link, 'leave_off_words.link')
+    if (text.split(link).length !== 2) bad(`leave_off_words.link ${show(link)} must be words its text has, once`)
+    leaveOffWords = { text, link }
+  }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
 }

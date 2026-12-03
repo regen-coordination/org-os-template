@@ -42,7 +42,7 @@ export function WallPage({ model }: { model: WallModel }) {
           {boards.map((b, i) => (
             <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} theme={model.theme} shelvesAt={shelvesAt} />
           ))}
-          {model.leaveOff && <p className="wall-leave">Is your group here and would rather not be? <a href={model.leaveOff}>Ask to be left off this page.</a></p>}
+          {model.leaveOff && <LeaveLine href={model.leaveOff} words={model.leaveOffWords} />}
         </main>
         {model.foot && (
           <footer className="wall-foot">
@@ -57,8 +57,15 @@ export function WallPage({ model }: { model: WallModel }) {
   )
 }
 
+/** Where a group asks to be left off: in the file's own words when it gives them, the link on the words it names. */
+function LeaveLine({ href, words }: { href: string; words?: { text: string; link: string } }) {
+  if (!words) return <p className="wall-leave">Is your group here and would rather not be? <a href={href}>Ask to be left off this page.</a></p>
+  const at = words.text.indexOf(words.link)
+  return <p className="wall-leave">{words.text.slice(0, at)}<a href={href}>{words.link}</a>{words.text.slice(at + words.link.length)}</p>
+}
+
 /** A board's own page: everything it reads, in one table, newest first; each row under every rule of the page it is part of. */
-export function BoardPage({ title, part, back }: { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string }; back: string }) {
+export function BoardPage({ title, part, back }: { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }; back: string }) {
   const { board } = part, notes = board.items.every((_it, i) => board.cards?.[i])
   const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: c.review } : { what: 'posted an update', href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
@@ -74,7 +81,7 @@ export function BoardPage({ title, part, back }: { title: string; part: { title:
           <table className="wall-table"><thead><tr>{['What', 'Whose', 'Subject', 'Kind', 'When', 'It says'].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i}><td>{r.href ? <a href={r.href}>{r.what}</a> : r.what}</td><td>{r.whose}</td><td>{r.subject}</td><td>{r.kind}</td><td>{r.date && shortDay(r.date)}</td><td>{r.says}</td></tr>)}</tbody></table>
         </div>
-        {part.leaveOff && <p className="wall-leave">Is your group here and would rather not be? <a href={part.leaveOff}>Ask to be left off this page.</a></p>}
+        {part.leaveOff && <LeaveLine href={part.leaveOff} words={part.leaveOffWords} />}
       </main></div>
     </div>
   )
