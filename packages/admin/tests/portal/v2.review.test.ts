@@ -36,7 +36,7 @@ describe('A2, A4, B7: what a record may be', () => {
     for (const c of ['org.hypercerts.claim.activity', 'app.bsky.actor.profile', 'app.bsky.feed.post', 'org.hypercerts.collection', 'xyz.example.kb.person', 'xyz.example.kb.contributionRecord', 'xyz.example.note', 'org.orgosnetwork.other', 'index#member', 'constructor', '__proto__']) expect(rec(c, note({ title: M, summary: M, displayName: M, name: M })), c).toBeNull()
   })
   it('a note gives its title and no summary, and only with a public_use in the gate\'s four words', () => {
-    expect(rec(KB, note({ summary: M, caveat: M }))).toEqual({ title: 'encyclopedia entry', text: 'A note', meta: 'handle.example', date: '2026-11-20' })
+    expect(rec(KB, note({ summary: M, caveat: M }))).toEqual({ title: 'encyclopedia entry', text: 'A note', meta: 'handle.example · unreviewed', date: '2026-11-20' })
     for (const u of [undefined, null, '', 'ok', 'internal', 7, ['ok-with-caveat']]) expect(rec(KB, note({ public_use: u })), String(u)).toBeNull()
   })
   it('the other spelling of the key is read as strictly, and when the two disagree the note is dropped', () => {

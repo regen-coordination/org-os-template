@@ -21,7 +21,7 @@ function snapshot() {
     { did: A, short: { date: '2026-11-27T10:00:00Z', group: 'Seed <b>Library</b>', link: `https://certified.app/${A}/activity/new`, title: M }, asPublished: { title: M, text: M } },
   ] })
   put('libraries/seeds.json', { notes: [
-    { publicUse: 'reviewed-for-explanation', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1', title: 'A <i>reviewed</i> note' }, asPublished: { title: M, summary: M } },
+    { publicUse: 'reviewed-for-explanation', review: 'reviewed', maturity: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1', title: 'A <i>reviewed</i> note' }, asPublished: { title: M, summary: M } },
     { publicUse: 'source-linked-unreviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2', title: 'Nobody reviewed this' }, asPublished: { title: M, summary: M } },
   ] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files }))

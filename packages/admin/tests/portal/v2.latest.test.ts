@@ -31,8 +31,8 @@ describe('published lately', () => {
     ])
     const items = readLatest(path, { limit: 10 }, { dids: [], sites: [] })
     expect(items).toEqual([
-      { title: 'claim', text: 'A seed swap', meta: 'Valley Commons', date: '2026-11-20' },
-      { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO', date: '2026-10-02', href: 'https://knowledge.example/finance' },
+      { title: 'claim', text: 'A seed swap', meta: 'Valley Commons · unreviewed', date: '2026-11-20' },
+      { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO · unreviewed', date: '2026-10-02', href: 'https://knowledge.example/finance' }, // a day and no maturity a review gives: unreviewed (spec §12, 6)
     ])
     expect(items.map(whyOf)).toEqual(['published to the index', 'published to the index'])
   })

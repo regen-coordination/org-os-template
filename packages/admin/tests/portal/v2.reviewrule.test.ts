@@ -20,7 +20,8 @@ describe('a note read from an account', () => {
   it.each([DAY, `${DAY}T10:00:00.000Z`, TODAY, '2024-02-29'])('%s is a day', last_reviewed => { expect(mark(account({ ai_assisted: true, maturity: 'reviewed', last_reviewed }))).toBe(BOTH) })
   it('a name changes nothing, and is on no page', () => { const x = account({ ai_assisted: true, maturity: 'reviewed', reviewed_by: 'Zed Quillon' }); expect(mark(x)).toBe('unreviewed'); expect(JSON.stringify(x)).not.toContain('Quillon'); expect(mark(account({ ai_assisted: true, maturity: 'reviewed', last_reviewed: DAY, reviewed_by: 'Zed Quillon' }))).toBe(BOTH) })
   it('its own word that it is unreviewed stands over both', () => { expect(mark(account({ ai_assisted: true, maturity: 'reviewed', last_reviewed: DAY, public_use: 'source-linked-unreviewed' }))).toBe('unreviewed') })
-  it.each([undefined, false])('not drafted with AI (%s): as it was', ai_assisted => { for (const o of [{}, { maturity: 'raw' }, { maturity: 'reviewed', last_reviewed: DAY }, { maturity: 'reviewed' }]) expect(mark(account({ ai_assisted, ...o }))).toBe('') })
+  // Luiz, 2 Dec 2026 (spec §12, 6): a note nobody reviewed says so, AI or not; a reviewed one nobody's AI drafted says nothing
+  it.each([undefined, false])('not drafted with AI (%s): unreviewed unless reviewed, with the day', ai_assisted => { for (const o of [{}, { maturity: 'raw' }, { maturity: 'reviewed' }, { last_reviewed: DAY }]) expect(mark(account({ ai_assisted, ...o })), JSON.stringify(o)).toBe('unreviewed'); expect(mark(account({ ai_assisted, maturity: 'reviewed', last_reviewed: DAY }))).toBe('') })
 })
 
 describe('a note of the group’s own library', () => {
@@ -38,6 +39,6 @@ describe('a note the network’s reading took from a library’s files', () => {
   it.each(['draft', undefined])('drafted with AI, its maturity being %s: unreviewed, whatever the reading calls it', maturity => { for (const review of ['unclear', 'reviewed']) expect(mark(plain({ aiAssisted: true, maturity, review }))).toBe('unreviewed') })
   it.each(['another word', 'Reviewed', 'reviewed ', '', 7, null, ['reviewed'], {}])('a word of review it does not know (%j) is unreviewed, with the AI mark or without, and no day of it is a review’s', review => { for (const aiAssisted of [true, false, undefined]) { const x = plain({ aiAssisted, maturity: 'reviewed', review, short: { title: 'A note', group: 'Seed Library', link: 'https://lib.example/1', date: DAY, dateKind: 'reviewed' } })!; expect(mark(x), String(aiAssisted)).toBe('unreviewed'); expect(x.dated).toBeUndefined() } })
   it('an older reading that calls it unclear and has no AI mark still says both', () => { expect(mark(plain({ review: 'unclear' }))).toBe(BOTH) })
-  it('not drafted with AI: as it was', () => { for (const review of ['reviewed', 'unreviewed', undefined]) expect(mark(plain({ aiAssisted: false, maturity: 'reviewed', review }))).toBe('') })
+  it('not drafted with AI: unreviewed unless the reading calls it reviewed (spec §12, 6)', () => { expect(mark(plain({ aiAssisted: false, maturity: 'reviewed', review: 'reviewed' }))).toBe(''); for (const review of ['unreviewed', undefined]) expect(mark(plain({ aiAssisted: false, maturity: 'reviewed', review })), String(review)).toBe('unreviewed') })
   it('its own word that it is unreviewed stands over both', () => { expect(mark(plain({ aiAssisted: true, maturity: 'reviewed', review: 'unclear', publicUse: 'source-linked-unreviewed' }))).toBe('unreviewed') })
 })

@@ -171,7 +171,7 @@ describe('L3: the record, cards and collections', () => {
   })
   it('collections are tiles, a grid and rows, over the same notes, an unreviewed one marked in each', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'portal-lc-')); mkdirSync(join(dir, 'libraries'))
-    const t = JSON.stringify({ home: 'https://lib.example', notes: [['One', 'reviewed-for-explanation'], ['Two', 'source-linked-unreviewed']].map(([title, publicUse], i) => ({ publicUse, short: { title, link: `https://lib.example/${i}`, group: 'Seeds', date: '2026-11-20' } })) })
+    const t = JSON.stringify({ home: 'https://lib.example', notes: [['One', 'reviewed-for-explanation'], ['Two', 'source-linked-unreviewed']].map(([title, publicUse], i) => ({ publicUse, ...(i === 0 ? { review: 'reviewed', maturity: 'reviewed' } : {}), short: { title, link: `https://lib.example/${i}`, group: 'Seeds', date: '2026-11-20' } })) })
     writeFileSync(join(dir, 'libraries', 'seeds.json'), t); writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: { 'libraries/seeds.json': createHash('sha256').update(t).digest('hex') } }))
     const r = mkdtempSync(join(tmpdir(), 'portal-lp-')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: p.yaml }\n'); writeFileSync(join(r, 'p.yaml'), 'people: []\n')
     const h = renderToString(createElement(WallPage, { model: await buildWall(r, parseWallConfig(file({ boards: '  - kind: collections\n    source: { library: { name: seeds } }\n' }), 'x'), { fetch: offline, index: openIndex(dir) }) }))

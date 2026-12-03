@@ -82,8 +82,8 @@ describe('buildPortalModel', () => {
     })
     // Writing: the plane's published entries, newest first; the portal's own types are drawn in their sections.
     expect(m.writing).toEqual([
-      { title: 'A newer note', date: '2026-10-20', href: 'https://commons.example/k/encyclopedia-entry/id-newer.html' },
-      { title: 'An older note', date: '2026-09-01', href: 'https://commons.example/k/encyclopedia-entry/id-older.html' },
+      { title: 'A newer note', date: '2026-10-20', href: 'https://commons.example/k/encyclopedia-entry/id-newer.html', mark: 'unreviewed' },
+      { title: 'An older note', date: '2026-09-01', href: 'https://commons.example/k/encyclopedia-entry/id-older.html', mark: 'unreviewed' }, // nobody reviewed them (spec §12, 6)
     ])
     expect(m.hats).toEqual([])
     expect(m.decisions).toEqual([])
