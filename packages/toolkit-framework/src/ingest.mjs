@@ -141,7 +141,8 @@ export function acceptWorkOrder({ workOrdersDir, id }) {
   const candidates = loadCandidates(workOrdersDir, id);
   if (!candidates.length) return { accepted: false, errors: [`no candidates found for ${id}`], objects: [] };
 
-  const errors = [];
+  // #15: what the agent assessed but left out is recorded, or the order is not taken (silence reads like a miss).
+  const errors = [...excludedRecordProblems(workOrdersDir, id)];
   // Candidates may only target entry/mixin schemas — structural schemas
   // (core-entities, kernel-profile, …) have no `fields` and would validate
   // vacuously; work-order is pipeline state; frontmatter is the abstract base.
@@ -188,4 +189,48 @@ export function acceptWorkOrder({ workOrdersDir, id }) {
   const { error_notes: _stale, ...clean } = wo;
   saveWorkOrder(workOrdersDir, transition(clean, 'accepted'));
   return { accepted: true, errors: [], objects };
+}
+
+/**
+ * #15 (draft 018): the order's record of what was assessed but left out, or why it is missing or malformed. The record
+ * is `<wo>/excluded.yaml` = { excluded: [{ what, why }] } (an empty list says nothing was left out, on purpose), or the
+ * ingest skill's `# assessed-but-excluded` comment block in a candidate file, read as text (YAML drops comments).
+ * @returns {string[]} problems; empty when the record is there and well-formed
+ */
+export function excludedRecordProblems(workOrdersDir, id) {
+  const p = join(workOrdersDir, id, 'excluded.yaml');
+  if (existsSync(p)) {
+    let doc;
+    try { doc = yaml.load(readFileSync(p, 'utf8')); } catch (e) { return [`excluded.yaml: not YAML — ${e.message.split('\n')[0]}`]; }
+    const list = doc?.excluded;
+    if (!Array.isArray(list)) return ['excluded.yaml: "excluded" must be a list of { what, why } (an empty list if nothing was left out)'];
+    const said = (v) => typeof v === 'string' && v.trim() !== '';
+    return list.map((it, i) => (it && said(it.what) && said(it.why) ? null : `excluded.yaml: item ${i + 1} needs a "what" and a "why"`)).filter(Boolean);
+  }
+  const dir = join(workOrdersDir, id, 'candidates');
+  const commented = existsSync(dir) && readdirSync(dir).filter((f) => f.endsWith('.yaml'))
+    .some((f) => /^\s*#\s*assessed-but-excluded\b/m.test(readFileSync(join(dir, f), 'utf8')));
+  if (commented) return [];
+  return [`no record of what was assessed but left out: write ${p} as { excluded: [{ what, why }] } (an empty list if nothing was left out), or the skill's "# assessed-but-excluded" comment block in a candidate file`];
+}
+
+/**
+ * #15 (draft 018): an accepted order that `store` has not yet written goes back to `fulfilled`, its accepted drafts back
+ * into candidates/ for the agent to mend and accept again. It keeps a trace in the order: when, who, as what (an agent
+ * or a person) and why. Who may amend: whoever may accept, an agent too (the maintainer's choice; the alternative is a
+ * person only). A stored order is refused: a stored object changes through review, not by amending its order.
+ */
+export function amendWorkOrder({ workOrdersDir, id, by, as, why, now = () => new Date().toISOString() }) {
+  const wo = loadWorkOrder(workOrdersDir, id);
+  const no = (msg) => ({ amended: false, errors: [msg], files: [] });
+  if (wo.status !== 'accepted') return no(`work order ${id} is "${wo.status}", not "accepted"`);
+  if (wo.produced) return no(`work order ${id} is already stored: a stored object changes through review, not by amending its order`);
+  if (!by || !['agent', 'person'].includes(as) || !why) return no('amend needs who (by), as what (agent or person), and why');
+  const accepted = join(workOrdersDir, id, 'accepted');
+  const candidates = join(workOrdersDir, id, 'candidates');
+  const files = existsSync(accepted) ? readdirSync(accepted).filter((f) => f.endsWith('.yaml')).sort() : [];
+  mkdirSync(candidates, { recursive: true });
+  for (const f of files) renameSync(join(accepted, f), join(candidates, f));
+  saveWorkOrder(workOrdersDir, { ...transition(wo, 'fulfilled'), amended: [...(wo.amended || []), { at: now(), by, as, why, files }] });
+  return { amended: true, errors: [], files };
 }

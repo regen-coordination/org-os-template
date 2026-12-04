@@ -13,3 +13,5 @@ object:
     origin: "test/fixtures/transcript.md"
     transformation: synthesized
     authorship: ai-assisted
+# assessed-but-excluded:
+#   - nothing else in the transcript names a knowledge system; nothing left out

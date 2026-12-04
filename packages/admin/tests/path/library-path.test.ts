@@ -68,6 +68,7 @@ describe('the library path', () => {
     for (const [i, title] of ['Read and held', 'Only a draft', 'Nobody read it'].entries()) {
       writeFileSync(join(at, `0${i}.yaml`), stringify({ schema: 'claim-evidence', object: { title, type: 'claim-evidence', claim: `${title}.`, maturity: 'raw', ai_assisted: true, provenance: { origin: 'sources/spring call.md' } } }))
     }
+    writeFileSync(join(repo, '.workorders', id, 'excluded.yaml'), stringify({ excluded: [] })) // the agent's record of what it left out (skill step 8)
     const wo = join(repo, '.workorders', `${id}.yaml`); writeFileSync(wo, stringify({ ...parse(readFileSync(wo, 'utf8')), status: 'fulfilled' }))
     const took = await call('POST', `/api/knowledge/loading/${id}/take`, {})
     expect(took.status, JSON.stringify(took.body)).toBe(200)

@@ -51,16 +51,28 @@ do not store — the CLI's accept gate does.
    ```
 
 8. **Record what you assessed but EXCLUDED** — silence is indistinguishable
-   from a miss. Before fulfilling, append an `# assessed-but-excluded` YAML
-   comment block to one of your candidate files (or a `notes` field on the most
-   related object) listing material you deliberately left out and why (e.g.
-   "funding thread — would need high_risk + internal-only boundary; excluded",
-   "personal job-seeking mentions — personal info, excluded"). Reviewers can
-   then tell discipline from oversight.
+   from a miss, and the accept gate refuses an order without this record.
+   Write `.workorders/<wo-id>/excluded.yaml`:
+   ```yaml
+   excluded:
+     - what: funding thread
+       why: would need high_risk + internal-only boundary; excluded
+     - what: personal job-seeking mentions
+       why: personal info; excluded
+   ```
+   (`excluded: []` if you left nothing out, on purpose.) An
+   `# assessed-but-excluded` YAML comment block in one of your candidate files
+   is still read as the record. Reviewers can then tell discipline from
+   oversight.
 9. **Mark fulfilled:** `… ingest fulfill <wo-id> --dir .workorders`
 10. **Hand to the gate:** `… ingest accept <wo-id> --dir .workorders`
     - Rejected? The order's `error_notes` are your retry instructions. Fix the
       candidates, `fulfill` is already set — run `accept` again.
+    - Accepted, then found wrong before anyone stored it?
+      `… ingest amend <wo-id> --by <you> --as agent --why "<what was wrong>"`
+      sends it back to `fulfilled` with your drafts in `candidates/`; the order
+      keeps the trace. Once stored, it is not yours to amend: say so to the
+      operator.
 11. **Never run `store` yourself unless the operator asked** — storing is an
     operator/CI decision (`store --adapter <kb-folder|repo-data> --target <dir>`).
 

@@ -47,11 +47,13 @@ function world(o: { ignore?: string; governance?: string; who?: string } = {}): 
 }
 const FILE = { name: 'spring call.md', text: '# Call\n\nBeds rest in winter.\n' }
 const draft = (o: Record<string, unknown> = {}) => ({ title: 'Beds rest in winter', type: 'claim-evidence', claim: 'Beds rest.', maturity: 'raw', ai_assisted: true, provenance: { origin: 'sources/spring call.md' }, ...o })
-/** What the member's agent does, by hand: claims the order, writes candidates, marks it done. */
-function agent(dir: string, id: string, objects: { schema?: string; object: Record<string, unknown> }[]): void {
+/** What the member's agent does, by hand: claims the order, writes candidates and its record of what it left out (the
+ *  ingest skill's step 8; `record: false` leaves the record out), marks it done. */
+function agent(dir: string, id: string, objects: { schema?: string; object: Record<string, unknown> }[], record = true): void {
   const p = join(dir, '.workorders', `${id}.yaml`)
   const at = join(dir, '.workorders', id, 'candidates'); mkdirSync(at, { recursive: true })
   objects.forEach((o, i) => writeFileSync(join(at, `0${i}.yaml`), stringify({ schema: o.schema ?? 'claim-evidence', object: o.object })))
+  if (record) writeFileSync(join(dir, '.workorders', id, 'excluded.yaml'), stringify({ excluded: [] }))
   writeFileSync(p, stringify({ ...parse(readFileSync(p, 'utf8')), status: 'fulfilled' }))
 }
 const order = async (dir: string) => (await loadingOf(dir)).orders[0]!
@@ -181,6 +183,15 @@ describe('taking drafts in', () => {
     expect(head(dir)).toBe(was)
     const o = await order(dir)
     expect(o.state).toBe('drafted'); expect(o.problems.join(' ')).toMatch(/ai_assisted/)
+  })
+
+  it('drafts with no record of what the agent left out are not taken in: the reason says where to write it, and nothing is written', async () => {
+    const dir = world(); const was = head(dir)
+    await addFiles(dir, [FILE]); const { id } = await order(dir); agent(dir, id, [{ object: draft() }], false)
+    await expect(takeIn(dir, id, A)).rejects.toThrow(/The drafts are not ready: no record of what was assessed but left out: write \S*excluded\.yaml/)
+    expect(head(dir)).toBe(was)
+    const o = await order(dir)
+    expect(o.state).toBe('drafted'); expect(o.problems.join(' ')).toMatch(/assessed-but-excluded/)
   })
 
   it('a same-titled note gets a key of its own: the one there is untouched', async () => {

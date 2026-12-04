@@ -66,7 +66,8 @@ index.json + context.jsonld  (derived, rebuildable)
 | `ingest prepare <path> [--dir]` | scan a source (file or dir) → idempotent work orders |
 | `ingest list [--status] [--dir]` | list work orders, optionally filtered by status |
 | `ingest claim \| fulfill <wo-id> [--by] [--dir]` | drive the work-order lifecycle (agent side) |
-| `ingest accept <wo-id> [--dir]` | the accept gate — validates every candidate; atomic; rejects write `error_notes` |
+| `ingest accept <wo-id> [--dir]` | the accept gate — validates every candidate, and requires the record of what was assessed but left out (`<wo>/excluded.yaml`, or the skill's comment block); atomic; rejects write `error_notes` |
+| `ingest amend <wo-id> --by <name> --as <agent\|person> --why "<reason>" [--dir]` | an accepted order not yet stored back to `fulfilled`, its drafts back to `candidates/`, with a trace in the order (`amended`); refused once stored |
 | `ingest find-title <title> \| --candidate <file> [--dir --adapter --target]` | read only: where a title meets, in the store and in the batch (accepted, not yet stored), and with a candidate what `store` would do: new, the same object, a key of its own, or a merge, and for a merge which fields are kept, filled or combined and whose provenance stays primary |
 | `store [--adapter] [--target]` | write every accepted-but-unproduced object via a storage adapter; rebuilds the index |
 | `kb index [--adapter] [--target]` | print the derived KB index (`total`, `by_type`, `by_maturity`, `review_queue`) |

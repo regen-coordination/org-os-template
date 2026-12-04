@@ -161,13 +161,23 @@ node "$FW/src/cli.mjs" ingest accept wo-49b7e2e2557d --dir .workorders
 ```
 wo-49b7e2e2557d → fulfilled
 ✗ wo-49b7e2e2557d not accepted:
+  - no record of what was assessed but left out: write .workorders/wo-49b7e2e2557d/excluded.yaml as { excluded: [{ what, why }] } (an empty list if nothing was left out), or the skill's "# assessed-but-excluded" comment block in a candidate file
   - 01-concept-lineage.yaml: provenance.origin is required (Principle 1)
 ```
 
-The gate is atomic: nothing moved, the order stays `fulfilled`, and that
-exact message is now the order's `error_notes` — the retry instructions. Fix
-the candidate (add `provenance`) and accept again; `fulfill` doesn't need to
-be repeated:
+The gate is atomic: nothing moved, the order stays `fulfilled`, and those
+exact messages are now the order's `error_notes` — the retry instructions.
+Say what you read but left out, and why (silence reads like a miss), in
+`.workorders/wo-49b7e2e2557d/excluded.yaml`:
+
+```yaml
+excluded:
+  - what: the notes' aside on a named donor's gift
+    why: a person, not a pattern; left out
+```
+
+(`excluded: []` says nothing was left out, on purpose.) Then fix the candidate
+(add `provenance`) and accept again; `fulfill` doesn't need to be repeated:
 
 ```yaml
 schema: concept-lineage
@@ -197,6 +207,12 @@ node "$FW/src/cli.mjs" ingest accept wo-49b7e2e2557d --dir .workorders
 ```
 ✓ wo-49b7e2e2557d accepted (1 object(s))
 ```
+
+An accepted order that `store` has not yet written can be sent back, if
+something in it was wrong: `ingest amend wo-49b7e2e2557d --by <name> --as
+<agent|person> --why "<reason>"` returns it to `fulfilled`, its drafts to
+`candidates/`, and keeps who, as what and why in the order's `amended` list.
+Once stored, an object changes through review, not by amending its order.
 
 The other order is still `open` — nothing forces a whole batch through at once:
 

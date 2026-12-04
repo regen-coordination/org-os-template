@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import yaml from 'js-yaml';
 import { listSchemas, validateObject, isValid, validateKernel, toJsonLdContext } from './index.mjs';
 import { parseCsv, liftRows } from './lift.mjs';
-import { prepare, acceptWorkOrder } from './ingest.mjs';
+import { prepare, acceptWorkOrder, amendWorkOrder } from './ingest.mjs';
 import { findTitle, describeFind, pendingOrders } from './find-title.mjs';
 import { loadWorkOrders, loadWorkOrder, transition, saveWorkOrder } from './workorder.mjs';
 import { getAdapter } from './storage.mjs';
@@ -138,6 +138,14 @@ switch (cmd) {
       const res = acceptWorkOrder({ workOrdersDir: flags.dir, id });
       if (res.accepted) { console.log(`✓ ${id} accepted (${res.objects.length} object(s))`); }
       else { console.error(`✗ ${id} not accepted:\n  - ${res.errors.join('\n  - ')}`); process.exit(1); }
+    } else if (sub === 'amend') {
+      // #15: an accepted order not yet stored goes back to fulfilled, with a trace of who, as what, and why.
+      const usage = 'usage: toolkit-framework ingest amend <wo-id> --by <name> --as <agent|person> --why "<reason>" [--dir .workorders]';
+      const id = requireWoId(positional[0], usage);
+      if (!flags.by || !['agent', 'person'].includes(flags.as) || !flags.why) { console.error(usage); process.exit(2); }
+      const res = amendWorkOrder({ workOrdersDir: flags.dir, id, by: flags.by, as: flags.as, why: flags.why });
+      if (res.amended) console.log(`${id} → fulfilled (amended by ${flags.by}, as ${flags.as}); ${res.files.length} draft(s) back in candidates/`);
+      else { console.error(`✗ ${id} not amended:\n  - ${res.errors.join('\n  - ')}`); process.exit(1); }
     } else if (sub === 'find-title') {
       // Read only (#14): where a title meets, in the store and in the batch, and what store would do with a candidate.
       const usage = 'usage: toolkit-framework ingest find-title <title> | --candidate <file> [--dir .workorders] [--adapter --target]';
@@ -150,7 +158,7 @@ switch (cmd) {
         const out = findTitle({ adapter: getAdapter(f.adapter), target: f.target, workOrdersDir: f.dir, title, candidate, onCollision: cfg.store?.on_collision === 'merge' ? 'merge' : 'suffix' });
         console.log(describeFind(out));
       } catch (e) { console.error(`✗ ${e.message}`); process.exit(1); }
-    } else { console.error('usage: toolkit-framework ingest <prepare|list|claim|fulfill|accept|find-title> …'); process.exit(2); }
+    } else { console.error('usage: toolkit-framework ingest <prepare|list|claim|fulfill|accept|amend|find-title> …'); process.exit(2); }
     break;
   }
 

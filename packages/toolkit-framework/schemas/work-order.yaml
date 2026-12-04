@@ -17,3 +17,4 @@ fields:
   chunk: { type: string }                # "2/5" when a large source is split
   produced: { type: list }               # storage refs, stamped by `store`
   error_notes: { type: string }          # validator output — the retry instructions
+  amended: { type: list }                # each amend: { at, by, as: agent|person, why, files } (#15)

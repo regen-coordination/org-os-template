@@ -9,7 +9,7 @@ export const WO_TRANSITIONS = {
   open: ['claimed', 'rejected'],
   claimed: ['fulfilled', 'open', 'rejected'],
   fulfilled: ['accepted', 'rejected'],
-  accepted: [],
+  accepted: ['fulfilled'], // #15: amend, only before store (ingest.mjs amendWorkOrder)
   rejected: ['open'],
 };
 
