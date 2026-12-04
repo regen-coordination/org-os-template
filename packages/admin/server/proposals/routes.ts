@@ -30,7 +30,7 @@ import { propose, type ProposeDeps, type ProposeInput } from './propose.ts'
 import { writeEvent, readOutcome, recordOutcome, EVENT_KINDS_HERE, type EventInput, type EventKindHere, type OutcomeSource } from './events.ts'
 import { ratify, readDeciders, type RatifyDeps } from './ratify.ts'
 import { close, CLOSE_OUTCOMES, type CloseDeps, type CloseOutcome } from './close.ts'
-import { detailView, listViews, viewById, type DetailDeps, type ProposalView } from './view.ts'
+import { buildPage, detailView, listViews, pageBuilds, viewById, type DetailDeps, type ProposalView } from './view.ts'
 import { revise, replay, loadForRevision, CHOICES, type Choice } from './revise.ts'
 import { prepare, prepareAction, readPrepareBody, type ActionSource, type PrepareSource } from './prepare.ts'
 import { readRegistryOrEmpty } from '../registry.ts'
@@ -57,8 +57,9 @@ export interface ProposalRoutesDeps extends ProposeDeps, Pick<RatifyDeps, 'ratif
   repo: string
   /** The repository's one write lock (app.ts). */
   withLock: <T>(fn: () => Promise<T>) => Promise<T>
-  /** Sent after a write that changes what a tray shows. */
-  notify?: (msg: { type: 'changes' }) => void
+  /** Sent after a write that changes what a tray shows; and when the Hub has built a proposal's page (draft 007), so the
+   *  page reads it again. */
+  notify?: (msg: { type: 'changes' } | { type: 'registry-changed'; registry: 'proposals' }) => void
   /** Reads outside outcomes for POST …/check and a page visit, and prepares for POST …/prepare: the server's SystemReader.
    *  Absent: a check or a visit reads nothing and says so; prepare answers 502. */
   systems?: OutcomeSource & Partial<PrepareSource> & Partial<ActionSource> & Partial<Pick<SystemReader, 'actionsOf'>>
@@ -174,7 +175,10 @@ export function readCloseOutcome(body: unknown): CloseOutcome {
   return body.outcome as CloseOutcome
 }
 
-export function mountProposals(app: Hono, { repo, withLock, notify, systems, privateStore = noStore, membership = null, ...deps }: ProposalRoutesDeps): void {
+/** The Hub's builds of open proposals' pages (draft 007): a visit asks for one, the Hub's start asks for them all. */
+export interface ProposalPages { want: (id: string) => void; warm: () => void; idle: () => Promise<void> }
+
+export function mountProposals(app: Hono, { repo, withLock, notify, systems, privateStore = noStore, membership = null, ...deps }: ProposalRoutesDeps): { pages: ProposalPages } {
   /** Who each actor is, for `viewer` (one read of the members per answer). */
   const named = <V extends object>(view: V, viewer: Viewer): V => withNames(view, viewer, viewer.kind === 'member' ? displayNames(repo, membership, { viewer }) : null)
   /** The view without what the asker may not read of the agent layer (0.7.1 D6, server/workspace/reads.ts). */
@@ -187,6 +191,14 @@ export function mountProposals(app: Hono, { repo, withLock, notify, systems, pri
   const failedBuilds: DetailDeps['failedBuilds'] = new Map()
   /** The commit this process built for each open proposal's page (view.ts): what the page draws, never the branch by name. */
   const drawn: DetailDeps['drawn'] = new Map()
+  /** Draft 007: the Hub builds the open proposals' pages, one at a time in the background; a visit only asks. */
+  const pages: ProposalPages = pageBuilds({
+    readOnly: deps.readOnly,
+    // A ledger that cannot be read has no open proposal to build: its pages say why, as they did.
+    open: () => { try { return readLedger(repo).entries.filter(e => e.state === 'open').map(e => String(e.id)) } catch { return [] } },
+    build: id => buildPage(repo, id, { withLock, build: deps.build, startBranch: deps.startBranch, failedBuilds, drawn, hosted: deps.hosted, readOnly: deps.readOnly }),
+    told: () => notify?.({ type: 'registry-changed', registry: 'proposals' }),
+  })
   /** Every proposal route answers the proposal as the actor sees it now (a ProposalView: `branchState` is the build
    *  state, `branch` the ledger's name for the branch), with what the write said beside it. */
   const answerView = async (c: Context, id: string, extra: Record<string, unknown>, status = 200): Promise<Response> => {
@@ -303,7 +315,7 @@ export function mountProposals(app: Hono, { repo, withLock, notify, systems, pri
       return Response.json(readable(c, { ...view, diff: null, note: PUBLIC_NO_DIFF, current }))
     }
     const { build, startBranch } = deps
-    const detail = await detailView(repo, id, readerOf(c), { withLock, now: clock(), build, startBranch, systems, visits, failedBuilds, drawn, hosted: deps.hosted, readOnly: deps.readOnly })
+    const detail = await detailView(repo, id, readerOf(c), { withLock, now: clock(), build, startBranch, systems, visits, failedBuilds, drawn, pages, hosted: deps.hosted, readOnly: deps.readOnly })
     return Response.json({ ...readable(c, named(shownTo(detail, viewer, privateStore, readConfig(repo)), viewer)), visibility: formatLevel(level ?? MEMBERS) })
   }))
   app.post('/api/proposals/:id/revise', async c => {
@@ -500,4 +512,5 @@ export function mountProposals(app: Hono, { repo, withLock, notify, systems, pri
       })
     })
   })
+  return { pages }
 }

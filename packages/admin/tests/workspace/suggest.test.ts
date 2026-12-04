@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import type { WearerReading, WearersReading } from '../../server/systems/hats.ts'
 import type { KnownActor } from '../../server/actor.ts'
+import { settled } from '../server/page-built.ts'
 
 // DAO-OS L6, Task 16b (ruling R-L6-SUGGEST): Suggest turns a page's editing session into a proposal through the proposal
 // machinery Propose uses (server/proposals/propose.ts): the session's text is staged as the page's file op, that one op is
@@ -154,7 +155,7 @@ describe('Suggest: a page editing session becomes a proposal (R-L6-SUGGEST)', ()
     expect((await call(w.app, `/api/sessions/${sid}`, json('PUT', { markdown: 'Late.\n' }))).body).toEqual({ error: NO_SESSION(sid), code: 'NO_SESSION' })
     // Deciders see it with Compare: the proposal's diff holds the page's old line and the new one.
     as(w, 'steward-a')
-    const shown = await call(w.app, `/api/proposals/${id}`)
+    const shown = await settled(() => call(w.app, `/api/proposals/${id}`), r => r.body?.note)
     expect(shown.status).toBe(200)
     expect(shown.body.diff).toContain('-Second line.')
     expect(shown.body.diff).toContain('+Second line, suggested.')

@@ -31,7 +31,7 @@ import { cleanLeftovers, scheduleBackups } from './private/backup.ts'
 import { LocalExecutor } from './operations/executor.ts'
 import { Plans } from './operations/plans.ts'
 import { mountOperations } from './operations/routes.ts'
-import { mountProposals } from './proposals/routes.ts'
+import { mountProposals, type ProposalPages } from './proposals/routes.ts'
 import { mountDeploy } from './deploy/routes.ts'
 import { mountSync } from './proposals/sync.ts'
 import { mountGenerated } from './proposals/generated.ts'
@@ -294,6 +294,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
   }
   // The socket exists only once the server listens; until then events have nowhere to go.
   let emit: (msg: unknown) => void = () => {}
+  /** Draft 007: the open proposals' pages, built by the Hub when it starts, never by a visit. */
+  let proposalPages: ProposalPages | null = null
   let afterJob: (op: string) => void = () => {}
   // The join requests board and the cards are re-read after a federation route writes: a hub that started without the requests
   // file has no watcher on it (the watcher is built from the files that exist), and a node's ask is committed after its
@@ -346,7 +348,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     emailSignIn = mountEmailSignIn(a, { repo, store: privateStore, config: signIn, mailer: signInMailer, ...(config ? { hosted: config } : {}) })
     mountResources(a, store, repo, { hosted, privateStore: ctx.privateStore })
     mountOperations(a, { repo, store, jobs, executor, plans, startBranch, hosted, ...(network ? { catalogue: catalogueWith(network) } : {}) })
-    mountProposals(a, { repo, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, systems: systemReader, hosted, privateStore: ctx.privateStore, readOnly: instanceWrites === 'off', membership })
+    proposalPages = mountProposals(a, { repo, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, systems: systemReader, hosted, privateStore: ctx.privateStore, readOnly: instanceWrites === 'off', membership }).pages
     // DAO-OS L7 §8–§9 (Tasks 11, 12): the composition's deployment, prepared; read back and staged as live Systems.
     mountDeploy(a, { repo, systems: systemReader, withLock: ctx.withLock, notify: msg => emit(msg), privateStore: ctx.privateStore })
     mountSync(a, { repo, withLock: ctx.withLock, store, jobs, executor, plans, startBranch, notify: msg => emit(msg) })
@@ -613,7 +615,11 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
       // The Hub says it has started only once it hears every file it watches and its first reading of the resources is
       // made: a change before then was told to nobody (not heard yet, or already held by that first reading).
       void Promise.all([watching(watcher, 1), watching(decisionsWatcher, 1), watching(pagesWatcher, 1),
-        watching(resourceWatcher, resourcePaths.length), baseline]).then(() => resolve({
+        watching(resourceWatcher, resourcePaths.length), baseline]).then(() => {
+      // Draft 007: then every open proposal's page is built, in the background, as ratify builds (the repository's hooks
+      // and all), so no visit waits on a build or runs a hook. Writes off: none (the builder builds nothing then).
+      proposalPages?.warm()
+      resolve({
         port: (server.address() as AddressInfo).port,
         startBranch,
         privateStore,
@@ -621,6 +627,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
         close: async () => {
           // Jobs first: a child left running would outlive the server that promised to supervise it.
           await executor.stopAll()
+          // Draft 007: a page's build already going ends first (its worktree is git's to remove, not left behind).
+          await proposalPages?.idle()
           // DAO-OS L6 §6: every open editing session and record batch ends now, committed, before the store closes.
           for (const flush of [() => writers?.sessions.flushAll(), () => writers?.records.flushAll()]) {
             try { await flush() } catch (err) {
@@ -652,7 +660,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
           await emailSignIn?.settled()
           privateStore?.close()
         },
-      }))
+      }) })
     })
   })
 }

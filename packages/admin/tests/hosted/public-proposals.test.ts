@@ -17,6 +17,7 @@ import { readRegistry } from '../../server/registry.ts'
 import { baseOf } from '../../server/changes/canonical.ts'
 import { gateProposals, Levels, MEMBERS, PUBLIC, PUBLIC_NO_DIFF, PUBLIC_VIEWER, publicProjection } from '../../server/visibility/gate.ts'
 import type { WearerReading, WearersReading } from '../../server/systems/hats.ts'
+import { untilBuilt } from '../server/page-built.ts'
 
 // L9 Task 12 (carry 11 of the L5 rulings log). 11a: the derived fields of the public proposal view (`evaluation`, `rules`,
 // `can`, `cannot`, the tallies) were never audited; no `eip155:` account may appear in what the public is given, beyond an
@@ -372,7 +373,8 @@ describe('the public detail answer has no diff', () => {
       expect(text).not.toMatch(/diff --git|@@ /)
     }
     expect(git(approving.repo, 'for-each-ref')).toBe(refs)
-    const member = await ok(call(approving.app, 'GET', `/api/proposals/${P.revised}`, { cookie: await approving.signIn(A2) }))
+    const cookie = await approving.signIn(A2)
+    const member = await ok(untilBuilt(() => call(approving.app, 'GET', `/api/proposals/${P.revised}`, { cookie })))
     expect(member.diff).toContain('diff --git')
   })
 })

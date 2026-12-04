@@ -12,6 +12,7 @@ import { mountProposals } from '../../server/proposals/routes.ts'
 import { buildBranch, buildFailureWords, type BuildResult } from '../../server/proposals/branch.ts'
 import { stateDir } from '../../server/state.ts'
 import { revOf } from '../../lib/proposals.mjs'
+import { untilBuilt } from './page-built.ts'
 
 // A branch build commits in a detached worktree under the admin state directory (0.6 P2 spec §3.5), and the
 // repository's pre-commit hook runs there. The final review (I1) found the framework's hook refusing every build (its
@@ -150,7 +151,7 @@ describe('a page visit does not build again what already failed at the same rev 
     expect(proposal.note).not.toContain(sandbox())
     expect(builds).toBe(1)
 
-    const first = await (await app.request(`/api/proposals/${proposal.id}`)).json()
+    const first = await (await untilBuilt(() => app.request(`/api/proposals/${proposal.id}`))).json()
     expect(first.note).toMatch(/could not be built: .*no commits from a worktree today/)
     expect(first.note).not.toContain(sandbox())
     expect(builds).toBe(2)
@@ -163,7 +164,7 @@ describe('a page visit does not build again what already failed at the same rev 
     expect(warn.mock.calls.map(c => c.join(' ')).join('\n')).toContain(sandbox())
 
     writeFileSync(join(repo, 'notes.txt'), 'the trunk moves'); git(repo, 'add notes.txt'); git(repo, 'commit -qm "the trunk moves"')
-    await app.request(`/api/proposals/${proposal.id}`)
+    await untilBuilt(() => app.request(`/api/proposals/${proposal.id}`))
     expect(builds).toBe(3)
     expect(left()).toEqual([])
   })

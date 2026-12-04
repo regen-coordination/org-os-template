@@ -20,6 +20,7 @@ import * as gitModule from '../../server/git.ts'
 import { useHubIdent } from '../../server/hosted/ident.ts'
 import { HOUSE_IDENT } from '../../lib/trailers.mjs'
 import type { WearerReading, WearersReading } from '../../server/systems/hats.ts'
+import { untilBuilt } from '../server/page-built.ts'
 
 // L9 Task 4 (carry 2, spec §5.5): one identity for every hosted commit. Every test runs git in a fresh repository under
 // the temp directory (makeChangeRepo) whose own identity is removed once the fixture is committed, with
@@ -168,7 +169,7 @@ describe('one identity for every hosted commit (carry 2)', () => {
     // (proposing built it; the ref is taken away so that the visit has a branch to build)
     git(repo, `update-ref -d refs/heads/proposal/${id}`)
     build.mockClear()
-    const detail = await ok(call(app, 'GET', `/api/proposals/${id}`, { cookie: a2 }))
+    const detail = await ok(untilBuilt(() => call(app, 'GET', `/api/proposals/${id}`, { cookie: a2 })))
     expect(detail.diff).toContain('Steward B')
     expect(await resolveRev(repo, `refs/heads/proposal/${id}`)).not.toBeNull()
     expect(build).toHaveBeenCalledTimes(1)
@@ -248,7 +249,7 @@ describe('one identity for every hosted commit (carry 2)', () => {
     const app = createApp(repo, mount)
     await ok(call(app, 'POST', '/api/changes/ops', { body: { ops: [PEOPLE_OP] } }))
     const id = String((await ok(call(app, 'POST', '/api/proposals', { body: { title: 'Rename steward-b' } }), 201)).id)
-    const detail = await ok(call(app, 'GET', `/api/proposals/${id}`))
+    const detail = await ok(untilBuilt(() => call(app, 'GET', `/api/proposals/${id}`)))
     expect(detail.diff).toContain('Steward B')
     const tip = git(repo, `rev-parse refs/heads/proposal/${id}`).trim()
     expect(emails(repo, `${tip} -1`, '%ae')).toEqual(['admin-test@local'])

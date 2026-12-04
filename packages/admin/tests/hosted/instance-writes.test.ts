@@ -14,6 +14,7 @@ import {
 } from '../../server/hosted/instance-writes.ts'
 import { HOSTED_WRITES } from '../../server/hosted/writes.ts'
 import * as privateProposals from '../../server/private/proposals.ts'
+import { untilBuilt } from '../server/page-built.ts'
 
 // Lane 3 Task 11 (C1): HOUSE_INSTANCE_WRITES. While it is off the house writes nothing to the instance: route by route,
 // the page visit, the start-up reconcile and the push. Every repository is a fresh one under the temp directory; the
@@ -248,7 +249,7 @@ governance:
     expect(git(repo, 'for-each-ref refs/heads/proposal')).toBe('')
     expect(snapshot(repo)).toBe(before)
     // With writes on, the same visit builds it (as before this switch).
-    expect(await (await on.request(`/api/proposals/${id}`)).json()).toMatchObject({ branchState: 'built' })
+    expect(await (await untilBuilt(() => on.request(`/api/proposals/${id}`))).json()).toMatchObject({ branchState: 'built' })
   })
 })
 

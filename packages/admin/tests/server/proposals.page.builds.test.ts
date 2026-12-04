@@ -10,6 +10,7 @@ import { mountProposals } from '../../server/proposals/routes.ts'
 import { READ_ONLY_NO_DIFF } from '../../server/proposals/view.ts'
 import { buildBranch, revMark } from '../../server/proposals/branch.ts'
 import { makeKmsInstance, type FixtureInstance } from './knowledge/fixture.ts'
+import { untilBuilt } from './page-built.ts'
 
 let instance: FixtureInstance | null = null
 afterEach(() => { instance?.cleanup(); instance = null })
@@ -64,7 +65,7 @@ const onNote = (set: object) => edit(CLAIMS, (d: { entries: Record<string, objec
 const onProject = (set: object) => edit('data/projects.yaml', (d: { projects: object[] }) => { Object.assign(d.projects[0]!, set) })
 /** One Hub: what it knows of a proposal's build lives as long as it does. */
 type Over = Partial<Parameters<typeof mountProposals>[1]>
-const hub = (dir: string, over: Over = {}) => { const app = createApp(dir, (a, ctx) => { mountProposals(a, { repo: dir, withLock: ctx.withLock, startBranch: 'main', now: () => new Date(NOW), ...over }) }); return async (id: string) => { const r = await app.request(`/api/proposals/${id}`); expect(r.status).toBe(200); return await r.json() as { diff: string | null; note?: string; branchState: string } } }
+const hub = (dir: string, over: Over = {}) => { const app = createApp(dir, (a, ctx) => { mountProposals(a, { repo: dir, withLock: ctx.withLock, startBranch: 'main', now: () => new Date(NOW), ...over }) }); return async (id: string) => { const r = await untilBuilt(() => app.request(`/api/proposals/${id}`)); expect(r.status).toBe(200); return await r.json() as { diff: string | null; note?: string; branchState: string } } }
 const tipOf = (dir: string, id: string) => git(dir, `rev-parse refs/heads/proposal/${id}`).trim()
 /** Builds, counted. */
 const counted = () => { const calls: string[] = []; return { calls, build: async (r: string, p: Parameters<typeof buildBranch>[1], f: string) => { calls.push(f); return buildBranch(r, p, f) } } }

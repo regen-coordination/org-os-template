@@ -23,6 +23,7 @@ import { describeRule, resolveRoles } from '../../lib/rules.mjs'
 import { evaluateAll } from '../../lib/evaluate.mjs'
 import { transition } from '../../lib/machines/run.mjs'
 import { proposal as machine, proposalGuards } from '../../lib/machines/proposal.mjs'
+import { untilBuilt } from './page-built.ts'
 
 // The proposal views and the routes spec §3.15 lists that earlier tasks did not build (0.6 P2, Task 15): GET
 // /api/proposals and /:id, revise, replay, prepare, the page visit that reads a system, and the proposals adapter.
@@ -101,7 +102,7 @@ async function propose(author = 'bruno', ops: unknown[] = [STATUS]): Promise<str
   return (await res.json()).id
 }
 const list = async (who: string) => { as(who); const res = await app.request('/api/proposals'); expect(res.status).toBe(200); return res.json() as Promise<Record<string, unknown>[]> }
-const view = async (who: string, id: string) => { as(who); return app.request(`/api/proposals/${id}`) }
+const view = async (who: string, id: string) => { as(who); return untilBuilt(() => app.request(`/api/proposals/${id}`)) }
 const send = (who: string, id: string, body: unknown) => { as(who); tick(); return app.request(`/api/proposals/${id}/events`, json(body)) }
 const revise = (who: string, id: string, ops: unknown) => { as(who); tick(); return app.request(`/api/proposals/${id}/revise`, json({ ops })) }
 const replay = (who: string, id: string, body: unknown = {}) => { as(who); tick(); return app.request(`/api/proposals/${id}/replay`, json(body)) }
