@@ -21,8 +21,9 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { mkdtempSync } from './made.ts'
 
 let repo: string
 let app: Hono
