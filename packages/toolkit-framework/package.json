@@ -8,7 +8,7 @@
     "toolkit-framework": "src/cli.mjs"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --import ./scripts/no-network-setup.mjs --test",
     "validate": "node src/cli.mjs validate",
     "gen:lexicons": "node scripts/gen-lexicons.mjs"
   },
