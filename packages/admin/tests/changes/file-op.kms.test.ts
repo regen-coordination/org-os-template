@@ -1,6 +1,7 @@
 // kms.yaml is written only where a caller names it (the seam between round two and the portals' screen, 3 Dec 2026): a file op
-// of it is the one way a person changes it whole, and where the rules ask for a decision that way is a proposal, so ratify
-// names it too, only when its merge may change it. Git runs in temporary repositories only.
+// of it is the one way a person changes it whole, and where the rules ask for a decision that way is a proposal. Ratify is
+// never asked to name it: it merges the commit its own build made, and git's merge carries kms.yaml only when an approved
+// op of it is in that build. Git runs in temporary repositories only.
 import { describe, it, expect, afterEach } from 'vitest'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
