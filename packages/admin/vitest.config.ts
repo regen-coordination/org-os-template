@@ -18,7 +18,9 @@ export default defineConfig({
   // from this one: the README's run command, which builds the app first
   // (tests/readme.test.ts), and the wait for a file-change event
   // (tests/watcher.test.ts).
+  // `setupFiles`: tests/setup.ts keeps every test off the caller's own state and git; tests/no-network.setup.ts refuses
+  // any request beyond this machine, and fails the test that made it.
   // `css.include`: vitest stubs every stylesheet to an empty string, even one imported `?raw`; the
   // house skin's source read as text (/parts/tokens draws its values from it) is the one let through.
-  test: { css: { include: [/skins\/house\.css\?raw$/] }, globals: true, setupFiles: ['tests/setup.ts'], include: ['tests/**/*.test.ts', 'app/src/**/*.test.ts', 'app/src/**/*.test.tsx'], testTimeout: testTimeoutMs() },
+  test: { css: { include: [/skins\/house\.css\?raw$/] }, globals: true, setupFiles: ['tests/setup.ts', 'tests/no-network.setup.ts'], include: ['tests/**/*.test.ts', 'app/src/**/*.test.ts', 'app/src/**/*.test.tsx'], testTimeout: testTimeoutMs() },
 })
