@@ -6,6 +6,8 @@
 //                               // entries: [{ schema, object, replaces? }] → { stored: [ref], collisions }; atomic per object; idempotent by id, else by content
 //                               // replaces: a ref this adapter issued for the SAME object — the new version is written there (replace, not merge; same ref back).
 //                               // Honored only for an existing key of the entry's own schema whose key derives from its title slug; otherwise ignored.
+//   plan(target, entries, opts?) // → { steps: [{ schema, slug, action, ref, merge? }], collisions } — what store() would do, nothing written;
+//                               // store() writes this plan, so they agree (#14). action: new | same | update | suffix | merge | replace
 //   list(target)                // → [{ schema, object, ref }] — refs identical to what store() issued
 //   update(target, ref, patch)  // shallow-merge patch into the stored object; atomic → { ref, object }
 //   index(target)               // → { total, by_type, by_maturity, review_queue, generated_from } — DERIVED, rebuildable

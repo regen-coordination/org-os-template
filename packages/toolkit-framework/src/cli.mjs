@@ -7,6 +7,7 @@ import yaml from 'js-yaml';
 import { listSchemas, validateObject, isValid, validateKernel, toJsonLdContext } from './index.mjs';
 import { parseCsv, liftRows } from './lift.mjs';
 import { prepare, acceptWorkOrder } from './ingest.mjs';
+import { findTitle, describeFind, pendingOrders } from './find-title.mjs';
 import { loadWorkOrders, loadWorkOrder, transition, saveWorkOrder } from './workorder.mjs';
 import { getAdapter } from './storage.mjs';
 import { reviewQueue, promote } from './review.mjs';
@@ -119,7 +120,19 @@ switch (cmd) {
       const res = acceptWorkOrder({ workOrdersDir: flags.dir, id });
       if (res.accepted) { console.log(`✓ ${id} accepted (${res.objects.length} object(s))`); }
       else { console.error(`✗ ${id} not accepted:\n  - ${res.errors.join('\n  - ')}`); process.exit(1); }
-    } else { console.error('usage: toolkit-framework ingest <prepare|list|claim|fulfill|accept> …'); process.exit(2); }
+    } else if (sub === 'find-title') {
+      // Read only (#14): where a title meets, in the store and in the batch, and what store would do with a candidate.
+      const usage = 'usage: toolkit-framework ingest find-title <title> | --candidate <file> [--dir .workorders] [--adapter --target]';
+      const cfg = loadConfigOrExit('.');
+      const { flags: f } = parseFlags(rest, { dir: '.workorders', adapter: cfg.adapter || 'kb-folder', target: cfg.target || 'kb' });
+      const title = positional.join(' ').trim();
+      if (!title && !f.candidate) { console.error(usage); process.exit(2); }
+      try {
+        const candidate = f.candidate ? yaml.load(readFileSync(f.candidate, 'utf8')) : undefined;
+        const out = findTitle({ adapter: getAdapter(f.adapter), target: f.target, workOrdersDir: f.dir, title, candidate, onCollision: cfg.store?.on_collision === 'merge' ? 'merge' : 'suffix' });
+        console.log(describeFind(out));
+      } catch (e) { console.error(`✗ ${e.message}`); process.exit(1); }
+    } else { console.error('usage: toolkit-framework ingest <prepare|list|claim|fulfill|accept|find-title> …'); process.exit(2); }
     break;
   }
 
@@ -142,10 +155,8 @@ switch (cmd) {
     const { flags } = parseFlags(args, { dir: '.workorders', adapter: cfg.adapter || 'kb-folder', target: cfg.target || 'kb' });
     const adapter = getAdapter(flags.adapter);
     let count = 0;
-    for (const wo of loadWorkOrders(flags.dir).filter((w) => w.status === 'accepted' && !w.produced)) {
-      const dir = join(flags.dir, wo.id, 'accepted');
-      const entries = readdirSync(dir).filter((f) => f.endsWith('.yaml'))
-        .map((f) => yaml.load(readFileSync(join(dir, f), 'utf8')));
+    for (const { wo, entries: read } of pendingOrders(flags.dir)) { // the same batch find-title reads
+      const entries = read.map((e) => e.entry);
       const { stored } = adapter.store(flags.target, entries, { onCollision: cfg.store?.on_collision === 'merge' ? 'merge' : 'suffix' });
       saveWorkOrder(flags.dir, { ...wo, produced: stored });
       count += stored.length;
@@ -220,6 +231,7 @@ switch (cmd) {
     console.log('  init [dir] [--existing <path>]  replicate: stamp a new KB instance (or wrap existing content)');
     console.log('  ingest prepare <path>           scan a source → idempotent work orders');
     console.log('  ingest list|claim|fulfill|accept  drive the work-order lifecycle');
+    console.log('  ingest find-title <title>|--candidate <file>  where a title meets, and what store would do (writes nothing)');
     console.log('  store [--adapter --target]      write accepted objects via a storage adapter');
     console.log('  kb index [--adapter --target]   print the derived KB index');
     console.log('  review list|promote <ref>       operate the review queue (human gate)');

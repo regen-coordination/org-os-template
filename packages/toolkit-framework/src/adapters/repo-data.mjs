@@ -3,6 +3,7 @@
 // data/*.yaml (different shapes); @org-os/kms bridges the two.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
 import { slugify, deriveIndex, sameStoredObject, isOwnKey } from '../util.mjs';
 import { hashContent } from '../workorder.mjs';
@@ -108,6 +109,26 @@ function provRecord(object) {
 
 const provKey = (rec) => JSON.stringify(Object.keys(rec).sort().map((k) => [k, rec[k]]));
 
+// What a merge keeps, for the one who asks before storing (#14): of the newcomer's fields (provenance apart), those
+// where what is stored stays and the newcomer's value is dropped (kept), those the newcomer fills because the stored
+// one has none (filled), and those where both are kept (combined: arrays, notes, nested maps); and whose provenance
+// stays primary, and the records added beside it.
+function mergeAccount(existing, incoming, merged = mergeObjects(existing, incoming)) {
+  const kept = []; const filled = []; const combined = [];
+  for (const k of Object.keys(incoming)) {
+    if (k === 'provenance' || k === 'additional_provenance') continue;
+    const e = existing[k]; const i = incoming[k];
+    if (isGap(i) || isDeepStrictEqual(e, i)) continue;
+    if (isGap(e)) filled.push(k);
+    else if (isDeepStrictEqual(merged[k], e)) kept.push(k);
+    else combined.push(k);
+  }
+  const primary = provRecord(existing) ? 'existing' : (provRecord(merged) ? 'newcomer' : 'none');
+  const before = Array.isArray(existing.additional_provenance) ? existing.additional_provenance.length : 0;
+  const added = Array.isArray(merged.additional_provenance) ? merged.additional_provenance.slice(before) : [];
+  return { kept, filled, combined, provenance: { primary, added } };
+}
+
 function mergeObjects(existing, incoming) {
   const merged = { ...existing };
   for (const [k, v] of Object.entries(incoming)) {
@@ -162,14 +183,19 @@ const loadFile = (p) => {
 export const repoDataAdapter = {
   name: 'repo-data',
 
-  store(target, entries, { onCollision = 'suffix' } = {}) {
-    const stored = [];
+  // plan(): what store() would do with `entries`, in order, and nothing written (#14). store() is this plan, written: so a
+  // look-up before a store (find-title) and the store itself cannot disagree. Each step: { schema, slug, action, ref },
+  // action one of new | same (the same object, nothing changes) | update (the same id, the newcomer written over it) |
+  // suffix (another object has the title: a hash-suffixed key) | merge (on_collision: merge; with `merge`, what
+  // survives) | replace (the caller's `replaces` ref). Later entries see earlier ones, as store() always has.
+  plan(target, entries, { onCollision = 'suffix' } = {}) {
+    const steps = [];
     const collisions = [];
-    const byFile = new Map();
+    const files = new Map();
     for (const { schema, object, replaces } of entries) {
       const p = fileFor(target, schema);
-      if (!byFile.has(p)) byFile.set(p, loadFile(p));
-      const reg = byFile.get(p).entries;
+      if (!files.has(p)) files.set(p, loadFile(p));
+      const reg = files.get(p).entries;
       const slug = slugFor(object);
       let key = slug;
       // `replaces`: see kb-folder — honored only for an existing key in THIS schema's registry
@@ -178,27 +204,36 @@ export const repoDataAdapter = {
       const rKey = at > 0 ? replaces.slice(at + 1) : null;
       if (rKey !== null && resolve(replaces.slice(0, at)) === resolve(p) && reg[rKey] !== undefined && isOwnKey(rKey, slug)) {
         reg[rKey] = object;
-        stored.push(replaces);
+        steps.push({ schema, slug, action: 'replace', ref: replaces });
         continue;
       }
+      let action = reg[key] === undefined ? 'new' : (isDeepStrictEqual(reg[key], object) ? 'same' : 'update');
       if (reg[key] !== undefined && !sameStoredObject(reg[key], object)) {
         if (onCollision === 'merge' && isPlainObject(reg[key])) {
           // BR2 (opt-in, kms.yaml store.on_collision: merge): same slug = same real-world
           // entity. Merge conservatively — never lose what is already on disk.
-          reg[key] = mergeObjects(reg[key], object);
-          stored.push(`${p}#${key}`);
+          const merged = mergeObjects(reg[key], object);
+          const unchanged = isDeepStrictEqual(merged, reg[key]);
+          steps.push({ schema, slug, action: unchanged ? 'same' : 'merge', ref: `${p}#${key}`, ...(unchanged ? {} : { merge: mergeAccount(reg[key], object, merged) }) });
+          reg[key] = merged;
           continue;
         }
         // Same title-slug, different object (B5): never clobber — give the
         // newcomer a hash-suffixed key and report the collision.
         key = `${slug}-${hashContent(yaml.dump(object)).slice(0, 8)}`;
         collisions.push({ schema, slug, key });
+        action = 'suffix';
       }
       reg[key] = object;                                // idempotent: same identity overwrites in place
-      stored.push(`${p}#${key}`);
+      steps.push({ schema, slug, action, ref: `${p}#${key}` });
     }
-    for (const [p, doc] of byFile) atomicWrite(p, yaml.dump(doc));
-    return { stored, collisions };
+    return { steps, collisions, files };
+  },
+
+  store(target, entries, opts = {}) {
+    const { steps, collisions, files } = this.plan(target, entries, opts);
+    for (const [p, doc] of files) atomicWrite(p, yaml.dump(doc));
+    return { stored: steps.map((s) => s.ref), collisions };
   },
 
   list(target) {

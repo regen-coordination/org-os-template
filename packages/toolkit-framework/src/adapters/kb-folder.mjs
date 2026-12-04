@@ -3,6 +3,7 @@
 // graph-exportable. An adopter can point an ingestion at a bare directory.
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, renameSync, statSync } from 'node:fs';
 import { join, dirname, basename, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import yaml from 'js-yaml';
 import { slugify, deriveIndex, sameStoredObject, isOwnKey } from '../util.mjs';
 import { toJsonLdContext } from '../index.mjs';
@@ -28,33 +29,48 @@ function objectPath(target, schema, object) {
 export const kbFolderAdapter = {
   name: 'kb-folder',
 
-  store(target, entries) {
-    const stored = [];
+  // plan(): what store() would do, nothing written (#14; the steps as repo-data's, but kb-folder never merges: a
+  // different object of the same title always takes a hash-suffixed key). store() writes this plan, so the two agree.
+  // Later entries see earlier ones, as when store() wrote each before reading the next.
+  plan(target, entries) {
+    const steps = [];
     const collisions = [];
+    const writes = new Map(); // path -> object, last one wins
+    const exists = (p) => writes.has(p) || existsSync(p);
+    const read = (p) => (writes.has(p) ? writes.get(p) : yaml.load(readFileSync(p, 'utf8')));
     for (const { schema, object, replaces } of entries) {
       let p = objectPath(target, schema, object);
+      const slug = basename(p, '.yaml');
+      let action = 'new';
       // `replaces`: the caller holds the ref a previous store() issued for this same object
       // and wants the new version written THERE. Honored only for an existing file in this
       // schema's own directory whose key derives from the entry's slug — a stale or foreign
       // ref falls through to the normal path and can never redirect a write.
-      if (replaces && existsSync(replaces) && resolve(dirname(replaces)) === resolve(dirname(p))
+      if (replaces && exists(replaces) && resolve(dirname(replaces)) === resolve(dirname(p))
         && isOwnKey(basename(replaces, '.yaml'), basename(p, '.yaml'))) {
         p = replaces;
-      } else if (existsSync(p)) {
-        const existing = yaml.load(readFileSync(p, 'utf8'));
+        action = 'replace';
+      } else if (exists(p)) {
+        const existing = read(p);
         if (!sameStoredObject(existing, object)) {
           // Same title-slug, different object (B5): never clobber — write the
           // newcomer to a hash-suffixed key and report the collision.
           const suffix = hashContent(yaml.dump(object)).slice(0, 8);
-          const base = basename(p, '.yaml');
-          p = join(dirname(p), `${base}-${suffix}.yaml`);
-          collisions.push({ schema, slug: base, wroteTo: p });
-        }
+          p = join(dirname(p), `${slug}-${suffix}.yaml`);
+          collisions.push({ schema, slug, wroteTo: p });
+          action = 'suffix';
+        } else action = isDeepStrictEqual(existing, object) ? 'same' : 'update';
       }
-      atomicWrite(p, yaml.dump(object));
-      stored.push(p);
+      writes.set(p, object);
+      steps.push({ schema, slug, action, ref: p });
     }
-    return { stored, collisions };
+    return { steps, collisions, writes };
+  },
+
+  store(target, entries) {
+    const { steps, collisions, writes } = this.plan(target, entries);
+    for (const [p, object] of writes) atomicWrite(p, yaml.dump(object));
+    return { stored: steps.map((s) => s.ref), collisions };
   },
 
   list(target) {

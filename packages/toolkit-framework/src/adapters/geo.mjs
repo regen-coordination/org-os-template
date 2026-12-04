@@ -16,5 +16,5 @@ const stub = () => { throw new Error(SEAM); };
 
 export const geoAdapter = {
   name: 'geo',
-  store: stub, list: stub, update: stub, index: stub, writeIndex: stub,
+  plan: stub, store: stub, list: stub, update: stub, index: stub, writeIndex: stub,
 };

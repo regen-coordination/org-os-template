@@ -67,6 +67,7 @@ index.json + context.jsonld  (derived, rebuildable)
 | `ingest list [--status] [--dir]` | list work orders, optionally filtered by status |
 | `ingest claim \| fulfill <wo-id> [--by] [--dir]` | drive the work-order lifecycle (agent side) |
 | `ingest accept <wo-id> [--dir]` | the accept gate — validates every candidate; atomic; rejects write `error_notes` |
+| `ingest find-title <title> \| --candidate <file> [--dir --adapter --target]` | read only: where a title meets, in the store and in the batch (accepted, not yet stored), and with a candidate what `store` would do: new, the same object, a key of its own, or a merge, and for a merge which fields are kept, filled or combined and whose provenance stays primary |
 | `store [--adapter] [--target]` | write every accepted-but-unproduced object via a storage adapter; rebuilds the index |
 | `kb index [--adapter] [--target]` | print the derived KB index (`total`, `by_type`, `by_maturity`, `review_queue`) |
 | `review list [--adapter] [--target]` | show the human-review queue (raw · ai_assisted) |
