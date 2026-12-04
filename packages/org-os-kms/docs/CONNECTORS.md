@@ -111,8 +111,8 @@ connectors:
     cursor: null
 ```
 
-- A puller needs `atproto.pds` set in `kms.yaml` **even while `atproto.did` is null** (the did is only needed to publish, and to ignore your own records when pulling).
-- The connector uses **one PDS for all listed peers**. Resolving each peer's own PDS via DID documents, or reading from a relay, is **not implemented**; peers must be reachable on the configured PDS.
+- Each peer is read from **its own PDS**, named by its DID document, read at each pull (once per peer): a `did:plc` from the PLC directory (`https://plc.directory/<did>`), a `did:web` from its host's `/.well-known/did.json`. So **a pull tells the PLC directory, or the peer's own web host, which accounts this instance follows**. Only https; no redirect is followed; the document must come within 5 seconds and be under 64 KiB. A `did:web` host, or a PDS, that is an address (`127.0.0.1`, `[::1]`) or a name no public host has (`localhost`, `.local`, `.internal`, `.home.arpa`, `.lan`) is refused before any request. A peer whose document cannot be read is that peer's error; the others go on. Reading from a relay is not implemented.
+- To read every peer from one host instead (a private or mocked PDS, with no outside request): `config: { peers: [...], pds: https://..., resolve: false }`.
 - `atproto.did` (as `self`), `atproto.nsid_authority` and `atproto.pds` are merged under each connector's own `config` (the connector's own keys win).
 - Cursor: `{ <did>: { rev, seen } }`. A peer whose commit `rev` is unchanged is skipped. A peer's full record list is compared to `seen` to detect retractions. A per-peer failure goes into the connector's `errors` and the other peers continue.
 - Inbound records are treated as untrusted: they are passed through the same projection (private fields dropped), the peer's `id` is not kept, records claiming your own DID as origin are ignored, and a record that claims another listed peer as its origin is ignored.

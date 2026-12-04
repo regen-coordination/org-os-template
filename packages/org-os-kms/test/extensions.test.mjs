@@ -170,7 +170,7 @@ function fakePds(collectionsAsked) {
 }
 
 test('atproto connector: a loaded pack\'s collection is listed and mapped; without the pack it is never requested', async () => {
-  const cfg = { peers: ['did:plc:peer'], pds: 'https://pds.test', nsid_authority: AUTH, self: 'did:plc:me' };
+  const cfg = { peers: ['did:plc:peer'], pds: 'https://pds.test', resolve: false, nsid_authority: AUTH, self: 'did:plc:me' }; // one named host, never the network (#16)
   const asked0 = []; const c0 = createAtprotoConnector({ createClient: fakePds(asked0) });
   await c0.pull(cfg, { cursor: null });
   assert.ok(!asked0.includes(`${AUTH}.widget`));

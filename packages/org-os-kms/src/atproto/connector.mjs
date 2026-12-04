@@ -1,21 +1,28 @@
 // packages/org-os-kms/src/atproto/connector.mjs — pull peers' repos. Cursor {did: {rev, seen}}: skip unchanged peers; full list + seen-diff for retractions.
+// #16 (draft 015): each peer is read from the host its DID document names, resolved once per peer per pull (resolve.mjs);
+// a declaration that says `resolve: false` reads every peer from its own `pds`, as before. One peer's failure is its own.
 import * as fw from '../framework.mjs';
 import { createClient as defaultCreateClient } from './client.mjs';
+import { createResolver } from './resolve.mjs';
 
 const originDid = (uri) => uri.split('/')[2];
 
-export function createAtprotoConnector({ createClient = defaultCreateClient } = {}) {
+export function createAtprotoConnector({ createClient = defaultCreateClient, resolver = createResolver() } = {}) {
   return {
     name: 'atproto', protocol: 'AT Protocol (XRPC listRecords)', capabilities: { ingest: true, subscribe: false, publish: false },
-    describe(config) { return { title: 'AT Proto peers', type: 'knowledge-garden', steward: 'federation', return_path: (config.peers || []).join(',') || 'none', endpoint: config.pds }; },
+    describe(config) { return { title: 'AT Proto peers', type: 'knowledge-garden', steward: 'federation', return_path: (config.peers || []).join(',') || 'none', endpoint: config.resolve === false ? config.pds : 'each peer\'s own host, from its DID document' }; },
     async pull(config, { cursor }) {
       const next = { ...(cursor || {}) };
       const peers = config.peers || [];
       if (!peers.length) return { records: [], cursor: next, retracted: [], errors: [] };
-      const client = createClient({ pds: config.pds });
+      const fixed = config.resolve === false;
+      if (fixed && !config.pds) return { records: [], cursor: next, retracted: [], errors: peers.map((did) => ({ did, error: 'atproto: resolve is false and no pds is named' })) };
+      const clients = new Map(); // host -> client, one per host
+      const clientFor = (pds) => { if (!clients.has(pds)) clients.set(pds, createClient({ pds })); return clients.get(pds); };
       const records = []; const retracted = []; const errors = [];
-      for (const did of peers) {
+      for (const did of [...new Set(peers)]) {
         try {
+          const client = clientFor(fixed ? config.pds : await resolver.resolvePds(did));
           const { rev } = await client.getLatestCommit({ did });
           const prev = next[did] || { rev: null, seen: [] };
           if (prev.rev === rev) continue;

@@ -30,7 +30,7 @@ test('pull: no peers → no client, empty; unchanged rev skipped; retractions + 
 
   const state = { 'did:plc:a': { rev: 'r2', records: [{ uri: `at://did:plc:a/${RES}/1`, cid: 'c', value: { $type: RES, title: '1', type: 'resource' } }] }, 'did:plc:b': { rev: 'r1' }, 'did:plc:c': { down: true } };
   const c = createAtprotoConnector({ createClient: fakeClient(state) });
-  const cfg = { self: 'did:plc:me', nsid_authority: AUTH, pds: 'https://pds', peers: ['did:plc:a', 'did:plc:b', 'did:plc:c'] };
+  const cfg = { self: 'did:plc:me', nsid_authority: AUTH, pds: 'https://pds', resolve: false, peers: ['did:plc:a', 'did:plc:b', 'did:plc:c'] }; // one named host (#16: else each peer's own)
   const cursor = { 'did:plc:a': { rev: 'r1', seen: [`at://did:plc:a/${RES}/1`, `at://did:plc:a/${RES}/gone`] }, 'did:plc:b': { rev: 'r1', seen: [] } };
   const out = await c.pull(cfg, { cursor });
   assert.equal(out.records.length, 1); assert.deepEqual(out.retracted, [`at://did:plc:a/${RES}/gone`]);
