@@ -70,7 +70,7 @@ export const kbFolderAdapter = {
   store(target, entries) {
     const { steps, collisions, writes } = this.plan(target, entries);
     for (const [p, object] of writes) atomicWrite(p, yaml.dump(object));
-    return { stored: steps.map((s) => s.ref), collisions };
+    return { stored: steps.map((s) => s.ref), collisions, steps };
   },
 
   list(target) {

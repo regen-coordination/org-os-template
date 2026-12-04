@@ -233,7 +233,7 @@ export const repoDataAdapter = {
   store(target, entries, opts = {}) {
     const { steps, collisions, files } = this.plan(target, entries, opts);
     for (const [p, doc] of files) atomicWrite(p, yaml.dump(doc));
-    return { stored: steps.map((s) => s.ref), collisions };
+    return { stored: steps.map((s) => s.ref), collisions, steps };
   },
 
   list(target) {

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // toolkit-framework CLI — zero-dep argv parsing (portable, no build step).
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import yaml from 'js-yaml';
 import { listSchemas, validateObject, isValid, validateKernel, toJsonLdContext } from './index.mjs';
@@ -40,6 +39,25 @@ function requireWoId(id, usage) {
 function loadConfigOrExit(dir) {
   try { return loadConfig(dir) || {}; }
   catch (e) { console.error(`✗ ${e.message}`); process.exit(1); }
+}
+
+// #13 (a): what store did, each apart — not only how many it was given. Every object that took a key of its own
+// beside an object of the same title, or was merged into one, is named.
+const SAID = [
+  ['new', (n) => `${n} new`],
+  ['same', (n) => `${n} the same as already stored`],
+  ['update', (n) => `${n} written over the object of the same id`],
+  ['replace', (n) => `${n} written where ${n === 1 ? 'it' : 'they'} replaced an earlier version`],
+  ['suffix', (n) => `${n} with a key of ${n === 1 ? 'its' : 'their'} own beside an object of the same title`],
+  ['merge', (n) => `${n} merged into an object of the same title`],
+];
+function storeReport({ count, steps, adapter, target }) {
+  const head = `stored ${count} object${count === 1 ? '' : 's'} via ${adapter} → ${target}`;
+  if (!steps.length) return head;
+  const by = (a) => steps.filter((s) => s.action === a);
+  const parts = SAID.filter(([a]) => by(a).length).map(([a, say]) => say(by(a).length));
+  const named = [...by('suffix').map((s) => `  own key: ${s.schema}  ${s.ref}`), ...by('merge').map((s) => `  merged: ${s.schema}  ${s.ref}`)];
+  return [`${head}: ${parts.join(', ')}`, ...named].join('\n');
 }
 
 switch (cmd) {
@@ -155,14 +173,16 @@ switch (cmd) {
     const { flags } = parseFlags(args, { dir: '.workorders', adapter: cfg.adapter || 'kb-folder', target: cfg.target || 'kb' });
     const adapter = getAdapter(flags.adapter);
     let count = 0;
+    const steps = [];
     for (const { wo, entries: read } of pendingOrders(flags.dir)) { // the same batch find-title reads
       const entries = read.map((e) => e.entry);
-      const { stored } = adapter.store(flags.target, entries, { onCollision: cfg.store?.on_collision === 'merge' ? 'merge' : 'suffix' });
-      saveWorkOrder(flags.dir, { ...wo, produced: stored });
-      count += stored.length;
+      const res = adapter.store(flags.target, entries, { onCollision: cfg.store?.on_collision === 'merge' ? 'merge' : 'suffix' });
+      saveWorkOrder(flags.dir, { ...wo, produced: res.stored });
+      count += res.stored.length;
+      steps.push(...(res.steps || []));
     }
     adapter.writeIndex(flags.target);
-    console.log(`stored ${count} object${count === 1 ? '' : 's'} via ${flags.adapter} → ${flags.target}`);
+    console.log(storeReport({ count, steps, adapter: flags.adapter, target: flags.target }));
     break;
   }
 
