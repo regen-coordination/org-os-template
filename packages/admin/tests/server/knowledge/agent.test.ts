@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../../server/app.ts'
 import { mountKnowledge } from '../../../server/knowledge/routes.ts'
-import { addFiles, loadingOf, takeIn } from '../../../server/knowledge/loading.ts'
+import { addFiles, askForDrafts, loadingOf, takeIn } from '../../../server/knowledge/loading.ts'
 import { agentOf, setAgent, startAgent, stopAgent, type AgentOptions } from '../../../server/knowledge/agent.ts'
 import { stateDir } from '../../../server/state.ts'
 import { HOSTED_WRITES } from '../../../server/hosted/writes.ts'
@@ -38,7 +38,10 @@ afterEach(async () => { await stopAgent(dir); vi.unstubAllEnvs(); instance.clean
 function agent(body: string, at = program): void {
   writeFileSync(at, `#!/bin/sh\nORDER=$(ls .workorders | grep '^wo-' | head -1)\n${body}\n`); chmodSync(at, 0o755)
 }
-const DRAFT = (title = 'Beds rest') => `cat > .workorders/$ORDER/candidates/00.yaml <<'X'\nschema: claim-evidence\nobject:\n  title: ${title}\n  type: claim-evidence\n  claim: They do.\n  maturity: raw\n  ai_assisted: true\n  provenance: { origin: sources/spring call.md }\nX`
+// It follows the brief: what it read but left out is said as comment lines in its first note's file (018; only drafts come
+// back from its folder, so the record goes inside one). `record = false` leaves them out.
+const RECORD = '# assessed-but-excluded:\n#   - nothing left out\n'
+const DRAFT = (title = 'Beds rest', record = true) => `cat > .workorders/$ORDER/candidates/00.yaml <<'X'\n${record ? RECORD : ''}schema: claim-evidence\nobject:\n  title: ${title}\n  type: claim-evidence\n  claim: They do.\n  maturity: raw\n  ai_assisted: true\n  provenance: { origin: sources/spring call.md }\nX`
 const FILE = { name: 'spring call.md', text: '# Call\n\nBeds rest.\n' }
 const ready = async (body = DRAFT()) => { await addFiles(dir, [FILE]); agent(body); setAgent(dir, { kind: 'claude-code', program }) }
 /** The run, to its end. */
@@ -222,6 +225,18 @@ describe('only drafts come back', () => {
     await run(); await takeIn(dir, (await order()).id, A)
     const e = parse(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).entries['beds-rest']
     expect(e).toMatchObject({ maturity: 'raw', ai_assisted: true, public_use: 'not-public-yet' }); for (const k of ['reviewed_by', 'id']) expect(e).not.toHaveProperty(k)
+  })
+  it.runIf(mac)('an agent that follows the brief is taken in: its record of what it left out comes back inside a note', async () => {
+    await ready(); const { request } = await askForDrafts(dir)
+    expect(request).toMatch(/# assessed-but-excluded:/); expect(request).toMatch(/nothing left out/)
+    await run(); await takeIn(dir, (await order()).id, A)
+    expect(parse(readFileSync(join(dir, 'data/kb/claim-evidence.yaml'), 'utf8')).entries['beds-rest']).toMatchObject({ maturity: 'raw' })
+  })
+  it.runIf(mac)('an excluded.yaml written in its folder does not come back: only drafts do, and without a record they are not taken in', async () => {
+    await ready(`${DRAFT('Beds rest', false)}\nprintf 'excluded: []\\n' > .workorders/$ORDER/excluded.yaml`)
+    await run(); const id = (await order()).id
+    expect(existsSync(join(dir, '.workorders', id, 'excluded.yaml'))).toBe(false)
+    await expect(takeIn(dir, id, A)).rejects.toThrow(/no record of what was assessed but left out/)
   })
   it.runIf(mac)('starting it takes nothing in: a person does', async () => {
     await ready(); const before = outside(); const head = git('rev-parse HEAD'); await run()

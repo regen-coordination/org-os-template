@@ -30,10 +30,11 @@ const ONE = { name: 'spring call.md', text: '# Call\n\nBeds rest in winter.\n' }
 const TWO = { name: 'autumn call.md', text: '# Call\n\nSeeds keep two years.\n' }
 const REQUEST = '.workorders/REQUEST.md'
 const draft = (o: Record<string, unknown> = {}) => ({ title: 'Beds rest in winter', type: 'claim-evidence', claim: 'Beds rest.', maturity: 'raw', ai_assisted: true, provenance: { origin: 'sources/spring call.md' }, ...o })
-/** All an agent does: it writes draft files and, last, an empty file saying it is done. It runs no command. */
+/** All an agent does: it writes draft files (the first opening with its record of what it left out, as the request
+ *  asks: 018) and, last, an empty file saying it is done. It runs no command. */
 function agent(dir: string, id: string, objects: Record<string, unknown>[], o: { done?: boolean } = {}): void {
   const at = join(dir, '.workorders', id, 'candidates'); mkdirSync(at, { recursive: true })
-  objects.forEach((object, i) => writeFileSync(join(at, `0${i}.yaml`), stringify({ schema: 'claim-evidence', object })))
+  objects.forEach((object, i) => writeFileSync(join(at, `0${i}.yaml`), `${i === 0 ? '# assessed-but-excluded: nothing left out\n' : ''}${stringify({ schema: 'claim-evidence', object })}`))
   if (o.done !== false) writeFileSync(join(dir, '.workorders', id, 'done'), '')
 }
 const orders = async (dir: string) => (await loadingOf(dir)).orders

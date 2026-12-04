@@ -62,8 +62,16 @@ do not store — the CLI's accept gate does.
    ```
    (`excluded: []` if you left nothing out, on purpose.) An
    `# assessed-but-excluded` YAML comment block in one of your candidate files
-   is still read as the record. Reviewers can then tell discipline from
-   oversight.
+   is read as the record too. **Working in a copy** (the Hub runs its agent in
+   one, and only the candidates come back): write the record as that comment
+   block, at the top of your first candidate file, since an `excluded.yaml`
+   would not come back:
+   ```yaml
+   # assessed-but-excluded:
+   #   - funding thread: would need high_risk + internal-only boundary; excluded
+   schema: …
+   ```
+   Reviewers can then tell discipline from oversight.
 9. **Mark fulfilled:** `… ingest fulfill <wo-id> --dir .workorders`
 10. **Hand to the gate:** `… ingest accept <wo-id> --dir .workorders`
     - Rejected? The order's `error_notes` are your retry instructions. Fix the
