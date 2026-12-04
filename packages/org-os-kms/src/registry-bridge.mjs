@@ -89,17 +89,27 @@ function planWithheldClaims({ items, bindings, config, shared }) {
   return out;
 }
 
+/** #12: why the bridge wrote nothing for a kind. */
+export const SKIPPED_BY_DESIGN = 'by design: kms keeps this kind as knowledge only, and no registry takes it';
+export const SKIPPED_UNKNOWN = 'unknown schema: no loaded schema has this name';
+
 export function bridge(ctx) {
   const { dir, config } = ctx;
   const items = fw.getAdapter(config.adapter).list(join(dir, config.target));
-  const report = { bridged: [], docs: [], withheld: [], skipped: [], errors: [] };
+  // #12: `skipped` names every kind the bridge wrote nothing for; `skippedWhy` says why: a kind kms knows (a loaded schema)
+  // that no registry takes is kept as knowledge only by design; any other name is an unknown schema.
+  const report = { bridged: [], docs: [], withheld: [], skipped: [], skippedWhy: {}, errors: [] };
+  const known = new Set(fw.listSchemas());
   const byRegistry = new Map(); // registryPath -> [{ schema, object, ref }]
   const bindings = registryBindings();
   const planWithheld = planWithheldClaims({ items, bindings, config, shared: ctx.shared ?? {} });
 
   for (const { schema, object, ref } of items) {
     const registry = bindings[schema];
-    if (!registry) { if (!report.skipped.includes(schema)) report.skipped.push(schema); continue; }
+    if (!registry) {
+      if (!report.skipped.includes(schema)) { report.skipped.push(schema); report.skippedWhy[schema] = known.has(schema) ? SKIPPED_BY_DESIGN : SKIPPED_UNKNOWN; }
+      continue;
+    }
     // A claim about a node (src/claims.mjs) is written nowhere without the node's consent date, publish.claims on and a publisher:
     // data/*.yaml are tracked and a markdown page under src/content/docs/kb/ is the public site. Same floor as publish.
     const claim = claimFloor(object, config, schema);

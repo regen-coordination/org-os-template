@@ -233,3 +233,22 @@ test('bridge: a consented signal claim keeps its schema-required signal_type in 
   const rows = yaml.load(readFileSync(join(dir, 'data/signals.yaml'), 'utf8')).signals;
   assert.equal(rows[0].signal_type, 'content'); assert.equal(rows[0].contact_email, undefined);
 });
+
+// #12: a kind kms knows but binds to no registry (concept-lineage, claim-evidence) is skipped by design; a kind no loaded
+// schema names (a pack's file with its pack not loaded, a misspelt file) is an unknown schema. The report says which.
+test('#12: a known kind with no registry is skipped by design, apart from an unknown schema; the list of skipped as before', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-12-'));
+  mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
+  writeFileSync(join(dir, 'data', 'kb', 'concept-lineage.yaml'), 'entries:\n  l1: { title: A lineage }\n');
+  writeFileSync(join(dir, 'data', 'kb', 'claim-evidence.yaml'), 'entries:\n  c1: { title: A claim }\n');
+  writeFileSync(join(dir, 'data', 'kb', 'mystery-kind.yaml'), 'entries:\n  m1: { title: A mystery }\n');
+  const out = bridge({ dir, config: { adapter: 'repo-data', target: '.' } });
+  assert.equal(out.ok, true, JSON.stringify(out.report));
+  assert.deepEqual([...out.report.skipped].sort(), ['claim-evidence', 'concept-lineage', 'mystery-kind']);
+  assert.deepEqual(out.report.skippedWhy, {
+    'claim-evidence': 'by design: kms keeps this kind as knowledge only, and no registry takes it',
+    'concept-lineage': 'by design: kms keeps this kind as knowledge only, and no registry takes it',
+    'mystery-kind': 'unknown schema: no loaded schema has this name',
+  });
+  assert.equal(existsSync(join(dir, 'data', 'concept-lineage.yaml')), false);
+});
