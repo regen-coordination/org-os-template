@@ -472,4 +472,4 @@ a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
 .wall-waits b { color: var(--mute); font-size: var(--fs-meta); }
 .wall-waits p, .wall-locked p { margin: 0; }
 .wall-locked { display: flex; gap: var(--sp-12); align-items: center; padding: var(--sp-12); border: var(--rule-w) solid var(--rule); color: var(--mute); }
-.wall-locked svg { inline-size: 1.75em; block-size: 1.75em; flex: none; }
+.wall-locked svg { inline-size: var(--ic-lg); block-size: var(--ic-lg); flex: none; }
