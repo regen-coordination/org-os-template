@@ -20,7 +20,7 @@ import { mkdtempSync } from './made.ts'
  *  membrane's projection removed (scripts/membrane-mutation.ts), this suite must fail. */
 const M = 'PRIVATE-MARKER'
 const OFF = 'did:plc:leftoffleftoffleftoff00'
-const QUIET = 'did:plc:quietgroup', OPEN = 'did:plc:opengroup', ACCT = 'did:plc:accountgroup'
+const QUIET = 'did:plc:quietgroup', OPEN = 'did:plc:opengroup', ACCT = 'did:plc:accountgroupaaaaaaaaaaaa'
 
 function instance() {
   const repo = mkdtempSync(join(tmpdir(), 'portal-hostile-'))
@@ -105,8 +105,8 @@ const ICS = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:Network call', 'DTSTART
 const fetchFn = (async (url: string) => {
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
   if (url === 'https://api.github.com/repos/acme/secret') return json({ html_url: 'https://github.com/acme/secret', full_name: `acme/${M}`, private: true })
-  if (url === `https://plc.directory/${ACCT}`) return json({ alsoKnownAs: ['at://acct.example'], service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] })
-  if (url.includes('collection=org.orgosnetwork.profile')) return json({ records: [{ uri: `at://${ACCT}/p/self`, value: { name: 'Account Group', membranes: [M] } }] })
+  if (url === `https://plc.directory/${ACCT}`) return json({ id: ACCT, alsoKnownAs: ['at://acct.example'], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] })
+  if (url.includes('collection=org.orgosnetwork.profile')) return json({ records: [{ uri: `at://${ACCT}/org.orgosnetwork.profile/self`, value: { name: 'Account Group', membranes: [M] } }] })
   if (url.includes('collection=org.hypercerts.context.attachment')) return json({ records: [{ uri: `at://${ACCT}/org.hypercerts.context.attachment/1`, value: { title: `${M} led by a person`, summary: M, description: M, text: M, createdAt: '2026-11-25T00:00:00Z' } }] })
   if (url.startsWith('https://pds.example/xrpc/com.atproto.repo.listRecords')) return json({ records: [
     { uri: `at://${ACCT}/org.orgosnetwork.need/1`, value: { title: 'An open need', status: 'open', createdAt: '2026-11-22T00:00:00Z', contact: M, budget: M } },
@@ -150,7 +150,7 @@ describe('a hostile config cannot put a private item on a page', () => {
       const text = `portal: 2\nstarter: network\nabout: "${/account/.test(name) ? ACCT : `project/${M}`}"\ntheme: plain\ncopy: { title: Hostile, headline: Every way the shape allows }\nboards:\n${boards}\n`
       const config = parseWallConfig(text, 'hostile')
       let model
-      try { model = await buildWall(repo, config, { fetch: fetchFn, index, funding }) } catch (e) {
+      try { model = await buildWall(repo, config, { fetch: fetchFn, lookup: async () => ['93.184.216.34'], index, funding }) } catch (e) {
         // refused, for the reason it should be, and the message names no private value
         expect(REFUSES[name], `${name} was refused: ${(e as Error).message}`).toBeDefined()
         expect((e as Error).message).toContain(REFUSES[name])

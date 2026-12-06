@@ -19,6 +19,8 @@ export type { IndexReader }
  *  stops the build saying which flag it needs. */
 export interface WallDeps {
   fetch: typeof fetch; index?: IndexReader;
+  /** Every address a host resolves to, for the `account` source's guarded reads. Default: DNS (refused under a test run). */
+  lookup?: (host: string) => Promise<string[]>
   /** Why there is no index, where one is set and can't be shown: said in place of the flag a build needs. */
   noIndex?: string
   /** Who the build is for. Not said, it is for anyone: members' boards are dropped before anything of theirs is read. */
@@ -198,7 +200,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding) }
     }
-    else if ('account' in s) board = { ...base, items: await readAccount(s.account, deps.fetch) }
+    else if ('account' in s) board = { ...base, items: await readAccount(s.account, { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }) }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     // a note's title is the one thing on a page another group wrote: it is checked against the people file (LD-2026-055 item 5)

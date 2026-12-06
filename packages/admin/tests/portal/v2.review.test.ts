@@ -60,13 +60,13 @@ describe('A2, A4, B7: what a record may be', () => {
 describe('A3: the account source', () => {
   const net = (profile: object[] = [{ value: { name: 'Seed Library' } }], cert: object[] = []) => (async (u: string) => {
     const j = (b: object) => new Response(JSON.stringify(b), { status: 200 })
-    if (u.startsWith('https://plc.directory/')) return j({ alsoKnownAs: [`at://${M}.example`], service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] })
-    if (u.includes('collection=org.orgosnetwork.profile')) return j({ records: profile })
-    if (u.includes('collection=app.certified.actor.organization')) return j({ records: cert })
-    return j({ records: [{ uri: 'at://x/1', value: { status: 'open', title: 'Seeds', createdAt: '2026-11-20T00:00:00Z' } }] })
+    if (u.startsWith('https://plc.directory/')) return j({ id: A, alsoKnownAs: [`at://${M}.example`], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] })
+    if (u.includes('collection=org.orgosnetwork.profile')) return j({ records: profile.map(r => ({ uri: `at://${A}/org.orgosnetwork.profile/self`, ...r })) })
+    if (u.includes('collection=app.certified.actor.organization')) return j({ records: cert.map(r => ({ uri: `at://${A}/app.certified.actor.organization/self`, ...r })) })
+    return j({ records: [{ uri: `at://${A}/org.orgosnetwork.need/1`, value: { status: 'open', title: 'Seeds', createdAt: '2026-11-20T00:00:00Z' } }] })
   }) as unknown as typeof fetch
   const board = (did: string, c = 'org.orgosnetwork.need') => `boards:\n  - kind: needs\n    source: { account: { did: "${did}", collection: ${c} } }\n`
-  const build = (f: typeof fetch) => buildWall('/nowhere', parseWallConfig(OWN + board(A), 'x'), { fetch: f })
+  const build = (f: typeof fetch) => buildWall('/nowhere', parseWallConfig(OWN + board(A), 'x'), { fetch: f, lookup: async () => ['93.184.216.34'] })
   it('reads only the portal\'s own account', () => {
     expect(() => parseWallConfig(OWN + board(B), 'x')).toThrow('own account')
     expect(() => parseWallConfig(HEAD + board(A), 'x')).toThrow('own account')
