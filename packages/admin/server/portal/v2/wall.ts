@@ -160,7 +160,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= titleRule(repo))(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   for (const b of config.boards) {
-    if (b.layer === 'member' && !forMembers) continue
+    // a members' board on a public page: dropped before its source is read, or, where its file says so, a lock and a sentence
+    if (b.layer === 'member' && !forMembers) {
+      if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
+      continue
+    }
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
@@ -213,9 +217,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c ? { card: i } : {}) } }) }
     }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
+    // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)
+    else if (b.waits) { const { from: _f, cards: _c, find: _d, ...kept } = board; boards.push({ ...kept, items: [], waits: b.waits }) }
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
-  const opening = config.opening === 'reads' ? readCounts(deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= titleRule(repo))(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !ofShelves.has(b) || b.kind === 'collections').slice(0, 4).map(b => countOf(b)) : undefined
+  const opening = config.opening === 'reads' ? readCounts(deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= titleRule(repo))(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(b)) : undefined
   return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

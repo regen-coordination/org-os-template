@@ -69,6 +69,10 @@ export interface WallFind { title: string; href?: string; subject?: string; kind
   /** What every drawing says of it: its mark, and the caveat its line gives. */ says?: string; card?: number }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
+  /** It has nothing to show yet: what its file says it waits for, drawn in place of its items (which are none). */
+  waits?: { text: string; href?: string; link?: string }
+  /** A members' board on a public page: its file's sentence beside a lock. Nothing of its source was read. */
+  locked?: string
   /** Its own page, where it has one and draws less than it reads: how many are on it. */
   all?: { href: string; n: number }
   /** What its way in says, at the top of the page; its heading where nothing. */

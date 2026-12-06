@@ -215,7 +215,10 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
         <h2 className="portal-sec-t">{board.heading}</h2>
         {look && board.lead && <p className="wall-lead">{board.lead}</p>}
       </summary>
-      <div className="wall-board-b">
+      {(board.locked || board.waits) ? <div className="wall-board-b">
+        {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
+        {board.locked ? <Locked text={board.locked} /> : <Waiting waits={board.waits!} />}
+      </div> : <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
         {!look && control}
         {look && <div className="wall-tools">{control}{board.from && <p className="wall-from" data-from={board.from.kind}>{board.from.words}</p>}</div>}
@@ -223,9 +226,19 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
         {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board id={id} board={board} variant={v} look={look} shelvesAt={shelvesAt} of={of} /></div>)}
         {board.all && <p className="wall-all-p"><a className="wall-all" href={board.all.href}>{`All ${board.all.n.toLocaleString('en-GB')}, in one table`}</a></p>}
         {board.cards?.map((c, i) => c && <Card key={i} id={cardId(i)} card={c} />)}
-      </div>
+      </div>}
     </details>
   )
+}
+
+/** A board that has nothing to show yet (4 Dec 2026): what its file says it waits for, and the page to go to meanwhile. */
+function Waiting({ waits }: { waits: NonNullable<BoardModel['waits']> }) {
+  const words = waits.link ?? (waits.href ? new URL(waits.href).hostname : '')
+  return <div className="wall-waits"><b>Waiting</b><p>{waits.text}</p>{waits.href && <a className="wall-link-out" href={waits.href}>{`${words} ↗`}</a>}</div>
+}
+/** A members' board on a public page: a lock and its file's sentence, nothing of what it holds. */
+function Locked({ text }: { text: string }) {
+  return <div className="wall-locked"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="6" y="12" width="16" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M9.5 12V9a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg><p>{text}</p></div>
 }
 
 const FILTERS = [['all', 'All'], ['updates', 'Updates'], ['notes', 'Notes']] as const

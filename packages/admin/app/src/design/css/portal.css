@@ -466,3 +466,10 @@ a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
 .wall-map-faint { stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-dasharray: var(--dash); }
 .wall-map-node { fill: var(--paper); stroke: var(--accent); stroke-width: var(--stroke-edge-on); }
 .wall-map-label { fill: var(--ink); font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--sans); }
+
+/* A wall's board that waits, and a members' board shown locked: the plain themes' drawing of them. */
+.wall-waits { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-12); align-items: center; padding: var(--sp-12); border: var(--rule-w) dashed var(--rule); }
+.wall-waits b { color: var(--mute); font-size: var(--fs-meta); }
+.wall-waits p, .wall-locked p { margin: 0; }
+.wall-locked { display: flex; gap: var(--sp-12); align-items: center; padding: var(--sp-12); border: var(--rule-w) solid var(--rule); color: var(--mute); }
+.wall-locked svg { inline-size: 1.75em; block-size: 1.75em; flex: none; }

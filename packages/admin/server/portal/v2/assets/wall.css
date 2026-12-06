@@ -243,3 +243,12 @@
 [data-wall] .wall-table td { padding: 10px 14px; border-bottom: 1px solid var(--edge); vertical-align: top; overflow-wrap: anywhere; } [data-wall] .wall-table td:nth-child(5) { white-space: nowrap; } [data-wall] .wall-table tr:last-child td { border-bottom: 0; } [data-wall] .wall-table a { color: var(--link); }
 /* a title too long for its face ends, and is whole in its card: the words are in a box of their own, so that the face keeps its shape */
 [data-wall] .wall-face-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
+
+/* ── a board that waits, and a members' board shown locked (4 Dec 2026; wall5's own drawing) ──────── */
+[data-wall] .wall-waits { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 22px 24px; border: 1px dashed var(--edge-2); border-radius: var(--r-s); }
+[data-wall] .wall-waits b { font: 500 12px var(--ui); color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+[data-wall] .wall-waits p { margin: 0; flex: 1 1 32ch; max-width: 68ch; }
+[data-wall] .wall-locked { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: center; padding: 18px; border: 1px solid var(--edge-2); border-radius: var(--r);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 10px, transparent 10px 20px); }
+[data-wall] .wall-locked svg { width: 28px; height: 28px; color: var(--a2); }
+[data-wall] .wall-locked p { margin: 0; color: var(--mute); }
