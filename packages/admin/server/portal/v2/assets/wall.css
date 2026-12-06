@@ -62,7 +62,7 @@
 [data-wall] .portal-page { overflow-x: visible; }
 [data-wall] .portal-top { position: sticky; top: 0; z-index: 20; min-block-size: 0; gap: 18px; padding: 10px 0; justify-content: flex-start; background: color-mix(in srgb, var(--ground) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--edge); }
 [data-wall] .portal-name { font: 650 16px/1.2 var(--text); letter-spacing: 0; color: var(--ink); white-space: nowrap; }
-[data-wall] .portal-nav { gap: 2px; counter-reset: wall-nav; flex: 1; min-width: 0; }
+[data-wall] .portal-nav { gap: 2px; counter-reset: wall-nav; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 [data-wall] .portal-nav-a { font: 500 12px/1 var(--ui); color: var(--mute); padding: 8px 9px; border-radius: var(--r-s); text-decoration: none; }
 [data-wall] .portal-nav-a::before { counter-increment: wall-nav; content: counter(wall-nav, decimal-leading-zero) " "; color: var(--faint); }
 [data-wall] .portal-nav-a:hover { color: var(--ink); background: var(--edge); }

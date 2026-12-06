@@ -136,6 +136,10 @@ describe('L2: the frame', () => {
     expect(foot).toMatch(/Left out[\s\S]*Groups that asked to be left off[\s\S]*Accounts Certified marks as tests/)
     expect((await page(file({ boards: PLAIN }))).split('<footer')[1]).not.toContain('Certified')
   })
+  it('the top bar\'s links scroll inside it, never the page: a wall of ten boards is wider than a screen (6 Dec 2026)', () => {
+    const rule = /\[data-wall\] \.portal-nav \{([^}]*)\}/.exec(readFileSync(join(assets, 'wall.css'), 'utf8'))?.[1] ?? ''
+    expect(rule).toContain('overflow-x: auto'); expect(rule).toContain('min-width: 0')
+  })
   it('loads no script of its own', async () => { expect(await page(file({ top: 'opening: reads\n' }))).not.toMatch(/<script| on[a-z]+="/) })
 })
 
