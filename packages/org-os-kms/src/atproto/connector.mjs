@@ -26,8 +26,18 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
           const { rev } = await client.getLatestCommit({ did });
           const prev = next[did] || { rev: null, seen: [] };
           if (prev.rev === rev) continue;
-          const listed = [];
-          for (const schema of fw.allTypes()) listed.push(...await client.listAllRecords({ repo: did, collection: fw.nsidFor(schema, config.nsid_authority) }));
+          // A host answers for the account asked and the collection asked, nothing else: a record it lists under another
+          // account, another collection or no address at all is not taken, and the peer's report counts them (no address
+          // of a host's making is repeated).
+          const listed = []; let foreign = 0;
+          for (const schema of fw.allTypes()) {
+            const collection = fw.nsidFor(schema, config.nsid_authority);
+            const prefix = `at://${did}/${collection}/`;
+            for (const r of await client.listAllRecords({ repo: did, collection })) {
+              if (r && typeof r.uri === 'string' && r.uri.startsWith(prefix) && r.uri.length > prefix.length) listed.push(r); else foreign++;
+            }
+          }
+          if (foreign) errors.push({ did, error: `atproto: ${foreign} record${foreign === 1 ? '' : 's'} its host listed under another account, another collection or no address ${foreign === 1 ? 'was' : 'were'} not taken` });
           const seen = listed.map((r) => r.uri);
           for (const u of prev.seen) if (!seen.includes(u)) retracted.push(u);
           records.push(...listed); next[did] = { rev, seen };

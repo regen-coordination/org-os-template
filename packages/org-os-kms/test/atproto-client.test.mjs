@@ -45,3 +45,23 @@ test('non-2xx → XrpcError', async () => {
   const c = createClient({ pds: 'https://pds.test', fetchImpl: fakeFetch({ 'com.atproto.repo.deleteRecord': { status: 400, body: { error: 'InvalidSwap', message: 'modified' } } }) });
   await assert.rejects(c.deleteRecord({ repo: 'd', collection: 'c', rkey: 'k' }), (e) => e instanceof XrpcError && e.status === 400 && e.error === 'InvalidSwap');
 });
+
+// A peer's host is somebody else's machine: it may hang, loop or answer with something that is not a list.
+test('a host that never answers ends in RequestTimeout, and the request carried an abort signal', async () => {
+  let signal;
+  const c = createClient({ pds: 'https://pds.test', timeoutMs: 30, fetchImpl: (_url, init) => { signal = init.signal; return new Promise(() => {}); } });
+  await assert.rejects(c.getLatestCommit({ did: 'd' }), (e) => e.name === 'RequestTimeout' && e.timeoutMs === 30);
+  assert.ok(signal instanceof AbortSignal && signal.aborted, 'the hung request was told to stop');
+});
+
+test('listAllRecords stops when a host repeats a cursor', async () => {
+  const fetchImpl = fakeFetch({ 'com.atproto.repo.listRecords': { records: [{ uri: 'at://d/c/1', cid: 'c1', value: {} }], cursor: 'same' } });
+  const c = createClient({ pds: 'https://pds.test', fetchImpl });
+  await assert.rejects(c.listAllRecords({ repo: 'd', collection: 'c' }), /repeated a cursor/);
+  assert.equal(fetchImpl.calls.length, 2, 'asked twice, not for ever');
+});
+
+test('listAllRecords refuses an answer with no list of records', async () => {
+  const c = createClient({ pds: 'https://pds.test', fetchImpl: fakeFetch({ 'com.atproto.repo.listRecords': { cursor: 'x' } }) });
+  await assert.rejects(c.listAllRecords({ repo: 'd', collection: 'c' }), /no list of records/);
+});

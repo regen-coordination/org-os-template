@@ -92,3 +92,21 @@ test('F10: an incoming record of a known type loses a field its schema does not 
   assert.equal(cand.object.url, 'https://example.org/t');
   assert.equal('zz_undeclared' in cand.object, false); assert.equal('notes' in cand.object, false);
 });
+
+test('pull: a record a host lists under another account or collection is not taken, and the peer\'s report says so', async () => {
+  const own = { uri: `at://did:plc:a/${RES}/1`, cid: 'c', value: { $type: RES, title: 'own', type: 'resource' } };
+  const others = { uri: `at://did:plc:victim/${RES}/9`, cid: 'c', value: { $type: RES, title: 'not theirs', type: 'resource' } };
+  const wrongPlace = { uri: `at://did:plc:a/com.other.thing/2`, cid: 'c', value: { $type: RES, title: 'wrong shelf', type: 'resource' } };
+  const noAddress = { cid: 'c', value: { $type: RES, title: 'no address', type: 'resource' } };
+  const c = createAtprotoConnector({ createClient: () => ({
+    async getLatestCommit() { return { cid: 'c', rev: 'r2' }; },
+    async listAllRecords({ collection }) { return collection === RES ? [own, others, wrongPlace, noAddress] : []; },
+  }) });
+  const out = await c.pull({ self: 'did:plc:me', nsid_authority: AUTH, pds: 'https://pds', resolve: false, peers: ['did:plc:a'] }, { cursor: { 'did:plc:a': { rev: 'r1', seen: [] } } });
+  assert.deepEqual(out.records.map((r) => r.uri), [own.uri]);
+  assert.deepEqual(out.cursor['did:plc:a'], { rev: 'r2', seen: [own.uri] }, 'what was not taken is not remembered as seen');
+  assert.deepEqual(out.retracted, []);
+  assert.equal(out.errors.length, 1); assert.equal(out.errors[0].did, 'did:plc:a');
+  assert.match(out.errors[0].error, /3 records .* not taken/);
+  assert.doesNotMatch(out.errors[0].error, /victim/, 'the report does not repeat an address a host made up');
+});
