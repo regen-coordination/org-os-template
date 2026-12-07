@@ -226,7 +226,8 @@
    has no popover it is shown in its place, under the drawings. */
 [data-wall] .wall-open { align-self: flex-start; justify-self: start; inline-size: max-content; appearance: none; border: 1px solid var(--edge); border-radius: 999px; background: none; color: inherit; font: 12px var(--ui); padding: 2px 10px; cursor: pointer; }
 [data-wall] .wall-open:hover { background: var(--ink); color: var(--panel); }
-[data-wall] .wall-card { inline-size: min(440px, calc(100vw - 32px)); max-block-size: 80vh; overflow: auto; margin: auto; padding: 22px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--ink); }
+/* wall6 (the operator, 7 Dec 2026, item 13): a note's card opens as a drawer at the side, the page's full height, as wall4 drew it */
+[data-wall] .wall-card { position: fixed; inset: 0 0 0 auto; margin: 0; inline-size: min(560px, 100vw); block-size: 100dvh; max-block-size: none; overflow: auto; padding: 30px 28px 60px; border: 0; border-inline-start: 1px solid var(--edge-2); border-radius: 0; background: var(--panel); color: var(--ink); box-shadow: -20px 0 50px -30px rgb(0 0 0 / .4); }
 [data-wall] .wall-card::backdrop { background: rgb(0 0 0 / 0.28); }
 [data-wall] .wall-card h3 { margin: 0 0 12px; font-size: 19px; line-height: 1.25; }
 [data-wall] .wall-card dl { margin: 0 0 12px; display: grid; gap: 6px; } [data-wall] .wall-card dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
@@ -242,6 +243,22 @@
 [data-wall] .wall-table { inline-size: 100%; min-inline-size: 820px; border-collapse: collapse; font-size: 14px; } [data-wall] .wall-table th { font: 12px var(--ui); color: var(--faint); text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--edge-2); }
 [data-wall] .wall-table td { padding: 10px 14px; border-bottom: 1px solid var(--edge); vertical-align: top; overflow-wrap: anywhere; } [data-wall] .wall-table td:nth-child(5) { white-space: nowrap; } [data-wall] .wall-table tr:last-child td { border-bottom: 0; } [data-wall] .wall-table a { color: var(--link); }
 /* a title too long for its face ends, and is whole in its card: the words are in a box of their own, so that the face keeps its shape */
+/* wall6 (the operator, 7 Dec 2026): a face for each kind of note, its kind in a word and its title; nothing the note says */
+[data-wall] .wall-face { display: flex; flex-direction: column; gap: 8px; position: relative; }
+[data-wall] .wall-face-k { font: 500 10px var(--ui); text-transform: uppercase; letter-spacing: .1em; color: var(--faint); }
+[data-wall] .wall-face-claim { background: color-mix(in srgb, var(--a2) 7%, var(--panel)); }
+[data-wall] .wall-face-claim .wall-face-t { font: italic 500 15px/1.3 var(--head); }
+[data-wall] .wall-face-site { padding: 0; gap: 0; }
+[data-wall] .wall-face-host { flex: 1; display: grid; place-items: center; padding: 10px; border-bottom: 1px solid var(--edge); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3.5%, transparent) 0 8px, transparent 8px 16px); font: 600 15px var(--ui); color: var(--mute); text-align: center; overflow-wrap: anywhere; }
+[data-wall] .wall-face-site .wall-face-t { padding: 10px 12px 12px; font: 600 12.5px/1.3 var(--text); -webkit-line-clamp: 2; line-clamp: 2; }
+[data-wall] .wall-face-go { position: absolute; inset-inline-end: 8px; inset-block-start: 8px; padding: 1px 5px; border: 1px solid var(--edge); border-radius: 3px; background: var(--panel); font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-face-signal { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+[data-wall] .wall-face-signal .wall-face-k { color: color-mix(in srgb, var(--ground) 65%, transparent); }
+[data-wall] .wall-face-signal .wall-face-t { margin-top: auto; font: 600 15px/1.25 var(--text); } [data-wall] .wall-face-signal a { color: var(--ground); }
+[data-wall] .wall-face-lineage { justify-content: flex-end; background: linear-gradient(to top, color-mix(in srgb, var(--a1) 9%, var(--panel)), var(--panel)); }
+[data-wall] .wall-face-lineage .wall-face-k { margin-bottom: auto; }
+[data-wall] .wall-face-mark { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; width: 36px; height: 36px; color: var(--a1); opacity: .6; }
+[data-wall] .wall-face-lineage .wall-face-t { font: var(--dw) 16px/1.2 var(--head); }
 [data-wall] .wall-face-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
 
 /* ── a board that waits, and a members' board shown locked (4 Dec 2026; wall5's own drawing) ──────── */

@@ -1,6 +1,7 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -79,5 +80,17 @@ describe('wall6: each tile has the face of its note\'s kind', () => {
   it('a kind changes the face only: the same notes, links and marks are in every drawing', async () => {
     const h = await page(file())
     for (const v of ['tiles', 'grid', 'rows']) for (const x of ['How beans are dried', 'Kept seed germinates better', 'https://seeds.example/kept', 'A guide to isolation distances']) expect(pane(h, v), `${v} ${x}`).toContain(x)
+  })
+})
+
+describe('wall6: how the faces and a note\'s card are drawn in the six themes', () => {
+  const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+  it('each kind has its own face in the themes\' stylesheet', () => {
+    for (const k of ['claim', 'site', 'signal', 'lineage']) expect(css, k).toContain(`[data-wall] .wall-face-${k} {`)
+    expect(css).toContain('[data-wall] .wall-face-k {'); expect(css).toContain('[data-wall] .wall-face-host {')
+  })
+  it('a note\'s card opens as a drawer at the side, the page\'s full height (item 13), still with no script', async () => {
+    expect(css).toMatch(/\[data-wall\] \.wall-card \{ position: fixed; inset: 0 0 0 auto; margin: 0;[^}]*block-size: 100dvh;/)
+    expect(await page(file())).toMatch(/<aside class="wall-card" popover="auto" id="[^"]+"/)
   })
 })
