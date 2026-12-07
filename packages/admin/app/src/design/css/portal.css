@@ -441,6 +441,16 @@
 .wall-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-portal-label), 1fr)); overflow: visible; }
 .wall-tile { flex: none; inline-size: var(--w-portal-label); max-inline-size: 100%; }
 .wall-face { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); color: var(--ink); overflow-wrap: anywhere; }
+.wall-face { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* wall6: a face for each kind of note (the operator, 7 Dec 2026); the kind in a word, the title, nothing the note says */
+.wall-face-k { color: var(--faint); font: var(--fw-medium) var(--fs-micro)/var(--lh-ui) var(--sans); letter-spacing: var(--ls-eyebrow); text-transform: uppercase; }
+.wall-face-host { color: var(--faint); font: var(--fs-micro)/var(--lh-ui) var(--mono); }
+.wall-face-go { align-self: flex-end; color: var(--accent); }
+.wall-face-claim .wall-face-t { font-family: var(--display); font-style: italic; }
+.wall-face-entry .wall-face-t, .wall-face-lineage .wall-face-t { font-family: var(--display); }
+.wall-face-signal { border-style: dashed; }
+.wall-face-site { background: var(--accent-soft); }
+.wall-face-mark { inline-size: var(--sp-14); block-size: var(--sp-14); color: var(--accent); }
 .wall-cap { margin: var(--sp-4) 0 0; color: var(--faint); font-size: var(--fs-tiny); }
 .wall-card-h { display: flex; gap: var(--sp-8); align-items: center; min-inline-size: 0; }
 .wall-place { margin: 0; color: var(--faint); font-size: var(--fs-tiny); }

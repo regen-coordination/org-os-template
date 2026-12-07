@@ -4,7 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
-import { BOARD_KINDS, LOOK_THEMES, VARIANTS_OF, variantsOf, type BoardKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
@@ -24,7 +24,9 @@ export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as c
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
-export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear' }
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear'
+  /** What kind of note it is, as its keeper read it: its tile's face. A note read from a site that says none is a site. */
+  kind?: NoteKind }
 /** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
 export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; /** The day this group's own page was read: it did not ask to be here. */ read?: string }
@@ -73,7 +75,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked']
-const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask']
+const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 /** Words of a caveat that say it may not be shown yet. */
 const ASK_FIRST = /\bask\b[\s\S]*\bbefore\b|\b(do not|don['’]t|not to be|must not be) (show|shown|publish|published|share|shared)\b|\bpermission\b/i
@@ -233,6 +235,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
         if (n.ask !== undefined) bad(`${w} says to ask ${text1(n.ask, `${w}.ask`)} before it is shown: ask first, and take ask out when they have answered`)
         if (n.caveat !== undefined) { const v = text1(n.caveat, `${w}.caveat`).replace(/\s+/g, ' ').trim(); if (ASK_FIRST.test(v)) bad(`${w}.caveat says to ask first, not to show it, or that it needs permission: it is not shown until that is answered`); note.caveat = v }
         if (n.review !== undefined) note.review = oneOf(n.review, ['unreviewed', 'unclear'] as const, `${w}.review`)
+        if (n.kind !== undefined) note.kind = oneOf(n.kind, NOTE_KINDS, `${w}.kind`)
         return note
       })
       const out: Shelf = { name: text1(m.name, `${at}.name`), notes }

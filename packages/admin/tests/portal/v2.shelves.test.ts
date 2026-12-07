@@ -58,8 +58,9 @@ describe('the file', () => {
 })
 
 describe('the Collections board', () => {
-  it('is one board, whatever the subjects, opens with rows in every theme of the form, and tiles are still there', async () => {
-    for (const t of LOOK_THEMES) { const b = await board('collections', { theme: t }); expect(b.variant, t).toBe('rows'); expect(variantsOf('collections', t), t).toContain('tiles') }
+  // it opened on rows until 7 Dec 2026: wall6 opens on tiles, a row for each subject (the operator, item 3 of its ITEMS.md)
+  it('is one board, whatever the subjects, opens with tiles in every theme of the form, and rows are still there', async () => {
+    for (const t of LOOK_THEMES) { const b = await board('collections', { theme: t }); expect(b.variant, t).toBe('tiles'); expect(variantsOf('collections', t), t).toContain('rows') }
     const m = await build(); expect(m.boards.filter(b => b.kind === 'collections')).toHaveLength(1); expect(m.boards.map(b => b.kind)).toEqual(['collections', 'record'])
   })
   it('each subject: its name, its lead, its count and the libraries its notes were read from', async () => {

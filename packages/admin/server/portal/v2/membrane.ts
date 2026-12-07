@@ -6,7 +6,7 @@
  *
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { STANDINGS, type Admitted, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 
@@ -117,6 +117,8 @@ function fundingEntry(raw: RawFunding): WallItem | null {
 }
 
 /** How a note was read, for a line of its own and for one that follows the library's name. */
+/** A collection note's kind (wall6): what its file says, or a site where it was read from one and says none. */
+const kindOfNote = (n: ShelfNote): NoteKind | undefined => n.kind ?? (n.how === 'site' && n.href ? 'site' : undefined)
 const HOW_READ: Record<ShelfNote['how'], readonly [string, string]> = {
   site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'], test: ['read from a test account', 'via a test account'],
 }
@@ -210,6 +212,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     if (shelf) out.shelf = shelf
     if (library) out.library = library
     if (n.how === 'test') out.test = true
+    const kind = kindOfNote(n); if (kind) out.noteKind = kind
     return out
   },
   // a note of the index among its subject's: the same record, the same rule, its title first and its library beside it
@@ -259,7 +262,7 @@ export function admit(why: Why, raw: unknown): object | null {
     const n = (raw as { note: ShelfNote }).note
     titles.set(out, word(n.title))
     const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · '), at = site(n.href)
-    cards.set(out, { title: n.title, library: n.library, ...(word((raw as { shelf?: unknown }).shelf) ? { subject: word((raw as { shelf?: unknown }).shelf)! } : {}), how: HOW_READ[n.how][0], read: n.read, ...(mark ? { review: mark } : {}), ...(at ? { href: at.href } : {}) })
+    cards.set(out, { title: n.title, library: n.library, ...(word((raw as { shelf?: unknown }).shelf) ? { subject: word((raw as { shelf?: unknown }).shelf)! } : {}), ...(kindOfNote(n) ? { kind: kindOfNote(n)! } : {}), how: HOW_READ[n.how][0], read: n.read, ...(mark ? { review: mark } : {}), ...(at ? { href: at.href } : {}) })
   }
   else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
   if (why === 'a note of a collection' || (why === 'published to the index' && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection)))) { const c = cardOfRecord(raw as RawRecord); if (c) cards.set(out, c) }

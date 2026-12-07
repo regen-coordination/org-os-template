@@ -48,6 +48,11 @@ declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
 
+/** What kind of note a tile is (wall6, the operator 7 Dec 2026): its face says it in a word, and nothing the note says.
+ *  A site is a note read from a public page; the other four are the kinds a library publishes. */
+export const NOTE_KINDS = ['entry', 'claim', 'lineage', 'signal', 'site'] as const
+export type NoteKind = typeof NOTE_KINDS[number]
+
 export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string
   /** A place, as latitude and longitude to two decimals (about a kilometre). */
   at?: [number, number]
@@ -56,7 +61,9 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   /** The subject of a commons it is under, and the library it was read from (spec 2026-11-29 §9). */
   shelf?: string; library?: string
   /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
-  test?: true }
+  test?: true
+  /** A note's kind, where its file or its record says it: its tile's face. */
+  noteKind?: NoteKind }
 /** What a note's card says (spec 2026-11-29 §11): facts about the note, and nothing of what it says. */
 export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
