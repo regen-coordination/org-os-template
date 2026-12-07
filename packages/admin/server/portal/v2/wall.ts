@@ -206,7 +206,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // a note's title is the one thing on a page another group wrote: it is checked against the people file (LD-2026-055 item 5)
     if (board.items.some(i => isNoteItem(i))) { may ??= titleRule(repo); board = { ...board, items: board.items.filter(i => !isNoteItem(i) || may!(noteTitle(i))) } }
     // a network's collections: the subjects with most notes of those this page may draw, and the newest of each
-    if (b.kind === 'collections' && 'index' in s) { const c = collectionsOf(board.items, s.index.subjects ?? 1, s.index.limit); board = { ...board, variant: b.variant ?? (variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
+    if (b.kind === 'collections' && 'index' in s) { const c = collectionsOf(board.items, s.index.subjects ?? 1, s.index.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(config.shelves!, board.items) }
     if (look) { const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards } }
     // the table (§12, 4): on a group's own library all its notes, under the same rule for names; anywhere else what the board draws

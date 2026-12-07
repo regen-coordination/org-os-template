@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +8,7 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 
@@ -92,5 +94,36 @@ describe('wall6: how the faces and a note\'s card are drawn in the six themes', 
   it('a note\'s card opens as a drawer at the side, the page\'s full height (item 13), still with no script', async () => {
     expect(css).toMatch(/\[data-wall\] \.wall-card \{ position: fixed; inset: 0 0 0 auto; margin: 0;[^}]*block-size: 100dvh;/)
     expect(await page(file())).toMatch(/<aside class="wall-card" popover="auto" id="[^"]+"/)
+  })
+})
+
+describe('wall6: a network\'s collections, read from the index, open on tiles with their records\' kinds', () => {
+  const B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
+  /** One file of records for each kind, all on the subject "soil": the record's type says its kind. */
+  function reading() {
+    const dir = mkdtempSync(join(tmpdir(), 'portal-fi-')), files: Record<string, string> = {}
+    const put = (name: string, collection: string, title: string, d: string, o: object = {}) => { const t = JSON.stringify({ collection, records: [{ uri: `at://${B}/${name}/1`, did: B, value: { title, domain: 'soil', public_use: 'ok-with-caveat', createdAt: `${d}T00:00:00Z`, ...o } }] }); writeFileSync(join(dir, 'records', `${name}.json`), t); files[`records/${name}.json`] = createHash('sha256').update(t).digest('hex') }
+    mkdirSync(join(dir, 'records'))
+    put('e', 'xyz.example.kb.encyclopediaEntry', 'Soil, an entry', '2026-11-26')
+    put('c', 'xyz.example.kb.claimEvidence', 'Soil, a claim', '2026-11-25')
+    put('l', 'xyz.example.kb.conceptLineage', 'Soil, a lineage', '2026-11-24')
+    put('s', 'xyz.example.kb.signal', 'Soil, a signal', '2026-11-23')
+    put('r', 'xyz.example.kb.resource', 'Soil, a site', '2026-11-22', { url: 'https://soil.example/guide' })
+    put('n', 'xyz.example.kb.resource', 'Soil, a resource with no address', '2026-11-21')
+    writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Birch', did: B }], files }))
+    return openIndex(dir, { leaveOff: { dids: [], sites: [], checked: [] } as never })
+  }
+  const net = (theme = 'atlas') => buildWall(instance(), parseWallConfig(`portal: 2\nstarter: network\ntheme: ${theme}\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 1, limit: 10 } } }\n`, 'x'), { fetch: offline, index: reading() })
+  it('in the six themes it opens on its tiles; elsewhere as it did', async () => {
+    for (const t of ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']) expect((await net(t)).boards[0]!.variant, t).toBe('tiles')
+    expect((await net('plain')).boards[0]!.variant).toBe('rows')
+  })
+  it('a site from the index shows its address on its face, as one from a file does', async () => {
+    const h = renderToString(createElement(WallPage, { model: await net() })).replace(/<!-- -->/g, '')
+    expect(faces(h).find(f => f.cls === 'wall-face wall-face-site')!.html).toContain('<span class="wall-face-host">soil.example</span>')
+  })
+  it('each note has its record\'s kind; a resource is a site only where it has an address', async () => {
+    const m = await net()
+    expect(m.boards[0]!.items.map(i => [i.title, i.noteKind])).toEqual([['Soil, an entry', 'entry'], ['Soil, a claim', 'claim'], ['Soil, a lineage', 'lineage'], ['Soil, a signal', 'signal'], ['Soil, a site', 'site'], ['Soil, a resource with no address', undefined]])
   })
 })

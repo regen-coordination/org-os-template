@@ -6,7 +6,7 @@
  *
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { NOTE_KINDS, STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 
@@ -222,6 +222,10 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
+    // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
+    const k = kindWord(raw.collection), kind = (NOTE_KINDS as readonly string[]).includes(k) ? k as NoteKind : k === 'resource' && site(raw.record.url) ? 'site' : undefined
+    if (kind) out.noteKind = kind
+    if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
     return out
   },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
