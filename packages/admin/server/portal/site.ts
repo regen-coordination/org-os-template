@@ -188,7 +188,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true, ...(opts.static ? { static: true } : {}) })
   if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
-  if (isLook(wall.theme)) wearLook(opts.out, wall.theme)
+  if (isLook(wall.theme)) wearLook(opts.out, wall.theme, wall.mode)
   titlePage(opts.out, wall.copy.title)
   // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
   for (const p of parts) {

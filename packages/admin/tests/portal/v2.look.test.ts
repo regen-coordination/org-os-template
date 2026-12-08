@@ -266,6 +266,40 @@ describe('the form says nothing that is not so', () => {
   })
 })
 
+describe("each theme's other half (wall6, 8 Dec 2026)", () => {
+  const css = () => readFileSync(join(assets, 'wall.css'), 'utf8')
+  const OTHER: Record<string, string> = { linen: 'dark', atlas: 'dark', meadow: 'dark', commons: 'light', evening: 'light', refi: 'light' }
+  const half = (t: string) => new RegExp(`(:root[^\\n{]*\\[data-wall="${t}"\\]\\[data-mode="${OTHER[t]}"\\])\\s*\\{([^}]*)\\}`).exec(css())
+  const token = (t: string, n: string) => new RegExp(`--${n}:\\s*(#[0-9a-f]{6})`).exec(half(t)?.[2] ?? '')?.[1] ?? ''
+  const lum = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0)
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05) }
+  it('a file may name the half its theme is drawn in; the six themes only, light or dark', () => {
+    expect(parseWallConfig(file({ top: 'mode: dark\n' }), 'x').mode).toBe('dark')
+    expect(parseWallConfig(file(), 'x').mode).toBeUndefined()
+    expect(() => parseWallConfig(file({ top: 'mode: dusk\n' }), 'x')).toThrow('must be one of')
+    expect(() => parseWallConfig(file({ theme: 'plain', top: 'mode: dark\n' }), 'x')).toThrow('mode is for the six themes')
+  })
+  it('each has its other half, with its text, greys and links at 4.5 to 1 on both grounds, and it outweighs its own half', () => {
+    const weight = (sel: string) => (sel.match(/\[|:root/g) ?? []).length
+    for (const t of LOOK) {
+      const h = half(t); expect(h, t).not.toBeNull()
+      expect(h![2]).toContain(`color-scheme: ${OTHER[t]}`)
+      const own = new RegExp(`(:root[^\\n{]*\\[data-wall="${t}"\\])\\s*\\{`).exec(css())![1]!
+      expect(weight(h![1]!), t).toBeGreaterThan(weight(own))
+      for (const g of ['ground', 'panel']) {
+        for (const c of ['ink', 'mute', 'faint', 'link']) expect(ratio(token(t, c), token(t, g)), `${t} ${OTHER[t]}: ${c} on ${g}`).toBeGreaterThanOrEqual(4.5)
+        expect(ratio(token(t, 'a1'), token(t, g)), `${t} ${OTHER[t]}: a1 on ${g}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  it('a built page says the half its file names, and one that names none says nothing', async () => {
+    const o = site(file({ top: 'mode: dark\n' })); await buildPortalSite({ ...o, audience: 'public' })
+    expect(readFileSync(join(o.out, 'site', 'portal.html'), 'utf8')).toMatch(/<html[^>]*data-wall="atlas" data-mode="dark"/)
+    const p = site(file()); await buildPortalSite({ ...p, audience: 'public' })
+    expect(readFileSync(join(p.out, 'site', 'portal.html'), 'utf8')).not.toContain('data-mode')
+  })
+})
+
 describe('the sheet wins over the skin it is drawn over', () => {
   const css = () => readFileSync(join(assets, 'wall.css'), 'utf8'), skin = readFileSync(fileURLToPath(new URL('../../app/src/design/skins/plain.css', import.meta.url)), 'utf8')
   const weight = (sel: string) => (sel.match(/\[|:root|:not\(|\.[a-z]/g) ?? []).length - (sel.match(/:not\(/g) ?? []).length

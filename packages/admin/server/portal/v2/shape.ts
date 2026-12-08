@@ -53,6 +53,8 @@ export interface BoardSpec { /** Kept on the page while its source has nothing, 
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
+  /** the half of a look theme it is drawn in, where not the theme's own (wall6, 8 Dec 2026) */
+  mode?: 'light' | 'dark'
   copy: WallCopy
   boards: BoardSpec[]
   publish?: { target: 'github-pages'; repo: string; url: string }
@@ -78,7 +80,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -131,6 +133,8 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   if (top.portal !== 2) bad(`portal must be 2 (the shape of the file), not ${show(top.portal)}`)
   const starter = oneOf(top.starter, STARTERS, 'starter')
   const theme = oneOf(top.theme, THEMES, 'theme')
+  const mode = top.mode === undefined ? undefined : oneOf(top.mode, ['light', 'dark'] as const, 'mode')
+  if (mode && !(LOOK_THEMES as readonly string[]).includes(theme)) bad(`mode is for the six themes (${LOOK_THEMES.join(', ')}), not ${theme}`)
   const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description', 'accent'])
   const copy: WallConfig['copy'] = { title: text1(c.title, 'copy.title'), headline: text1(c.headline, 'copy.headline') }
   if (c.eyebrow !== undefined) copy.eyebrow = text1(c.eyebrow, 'copy.eyebrow')
@@ -321,5 +325,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     leaveOffWords = { text, link }
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
 }

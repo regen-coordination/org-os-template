@@ -50,6 +50,45 @@
   --r: 2.0px; --r-s: 2.0px; color-scheme: dark;
 }
 
+/* each theme's other half (wall6, 8 Dec 2026): a file that says mode: light or dark; the same colours by the same rule,
+   its greys brought in where they fell under 4.5 to 1 */
+:root[data-skin][data-wall][data-wall="linen"][data-mode="dark"] {
+  --ground: #121318; --panel: #1f2025; --ink: #eceef3; --mute: #afb1b6; --faint: #8a8b90;
+  --a1: #a5b4fc; --a2: #fb8f8f; --link: #a5b4fc;
+  --edge: color-mix(in srgb, #eceef3 12%, transparent); --edge-2: color-mix(in srgb, #eceef3 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="atlas"][data-mode="dark"] {
+  --ground: #0f1a24; --panel: #1c262f; --ink: #efe6d4; --mute: #b0ada3; --faint: #8c8c87;
+  --a1: #ff8a4c; --a2: #7cc3e6; --link: #ff8a4c;
+  --edge: color-mix(in srgb, #efe6d4 12%, transparent); --edge-2: color-mix(in srgb, #efe6d4 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="meadow"][data-mode="dark"] {
+  --ground: #101a12; --panel: #1d271f; --ink: #eef3e6; --mute: #b0b6ab; --faint: #8a9187;
+  --a1: #9bdc8a; --a2: #f5b25c; --link: #9bdc8a;
+  --edge: color-mix(in srgb, #eef3e6 12%, transparent); --edge-2: color-mix(in srgb, #eef3e6 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="commons"][data-mode="light"] {
+  --ground: #edefe9; --panel: #fafbf9; --ink: #142024; --mute: #515a5b; --faint: #646d6d;
+  --a1: #17764a; --a2: #9a5a06; --link: #17764a;
+  --edge: color-mix(in srgb, #142024 12%, transparent); --edge-2: color-mix(in srgb, #142024 24%, transparent);
+  color-scheme: light;
+}
+:root[data-skin][data-wall][data-wall="evening"][data-mode="light"] {
+  --ground: #f4ede2; --panel: #fcfaf7; --ink: #1d2430; --mute: #595c62; --faint: #6a6c70;
+  --a1: #9a5b12; --a2: #2f6b62; --link: #9a5b12;
+  --edge: color-mix(in srgb, #1d2430 12%, transparent); --edge-2: color-mix(in srgb, #1d2430 24%, transparent);
+  color-scheme: light;
+}
+:root[data-skin][data-wall][data-wall="refi"][data-mode="light"] {
+  --ground: #f1f0ff; --panel: #fbfbff; --ink: #172027; --mute: #545a63; --faint: #686d77;
+  --a1: #0c7452; --a2: #9149a9; --link: #325ac2;
+  --edge: color-mix(in srgb, #172027 12%, transparent); --edge-2: color-mix(in srgb, #172027 24%, transparent);
+  color-scheme: light;
+}
+
 /* ── over the portal's own tokens ─────────────────────────────────────── */
 :root[data-skin][data-wall][data-wall] { --paper: var(--ground); --raised: var(--panel); --accent: var(--a1); --rule: var(--edge-2); --sans: var(--text); --mono: var(--ui); --display: var(--head); --focus: var(--a1); --w-portal: 1240px; --solid: var(--ink); --on-solid: var(--ground); --pop: var(--panel); --wash: var(--edge); --radius-portal-card: var(--r); }
 [data-wall] body, [data-wall] .portal-page { background: var(--ground); color: var(--ink); font: 16px/1.5 var(--text); font-variation-settings: "ROND" var(--rond); -webkit-font-smoothing: antialiased; }
