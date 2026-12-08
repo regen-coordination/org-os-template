@@ -92,5 +92,14 @@ describe('a portal in another theme', () => {
     for (const theme of LOOK_THEMES) { const c = inTheme(wall({ boards }), theme); expect(c.boards.map(b => b.variant)).toEqual([undefined, 'cards', 'rows']); expect(c.boards[0]!.lead).toBe('L'); expect(again(c)).toEqual(c) }
     expect(inTheme(wall({ theme: 'atlas', boards: [{ ...boards[0]!, variant: 'ledger' }] }), 'plain').boards[0]).not.toHaveProperty('variant')
   })
+  it("keeps the half a file names among the six themes, drops it in another, and writes it so it reads back (8 Dec 2026)", () => {
+    const dark = wall({ theme: 'atlas', mode: 'dark' })
+    expect(again(dark).mode).toBe('dark'); expect(inTheme(dark, 'meadow').mode).toBe('dark')
+    const plain = inTheme(dark, 'plain'); expect(plain).not.toHaveProperty('mode'); expect(again(plain)).toEqual(plain)
+  })
+  it("writes a runs board's second row so it reads back", () => {
+    const c = wall({ theme: 'atlas', boards: [{ kind: 'runs', source: { list: [{ title: 'A' }] }, alongside: [{ title: 'B', href: 'https://b.example' }] }] })
+    expect(again(c)).toEqual(c)
+  })
   it('changes no portal given to it', () => { const c = wall({ boards: [{ kind: 'record', variant: 'cards', source: { certified: { show: 'updates', limit: 1 } } }] }), before = JSON.stringify(c); inTheme(c, 'atlas'); expect(JSON.stringify(c)).toBe(before) })
 })

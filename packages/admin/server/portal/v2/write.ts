@@ -3,7 +3,7 @@
  *  kms's), and a plain date or number is not the same thing to both. A file's comments are not kept. */
 import { isDeepStrictEqual } from 'node:util'
 import { stringify } from 'yaml'
-import { variantsOf } from '../../../app/src/portal/wall/wall.model.ts'
+import { LOOK_THEMES, variantsOf } from '../../../app/src/portal/wall/wall.model.ts'
 import { PortalConfigError } from '../config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 
@@ -24,7 +24,9 @@ export function wallText(c: WallConfig): string {
   return text
 }
 
-/** The same portal in another theme: a board keeps its variant where the theme has it, and opens with the theme's first where not. */
+/** The same portal in another theme: a board keeps its variant where the theme has it, and opens with the theme's first where not;
+ *  the half it names stays among the six themes and goes where there is none. */
 export function inTheme(c: WallConfig, theme: WallConfig['theme']): WallConfig {
-  return { ...c, theme, boards: c.boards.map(b => { const { variant, ...rest } = b; return variant !== undefined && variantsOf(b.kind, theme).includes(variant) ? { ...rest, variant } : rest }) }
+  const { mode, ...kept } = c
+  return { ...kept, ...(mode && (LOOK_THEMES as readonly string[]).includes(theme) ? { mode } : {}), theme, boards: c.boards.map(b => { const { variant, ...rest } = b; return variant !== undefined && variantsOf(b.kind, theme).includes(variant) ? { ...rest, variant } : rest }) }
 }

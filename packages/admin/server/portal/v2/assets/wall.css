@@ -308,3 +308,5 @@
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 10px, transparent 10px 20px); }
 [data-wall] .wall-locked svg { width: 28px; height: 28px; color: var(--a2); }
 [data-wall] .wall-locked p { margin: 0; color: var(--mute); }
+/* what it runs on: the second row, of apps that work with the same accounts (wall6, 8 Dec 2026) */
+[data-wall] .wall-along { margin: 30px 0 12px; font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }

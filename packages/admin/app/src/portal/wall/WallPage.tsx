@@ -350,6 +350,7 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
       </ul>
     )
   }
+  if (board.alongside?.length) return <><Cards items={items} look={look} /><h3 className="wall-along">Works with the same accounts · not read by this page yet</h3><Cards items={board.alongside} look={look} /></>
   return <Cards items={items} look={look} />
 }
 

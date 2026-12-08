@@ -301,3 +301,22 @@ describe('a note that is both reviewed and drafted with AI', () => {
     const t = text(html(await build(BOTH, { top: shelves(1, { review: 'unclear' }), theme: 'meadow' }))); expect(t).toContain('its record says reviewed and drafted with AI'); expect(t).not.toContain('review unclear')
   })
 })
+
+describe("what it runs on: the tools it reads, and a second row of those that work with the same accounts (wall6, 8 Dec 2026)", () => {
+  const RUNS = (more = '') => `  - kind: runs\n    source: { list: [{ title: Ledger Tool, text: Keeps the records., href: "https://ledger.example" }, { title: Loom, text: A tool for finding partners., caption: nothing read }] }\n${more}`
+  const ALONG = '    alongside:\n      - { title: Field App, text: Sightings by the people who keep the sites., href: "https://field.example" }\n      - { title: Board Maker, text: Who built what. }\n'
+  it('a runs board may name the apps beside it, and draws them as a second row under their own words, in the same board', async () => {
+    const h = html(await build(RUNS(ALONG)))
+    const i = h.indexOf('Ledger Tool'), j = h.indexOf('Works with the same accounts'), k = h.indexOf('Field App')
+    expect(i).toBeGreaterThan(0); expect(j).toBeGreaterThan(i); expect(k).toBeGreaterThan(j)
+    expect(h.slice(j, k)).not.toContain('<section')
+    expect(text(h)).toContain('Works with the same accounts · not read by this page yet')
+    expect(h).toContain('href="https://field.example"'); expect(text(h)).toContain('nothing read')
+  })
+  it('a board with none draws no second row', async () => { expect(text(html(await build(RUNS())))).not.toContain('Works with the same accounts') })
+  it('only a runs board has them, and each is an item as a list has', () => {
+    expect(() => cfg(`  - kind: joining\n    source: { list: [{ title: A }] }\n${ALONG}`)).toThrow('only a runs board has alongside')
+    expect(() => cfg(RUNS('    alongside: []\n'))).toThrow('alongside')
+    expect(() => cfg(RUNS('    alongside:\n      - { title: X, href: "http://x.example" }\n'))).toThrow('https://')
+  })
+})

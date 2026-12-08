@@ -49,7 +49,7 @@ export type SourceSpec =
   | { space: { address: string; collection: string; limit: number } }
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
-export interface BoardSpec { /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
+export interface BoardSpec { /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -81,7 +81,7 @@ const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
-const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 /** Words of a caveat that say it may not be shown yet. */
@@ -289,6 +289,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (w.href !== undefined) { const h = text1(w.href, `${at}.waits.href`); if (!HTTPS.test(h)) bad(`${at}.waits.href ${show(h)} must be an https:// address`); waits.href = h }
       if (w.link !== undefined) { if (waits.href === undefined) bad(`${at}.waits.link needs waits.href: the page its words go to`); waits.link = text1(w.link, `${at}.waits.link`) }
       out.waits = waits
+    }
+    if (b.alongside !== undefined) {
+      if (kind !== 'runs') bad(`${at}: only a runs board has alongside (the apps that work with the same accounts)`)
+      if (!Array.isArray(b.alongside) || b.alongside.length === 0) bad(`${at}.alongside must be a list of at least one app`)
+      out.alongside = (b.alongside as unknown[]).map((v, j) => item(v, `${at}.alongside[${j}]`))
     }
     if (b.locked !== undefined) { if (!layer) bad(`${at}.locked: only a members' board is locked`); out.locked = text1(b.locked, `${at}.locked`) }
     if (b.way !== undefined) { out.way = text1(b.way, `${at}.way`); if (out.way.length > 60) bad(`${at}.way must be 60 characters at most: it is a button`) }

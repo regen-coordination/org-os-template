@@ -76,6 +76,8 @@ export interface WallFind { title: string; href?: string; subject?: string; kind
   /** What every drawing says of it: its mark, and the caveat its line gives. */ says?: string; card?: number }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
+  /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */
+  alongside?: Admitted<WallItem>[]
   /** It has nothing to show yet: what its file says it waits for, drawn in place of its items (which are none). */
   waits?: { text: string; href?: string; link?: string }
   /** A members' board on a public page: its file's sentence beside a lock. Nothing of its source was read. */
