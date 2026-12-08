@@ -57,16 +57,17 @@ describe('a table narrowed by subject and kind, with no script', () => {
     const r = repo(), text = wall('  - { kind: collections, source: { shelves: true } }\n', { shelves: SHELVES }), m = await model(r, text)
     expect(m.boards[0]!.find!.map(f => f.title)).toEqual(m.boards[0]!.items.map(i => i.title))
     const h = await html(r, text)
-    expect(rows(h)).toEqual([['Soil one', '', 'Soil', 'Alder', 'read 28 Nov 2026', ''], ['Soil two', '', 'Soil', 'Birch', 'read 28 Nov 2026', ''], ['Water one', '', 'Water', 'Alder', 'read 28 Nov 2026', '']])
+    // wall6 (7 Dec 2026): a note read from a site that names no kind is a site, here as on its face
+    expect(rows(h)).toEqual([['Soil one', 'site', 'Soil', 'Alder', 'read 28 Nov 2026', ''], ['Soil two', 'site', 'Soil', 'Birch', 'read 28 Nov 2026', ''], ['Water one', 'site', 'Water', 'Alder', 'read 28 Nov 2026', '']])
     expect(h).toContain('<a href="https://alder.example/1">Soil one</a>')
     expect(h).not.toMatch(/<script|<style/)
   })
 
-  it('narrows by subject: one radio for each subject, and all of them first; no kind where the notes say none', async () => {
+  it('narrows by subject: one radio for each subject, and all of them first; no kind to choose where all are one kind', async () => {
     const r = repo(), h = await html(r, wall('  - { kind: collections, source: { shelves: true } }\n', { shelves: SHELVES }))
     expect(h).toMatch(/<fieldset class="wall-find-f"><legend>Subject<\/legend><label><input type="radio" name="find-s-board-1" checked="" value="all"\/>All subjects<\/label><label><input type="radio" class="wall-fq-s0" name="find-s-board-1" value="Soil"\/>Soil<\/label><label><input type="radio" class="wall-fq-s1" name="find-s-board-1" value="Water"\/>Water<\/label><\/fieldset>/)
     expect(h).not.toContain('<legend>Kind</legend>')
-    expect(rowTags(h)).toEqual([' class="wall-fr wall-fs-0"', ' class="wall-fr wall-fs-0"', ' class="wall-fr wall-fs-1"'])
+    expect(rowTags(h)).toEqual([' class="wall-fr wall-fs-0 wall-fk-0"', ' class="wall-fr wall-fs-0 wall-fk-0"', ' class="wall-fr wall-fs-1 wall-fk-0"'])
   })
 
   it('on a group\'s own library it holds all its notes, more than the board draws, by subject and by kind', async () => {

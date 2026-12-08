@@ -6,7 +6,7 @@
  *
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { NOTE_KINDS, STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 
@@ -42,6 +42,8 @@ const KIND_WORDS: Record<string, string> = {
   'xyz.regencoordination.kb.claimEvidence': 'claim', 'xyz.regencoordination.kb.conceptLineage': 'lineage', 'xyz.regencoordination.kb.encyclopediaEntry': 'entry',
   'org.orgosnetwork.need': 'need', 'org.orgosnetwork.offer': 'offer', 'app.certified.actor.organization': 'Certified profile',
 }
+/** A note's kind, by the last name of its record's type, whoever publishes that type. */
+const NOTE_KIND_OF: Record<string, NoteKind> = { encyclopediaEntry: 'entry', claimEvidence: 'claim', conceptLineage: 'lineage', signal: 'signal' }
 export const kindWord = (collection: string) => KIND_WORDS[collection] ?? (collection.split('.').pop() ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
 export const dateOfRecord = (r: Record<string, unknown>): string | undefined => { for (const k of ['createdAt', 'last_reviewed']) { const s = word(r[k]); if (s && ISO.test(s) && !Number.isNaN(Date.parse(s))) return s } return undefined }
 
@@ -223,7 +225,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
     // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
-    const k = kindWord(raw.collection), kind = (NOTE_KINDS as readonly string[]).includes(k) ? k as NoteKind : k === 'resource' && site(raw.record.url) ? 'site' : undefined
+    const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(raw.record.url) ? 'site' : undefined)
     if (kind) out.noteKind = kind
     if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
     return out

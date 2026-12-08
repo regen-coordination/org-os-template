@@ -353,7 +353,6 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
   return <Cards items={items} look={look} />
 }
 
-const hostOf = (href: string) => new URL(href).host.replace(/^www\./, '')
 /** A group whose own page was read, named in the portal's file. */
 const wasRead = (it: Item) => it.dated === 'read' && it.href !== undefined && it.shelf === undefined
 function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) {
