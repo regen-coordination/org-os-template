@@ -2,18 +2,18 @@
  *  Read strictly, as the first shape is (config.ts): an unknown key or value, or a board given a source it does not
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
-import { mayDraw } from './membrane.ts'
+import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
-  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members'], links: ['list', 'members'],
-  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members'], latest: ['index'],
+  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members', 'space'], links: ['list', 'members', 'space'],
+  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members', 'space'], latest: ['index'],
   facts: ['list', 'account'], work: ['portals', 'list'], networks: ['index', 'list'], needs: ['account', 'index', 'list'],
   calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
@@ -44,6 +44,9 @@ export type SourceSpec =
   /** The file's own `shelves`. */
   | { shelves: true }
   | { members: string }
+  /** An AT Proto space under the portal's own account (8 Dec 2026): named here, read only in a signed-in member's own session,
+   *  never by a build. `collection`: the one kind of record the board draws from it. */
+  | { space: { address: string; collection: string; limit: number } }
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
 export interface BoardSpec { /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
@@ -73,6 +76,8 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
+/** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
+const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
@@ -208,6 +213,15 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
     }
     if (k === 'shelves') { if (val !== true) bad(`${at}.shelves must be true: the subjects are the file's own shelves`); if (top.shelves === undefined) bad(`${at}.shelves: the file has no shelves`); return { shelves: true } }
+    if (k === 'space') {
+      const sp = mapping(val, `${at}.space`, ['address', 'collection', 'limit'])
+      const address = text1(sp.address, `${at}.space.address`), m = SPACE.exec(address)
+      if (!m || m[3] === '.' || m[3] === '..') bad(`${at}.space.address ${show(address)} must be a space's address, at:space/<the account's DID>/<space type>/<key>, and nothing after it`)
+      if (top.about !== m![1]) bad(`${at}.space: a members' board reads a space under the portal's own account: the file's about must be ${show(m![1])}`)
+      const coll = text1(sp.collection, `${at}.space.collection`)
+      if (!NSID.test(coll) || !mayDrawForMembers(coll)) bad(`${at}.space.collection ${show(coll)} is not one a members' board may draw (needs, offers or notes; never people or groups)`)
+      return { space: { address, collection: coll, limit: limitOf(sp, `${at}.space`) } }
+    }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member', 'subjects'])
     if (ix.subjects !== undefined && kind !== 'collections') bad(`${at}.index.subjects: only a collections board has subjects`)
@@ -253,8 +267,9 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (layer && !MEMBER_KINDS.includes(kind)) bad(`${at}: ${kind} is not a kind a members' board may be (${MEMBER_KINDS.join(', ')})`)
     const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind), ...(layer ? { layer } : {}) }
     // a portal file is published whole, so a members' board's items are never in it (§11.2)
-    if (layer && !('members' in out.source) && !('calendar' in out.source)) bad(`${at}: a members' board reads members or calendar`)
+    if (layer && !('members' in out.source) && !('calendar' in out.source) && !('space' in out.source)) bad(`${at}: a members' board reads members or calendar, or a space`)
     if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
+    if (!layer && 'space' in out.source) bad(`${at}: only a board with layer: member reads a space`)
     if (b.variant !== undefined) out.variant = oneOf(b.variant, variantsOf(kind, theme), `${at}.variant`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)

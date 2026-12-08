@@ -23,6 +23,7 @@ const SOURCE: Record<string, SourceSpec[]> = {
   funding: [{ funding: { show: 'pools', limit: 1 } }], calendar: [{ calendar: 'https://example.org/c.ics' }], certified: [{ certified: { show: 'groups', limit: 300 } }, { certified: { show: 'updates', limit: 50 } }],
   shelves: [{ shelves: true }],
   library: [{ library: { name: 'seeds', limit: 9 } }, { library: { own: true, limit: 50 } }], members: [{ members: 'decisions' }],
+  space: [{ space: { address: `at:space/${DID}/org.example.members/main`, collection: 'org.orgosnetwork.offer', limit: 3 } }],
 }
 const HARD = ['yes', 'no', 'on', 'null', '~', 'true', '0', '1_000', '0b11', '0o17', '1e3', '.inf', '2026-11-20', '2026-11-20T10:00:00Z', '12:30:45', '=', '<<', '- a', '? a', 'a: b', 'a #b', '#', '&a', '*a', '!a', '!!js/function x', '%YAML', '---', '...', '"', "'", '\\', '\\n', 'a\nb', 'a\n\n  b\n', 'tab\there', ' edges ', '{{name}}', '${x}', '<b>x</b>', '</script>', 'ação — “x” ’', '🌱', ' ', 'x'.repeat(5000), '[a, b]', '{ a: b }', '|', '>', '`']
 
@@ -35,9 +36,9 @@ describe('the file a screen writes', () => {
     for (const theme of THEMES) for (const kind of BOARD_KINDS) for (const k of SOURCES_OF[kind]) for (const source of SOURCE[k]!) for (const variant of [undefined, ...variantsOf(kind, theme)]) {
       if ('index' in source && ('subjects' in source.index) !== (kind === 'collections')) continue
       if (kind === 'globe' && 'certified' in source && source.certified.show !== 'groups') continue
-      const b: BoardSpec = { kind, source, ...(k === 'members' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
+      const b: BoardSpec = { kind, source, ...(k === 'members' || k === 'space' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
       if (b.layer && !['list', 'links', 'cards', 'calls', 'calendar'].includes(kind)) continue
-      const c = wall({ theme, about: k === 'account' ? DID : 'organization/x', ...(k === 'shelves' ? { shelves: SHELF } : {}), boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
+      const c = wall({ theme, about: k === 'account' || k === 'space' ? DID : 'organization/x', ...(k === 'shelves' ? { shelves: SHELF } : {}), boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
     }
     expect(n).toBeGreaterThan(500)
   })

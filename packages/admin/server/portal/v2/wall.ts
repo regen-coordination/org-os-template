@@ -167,6 +167,14 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
       continue
     }
+    // a space is read only in a signed-in member's own session, never by a build, the members' one too (8 Dec 2026): its board is
+    // the lock, or nothing, and nothing of the space (not its address) is in what the build makes
+    if ('space' in b.source) {
+      const heading = b.heading ?? DEFAULT_HEADINGS[b.kind]
+      deps.say?.(`“${heading}” reads a space: it is read only in a member's own session, never in a build${b.locked ? ', so the page shows its lock' : ', and it has no locked sentence, so it is left out'}`)
+      if (b.locked) boards.push({ kind: b.kind, heading, variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
+      continue
+    }
     const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel

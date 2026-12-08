@@ -55,6 +55,9 @@ const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvide
 const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
 export const isNote = (collection: string): boolean => NOTE.test(collection)
 export const mayDraw = (collection: string): boolean => ONE.has(collection) || isNote(collection)
+/** What a members' board may draw from a space (8 Dec 2026): needs, offers and notes. Never a profile, a tie between groups, a
+ *  member list or any other record, whatever the space holds: a members' board is of things, never of people or groups. */
+export const mayDrawForMembers = (collection: string): boolean => collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` || isNote(collection)
 /** The marker of what an adapter counted or joined itself. A record cannot carry it: it is an object only this module has. */
 export const MADE = Symbol('made by the adapter')
 
