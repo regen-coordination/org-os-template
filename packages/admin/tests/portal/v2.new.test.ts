@@ -16,7 +16,7 @@ describe('portal new', () => {
     expect(text).not.toContain('{{')
     const w = parseWallConfig(text, 'seed-bank')
     expect(w.starter).toBe('project')
-    expect(w.theme).toBe('plain')
+    expect(w.theme).toBe('linen') // starters open in wall6's look, not plain (Luiz, 7 Dec)
     expect(w.copy.title).toBe('seed-bank')
     expect(w.boards.map(b => b.kind)).toEqual(['offer', 'standing', 'with', 'build', 'fund'])
     expect(w.boards[1]!.source).toEqual({ development: 'seed-bank' })
@@ -38,6 +38,14 @@ describe('portal new', () => {
       expect(w.boards.map(b => b.kind)).toEqual(boards)
     }
     expect(readFileSync(join(repo, 'portals', 'the-shelf.yaml'), 'utf8')).toContain('subject: "the-shelf"')
+  })
+  it("each starter opens in wall6's look: network in Atlas, collection and library in Meadow, group and project in Linen (Luiz, 7 Dec)", () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    const looks = { network: 'atlas', shelf: 'meadow', library: 'meadow', group: 'linen', project: 'linen' }
+    for (const [starter, look] of Object.entries(looks)) {
+      const name = `look-${starter}`
+      expect(parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name).theme, starter).toBe(look)
+    }
   })
   it('refuses a starter there is none of, and a name a portal cannot have', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))

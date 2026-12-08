@@ -6,7 +6,7 @@
 portal: 2
 starter: project
 about: project/{{name}}
-theme: plain
+theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "Organise, connect or fund: the layer it belongs to"

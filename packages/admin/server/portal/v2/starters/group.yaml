@@ -6,7 +6,7 @@
 portal: 2
 starter: group
 about: organization/{{name}}
-theme: plain
+theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "What kind of group it is · since when"
