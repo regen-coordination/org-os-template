@@ -18,7 +18,7 @@ describe('portal new', () => {
     expect(w.starter).toBe('project')
     expect(w.theme).toBe('linen') // starters open in wall6's look, not plain (Luiz, 7 Dec)
     expect(w.copy.title).toBe('seed-bank')
-    expect(w.boards.map(b => b.kind)).toEqual(['offer', 'standing', 'with', 'build', 'fund'])
+    expect(w.boards.map(b => b.kind)).toEqual(['offer', 'standing', 'collections', 'build', 'fund', 'runs'])
     expect(w.boards[1]!.source).toEqual({ development: 'seed-bank' })
     expect(text).toMatch(/^# Everything in this file is published with the portal/m)
   })
@@ -30,7 +30,7 @@ describe('portal new', () => {
   })
   it('writes each of the other starters, and each reads', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
-    const kinds = { group: ['facts', 'work', 'networks', 'needs', 'calls', 'joining'], network: ['record', 'knows', 'asks', 'globe', 'map', 'runs', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
+    const kinds = { group: ['collections', 'needs', 'networks', 'calls', 'list'], library: ['collections', 'cards', 'links', 'runs', 'list'], network: ['record', 'knows', 'asks', 'globe', 'map', 'runs', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
     for (const [starter, boards] of Object.entries(kinds)) {
       const name = `the-${starter}`
       const w = parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name)
@@ -46,6 +46,17 @@ describe('portal new', () => {
       const name = `look-${starter}`
       expect(parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name).theme, starter).toBe(look)
     }
+  })
+  it("the group, library and project starters open on wall6's boards, in its words, with the members' lock where wall6 has one (Luiz, 7 Dec)", () => {
+    const read = (starter: string) => { const repo = mkdtempSync(join(tmpdir(), 'portal-new-')), name = `six-${starter}`, text = readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'); return { text, w: parseWallConfig(text, name) } }
+    const heads = (starter: string) => read(starter).w.boards.map(b => b.heading ?? '')
+    expect(heads('group')).toEqual(['What it works on', 'What it needs', 'Its networks', 'Come by', 'For members'])
+    expect(heads('library')).toEqual(['Its collections', 'Who keeps it', 'Read it elsewhere', 'What it runs on', 'For members'])
+    expect(heads('project')).toEqual(['What it gives a group', 'Where it stands', 'How it works', 'If you build', 'If you fund', 'The other tools'])
+    for (const starter of ['group', 'library']) { const lock = read(starter).w.boards.at(-1)!; expect(lock.layer, starter).toBe('member'); expect(lock.locked, starter).toMatch(/\.$/) }
+    // what wall6 draws that the engine cannot read yet is named in the file, where it would stand
+    expect(read('group').text).toMatch(/# waits for the engine: The record/); expect(read('project').text).toMatch(/# waits for the engine: The record/)
+    expect(read('project').text).toMatch(/# waits for the engine: Groups using it/); expect(read('library').text).toMatch(/# waits for the engine: Lately added/)
   })
   it('refuses a starter there is none of, and a name a portal cannot have', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
