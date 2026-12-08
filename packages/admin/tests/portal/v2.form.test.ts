@@ -320,3 +320,44 @@ describe("what it runs on: the tools it reads, and a second row of those that wo
     expect(() => cfg(RUNS('    alongside:\n      - { title: X, href: "http://x.example" }\n'))).toThrow('https://')
   })
 })
+
+// Luiz, 8 Dec 2026, looking at the engine's pages beside the mock-ups: "quite a few elements I'm seeing seem to be not as nicely
+// designed as in the previous mockups - ie the knowledge collection board, toggles/details on the boards, blocks in boards 8
+// and 9". Each board below is drawn as wall6 (docs/temp/2026-12-07-wall6) draws it; the words stay the file's.
+describe('the boards drawn as wall6 draws them (8 Dec 2026)', () => {
+  const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+  const RUNS = `  - kind: runs\n    source: { list: [{ title: org-os, text: Files a group owns., href: "https://org-os.example" }, { title: The network index, text: Reads what groups publish. }, { title: Libraries (kms), text: Notes for public use. }, { title: Certified, text: Accounts and updates., href: "https://certified.example" }, { title: Loom, text: A tool for partners., caption: nothing read }] }\n    alongside:\n      - { title: Field App, text: Sightings., href: "https://field.example" }\n`
+  it('what it runs on is one joined grid of its tools, each a link where it has an address, its source marked, its own line at its foot', async () => {
+    const h = html(await build(RUNS))
+    expect(h.match(/<ul class="wall-apps">/g)).toHaveLength(2)
+    expect(h).toMatch(/<li class="wall-app"><a class="wall-app-a" href="https:\/\/org-os\.example">/)
+    expect(h).toMatch(/<li class="wall-app"><div class="wall-app-a">[\s\S]*?The network index/)
+    expect([...h.matchAll(/data-src="([a-z]+)"/g)].map(m => m[1])).toEqual(['files', 'index', 'library', 'certified'])
+    expect(h).toContain('<span class="wall-app-n">nothing read</span>')
+    expect(h).toMatch(/<li class="wall-app wall-app-along"><a class="wall-app-a" href="https:\/\/field\.example">/)
+    expect(html(await build(RUNS, { theme: 'plain' }))).not.toContain('wall-apps')
+    expect(h, 'one drawing, so no switch, as wall6 has none').not.toContain('name="variant-board-1"')
+    expect(css).toMatch(/\[data-wall\] \.wall-apps \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(230px, 1fr\)\);[^}]*border-block-start: 1px solid var\(--edge\);/)
+  })
+  it('being in it is three plain columns, no boxes, a link in the file\'s words where an item has an address', async () => {
+    const h = html(await build(`  - kind: joining\n    source: { list: [{ title: Publish, text: From your own account. }, { title: Run it, text: org-os is open., href: "https://org-os.example", caption: See org-os }] }\n`))
+    expect(h).toContain('<div class="wall-joins">'); expect(h).not.toContain('name="variant-board-1"'); expect(h).not.toMatch(/wall-joins[\s\S]*portal-card/)
+    expect(h).toContain('<a class="wall-link-out" href="https://org-os.example">See org-os ↗</a>')
+    expect(text(h)).not.toMatch(/Run it\s*See org-os[\s\S]*See org-os/)
+  })
+  it('asked and offered names the eight kinds of support, money one of them, while it waits', async () => {
+    const h = html(await build(`  - kind: asks\n    source: { index: {} }\n    waits: { text: Nothing is read yet. }\n`))
+    const strip = h.slice(h.indexOf('wall-kinds'), h.indexOf('wall-waits'))
+    expect([...strip.matchAll(/<b>([A-Z][a-z])<\/b>/g)].map(m => m[1])).toEqual(['Li', 'Ma', 'In', 'Ex', 'So', 'Fi', 'Cu', 'Sp'])
+    expect(text(strip)).toContain('Money')
+    expect(html(await build(`  - kind: asks\n    source: { index: {} }\n    waits: { text: Nothing is read yet. }\n`, { theme: 'plain' }))).not.toContain('wall-kinds')
+  })
+  it('a tile opens its card from anywhere on it: the button is the tile\'s, not a chip in its caption, and the caption is its library, then its day', () => {
+    expect(css).toMatch(/\[data-wall\] \.wall-tile > \.wall-open \{[^}]*position: absolute; inset: 0;/)
+    expect(css).toMatch(/\[data-wall\] \.wall-tile:has\(> \.wall-open:focus-visible\) \.wall-face \{[^}]*outline/)
+  })
+  it('the fold is a chevron, and the record\'s filter reads as wall6\'s chips', () => {
+    expect(css).toMatch(/\[data-wall\] \.wall-board-h::after \{[^}]*content: "";[^}]*transform: rotate\(45deg\)/)
+    expect(css).toMatch(/\[data-wall\] \.wall-filter label:has\(input:checked\) \{[^}]*border-color: var\(--ink\); color: var\(--ink\);/)
+  })
+})

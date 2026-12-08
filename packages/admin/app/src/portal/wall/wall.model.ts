@@ -20,7 +20,8 @@ export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
 /** The six themes of the form that was chosen (LD-2026-054). The form is theirs: a wall in any other theme draws as it did. */
 export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
 export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly string[]).includes(theme)
-const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows', 'table'] }
+// what it runs on and being in it have one drawing in the form, as wall6 draws them (8 Dec 2026)
+const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows', 'table'], runs: ['cards'], joining: ['cards'] }
 /** How many subjects and kinds a Collections board's table has a radio for: what the stylesheet narrows (portal.css). */
 export const FIND_SUBJECTS = 16, FIND_KINDS = 8
 /** What a board is called where its file gives it no heading. */

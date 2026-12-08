@@ -165,7 +165,7 @@ function Stream({ items, ledger, shelvesAt, of }: { items: BoardModel['items']; 
     </div></article>
   })}</div>
     <aside className="wall-side">
-      {lately.length > 0 && <><h3>Posting lately</h3><ul className="wall-faces">{lately.map(n => <li key={n}><Av name={n} /><span className="wall-face-n">{n}</span></li>)}</ul><p>Groups post updates on their work to their own accounts. This page reads them, newest first.</p></>}
+      {lately.length > 0 && <><h3>Posting lately</h3><ul className="wall-faces">{lately.map(n => <li key={n} title={n}><Av name={n} /><span className="wall-face-n">{n}</span></li>)}</ul><p>Groups post updates on their work to their own accounts. This page reads them, newest first.</p></>}
       <h3>How a line reads</h3><p>Who, via the account or library it came through, what they did, and when. Where a record was read is not who confirmed it.</p>
     </aside></div>
 }
@@ -202,7 +202,7 @@ function Face({ it }: { it: Item }) {
 }
 function Tiles({ items, grid, of }: { items: BoardModel['items']; grid: boolean; of?: OpenOf | undefined }) {
   return <ul className={grid ? 'wall-tiles wall-tiles-grid' : 'wall-tiles'} {...(grid ? {} : { tabIndex: 0, 'aria-label': 'Notes, in a row that scrolls' })}>{items.map((it, i) => (
-    <li className="wall-tile" key={i}><Face it={it} /><p className="wall-cap">{[it.library, it.test && 'via a test account', it.meta, it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}<Open it={it} of={of} /></p></li>
+    <li className="wall-tile" key={i}><Face it={it} /><p className="wall-cap">{[it.library, it.test && 'via a test account'].filter(Boolean).join(' · ')}<span className="wall-cap-d">{[it.date && [it.dated, shortDay(it.date)].filter(Boolean).join(' '), it.meta].filter(Boolean).join(' · ')}</span></p><Open it={it} of={of} /></li>
   ))}</ul>
 }
 
@@ -230,6 +230,7 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
       </summary>
       {(board.locked || board.waits) ? <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
+        {look && board.kind === 'asks' && !board.locked && <Kinds />}
         {board.locked ? <Locked text={board.locked} /> : <Waiting waits={board.waits!} />}
       </div> : <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
@@ -243,6 +244,10 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
     </details>
   )
 }
+
+/** The eight kinds of support a group can ask for or offer (wall6; the forms of capital): money is one of them. */
+const KINDS_OF_SUPPORT = [['Li', 'Land and living things'], ['Ma', 'Tools and equipment'], ['In', 'Knowledge'], ['Ex', 'Skills and know-how'], ['So', 'Relationships'], ['Fi', 'Money'], ['Cu', 'Culture and story'], ['Sp', 'Care and spirit']] as const
+const Kinds = () => <ul className="wall-kinds" aria-label="The eight kinds of support">{KINDS_OF_SUPPORT.map(([k, w]) => <li key={k}><b>{k}</b>{w}</li>)}</ul>
 
 /** A board that has nothing to show yet (4 Dec 2026): what its file says it waits for, and the page to go to meanwhile. */
 function Waiting({ waits }: { waits: NonNullable<BoardModel['waits']> }) {
@@ -350,6 +355,8 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
       </ul>
     )
   }
+  if (look && kind === 'runs') return <><Apps items={items} />{board.alongside?.length ? <><h3 className="wall-along">Works with the same accounts · not read by this page yet</h3><Apps items={board.alongside} along /></> : null}</>
+  if (look && kind === 'joining') return <Joins items={items} />
   if (board.alongside?.length) return <><Cards items={items} look={look} /><h3 className="wall-along">Works with the same accounts · not read by this page yet</h3><Cards items={board.alongside} look={look} /></>
   return <Cards items={items} look={look} />
 }
@@ -373,6 +380,21 @@ function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) 
       ))}
     </ul>
   )
+}
+
+/** Which of the engine's own sources a tool on a runs board is, where it is one: its mark, as each board's source is marked. */
+const sourceOf = (title = '') => /^org-os\b/i.test(title) ? 'files' : /\bindex\b/i.test(title) ? 'index' : /librar|\bkms\b/i.test(title) ? 'library' : /^certified\b/i.test(title) ? 'certified' : undefined
+/** What it runs on (wall6): the tools as one joined grid, each a link where it has an address, its own line at its foot. */
+function Apps({ items, along }: { items: BoardModel['items']; along?: boolean }) {
+  return <ul className="wall-apps">{items.map((it, i) => {
+    const src = along ? undefined : sourceOf(it.title)
+    const inner = <><h3 className="wall-app-t">{src && <i className="wall-src" data-src={src} aria-hidden="true" />}{it.title}</h3>{it.text && <p>{it.text}</p>}{it.caption && <span className="wall-app-n">{it.caption}</span>}{it.href && <span className="wall-app-go" aria-hidden="true">↗</span>}</>
+    return <li key={i} className={along ? 'wall-app wall-app-along' : 'wall-app'}>{it.href ? <a className="wall-app-a" href={it.href}>{inner}</a> : <div className="wall-app-a">{inner}</div>}</li>
+  })}</ul>
+}
+/** Being in it (wall6): plain columns, no boxes; where an item has an address, a link in its caption's words. */
+function Joins({ items }: { items: BoardModel['items'] }) {
+  return <div className="wall-joins">{items.map((it, i) => <div key={i}><h3 className="wall-join-t">{it.title}</h3>{it.text && <p>{it.text}</p>}{it.href ? <a className="wall-link-out" href={it.href}>{`${it.caption ?? `See ${hostOf(it.href)}`} ↗`}</a> : it.caption && <p>{it.caption}</p>}</div>)}</div>
 }
 
 /** A tenth of a degree, whatever arithmetic made it: no number on the page is finer than the point it came from. */
