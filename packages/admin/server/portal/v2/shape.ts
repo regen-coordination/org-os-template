@@ -4,6 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
+import { PUBLICATION_URI } from './discover.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
@@ -70,6 +71,10 @@ export interface WallConfig {
   testAccounts?: string[]
   /** The subjects of a commons, for its Collections and Record. */
   shelves?: Shelf[]
+  /** Explore (LD-2026-077): false asks readers not to list it; unset or true, it is listed. Public portals only. */
+  listed?: boolean
+  /** The page it began from: a standard.site publication's at:// address, or an https page. Public portals only. */
+  beganFrom?: string
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -80,7 +85,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -330,5 +335,19 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     leaveOffWords = { text, link }
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  let listed: boolean | undefined, beganFrom: string | undefined
+  if (top.listed !== undefined) {
+    if (typeof top.listed !== 'boolean') bad(`listed ${show(top.listed)} must be true or false`)
+    if (audience === 'members') bad('listed: a members\' portal is never listed (it has no publication)')
+    listed = top.listed as boolean
+  }
+  if (top.began_from !== undefined) {
+    const b = text1(top.began_from, 'began_from')
+    if (audience === 'members') bad('began_from: a members\' portal names nothing it began from (it has no publication)')
+    if (!PUBLICATION_URI.test(b) && !HTTPS.test(b)) bad(`began_from ${show(b)} must be a standard.site publication (at://<did>/site.standard.publication/<key>) or an https:// page`)
+    if (publish && b.replace(/\/+$/, '') === publish.url.replace(/\/+$/, '')) bad('began_from is this portal\'s own address: a portal does not begin from itself')
+    beganFrom = b
+  }
+
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}) }
 }

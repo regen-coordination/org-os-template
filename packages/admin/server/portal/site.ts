@@ -15,6 +15,7 @@ import type { WallConfig } from './v2/shape.ts'
 import { drawsReadGroups } from './v2/shape.ts'
 import { GLOBE_PATH, globeScript, loadsGlobe } from './v2/globe.ts'
 import { isLook, wearLook } from './v2/look.ts'
+import { wearDiscover } from './v2/discover.ts'
 import { buildParts, buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
 import { MEMBERS_MODULE, middlewareSource } from './middleware.ts'
 import { usedBy } from './v2/targets/githubPages.ts'
@@ -190,6 +191,8 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
   if (isLook(wall.theme)) wearLook(opts.out, wall.theme, wall.mode)
   titlePage(opts.out, wall.copy.title)
+  // Explore (LD-2026-077): a public page says it is a portal, its starter and what it began from; a preview never does
+  if (audience === 'public' && !opts.preview) { const f = join(opts.out, 'site', 'portal.html'); writeFileSync(f, wearDiscover(readFileSync(f, 'utf8'), wall)) }
   // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
   for (const p of parts) {
     const page = readFileSync(join(opts.out, 'site', 'portal.html'), 'utf8'), drawn = renderToString(createElement(BoardPage, { title: wall.copy.title, part: p, back: `portal.html#${p.at}` }))
