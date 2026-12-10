@@ -333,8 +333,8 @@
 [data-wall] .wall-tile { position: relative; }
 [data-wall] .wall-tile .wall-face { transition: transform .15s ease, box-shadow .15s ease; }
 [data-wall] .wall-tile:hover .wall-face { border-color: var(--edge-2); transform: translateY(-2px); box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--ink) 45%, transparent); }
-[data-wall] .wall-tile .wall-face a { position: relative; z-index: 1; }
-[data-wall] .wall-tile > .wall-open { position: absolute; inset: 0; inline-size: auto; margin: 0; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: transparent; font-size: 0; cursor: pointer; }
+[data-wall] .wall-tile .wall-face a { position: relative; z-index: 2; }
+[data-wall] .wall-tile > .wall-open { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 100%; block-size: 100%; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: transparent; font-size: 0; cursor: pointer; }
 [data-wall] .wall-tile > .wall-open:hover { background: none; } [data-wall] .wall-tile > .wall-open:focus-visible { outline: none; }
 [data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: 2px solid var(--a1); outline-offset: 2px; }
 [data-wall] .wall-cap { text-align: start; padding: 0 2px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -363,11 +363,36 @@
 [data-wall] .wall-src[data-src="certified"] { background: var(--a1); border-radius: 50%; } [data-wall] .wall-src[data-src="library"] { background: var(--a2); }
 [data-wall] .wall-src[data-src="index"] { border: 1.5px solid var(--a2); border-radius: 50%; } [data-wall] .wall-src[data-src="files"] { border: 1.5px solid var(--mute); }
 [data-wall] .wall-along { margin: 26px 0 10px; }
-/* being in it: plain columns */
-[data-wall] .wall-joins { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 28px; }
-[data-wall] .wall-join-t { margin: 0; font: 600 15.5px/1.3 var(--text); color: var(--ink); }
-[data-wall] .wall-joins p { margin: 6px 0 8px; font-size: 14.5px; line-height: 1.5; color: var(--mute); }
 @media (max-width: 760px) {
   [data-wall] .wall-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-wall] .wall-kinds li + li { border-inline-start: 0; } [data-wall] .wall-kinds li:nth-child(even) { border-inline-start: 1px solid var(--edge); } [data-wall] .wall-kinds li:nth-child(n+3) { border-block-start: 1px solid var(--edge); }
 }
+
+/* The board's head (Luiz, 10 Dec 2026: "the board/header chevron seems better designed in the mockups ie they are together in
+   an element ... let's also consider showing where the board is pulling from right away"). The number and the chevron are one
+   element, as wall6 draws them; the title, its lead and where the board reads from stand beside it, and stay while it folds. */
+[data-wall] .wall-board-h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; row-gap: 6px; align-items: start; cursor: pointer; list-style: none; }
+[data-wall] .wall-board-h::-webkit-details-marker { display: none; }
+[data-wall] .wall-board-h:has(> .wall-fold)::after { content: none; }
+[data-wall] .wall-fold { grid-column: 1; grid-row: 1 / span 3; align-self: start; display: inline-flex; flex-direction: column; align-items: center; gap: 7px; min-inline-size: 46px; padding: 10px 8px 8px; border: 1px solid var(--edge-2); border-radius: 12px; color: var(--faint); background: color-mix(in srgb, var(--panel) 60%, transparent); transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
+[data-wall] .wall-fold .portal-sec-no { grid-column: auto; grid-row: auto; padding: 0; margin: 0; font: 500 15px/1 var(--ui); font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--ink); }
+[data-wall] .wall-fold svg { inline-size: 12px; block-size: 12px; transition: transform .2s ease; }
+[data-wall] .wall-board:not([open]) .wall-fold svg { transform: rotate(-90deg); }
+[data-wall] .wall-board-h:hover .wall-fold { border-color: var(--ink); color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+[data-wall] .wall-board-h:focus-visible { outline: none; }
+[data-wall] .wall-board-h:focus-visible .wall-fold { outline: 2px solid var(--a1); outline-offset: 2px; }
+[data-wall] .wall-board-h .portal-sec-t { grid-column: 2; grid-row: 1; align-self: center; }
+[data-wall] .wall-board-h .wall-lead { grid-column: 2; grid-row: 2; }
+[data-wall] .wall-board-h .wall-from { grid-column: 2; grid-row: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; margin: 2px 0 0; text-align: start; font: 12px/1.5 var(--ui); color: var(--faint); }
+[data-wall] .wall-board-h .wall-from b { font-weight: 500; color: var(--mute); }
+[data-wall] .wall-board-h .wall-from::before { margin: 0 2px 0 0; }
+[data-wall] .wall-from[data-from="index"]::before { border-radius: 50%; background: none; border: 1.5px solid var(--a2); inline-size: 8px; block-size: 8px; box-sizing: border-box; }
+[data-wall] .wall-from[data-from="other"]::before { border-radius: 0; background: var(--a2); }
+/* folded: one line for the lead, the head's own rule gone, and no room kept for the tools, which fold with the board */
+[data-wall] .wall-board:not([open]) > .wall-board-h { padding-inline-end: 0; row-gap: 4px; }
+[data-wall] .wall-board:not([open]) .wall-fold { padding-block: 8px 6px; }
+/* opening, the board's body comes in softly; folding is at once */
+[data-wall] .wall-board[open] > .wall-board-b { animation: wall-board-in .22s ease both; }
+@keyframes wall-board-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-wall] .wall-fold, [data-wall] .wall-fold svg { transition: none; } [data-wall] .wall-board[open] > .wall-board-b { animation: none; } }
+@media (max-width: 760px) { [data-wall] .wall-board-h { column-gap: 14px; } [data-wall] .wall-fold { min-inline-size: 40px; padding: 8px 6px 6px; } }

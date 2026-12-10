@@ -339,11 +339,13 @@ describe('the boards drawn as wall6 draws them (8 Dec 2026)', () => {
     expect(h, 'one drawing, so no switch, as wall6 has none').not.toContain('name="variant-board-1"')
     expect(css).toMatch(/\[data-wall\] \.wall-apps \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(230px, 1fr\)\);[^}]*border-block-start: 1px solid var\(--edge\);/)
   })
-  it('being in it is three plain columns, no boxes, a link in the file\'s words where an item has an address', async () => {
+  // Luiz, 10 Dec 2026: "bring the boxes to 7. Being in it as in 6. What it runs on - let's use reusable formats as much as possible"
+  it('being in it is drawn in what it runs on\'s boxes: one grid, a box per item, a link in the file\'s words where it has an address', async () => {
     const h = html(await build(`  - kind: joining\n    source: { list: [{ title: Publish, text: From your own account. }, { title: Run it, text: org-os is open., href: "https://org-os.example", caption: See org-os }] }\n`))
-    expect(h).toContain('<div class="wall-joins">'); expect(h).not.toContain('name="variant-board-1"'); expect(h).not.toMatch(/wall-joins[\s\S]*portal-card/)
-    expect(h).toContain('<a class="wall-link-out" href="https://org-os.example">See org-os ↗</a>')
-    expect(text(h)).not.toMatch(/Run it\s*See org-os[\s\S]*See org-os/)
+    expect(h).toContain('<ul class="wall-apps">'); expect(h).not.toContain('wall-joins'); expect(h).not.toContain('name="variant-board-1"')
+    expect(h).toMatch(/<li class="wall-app"><div class="wall-app-a"><h3 class="wall-app-t">Publish<\/h3>/)
+    expect(h).toMatch(/<li class="wall-app"><a class="wall-app-a" href="https:\/\/org-os\.example"><h3 class="wall-app-t">Run it<\/h3>[\s\S]*?<span class="wall-app-n">See org-os<\/span>/)
+    expect(h, 'a step of joining is no source, so it carries no source mark').not.toContain('data-src=')
   })
   it('asked and offered names the eight kinds of support, money one of them, while it waits', async () => {
     const h = html(await build(`  - kind: asks\n    source: { index: {} }\n    waits: { text: Nothing is read yet. }\n`))
@@ -352,12 +354,28 @@ describe('the boards drawn as wall6 draws them (8 Dec 2026)', () => {
     expect(text(strip)).toContain('Money')
     expect(html(await build(`  - kind: asks\n    source: { index: {} }\n    waits: { text: Nothing is read yet. }\n`, { theme: 'plain' }))).not.toContain('wall-kinds')
   })
-  it('a tile opens its card from anywhere on it: the button is the tile\'s, not a chip in its caption, and the caption is its library, then its day', () => {
-    expect(css).toMatch(/\[data-wall\] \.wall-tile > \.wall-open \{[^}]*position: absolute; inset: 0;/)
+  // Luiz, 10 Dec 2026: "collections cards are still not clickable/openable". A button placed absolutely keeps its own size
+  // (it is sized like a form control, not stretched by its insets), so with no text it was a point: it is given the tile's size.
+  it('a tile opens its card from anywhere on it: the button is the tile\'s own size, not a chip in its caption', () => {
+    const rule = /\[data-wall\] \.wall-tile > \.wall-open \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    for (const d of ['position: absolute', 'inset-block-start: 0', 'inset-inline-start: 0', 'inline-size: 100%', 'block-size: 100%', 'z-index: 1']) expect(rule, d).toContain(d)
+    expect(css).toMatch(/\[data-wall\] \.wall-tile \.wall-face a \{[^}]*z-index: 2;/)
     expect(css).toMatch(/\[data-wall\] \.wall-tile:has\(> \.wall-open:focus-visible\) \.wall-face \{[^}]*outline/)
   })
-  it('the fold is a chevron, and the record\'s filter reads as wall6\'s chips', () => {
-    expect(css).toMatch(/\[data-wall\] \.wall-board-h::after \{[^}]*content: "";[^}]*transform: rotate\(45deg\)/)
+  // Luiz, 10 Dec 2026: "the board/header chevron seems better designed in the mockups ie they are together in an element ...
+  // let's also consider showing where the board is pulling from right away".
+  it('a board\'s head holds its number and its chevron in one element, and says where it reads from while folded', async () => {
+    const h = html(await build(RUNS)), head = /<summary class="wall-board-h">([\s\S]*?)<\/summary>/.exec(h)![1]!
+    expect(head).toMatch(/^<span class="wall-fold" aria-hidden="true"><span class="portal-sec-no">01<\/span><svg [^>]*viewBox="0 0 12 12"/)
+    expect(head).toMatch(/<p class="wall-from" data-from="file">Read from <b>this portal’s file<\/b><\/p>$/)
+    expect(css).toMatch(/\[data-wall\] \.wall-fold \{[^}]*border: 1px solid var\(--edge-2\);[^}]*border-radius: 12px;/)
+    expect(css).toMatch(/\[data-wall\] \.wall-board:not\(\[open\]\) \.wall-fold svg \{[^}]*transform: rotate\(-90deg\)/)
+    expect(css).toMatch(/\[data-wall\] \.wall-board-h:has\(> \.wall-fold\)::after \{[^}]*content: none/)
+    const plain = html(await build(RUNS, { theme: 'plain' }))
+    expect(plain, 'the plain themes keep their head').not.toContain('wall-fold'); expect(plain).not.toContain('wall-from')
+  })
+  it('the record\'s filter reads as wall6\'s chips', () => {
     expect(css).toMatch(/\[data-wall\] \.wall-filter label:has\(input:checked\) \{[^}]*border-color: var\(--ink\); color: var\(--ink\);/)
   })
+})
 })

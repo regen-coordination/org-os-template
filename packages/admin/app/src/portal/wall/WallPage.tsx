@@ -206,6 +206,11 @@ function Tiles({ items, grid, of }: { items: BoardModel['items']; grid: boolean;
   ))}</ul>
 }
 
+/** The fold's chevron (wall6): it sits under the board's number, in one element with it, and turns as the board folds. */
+const CHEVRON = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+/** Where a board reads from, in its head, so it shows while the board is folded (Luiz, 10 Dec 2026). */
+const From = ({ from }: { from: NonNullable<BoardModel['from']> }) => <p className="wall-from" data-from={from.kind}>Read from <b>{from.words}</b>{from.at && <> · <time dateTime={from.at}>{shortDay(from.at.slice(0, 10))}</time></>}</p>
+
 /** A board in its frame (spec §11.1; LD-2026-054): it folds (a `details`, so no script), and where its kind has more
  *  than one drawing a switch of radio inputs shows one pane at a time by CSS (`:has`). Each pane draws the same admitted
  *  items. Without `:has` every pane shows. */
@@ -224,9 +229,10 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
   return (
     <details className="wall-board" id={id} open>
       <summary className="wall-board-h">
-        <span className="portal-sec-no" aria-hidden="true">{no}</span>
+        {look ? <span className="wall-fold" aria-hidden="true"><span className="portal-sec-no">{no}</span>{CHEVRON}</span> : <span className="portal-sec-no" aria-hidden="true">{no}</span>}
         <h2 className="portal-sec-t">{board.heading}</h2>
         {look && board.lead && <p className="wall-lead">{board.lead}</p>}
+        {look && board.from && <From from={board.from} />}
       </summary>
       {(board.locked || board.waits) ? <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
@@ -235,7 +241,7 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
       </div> : <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
         {!look && control}
-        {look && <div className="wall-tools">{control}{board.from && <p className="wall-from" data-from={board.from.kind}>{board.from.words}</p>}</div>}
+        {look && control && <div className="wall-tools">{control}</div>}
         {look && mixed(board) && <fieldset className="wall-filter"><legend>Show</legend>{FILTERS.map(([k, w]) => <label key={k}><input type="radio" className={`wall-f-${k}`} name={`show-${id}`} value={k} defaultChecked={k === 'all'} />{w}</label>)}</fieldset>}
         {all.map(v => <div key={v} className={`wall-pane wall-pane-${v}`} data-variant={v}><Board id={id} board={board} variant={v} look={look} shelvesAt={shelvesAt} of={of} /></div>)}
         {board.all && <p className="wall-all-p"><a className="wall-all" href={board.all.href}>{`All ${board.all.n.toLocaleString('en-GB')}, in one table`}</a></p>}
@@ -356,7 +362,7 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
     )
   }
   if (look && kind === 'runs') return <><Apps items={items} />{board.alongside?.length ? <><h3 className="wall-along">Works with the same accounts · not read by this page yet</h3><Apps items={board.alongside} along /></> : null}</>
-  if (look && kind === 'joining') return <Joins items={items} />
+  if (look && kind === 'joining') return <Apps items={items} marks={false} />
   if (board.alongside?.length) return <><Cards items={items} look={look} /><h3 className="wall-along">Works with the same accounts · not read by this page yet</h3><Cards items={board.alongside} look={look} /></>
   return <Cards items={items} look={look} />
 }
@@ -385,16 +391,13 @@ function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) 
 /** Which of the engine's own sources a tool on a runs board is, where it is one: its mark, as each board's source is marked. */
 const sourceOf = (title = '') => /^org-os\b/i.test(title) ? 'files' : /\bindex\b/i.test(title) ? 'index' : /librar|\bkms\b/i.test(title) ? 'library' : /^certified\b/i.test(title) ? 'certified' : undefined
 /** What it runs on (wall6): the tools as one joined grid, each a link where it has an address, its own line at its foot. */
-function Apps({ items, along }: { items: BoardModel['items']; along?: boolean }) {
+/** A grid of boxes, one per item (wall6's What it runs on; Being in it too, 10 Dec 2026): its title, its line, its caption, ↗ where it leads out. */
+function Apps({ items, along, marks = true }: { items: BoardModel['items']; along?: boolean; marks?: boolean }) {
   return <ul className="wall-apps">{items.map((it, i) => {
-    const src = along ? undefined : sourceOf(it.title)
+    const src = along || !marks ? undefined : sourceOf(it.title)
     const inner = <><h3 className="wall-app-t">{src && <i className="wall-src" data-src={src} aria-hidden="true" />}{it.title}</h3>{it.text && <p>{it.text}</p>}{it.caption && <span className="wall-app-n">{it.caption}</span>}{it.href && <span className="wall-app-go" aria-hidden="true">↗</span>}</>
     return <li key={i} className={along ? 'wall-app wall-app-along' : 'wall-app'}>{it.href ? <a className="wall-app-a" href={it.href}>{inner}</a> : <div className="wall-app-a">{inner}</div>}</li>
   })}</ul>
-}
-/** Being in it (wall6): plain columns, no boxes; where an item has an address, a link in its caption's words. */
-function Joins({ items }: { items: BoardModel['items'] }) {
-  return <div className="wall-joins">{items.map((it, i) => <div key={i}><h3 className="wall-join-t">{it.title}</h3>{it.text && <p>{it.text}</p>}{it.href ? <a className="wall-link-out" href={it.href}>{`${it.caption ?? `See ${hostOf(it.href)}`} ↗`}</a> : it.caption && <p>{it.caption}</p>}</div>)}</div>
 }
 
 /** A tenth of a degree, whatever arithmetic made it: no number on the page is finer than the point it came from. */

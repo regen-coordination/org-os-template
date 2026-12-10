@@ -122,8 +122,8 @@ describe('L2: the opening', () => {
 })
 
 describe('L2: the frame', () => {
-  it('a board says where it was read from', async () => {
-    expect([...(await page(file())).matchAll(/<p class="wall-from"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ''))).toEqual(['Certified', 'this portal’s file'])
+  it('a board says where it was read from, in its head, so it shows while folded (10 Dec 2026)', async () => {
+    expect([...(await page(file())).matchAll(/<p class="wall-from"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ''))).toEqual(['Read from Certified', 'Read from this portal’s file'])
   })
   it('the heading, its number and its lead are in what folds; the variants are one control', async () => {
     const h = await page(file()), s = /<summary class="wall-board-h">([\s\S]*?)<\/summary>/.exec(h)![1]!
