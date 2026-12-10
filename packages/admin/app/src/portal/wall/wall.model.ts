@@ -55,6 +55,8 @@ export const NOTE_KINDS = ['entry', 'claim', 'lineage', 'signal', 'site'] as con
 export type NoteKind = typeof NOTE_KINDS[number]
 
 export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string
+  /** Explore: the Open yours step with this page's address filled in (LD-2026-077). */
+  begin?: string
   /** A place, as latitude and longitude to two decimals (about a kilometre). */
   at?: [number, number]
   /** What the date is of: never the group's word, one of three. */

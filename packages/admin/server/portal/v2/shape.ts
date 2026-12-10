@@ -4,6 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
+import { PUBLICATION_URI } from './discover.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
@@ -49,7 +50,7 @@ export type SourceSpec =
   | { space: { address: string; collection: string; limit: number } }
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
-export interface BoardSpec { /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
+export interface BoardSpec { /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -70,6 +71,10 @@ export interface WallConfig {
   testAccounts?: string[]
   /** The subjects of a commons, for its Collections and Record. */
   shelves?: Shelf[]
+  /** Explore (LD-2026-077): false asks readers not to list it; unset or true, it is listed. Public portals only. */
+  listed?: boolean
+  /** The page it began from: a standard.site publication's at:// address, or an https page. Public portals only. */
+  beganFrom?: string
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -80,8 +85,8 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts']
-const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 /** Words of a caveat that say it may not be shown yet. */
@@ -290,6 +295,12 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (w.link !== undefined) { if (waits.href === undefined) bad(`${at}.waits.link needs waits.href: the page its words go to`); waits.link = text1(w.link, `${at}.waits.link`) }
       out.waits = waits
     }
+    if (b.begin !== undefined) {
+      const h = text1(b.begin, `${at}.begin`)
+      if (!HTTPS.test(h)) bad(`${at}.begin ${show(h)} must be an https:// address: the Open yours step`)
+      if (layer || !('list' in out.source)) bad(`${at}.begin: only a public board that lists pages in the portal file says where to begin from them`)
+      out.begin = h
+    }
     if (b.alongside !== undefined) {
       if (kind !== 'runs') bad(`${at}: only a runs board has alongside (the apps that work with the same accounts)`)
       if (!Array.isArray(b.alongside) || b.alongside.length === 0) bad(`${at}.alongside must be a list of at least one app`)
@@ -330,5 +341,19 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     leaveOffWords = { text, link }
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}) }
+  let listed: boolean | undefined, beganFrom: string | undefined
+  if (top.listed !== undefined) {
+    if (typeof top.listed !== 'boolean') bad(`listed ${show(top.listed)} must be true or false`)
+    if (audience === 'members') bad('listed: a members\' portal is never listed (it has no publication)')
+    listed = top.listed as boolean
+  }
+  if (top.began_from !== undefined) {
+    const b = text1(top.began_from, 'began_from')
+    if (audience === 'members') bad('began_from: a members\' portal names nothing it began from (it has no publication)')
+    if (!PUBLICATION_URI.test(b) && !HTTPS.test(b)) bad(`began_from ${show(b)} must be a standard.site publication (at://<did>/site.standard.publication/<key>) or an https:// page`)
+    if (publish && b.replace(/\/+$/, '') === publish.url.replace(/\/+$/, '')) bad('began_from is this portal\'s own address: a portal does not begin from itself')
+    beganFrom = b
+  }
+
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}) }
 }

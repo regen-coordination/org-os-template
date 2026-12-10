@@ -77,7 +77,7 @@ describe('the Hub\'s portals screen, its routes', () => {
     const { status, body } = await get(app, '/api/walls/org-os/plan')
     expect(status).toBe(200)
     expect(body.manifest).toMatchObject({ target: 'github-pages', dryRun: true, named: true, repo: 'example/org-os-portal' })
-    expect(body.manifest.files.map((f: { path: string }) => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'robots.txt'])
+    expect(body.manifest.files.map((f: { path: string }) => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'portal-arrangement.yaml', 'robots.txt'])
     expect((await get(app, '/api/walls/inside/plan')).body.error).toContain('members portal')
   })
   it('answers only GET: there is no publish route', async () => {
