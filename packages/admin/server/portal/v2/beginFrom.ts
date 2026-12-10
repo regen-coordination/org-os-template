@@ -4,6 +4,7 @@
  *  it began from when that is given. A board that reads the other group's own space is left out, and said. */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { publicationOf } from './discover.ts'
 import { stringify } from 'yaml'
 import { PORTALS_DIR, PortalConfigError } from '../config.ts'
 import { PortalExists } from './new.ts'
@@ -35,8 +36,8 @@ function yours(s: SourceSpec, kind: BoardSpec['kind'], name: string): SourceSpec
   return s // funding, certified, members: what they read is named by the new group's own files or the network, not by them
 }
 
-/** The text of a portal with `from`'s arrangement, named `name`; `left`: the boards left out, each said. */
-export function arrangementText(from: WallConfig, name: string, beganFrom?: string): { text: string; left: string[] } {
+/** The portal file, as data, with `from`'s arrangement, named `name`; `left`: the boards left out, each said. */
+function arrangementFile(from: WallConfig, name: string, beganFrom?: string): { file: Record<string, unknown>; left: string[] } {
   const left: string[] = []
   const boards = from.boards.flatMap(b => {
     const source = yours(b.source, b.kind, name)
@@ -51,6 +52,12 @@ export function arrangementText(from: WallConfig, name: string, beganFrom?: stri
     ...(from.opening ? { opening: from.opening } : {}),
     ...(beganFrom ? { began_from: beganFrom } : {}),
   }
+  return { file, left }
+}
+
+/** The text of a portal with `from`'s arrangement, named `name`; `left`: the boards left out, each said. */
+export function arrangementText(from: WallConfig, name: string, beganFrom?: string): { text: string; left: string[] } {
+  const { file, left } = arrangementFile(from, name, beganFrom)
   const head = '# Everything in this file is published with the portal: write nothing here that is not public.\n'
     + `# Begun from another portal's arrangement: its starter, look and boards. Nothing of its content came with it;\n`
     + `# every board points at your group (${YOUR_DID} and the example addresses are placeholders to change).\n`
@@ -69,4 +76,47 @@ export function beginFrom(repo: string, name: string, fromText: string, fromName
   mkdirSync(join(repo, PORTALS_DIR), { recursive: true })
   writeFileSync(join(repo, path), text, { flag: 'wx' })
   return { path, left }
+}
+
+/** The page's arrangement, published beside a public page (Q22): the file beginning from it takes, holding nothing the
+ *  page does not show and none of its content; what it began from stays its own. */
+export const ARRANGEMENT_FILE = 'portal-arrangement.yaml'
+const ARRANGEMENT_MAX = 64 * 1024
+
+export function publishedArrangement(w: WallConfig): string {
+  const { file } = arrangementFile(w, w.name)
+  const text = "# This page's arrangement: its starter, look and boards in their order, and none of its content.\n"
+    + '# Begin a portal of your own from it: portal new <name> --from <the address of this page>\n'
+    + stringify(file, { lineWidth: 0 })
+  parseWallConfig(text, w.name)
+  return text
+}
+
+/** Whether a build writes the arrangement: a public page with an address, the same pages a publication is made for. */
+export const carriesArrangement = (w: WallConfig): boolean => publicationOf(w) !== null
+
+/** The page an address names, as the folder it is served from: `…/`, without `index.html`, `portal.html` or a fragment. */
+export function pageOf(address: string): string {
+  let u: URL
+  try { u = new URL(address) } catch { throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`) }
+  if (u.protocol !== 'https:') throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`)
+  u.hash = ''; u.search = ''
+  u.pathname = u.pathname.replace(/(?:index|portal)\.html$/, '')
+  if (!u.pathname.endsWith('/')) u.pathname += '/'
+  return u.href
+}
+
+export const arrangementAddress = (address: string): string => `${pageOf(address)}${ARRANGEMENT_FILE}`
+
+/** `portal new <name> --from <page address>`: reads the arrangement beside the page, once, and begins from it; the
+ *  new file names the page it began from (or `beganFrom`, when given). */
+export async function beginFromPage(repo: string, name: string, address: string, fetchFn: typeof fetch, beganFrom?: string): Promise<{ path: string; left: string[] }> {
+  const at = arrangementAddress(address)
+  if (!NAME.test(name)) throw new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)
+  if (existsSync(join(repo, PORTALS_DIR, `${name}.yaml`))) throw new PortalExists(`${PORTALS_DIR}/${name}.yaml is already there: beginning from another never writes over a portal`)
+  const res = await fetchFn(at)
+  if (!res.ok) throw new PortalConfigError(`no arrangement at ${at} (${res.status}): the page is not a public portal, or was built before pages carried one`)
+  const text = await res.text()
+  if (text.length > ARRANGEMENT_MAX) throw new PortalConfigError(`${at} is too large to be an arrangement (${text.length} bytes)`)
+  return beginFrom(repo, name, text, 'from', beganFrom ?? pageOf(address))
 }

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { readLeaveOff, type LeaveOff } from '../server/portal/v2/leaveOff.ts'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]\n       portal new <name> --from <portal file> [--began-from <address>] [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]'
 
 export type NewArgs = { command: 'new'; name: string; starter: string; repo: string } | { command: 'new'; name: string; from: string; beganFrom?: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts).
@@ -119,8 +119,11 @@ async function main(): Promise<void> {
     const { newPortal } = await import('../server/portal/v2/new.ts')
     const { notCommitted } = await import('../lib/workspace/editors.mjs')
     if ('from' in n) {
-      const { beginFrom } = await import('../server/portal/v2/beginFrom.ts')
-      const r = beginFrom(resolve(n.repo), n.name, readFileSync(resolve(n.from), 'utf8'), basename(n.from).replace(/\.ya?ml$/, ''), n.beganFrom)
+      const { beginFrom, beginFromPage } = await import('../server/portal/v2/beginFrom.ts')
+      // a page's address reads the arrangement it carries (Q22); anything else is a portal file on this machine
+      const r = /^[a-z][a-z0-9+.-]*:\/\//i.test(n.from)
+        ? await beginFromPage(resolve(n.repo), n.name, n.from, fetch, n.beganFrom)
+        : beginFrom(resolve(n.repo), n.name, readFileSync(resolve(n.from), 'utf8'), basename(n.from).replace(/\.ya?ml$/, ''), n.beganFrom)
       console.log(`wrote ${r.path}: another portal's arrangement, none of its content; every board points at your group`)
       for (const l of r.left) console.log(`  ${l}`)
       console.log(notCommitted(r.path))
