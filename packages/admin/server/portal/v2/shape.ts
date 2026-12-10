@@ -50,7 +50,7 @@ export type SourceSpec =
   | { space: { address: string; collection: string; limit: number } }
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
-export interface BoardSpec { /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
+export interface BoardSpec { /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
@@ -86,7 +86,7 @@ const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from']
-const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside']
+const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 /** Words of a caveat that say it may not be shown yet. */
@@ -294,6 +294,12 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (w.href !== undefined) { const h = text1(w.href, `${at}.waits.href`); if (!HTTPS.test(h)) bad(`${at}.waits.href ${show(h)} must be an https:// address`); waits.href = h }
       if (w.link !== undefined) { if (waits.href === undefined) bad(`${at}.waits.link needs waits.href: the page its words go to`); waits.link = text1(w.link, `${at}.waits.link`) }
       out.waits = waits
+    }
+    if (b.begin !== undefined) {
+      const h = text1(b.begin, `${at}.begin`)
+      if (!HTTPS.test(h)) bad(`${at}.begin ${show(h)} must be an https:// address: the Open yours step`)
+      if (layer || !('list' in out.source)) bad(`${at}.begin: only a public board that lists pages in the portal file says where to begin from them`)
+      out.begin = h
     }
     if (b.alongside !== undefined) {
       if (kind !== 'runs') bad(`${at}: only a runs board has alongside (the apps that work with the same accounts)`)

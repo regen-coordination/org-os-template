@@ -14,6 +14,9 @@ import { statesAmount, titleRule } from './titles.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
+
+/** Explore's Begin from this: the Open yours step, the page's address filled in. */
+const beginAt = (open: string, page: string): string => `${open}${open.includes('?') ? '&' : '?'}from=${encodeURIComponent(page)}`
 export type { IndexReader }
 /** The build's readers for sources that live outside the portal's repository; a board whose reader is not given
  *  stops the build saying which flag it needs. */
@@ -184,7 +187,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     let paid = 0
     const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
     if ('development' in s) board = { ...base, items: [], standing: readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))) }), ...(b.alongside ? { alongside: readList({ list: b.alongside }) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
+    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }), ...(b.alongside ? { alongside: readList({ list: b.alongside }) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: readPortals(repo, s.portals, config.name) }

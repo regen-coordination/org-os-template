@@ -34,6 +34,7 @@ function item(fields: Record<string, unknown>): WallItem {
   const out: WallItem = {}
   for (const k of ['title', 'text', 'caption', 'meta'] as const) { const v = word(fields[k]); if (v) out[k] = v }
   const href = https(fields.href); if (href) out.href = href
+  const begin = https(fields.begin); if (begin) out.begin = begin
   const image = word(fields.image); if (image && !image.startsWith('/') && !image.split('/').includes('..') && !/^[a-z]+:/i.test(image)) out.image = image
   const d = day(fields.date); if (d) out.date = d
   return out
