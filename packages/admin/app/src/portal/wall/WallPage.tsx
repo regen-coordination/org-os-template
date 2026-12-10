@@ -470,7 +470,7 @@ function Ties({ id, items }: { id: string; items: BoardModel['items'] }) {
   const named = (n: string) => says.get(n) === 'publishes nothing yet', r = (n: string) => named(n) ? 5 : tenth(Math.min(13, 6 + 2 * Math.sqrt(deg.get(n)!.out + deg.get(n)!.in)))
   const f = `${id}-ties-f`
   const lit = names.map(n => { const near = [...new Set(ties.flatMap(t => t.a === n ? [t.b] : t.b === n ? [t.a] : []))].sort((x, y) => names.indexOf(x) - names.indexOf(y)), k = key.get(n)!
-    return `#${f}:has([data-n=${k}]:is(:hover, :focus-visible)) :is([data-a=${k}], [data-b=${k}], [data-n=${k}]${near.map(m => `, [data-n=${key.get(m)}]`).join('')}) { opacity: 1; }` }).join('\n')
+    return `#${f}:has([data-n=${k}]:is(:hover, :focus-visible)) :is([data-a=${k}], [data-b=${k}], [data-n=${k}]${near.map(m => `, [data-n=${key.get(m)}]`).join('')}) { --wall-lit: 1; }` }).join('\n')
   const kinds = { notes: nodes.some(n => n.says === 'publishes notes'), named: nodes.some(n => named(n.name)), one: both < ties.length }
   return (
     <figure className="wall-ties">

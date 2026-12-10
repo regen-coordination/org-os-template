@@ -97,10 +97,10 @@ describe('how the groups are tied', () => {
     const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [C, D]] }) })), 'map')
     const id = /<div class="wall-ties-f" id="([^"]+)"/.exec(p)![1]!, n = (name: string) => new RegExp(`data-n="(n\\d+)" tabindex="0" aria-label="${name}`).exec(p)![1]!
     const [a, b, c] = [n('Alder Commons'), n('Birch Library'), n('Cedar Group')]
-    expect(p).toContain(`#${id}:has([data-n=${a}]:is(:hover, :focus-visible)) :is([data-a=${a}], [data-b=${a}], [data-n=${a}], [data-n=${b}]) { opacity: 1; }`)
+    expect(p).toContain(`#${id}:has([data-n=${a}]:is(:hover, :focus-visible)) :is([data-a=${a}], [data-b=${a}], [data-n=${a}], [data-n=${b}]) { --wall-lit: 1; }`)
     expect(p).not.toMatch(new RegExp(`#${id}:has\\(\\[data-n=${a}\\][^}]*\\[data-n=${c}\\]`))
     const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
-    expect(css).toMatch(/\[data-wall\] \.wall-ties-f:has\(\.wall-tie-g:is\(:hover, :focus-visible\)\) :is\(\.wall-tie, \.wall-tie-g\) \{[^}]*opacity: \.?\d+/)
+    expect(css).toMatch(/\[data-wall\] \.wall-ties-f:has\(\.wall-tie-g:is\(:hover, :focus-visible\)\) :is\(\.wall-tie, \.wall-tie-g\) \{[^}]*opacity: var\(--wall-lit, \.14\)/)
   })
   it('on a phone it is a ledger: a row for each group, most tied first, saying in words whom it names and who names it', async () => {
     const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [B, A], [C, A]] }) })), 'map')

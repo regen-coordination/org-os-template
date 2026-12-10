@@ -408,7 +408,8 @@
 [data-wall] .wall-tie, [data-wall] .wall-tie-g { transition: opacity .15s ease; }
 [data-wall] .wall-tie-g { outline: none; }
 [data-wall] .wall-tie-g:is(:hover, :focus-visible) .wall-tie-node { stroke: var(--ink); stroke-width: 2.5; }
-[data-wall] .wall-ties-f:has(.wall-tie-g:is(:hover, :focus-visible)) :is(.wall-tie, .wall-tie-g) { opacity: .14; }
+/* the board's own rules name the hovered group and those it is tied to (--wall-lit); the rest fade */
+[data-wall] .wall-ties-f:has(.wall-tie-g:is(:hover, :focus-visible)) :is(.wall-tie, .wall-tie-g) { opacity: var(--wall-lit, .14); }
 [data-wall] .wall-tie-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 [data-wall] .wall-tie-key li { display: inline-flex; align-items: center; gap: 6px; }
 [data-wall] .wall-ties .wall-tie-key svg { display: inline-block; inline-size: 26px; min-width: 0; block-size: 14px; overflow: visible; flex: none; }
