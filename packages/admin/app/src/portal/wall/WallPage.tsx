@@ -377,13 +377,13 @@ function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) 
           <div className="wall-card-h"><Av name={it.title ?? ''} /><div><p className="portal-card-t"><a className="wall-link wall-link-out" href={it.href}>{it.title}</a></p><p className="wall-place">{`${hostOf(it.href!)} `}<span className="wall-nowrap">{`· read ${shortDay(it.date!)}`}</span></p></div></div>
           {it.text && <p className="portal-card-p">{it.text}</p>}
           {it.caption && <p className="portal-age">{it.caption}</p>}
-          {it.begin && <p className="portal-card-p"><a className="wall-link" href={it.begin}>Begin from this</a></p>}
+          {it.begin && <p className="wall-begin-p"><a className="wall-begin" href={it.begin}>Begin from this</a></p>}
         </li> : <li key={i} className="portal-card">
           <p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>
           {it.text && <p className="portal-card-p">{it.text}</p>}
           {it.caption && <p className="portal-card-p">{it.caption}</p>}
           {(it.meta || it.date) && <p className="portal-age">{[it.meta, it.date && [it.dated, look ? shortDay(it.date) : it.date].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</p>}
-          {it.begin && <p className="portal-card-p"><a className="wall-link" href={it.begin}>Begin from this</a></p>}
+          {it.begin && <p className="wall-begin-p"><a className="wall-begin" href={it.begin}>Begin from this</a></p>}
         </li>
       ))}
     </ul>

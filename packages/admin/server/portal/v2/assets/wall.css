@@ -344,6 +344,11 @@
 [data-wall] .wall-waits b { text-transform: none; letter-spacing: 0; }
 [data-wall] .wall-waits .wall-link-out { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--edge-2); border-radius: var(--r-s); background: var(--panel); color: var(--ink); text-decoration: none; font: 550 13.5px/1.3 var(--text); }
 [data-wall] .wall-waits .wall-link-out:hover { border-color: var(--ink); }
+/* Explore: Begin from this, a picked page's button, at the card's foot */
+[data-wall] .portal-card:has(.wall-begin) { display: flex; flex-direction: column; }
+[data-wall] .wall-begin-p { margin: auto 0 0; padding-top: 12px; }
+[data-wall] .wall-begin { display: inline-flex; align-items: center; padding: 7px 12px; border: 1px solid var(--edge-2); border-radius: var(--r-s); background: var(--panel); color: var(--ink); text-decoration: none; font: 550 13.5px/1.3 var(--text); }
+[data-wall] .wall-begin:hover { border-color: var(--ink); }
 [data-wall] .wall-locked svg { color: var(--a1); }
 /* asked and offered: the eight kinds of support */
 [data-wall] .wall-kinds { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid var(--edge); border-radius: var(--r-s); overflow: hidden; }
