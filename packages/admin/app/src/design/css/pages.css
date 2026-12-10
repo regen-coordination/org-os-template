@@ -215,3 +215,12 @@
   .knowledge-page .drow-li-act { grid-template-columns: minmax(0, 1fr); }
   .knowledge-page .drow-act { flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); padding: 0 var(--sp-8) var(--sp-6); border-block-start: 0; }
 }
+
+/* The screen for making a portal (pages/PortalScreen.tsx): the lines of a list, and the page as it would be. */
+.ps-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--sp-4); align-items: center; margin-block-end: var(--sp-4); }
+.ps-themes { display: flex; flex-wrap: wrap; gap: var(--sp-5) var(--sp-9); }
+/* a field's input takes its whole column (E-65); a choice in one is a choice */
+.ps-themes .choice-box input[type="radio"] { inline-size: var(--h-check); block-size: var(--h-check); min-block-size: 0; padding: 0; border-radius: var(--radius-chip); }
+.ps-board { margin: var(--sp-9) 0 var(--sp-4); font-size: var(--fs-body); }
+.ps-frame { display: block; inline-size: 100%; block-size: 70vh; border: var(--rule-w) solid var(--rule); border-radius: var(--radius); background: var(--raised); }
+@media (max-width: 560px) { .ps-line { grid-template-columns: minmax(0, 1fr); } }

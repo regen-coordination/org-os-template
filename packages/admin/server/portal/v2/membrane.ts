@@ -6,14 +6,15 @@
  *
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { STANDINGS, type Admitted, type Standing, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
-import type { ListItem } from './shape.ts'
+import type { ListItem, ShelfNote } from './shape.ts'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
 /** The title each admitted note shows. */
 const titles = new WeakMap<object, string | undefined>()
+const cards = new WeakMap<object, WallCard>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 /** The framework's own gate on a record (`public_use`, toolkit-framework PUBLISHABLE_PUBLIC_USE): any other value is
@@ -33,6 +34,7 @@ function item(fields: Record<string, unknown>): WallItem {
   const out: WallItem = {}
   for (const k of ['title', 'text', 'caption', 'meta'] as const) { const v = word(fields[k]); if (v) out[k] = v }
   const href = https(fields.href); if (href) out.href = href
+  const begin = https(fields.begin); if (begin) out.begin = begin
   const image = word(fields.image); if (image && !image.startsWith('/') && !image.split('/').includes('..') && !/^[a-z]+:/i.test(image)) out.image = image
   const d = day(fields.date); if (d) out.date = d
   return out
@@ -41,6 +43,8 @@ const KIND_WORDS: Record<string, string> = {
   'xyz.regencoordination.kb.claimEvidence': 'claim', 'xyz.regencoordination.kb.conceptLineage': 'lineage', 'xyz.regencoordination.kb.encyclopediaEntry': 'entry',
   'org.orgosnetwork.need': 'need', 'org.orgosnetwork.offer': 'offer', 'app.certified.actor.organization': 'Certified profile',
 }
+/** A note's kind, by the last name of its record's type, whoever publishes that type. */
+const NOTE_KIND_OF: Record<string, NoteKind> = { encyclopediaEntry: 'entry', claimEvidence: 'claim', conceptLineage: 'lineage', signal: 'signal' }
 export const kindWord = (collection: string) => KIND_WORDS[collection] ?? (collection.split('.').pop() ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
 export const dateOfRecord = (r: Record<string, unknown>): string | undefined => { for (const k of ['createdAt', 'last_reviewed']) { const s = word(r[k]); if (s && ISO.test(s) && !Number.isNaN(Date.parse(s))) return s } return undefined }
 
@@ -52,6 +56,9 @@ const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvide
 const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
 export const isNote = (collection: string): boolean => NOTE.test(collection)
 export const mayDraw = (collection: string): boolean => ONE.has(collection) || isNote(collection)
+/** What a members' board may draw from a space (8 Dec 2026): needs, offers and notes. Never a profile, a tie between groups, a
+ *  member list or any other record, whatever the space holds: a members' board is of things, never of people or groups. */
+export const mayDrawForMembers = (collection: string): boolean => collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` || isNote(collection)
 /** The marker of what an adapter counted or joined itself. A record cannot carry it: it is an object only this module has. */
 export const MADE = Symbol('made by the adapter')
 
@@ -66,9 +73,10 @@ const reviewGiven = (r: Record<string, unknown>) => typeof r.maturity === 'strin
 const pastDay = (v: unknown): boolean => { const d = day(v); return d !== undefined && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d && d <= new Date().toISOString().slice(0, 10) }
 /** A review, as a reader can see one: the maturity a review gives and the day. Who reviewed it is the library's own. */
 export const hasReview = (r: Record<string, unknown>) => reviewGiven(r) && pastDay(r.last_reviewed)
-/** What a page says of a note's review (orders of 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-066). The AI mark is never cleared: a note
- *  drafted with AI is said to be both where it has a review, and unreviewed where it has none; never reviewed alone. */
-export const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) ? 'unreviewed' : !ai ? undefined : review ? UNCLEAR : 'unreviewed')
+/** What a page says of a note's review (orders of 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-066; and 2 Dec 2026, spec
+ *  2026-11-29-portal-screen-design §12, 6). A note with no review a reader can see says unreviewed, whoever drafted it. The AI
+ *  mark is never cleared: a reviewed note drafted with AI is said to be both; never reviewed alone. */
+export const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) || !review ? 'unreviewed' : ai ? UNCLEAR : undefined)
 const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
 
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or
@@ -114,6 +122,12 @@ function fundingEntry(raw: RawFunding): WallItem | null {
   return item({ title: word(e.name) ?? word(e.title), meta: `${what} · ${meta}`, href: e.url ?? e.homepage })
 }
 
+/** How a note was read, for a line of its own and for one that follows the library's name. */
+/** A collection note's kind (wall6): what its file says, or a site where it was read from one and says none. */
+const kindOfNote = (n: ShelfNote): NoteKind | undefined => n.kind ?? (n.how === 'site' && n.href ? 'site' : undefined)
+const HOW_READ: Record<ShelfNote['how'], readonly [string, string]> = {
+  site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'], test: ['read from a test account', 'via a test account'],
+}
 /** The reading's word for what a date is of, in a reader's. Any other word is not repeated. */
 const DATED = new Map<unknown, NonNullable<WallItem['dated']>>([['reviewed', 'reviewed'], ['firstSeen', 'first read'], ['created', 'posted']])
 /** Any of these on a note says it was published on another group's behalf (kms claims): it is not the group's own. */
@@ -121,7 +135,12 @@ const CLAIMED = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_o
 
 const RULES: { [W in Why]: (raw: any) => object | null } = {
   // Everything in a portal file is published with it: its own items, display fields only.
-  'in the portal file': (raw: ListItem) => item(raw as Record<string, unknown>),
+  'in the portal file': (raw: ListItem) => {
+    if (raw.read === undefined) return item(raw as Record<string, unknown>)
+    const out = item({ ...raw, date: raw.read })
+    if (out.date) out.dated = 'read'
+    return out
+  },
   'development record, public fields': (raw: Record<string, unknown>) => {
     if (typeof raw?.standing !== 'string' || !(STANDINGS as readonly string[]).includes(raw.standing)) throw new MembraneError(`a standing must be one of ${STANDINGS.join(', ')}`)
     if (typeof raw.layer !== 'string' || raw.layer.trim() === '') throw new MembraneError('a project record names its layer')
@@ -185,10 +204,54 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   },
   // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
   'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
+  // a note of a commons (spec 2026-11-29 §9): the keeper of the page read it and wrote where, how and when. Its title is
+  // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
+  'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
+    const n = raw.note, [how, via] = HOW_READ[n.how]
+    // what the note's own line says beside it is said on the page, or the note is not on it (the file is refused: shape.ts)
+    const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · ') || undefined
+    const out = raw.as === 'record'
+      ? item({ title: n.library, text: n.title, caption: via, meta: mark, href: n.href, date: n.read })
+      : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
+    if (out.date) out.dated = 'read'
+    const shelf = word(raw.shelf), library = word(n.library)
+    if (shelf) out.shelf = shelf
+    if (library) out.library = library
+    if (n.how === 'test') out.test = true
+    const kind = kindOfNote(n); if (kind) out.noteKind = kind
+    return out
+  },
+  // a note of the index among its subject's: the same record, the same rule, its title first and its library beside it
+  'a note of a collection': (raw: RawRecord) => {
+    const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
+    if (!ok?.text || !raw.member) return null
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    if (shelf) out.shelf = shelf
+    out.library = raw.member.name
+    // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
+    const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(raw.record.url) ? 'site' : undefined)
+    if (kind) out.noteKind = kind
+    if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
+    return out
+  },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
     const d = day(raw.start)
     return d ? item({ title: raw.summary, date: d, href: raw.url }) : null
   },
+}
+
+/** An address of another's as a link: https, a name and not a number, nothing before it or after its host. */
+const site = (v: unknown): { host: string; href: string } | undefined => {
+  const s = https(v); if (!s) return undefined
+  try { const u = new URL(s); return /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(u.hostname) && !u.port && !u.username && !u.password ? { host: u.hostname.replace(/^www\./, ''), href: s } : undefined } catch { return undefined }
+}
+/** The card of a note of the index: what it is, where and how it was read, and its review. Nothing of what it says. */
+function cardOfRecord(raw: RawRecord): WallCard | undefined {
+  const r = raw.record, title = word(r.title) ?? word(r.name) ?? word(r.displayName)
+  if (!title || !raw.member) return undefined
+  const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
+  return { title, library: raw.member.name, ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
+    ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
 }
 
 /** The one projection: what the rule for `why` lets through of `raw`, or nothing. */
@@ -204,12 +267,23 @@ export function admit(why: Why, raw: unknown): object | null {
   if (out === null) return null
   reasons.set(out, why)
   if (why === 'published as plain files' || why === 'this group’s own library') titles.set(out, (out as WallItem).title)
+  else if (why === 'a note of a collection') titles.set(out, (out as WallItem).title)
+  else if (why === 'read for a collection') {
+    const n = (raw as { note: ShelfNote }).note
+    titles.set(out, word(n.title))
+    const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · '), at = site(n.href)
+    cards.set(out, { title: n.title, library: n.library, ...(word((raw as { shelf?: unknown }).shelf) ? { subject: word((raw as { shelf?: unknown }).shelf)! } : {}), ...(kindOfNote(n) ? { kind: kindOfNote(n)! } : {}), how: HOW_READ[n.how][0], read: n.read, ...(mark ? { review: mark } : {}), ...(at ? { href: at.href } : {}) })
+  }
   else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
+  if (why === 'a note of a collection' || (why === 'published to the index' && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection)))) { const c = cardOfRecord(raw as RawRecord); if (c) cards.set(out, c) }
   return out
 }
 
 /** Why an item was let through; undefined for anything `admit` did not make. */
 export const whyOf = (x: object): Why | undefined => reasons.get(x)
+
+/** The card of a note `admit` made, where it has one. */
+export const cardOf = (x: object): WallCard | undefined => cards.get(x)
 
 /** Which admitted items are notes, and the title each shows: what titles.ts looks for names in. */
 export const isNoteItem = (x: object): boolean => titles.has(x)

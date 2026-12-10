@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -12,6 +12,8 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig, THEMES } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { lookCss, wearLook } from '../../server/portal/v2/look.ts'
+import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */
 const LOOK = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']
@@ -78,7 +80,7 @@ describe('L1: the six themes', () => {
     const o = site(file()); await buildPortalSite({ ...o, audience: 'public' })
     const h = readFileSync(join(o.out, 'site', 'portal.html'), 'utf8')
     expect(h).toMatch(/<html[^>]*data-skin="plain"[^>]*data-wall="atlas"/)
-    expect(h.match(/href="\/assets\/wall\.css"/g)).toHaveLength(1)
+    expect(h.match(/href="\/assets\/wall\.css\?v=[0-9a-f]{10}"/g)).toHaveLength(1)
     expect(readFileSync(join(o.out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(css())
     const p = site(file({ theme: 'plain' })); await buildPortalSite({ ...p, audience: 'public' })
     expect(readFileSync(join(p.out, 'site', 'portal.html'), 'utf8')).not.toMatch(/data-wall|wall\.css/)
@@ -121,8 +123,8 @@ describe('L2: the opening', () => {
 })
 
 describe('L2: the frame', () => {
-  it('a board says where it was read from', async () => {
-    expect([...(await page(file())).matchAll(/<p class="wall-from"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ''))).toEqual(['Certified', 'this portal’s file'])
+  it('a board says where it was read from, in its head, so it shows while folded (10 Dec 2026)', async () => {
+    expect([...(await page(file())).matchAll(/<p class="wall-from"[^>]*>([\s\S]*?)<\/p>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ''))).toEqual(['Read from Certified · 27 Nov 2026', 'Read from this portal’s file'])
   })
   it('the heading, its number and its lead are in what folds; the variants are one control', async () => {
     const h = await page(file()), s = /<summary class="wall-board-h">([\s\S]*?)<\/summary>/.exec(h)![1]!
@@ -134,6 +136,10 @@ describe('L2: the frame', () => {
     expect(foot).toMatch(/Read from[\s\S]*Certified[\s\S]*this portal’s file/)
     expect(foot).toMatch(/Left out[\s\S]*Groups that asked to be left off[\s\S]*Accounts Certified marks as tests/)
     expect((await page(file({ boards: PLAIN }))).split('<footer')[1]).not.toContain('Certified')
+  })
+  it('the top bar\'s links scroll inside it, never the page: a wall of ten boards is wider than a screen (6 Dec 2026)', () => {
+    const rule = /\[data-wall\] \.portal-nav \{([^}]*)\}/.exec(readFileSync(join(assets, 'wall.css'), 'utf8'))?.[1] ?? ''
+    expect(rule).toContain('overflow-x: auto'); expect(rule).toContain('min-width: 0')
   })
   it('loads no script of its own', async () => { expect(await page(file({ top: 'opening: reads\n' }))).not.toMatch(/<script| on[a-z]+="/) })
 })
@@ -170,7 +176,7 @@ describe('L3: the record, cards and collections', () => {
   })
   it('collections are tiles, a grid and rows, over the same notes, an unreviewed one marked in each', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'portal-lc-')); mkdirSync(join(dir, 'libraries'))
-    const t = JSON.stringify({ home: 'https://lib.example', notes: [['One', 'reviewed-for-explanation'], ['Two', 'source-linked-unreviewed']].map(([title, publicUse], i) => ({ publicUse, short: { title, link: `https://lib.example/${i}`, group: 'Seeds', date: '2026-11-20' } })) })
+    const t = JSON.stringify({ home: 'https://lib.example', notes: [['One', 'reviewed-for-explanation'], ['Two', 'source-linked-unreviewed']].map(([title, publicUse], i) => ({ publicUse, ...(i === 0 ? { review: 'reviewed', maturity: 'reviewed' } : {}), short: { title, link: `https://lib.example/${i}`, group: 'Seeds', date: '2026-11-20' } })) })
     writeFileSync(join(dir, 'libraries', 'seeds.json'), t); writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: { 'libraries/seeds.json': createHash('sha256').update(t).digest('hex') } }))
     const r = mkdtempSync(join(tmpdir(), 'portal-lp-')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: p.yaml }\n'); writeFileSync(join(r, 'p.yaml'), 'people: []\n')
     const h = renderToString(createElement(WallPage, { model: await buildWall(r, parseWallConfig(file({ boards: '  - kind: collections\n    source: { library: { name: seeds } }\n' }), 'x'), { fetch: offline, index: openIndex(dir) }) }))
@@ -184,7 +190,8 @@ describe('L4: the globe\'s place', () => {
     const p = pane(await page(file({ boards: G })), 'globe')
     expect(p).toContain('Turn to')
     expect(p).toMatch(new RegExp(`<a class="wall-turn" href="https://certified\\.app/${A}" data-turn="1,2">`))
-    expect(p).not.toContain('River Group')
+    // a group with no point is not turned to, nor on the map: it is named under it, folded (spec 2026-11-29 §11)
+    expect(p.split('<details class="wall-noplace">')[0]).not.toContain('River Group')
   })
   it('the script turns to what the list holds, and reads nothing else', () => {
     const s = readFileSync(join(assets, 'wall-globe.js'), 'utf8')
@@ -260,6 +267,40 @@ describe('the form says nothing that is not so', () => {
   })
 })
 
+describe("each theme's other half (wall6, 8 Dec 2026)", () => {
+  const css = () => readFileSync(join(assets, 'wall.css'), 'utf8')
+  const OTHER: Record<string, string> = { linen: 'dark', atlas: 'dark', meadow: 'dark', commons: 'light', evening: 'light', refi: 'light' }
+  const half = (t: string) => new RegExp(`(:root[^\\n{]*\\[data-wall="${t}"\\]\\[data-mode="${OTHER[t]}"\\])\\s*\\{([^}]*)\\}`).exec(css())
+  const token = (t: string, n: string) => new RegExp(`--${n}:\\s*(#[0-9a-f]{6})`).exec(half(t)?.[2] ?? '')?.[1] ?? ''
+  const lum = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0)
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05) }
+  it('a file may name the half its theme is drawn in; the six themes only, light or dark', () => {
+    expect(parseWallConfig(file({ top: 'mode: dark\n' }), 'x').mode).toBe('dark')
+    expect(parseWallConfig(file(), 'x').mode).toBeUndefined()
+    expect(() => parseWallConfig(file({ top: 'mode: dusk\n' }), 'x')).toThrow('must be one of')
+    expect(() => parseWallConfig(file({ theme: 'plain', top: 'mode: dark\n' }), 'x')).toThrow('mode is for the six themes')
+  })
+  it('each has its other half, with its text, greys and links at 4.5 to 1 on both grounds, and it outweighs its own half', () => {
+    const weight = (sel: string) => (sel.match(/\[|:root/g) ?? []).length
+    for (const t of LOOK) {
+      const h = half(t); expect(h, t).not.toBeNull()
+      expect(h![2]).toContain(`color-scheme: ${OTHER[t]}`)
+      const own = new RegExp(`(:root[^\\n{]*\\[data-wall="${t}"\\])\\s*\\{`).exec(css())![1]!
+      expect(weight(h![1]!), t).toBeGreaterThan(weight(own))
+      for (const g of ['ground', 'panel']) {
+        for (const c of ['ink', 'mute', 'faint', 'link']) expect(ratio(token(t, c), token(t, g)), `${t} ${OTHER[t]}: ${c} on ${g}`).toBeGreaterThanOrEqual(4.5)
+        expect(ratio(token(t, 'a1'), token(t, g)), `${t} ${OTHER[t]}: a1 on ${g}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  it('a built page says the half its file names, and one that names none says nothing', async () => {
+    const o = site(file({ top: 'mode: dark\n' })); await buildPortalSite({ ...o, audience: 'public' })
+    expect(readFileSync(join(o.out, 'site', 'portal.html'), 'utf8')).toMatch(/<html[^>]*data-wall="atlas" data-mode="dark"/)
+    const p = site(file()); await buildPortalSite({ ...p, audience: 'public' })
+    expect(readFileSync(join(p.out, 'site', 'portal.html'), 'utf8')).not.toContain('data-mode')
+  })
+})
+
 describe('the sheet wins over the skin it is drawn over', () => {
   const css = () => readFileSync(join(assets, 'wall.css'), 'utf8'), skin = readFileSync(fileURLToPath(new URL('../../app/src/design/skins/plain.css', import.meta.url)), 'utf8')
   const weight = (sel: string) => (sel.match(/\[|:root|:not\(|\.[a-z]/g) ?? []).length - (sel.match(/:not\(/g) ?? []).length
@@ -270,3 +311,16 @@ describe('the sheet wins over the skin it is drawn over', () => {
     const map = /(:root[^\n{]*)\{ --paper:/.exec(css())![1]!; expect(weight(map)).toBeGreaterThan(Math.max(...skins))
   })
 })
+
+// Luiz, 10 Dec 2026: a fix to the sheet did not reach his browser, which kept the sheet it had read at the same address.
+describe('a page names its sheet by what the sheet holds', () => {
+  it('the link carries the sheet\'s own hash, so a changed sheet is read again and an unchanged one is not', () => {
+    const out = mkdtempSync(join(tmpdir(), 'look-')); mkdirSync(join(out, 'site'), { recursive: true })
+    writeFileSync(join(out, 'site', 'portal.html'), '<!doctype html><html lang="en"><head></head><body></body></html>')
+    wearLook(out, 'linen')
+    const v = createHash('sha256').update(lookCss()).digest('hex').slice(0, 10)
+    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toContain(`<link rel="stylesheet" href="/assets/wall.css?v=${v}" />`)
+    expect(readFileSync(join(out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(lookCss())
+  })
+})
+

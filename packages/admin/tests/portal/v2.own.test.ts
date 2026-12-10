@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +7,7 @@ import { buildPortalSite } from '../../server/portal/site.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
 import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 /** A group's own library on its own portal: what it published (public/api) of what is its own (data/kb), read from this
  *  instance and from nowhere else. Every name is invented. */
@@ -87,9 +88,9 @@ describe('a group\'s own library', () => {
 })
 
 describe('the Library starter', () => {
-  it('writes a whole file: its notes, how to read them elsewhere, what it runs on', () => {
+  it('writes a whole file: its notes, who keeps it, how to read them elsewhere, what it runs on, and its members lock (wall6)', () => {
     const r = mkdtempSync(join(tmpdir(), 'portal-own-n-')), t = readFileSync(join(r, newPortal(r, 'seed-library', 'library')), 'utf8'), w = parseWallConfig(t, 'seed-library')
-    expect(w.starter).toBe('library'); expect(w.boards.map(b => b.kind)).toEqual(['collections', 'links', 'runs']); expect(w.boards[0]!.source).toEqual({ library: { own: true, limit: 50 } })
+    expect(w.starter).toBe('library'); expect(w.boards.map(b => b.kind)).toEqual(['collections', 'cards', 'links', 'runs', 'list']); expect(w.boards[0]!.source).toEqual({ library: { own: true, limit: 50 } })
     expect(drawsReadGroups(w)).toBe(false)
   })
 })

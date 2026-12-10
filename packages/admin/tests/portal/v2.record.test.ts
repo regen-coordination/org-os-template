@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -9,6 +9,7 @@ import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER', A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 function snapshot() {
@@ -20,7 +21,7 @@ function snapshot() {
     { did: A, short: { date: '2026-11-27T10:00:00Z', group: 'Seed <b>Library</b>', link: `https://certified.app/${A}/activity/new`, title: M }, asPublished: { title: M, text: M } },
   ] })
   put('libraries/seeds.json', { notes: [
-    { publicUse: 'reviewed-for-explanation', review: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1', title: 'A <i>reviewed</i> note' }, asPublished: { title: M, summary: M } },
+    { publicUse: 'reviewed-for-explanation', review: 'reviewed', maturity: 'reviewed', short: { date: '2026-11-20', group: 'Seeds Library', link: 'https://lib.example/1', title: 'A <i>reviewed</i> note' }, asPublished: { title: M, summary: M } },
     { publicUse: 'source-linked-unreviewed', review: 'unreviewed', short: { date: '2026-11-22', group: 'Seeds Library', link: 'https://lib.example/2', title: 'Nobody reviewed this' }, asPublished: { title: M, summary: M } },
   ] })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files }))

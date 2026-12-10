@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
@@ -12,6 +12,7 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 const did = (c: string) => `did:plc:${c.repeat(24)}`
 function reads(opts: { points?: boolean } = {}) {

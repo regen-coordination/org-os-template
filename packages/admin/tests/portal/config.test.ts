@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError, listPortals, parsePortalConfig, readPortalConfig } from '../../server/portal/config.ts'
+import { mkdtempSync } from './made.ts'
 
 const FULL = `
 centre: organization/reeds-hearthold-commons

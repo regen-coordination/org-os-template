@@ -1,10 +1,10 @@
-import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '../../server/portal/v2/membrane.ts'
 import { readLatest } from '../../server/portal/v2/sources/index.ts'
+import { mkdtempSync } from './made.ts'
 
 /** An index file with the network index's two tables (org-os-network index/src/db.mjs), made in a temp dir. */
 function indexWith(records: { did: string; collection: string; rkey: string; record: object }[]) {
@@ -31,8 +31,8 @@ describe('published lately', () => {
     ])
     const items = readLatest(path, { limit: 10 }, { dids: [], sites: [] })
     expect(items).toEqual([
-      { title: 'claim', text: 'A seed swap', meta: 'Valley Commons', date: '2026-11-20' },
-      { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO', date: '2026-10-02', href: 'https://knowledge.example/finance' },
+      { title: 'claim', text: 'A seed swap', meta: 'Valley Commons · unreviewed', date: '2026-11-20' },
+      { title: 'entry', text: 'Bioregional finance', meta: 'ReFi DAO · unreviewed', date: '2026-10-02', href: 'https://knowledge.example/finance' }, // a day and no maturity a review gives: unreviewed (spec §12, 6)
     ])
     expect(items.map(whyOf)).toEqual(['published to the index', 'published to the index'])
   })

@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
+import { mkdtempSync } from './made.ts'
 
 const wall = (extra = '') => parseWallConfig(`portal: 2\nstarter: project\ntheme: plain\ncopy: { title: org-os, headline: H }\nboards:\n  - kind: offer\n    source: { list: [{ title: A }] }\n${extra}`, 'org-os')
 /** A built wall site as buildWallSite leaves it (out/site). */

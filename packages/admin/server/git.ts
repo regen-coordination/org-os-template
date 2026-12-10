@@ -245,11 +245,12 @@ const firstLine = (text: string): string => text.trim().split('\n')[0] ?? ''
 // ── where the server may write (DAO-OS L6 §11.3) ──────────────────────────────────────────────
 
 /** The files the server may write: the records, the pages, the identity files and the agent layer. `<dir>/` is
- *  everything under it. DECISIONS.md is ratify's alone (`{ ratify: true }`). */
+ *  everything under it, a portal's file among them. DECISIONS.md is ratify's alone (`{ ratify: true }`). */
 // `knowledge/connected.yaml`: the library's connections (the window, W3), the one file under knowledge/ the server writes.
-const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md', 'knowledge/connected.yaml']
+const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md', 'knowledge/connected.yaml', 'kms.yaml']
 // `federation/outgoing/` is the node's own requests to join a network (N2 Task 8); governed as class identity.
-const WRITABLE_DIRS = ['data/', 'pages/', 'memory/', 'docs/plans/', 'docs/agent-plans/', 'federation/outgoing/']
+// `portals/` and `kms.yaml` are publications (portal screen spec §12, 1): the screen's file, staged whole; a person saves it.
+const WRITABLE_DIRS = ['data/', 'pages/', 'memory/', 'docs/plans/', 'docs/agent-plans/', 'federation/outgoing/', 'portals/']
 /** Never written, whatever a list says: git's own, the platform's private state, and what is generated from the records. */
 const NEVER: readonly [string, string][] = [
   ['.git/', "it is git's own"],
@@ -260,8 +261,8 @@ const NEVER: readonly [string, string][] = [
 /**
  * Throws, before any git runs, unless the server may write `path` (DAO-OS L6 §11.3): a plain path relative to the
  * repository (no `.` or `..` segment, nothing absolute, nothing git could read as a flag) under `data/`, `pages/`,
- * `memory/`, `docs/plans/` or `docs/agent-plans/`, `federation/outgoing/`, or exactly `IDENTITY.md`, `federation.yaml`, `MEMORY.md` or
- * `HEARTBEAT.md`; `DECISIONS.md` only with `ratify`. Never `.git/`, `.org-os/` or `.well-known/`. A path git ignores is
+ * `memory/`, `docs/plans/` or `docs/agent-plans/`, `federation/outgoing/`, `portals/`, or exactly `IDENTITY.md`, `federation.yaml`, `MEMORY.md`,
+ * `HEARTBEAT.md` or `kms.yaml`; `DECISIONS.md` only with `ratify`. Never `.git/`, `.org-os/` or `.well-known/`. A path git ignores is
  * `commitPaths`' to refuse: it takes git to know.
  */
 export function assertWritablePath(repo: string, path: string, opts: { ratify?: boolean } = {}): void {
@@ -275,7 +276,7 @@ export function assertWritablePath(repo: string, path: string, opts: { ratify?: 
   for (const [dir, why] of NEVER) if (path.startsWith(dir)) refuse(why)
   if (path === 'DECISIONS.md') { if (opts.ratify) return; refuse('it is written by ratify only') }
   if (WRITABLE_FILES.includes(path) || WRITABLE_DIRS.some(dir => path.startsWith(dir) && path.length > dir.length)) return
-  refuse('it is not a file the server writes (data/, pages/, federation/outgoing/, IDENTITY.md, federation.yaml and the agent layer)')
+  refuse('it is not a file the server writes (data/, pages/, portals/, federation/outgoing/, IDENTITY.md, federation.yaml, kms.yaml and the agent layer)')
 }
 
 /** Which of `paths` differ from the last commit, staged or not. A save commits

@@ -50,6 +50,45 @@
   --r: 2.0px; --r-s: 2.0px; color-scheme: dark;
 }
 
+/* each theme's other half (wall6, 8 Dec 2026): a file that says mode: light or dark; the same colours by the same rule,
+   its greys brought in where they fell under 4.5 to 1 */
+:root[data-skin][data-wall][data-wall="linen"][data-mode="dark"] {
+  --ground: #121318; --panel: #1f2025; --ink: #eceef3; --mute: #afb1b6; --faint: #8a8b90;
+  --a1: #a5b4fc; --a2: #fb8f8f; --link: #a5b4fc;
+  --edge: color-mix(in srgb, #eceef3 12%, transparent); --edge-2: color-mix(in srgb, #eceef3 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="atlas"][data-mode="dark"] {
+  --ground: #0f1a24; --panel: #1c262f; --ink: #efe6d4; --mute: #b0ada3; --faint: #8c8c87;
+  --a1: #ff8a4c; --a2: #7cc3e6; --link: #ff8a4c;
+  --edge: color-mix(in srgb, #efe6d4 12%, transparent); --edge-2: color-mix(in srgb, #efe6d4 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="meadow"][data-mode="dark"] {
+  --ground: #101a12; --panel: #1d271f; --ink: #eef3e6; --mute: #b0b6ab; --faint: #8a9187;
+  --a1: #9bdc8a; --a2: #f5b25c; --link: #9bdc8a;
+  --edge: color-mix(in srgb, #eef3e6 12%, transparent); --edge-2: color-mix(in srgb, #eef3e6 24%, transparent);
+  color-scheme: dark;
+}
+:root[data-skin][data-wall][data-wall="commons"][data-mode="light"] {
+  --ground: #edefe9; --panel: #fafbf9; --ink: #142024; --mute: #515a5b; --faint: #646d6d;
+  --a1: #17764a; --a2: #9a5a06; --link: #17764a;
+  --edge: color-mix(in srgb, #142024 12%, transparent); --edge-2: color-mix(in srgb, #142024 24%, transparent);
+  color-scheme: light;
+}
+:root[data-skin][data-wall][data-wall="evening"][data-mode="light"] {
+  --ground: #f4ede2; --panel: #fcfaf7; --ink: #1d2430; --mute: #595c62; --faint: #6a6c70;
+  --a1: #9a5b12; --a2: #2f6b62; --link: #9a5b12;
+  --edge: color-mix(in srgb, #1d2430 12%, transparent); --edge-2: color-mix(in srgb, #1d2430 24%, transparent);
+  color-scheme: light;
+}
+:root[data-skin][data-wall][data-wall="refi"][data-mode="light"] {
+  --ground: #f1f0ff; --panel: #fbfbff; --ink: #172027; --mute: #545a63; --faint: #686d77;
+  --a1: #0c7452; --a2: #9149a9; --link: #325ac2;
+  --edge: color-mix(in srgb, #172027 12%, transparent); --edge-2: color-mix(in srgb, #172027 24%, transparent);
+  color-scheme: light;
+}
+
 /* ── over the portal's own tokens ─────────────────────────────────────── */
 :root[data-skin][data-wall][data-wall] { --paper: var(--ground); --raised: var(--panel); --accent: var(--a1); --rule: var(--edge-2); --sans: var(--text); --mono: var(--ui); --display: var(--head); --focus: var(--a1); --w-portal: 1240px; --solid: var(--ink); --on-solid: var(--ground); --pop: var(--panel); --wash: var(--edge); --radius-portal-card: var(--r); }
 [data-wall] body, [data-wall] .portal-page { background: var(--ground); color: var(--ink); font: 16px/1.5 var(--text); font-variation-settings: "ROND" var(--rond); -webkit-font-smoothing: antialiased; }
@@ -62,7 +101,7 @@
 [data-wall] .portal-page { overflow-x: visible; }
 [data-wall] .portal-top { position: sticky; top: 0; z-index: 20; min-block-size: 0; gap: 18px; padding: 10px 0; justify-content: flex-start; background: color-mix(in srgb, var(--ground) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--edge); }
 [data-wall] .portal-name { font: 650 16px/1.2 var(--text); letter-spacing: 0; color: var(--ink); white-space: nowrap; }
-[data-wall] .portal-nav { gap: 2px; counter-reset: wall-nav; flex: 1; min-width: 0; }
+[data-wall] .portal-nav { gap: 2px; counter-reset: wall-nav; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 [data-wall] .portal-nav-a { font: 500 12px/1 var(--ui); color: var(--mute); padding: 8px 9px; border-radius: var(--r-s); text-decoration: none; }
 [data-wall] .portal-nav-a::before { counter-increment: wall-nav; content: counter(wall-nav, decimal-leading-zero) " "; color: var(--faint); }
 [data-wall] .portal-nav-a:hover { color: var(--ink); background: var(--edge); }
@@ -93,6 +132,8 @@
 [data-wall] .wall-board { position: relative; margin: 28px 0 0; padding: 26px 30px 30px; border: 1px solid var(--edge-2); border-radius: var(--r); background: color-mix(in srgb, var(--panel) 32%, transparent); scroll-margin-top: 70px; min-width: 0; }
 [data-wall] .wall-board:not([open]) { padding-bottom: 22px; }
 [data-wall] .wall-board-h { grid-template-columns: 34px minmax(0, 1fr); gap: 4px 18px; align-items: start; padding: 0 280px 14px 0; border-bottom: 1px solid var(--ink); margin-bottom: 22px; }
+/* a board with no lead still leaves its tools the room they take */
+[data-wall] .wall-board[open] > .wall-board-h { min-height: 88px; }
 [data-wall] .wall-board:not([open]) > .wall-board-h { border-bottom: 0; margin-bottom: 0; padding: 0; }
 [data-wall] .wall-board-h .portal-sec-no { font: 500 13px var(--ui); color: var(--faint); padding-top: 10px; margin: 0; grid-column: 1; grid-row: 1; }
 [data-wall] .wall-board-h::after { grid-column: 1; grid-row: 2; justify-self: start; font-size: 12px; }
@@ -128,7 +169,7 @@
 [data-wall] .portal-card-t { margin: 0; font: 650 15.5px/1.25 var(--text); letter-spacing: 0; color: var(--ink); }
 [data-wall] .portal-card-p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--mute); }
 [data-wall] .portal-age { margin: auto 0 0; font: 11.5px/1.5 var(--ui); color: var(--faint); }
-[data-wall] .wall-link { color: inherit; }
+[data-wall] .wall-link { color: inherit; } [data-wall] .wall-link-out { color: var(--link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 /* ── the record ───────────────────────────────────────────────────────── */
 [data-wall] .wall-stream { display: flex; flex-direction: column; gap: 0; }
@@ -138,8 +179,44 @@
 [data-wall] .wall-via, [data-wall] .wall-prov time { font: 12px var(--ui); color: var(--faint); } [data-wall] .wall-post a { font-size: 13.5px; }
 [data-wall] .wall-av { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, transparent); border: 1px solid var(--edge); font: 600 12px var(--ui); color: var(--mute); }
 [data-wall] .wall-month { font: 500 12px var(--ui); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; margin: 18px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--edge); }
-[data-wall] .wall-lrow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; align-items: baseline; }
+[data-wall] .wall-lrow { display: grid; grid-template-columns: 64px minmax(180px, 1fr) minmax(0, auto); gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--edge); font-size: 14px; align-items: baseline; }
 [data-wall] .wall-lday { font: 12px var(--ui); color: var(--faint); min-width: 0; } [data-wall] .wall-lwho { font-weight: 600; }
+
+/* ── a commons' subjects: each beside its notes ───────────────────────── */
+[data-wall] .wall-shelf { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px 36px; padding: 22px 0; border-bottom: 1px solid var(--edge); }
+[data-wall] .wall-shelf:last-child { border-bottom: 0; }
+[data-wall] .wall-shelf-l h3 { margin: 0 0 6px; font: var(--dw) 22px/1.15 var(--head); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+[data-wall] .wall-shelf-p { margin: 0 0 10px; font-size: 13.5px; color: var(--mute); }
+[data-wall] .wall-shelf-n { margin: 0 0 8px; font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-shelf-libs { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute); } [data-wall] .wall-shelf-m > .portal-ledger { margin-top: 0; }
+[data-wall] .wall-post-t { margin: 0; font-size: 15px; } [data-wall] .wall-mark { color: var(--faint); font: 12px var(--ui); }
+
+[data-wall] .wall-post-h { margin: 0 0 4px; font: var(--dw) 19px/1.35 var(--head); letter-spacing: -.01em; color: var(--ink); text-wrap: pretty; overflow-wrap: anywhere; }
+[data-wall] .wall-more > summary { padding: 14px 0; font: 500 13px var(--ui); color: var(--link); cursor: pointer; } [data-wall] .wall-more[open] > summary { border-bottom: 1px solid var(--edge); }
+[data-wall] .wall-more .wall-post:first-of-type { padding-top: 18px; }
+
+/* ── a record's side column and filter (no script: the choice is a radio input) ── */
+[data-wall] .wall-feed { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px 44px; align-items: start; }
+[data-wall] .wall-side h3 { margin: 0 0 10px; font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); } [data-wall] .wall-side h3 ~ h3 { margin-top: 28px; }
+[data-wall] .wall-side p { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--mute); }
+[data-wall] .wall-faces { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } [data-wall] .wall-faces li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: center; font-size: 13px; color: var(--mute); overflow-wrap: anywhere; }
+[data-wall] .wall-faces .wall-av { width: 26px; height: 26px; font-size: 10px; }
+[data-wall] .wall-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; } [data-wall] .wall-filter legend { float: left; padding: 6px 4px 0 0; font: 11px var(--ui); color: var(--faint); }
+[data-wall] .wall-filter label { position: relative; padding: 5px 12px; border: 1px solid var(--edge-2); border-radius: 99px; font: 500 12px var(--ui); color: var(--mute); cursor: pointer; }
+[data-wall] .wall-filter input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+[data-wall] .wall-filter label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--ground); } [data-wall] .wall-filter label:has(input:focus-visible) { outline: 2px solid var(--a1); outline-offset: 2px; }
+[data-wall] .wall-board:has(.wall-f-updates:checked) [data-of="note"], [data-wall] .wall-board:has(.wall-f-notes:checked) [data-of="update"] { display: none; }
+[data-wall] .wall-board:has(.wall-f-updates:checked) .wall-ledger section:not(:has([data-of="update"])), [data-wall] .wall-board:has(.wall-f-notes:checked) .wall-ledger section:not(:has([data-of="note"])) { display: none; }
+[data-wall] .wall-board:has(.wall-f-updates:checked, .wall-f-notes:checked) .wall-month-n { display: none; }
+
+/* ── how the groups are tied ──────────────────────────────────────────── */
+[data-wall] .wall-ties { margin: 0; border: 1px solid var(--edge); border-radius: var(--r-s); background: color-mix(in srgb, var(--panel) 70%, transparent); }
+[data-wall] .wall-ties-f { overflow-x: auto; scrollbar-width: thin; } [data-wall] .wall-ties-f:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; } [data-wall] .wall-ties svg { display: block; width: 100%; height: auto; }
+[data-wall] .wall-tie { stroke: var(--mute); stroke-width: 1.2; } [data-wall] .wall-tie-both { stroke: var(--a1); stroke-width: 2.6; }
+[data-wall] .wall-arrow-one path { fill: var(--mute); } [data-wall] .wall-arrow-two path { fill: var(--a1); }
+[data-wall] .wall-tie-node { fill: var(--a1); stroke: var(--panel); stroke-width: 2; } [data-wall] .wall-tie-name { fill: var(--ink); font: 600 15px var(--text); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+[data-wall] .wall-ties figcaption { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px; border-top: 1px solid var(--edge); font: 12px/1.5 var(--ui); color: var(--mute); } [data-wall] .wall-ties figcaption p { margin: 0; }
+[data-wall] .wall-tie-key { display: flex; flex-wrap: wrap; gap: 4px 18px; } [data-wall] .wall-tie-key span::before { content: ""; display: inline-block; width: 22px; margin-inline-end: 7px; vertical-align: middle; border-top: 1.2px solid var(--mute); } [data-wall] .wall-tie-key .wall-tie-k2::before { border-top: 2.6px solid var(--a1); }
 
 /* ── collections ──────────────────────────────────────────────────────── */
 [data-wall] .wall-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; gap: 16px; overflow-x: auto; padding: 2px 2px 18px; scroll-snap-type: x proximity; scrollbar-width: thin; border-bottom: 1px solid var(--edge-2); }
@@ -150,7 +227,7 @@
 [data-wall] .wall-cap { margin: 0; font-size: 12px; line-height: 1.35; color: var(--faint); text-align: center; padding: 0 4px; }
 
 /* ── a group's card, the globe's place ────────────────────────────────── */
-[data-wall] .wall-place { font: 11.5px/1.5 var(--ui); color: var(--faint); } [data-wall] .wall-tags { margin: auto 0 0; gap: 8px; }
+[data-wall] .wall-nowrap { white-space: nowrap; } [data-wall] .wall-place { font: 11.5px/1.5 var(--ui); color: var(--faint); } [data-wall] .wall-tags { margin: auto 0 0; gap: 8px; }
 [data-wall] .wall-tag { font: 11.5px var(--ui); color: var(--mute); border: 1px solid var(--edge-2); border-radius: 99px; padding: 2px 8px; }
 [data-wall] .wall-globe { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 20px 34px; align-items: center; }
 [data-wall] .wall-globe canvas { grid-column: 1; grid-row: 1; max-inline-size: 600px; inline-size: 100%; filter: drop-shadow(0 0 26px color-mix(in srgb, var(--a1) 22%, transparent)); }
@@ -173,12 +250,188 @@
   [data-wall] .portal-h1 { font-size: clamp(36px, 10vw, 60px); }
   [data-wall] .wall-reads { grid-template-columns: 1fr 1fr; }
   [data-wall] .wall-board { padding: 18px 16px 20px; margin-top: 18px; }
-  [data-wall] .wall-board-h { padding: 0 0 12px; }
+  [data-wall] .wall-board-h { padding: 0 0 12px; } [data-wall] .wall-board[open] > .wall-board-h { min-height: 0; }
   [data-wall] .wall-tools { position: static; justify-items: start; margin: 0 0 16px; max-width: none; }
   [data-wall] .wall-from { text-align: start; }
   [data-wall] .wall-variants { margin-block-start: 20px; }
   [data-wall] .wall-variants legend { inset-inline: 0 auto; }
-  [data-wall] .wall-foot, [data-wall] .wall-globe { grid-template-columns: minmax(0, 1fr); }
+  [data-wall] .wall-foot, [data-wall] .wall-globe, [data-wall] .wall-shelf, [data-wall] .wall-feed { grid-template-columns: minmax(0, 1fr); }
+  [data-wall] .wall-ties svg { min-width: 760px; }
   [data-wall] .wall-globe-side, [data-wall] .wall-globe figcaption { grid-column: 1; grid-row: auto; }
   [data-wall] .wall-lrow { grid-template-columns: 54px minmax(0, 1fr); } [data-wall] .wall-lrow a, [data-wall] .wall-lrow > span:last-child { grid-column: 2; }
 }
+
+/* A note's card (spec 2026-11-29 §11): opened by its button, closed by Esc, by its own or by a press outside it. Where a browser
+   has no popover it is shown in its place, under the drawings. */
+[data-wall] .wall-open { align-self: flex-start; justify-self: start; inline-size: max-content; appearance: none; border: 1px solid var(--edge); border-radius: 999px; background: none; color: inherit; font: 12px var(--ui); padding: 2px 10px; cursor: pointer; }
+[data-wall] .wall-open:hover { background: var(--ink); color: var(--panel); }
+/* wall6 (the operator, 7 Dec 2026, item 13): a note's card opens as a drawer at the side, the page's full height, as wall4 drew it */
+[data-wall] .wall-card { position: fixed; inset: 0 0 0 auto; margin: 0; inline-size: min(560px, 100vw); block-size: 100dvh; max-block-size: none; overflow: auto; padding: 30px 28px 60px; border: 0; border-inline-start: 1px solid var(--edge-2); border-radius: 0; background: var(--panel); color: var(--ink); box-shadow: -20px 0 50px -30px rgb(0 0 0 / .4); }
+[data-wall] .wall-card::backdrop { background: rgb(0 0 0 / 0.28); }
+[data-wall] .wall-card h3 { margin: 0 0 12px; font-size: 19px; line-height: 1.25; }
+[data-wall] .wall-card dl { margin: 0 0 12px; display: grid; gap: 6px; } [data-wall] .wall-card dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+[data-wall] .wall-card dt { color: var(--faint); font: 12px var(--ui); } [data-wall] .wall-card dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; } [data-wall] .wall-card p { margin: 0 0 10px; font-size: 14px; }
+[data-wall] .wall-lread, [data-wall] .wall-face-n { min-width: 0; overflow-wrap: anywhere; } [data-wall] .wall-tie-k1 { white-space: nowrap; }
+/* each line's own reading, in a record of two */
+[data-wall] [data-read] { position: relative; } [data-wall] [data-read]::before { content: ""; position: absolute; inset-inline-start: -14px; inset-block-start: 20px; width: 7px; height: 7px; background: var(--a2); }
+[data-wall] [data-read="certified"]::before { background: var(--a1); border-radius: 50%; } [data-wall] .wall-lrow[data-read]::before { inset-block-start: 15px; }
+[data-wall] .wall-noplace { margin-top: 12px; } [data-wall] .wall-noplace > summary { font: 500 13px var(--ui); color: var(--link); cursor: pointer; } [data-wall] .wall-noplace .wall-faces { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+/* a board's own page: everything it reads, in one table */
+[data-wall] .wall-all-p { margin: 18px 0 0; } [data-wall] .wall-all { color: var(--link); font: 500 13px var(--ui); } [data-wall] .wall-back { margin: 24px 0 8px; font: 13px var(--ui); } [data-wall] .wall-back a { color: var(--link); }
+[data-wall] .wall-table-f { overflow-x: auto; margin: 22px 0 40px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--panel); }
+[data-wall] .wall-table { inline-size: 100%; min-inline-size: 820px; border-collapse: collapse; font-size: 14px; } [data-wall] .wall-table th { font: 12px var(--ui); color: var(--faint); text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--edge-2); }
+[data-wall] .wall-table td { padding: 10px 14px; border-bottom: 1px solid var(--edge); vertical-align: top; overflow-wrap: anywhere; } [data-wall] .wall-table td:nth-child(5) { white-space: nowrap; } [data-wall] .wall-table tr:last-child td { border-bottom: 0; } [data-wall] .wall-table a { color: var(--link); }
+/* a title too long for its face ends, and is whole in its card: the words are in a box of their own, so that the face keeps its shape */
+/* wall6 (the operator, 7 Dec 2026): a face for each kind of note, its kind in a word and its title; nothing the note says */
+[data-wall] .wall-face { display: flex; flex-direction: column; gap: 8px; position: relative; }
+[data-wall] .wall-face-k { font: 500 10px var(--ui); text-transform: uppercase; letter-spacing: .1em; color: var(--faint); }
+[data-wall] .wall-face-claim { background: color-mix(in srgb, var(--a2) 7%, var(--panel)); }
+[data-wall] .wall-face-claim .wall-face-t { font: italic 500 15px/1.3 var(--head); }
+[data-wall] .wall-face-site { padding: 0; gap: 0; }
+[data-wall] .wall-face-host { flex: 1; display: grid; place-items: center; padding: 10px; border-bottom: 1px solid var(--edge); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3.5%, transparent) 0 8px, transparent 8px 16px); font: 600 15px var(--ui); color: var(--mute); text-align: center; overflow-wrap: anywhere; }
+[data-wall] .wall-face-site .wall-face-t { padding: 10px 12px 12px; font: 600 12.5px/1.3 var(--text); -webkit-line-clamp: 2; line-clamp: 2; }
+[data-wall] .wall-face-go { position: absolute; inset-inline-end: 8px; inset-block-start: 8px; padding: 1px 5px; border: 1px solid var(--edge); border-radius: 3px; background: var(--panel); font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-face-signal { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+[data-wall] .wall-face-signal .wall-face-k { color: color-mix(in srgb, var(--ground) 65%, transparent); }
+[data-wall] .wall-face-signal .wall-face-t { margin-top: auto; font: 600 15px/1.25 var(--text); } [data-wall] .wall-face-signal a { color: var(--ground); }
+[data-wall] .wall-face-lineage { justify-content: flex-end; background: linear-gradient(to top, color-mix(in srgb, var(--a1) 9%, var(--panel)), var(--panel)); }
+[data-wall] .wall-face-lineage .wall-face-k { margin-bottom: auto; }
+[data-wall] .wall-face-mark { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; width: 36px; height: 36px; color: var(--a1); opacity: .6; }
+[data-wall] .wall-face-lineage .wall-face-t { font: var(--dw) 16px/1.2 var(--head); }
+[data-wall] .wall-face-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
+
+/* ── a board that waits, and a members' board shown locked (4 Dec 2026; wall5's own drawing) ──────── */
+[data-wall] .wall-waits { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 22px 24px; border: 1px dashed var(--edge-2); border-radius: var(--r-s); }
+[data-wall] .wall-waits b { font: 500 12px var(--ui); color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+[data-wall] .wall-waits p { margin: 0; flex: 1 1 32ch; max-width: 68ch; }
+[data-wall] .wall-locked { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: center; padding: 18px; border: 1px solid var(--edge-2); border-radius: var(--r);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 3%, transparent) 0 10px, transparent 10px 20px); }
+[data-wall] .wall-locked svg { width: 28px; height: 28px; color: var(--a2); }
+[data-wall] .wall-locked p { margin: 0; color: var(--mute); }
+/* what it runs on: the second row, of apps that work with the same accounts (wall6, 8 Dec 2026) */
+[data-wall] .wall-along { margin: 30px 0 12px; font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+
+/* The boards as wall6 draws them (8 Dec 2026: "not as nicely designed as in the previous mockups"). */
+/* the fold: a chevron that turns, not a character */
+[data-wall] .wall-board-h::after { content: ""; inline-size: 7px; block-size: 7px; margin: 7px 0 0 5px; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s; }
+[data-wall] .wall-board:not([open]) > .wall-board-h::after { content: ""; transform: rotate(-45deg); }
+[data-wall] .wall-board-h:hover::after { border-color: var(--ink); }
+/* the record's filter: wall6's chips */
+[data-wall] .wall-filter legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-wall] .wall-filter label { padding: 4px 11px; font: 13px/1.4 var(--text); }
+[data-wall] .wall-filter label:has(input:checked) { border-color: var(--ink); color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* posting lately: a wall of faces, each named on hover and to a reader who can't see it */
+[data-wall] .wall-side .wall-faces { display: flex; flex-wrap: wrap; gap: 6px; }
+[data-wall] .wall-side .wall-faces li { display: block; }
+[data-wall] .wall-side .wall-faces .wall-av { inline-size: 38px; block-size: 38px; font-size: 11px; }
+[data-wall] .wall-side .wall-faces .wall-face-n { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a collection's column: its libraries marked as libraries */
+[data-wall] .wall-shelf-l .wall-shelf-n { font: 13px/1.4 var(--text); color: var(--mute); }
+[data-wall] .wall-shelf-libs { font-size: 12.5px; } [data-wall] .wall-shelf-libs li { display: flex; gap: 7px; align-items: center; padding: 2px 0; }
+[data-wall] .wall-shelf-libs li::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; background: var(--a2); }
+/* a tile: the whole of it opens its card; the title is still the way to the note; under it, its library, then its day */
+[data-wall] .wall-tile { position: relative; }
+[data-wall] .wall-tile .wall-face { transition: transform .15s ease, box-shadow .15s ease; }
+[data-wall] .wall-tile:hover .wall-face { border-color: var(--edge-2); transform: translateY(-2px); box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--ink) 45%, transparent); }
+[data-wall] .wall-tile .wall-face a { position: relative; z-index: 2; }
+[data-wall] .wall-tile > .wall-open { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 100%; block-size: 100%; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: transparent; font-size: 0; cursor: pointer; }
+[data-wall] .wall-tile > .wall-open:hover { background: none; } [data-wall] .wall-tile > .wall-open:focus-visible { outline: none; }
+[data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: 2px solid var(--a1); outline-offset: 2px; }
+[data-wall] .wall-cap { text-align: start; padding: 0 2px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-wall] .wall-cap-d { display: block; overflow: hidden; text-overflow: ellipsis; font: 11px/1.5 var(--ui); color: var(--faint); }
+@media (prefers-reduced-motion: reduce) { [data-wall] .wall-tile .wall-face, [data-wall] .wall-board-h::after { transition: none; } [data-wall] .wall-tile:hover .wall-face { transform: none; } }
+/* a waiting board: its way out is a button; a lock in the accent */
+[data-wall] .wall-waits b { text-transform: none; letter-spacing: 0; }
+[data-wall] .wall-waits .wall-link-out { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--edge-2); border-radius: var(--r-s); background: var(--panel); color: var(--ink); text-decoration: none; font: 550 13.5px/1.3 var(--text); }
+[data-wall] .wall-waits .wall-link-out:hover { border-color: var(--ink); }
+/* Explore: Begin from this, a picked page's button, at the card's foot */
+[data-wall] .portal-card:has(.wall-begin) { display: flex; flex-direction: column; }
+[data-wall] .wall-begin-p { margin: auto 0 0; padding-top: 12px; }
+[data-wall] .wall-begin { display: inline-flex; align-items: center; padding: 7px 12px; border: 1px solid var(--edge-2); border-radius: var(--r-s); background: var(--panel); color: var(--ink); text-decoration: none; font: 550 13.5px/1.3 var(--text); }
+[data-wall] .wall-begin:hover { border-color: var(--ink); }
+[data-wall] .wall-locked svg { color: var(--a1); }
+/* asked and offered: the eight kinds of support */
+[data-wall] .wall-kinds { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid var(--edge); border-radius: var(--r-s); overflow: hidden; }
+[data-wall] .wall-kinds li { padding: 8px 10px; font-size: 12px; line-height: 1.25; color: var(--mute); } [data-wall] .wall-kinds li + li { border-inline-start: 1px solid var(--edge); }
+[data-wall] .wall-kinds b { display: block; margin-block-end: 2px; font: 600 12px var(--ui); color: var(--ink); }
+/* what it runs on: one joined grid, each tool's source marked */
+[data-wall] .wall-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--edge); border-inline-start: 1px solid var(--edge); }
+[data-wall] .wall-app { border-inline-end: 1px solid var(--edge); border-block-end: 1px solid var(--edge); }
+[data-wall] .wall-app-a { position: relative; box-sizing: border-box; block-size: 100%; display: flex; flex-direction: column; gap: 6px; padding: 18px; color: inherit; text-decoration: none; }
+[data-wall] a.wall-app-a:hover { background: var(--panel); }
+[data-wall] .wall-app-t { display: flex; align-items: center; gap: 8px; margin: 0; padding-inline-end: 18px; font: 600 16px/1.25 var(--text); color: var(--ink); }
+[data-wall] .wall-app-a p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--mute); }
+[data-wall] .wall-app-n { margin-block-start: auto; padding-block-start: 8px; font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-app-go { position: absolute; inset-inline-end: 14px; inset-block-start: 16px; font: 12px var(--ui); color: var(--faint); }
+[data-wall] .wall-app-along { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+[data-wall] .wall-src { display: inline-block; flex: none; inline-size: 9px; block-size: 9px; box-sizing: border-box; }
+[data-wall] .wall-src[data-src=certified] { background: var(--a1); border-radius: 50%; } [data-wall] .wall-src[data-src=library] { background: var(--a2); }
+[data-wall] .wall-src[data-src=index] { border: 1.5px solid var(--a2); border-radius: 50%; } [data-wall] .wall-src[data-src=files] { border: 1.5px solid var(--mute); }
+[data-wall] .wall-along { margin: 26px 0 10px; }
+@media (max-width: 760px) {
+  [data-wall] .wall-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-wall] .wall-kinds li + li { border-inline-start: 0; } [data-wall] .wall-kinds li:nth-child(even) { border-inline-start: 1px solid var(--edge); } [data-wall] .wall-kinds li:nth-child(n+3) { border-block-start: 1px solid var(--edge); }
+}
+
+/* The board's head (Luiz, 10 Dec 2026: "the board/header chevron seems better designed in the mockups ie they are together in
+   an element ... let's also consider showing where the board is pulling from right away"). The number and the chevron are one
+   element, as wall6 draws them; the title, its lead and where the board reads from stand beside it, and stay while it folds. */
+[data-wall] .wall-board-h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; row-gap: 6px; align-items: start; cursor: pointer; list-style: none; }
+[data-wall] .wall-board-h::-webkit-details-marker { display: none; }
+[data-wall] .wall-board-h:has(> .wall-fold)::after { content: none; }
+[data-wall] .wall-fold { grid-column: 1; grid-row: 1 / span 3; align-self: start; display: inline-flex; flex-direction: column; align-items: center; gap: 7px; min-inline-size: 46px; padding: 10px 8px 8px; border: 1px solid var(--edge-2); border-radius: 12px; color: var(--faint); background: color-mix(in srgb, var(--panel) 60%, transparent); transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
+[data-wall] .wall-fold .portal-sec-no { grid-column: auto; grid-row: auto; padding: 0; margin: 0; font: 500 15px/1 var(--ui); font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--ink); }
+[data-wall] .wall-fold svg { inline-size: 12px; block-size: 12px; transition: transform .2s ease; }
+[data-wall] .wall-board:not([open]) .wall-fold svg { transform: rotate(-90deg); }
+[data-wall] .wall-board-h:hover .wall-fold { border-color: var(--ink); color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+[data-wall] .wall-board-h:focus-visible { outline: none; }
+[data-wall] .wall-board-h:focus-visible .wall-fold { outline: 2px solid var(--a1); outline-offset: 2px; }
+[data-wall] .wall-board-h .portal-sec-t { grid-column: 2; grid-row: 1; align-self: center; }
+[data-wall] .wall-board-h .wall-lead { grid-column: 2; grid-row: 2; }
+[data-wall] .wall-board-h .wall-from { grid-column: 2; grid-row: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; margin: 2px 0 0; text-align: start; font: 12px/1.5 var(--ui); color: var(--faint); }
+[data-wall] .wall-board-h .wall-from b { font-weight: 500; color: var(--mute); }
+[data-wall] .wall-board-h .wall-from::before { margin: 0 2px 0 0; }
+[data-wall] .wall-from[data-from="index"]::before { border-radius: 50%; background: none; border: 1.5px solid var(--a2); inline-size: 8px; block-size: 8px; box-sizing: border-box; }
+[data-wall] .wall-from[data-from="other"]::before { border-radius: 0; background: var(--a2); }
+/* folded: one line for the lead, the head's own rule gone, and no room kept for the tools, which fold with the board */
+[data-wall] .wall-board:not([open]) > .wall-board-h { padding-inline-end: 0; row-gap: 4px; }
+[data-wall] .wall-board:not([open]) .wall-fold { padding-block: 8px 6px; }
+/* opening, the board's body comes in softly; folding is at once */
+[data-wall] .wall-board[open] > .wall-board-b { animation: wall-board-in .22s ease both; }
+@keyframes wall-board-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-wall] .wall-fold, [data-wall] .wall-fold svg { transition: none; } [data-wall] .wall-board[open] > .wall-board-b { animation: none; } }
+@media (max-width: 760px) { [data-wall] .wall-board-h { column-gap: 14px; } [data-wall] .wall-fold { min-inline-size: 40px; padding: 8px 6px 6px; } }
+
+/* How the groups are tied, as a constellation (wall6 board 07; Luiz, 10 Dec 2026: "Yes, Constellation"), the ledger on a phone */
+[data-wall] .wall-tie path { fill: none; stroke: var(--mute); stroke-width: 1.3; stroke-linecap: round; }
+[data-wall] .wall-tie-both path { stroke: var(--a1); stroke-width: 2.8; }
+[data-wall] .wall-tie .wall-tie-head { fill: var(--mute); stroke: none; }
+[data-wall] .wall-tie-glow { fill: color-mix(in srgb, var(--a1) 9%, transparent); stroke: none; }
+[data-wall] .wall-tie-node { fill: var(--a1); stroke: var(--panel); stroke-width: 2; }
+[data-wall] .wall-tie-named .wall-tie-node { fill: var(--panel); stroke: var(--mute); stroke-width: 1.5; }
+[data-wall] .wall-tie-ring { fill: none; stroke: var(--a2); stroke-width: 1.4; stroke-dasharray: 3 3; }
+[data-wall] .wall-tie, [data-wall] .wall-tie-g { transition: opacity .15s ease; }
+[data-wall] .wall-tie-g { outline: none; }
+[data-wall] .wall-tie-g:is(:hover, :focus-visible) .wall-tie-node { stroke: var(--ink); stroke-width: 2.5; }
+/* the board's own rules name the hovered group and those it is tied to (--wall-lit); the rest fade */
+[data-wall] .wall-ties-f:has(.wall-tie-g:is(:hover, :focus-visible)) :is(.wall-tie, .wall-tie-g) { opacity: var(--wall-lit, .14); }
+[data-wall] .wall-tie-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+[data-wall] .wall-tie-key li { display: inline-flex; align-items: center; gap: 6px; }
+[data-wall] .wall-ties .wall-tie-key svg { display: inline-block; inline-size: 26px; min-width: 0; block-size: 14px; overflow: visible; flex: none; }
+[data-wall] .wall-tie-ledger { display: none; grid-template-columns: calc(var(--g) + 2px) minmax(0, 1fr); padding: 8px 10px 4px 6px; }
+[data-wall] .wall-ties svg.wall-tie-gutter { display: block; inline-size: calc(var(--g) + 2px); min-width: 0; block-size: auto; }
+[data-wall] .wall-tie-end { fill: var(--mute); }
+[data-wall] .wall-tie-rows { list-style: none; margin: 0; padding: 0; min-width: 0; }
+[data-wall] .wall-tie-row { block-size: var(--rh); display: grid; grid-template-columns: 9px minmax(0, 1fr); align-content: center; column-gap: 9px; row-gap: 1px; min-width: 0; border-bottom: 1px solid var(--edge); }
+[data-wall] .wall-tie-row .wall-tie-dot { grid-row: 1 / span 2; align-self: center; }
+[data-wall] .wall-tie-row:last-child { border-bottom: 0; }
+[data-wall] .wall-tie-dot { inline-size: 9px; block-size: 9px; flex: none; border-radius: 50%; background: var(--a1); }
+[data-wall] .wall-tie-named .wall-tie-dot { background: var(--panel); border: 1.5px solid var(--mute); box-sizing: border-box; }
+[data-wall] .wall-tie-dot-notes { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--a2); }
+[data-wall] .wall-tie-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.3 var(--text); color: var(--ink); }
+[data-wall] .wall-tie-lw { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px/1.3 var(--text); color: var(--mute); }
+@media (max-width: 760px) {
+  [data-wall] .wall-ties .wall-ties-f { display: none; }
+  [data-wall] .wall-tie-ledger { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) { [data-wall] .wall-tie, [data-wall] .wall-tie-g { transition: none; } }

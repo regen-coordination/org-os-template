@@ -10,12 +10,13 @@ import type { IndexReader } from './sources/index.ts'
 import { drawsReadGroups } from './shape.ts'
 import { stageGithubPages, type PagesManifest } from './targets/githubPages.ts'
 
-export async function dryRunWall(opts: { repo: string; name: string; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader }): Promise<PagesManifest> {
+export async function dryRunWall(opts: { repo: string; name: string; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader; /** Told what the build warned of. */ warnings?: (w: string[]) => void }): Promise<PagesManifest> {
   const read = readPortalFile(opts.repo, opts.name)
   if (read.shape !== 2) throw new PortalConfigError(`portals/${opts.name}.yaml is not a portal: 2 file; its publish is the Cloudflare one`)
   if (drawsReadGroups(read.wall) && !read.wall.leaveOff) throw new PortalConfigError(`${read.wall.file} draws groups that did not ask to be on it: it is published only with a leave_off, the page where a group asks not to be shown`)
   if (drawsReadGroups(read.wall) && !opts.index?.leftOff) throw new PortalConfigError(`${read.wall.file} draws groups that did not ask to be on it: it is published only from a build given the keeper's leave-off list (--leave-off <file>; an empty one is a list)`)
   const build = join(opts.out, 'build')
-  await buildPortalSite({ repo: opts.repo, name: opts.name, audience: 'public', appDist: opts.appDist, out: build, fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const built = await buildPortalSite({ repo: opts.repo, name: opts.name, audience: 'public', appDist: opts.appDist, out: build, fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  opts.warnings?.(built.warnings)
   return stageGithubPages({ wall: read.wall, site: join(build, 'site'), out: join(opts.out, 'dry') })
 }

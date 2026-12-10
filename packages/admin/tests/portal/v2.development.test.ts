@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError } from '../../server/portal/config.ts'
 import { whyOf } from '../../server/portal/v2/membrane.ts'
 import { readDevelopment } from '../../server/portal/v2/sources/development.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
 /** Every field the record holds that a portal must never show carries the marker. */

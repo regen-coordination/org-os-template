@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -11,6 +11,7 @@ import { readLeaveOff } from '../../server/portal/v2/leaveOff.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // One rule for who asked to be left off, in the window and on the walls (org-os-network docs/LEAVE-OFF.md §1 and §1a; orders of 29
 // Nov 2026, 22:24 UTC): the same list is read and refused, the keeper's database shows nobody where no list is named, a request by

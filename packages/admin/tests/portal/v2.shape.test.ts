@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError, readPortalFile } from '../../server/portal/config.ts'
 import { isWallFile, parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { mkdtempSync } from './made.ts'
 
 /** The org-os Project portal of the spec (§3.1), with its list items written out. */
 const ORG_OS = `

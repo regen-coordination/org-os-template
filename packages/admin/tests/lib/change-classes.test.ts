@@ -19,6 +19,9 @@ describe('schemas/change-classes.json', () => {
       { registry: 'invites', class: 'identity' },
       { path: 'federation/**', class: 'identity' },
       { registry: 'visibility', class: 'publication' },
+      // A portal's file is a publication (portal screen spec §12, 1), and so is kms.yaml, which names the people file.
+      { path: 'portals/**', class: 'publication' },
+      { path: 'kms.yaml', class: 'publication' },
       { registry: '*', class: 'records' },
     ])
   })

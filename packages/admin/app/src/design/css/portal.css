@@ -349,6 +349,10 @@
 /* A card's title as a link: its own class, because the top bar's (.portal-link) folds away under 900px and never wraps. */
 .wall-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .wall-link:hover { text-decoration: underline; }
+/* Explore: a picked page's way to begin your own from it */
+.wall-begin-p { margin: var(--sp-8) 0 0; }
+.wall-begin { color: var(--accent); font-size: var(--fs-meta); font-weight: var(--fw-medium); }
+.wall-begin:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-link:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-points { display: grid; gap: var(--sp-6); margin: 0; padding-inline-start: var(--sp-12); color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* A wall's board in its frame: it folds (details), and a switch shows one drawing at a time (no script). */
@@ -360,6 +364,9 @@
 .wall-board-h:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .wall-board-h h2 { margin: 0; }
 .wall-board-b { display: grid; gap: var(--sp-12); min-inline-size: 0; padding: 0 var(--sp-12) var(--sp-12); }
+.wall-find-f { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-12); padding: 0; border: 0; font-size: var(--fs-meta); }
+.wall-find-f legend { float: left; margin-right: var(--sp-8); color: var(--mute); }
+.wall-find-f label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
 .wall-variants { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: 0; border: 0; color: var(--mute); font-size: var(--fs-meta); }
 .wall-variants label { display: inline-flex; gap: var(--sp-4); align-items: center; cursor: pointer; }
 .wall-pane { min-inline-size: 0; }
@@ -372,7 +379,33 @@
   .wall-board:has(.wall-v-stream:checked) .wall-pane:not(.wall-pane-stream),
   .wall-board:has(.wall-v-ledger:checked) .wall-pane:not(.wall-pane-ledger),
   .wall-board:has(.wall-v-tiles:checked) .wall-pane:not(.wall-pane-tiles),
-  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid) { display: none; }
+  .wall-board:has(.wall-v-grid:checked) .wall-pane:not(.wall-pane-grid),
+  .wall-board:has(.wall-v-table:checked) .wall-pane:not(.wall-pane-table) { display: none; }
+  /* a Collections board's table, narrowed by subject and kind (WallPage FindTable; FIND_SUBJECTS 16, FIND_KINDS 8) */
+  .wall-find:has(.wall-fq-s0:checked) .wall-fr:not(.wall-fs-0),
+  .wall-find:has(.wall-fq-s1:checked) .wall-fr:not(.wall-fs-1),
+  .wall-find:has(.wall-fq-s2:checked) .wall-fr:not(.wall-fs-2),
+  .wall-find:has(.wall-fq-s3:checked) .wall-fr:not(.wall-fs-3),
+  .wall-find:has(.wall-fq-s4:checked) .wall-fr:not(.wall-fs-4),
+  .wall-find:has(.wall-fq-s5:checked) .wall-fr:not(.wall-fs-5),
+  .wall-find:has(.wall-fq-s6:checked) .wall-fr:not(.wall-fs-6),
+  .wall-find:has(.wall-fq-s7:checked) .wall-fr:not(.wall-fs-7),
+  .wall-find:has(.wall-fq-s8:checked) .wall-fr:not(.wall-fs-8),
+  .wall-find:has(.wall-fq-s9:checked) .wall-fr:not(.wall-fs-9),
+  .wall-find:has(.wall-fq-s10:checked) .wall-fr:not(.wall-fs-10),
+  .wall-find:has(.wall-fq-s11:checked) .wall-fr:not(.wall-fs-11),
+  .wall-find:has(.wall-fq-s12:checked) .wall-fr:not(.wall-fs-12),
+  .wall-find:has(.wall-fq-s13:checked) .wall-fr:not(.wall-fs-13),
+  .wall-find:has(.wall-fq-s14:checked) .wall-fr:not(.wall-fs-14),
+  .wall-find:has(.wall-fq-s15:checked) .wall-fr:not(.wall-fs-15),
+  .wall-find:has(.wall-fq-k0:checked) .wall-fr:not(.wall-fk-0),
+  .wall-find:has(.wall-fq-k1:checked) .wall-fr:not(.wall-fk-1),
+  .wall-find:has(.wall-fq-k2:checked) .wall-fr:not(.wall-fk-2),
+  .wall-find:has(.wall-fq-k3:checked) .wall-fr:not(.wall-fk-3),
+  .wall-find:has(.wall-fq-k4:checked) .wall-fr:not(.wall-fk-4),
+  .wall-find:has(.wall-fq-k5:checked) .wall-fr:not(.wall-fk-5),
+  .wall-find:has(.wall-fq-k6:checked) .wall-fr:not(.wall-fk-6),
+  .wall-find:has(.wall-fq-k7:checked) .wall-fr:not(.wall-fk-7) { display: none; }
 }
 .wall-leave { margin: var(--sp-12) 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
 /* A wall's opening, where each board was read from, and its foot (a theme of its own draws them larger: wall.css). */
@@ -393,6 +426,8 @@
 .wall-foot h2 { margin: 0 0 var(--sp-4); font: var(--fw-medium) var(--fs-meta)/var(--lh-ui) var(--sans); }
 .wall-foot ul { margin: 0; padding: 0; list-style: none; }
 /* The record, a collection's tiles, and a group's card. */
+.wall-shelf { display: grid; gap: var(--sp-8); padding-block: var(--sp-8); border-block-end: var(--rule-w) solid var(--rule); }
+.wall-shelf-l h3, .wall-shelf-n, .wall-shelf-p, .wall-shelf-libs { margin: 0; } .wall-shelf-libs { padding: 0; list-style: none; color: var(--mute); }
 .wall-stream { display: grid; gap: var(--sp-8); }
 .wall-post { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); }
 .wall-prov { margin: 0; color: var(--mute); font-size: var(--fs-meta); line-height: var(--lh-body); }
@@ -410,6 +445,16 @@
 .wall-tiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w-portal-label), 1fr)); overflow: visible; }
 .wall-tile { flex: none; inline-size: var(--w-portal-label); max-inline-size: 100%; }
 .wall-face { padding: var(--sp-8); border: var(--rule-w) solid var(--rule); border-radius: var(--radius-portal-card); color: var(--ink); overflow-wrap: anywhere; }
+.wall-face { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* wall6: a face for each kind of note (the operator, 7 Dec 2026); the kind in a word, the title, nothing the note says */
+.wall-face-k { color: var(--faint); font: var(--fw-medium) var(--fs-micro)/var(--lh-ui) var(--sans); letter-spacing: var(--ls-eyebrow); text-transform: uppercase; }
+.wall-face-host { color: var(--faint); font: var(--fs-micro)/var(--lh-ui) var(--mono); }
+.wall-face-go { align-self: flex-end; color: var(--accent); }
+.wall-face-claim .wall-face-t { font-family: var(--display); font-style: italic; }
+.wall-face-entry .wall-face-t, .wall-face-lineage .wall-face-t { font-family: var(--display); }
+.wall-face-signal { border-style: dashed; }
+.wall-face-site { background: var(--accent-soft); }
+.wall-face-mark { inline-size: var(--sp-14); block-size: var(--sp-14); color: var(--accent); }
 .wall-cap { margin: var(--sp-4) 0 0; color: var(--faint); font-size: var(--fs-tiny); }
 .wall-card-h { display: flex; gap: var(--sp-8); align-items: center; min-inline-size: 0; }
 .wall-place { margin: 0; color: var(--faint); font-size: var(--fs-tiny); }
@@ -435,3 +480,10 @@ a:focus-visible .wall-pin, a:hover .wall-pin { fill: var(--ink); }
 .wall-map-faint { stroke: var(--faint); stroke-width: var(--stroke-edge); stroke-dasharray: var(--dash); }
 .wall-map-node { fill: var(--paper); stroke: var(--accent); stroke-width: var(--stroke-edge-on); }
 .wall-map-label { fill: var(--ink); font: var(--fw-regular) var(--fs-meta)/var(--lh-ui) var(--sans); }
+
+/* A wall's board that waits, and a members' board shown locked: the plain themes' drawing of them. */
+.wall-waits { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-12); align-items: center; padding: var(--sp-12); border: var(--rule-w) dashed var(--rule); }
+.wall-waits b { color: var(--mute); font-size: var(--fs-meta); }
+.wall-waits p, .wall-locked p { margin: 0; }
+.wall-locked { display: flex; gap: var(--sp-12); align-items: center; padding: var(--sp-12); border: var(--rule-w) solid var(--rule); color: var(--mute); }
+.wall-locked svg { inline-size: var(--ic-lg); block-size: var(--ic-lg); flex: none; }

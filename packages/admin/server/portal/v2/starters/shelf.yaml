@@ -5,7 +5,7 @@
 portal: 2
 starter: shelf
 about: "{{name}}"
-theme: plain
+theme: meadow                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "A shelf"

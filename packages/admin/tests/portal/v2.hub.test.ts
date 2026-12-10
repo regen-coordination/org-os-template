@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
+import { mkdtempSync } from './made.ts'
 
 const WALL = (title: string, extra = '') => `portal: 2\nstarter: project\ntheme: plain\ncopy: { title: "${title}", headline: "A group runs from its files." }\nboards:\n  - kind: offer\n    source: { list: [{ title: "Your structure." }] }\n  - kind: fund\n    source: { list: [{ title: "How it is paid for" }] }\n${extra}`
 function setup() {
@@ -76,7 +77,7 @@ describe('the Hub\'s portals screen, its routes', () => {
     const { status, body } = await get(app, '/api/walls/org-os/plan')
     expect(status).toBe(200)
     expect(body.manifest).toMatchObject({ target: 'github-pages', dryRun: true, named: true, repo: 'example/org-os-portal' })
-    expect(body.manifest.files.map((f: { path: string }) => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'robots.txt'])
+    expect(body.manifest.files.map((f: { path: string }) => f.path)).toEqual(['.nojekyll', 'assets/index-abc.css', 'index.html', 'portal-arrangement.yaml', 'robots.txt'])
     expect((await get(app, '/api/walls/inside/plan')).body.error).toContain('members portal')
   })
   it('answers only GET: there is no publish route', async () => {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -10,6 +10,7 @@ import { buildPortalSite } from '../../server/portal/site.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // Where a group is, to about 10 km (the operator, 29 Nov 2026): cut where the data is READ, to one decimal of a degree, and not
 // where it is drawn. The walls take a point only already cut: a finer one is no point at all, so an older reading with exact

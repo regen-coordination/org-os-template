@@ -74,6 +74,10 @@ export const GOVERNED_FILES: readonly GovernedFile[] = [
     how: `${SOURCE_HOW} The agents’ own tools commit it too. A viewer signed in to the Hub reads it only when they decide under its workspace rule (0.7.1).` })),
   { target: 'IDENTITY.md', kind: 'path', path: 'source', what: 'IDENTITY.md', how: SOURCE_HOW },
   { target: 'federation.yaml', kind: 'path', path: 'source', what: 'federation.yaml', how: SOURCE_HOW },
+  { target: 'portals/**', kind: 'path', path: 'source', what: 'portals/, the portals’ files',
+    how: `${SOURCE_HOW} The portal’s screen stages it too. Each is a publication: an agent may prepare a change, and only a person saves it.` },
+  { target: 'kms.yaml', kind: 'path', path: 'source', what: 'kms.yaml, the library’s settings, with the file a portal checks names against',
+    how: `${SOURCE_HOW} A publication: an agent may prepare a change, and only a person saves it.` },
   { target: 'federation/**', kind: 'path', path: 'source', what: 'federation/, the requests a node sends',
     how: SOURCE_HOW },
 ]

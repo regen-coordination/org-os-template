@@ -134,7 +134,8 @@ describe('nothing is left on 0.6’s look (C10)', () => {
   })
 
   it('every class an element names is drawn by some sheet, or is a hook on the commented list', () => {
-    const drawn = new Set(SHEETS.flatMap(f => [...selectorClasses(read(f))]))
+    // a wall's six themes are drawn by their own sheet, which a built page carries beside the app's (server/portal/v2/look.ts)
+    const drawn = new Set([...SHEETS, join(SRC, '../../server/portal/v2/assets/wall.css')].flatMap(f => [...selectorClasses(read(f))]))
     const undrawn = SHIPPED.filter(p => p.endsWith('.tsx'))
       .flatMap(p => [...new Set(classNameTokens(p))].filter(t => !drawn.has(t) && !HOOKS.has(t)).map(t => `${rel(p)} ${t}`))
     expect(undrawn).toEqual([])

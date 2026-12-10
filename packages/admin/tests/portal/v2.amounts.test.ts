@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,8 +9,8 @@ import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { buildPortalSite } from '../../server/portal/site.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
-import { statesAmount } from '../../server/portal/v2/titles.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
 
 // No amounts (LD-2026-054 item 7), held as the default for every board that draws a note's title (product orchestrator, 29 Nov
 // 2026, 21:38 UTC, until it is decided): a title that states an amount of money is not drawn on a page that is not the note's
@@ -36,14 +36,23 @@ async function build(boards: string, o: { theme?: string; top?: string; notes?: 
 }
 const BOARDS: [string, string][] = [
   ['latest', '  - { kind: latest, source: { index: { limit: 3 } } }\n'], ['notes', '  - { kind: notes, source: { index: { limit: 3 } } }\n'], ['a library’s tiles', '  - { kind: collections, source: { library: { name: seeds, limit: 3 } } }\n'],
+  ['the record', '  - { kind: record, source: { certified: { show: updates, notes: 3 } } }\n'],
 ]
 describe.each(BOARDS)('%s', (_n, board) => {
   it.each(['atlas', 'plain'])('in %s draws no title that states an amount, and is not shorter for it', async theme => {
     const { page } = await build(board, { theme }); for (const t of PAID) expect(page, t).not.toContain(t); for (const t of ['How a seed room works', 'A second one', 'A third one']) expect(page, t).toContain(t)
   })
+  it('keeps to its limit, the newest of what is left', async () => { const { page } = await build(board, { notes: [...NOTES, [B, 'A fourth one']] }); expect(page).toContain('A third one'); expect(page).not.toContain('A fourth one') })
   it('tells the build how many were kept out, once', async () => { const { said } = await build(board); expect(said).toHaveLength(1); expect(said[0]![1]).toBe(3) })
   it('says nothing where there were none', async () => { expect((await build(board, { notes: [[B, 'How a seed room works'], [B, 'Live since 2026-06-16']] })).said).toEqual([]) })
   it('a board with nothing else is left out of the page, or has only what is not a note', async () => { const { m } = await build(board, { notes: PAID.map(t => [B, t] as [string, string]) }); expect(m.boards.flatMap(b => b.items).filter(i => JSON.stringify(i).match(/grant|raised|went/))).toEqual([]) })
+})
+describe('a commons’ subjects', () => {
+  const shelves = `shelves: ${JSON.stringify([{ name: 'S', notes: [PAID[0], 'A plain one'].map(title => ({ title, library: 'Seed Library', how: 'site', read: '2026-11-28', href: 'https://lib.example/1' })) }])}\n`
+  it.each(['collections', 'record'])('%s: the same, and it is counted nowhere', async k => {
+    const { page, said, m } = await build(`  - { kind: ${k}, source: { shelves: true } }\n`, { theme: 'meadow', top: shelves + 'opening: boards\n' }); expect(page).not.toContain('5,000'); expect(page).toContain('A plain one'); expect(said[0]![1]).toBe(1)
+    if (k === 'collections') expect(m.boards[0]!.shelves![0]!.count).toBe('1 note from 1 library')
+  })
 })
 describe('the group’s own page', () => {
   it('its own library says what it says', async () => {
@@ -65,9 +74,4 @@ describe('the counts and the report', () => {
     const r = await buildPortalSite({ repo, name: 'net', appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-ao-')), 'o'), fetch: offline, audience: 'public', index: reading(NOTES) })
     const w = r.warnings.join('\n'); expect(w).toContain('"Published lately": 3 notes whose title states an amount of money are not drawn'); for (const t of PAID) expect(w).not.toContain(t)
   })
-})
-describe('what an amount is', () => {
-  it.each(['A grant of $5,000 was paid', 'It raised 18 ETH', 'A pool of €2.5m', '12,000 USDC went out', 'R$ 300 each', 'About 40k dollars', 'It cost 5000 DAI', 'They asked for £80', '25 thousand euros', 'USD 4000 a year', '300 BREAD in all', 'It raised 2.5m cUSD', 'EUR 40 a head', '1 million dollars'].map(t => [t]))('%s', t => { expect(statesAmount(t)).toBe(true) })
-  it.each(['Live since 2026-06-16', 'The first 90 days', 'GG21 and what followed', 'A method in 3 steps', 'Ethereum mainnet', 'Celo 2.0 and what it changes', '15 op-eds on soil', '12 bread ovens', '250k tonnes of carbon', '100M hectares restored'].map(t => [t]))('not: %s', t => { expect(statesAmount(t)).toBe(false) })
-  it('no title is no amount', () => { expect(statesAmount(undefined)).toBe(false) })
 })

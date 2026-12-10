@@ -189,6 +189,14 @@ async function fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/** As `fetchJSON`, for an answer that is text (a drawn page). */
+async function fetchText(path: string, init?: RequestInit): Promise<string> {
+  const res = await fetch(path, init)
+  if (res.ok) return res.text()
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+  throw new ApiError(res.status, [], typeof body.error === 'string' ? body.error : `HTTP ${res.status}`, body)
+}
+
 const json = (method: string, body: unknown): RequestInit => ({
   method, body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
 })
@@ -353,6 +361,25 @@ export interface WallPlan {
   files: { path: string; bytes: number; sha256: string }[]; leftOut: { path: string; why: string }[]; total: { files: number; bytes: number }; note: string
 }
 
+/** The portals screen's list: each wall (or a file of the first shape, or one that does not read) and the starters. */
+export interface WallRow { name: string; shape: 1 | 2; title?: string; starter?: string; theme?: string; audience?: string; boards?: number; publish?: { target: string; repo: string; url: string } | null; error?: string }
+export interface WallList { portals: WallRow[]; starters: { id: string; sentence: string }[] }
+/** A GitHub Pages dry run's manifest (server/portal/v2/targets/githubPages.ts). */
+export interface WallPlan {
+  target: string; portal: string; dryRun: true; at: string; named: boolean; repo: string; branch: string; url: string
+  files: { path: string; bytes: number; sha256: string }[]; leftOut: { path: string; why: string }[]; total: { files: number; bytes: number }; note: string
+}
+
+/** A portal as the screen holds it: the engine's own shape of the file (server/portal/v2/shape.ts). */
+export interface WallItemEdit { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; read?: string }
+export interface WallBoardEdit { kind: string; layer?: 'member'; variant?: string; heading?: string; lead?: string; source: Record<string, unknown> }
+export interface WallEdit { name: string; starter: string; theme: string; copy: { title: string; eyebrow?: string; headline: string; description?: string; accent?: string }; leaveOff?: string; opening?: 'reads' | 'boards'; boards: WallBoardEdit[] }
+export interface WallDraft { wall: WallEdit; base: string | null; comments: boolean; membersBoards: number; readsGroups: boolean
+  choices: { themes: string[]; lookThemes: string[]; variants: Record<string, string[]>; kinds: string[] } }
+export interface WallNeed { what: string; words: string; href?: string }
+export interface WallBuilt { folder: string; zip: string; files: { path: string; bytes: number }[]; leftOut: { path: string; why: string }[]; said: string[] }
+export interface LeaveOffSays { where: 'named' | 'here' | 'none'; count: number | null }
+
 export const api = {
   status: () => fetchJSON<Status>('/api/status'),
   // The portal: the instance's public model, and the members' preview (guarded); `name` picks one of its portals
@@ -362,7 +389,18 @@ export const api = {
   // The portals screen (portal: 2 walls, server/portal/v2/hubRoutes.ts): reads only; New stages the starter's file.
   walls: () => fetchJSON<WallList>('/api/walls'),
   wallNew: (name: string, starter: string) => fetchJSON<{ path: string; text: string }>(`/api/walls/new?name=${enc(name)}&starter=${enc(starter)}`),
-  wallPlan: (name: string) => fetchJSON<{ manifest: WallPlan; folder: string }>(`/api/walls/${enc(name)}/plan`),
+  wallPlan: (name: string) => fetchJSON<{ manifest: WallPlan }>(`/api/walls/${enc(name)}/plan`),
+  // The screen for making one (server/portal/v2/screen.ts): a draft opened, checked and drawn; what a build needs, and a build.
+  wallDraft: (name: string) => fetchJSON<WallDraft>(`/api/walls/${enc(name)}/draft`),
+  wallNewDraft: (name: string, starter: string) => fetchJSON<WallDraft>(`/api/walls/new/draft?name=${enc(name)}&starter=${enc(starter)}`),
+  wallCheck: (name: string, wall: WallEdit) => fetchJSON<{ path: string; text: string; wall: WallEdit; readsGroups: boolean }>(`/api/walls/${enc(name)}/check`, json('POST', { wall, fit: true })),
+  wallSee: (name: string, wall: WallEdit) => fetchText(`/api/walls/${enc(name)}/see`, json('POST', { wall })),
+  wallNeeds: (name: string) => fetchJSON<{ needs: WallNeed[] }>(`/api/walls/${enc(name)}/needs`),
+  wallBuild: (name: string) => fetchJSON<WallBuilt>(`/api/walls/${enc(name)}/build`, json('POST', {})),
+  // The keeper's list of who asked to be left off: how many, never who.
+  leaveOff: () => fetchJSON<LeaveOffSays>('/api/leave-off'),
+  leaveOffStart: () => fetchJSON<LeaveOffSays>('/api/leave-off/start', json('POST', {})),
+  leaveOffChange: (body: { add: string } | { remove: string } | { checked: string }) => fetchJSON<LeaveOffSays>('/api/leave-off', json('POST', body)),
   registries: () => fetchJSON<RegistrySummary[]>('/api/registries'),
   registry: (name: string) => fetchJSON<RegistryRead>(`/api/registries/${enc(name)}`),
   /** Walk M5: the last commit of a record no adapter makes a Resource of (members only; 404 for one not held). */

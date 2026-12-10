@@ -45,6 +45,10 @@ export const EDITORS = Object.freeze([
   row('data/library.yaml', 'records', 'library'),
   row('data/governance.yaml', 'governance', 'rules+source'),
   row('data/visibility.yaml', 'publication', 'visibility+source'),
+  // A portal's file is a publication (spec 2026-11-29-portal-screen-design §12, 1), and so is kms.yaml, whose `portal.people`
+  // names the file every title is checked against: the Hub's screen stages them whole; an agent prepares, a person saves.
+  row('portals/**', 'publication', 'source'),
+  row('kms.yaml', 'publication', 'source'),
   row('data/collections.yaml', 'workspace', 'collections+source'),
   row('data/finances.yaml', 'records', 'source'),
   row('data/knowledge-manifest.yaml', 'records', 'source'),
@@ -115,6 +119,10 @@ export const GENERATED = '.well-known/ is generated from the records (npm run ge
 export const LEDGER_FILE = 'data/proposals.yaml is written by the proposal routes only (Propose, and the buttons on a proposal), never edited whole. Nothing was staged.'
 export const OWN_ROUTES_FILE = 'The hub’s received requests and its invites are written by the federation routes (a request’s arrival and decision, an invite’s use), never edited whole. Nothing was staged.'
 export const RATIFY_FILE = 'DECISIONS.md is written by ratify only, when a proposal that carries a statement is ratified. Nothing was staged.'
+/** A portal file on disk that git does not hold yet (3 Dec): said only to the one who reads every file, and by `portal new`;
+ *  to anyone else it is answered as a path no rule governs, so nothing tells whether it exists (server/workspace/files.ts).
+ *  @param {string} path */
+export const notCommitted = path => `${path} is not committed yet: commit it (git add, then git commit) and the Hub can change it.`
 /** Ruling PF-R1 (review C-1): a file op judges the canon at its own targets only, never by kms's publishability floor (Q-1). */
 export const CANON_FILE = 'The knowledge canon is edited on its entry page in the commons, where publishing is judged. Nothing was staged.'
 

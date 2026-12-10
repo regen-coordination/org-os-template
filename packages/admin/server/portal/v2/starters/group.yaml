@@ -6,36 +6,35 @@
 portal: 2
 starter: group
 about: organization/{{name}}
-theme: plain
+theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "What kind of group it is · since when"
   headline: "One sentence: who the group is and what it does."
-boards:
-  - kind: facts
-    heading: At a glance
-    source:
-      list:
-        - { title: "Members", text: "how many, and how many hold a role" }
-        - { title: "Where", text: "the place or the network it works in" }
-  - kind: work
+boards:                              # wall6's group (7 Dec): what it works on, what it needs, its networks, come by, members
+  # waits for the engine: The record, the group's own updates from its own account (wall6 opens with it; plan step 3)
+  - kind: collections
     heading: What it works on
-    source: { portals: [] }            # its Project portals, by name; or a list
-  - kind: networks
-    heading: Networks
-    source: { index: { member: "did:plc:yourgroupsdid" } }
+    lead: "What the group knows, as collections from its own library. Each note stays in its library; this page only points to it."
+    source: { library: { own: true, limit: 50 } }
   - kind: needs
     heading: What it needs
+    lead: "What the group asked for and can give, from its own account, each named by its kind of support. No amounts."
+    source: { index: { member: "did:plc:yourgroupsdid" } }
+  - kind: networks
+    heading: Its networks
+    lead: "The networks the group names, and whether each names the group back."
     source: { index: { member: "did:plc:yourgroupsdid" } }
   - kind: calls
-    heading: Calls and ways in
+    heading: Come by
+    lead: "Open days and how to take part. Nothing here needs an account."
     source:
       list:
-        - { title: "The next open call", date: 2026-12-02, href: "https://example.org/call" }
-  - kind: joining
-    heading: Joining
-    source:
-      list:
-        - { title: "Who can join", text: "One sentence on who the group welcomes." }
-        - { title: "How", text: "One sentence on how to ask." }
+        - { title: "The next open day", date: 2026-12-12, href: "https://example.org/open-day" }
+        - { title: "How to take part", text: "One sentence on how someone comes in." }
+  - kind: list
+    layer: member
+    heading: For members
+    locked: "The group's members read more here: its decisions and its working notes."
+    source: { members: members }
 audience: public

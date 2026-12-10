@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { mkdtempSync } from './made.ts'
 
 // Leaving off is by whole address or account, never by host (ruling of 29 Nov 2026; the network's docs/LEAVE-OFF.md, whose words
 // these are). Two addresses beside each other on a host have nothing to do with one another. Where one is inside the other it

@@ -5,23 +5,40 @@
 portal: 2
 starter: library
 about: "{{name}}"
-theme: plain
+theme: meadow                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "A library"
   headline: "One sentence: what this group knows, and who keeps it."
-boards:
+boards:                              # wall6's library (7 Dec): its collections, who keeps it, where else to read it, what it runs on
   - kind: collections
-    heading: What it holds
-    lead: "Each note as this group published it. One nobody has reviewed says so."
+    heading: Its collections
+    lead: "The library's subjects, each a row of its notes. A note's face says what kind it is. One nobody has reviewed says so."
     source: { library: { own: true, limit: 50 } }
+  # waits for the engine: Lately added, the newest notes, each in the collection it was added to
+  - kind: cards
+    heading: Who keeps it
+    lead: "The groups that add and review its notes. A library's stewards can be several groups, or none: it is not a group's page."
+    source:
+      list:
+        - { title: "A group that keeps it", text: "What it adds, in one line. Groups only: no person is named." }
   - kind: links
     heading: Read it elsewhere
+    lead: "The library is not this page. Its notes can be read, copied and connected from where they live."
     source:
       list:
-        - { title: "The same notes, for another program to read", text: "Put here the address the notes are published at." }
+        - { title: "Its own account", text: "Every note is a public record on the library's account. Put its address here." }
+        - { title: "Its files", text: "The whole library as plain files in a repository, kept with org-os." }
   - kind: runs
+    heading: What it runs on
+    lead: "The tools the library is kept with. Each keeps its own records."
     source:
       list:
-        - { title: "org-os", text: "The group keeps its library as files it owns.", href: "https://github.com/regen-coordination/org-os-template" }
+        - { title: "Libraries (kms)", text: "The notes, their kinds and their collections, marked for public use one by one." }
+        - { title: "org-os", text: "The stewards' files: who keeps the library, and how a note is reviewed.", href: "https://github.com/regen-coordination/org-os-template" }
+  - kind: list
+    layer: member
+    heading: For members
+    locked: "Its stewards read the notes still being reviewed here."
+    source: { members: members }
 audience: public

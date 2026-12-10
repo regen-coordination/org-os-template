@@ -20,7 +20,19 @@ export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
 /** The six themes of the form that was chosen (LD-2026-054). The form is theirs: a wall in any other theme draws as it did. */
 export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
 export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly string[]).includes(theme)
-const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows'] }
+// what it runs on and being in it have one drawing in the form, as wall6 draws them (8 Dec 2026)
+const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows', 'table'], runs: ['cards'], joining: ['cards'] }
+/** How many subjects and kinds a Collections board's table has a radio for: what the stylesheet narrows (portal.css). */
+export const FIND_SUBJECTS = 16, FIND_KINDS = 8
+/** What a board is called where its file gives it no heading. */
+export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
+  picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
+  build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
+  facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
+  calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
+  record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
+  libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
+}
 /** The drawings a kind has in a theme, the first being the one it opens with. */
 export const variantsOf = (kind: BoardKind, theme: string): readonly string[] => (isLook(theme) && LOOK_VARIANTS[kind]) || VARIANTS_OF[kind]
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
@@ -30,35 +42,73 @@ export type Standing = typeof STANDINGS[number]
 /** Why an item may be shown: each source names its own reason when it admits one. */
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
-  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library'
+  | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
+/** Said after the name of an account the portal's file says is a test, wherever the name is. */
+export const FROM_A_TEST = ', from a test account'
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
 
+/** What kind of note a tile is (wall6, the operator 7 Dec 2026): its face says it in a word, and nothing the note says.
+ *  A site is a note read from a public page; the other four are the kinds a library publishes. */
+export const NOTE_KINDS = ['entry', 'claim', 'lineage', 'signal', 'site'] as const
+export type NoteKind = typeof NOTE_KINDS[number]
+
 export interface WallItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; meta?: string
+  /** Explore: the Open yours step with this page's address filled in (LD-2026-077). */
+  begin?: string
   /** A place, as latitude and longitude to two decimals (about a kilometre). */
   at?: [number, number]
   /** What the date is of: never the group's word, one of three. */
-  dated?: 'reviewed' | 'first read' | 'posted' }
+  dated?: 'reviewed' | 'first read' | 'posted' | 'read'
+  /** The subject of a commons it is under, and the library it was read from (spec 2026-11-29 §9). */
+  shelf?: string; library?: string
+  /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
+  test?: true
+  /** A note's kind, where its file or its record says it: its tile's face. */
+  noteKind?: NoteKind }
+/** What a note's card says (spec 2026-11-29 §11): facts about the note, and nothing of what it says. */
+export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }
 /** A count at the top of a wall: how many, of what, read from where and when. */
 export interface WallCount { from?: WallFrom['kind']; label: string; n: number; unit: string; text?: string; when?: string }
+/** A row of a Collections board's table (spec 2026-11-29 §12, 4): facts of a note, nothing it says. `card`: the item whose card it opens. */
+export interface WallFind { title: string; href?: string; subject?: string; kind?: string; library?: string; /** Its day, and what the day is of. */ date?: string; dated?: string
+  /** What every drawing says of it: its mark, and the caveat its line gives. */ says?: string; card?: number }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
+  /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */
+  alongside?: Admitted<WallItem>[]
+  /** It has nothing to show yet: what its file says it waits for, drawn in place of its items (which are none). */
+  waits?: { text: string; href?: string; link?: string }
+  /** A members' board on a public page: its file's sentence beside a lock. Nothing of its source was read. */
+  locked?: string
+  /** Its own page, where it has one and draws less than it reads: how many are on it. */
+  all?: { href: string; n: number }
+  /** What its way in says, at the top of the page; its heading where nothing. */
+  way?: string
   /** The drawing it opens with, one of variantsOf(kind, theme). */
   variant: string
   from?: WallFrom
+  /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
+  shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[] }[]
   items: Admitted<WallItem>[]
+  /** Each item's card, in their order, where its drawing has them. */
+  cards?: (WallCard | null)[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
   today?: string[]; next?: string[]
+  /** The notes its table holds: those it draws, or, on a group's own library, all of them. */
+  find?: WallFind[]
 }
 export interface WallModel {
   name: string; theme: string; copy: WallCopy; boards: BoardModel[]
   /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
   leaveOff?: string
+  /** The line in the file's own words, and the words in it that carry the link (shape.ts `leave_off_words`). */
+  leaveOffWords?: { text: string; link: string }
   /** Set only by a members' build, so nothing of it can be taken for the public page. */
   audience?: 'members'
   opening?: WallCount[]

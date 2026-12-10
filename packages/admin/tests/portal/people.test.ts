@@ -1,8 +1,9 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf, peopleOn, readPeople, type PeopleFile } from '../../server/portal/people.ts'
+import { mkdtempSync } from './made.ts'
 
 const person = (over: Record<string, unknown>) => ({
   handle: 'h-x0', title: 'Title', full_name: 'Full Invented Name', affiliation: 'Invented Org', url: null, contact: 'ask@example.org',

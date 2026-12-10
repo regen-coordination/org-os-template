@@ -7,7 +7,9 @@ let n = 0
 const REALM = 'Test "Commons" portal (members preview)'
 async function load(audience: Audience, realmOf = REALM) {
   // a data: URL, so the text is run as written, outside the test runner's module graph
-  const url = `data:text/javascript;base64,${Buffer.from(middlewareSource({ audience, realm: realmOf })).toString('base64')}#${n++}`
+  const data = (t: string) => `data:text/javascript;base64,${Buffer.from(t).toString('base64')}`
+  const beside = data(`export const PAGE = 'page'\nexport const MODEL = '{"ok":1}'`)
+  const url = `${data(middlewareSource({ audience, realm: realmOf }).replace("'../members.mjs'", `'${beside}'`))}#${n++}`
   return (await import(/* @vite-ignore */ url)).onRequest as (c: any) => Promise<Response>
 }
 const basic = (u: string, p: string) => `Basic ${btoa(`${u}:${p}`)}`

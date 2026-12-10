@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -10,7 +10,8 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
-import { buildPortalSite } from '../../server/portal/site.ts'
+import { builtSite, buildPortalSite } from '../../server/portal/site.ts'
+import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
 const HEAD = 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n'
@@ -75,7 +76,8 @@ describe('two builds of one wall', () => {
     const o = await site(repo(), 'members')
     expect(readFileSync(join(o, 'functions', '_middleware.js'), 'utf8')).toContain('const MEMBERS = true')
     expect(readFileSync(join(o, 'site', '_headers'), 'utf8')).toMatch(/noindex/)
-    expect(readFileSync(join(o, 'site', 'portal.html'), 'utf8')).toContain(`${M} a decision`)
+    expect(builtSite(o).page).toContain(`${M} a decision`)
+    for (const f of files(join(o, 'site'))) expect(readFileSync(f, 'utf8'), f).not.toContain(M)
   })
 })
 

@@ -6,32 +6,45 @@
 portal: 2
 starter: project
 about: project/{{name}}
-theme: plain
+theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"
   eyebrow: "Organise, connect or fund: the layer it belongs to"
   headline: "One sentence: what a group can do with it."
-boards:
+boards:                              # wall6's project (7 Dec): what it gives, where it stands, how it works, build, fund, the other tools
   - kind: offer
-    heading: What it gives your group
+    heading: What it gives a group
+    lead: "What changes for a group that uses it."
     source:
       list:
         - { title: "The first thing it gives", text: "One or two sentences on it." }
         - { title: "The second thing it gives", text: "One or two sentences on it." }
   - kind: standing
-    lead: "Who runs on it, and what the next mark is."
+    heading: Where it stands
+    lead: "What is done, what is being built now, and what comes next."
     source: { development: {{name}} }
     today: ["Where it is today, in one line."]
     next: ["What comes next, in one line."]
-  - kind: with
-    heading: With the other two
-    source: { portals: [] }            # the other Project portals, by name
+  # waits for the engine: The record, its releases and updates from its own account (plan step 3)
+  # waits for the engine: Groups using it, the groups that say on their own accounts that they use it
+  - kind: collections
+    heading: How it works
+    lead: "The project's own notes, from its library."
+    source: { library: { own: true, limit: 50 } }
   - kind: build
     heading: If you build
+    lead: "Where the code is, what to start with, and how changes are decided."
     source: { repository: owner/{{name}} }
   - kind: fund
     heading: If you fund
+    lead: "What the project needs, each named by its kind of support. No amounts on this page."
     source:
       list:
         - { title: "How its development is paid for" }
+  - kind: runs
+    heading: The other tools
+    lead: "What it works with. Each keeps its own records."
+    source:
+      list:
+        - { title: "org-os", text: "A group's files: who it is and what it decided.", href: "https://github.com/regen-coordination/org-os-template" }
 audience: public

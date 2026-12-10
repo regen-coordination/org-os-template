@@ -1,12 +1,12 @@
 /** The Commons view's reader (refi-dao-os `docs/agent-plans/2026-11-16-commons-portal.md`, A3): what a published
  *  knowledge commons serves, read from its checkout's public files and its KOI node's /health. A status is never
  *  guessed: a node that can't be read is a snapshot, never live. */
-import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { readCommons, type CommonsInput } from '../../server/portal/commons.ts'
 import { HEALTH, commons } from './commons.fixture.ts'
+import { mkdtempSync } from './made.ts'
 
 const NOW = new Date('2026-11-16T12:00:00Z')
 
