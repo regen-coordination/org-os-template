@@ -360,8 +360,8 @@
 [data-wall] .wall-app-go { position: absolute; inset-inline-end: 14px; inset-block-start: 16px; font: 12px var(--ui); color: var(--faint); }
 [data-wall] .wall-app-along { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
 [data-wall] .wall-src { display: inline-block; flex: none; inline-size: 9px; block-size: 9px; box-sizing: border-box; }
-[data-wall] .wall-src[data-src="certified"] { background: var(--a1); border-radius: 50%; } [data-wall] .wall-src[data-src="library"] { background: var(--a2); }
-[data-wall] .wall-src[data-src="index"] { border: 1.5px solid var(--a2); border-radius: 50%; } [data-wall] .wall-src[data-src="files"] { border: 1.5px solid var(--mute); }
+[data-wall] .wall-src[data-src=certified] { background: var(--a1); border-radius: 50%; } [data-wall] .wall-src[data-src=library] { background: var(--a2); }
+[data-wall] .wall-src[data-src=index] { border: 1.5px solid var(--a2); border-radius: 50%; } [data-wall] .wall-src[data-src=files] { border: 1.5px solid var(--mute); }
 [data-wall] .wall-along { margin: 26px 0 10px; }
 @media (max-width: 760px) {
   [data-wall] .wall-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
