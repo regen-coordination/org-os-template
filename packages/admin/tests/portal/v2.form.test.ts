@@ -378,4 +378,3 @@ describe('the boards drawn as wall6 draws them (8 Dec 2026)', () => {
     expect(css).toMatch(/\[data-wall\] \.wall-filter label:has\(input:checked\) \{[^}]*border-color: var\(--ink\); color: var\(--ink\);/)
   })
 })
-})
