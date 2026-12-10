@@ -53,7 +53,7 @@ describe('how the groups are tied', () => {
   })
   it('a link with a group that is off the page goes, and a group left with no link goes with it', async () => {
     const m = await build(TIES, { index: reading({ links: [[A, B], [B, C], [C, B], [D, A]], off: [A] }) })
-    expect(m.boards[0]!.items.map(i => [i.caption, i.title, i.text, i.meta])).toEqual([['node', 'Birch Library', undefined, undefined], ['node', 'Cedar Group', undefined, undefined], ['edge', 'Birch Library', 'Cedar Group', 'both published']])
+    expect(m.boards[0]!.items.map(i => [i.caption, i.title, i.text, i.meta])).toEqual([['node', 'Birch Library', undefined, 'publishes notes'], ['node', 'Cedar Group', undefined, 'publishes'], ['edge', 'Birch Library', 'Cedar Group', 'both published']])
   })
   it('a plain theme draws every group, as it did', async () => {
     const m = await build(TIES, { theme: 'plain', index: reading({ links: [[A, B]] }) })
@@ -65,26 +65,56 @@ describe('how the groups are tied', () => {
     expect(await edges([[A, B]])).toEqual([['Alder Commons', 'Birch Library', 'one side published']])
     expect(await edges([[B, A], [A, B]])).toEqual([['Alder Commons', 'Birch Library', 'both published']])
   })
-  it('the graph: a line and its end for each tie, an arrow on the side that is named, both where both say it; a name for each group', async () => {
+  // Luiz, 10 Dec 2026: "Yes, Constellation" (wall6 board 07, drawn for his pick on 8 Dec), the Ledger on phones.
+  it('the graph is a constellation: a curve for each tie, heavy where both name it, a head toward the one named where one does; a name for each group', async () => {
     const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [B, A], [C, A]] }) })), 'map')
-    const lines = p.match(/<line[^>]*class="wall-tie[^>]*>/g) ?? []
-    expect(lines).toHaveLength(2)
-    const two = lines.filter(l => l.includes('wall-tie-both')), one = lines.filter(l => !l.includes('wall-tie-both'))
-    expect(two).toHaveLength(1); expect(two[0]).toContain('marker-start='); expect(two[0]).toContain('marker-end=')
-    expect(one[0]).toContain('marker-end='); expect(one[0]).not.toContain('marker-start=')
+    const ties = p.match(/<g class="wall-tie[^"]*" data-a="n\d+" data-b="n\d+">[\s\S]*?<\/g>/g) ?? []
+    expect(ties).toHaveLength(2)
+    const two = ties.filter(l => l.includes('wall-tie-both')), one = ties.filter(l => !l.includes('wall-tie-both'))
+    expect(two).toHaveLength(1); expect(two[0]).toMatch(/<path d="M[\d.]+ [\d.]+ Q[\d.]+ [\d.]+ [\d.]+ [\d.]+"/); expect(two[0]).not.toContain('wall-tie-head')
+    expect(one[0]).toMatch(/<path class="wall-tie-head" d="M-4 -3.2 L3.5 0 L-4 3.2z" transform="translate\([\d.]+ [\d.]+\) rotate\(-?[\d.]+\)"/)
     for (const n of ['Alder Commons', 'Birch Library', 'Cedar Group']) expect(p.match(new RegExp(`<text[^>]*>${n}</text>`, 'g')), n).toHaveLength(1)
-    expect(text(p)).toContain('both sides say it'); expect(text(p)).toContain('one side says it')
+    expect(text(p)).toContain('named from both sides'); expect(text(p)).toContain('named from one side, toward the one named')
     expect(text(p)).toContain('2 ties between 3 groups; 1 said by both sides.')
     expect(p).not.toContain('<script')
   })
   it('one tie is said in the singular, and a kind of line that is not drawn is not in the key', async () => {
     const t = text(pane(html(await build(TIES, { index: reading({ links: [[A, B]] }) })), 'map'))
-    expect(t).toContain('1 tie between 2 groups; none said by both sides yet.'); expect(t).not.toContain('both sides say it')
+    expect(t).toContain('1 tie between 2 groups; none said by both sides yet.'); expect(t).not.toContain('named from both sides')
+  })
+  it('a group is drawn by what it publishes: larger for more ties, hollow where it is only named, a ring where it publishes notes', async () => {
+    const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [A, C], [A, D]], notes: [] }) })), 'map')
+    const r = (n: string) => Number(new RegExp(`<g class="(wall-tie-g[^"]*)" data-n="n\\d+" tabindex="0" aria-label="${n}[^"]*">[\\s\\S]*?<circle class="wall-tie-node" cx="[\\d.]+" cy="[\\d.]+" r="([\\d.]+)"`).exec(p)![2])
+    expect(r('Alder Commons')).toBeGreaterThan(r('Birch Library'))
+    for (const n of ['Birch Library', 'Cedar Group', 'Dogwood Circle']) expect(p, n).toMatch(new RegExp(`<g class="wall-tie-g wall-tie-named" data-n="n\\d+" tabindex="0" aria-label="${n}, named by 1, publishes nothing yet">`))
+    expect(p).toMatch(/<g class="wall-tie-g" data-n="n\d+" tabindex="0" aria-label="Alder Commons, names 3">/)
+    expect(p).not.toContain('wall-tie-ring'); expect(text(p)).toContain('named by a group, publishes nothing yet')
+    const q = pane(html(await build(TIES, { index: reading({ links: [[A, B]] }) })), 'map')
+    expect(q).toMatch(/aria-label="Birch Library, named by 1, publishes notes">[\s\S]*?<circle class="wall-tie-ring"/)
+    expect(text(q)).toContain('publishes notes to the index'); expect(text(q), 'a kind no group is drawn as is not in the key').not.toContain('named by a group')
+  })
+  it('hovering or focusing a group lights it, its ties and the groups at their other end, with no script', async () => {
+    const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [C, D]] }) })), 'map')
+    const id = /<div class="wall-ties-f" id="([^"]+)"/.exec(p)![1]!, n = (name: string) => new RegExp(`data-n="(n\\d+)" tabindex="0" aria-label="${name}`).exec(p)![1]!
+    const [a, b, c] = [n('Alder Commons'), n('Birch Library'), n('Cedar Group')]
+    expect(p).toContain(`#${id}:has([data-n=${a}]:is(:hover, :focus-visible)) :is([data-a=${a}], [data-b=${a}], [data-n=${a}], [data-n=${b}]) { opacity: 1; }`)
+    expect(p).not.toMatch(new RegExp(`#${id}:has\\(\\[data-n=${a}\\][^}]*\\[data-n=${c}\\]`))
+    const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\[data-wall\] \.wall-ties-f:has\(\.wall-tie-g:is\(:hover, :focus-visible\)\) :is\(\.wall-tie, \.wall-tie-g\) \{[^}]*opacity: \.?\d+/)
+  })
+  it('on a phone it is a ledger: a row for each group, most tied first, saying in words whom it names and who names it', async () => {
+    const p = pane(html(await build(TIES, { index: reading({ links: [[A, B], [B, A], [C, A]] }) })), 'map')
+    const rows = [...p.matchAll(/<li class="wall-tie-row[^"]*">([\s\S]*?)<\/li>/g)].map(m => text(m[1]!).trim())
+    expect(rows).toEqual(['Alder Commons names 1 · named by 2 · 1 both sides', 'Birch Library names 1 · named by 1 · 1 both sides', 'Cedar Group names 1'])
+    expect(p).toMatch(/<div class="wall-tie-ledger"[^>]*><svg class="wall-tie-gutter"[^>]*aria-hidden="true">/)
+    const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/\[data-wall\] \.wall-tie-ledger \{[^}]*display: none/)
+    expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*\[data-wall\] \.wall-ties \.wall-ties-f \{ display: none; \}[^@]*\[data-wall\] \.wall-tie-ledger \{ display: grid;/)
   })
   it('each group stands inside the drawing, apart from the others, and where it stands is the same in every build', async () => {
     const many: Link[] = [[A, B], [A, C], [A, D], [B, C]], draw = async () => pane(html(await build(TIES, { index: reading({ links: many }) })), 'map')
     const p = await draw(); expect(await draw()).toBe(p)
-    const at = [...p.matchAll(/<circle[^>]*cx="([\d.]+)"[^>]*cy="([\d.]+)"/g)].map(x => [Number(x[1]), Number(x[2])] as const); expect(at).toHaveLength(4)
+    const at = [...p.slice(0, p.indexOf('wall-tie-ledger')).matchAll(/<circle class="wall-tie-node" cx="([\d.]+)" cy="([\d.]+)"/g)].map(x => [Number(x[1]), Number(x[2])] as const); expect(at).toHaveLength(4)
     for (const [x, y] of at) { expect(x).toBeGreaterThanOrEqual(90); expect(x).toBeLessThanOrEqual(910); expect(y).toBeGreaterThanOrEqual(40); expect(y).toBeLessThanOrEqual(500) }
     for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(60)
   })
@@ -194,7 +224,7 @@ describe('the drawing of the ties', () => {
     }
   })
   it('on a phone it is as wide as can be read, and scrolls in its own frame, by keyboard too', async () => {
-    const p = pane(html(await build(TIES, { index: reading({ links: [[A, B]] }) })), 'map'); expect(p).toMatch(/<div class="wall-ties-f" tabindex="0" role="group" aria-label="The drawing, which scrolls sideways where it is wider than the page">\s*<svg/)
+    const p = pane(html(await build(TIES, { index: reading({ links: [[A, B]] }) })), 'map'); expect(p).toMatch(/<div class="wall-ties-f" id="[^"]+" tabindex="0" role="group" aria-label="The drawing, which scrolls sideways where it is wider than the page">\s*<svg/)
     const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8'); expect(css).toMatch(/\.wall-ties-f \{[^}]*overflow-x: auto/); expect(css).toMatch(/@media[^{]*\{[^@]*\.wall-ties svg \{ min-width: 7\d\dpx/)
   })
   it('uses its frame: nine groups reach across most of it', () => { const P = [...layTies(names, ties).values()], x = P.map(p => p.x), y = P.map(p => p.y); expect(Math.max(...x) - Math.min(...x)).toBeGreaterThan(640); expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(360) })

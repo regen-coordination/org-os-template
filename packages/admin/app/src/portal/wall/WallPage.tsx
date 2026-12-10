@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { BoardModel, Standing, WallCard, WallModel } from './wall.model.ts'
 import { LAND } from './land.ts'
 import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from './wall.model.ts'
@@ -457,31 +457,79 @@ function MapBoard({ items }: { items: BoardModel['items'] }) {
   )
 }
 
-const tiesOf = (items: BoardModel['items']) => ({ nodes: items.filter(i => i.caption === 'node').map(i => i.title!), ties: items.filter(i => i.caption === 'edge').map(i => ({ a: i.title!, b: i.text!, both: i.meta === 'both published' })) })
+const tiesOf = (items: BoardModel['items']) => ({ nodes: items.filter(i => i.caption === 'node').map(i => ({ name: i.title!, says: i.meta })), ties: items.filter(i => i.caption === 'edge').map(i => ({ a: i.title!, b: i.text!, both: i.meta === 'both published' })) })
 const counted = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
-/** How the groups are tied, in the form (LD-2026-054 item 6): from the link records they publish, and nothing else. An arrow
- *  points from the group that says it; where both say it, the line is heavy and has both. */
+/** How the groups are tied, as a constellation (wall6 board 07; Luiz, 10 Dec 2026: "Yes, Constellation"), from the link records
+ *  the groups publish and nothing else. A group's mark is larger the more it is tied, hollow where it is only named, ringed
+ *  where it publishes notes. A tie is a curve: heavy in the accent where both name it, with a head toward the one named where
+ *  one does. Hovering or focusing a group lights it, its ties and the groups at their other end, by CSS alone. On a phone the
+ *  drawing gives way to the ledger. */
 function Ties({ id, items }: { id: string; items: BoardModel['items'] }) {
-  const { nodes, ties } = tiesOf(items), at = layTies(nodes, ties), both = ties.filter(t => t.both).length, R = 9, GAP = 6
+  const { nodes, ties } = tiesOf(items), names = nodes.map(n => n.name), at = layTies(names, ties), both = ties.filter(t => t.both).length
+  const deg = degreesOf(names, ties), key = new Map(names.map((n, i) => [n, `n${i + 1}`])), says = new Map(nodes.map(n => [n.name, n.says]))
+  const named = (n: string) => says.get(n) === 'publishes nothing yet', r = (n: string) => named(n) ? 5 : tenth(Math.min(13, 6 + 2 * Math.sqrt(deg.get(n)!.out + deg.get(n)!.in)))
+  const f = `${id}-ties-f`
+  const lit = names.map(n => { const near = [...new Set(ties.flatMap(t => t.a === n ? [t.b] : t.b === n ? [t.a] : []))].sort((x, y) => names.indexOf(x) - names.indexOf(y)), k = key.get(n)!
+    return `#${f}:has([data-n=${k}]:is(:hover, :focus-visible)) :is([data-a=${k}], [data-b=${k}], [data-n=${k}]${near.map(m => `, [data-n=${key.get(m)}]`).join('')}) { opacity: 1; }` }).join('\n')
+  const kinds = { notes: nodes.some(n => n.says === 'publishes notes'), named: nodes.some(n => named(n.name)), one: both < ties.length }
   return (
     <figure className="wall-ties">
-      <div className="wall-ties-f" tabIndex={0} role="group" aria-label="The drawing, which scrolls sideways where it is wider than the page">
+      <style>{lit}</style>
+      <div className="wall-ties-f" id={f} tabIndex={0} role="group" aria-label="The drawing, which scrolls sideways where it is wider than the page">
       <svg viewBox="0 0 1000 540" role="img" aria-labelledby={`${id}-ties`}>
-        <defs>{(['one', 'two'] as const).map(k => <marker key={k} id={`${id}-${k}`} className={`wall-arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" /></marker>)}</defs>
+        {names.filter(n => !named(n)).map(n => { const p = at.get(n)!; return <circle key={n} className="wall-tie-glow" cx={p.x} cy={p.y} r={tenth(r(n) * 2.6)} /> })}
         {ties.map((t, i) => {
-          const a = at.get(t.a)!, b = at.get(t.b)!, d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d, from = t.both ? R + GAP : R, r = (n: number) => Math.round(n * 10) / 10
-          const m = `url(#${id}-${t.both ? 'two' : 'one'})`
-          return <line key={i} className={t.both ? 'wall-tie wall-tie-both' : 'wall-tie'} x1={r(a.x + ux * from)} y1={r(a.y + uy * from)} x2={r(b.x - ux * (R + GAP))} y2={r(b.y - uy * (R + GAP))} markerEnd={m} {...(t.both ? { markerStart: m } : {})} />
+          const a = at.get(t.a)!, b = at.get(t.b)!, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, k = 0.14 * L
+          const c = { x: mx - dy / L * k, y: my + dx / L * k }, toward = (p: { x: number; y: number }, by: number) => { const d = Math.hypot(c.x - p.x, c.y - p.y) || 1; return { x: p.x + (c.x - p.x) / d * by, y: p.y + (c.y - p.y) / d * by } }
+          const p0 = toward(a, r(t.a) + 3), p1 = toward(b, r(t.b) + 3)
+          return <g key={i} className={t.both ? 'wall-tie wall-tie-both' : 'wall-tie'} data-a={key.get(t.a)} data-b={key.get(t.b)}><path d={`M${tenth(p0.x)} ${tenth(p0.y)} Q${tenth(c.x)} ${tenth(c.y)} ${tenth(p1.x)} ${tenth(p1.y)}`} />{!t.both && <Head p0={p0} c={c} p1={p1} />}</g>
         })}
-        {nodes.map(n => { const p = at.get(n)!; return <g key={n}><circle className="wall-tie-node" cx={p.x} cy={p.y} r={R} /><text className="wall-tie-name" x={p.label.x} y={p.label.y} textAnchor={p.label.anchor}>{n}</text></g> })}
+        {names.map(n => { const p = at.get(n)!, s = says.get(n); return <g key={n} className={named(n) ? 'wall-tie-g wall-tie-named' : 'wall-tie-g'} data-n={key.get(n)} tabIndex={0} aria-label={[n, ...tieWords(deg.get(n)!), ...(s === 'publishes' ? [] : [s])].join(', ')}>
+          {s === 'publishes notes' && <circle className="wall-tie-ring" cx={p.x} cy={p.y} r={tenth(r(n) + 5)} />}
+          <circle className="wall-tie-node" cx={p.x} cy={p.y} r={r(n)} /><text className="wall-tie-name" x={p.label.x} y={p.label.y} textAnchor={p.label.anchor}>{n}</text>
+        </g> })}
       </svg>
       </div>
+      <Ledger names={names} ties={ties} deg={deg} says={says} />
       <figcaption>
         <p id={`${id}-ties`}>{`${counted(ties.length, 'tie')} between ${counted(nodes.length, 'group')}; ${both || 'none'} said by both sides${both ? '' : ' yet'}.`}</p>
-        <p className="wall-tie-key">{both > 0 && <span className="wall-tie-k2">both sides say it</span>}{both < ties.length && <span className="wall-tie-k1">one side says it; the arrow points from it</span>}</p>
+        <ul className="wall-tie-key">
+          <li><svg viewBox="0 0 26 14" aria-hidden="true"><circle className="wall-tie-node" cx="13" cy="7" r="5.5" /></svg>publishes on its own account (larger: more ties)</li>
+          {kinds.named && <li><svg viewBox="0 0 26 14" aria-hidden="true"><g className="wall-tie-named"><circle className="wall-tie-node" cx="13" cy="7" r="4.5" /></g></svg>named by a group, publishes nothing yet</li>}
+          {kinds.notes && <li><svg viewBox="0 0 26 14" aria-hidden="true"><circle className="wall-tie-node" cx="13" cy="7" r="3.5" /><circle className="wall-tie-ring" cx="13" cy="7" r="6.5" /></svg>publishes notes to the index</li>}
+          {both > 0 && <li><svg viewBox="0 0 26 14" aria-hidden="true"><g className="wall-tie wall-tie-both"><path d="M1 7 H25" /></g></svg>named from both sides</li>}
+          {kinds.one && <li><svg viewBox="0 0 26 14" aria-hidden="true"><g className="wall-tie"><path d="M1 7 H25" /><path className="wall-tie-head" d="M-4 -3.2 L3.5 0 L-4 3.2z" transform="translate(16 7)" /></g></svg>named from one side, toward the one named</li>}
+        </ul>
       </figcaption>
     </figure>
   )
+}
+type Deg = { out: number; in: number; both: number }
+const degreesOf = (names: readonly string[], ties: readonly { a: string; b: string; both: boolean }[]) => {
+  const d = new Map<string, Deg>(names.map(n => [n, { out: 0, in: 0, both: 0 }]))
+  for (const t of ties) { const a = d.get(t.a)!, b = d.get(t.b)!; if (t.both) { a.out++; a.in++; b.out++; b.in++; a.both++; b.both++ } else { a.out++; b.in++ } }
+  return d
+}
+/** Whom a group names and who names it, in words. */
+const tieWords = (v: Deg) => [v.out ? `names ${v.out}` : '', v.in ? `named by ${v.in}` : '', v.both ? `${v.both} both sides` : ''].filter(Boolean)
+/** A small head along a tie named from one side, pointing toward the group named. */
+function Head({ p0, c, p1, at = 0.6 }: { p0: { x: number; y: number }; c: { x: number; y: number }; p1: { x: number; y: number }; at?: number }) {
+  const u = 1 - at, x = u * u * p0.x + 2 * u * at * c.x + at * at * p1.x, y = u * u * p0.y + 2 * u * at * c.y + at * at * p1.y
+  const dx = 2 * u * (c.x - p0.x) + 2 * at * (p1.x - c.x), dy = 2 * u * (c.y - p0.y) + 2 * at * (p1.y - c.y)
+  return <path className="wall-tie-head" d="M-4 -3.2 L3.5 0 L-4 3.2z" transform={`translate(${tenth(x)} ${tenth(y)}) rotate(${tenth(Math.atan2(dy, dx) * 180 / Math.PI)})`} />
+}
+/** The ties as a ledger (wall6), which reads at any width: a row for each group, most tied first, the ties as arcs in the
+ *  margin. The page shows it on a phone in place of the drawing. */
+function Ledger({ names, ties, deg, says }: { names: string[]; ties: { a: string; b: string; both: boolean }[]; deg: Map<string, Deg>; says: Map<string, string | undefined> }) {
+  const RH = 46, G = 54, quiet = (n: string) => says.get(n) === 'publishes nothing yet', sum = (n: string) => deg.get(n)!.out + deg.get(n)!.in
+  const order = [...names].sort((x, y) => Number(quiet(x)) - Number(quiet(y)) || sum(y) - sum(x) || x.localeCompare(y)), row = new Map(order.map((n, i) => [n, i])), y = (i: number) => i * RH + RH / 2
+  return <div className="wall-tie-ledger" style={{ '--rh': `${RH}px`, '--g': `${G}px` } as CSSProperties}>
+    <svg className="wall-tie-gutter" width={G + 2} height={order.length * RH} viewBox={`0 0 ${G + 2} ${order.length * RH}`} aria-hidden="true">{ties.map((t, i) => {
+      const y0 = y(row.get(t.a)!), y1 = y(row.get(t.b)!), k = Math.min(G - 10, 12 + Math.abs(row.get(t.b)! - row.get(t.a)!) * 8)
+      return <g key={i} className={t.both ? 'wall-tie wall-tie-both' : 'wall-tie'}><path d={`M${G} ${y0} C${G - k} ${y0} ${G - k} ${y1} ${G} ${y1}`} />{!t.both && <circle className="wall-tie-end" cx={G - 1} cy={y1} r="2.4" />}</g>
+    })}</svg>
+    <ol className="wall-tie-rows">{order.map(n => <li key={n} className={quiet(n) ? 'wall-tie-row wall-tie-named' : 'wall-tie-row'}><i className={says.get(n) === 'publishes notes' ? 'wall-tie-dot wall-tie-dot-notes' : 'wall-tie-dot'} aria-hidden="true" /><span className="wall-tie-ln">{n}</span> <span className="wall-tie-lw">{tieWords(deg.get(n)!).join(' · ') || 'no ties yet'}</span></li>)}</ol>
+  </div>
 }
 function TieRows({ items }: { items: BoardModel['items'] }) {
   return <ul className="portal-ledger">{tiesOf(items).ties.map((t, i) => <li key={i} className="portal-row portal-row-w"><span className="portal-row-m"><span className="portal-row-t">{`${t.a} ${t.both ? 'and' : 'names'} ${t.b}`}</span><span className="portal-row-s">{t.both ? 'both sides say it' : 'one side says it'}</span></span></li>)}</ul>

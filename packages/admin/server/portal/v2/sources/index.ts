@@ -222,7 +222,9 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
       }).filter(ok).slice(0, Math.max(spec.limit, visible.length))
     }
     if (kind === 'map') {
-      const nodes = visible.map(m => synth(m, 'node', { title: m.name, caption: 'node' }))
+      // what a group publishes, which the drawing shows (10 Dec 2026): notes, something else, or nothing yet (only named)
+      const says = (m: Member) => { const own = admitted.filter(({ raw }) => raw.member === m); return own.some(({ raw }) => isNote(raw.collection)) ? 'publishes notes' : own.length ? 'publishes' : 'publishes nothing yet' }
+      const nodes = visible.map(m => synth(m, 'node', { title: m.name, caption: 'node', meta: says(m) }))
       const said = new Set<string>()
       for (const { raw } of admitted) {
         if (raw.collection !== `${NETWORK}.link`) continue
