@@ -472,19 +472,60 @@ describe('merging and the one undo', () => {
     expect(sh(dir, 'git status --porcelain --untracked-files=no')).toMatch(/^MM gov\.yaml/m)
     expect(await git.mergeInProgress(dir)).toBe(true)
   })
-  it('N2.B and N2.C: with the step-5 bytes written back the same abort succeeds, staged or not', async () => {
-    for (const stage of [false, true]) {
-      const { dir, feat } = mergeable(`n2-${stage}`)
-      const before = treeHash(dir)
-      await git.mergeNoFf(dir, feat)
-      const step5 = readFileSync(join(dir, 'gov.yaml'), 'utf8')
-      writeFileSync(join(dir, 'gov.yaml'), 'decisions: []\nop: 1\nrow: 1\n'); if (stage) staged(dir, 'gov.yaml') // the failed write
-      writeFileSync(join(dir, 'gov.yaml'), step5)
-      if (stage) staged(dir, 'gov.yaml')
-      await git.mergeAbort(dir)
-      expect(treeHash(dir), `stage=${stage}`).toBe(before)
-      expect(await git.mergeInProgress(dir)).toBe(false)
-    }
+  // git tells a file changed by its time, in whole seconds, and reads its bytes only when the time is the index's. Without a
+  // refresh first, the abort refused a file put back byte for byte in a later second and took one put back in the same: this
+  // test failed when a second turned between the two (29 Nov 2026, once, in shard 4), and the Hub's one undo with it. So the time is set here.
+  const LATER = () => new Date(Date.now() + 5000)
+  it.each([[false, false], [false, true], [true, false], [true, true]])('N2.B and N2.C: with the step-5 bytes written back the same abort succeeds (staged %s, in a later second %s)', async (stage, later) => {
+    const { dir, feat } = mergeable()
+    const before = treeHash(dir)
+    await git.mergeNoFf(dir, feat)
+    const gov = join(dir, 'gov.yaml'), step5 = readFileSync(gov, 'utf8')
+    writeFileSync(gov, 'decisions: []\nop: 1\nrow: 1\n'); if (stage) staged(dir, 'gov.yaml') // the failed write
+    writeFileSync(gov, step5)
+    if (later) utimesSync(gov, LATER(), LATER())
+    if (stage) staged(dir, 'gov.yaml')
+    await git.mergeAbort(dir)
+    expect(treeHash(dir)).toBe(before)
+    expect(await git.mergeInProgress(dir)).toBe(false)
+  })
+  it('a file the merge changed that something only touched (a sync, a backup) does not stop the abort', async () => {
+    const { dir, feat } = mergeable()
+    const before = treeHash(dir)
+    await git.mergeNoFf(dir, feat)
+    for (const f of ['gov.yaml', 'other.txt']) utimesSync(join(dir, f), LATER(), LATER())
+    await git.mergeAbort(dir)
+    expect(treeHash(dir)).toBe(before)
+  })
+  it('an edit nobody staged, of a file the merge also changed, still stops it, in any second: the edit is kept and the index is as it was', async () => {
+    const { dir, feat } = mergeable()
+    await git.mergeNoFf(dir, feat)
+    const entries = () => sh(dir, 'git ls-files -s')
+    const was = entries()
+    writeFileSync(join(dir, 'gov.yaml'), 'a person is writing here\n'); utimesSync(join(dir, 'gov.yaml'), LATER(), LATER())
+    utimesSync(join(dir, 'other.txt'), LATER(), LATER())
+    await expect(git.mergeAbort(dir)).rejects.toThrow(/not uptodate/)
+    expect(readFileSync(join(dir, 'gov.yaml'), 'utf8')).toBe('a person is writing here\n')
+    expect(entries()).toBe(was)
+    expect(await git.mergeInProgress(dir)).toBe(true)
+  })
+  it('a conflict pending aborts too, with another file only touched', async () => {
+    const { dir } = mergeable()
+    commitFile(dir, 'gov.yaml', 'decisions: []\nmain: 1\n')
+    const before = treeHash(dir)
+    await expect(git.mergeNoFf(dir, 'feat')).rejects.toBeInstanceOf(git.GitExit)
+    utimesSync(join(dir, 'other.txt'), LATER(), LATER())
+    await git.mergeAbort(dir)
+    expect(treeHash(dir)).toBe(before)
+    expect(await git.mergeInProgress(dir)).toBe(false)
+  })
+  it('with the index locked by another git, it says git’s own words, and the merge stays pending', async () => {
+    const { dir, feat } = mergeable()
+    await git.mergeNoFf(dir, feat)
+    writeFileSync(join(dir, '.git', 'index.lock'), '')
+    await expect(git.mergeAbort(dir)).rejects.toThrow(/index\.lock/)
+    expect(await git.mergeInProgress(dir)).toBe(true)
+    rmSync(join(dir, '.git', 'index.lock'))
   })
   it('mergeAbort with no merge in progress throws git’s sentence', async () => {
     const { dir } = mergeable()

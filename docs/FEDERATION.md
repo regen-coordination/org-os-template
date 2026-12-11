@@ -234,8 +234,14 @@ it and never read back into it. Once the other side has a profile record, their 
 their files are only a cross-check. Without a profile record, their files decide. A read that fails never moves a
 link: the last reading stays, with its date.
 
-**The authority** is the network's lexicon domain. Until the network sets one, it is the placeholder
-`example.orgosnetwork`. Nothing under an `example.` authority is written to a live account: publishing refuses it.
+**The authority** is the network's lexicon domain, `orgosnetwork.org`, reversed: `org.orgosnetwork`. The two record
+types are `org.orgosnetwork.link` and `org.orgosnetwork.profile` (key `self`). Before 0.7.7 the authority was the
+placeholder `example.orgosnetwork`, which a live account refused, so no record was ever written under it. Publishing
+still refuses any `example.` authority on a live account.
+
+**Publishing is held.** `orgosnetwork.org` is not registered yet, so **Publish links** writes nothing and says so. One
+constant holds it (`NETWORK_NAME_HELD`, `packages/admin/lib/federation/links.mjs`), and a release changes it: no setting
+of one instance can. Reading other groups' records is not held.
 
 ### The migration list
 
@@ -277,7 +283,6 @@ Running it for real is a separate go, and it needs:
 - the hub council's join policy, decided and written in the hub's `join` block;
 - an atproto account for each org, named in its `kms.yaml` under `atproto`, with its app password in that server's
   environment (`ATPROTO_APP_PASSWORD`);
-- the network's lexicon domain. The placeholder `example.orgosnetwork` is refused on live accounts;
 - `networks` and `peers` at the top level of each `federation.yaml`. An instance that nests them under
   `federation:` is told to move them to the top level, and asking refuses until they are moved.
 

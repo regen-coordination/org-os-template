@@ -4,7 +4,7 @@
 // (`derived`), what its rules say (`evaluation`, and each rule as a sentence), which ops are stale, whether its branch
 // stands, whether it waits on the actor (`needsYou`), and what the actor may write now (`can`, the machine's answer).
 // Reading never writes, with two exceptions the spec asks for, both made inside the write lock: the page of a proposal
-// whose branch is missing builds it (the branch is a cache, §3.5), and the page of a proposal waiting on an outside
+// builds its branch (a cache, §3.5) where this process has not, and the page of a proposal waiting on an outside
 // system reads it and records what changed (P2-R12, §3.11 "Who triggers a read").
 
 import { HttpError } from '../errors.ts'
@@ -12,7 +12,7 @@ import { isKnown, type Actor } from '../actor.ts'
 import { Refusal } from '../changes/apply.ts'
 import { MachineRefusal } from '../machines.ts'
 import { readRuleContext } from '../governance/effective.ts'
-import { diffText, resolveRev, showFile } from '../git.ts'
+import { diffText, isAncestor, resolveRev, showFile } from '../git.ts'
 import type { RuleSummary } from '../changes/types.ts'
 import { currentOf } from '../changes/stage.ts'
 import { OUTCOME_TTL_MS } from '../systems/reader.ts'
@@ -243,6 +243,8 @@ export interface DetailDeps extends Pick<ProposeDeps, 'build' | 'startBranch'> {
   /** The last build a visit tried that failed, per proposal: the rev and the trunk tip it was tried at, and the note. A
    *  visit does not try again at the same rev and tip, which would fail the same way (and run the hooks again). */
   failedBuilds: Map<string, { rev: string; tip: string; note: string }>
+  /** The commit this process built for an open proposal's page, per proposal: of which ops, and on which commit. */
+  drawn: Map<string, { ops: string; from: string; commit: string }>
   /** Hosted (L9 §5.5): the branch a visit builds is authored by the Hub. */
   hosted?: boolean
   /** Writes are off (Lane 3 Task 11, C1): a visit builds no branch and records no system reading. */
@@ -287,49 +289,75 @@ async function visitRead(repo: string, actor: Actor, entry: Proposal, deps: Deta
   return attention
 }
 
-/** `git diff <trunk>...proposal/<id>`, building the branch first (inside the write lock) when the proposal is open and
- *  its branch is missing or outdated; null, with the reason, when there is no branch to diff. A build that failed at the
- *  proposal's rev and the trunk's tip is not tried again by a visit until one of them moves: its note is answered. */
+/** The diff of proposal `id` against the trunk. An open proposal's is drawn from a commit this process built from the ledger's
+ *  ops (inside the write lock, once per ops and place), never from what its branch holds: the branch only says where, its
+ *  parent when that is on the trunk and holds its current rev, else the trunk's tip. A closed one's is its branch, as kept; so is an open one's while writes are off, when it holds the rev.
+ *  Null, with the reason, when there is nothing to draw. A build that failed at the proposal's rev and the trunk's tip is
+ *  not tried again by a visit until one of them moves: its note is answered. */
 async function diffOf(repo: string, id: string, deps: DetailDeps): Promise<{ diff: string | null; note?: string }> {
   const trunk = await resolveTrunk(repo, deps.startBranch)
   const named = validTrunkName(trunk)
   if (named !== true) return { diff: null, note: `There is no diff to show: "${trunk}" cannot be the trunk: ${named}` }
   const ref = `refs/heads/proposal/${id}`
-  const outdated = async (entry: Proposal) => entry.state === 'open' && (await branchStateOf(repo, entry)) === 'missing'
   const read = () => entriesOf(repo).find(e => String(e.id) === id) ?? null
+  const draw = async (rev: string) => ({ diff: await diffText(repo, `refs/heads/${trunk}`, rev) })
   const first = read()
-  if (first && deps.readOnly && (await outdated(first))) return { diff: null, note: READ_ONLY_NO_DIFF(id) }
-  if (first && (await outdated(first))) {
+  if (first && first.state === 'open') {
+    /** Where the branch stands, if that is a commit of the trunk and the branch holds the current rev; else null. */
+    const standsOn = async (entry: Proposal, tip: string | null): Promise<string | null> => {
+      if (tip === null || (await branchStateOf(repo, entry)) === 'missing') return null
+      const parent = await resolveRev(repo, `${ref}^`)
+      return parent !== null && (await isAncestor(repo, parent, tip)) ? parent : null
+    }
+    /** The commit this process built of these ops, where the branch stands. */
+    const built = async (entry: Proposal): Promise<string | null> => {
+      const tip = await resolveRev(repo, `refs/heads/${trunk}`), known = deps.drawn.get(id)
+      if (!known || known.ops !== JSON.stringify(entry.ops) || known.from !== (await standsOn(entry, tip))) return null
+      return (await resolveRev(repo, `${known.commit}^{commit}`)) === null ? null : known.commit
+    }
+    const have = await built(first)
+    if (have) return draw(have)
+    if (deps.readOnly) return (await branchStateOf(repo, first)) === 'missing' ? { diff: null, note: READ_ONLY_NO_DIFF(id) } : draw(ref)
     // Built only under the lock, and only if, read again there, it still needs it: another request may have built it,
     // or revised the proposal, since the first look.
-    const note = await deps.withLock(async (): Promise<string | undefined> => {
+    const now = await deps.withLock(async (): Promise<{ commit: string } | { note: string } | null> => {
       const entry = read()
-      if (!entry || !(await outdated(entry))) return undefined
-      if (entry.ops.length === 0) return `There is no diff to show: proposal ${id} changes no file.`
+      if (!entry || entry.state !== 'open') return null
+      const there = await built(entry)
+      if (there) return { commit: there }
+      if (entry.ops.length === 0) return { note: `There is no diff to show: proposal ${id} changes no file.` }
       const tip = await resolveRev(repo, `refs/heads/${trunk}`)
-      if (tip === null) return `There is no diff to show: this repository has no branch "${trunk}" to build proposal/${id} on.`
+      if (tip === null) return { note: `There is no diff to show: this repository has no branch "${trunk}" to build proposal/${id} on.` }
       const tried = deps.failedBuilds.get(id)
-      if (tried && tried.rev === entry.rev && tried.tip === tip) return tried.note
-      try {
-        await (deps.build ?? buildBranch)(repo, { id, author: entry.author, ops: entry.ops as BranchProposal['ops'] }, tip, deps.hosted ? { ident: HOUSE_IDENT } : {})
-        deps.failedBuilds.delete(id)
-        return undefined
-      } catch (err) {
-        if (!(err instanceof Error)) throw err
-        // Every viewer reads the note: the field errors, never the local path a failed build used, which is logged here.
-        const { words, left } = buildFailureWords(err)
-        if (left) console.warn(`proposal/${id} could not be built for a page visit: ${left}`)
-        const failed = `There is no diff to show: proposal/${id} could not be built: ${words}`
-        deps.failedBuilds.set(id, { rev: String(entry.rev), tip, note: failed })
-        return failed
+      if (tried && tried.rev === entry.rev && tried.tip === tip) return { note: tried.note }
+      const places = [...new Set([(await standsOn(entry, tip)) ?? tip, tip])]
+      for (const [n, from] of places.entries()) {
+        try {
+          const made = await (deps.build ?? buildBranch)(repo, { id, author: entry.author, ops: entry.ops as BranchProposal['ops'] }, from, deps.hosted ? { ident: HOUSE_IDENT } : {})
+          deps.failedBuilds.delete(id)
+          const commit = made.made ?? made.tip
+          deps.drawn.set(id, { ops: JSON.stringify(entry.ops), from, commit })
+          return { commit }
+        } catch (err) {
+          if (!(err instanceof Error)) throw err
+          if (n < places.length - 1) continue
+          // Every viewer reads the note: the field errors, never the local path a failed build used, which is logged here.
+          const { words, left } = buildFailureWords(err)
+          if (left) console.warn(`proposal/${id} could not be built for a page visit: ${left}`)
+          const note = `There is no diff to show: proposal/${id} could not be built: ${words}`
+          deps.failedBuilds.set(id, { rev: String(entry.rev), tip, note })
+          return { note }
+        }
       }
+      return null
     })
-    if (note) return { diff: null, note }
+    if (now && 'note' in now) return { diff: null, note: now.note }
+    if (now) return draw(now.commit)
   }
   if ((await resolveRev(repo, ref)) === null) {
     return { diff: null, note: `There is no diff to show: proposal ${id} is ${first?.state ?? 'not in the ledger'}, and its branch proposal/${id} is not in this repository.` }
   }
-  return { diff: await diffText(repo, `refs/heads/${trunk}`, ref) }
+  return draw(ref)
 }
 
 /** GET /api/proposals/:id: the view, the diff, each op's record now, and a visit's system read. 404 for a proposal the ledger does not hold. */

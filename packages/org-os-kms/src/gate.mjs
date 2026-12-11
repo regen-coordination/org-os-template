@@ -6,6 +6,7 @@ import * as fw from './framework.mjs';
 import { packPublishRules } from './pack-publish.mjs';
 import { visibilityFloor } from './visibility.mjs';
 import { claimFloor } from './claims.mjs';
+import { unreviewedFloor } from './unreviewed.mjs';
 import { planeRole } from './planes/role.mjs';
 import { canonControl, applyCanonGate, CanonControlError } from './planes/canon-gate.mjs';
 
@@ -56,6 +57,15 @@ export async function selectPublic({ dir, config, all }) {
   // The claims floor (src/claims.mjs) sits beside it: a claim about a node is published only with the node's consent date and publish.claims on.
   let floor = visible.filter(({ schema, object }) => claimFloor(object, config, schema).ok);
   const withheld = { undeclared: eligible.length - declaredOnly.length, visibility: declaredOnly.length - visible.length, claims: visible.length - floor.length };
+  // `publish.unreviewed: marked` (src/unreviewed.mjs): an unreviewed note is selected only when it says so. Its reasons are the
+  // author's to read, so they are in `rejected` beside the instance gate's.
+  const unreviewed = [];
+  floor = floor.filter(({ schema, object, ref }) => {
+    const v = unreviewedFloor(object, schema, config);
+    if (!v.ok) unreviewed.push({ slug: slugFromRef(ref), reason: v.reason });
+    return v.ok;
+  });
+  if (unreviewed.length) withheld.unreviewed = unreviewed.length;
   // No role, but a canon-shaped knowledge base: the canon gate narrows too, so a draft cannot leave on the floors alone.
   let canonGate;
   if (planeRole(config) === null) {
@@ -70,7 +80,7 @@ export async function selectPublic({ dir, config, all }) {
   }
   const extra = canonGate ? { canonGate } : {};
   const gate = await loadInstanceGate(dir, config);
-  if (!gate) return { candidates: floor, rejected: [], gated: false, withheld, ...extra };
+  if (!gate) return { candidates: floor, rejected: unreviewed, gated: false, withheld, ...extra };
   const { passed, rejected } = applyGate(gate, floor, buildGateContext(all));
-  return { candidates: passed, rejected, gated: true, withheld, ...extra };
+  return { candidates: passed, rejected: [...unreviewed, ...rejected], gated: true, withheld, ...extra };
 }

@@ -27,11 +27,14 @@ let fakeStartAdmin: ReturnType<typeof vi.fn>
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'create-')))
   mkdirSync(join(root, 'into'))
+  // Its own git: the machine's address is not this test's creator's.
+  writeFileSync(join(root, 'gitconfig'), '[user]\n\tname = Ana Costa\n\temail = ana@alder.example\n')
+  vi.stubEnv('GIT_CONFIG_GLOBAL', join(root, 'gitconfig')); vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
   fakeStartAdmin = vi.fn(async () => ({ url: 'http://localhost:4999', stop: async () => {}, exited: new Promise<void>(() => {}) }))
   launcher = await startLauncher({ port: 0, frameworkDir: REAL_REPO, base: join(root, 'into'), startAdmin: fakeStartAdmin, assess: async () => clean })
   vi.mocked(scaffoldMod.scaffold).mockClear()
 })
-afterEach(async () => { await launcher.close(); rmSync(root, { recursive: true, force: true }) })
+afterEach(async () => { vi.unstubAllEnvs(); await launcher.close(); rmSync(root, { recursive: true, force: true }) })
 
 const create = (a: Record<string, unknown>, landing?: unknown) =>
   launcher.app.request(`http://127.0.0.1:${launcher.port}/api/launcher/create`, {
@@ -57,7 +60,7 @@ describe('creating an instance', () => {
     expect(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: target }).toString().trim()).toBe('1')
     expect(fakeStartAdmin).toHaveBeenCalledWith(realpathSync(target))
     const args = vi.mocked(scaffoldMod.scaffold).mock.calls[0]!
-    expect(args[2]).toEqual({ git: true })
+    expect(args[2]).toEqual({ git: true, author: true })
   }, 120_000)
 
   it('lands on the Federation page when the request carries a landing (no token in it)', async () => {

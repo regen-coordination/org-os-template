@@ -28,8 +28,8 @@ the instance dir so `kms.yaml` defaults and stored refs resolve.
      · `reviewed` (human checked it) · or **edit first** (fix fields, then promote).
 4. `… review promote <ref> --maturity <value> --reviewer <name>` — one object
    at a time. The CLI validates the merged object BEFORE writing (a refused
-   promotion writes nothing), clears `ai_assisted` on any reviewer-present
-   promotion (provenance.authorship keeps the AI history), and re-derives the index.
+   promotion writes nothing), writes `last_reviewed` only for a review (`reviewed`,
+   `field-informed`, `pattern-generating`), never clears `ai_assisted`, and re-derives the index.
    - **Refused by invariants?** The message names the conflict — usually a
      structural field must move first (e.g. a demotion to `raw` while
      `public_use` is still `reviewed-for-*`: reset `public_use` via the
@@ -45,6 +45,6 @@ the instance dir so `kms.yaml` defaults and stored refs resolve.
 - Never batch-promote. Each object is a decision.
 - Promotion to `reviewed` of MRV/carbon/funding/governance claims additionally
   needs the csis-review skill's high-risk pass — point the reviewer there.
-- `ai_assisted` clears on ANY reviewer-present promotion (even to `draft`) —
-  if the reviewer only skimmed, promote to `draft`/`candidate` honestly rather
-  than `reviewed`; the flag-clear means "a named human now answers for this".
+- `ai_assisted` is never cleared: a note an agent drafted and a person reviewed
+  says both. If the reviewer only skimmed, promote to `draft`/`candidate` rather
+  than `reviewed`. Never write `reviewed_by` or `last_reviewed` by hand.

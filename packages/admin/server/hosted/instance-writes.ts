@@ -133,6 +133,8 @@ export const INSTANCE_WRITES: readonly InstanceWrite[] = [
   instance('POST', '/api/knowledge/dry-read'),
   instance('POST', '/api/knowledge/entry/:type/:slug/prepare'),
   instance('POST', '/api/knowledge/entry/:type/:slug/apply'),
+  instance('POST', '/api/knowledge/sources'),
+  instance('POST', '/api/knowledge/loading/:id/take'),
   // A comment's "Turn into a task" writes a task (D-6).
   instance('POST', '/api/comments/:id/task'),
   // The private store's conversation and per-member state, and presence: what a read-only Hub still writes (D-6).

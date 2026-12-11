@@ -2,7 +2,7 @@
   "name": "organizational-os-template",
   "description": "GitHub-based operational workspace template with EIP-4824 compliance",
   "private": true,
-  "version": "0.7.6",
+  "version": "0.7.7",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -71,6 +71,7 @@
     "serve:site": "cd repos/refi-bcn-knowledge && npx quartz build --serve",
     "admin": "npm --prefix packages/admin run start --",
     "open": "npm --prefix packages/admin run open --",
+    "portal": "npm run portal --prefix packages/admin --",
     "admin:dev": "npm --prefix packages/admin run dev --",
     "house:backup": "npm --prefix packages/admin run house:backup --",
     "house:backup:key": "npm --prefix packages/admin run house:backup:key --",

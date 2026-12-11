@@ -47,7 +47,7 @@ describe('prepareEdit — nothing written, the change answered', () => {
   it('calls a move into the publishable set a publication, not a workspace edit', async () => {
     instance = makeKmsInstance()
     const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes',
-      { fields: { maturity: 'reviewed', public_use: 'reviewed-for-guidance' } }, { now: FIXTURE_NOW })
+      { fields: { maturity: 'reviewed', public_use: 'reviewed-for-guidance', ai_assisted: false } }, { now: FIXTURE_NOW })
     expect(edit.classes).toEqual(['workspace', 'publication'])
   })
 
@@ -61,6 +61,48 @@ describe('prepareEdit — nothing written, the change answered', () => {
   it('refuses an entry the canon does not hold', async () => {
     instance = makeKmsInstance()
     await expect(prepareEdit(instance.dir, 'encyclopedia-entry', 'nope', { fields: { audience: 'x' } })).rejects.toThrow(/No entry encyclopedia-entry\/nope/)
+  })
+})
+
+describe('kms’s own rules are asked of every edit here', () => {
+  const DRAFT = ['claim-evidence', 'seed-swap-notes'] as const // the fixture's agent draft: raw, ai_assisted
+  const CLAIMS = 'data/kb/claim-evidence.yaml'
+  const prepare = (fields: Record<string, unknown>) => prepareEdit(instance!.dir, ...DRAFT, { fields: fields as never }, { now: FIXTURE_NOW })
+  const AI = 'An agent drafted this note, so it is marked reviewed only by a person who answers for it. Nothing was written.'
+
+  it('an agent’s draft cannot be marked reviewed; with a person answering for it in the same edit, it can', async () => {
+    instance = makeKmsInstance()
+    await expect(prepare({ maturity: 'reviewed' })).rejects.toThrow(AI)
+    await expect(prepare({ maturity: 'reviewed', public_use: 'reviewed-for-explanation' })).rejects.toThrow(AI)
+    await expect(prepare({ maturity: 'reviewed', reviewed_by: 'steward-a' })).rejects.toThrow(AI)
+    await expect(prepare({ maturity: 'reviewed', last_reviewed: '2026-11-29' })).rejects.toThrow(AI)
+    expect((await prepare({ maturity: 'reviewed', reviewed_by: 'steward-a', last_reviewed: '2026-11-29' })).changes).toHaveLength(3)
+  })
+  it('nor by stamps that were already in it: the edit itself says who and when', async () => {
+    instance = makeKmsInstance(); const file = join(instance.dir, CLAIMS)
+    writeFileSync(file, readFileSync(file, 'utf8').replace('maturity: raw', "maturity: source-linked\n    reviewed_by: someone\n    last_reviewed: '2026-01-01'"))
+    for (const maturity of ['reviewed', 'field-informed']) await expect(prepare({ maturity }), maturity).rejects.toThrow(AI)
+  })
+
+  it('a raw note cannot be called reviewed-for-anything: kms’s words, and nothing written', async () => {
+    instance = makeKmsInstance()
+    await expect(prepare({ public_use: 'reviewed-for-explanation' })).rejects.toThrow(/A raw item cannot be public_use "reviewed-for-\*".* Nothing was written\./)
+  })
+
+  it('an apply asks them too, whatever its prepare answered, and the file is as it was', async () => {
+    instance = asRepo(makeKmsInstance())
+    const { base } = await prepare({ maturity: 'draft' })
+    const before = readFileSync(join(instance.dir, CLAIMS), 'utf8')
+    await expect(applyEdit(instance.dir, ...DRAFT, { fields: { maturity: 'reviewed' }, base }, STEWARD)).rejects.toThrow(AI)
+    expect(readFileSync(join(instance.dir, CLAIMS), 'utf8')).toBe(before)
+  })
+
+  it('an entry already against a rule can be edited, and put right: only what an edit adds is refused', async () => {
+    instance = makeKmsInstance()
+    const file = join(instance.dir, CLAIMS)
+    writeFileSync(file, readFileSync(file, 'utf8').replace('maturity: raw', 'maturity: reviewed'))
+    expect((await prepare({ audience: 'growers' })).changes).toHaveLength(1)
+    expect((await prepare({ ai_assisted: false })).changes).toHaveLength(1)
   })
 })
 
@@ -233,7 +275,7 @@ describe('an apply is judged by the house’s rules, as the tray’s is (R-45)',
     const file = join(instance.dir, 'data/kb/claim-evidence.yaml')
     const was = readFileSync(file, 'utf8')
     const head = execSync(`git -C "${instance.dir}" rev-parse HEAD`).toString()
-    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance' }
+    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance', ai_assisted: false }
     const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes', { fields }, { now: FIXTURE_NOW }, STEWARD)
     expect(edit.classes).toEqual(['workspace', 'publication'])
     expect(edit.rule).toMatchObject({ direct: false })
@@ -275,7 +317,7 @@ describe('the canon is written from its entry page only (review C-1, PF-R1)', ()
 
   it('refuses a data/kb file op at staging, naming the entry page, and stages nothing', async () => {
     instance = ruled(asRepo(makeKmsInstance()))
-    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance' }
+    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance', ai_assisted: false }
     const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes', { fields }, { now: FIXTURE_NOW }, STEWARD)
     // The entry page holds this edit for the publication rule …
     expect(edit.rule).toMatchObject({ direct: false })
@@ -299,7 +341,7 @@ describe('the canon is written from its entry page only (review C-1, PF-R1)', ()
 
   it('refuses one at apply as well, writing nothing: a file op staged before this ruling never applies', async () => {
     instance = ruled(asRepo(makeKmsInstance()))
-    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance' }
+    const fields = { maturity: 'reviewed', public_use: 'reviewed-for-guidance', ai_assisted: false }
     const edit = await prepareEdit(instance.dir, 'claim-evidence', 'seed-swap-notes', { fields }, { now: FIXTURE_NOW }, STEWARD)
     const file = join(instance.dir, edit.file)
     const was = readFileSync(file, 'utf8')

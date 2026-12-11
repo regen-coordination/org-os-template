@@ -1,5 +1,7 @@
 /** The gate, read-only: the dry read and the plan are the real selection computed in memory, and every one of these
  *  calls leaves the instance byte for byte as it was. */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dryRead, previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
 import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
@@ -70,6 +72,16 @@ describe('publishPlan — what a run would do, and the command that does it', ()
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.report).toMatchObject({ gate: { passed: 6, rejected: 0 }, static: { status: 'planned', dir: 'public' }, atproto: { created: 1, deleted: 2 } })
     expect(plan.from[0]).toContain('kms selectPublic')
+  })
+
+  it('refuses where kms refuses: the record of what is published is another account’s', async () => {
+    instance = makeKmsInstance()
+    const kms = join(instance.dir, 'kms.yaml')
+    writeFileSync(kms, readFileSync(kms, 'utf8').replaceAll('did:plc:exampledao', 'did:plc:othername'))
+    const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
+    expect(plan.ok).toBe(false)
+    expect(plan.refused).toContain('did:plc:exampledao')
+    expect(plan.refused).toContain('did:plc:othername')
   })
 
   it('refuses where kms refuses: a canon publishes nothing itself', async () => {

@@ -1,0 +1,27 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Shelf portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter shelf`.
+# One subject, several libraries: each note stays in its own library and links back; nothing is copied. Its
+# boards read the network's index (build with --index), on the subject named below.
+portal: 2
+starter: shelf
+about: "{{name}}"
+theme: plain
+copy:
+  title: "{{name}}"
+  eyebrow: "A shelf"
+  headline: "One sentence: the subject, and who keeps notes on it."
+boards:
+  - kind: libraries
+    source: { index: { subject: "{{name}}" } }
+  - kind: notes
+    source: { index: { subject: "{{name}}", limit: 20 } }
+  - kind: cites
+    source: { index: { subject: "{{name}}" } }
+  - kind: add
+    heading: Put notes on this shelf
+    source:
+      list:
+        - { title: "Keep the note in your own library", text: "Reviewed, with its source." }
+        - { title: "Give it this shelf's subject", text: "The subject's id, as the network's vocabulary spells it." }
+        - { title: "Publish it from your group's account", text: "The shelf reads it from there; you can withdraw it." }
+audience: public

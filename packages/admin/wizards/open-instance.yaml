@@ -47,6 +47,15 @@ steps:
         options:
           - { value: en, label: English }
           - { value: pt-BR, label: Português (Brasil) }
+      - id: library
+        label: Knowledge library
+        kind: choice
+        options:
+          - { value: none, label: No library, help: "An organization's records only. A library can be added later." }
+          - { value: plain, label: A knowledge library, help: "Notes with their sources, reviewed by people before they are shown." }
+          - { value: needs-offers, label: A library with needs and offers, help: "Also what groups need and can offer. Nothing of either is shown until the group says so." }
+          - { value: places, label: A library with places, help: "Also places and the data kept about them. A pilot." }
+      - { id: address, label: Address of its public files, kind: text, help: "Where the files anyone may read will be served: https://, and a real host. They carry it, and whoever reads them believes it. Leave it empty until you know it: no public file is written without it." }
       - { id: license, label: Licence, kind: text, help: "An SPDX identifier, as in a LICENSE file. MIT unless you say otherwise." }
       - { id: folder, label: Folder to create, kind: text, required: true, help: The command refuses a folder that already holds files. It never deletes or overwrites. }
   - id: you
@@ -55,7 +64,7 @@ steps:
     writes: Nothing yet.
     fields:
       - { id: operatorName, label: Your name, kind: text, required: true }
-      - { id: email, label: Git email, kind: email, required: true, help: "Links you to the first member record, so the platform lets you edit." }
+      - { id: email, label: Git email, kind: email, required: true, help: "The address git commits with here. The new instance knows you by it: claim your handle when it opens." }
 review:
   title: The command, and the file it reads
   ask: Save the draft as draft.yaml, then run the command from the framework's folder. This app does not run it.

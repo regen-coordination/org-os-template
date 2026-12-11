@@ -75,14 +75,16 @@ export function sameAddress(a, b) {
   return false
 }
 
-/** Every way another instance could point at this one: its folder and each git remote.
- *  @param {string} root @param {string[]} remotes @param {PeerIO} io @returns {Address[]} */
-export function selfAddresses(root, remotes, io) {
+/** Every way another instance could point at this one: its folder, each git remote, and its own public address
+ *  (`identity.url`, when it is a public https URL; written with or without its `/.well-known/federation.json`).
+ *  @param {string} root @param {string[]} remotes @param {PeerIO} io @param {unknown} [identityUrl] @returns {Address[]} */
+export function selfAddresses(root, remotes, io, identityUrl) {
   /** @type {Address[]} */
   const out = [{ kind: 'path', path: io.resolve(root, '.') }]
-  for (const remote of remotes) {
-    const a = addressOf(remote, root, io)
-    if (a) out.push(a)
+  const add = (/** @type {Address | null} */ a) => { if (a && !out.some(b => sameAddress(a, b))) out.push(a) }
+  for (const remote of remotes) add(addressOf(remote, root, io))
+  if (typeof identityUrl === 'string' && isPublicUrl(identityUrl)) {
+    add(addressOf(identityUrl.trim().replace(/\/\.well-known\/federation\.json\/?$/i, ''), root, io))
   }
   return out
 }

@@ -1,0 +1,47 @@
+# Invented funds: one reviewed (Home A's Safe, with an invented address and page), one draft (Home A's pool), one of a
+# home that is not reviewed (Home B), one of a project (alpha), one with a placeholder address (never carried).
+entries:
+  a-safe:
+    title: Home A's Safe
+    kind: safe-multisig
+    chain: Gnosis
+    address: '0x00000000000000000000000000000000000000a1'
+    url: https://safe.example/a
+    of: home-a
+    status: active
+    signers: 3
+    line: Home A's multisig.
+    maturity: reviewed
+    last_reviewed: '2026-11-07'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md
+    provenance: { origin: repos/test-src/orgs.md, sources: ['https://records.example/a/funds'] }
+  a-pool:
+    title: Home A's pool
+    kind: gardens-pool
+    chain: Optimism
+    of: home-a
+    status: paused
+    line: Drained in full.
+    maturity: draft
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md
+  b-safe:
+    title: Home B's Safe
+    kind: safe-multisig
+    of: home-b
+    status: active
+    maturity: reviewed
+    last_reviewed: '2026-11-07'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md
+  alpha-vault:
+    title: Alpha's vault
+    kind: octant-vault
+    address: TBD
+    of: alpha
+    status: early
+    maturity: reviewed
+    last_reviewed: '2026-11-07'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/orgs.md

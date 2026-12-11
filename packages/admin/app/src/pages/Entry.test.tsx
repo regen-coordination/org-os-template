@@ -322,3 +322,44 @@ describe('the entry page while the Hub\'s writes are off', () => {
     })
   }
 })
+
+describe('on the shelf (the window, W1): the same subject across groups, in the aside', () => {
+  const READING = { configured: true, problem: null, readAt: '2026-11-28T06:00:00.000Z', days: 0, state: 'fresh' as const, accounts: 3 }
+  const SHARED = {
+    uri: 'at://did:plc:atlas/org.atlas.kb.resource/r1', did: 'did:plc:atlas', library: 'Atlas Seed Cooperative', kind: 'resource',
+    title: 'Running a matching round on a shoestring', date: { at: '2026-11-21T06:00:00.000Z', by: 'first-read' as const },
+    source: 'https://example.org/round-two-report', cites: [], page: null, subject: 'funding-public-goods',
+  }
+  const SHELF = 'GET /api/knowledge/across/entry/encyclopedia-entry/living-mulch'
+  const region = (name: string) => screen.findByRole('region', { name })
+
+  it('other groups’ notes on its subject, the line that touches this entry, and the way to the shelf', async () => {
+    fetchRoutes(routes({ [SHELF]: { reading: READING, subject: 'funding-public-goods', theirs: [SHARED],
+      lines: [{ from: 'encyclopedia-entry/living-mulch', to: SHARED.uri, kind: 'same-source', source: SHARED.source }] } }))
+    at()
+    const shelf = await region('In the collection')
+    expect(within(shelf).getByText('Running a matching round on a shoestring')).toBeTruthy()
+    expect(within(shelf).getByText(/both read https:\/\/example.org\/round-two-report with this note — a shared source, not a citation/)).toBeTruthy()
+    expect(within(shelf).getByRole('link', { name: 'open the collection' }).getAttribute('href')).toBe('/c/knowledge/across/funding-public-goods')
+  })
+
+  it('no subject: says it is on no shelf', async () => {
+    fetchRoutes(routes({ [SHELF]: { reading: READING, subject: null, theirs: [], lines: [] } }))
+    at()
+    expect(within(await region('In the collection')).getByText('This entry names no subject, so it is in no collection.')).toBeTruthy()
+  })
+
+  it('a subject no other group has published on: says so', async () => {
+    fetchRoutes(routes({ [SHELF]: { reading: READING, subject: 'funding-public-goods', theirs: [], lines: [] } }))
+    at()
+    expect(within(await region('In the collection')).getByText('No other group the index reads has published on funding-public-goods.')).toBeTruthy()
+  })
+
+  it('no index set: no section at all', async () => {
+    fetchRoutes(routes({ [SHELF]: { reading: { ...READING, configured: false, problem: 'No index.', readAt: null, state: 'unknown', days: null }, subject: 'funding-public-goods', theirs: [], lines: [] } }))
+    at()
+    await screen.findByRole('heading', { level: 1, name: 'Living mulch' })
+    await screen.findByRole('region', { name: 'References' })
+    expect(screen.queryByRole('region', { name: 'In the collection' })).toBeNull()
+  })
+})

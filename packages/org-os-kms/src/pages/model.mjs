@@ -9,6 +9,7 @@ import { publicViewOf } from '../claims.mjs';
 import { FIELD_MAP } from '../atproto/standard-site.mjs';
 import { REF_ARRAY_FIELDS } from '../refs.mjs';
 import { slugFromRef } from '../manifest.mjs';
+import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown, bothWord, hasOpenLink, markedOnly } from '../unreviewed.mjs';
 import { labelFor, kindLabel, MATURITY_MARK, CAVEATS, glyphFor, publicUseWord } from './labels.mjs';
 // the map's age words ("10 min", "2 h", "3 d"): one clock vocabulary across the house. This module is loaded only
 // with the pages, which draw anyway (R-38), so reaching the map package here costs nothing vendored alone.
@@ -42,7 +43,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
   // ── pass 1: one entry per item, without relations ───────────────────────────
   const entries = pool.map((it) => {
     const { schema, ref } = it;
-    const o = publicViewOf(it.object, { schema, publisher: config.publish?.claim_publisher });
+    const o = publicViewOf(asShown(it.object, config), { schema, publisher: config.publish?.claim_publisher });
     const slug = slugFromRef(ref);
     const id = String(o.id ?? slug);
     const settings = config.atproto?.standard_site;
@@ -73,13 +74,22 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
       origin._read = !!rd?.ok_at ? (conn?.name ?? did) : null;
     }
     const internal = preview && !publicRefs.has(ref);
-    const mat = MATURITY_MARK[o.maturity] ?? null;
+    // publish.unreviewed: marked — the entry says nobody reviewed it wherever its mark is drawn (lists, related rows, About).
+    const marked = markedOnly(config) && o.public_use === MARKED;
+    const sourceless = marked && !hasOpenLink(it.object);
+    // What an agent drafted is never said to be reviewed alone: with a review's day it says both, without one it is unreviewed.
+    const said = agentsReview(o);
+    const unreviewed = marked || said === 'unreviewed';
+    const both = !unreviewed && said === 'both';
+    const base = MATURITY_MARK[o.maturity] ?? null;
+    const mat = unreviewed ? { shape: 'aged', word: UNREVIEWED } : both ? { ...base, word: bothWord(base.word) } : base;
+    const caveat = sourceless ? NO_SOURCE : unreviewed && !marked ? UNREVIEWED_CAVEAT : both ? `${mat.word}. ${CAVEATS[o.public_use] ?? ''}`.trim() : CAVEATS[o.public_use] ?? null;
     const atUri = manifest?.objects?.[id]?.atUri ?? null;
     const updated = typeof (o.updated ?? o.last_reviewed) === 'string' ? (o.updated ?? o.last_reviewed).slice(0, 10) : null;
     const e = {
       schema, id, slug, title: String(o.title ?? slug), summary, lead, kindLabel: kindLabel(schema), glyphType: glyphFor(schema, entities),
       pageType: o.page_type ?? null, maturity: o.maturity ?? null, mark: mat, publicUse: o.public_use ?? null,
-      caveat: CAVEATS[o.public_use] ?? null, deprecated: null, updated,
+      caveat, deprecated: null, updated, ...(unreviewed ? { unreviewed } : {}), ...(sourceless || (unreviewed && !marked) ? { saysUnreviewed: true } : {}), ...(both ? { both } : {}),
       href: `k/${schema}/${id}.html`, apiHref: `api/${schema}/${id}.json`, atUri, internal,
       awaiting: preview && fw.isAwaitingReview(it.object), origin, body, extra,
       related: [], backlinks: [], neighbours: { items: [], more: 0 }, about: [], cite: null,
@@ -148,7 +158,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     const lab = e._lab;
     const row = (l, v) => (v ? [[l, v]] : []);
     e.about = [...row(lab('kind'), e.kindLabel), ...row(lab('page_type'), e.pageType ? kindLabel(e.pageType) : null), ...row(lab('maturity'), e.mark?.word ?? e.maturity),
-      ...row(lab('public_use'), publicUseWord(e.publicUse)), ...row(lab('currentness'), asText(e._o.currentness)), ...row(lab('audience'), asText(e._o.audience)),
+      ...row(lab('public_use'), e.saysUnreviewed ? UNREVIEWED : publicUseWord(e.publicUse)), ...row(lab('currentness'), asText(e._o.currentness)), ...row(lab('audience'), asText(e._o.audience)),
       ...row(lab('steward'), asText(e._o.steward)), ...row(lab('record'), e.atUri)];
   }
 

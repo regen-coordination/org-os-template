@@ -10,6 +10,14 @@
 // wizard's own status line (WizardFrame, role=status) is read the same way. Whether a screen reader speaks it is the
 // operator's check (VoiceOver/NVDA, §8 of the execution brief).
 //
+// Then the network's portal (iteration 4c, the rim radial): /portal with the demo's network as its model (the rim
+// fixture, served for /api/portal and /api/portal/members), the members' preview and the public view, at rest and with
+// the centre's, a person's, joint fundraising's and a network's panel open (a row of it opened), at each width and theme.
+// The board's plate above the radial (iteration 4g) is in every run, drawn (its toggles off, its homes open, iteration 4m;
+// the people also connected in their one card); once more with every toggle on (iteration 4h) and once more with the
+// people also connected opened from their card (iteration 4j); and once more with a person's card on it pointed at, its
+// links shown.
+//
 // Usage, from packages/admin:  npm run e2e:a11y           (every route and group)
 //                              npm run e2e:a11y -- --only /systems,/parts/rows
 import { chromium, type Browser, type Page } from 'playwright-core'
@@ -18,6 +26,7 @@ import { GROUPS } from '../../app/src/parts/groups/list.ts'
 import { startFixture } from './setup.mts'
 import { acceptanceRoutes, GOVERNANCE, SYSTEMS, seed, settle, viewAsPublic, type AcceptanceRoute } from './seed.mts'
 import { PINNED, THEMES, WIDTHS } from './shoot.mts'
+import { PORTAL_RIM_MEMBERS, PORTAL_RIM_PUBLIC } from '../../app/src/test/fixtures/house/portalRim.ts'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -92,6 +101,120 @@ try {
         for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${label(r)} at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
       }
       await ctx.close()
+    }
+  }
+
+  // the network's portal, the rim radial with its panels
+  if (!only || only.has('/portal')) {
+    // the panels opened in turn (iteration 4k): the centre, a person (a chip of the centre's panel), the bridges, a network
+    // it reaches; a project the fundraising is with (members only: in public nobody confirmed brings it)
+    const PANELS = ['Reeds Hearthold Commons', 'Nia', 'People of the RHC', 'Joint fundraising', 'Reeds Cooperations', 'Reach Guild', 'Willow']
+    for (const width of WIDTHS) {
+      for (const theme of THEMES) {
+        const ctx = await browser.newContext({ viewport: { width, height: width >= 1200 ? 900 : 844 }, colorScheme: theme, reducedMotion: 'reduce', ...PINNED })
+        await ctx.addInitScript('globalThis.__name = (f) => f')
+        await ctx.route('**/api/portal/members', r => r.fulfill({ json: PORTAL_RIM_MEMBERS }))
+        await ctx.route('**/api/portal', r => r.fulfill({ json: PORTAL_RIM_PUBLIC }))
+        const page = await ctx.newPage()
+        for (const [view, path] of [['members', '/portal?view=members'], ['public', '/portal']] as const) {
+          const where = `the network's portal (${view})`
+          try {
+            await page.goto(`${fx.base}${path}`)
+            await page.locator('#network button.rim-node').first().waitFor()
+            // the board's plate, drawn (not its still lists)
+            await page.locator('.portal-plate .react-flow__node').first().waitFor()
+            await page.waitForTimeout(200)
+          } catch (err) { problems.push(`${where} ${width} ${theme}: did not draw: ${(err as Error).message.split('\n')[0]}`); continue }
+          // a person's card on the board pointed at: their links drawn and labelled
+          const lu = page.locator('.portal-plate .react-flow__node[data-id="person-1"]')
+          if (!(await lu.count())) problems.push(`${where} ${width} ${theme}: no person card on the board`)
+          else {
+            await lu.scrollIntoViewIfNeeded()
+            await lu.hover()
+            await page.waitForTimeout(100)
+            runs++
+            for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with a person's card pointed at on the board at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+            await page.mouse.move(0, 0)
+          }
+          // every toggle of the board on (iteration 4h): its secondary groups drawn; then off again for the panels
+          const toggles = page.locator('.portal-plate .portal-plate-show button[aria-pressed]')
+          const n = await toggles.count()
+          if (n !== 3) problems.push(`${where} ${width} ${theme}: ${n} toggles on the board, not 3`)
+          // the board at rest (iteration 4m): every home open, no control on it; the people also connected one card (members),
+          // a button on it with aria-expanded
+          const closed = page.locator('.portal-plate .hnode-fold[aria-expanded="false"]')
+          if (view === 'members' && (await closed.count()) !== 1) problems.push(`${where} ${width} ${theme}: ${await closed.count()} closed cards on the board at rest, not 1 ("Also connected")`)
+          runs++
+          for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with the board at rest at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+          for (let i = 0; i < n; i++) await toggles.nth(i).click()
+          await page.locator('.portal-plate [data-node-id^="docs/"]').first().waitFor().catch(() => problems.push(`${where} ${width} ${theme}: toggles on, no document card`))
+          await page.waitForTimeout(150)
+          runs++
+          for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with every board toggle on at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+          // the people also connected opened, then closed again
+          for (let left = await closed.count(); left > 0; left = await closed.count()) {
+            await closed.first().click()
+            await page.waitForFunction(k => document.querySelectorAll('.portal-plate .hnode-fold[aria-expanded="false"]').length === k - 1, left, { timeout: 5000 }).catch(() => problems.push(`${where} ${width} ${theme}: a fold did not open`))
+            if (problems.length > 200) break
+          }
+          await page.waitForTimeout(150)
+          runs++
+          for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with the people also connected open and every board toggle on at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+          const opened = page.locator('.portal-plate .hnode-fold[aria-expanded="true"]')
+          for (let left = await opened.count(); left > 0; left = await opened.count()) {
+            await opened.first().click()
+            await page.waitForFunction(k => document.querySelectorAll('.portal-plate .hnode-fold[aria-expanded="true"]').length === k - 1, left, { timeout: 5000 }).catch(() => problems.push(`${where} ${width} ${theme}: a fold did not close`))
+            if (problems.length > 200) break
+          }
+          for (let i = 0; i < n; i++) await toggles.nth(i).click()
+          await page.waitForTimeout(100)
+          // a node of the radial pointed at (iteration 4k): its ties and what they reach lit, the quiet line drawn
+          const reach = page.locator('#network button.rim-node', { has: page.locator('.hnode-n', { hasText: /^Reach Guild$/ }) })
+          if (!(await reach.count())) problems.push(`${where} ${width} ${theme}: no Reach Guild on the radial`)
+          else {
+            await reach.scrollIntoViewIfNeeded()
+            await reach.hover()
+            await page.waitForTimeout(100)
+            runs++
+            for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where} with Reach Guild pointed at on the radial at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+            await page.mouse.move(0, 0)
+          }
+          for (const open of ['', ...PANELS]) {
+            if (open) {
+              // a person's panel opens from the centre's: its chip
+              const person = open === 'Nia'
+              if (person) {
+                await page.locator('#network button.rim-centre').click()
+                await page.locator('.rim-panel:not([hidden])').waitFor()
+              }
+              const button = person
+                ? page.locator('.rim-panel:not([hidden]) .rim-group[aria-label="People"] button.portal-pill', { hasText: /^Nia/ })
+                : page.locator('#network button.rim-node', { has: page.locator('.hnode-n', { hasText: new RegExp(`^${open}$`) }) })
+              // a panel the run names must be there to open: a renamed fixture fails here, not silently (Willow is not in public)
+              if (!(await button.count())) { if (!(open === 'Willow' && view === 'public')) problems.push(`${where} ${width} ${theme}: no node "${open}" to open`); continue }
+              await button.click()
+              // the people's pill on the arc opens in place (4o), a pill per person inside; on a narrow stage, its panel
+              const inPlace = open === 'People of the RHC' && (await page.locator('#network .rim-pill-open').count()) > 0
+              await page.locator(inPlace ? '#network .rim-pill-open:not([hidden])' : '.rim-panel:not([hidden])').waitFor()
+              const row = page.locator('.rim-panel:not([hidden]) details.portal-prow:not([open]) > summary').first()
+              if (await row.count()) await row.click()
+              // the pointer off the rows it landed on (a hovered row is mid-fade for the length of the transition)
+              await page.mouse.move(0, 0)
+              await page.waitForTimeout(300)
+              // the people's pill opened (4o; on a narrow stage its panel, 4n): a person's pill focused, only their lines lit,
+              // their name on them
+              if (open === 'People of the RHC') {
+                await page.locator(inPlace ? '#network .rim-pill-open button.portal-pill' : '.rim-panel:not([hidden]) .rim-group[aria-label="People"] button.portal-pill').first().focus()
+                await page.waitForTimeout(100)
+              }
+            }
+            runs++
+            for (const v of await axe(page)) problems.push(`${v.id} (${v.impact}) on ${where}${open ? ` with ${open} open` : ''} at ${width} ${theme}: ${v.help} — ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)
+            if (open) { await page.keyboard.press('Escape'); await page.waitForTimeout(50) }
+          }
+        }
+        await ctx.close()
+      }
     }
   }
 

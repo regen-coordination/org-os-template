@@ -1,0 +1,24 @@
+# idea — an idea, proposal or hatched project as its home records it. The proposer is in the people file.
+id: idea
+version: 0.1.0
+extends: frontmatter
+description: An idea as its home organisation records it.
+required: [title, home, stage, home_status]
+fields:
+  home: { type: string }               # organization slug
+  stage:
+    enum: [idea, proposal, project]    # derived: surfaced -> idea; proposed|approved -> proposal; developing|hatched -> project
+  home_status: { type: string }        # the home's own word, verbatim
+  outcome:
+    enum: [parked, declined, withdrawn, done, stopped]
+  home_record: { type: string }        # "<instance>:<id>"
+  home_proposal: { type: string }
+  proposer_consent:
+    enum: [yes, no, unasked]
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  consent_note: { type: string }       # PRIVATE (framework PRIVATE_FIELDS): date and channel of the yes
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

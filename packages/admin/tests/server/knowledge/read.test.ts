@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 import { previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
-import { readEntry, readKnowledge } from '../../../server/knowledge/read.ts'
+import { readEntry, readKnowledge, readShelfNotes } from '../../../server/knowledge/read.ts'
 import { FIXTURE_NOW, makeBareRepo, makeKmsInstance, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
@@ -21,6 +21,14 @@ describe('readKnowledge — the collection', () => {
     expect(view.sentence).toBe('Field notes and practice from the Example DAO growers.')
     expect(view.counts).toMatchObject({ entries: 8, published: 6, awaiting: 1, internal: 1, draft: 0, kinds: 6, sources: 1 })
     expect(view.lanes.map(l => [l.id, l.count])).toEqual([['draft', 0], ['awaiting', 1], ['published', 6], ['internal', 1]])
+  })
+
+  it('draws Reviewed between Awaiting review and Published, only when something is in it', async () => {
+    instance = makeKmsInstance()
+    const p = join(instance.dir, 'data/kb/claim-evidence.yaml'); writeFileSync(p, readFileSync(p, 'utf8').replace('maturity: raw', 'maturity: reviewed').replace('ai_assisted: true', 'ai_assisted: false'))
+    const view = await readKnowledge(instance.dir, { now: FIXTURE_NOW })
+    expect(view.lanes.map(l => [l.id, l.word, l.count])).toEqual([['draft', 'Draft', 0], ['awaiting', 'Awaiting review', 0], ['reviewed', 'Reviewed', 1], ['published', 'Published', 6], ['internal', 'Internal only', 1]])
+    expect(view.lanes[2]!.movesOn).toBe('Moves on: someone puts it forward.')
   })
 
   it('names each row’s reason, so the standline’s second line is the data’s', async () => {
@@ -124,6 +132,23 @@ describe('readKnowledge — the collection', () => {
 })
 
 describe('readEntry — one entry, as the record draws it', () => {
+  it('holds what the note says first, under its own name, whatever field its kind says it in (the look of 29 Nov)', async () => {
+    instance = makeKmsInstance()
+    const body = async (type: string, slug: string) => (await readEntry(instance!.dir, type, slug, { now: FIXTURE_NOW })).body.map(b => [b.field, b.text])
+    expect(await body('claim-evidence', 'seed-swap-notes')).toEqual([['claim', 'Swaps raise local variety.'], ['evidence', 'Counted at the autumn swap.']])
+    expect((await body('encyclopedia-entry', 'living-mulch'))[0]).toEqual(['summary', 'A cover crop kept growing between rows to hold soil and feed the next planting.'])
+    expect((await body('option-entry', 'three-sisters-guild'))[0]).toEqual(['use_cases', 'Small beds with a trellis.'])
+    expect((await readEntry(instance.dir, 'claim-evidence', 'seed-swap-notes', { now: FIXTURE_NOW })).body[0]!.label).toBe('Claim')
+  })
+
+  it('a note that says nothing of its own has no body, and the public face keeps its own lead and body apart', async () => {
+    instance = makeKmsInstance()
+    expect((await readEntry(instance.dir, 'resource', 'seed-saving', { now: FIXTURE_NOW })).body).toEqual([])
+    const face = (await readEntry(instance.dir, 'encyclopedia-entry', 'living-mulch', { now: FIXTURE_NOW })).publicFace
+    expect(face.lead).toBe('A cover crop kept growing between rows to hold soil and feed the next planting.')
+    expect(face.body.map(b => b.field)).toEqual(['known_tensions'])
+  })
+
   it('puts the broken reference and the internal one on the record, with the fix in words', async () => {
     instance = makeKmsInstance()
     const view = await readEntry(instance.dir, 'encyclopedia-entry', 'living-mulch', { now: FIXTURE_NOW })
@@ -236,5 +261,52 @@ describe('a canon-shaped instance with no plane role: kms-admin shows what publi
     expect(row('draft-note').lane).not.toBe('published')
     expect(row('draft-note').why).not.toBe('in the selection')
     await expect(previewEntry(instance.dir, 'resource', 'draft-note', { now: FIXTURE_NOW })).rejects.toThrow(/No published entry resource\/draft-note/)
+  })
+})
+
+describe('readShelfNotes — the group’s own notes for the window’s shelf (W1)', () => {
+  /** Give living-mulch a subject and a web source, in the temp instance only. */
+  const withSubject = (dir: string) => {
+    const file = join(dir, 'data/kb/encyclopedia-entry.yaml')
+    const doc = parse(readFileSync(file, 'utf8'))
+    doc.entries['living-mulch'].domain = 'funding-public-goods'
+    doc.entries['living-mulch'].provenance = { origin: 'https://Example.org/report/' }
+    writeFileSync(file, stringify(doc))
+  }
+
+  it('carries each note’s subject, its source and the AT-URIs it names, in every lane', async () => {
+    instance = makeKmsInstance()
+    withSubject(instance.dir)
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    if (!read.configured) throw new Error(read.reason)
+    expect(read.did).toBe('did:plc:exampledao')
+    expect(read.instance).toBe('Example DAO Commons')
+    const living = read.notes.find(n => n.slug === 'living-mulch')!
+    expect(living).toMatchObject({ subject: 'funding-public-goods', source: 'https://example.org/report', lane: 'published', id: 'encyclopedia-entry/living-mulch' })
+    expect(living.cites).toEqual(['at://did:plc:hillsidepeer/org.hillside.resource/seedsaving1'])
+    expect(read.notes.find(n => n.slug === 'staff-handbook')).toMatchObject({ lane: 'internal', subject: null, source: null })
+    expect(read.notes.find(n => n.slug === 'seed-swap-notes')!.lane).toBe('awaiting')
+  })
+
+  it('leaves out the copies kms read from a peer: they are another library’s, not yours', async () => {
+    instance = makeKmsInstance()
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    if (!read.configured) throw new Error(read.reason)
+    expect(read.notes.some(n => n.slug === 'seed-saving')).toBe(false)
+    expect(read.notes.every(n => n.peer === null)).toBe(true)
+    expect(read.notes).toHaveLength(7)
+  })
+
+  it('writes nothing', async () => {
+    instance = makeKmsInstance()
+    const before = instance.snapshot()
+    await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    expect(instance.snapshot()).toEqual(before)
+  })
+
+  it('a repository with no canon says so in one sentence', async () => {
+    instance = makeBareRepo()
+    const read = await readShelfNotes(instance.dir, { now: FIXTURE_NOW })
+    expect(read.configured).toBe(false)
   })
 })

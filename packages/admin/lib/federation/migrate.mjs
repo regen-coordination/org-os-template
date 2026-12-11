@@ -20,7 +20,7 @@ import { isPublishedPeer } from '../standards/federation.mjs'
 /** @typedef {{ readingOf: (did: string) => { handle: string | null, names?: ProfileName[] } | null,
  *   didOfHandle: (handle: string) => string | null, theirDid?: (url: string) => string | null, now?: Date }} AtprotoView
  *  what confirmed checks left in the caches: a DID's last reading (the handle its document claims, and `names`, the
- *  addresses its own profiles name: `example.orgosnetwork.profile` `instance`/`homepage`, `app.certified.actor.organization`
+ *  addresses its own profiles name: `PROFILE_NSID`'s `instance`/`homepage`, `app.certified.actor.organization`
  *  `urls[].url`), a handle's DID, kept only after it was checked both ways (Task 3, R7), and `theirDid`, the `did` a
  *  peer url's own federation.json carried at the last confirmed read. `now` dates a profile listing against the TTL. */
 /** @typedef {{ theirDid?: (peer: Peer) => string | null, atproto?: AtprotoView,

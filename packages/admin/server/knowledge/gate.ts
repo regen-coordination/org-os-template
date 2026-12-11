@@ -49,7 +49,7 @@ async function inputs(repo: string, now: string) {
 /** The public face of one entry — the projected object, exactly as the commons renders it (K-7, K-13). */
 export async function previewEntry(repo: string, type: string, slug: string, opts: { now?: string } = {}): Promise<{ entry: PublicFace; json: Record<string, unknown> | null }> {
   const now = opts.now ?? new Date().toISOString()
-  const { commons, k, all } = await inputs(repo, now)
+  const { commons, k, all, config } = await inputs(repo, now)
   const pub = commons('public')
   const entry = pub.entries.find((e: any) => e.schema === type && e.slug === slug)
   if (!entry) {
@@ -62,7 +62,7 @@ export async function previewEntry(repo: string, type: string, slug: string, opt
   }
   // The API twin: kms's own projection of the canon's object, which is what `public/api/<schema>/<id>.json` carries.
   const raw = all.find((i: any) => String(i.schema) === type && k.slugFromRef(i.ref) === slug)
-  const projected = raw ? k.publicView(asObject(raw.object)) : null
+  const projected = raw ? k.publicView(k.asShown(asObject(raw.object), config)) : null
   return { entry: face, json: projected }
 }
 
@@ -124,7 +124,7 @@ export async function publishPlan(repo: string, opts: { now?: string } = {}): Pr
   const leaves = [...manifestSlugs.keys()].filter(s => !selectedSlugs.has(s)).length
   const refused = role === 'canon'
     ? `this instance is a canon: it publishes nothing itself. Run \`export\` here, then \`publish\` in its public plane (${str(asObject(asObject(config.planes).public).instance) ?? 'its public plane'}).`
-    : null
+    : (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
   const calls = [
     { n: 1, what: 'One index, and a page per kind', where: `${plane}/index.html · ${plane}/k/` },
     { n: 2, what: 'A page and an API object per selected entry', where: `${plane}/k/ · ${plane}/api/` },

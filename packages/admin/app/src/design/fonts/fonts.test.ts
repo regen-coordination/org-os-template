@@ -14,9 +14,9 @@ const prop = (block: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`)
 const files = faces.map(b => /url\("\.\/([^"]+)"\)/.exec(b)?.[1] ?? '')
 
 describe('self-hosted fonts', () => {
-  it('declares Fraunces roman and italic, Geist and Geist Mono for latin and latin-ext', () => {
-    expect(faces).toHaveLength(8)
-    expect(new Set(faces.map(b => prop(b, 'font-family')))).toEqual(new Set(['"Fraunces"', '"Geist"', '"Geist Mono"']))
+  it("declares Fraunces roman and italic, Geist and Geist Mono for latin and latin-ext, and the rc skin's three families", () => {
+    expect(faces).toHaveLength(8 + 8 + 2 + 2)
+    expect(new Set(faces.map(b => prop(b, 'font-family')))).toEqual(new Set(['"Fraunces"', '"Geist"', '"Geist Mono"', '"Poppins"', '"Inter"', '"JetBrains Mono"']))
     const by = (fam: string) => faces.filter(b => prop(b, 'font-family') === `"${fam}"`)
     expect(by('Fraunces')).toHaveLength(4)
     expect(by('Fraunces').map(b => prop(b, 'font-style')).sort()).toEqual(['italic', 'italic', 'normal', 'normal'])
@@ -25,6 +25,11 @@ describe('self-hosted fonts', () => {
     for (const b of by('Geist')) expect(prop(b, 'font-weight')).toBe('400 600')
     expect(by('Geist Mono')).toHaveLength(2)
     for (const b of by('Geist Mono')) expect(prop(b, 'font-weight')).toBe('400 500')
+    expect(by('Poppins').map(b => prop(b, 'font-weight')).sort()).toEqual(['400', '400', '500', '500', '600', '600', '700', '700'])
+    expect(by('Inter')).toHaveLength(2)
+    for (const b of by('Inter')) expect(prop(b, 'font-weight')).toBe('400 700')
+    expect(by('JetBrains Mono')).toHaveLength(2)
+    for (const b of by('JetBrains Mono')) expect(prop(b, 'font-weight')).toBe('400')
     for (const b of faces) {
       expect(prop(b, 'font-display')).toBe('swap')
       expect(prop(b, 'unicode-range')).toMatch(/^U\+/)
@@ -32,11 +37,28 @@ describe('self-hosted fonts', () => {
   })
 
   it('every src is a file beside it that is WOFF2', () => {
-    expect(new Set(files).size).toBe(8)
+    expect(new Set(files).size).toBe(20)
     for (const f of files) {
       expect(existsSync(join(here, f)), f).toBe(true)
       expect(readFileSync(join(here, f)).subarray(0, 4).toString(), f).toBe('wOF2')
     }
+  })
+
+  it('the rc families resolve to local url(./…woff2) files and never to a host', () => {
+    for (const fam of ['Poppins', 'Inter', 'JetBrains Mono']) {
+      const own = faces.filter(b => prop(b, 'font-family') === `"${fam}"`)
+      expect(own.length, fam).toBeGreaterThan(0)
+      for (const b of own) {
+        expect(b, fam).toMatch(/src:\s*url\("\.\/[a-z0-9-]+\.woff2"\)\s*format\("woff2"\);/)
+        expect(b, fam).not.toMatch(/https?:/)
+      }
+    }
+    for (const f of ['OFL-Poppins.txt', 'OFL-Inter.txt', 'OFL-JetBrainsMono.txt']) expect(existsSync(join(here, f)), f).toBe(true)
+  })
+
+  it('only rc.css names the rc families, so the Hub and bare never fetch them', () => {
+    for (const id of ['house', 'bare']) expect(readFileSync(join(here, '..', 'skins', `${id}.css`), 'utf8'), id).not.toMatch(/Poppins|JetBrains Mono|"Inter"/)
+    expect(readFileSync(join(here, '..', 'skins', 'rc.css'), 'utf8')).toMatch(/"Poppins"[\s\S]*"Inter"[\s\S]*"JetBrains Mono"/)
   })
 
   it('names its source and the hashes match', () => {

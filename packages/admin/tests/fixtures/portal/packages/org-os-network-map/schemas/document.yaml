@@ -1,0 +1,20 @@
+# document — a document, board, dataset or repository the network's work lives in. It names no person.
+id: document
+version: 0.1.0
+extends: frontmatter
+description: A document, board, dataset or repository the work lives in.
+required: [title, kind, url, access]
+fields:
+  kind:
+    enum: [doc, repo, board, dataset, notes, site]
+  url: { type: string }                # http(s)
+  access:
+    enum: [open, group]                # group: never publishable (the instance gate refuses it)
+  of: { type: string }                 # a project or organization slug
+  line: { type: string }
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

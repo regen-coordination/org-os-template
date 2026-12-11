@@ -133,7 +133,7 @@ let HOUSE_IDENT, observationsOf, walletsOf, knownIds, membershipTree, parseHatRe
 let WORKSPACE_SUGGEST, suggestDecidable, maintainerHat, WORKSPACE, WORKSPACE_DIRECT, workspaceRuleFor, isWorkspaceTarget, mayWriteWorkspace, targetsOfPath, targetsOfOp, pageReader, PAGE_FILE_NAME, splitPage;
 let readFullPolicy, fullLevel, narrowerOrEqual, parseLevel;
 // DAO-OS L6 §7.5, §13 (Task 10): the knowledge collection, and what publishes.
-let KNOWLEDGE, fileOfName, publishes, KNOWLEDGE_FILE, canonObjects, knowledgeIdParts;
+let KNOWLEDGE, fileOfName, publishes, KNOWLEDGE_FILE, markedOnlyText, canonObjects, knowledgeIdParts;
 // DAO-OS L6 §11: every governed file has an editor, and the file op reaches it.
 let editorFor;
 try {
@@ -172,6 +172,7 @@ try {
   ({ KNOWLEDGE, fileOfName } = await lib('registries.mjs'));
   ({ publishes } = await lib('change-classes.mjs'));
   ({ KNOWLEDGE_FILE, canonObjects, knowledgeIdParts } = await lib('workspace/knowledge.mjs'));
+  ({ markedOnlyText } = await lib('workspace/unreviewed.mjs'));
 } catch (err) {
   console.error(`✗ validate:governance cannot load the admin schemas (${String(err?.message ?? err).split('\n')[0]})`);
   console.error('  run: npm ci --prefix packages/admin');
@@ -1172,7 +1173,8 @@ function publishingFiles(c, files) {
     const page = /^pages\/[^/]+\.md$/.test(f);
     if (!page && !KNOWLEDGE_FILE.test(f)) return false;
     const op = { op: 'file', path: f, text: show(c.hash, f), base: null };
-    if (!page) return publishes(op, show(parent, f), policy);
+    // As the library was at the commit's parent: its own setting decides whether a review lets a note out.
+    if (!page) return publishes(op, show(parent, f), policy, { markedOnly: markedOnlyText(show(parent, 'kms.yaml') ?? null) });
     pages ??= gitPagesAt(parent);
     return publishes(op, show(parent, f), policy, { pages });
   });

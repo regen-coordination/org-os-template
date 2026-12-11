@@ -43,8 +43,9 @@ export interface PaletteContext {
 /** Every page of the menu: Home, Activity, the sections that have records, Governance, the maps, All records. With
  *  `sources` (a viewer the members' side admits, as the sidebar lists it; L6 carries K11), the Hub's Sources page; a
  *  0.6 board is named as the sidebar's Instance group names it ("Sources board", PF-R79). With `deploy` (a member, not
- *  previewing, who reads a composed System: DAO-OS L7 Task 18), the deployment's steps. */
-export function places(resources: Resource[], registries: RegistrySummary[], systems: SystemEntries, opts: { sources?: boolean; deploy?: boolean } = {}): Place[] {
+ *  previewing, who reads a composed System: DAO-OS L7 Task 18), the deployment's steps. With `network` (the members' side:
+ *  its route is not a public read), the member's window. */
+export function places(resources: Resource[], registries: RegistrySummary[], systems: SystemEntries, opts: { sources?: boolean; deploy?: boolean; network?: boolean } = {}): Place[] {
   const instance = new Map(INSTANCE_LINKS.map(l => [l.href, l.label]))
   return [
     { label: 'Home', href: '/b/home', detail: 'page' },
@@ -52,6 +53,7 @@ export function places(resources: Resource[], registries: RegistrySummary[], sys
     { label: 'Library', href: '/library', detail: 'page' },
     ...(opts.sources ? [{ label: SOURCES_LINK.label, href: SOURCES_LINK.href, detail: 'page' }] : []),
     ...(opts.deploy ? [{ label: 'Deploy', href: '/deploy', detail: 'page' }] : []),
+    ...(opts.network ? [{ label: 'The network', href: '/network', detail: 'page' }, { label: 'Across groups', href: '/c/knowledge/across', detail: 'page' }] : []),
     ...SECTIONS.filter(d => sectionCount(d, resources, registries, systems) > 0).map(d => ({ label: instance.get(d.route) ?? d.label, href: placeOf(d), detail: 'section' })),
     { label: 'Rules', href: '/governance/rules', detail: 'governance' },
     { label: 'Decisions', href: '/governance/decisions', detail: 'governance' },

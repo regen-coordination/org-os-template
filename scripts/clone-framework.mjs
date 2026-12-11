@@ -16,7 +16,10 @@
  * `en`). Every template, partial, scaffold file and short string is looked up as
  * templates/<lang>/<file> first and the English templates/<file> otherwise.
  *   7b. With a `kms:` block in the config: stamp kms.yaml + the self card (org-os-kms init)
- *   8. Git init + initial commit (skip with --no-git; skipped in non-git fallback unless --commit-unverified)
+ *   8. Git init + initial commit (skip with --no-git; skipped in non-git fallback unless --commit-unverified).
+ *      With --author-operator the commit's author is the config's operator (its committer stays clone-framework), so
+ *      the person who opens an instance can claim their handle in it. Refused, before anything is made, when git on this
+ *      machine has another address; where git has none, the new repository is given the operator's, and no other place is.
  *
  * Usage:
  *   node scripts/clone-framework.mjs --target ../my-org --config config.yaml
@@ -33,6 +36,7 @@ import {
 } from "node:fs";
 import { execSync, spawnSync } from "node:child_process";
 import path from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { render } from "../templates/render.mjs";
@@ -58,6 +62,7 @@ const noGit = process.argv.includes("--no-git");
 // Non-git fallback only: make the genesis commit even though the copy was not
 // limited to committed content.
 const commitUnverified = process.argv.includes("--commit-unverified");
+const authorOperator = process.argv.includes("--author-operator");
 
 if (!targetArg) {
   console.error("✗ --target <dir> is required");
@@ -115,6 +120,25 @@ if (kmsConfig) {
     console.error(`✗ kms.extensions names ${absent.join(", ")}, which ${absent.length > 1 ? "are" : "is"} not enabled under packages — an extension pack is vendored like any other package`);
     process.exit(1);
   }
+}
+
+// The first commit in the operator's own name (--author-operator). Asked before stage 1, so a refusal makes nothing. The
+// address is read outside any repository: what the new one will have.
+let operatorIdent = null;
+if (authorOperator) {
+  const plain = (v) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").trim();
+  const name = plain(config.operator?.name);
+  const email = plain(config.operator?.email);
+  if (!name || !email) {
+    console.error("✗ --author-operator needs the config's operator name and email");
+    process.exit(1);
+  }
+  const has = spawnSync("git", ["config", "--get", "user.email"], { cwd: tmpdir(), encoding: "utf-8" }).stdout?.trim() ?? "";
+  if (has && has.toLowerCase() !== email.toLowerCase()) {
+    console.error(`✗ Git on this machine commits as ${has}, not ${email}: write the address git uses, so the new instance knows you. Nothing was made.`);
+    process.exit(3);
+  }
+  operatorIdent = { name, email, set: !has };
 }
 
 // === Stage 1: target validation ===
@@ -817,6 +841,8 @@ if (!dry) {
   if (existsSync(gitignorePath) && !readFileSync(gitignorePath, "utf-8").includes("docs/temp/")) {
     appendFileSync(gitignorePath, `\n${str("gitignore_comment")}\ndocs/temp/\n`);
   }
+  // A library's added files and the drafts made from them stay on the machine: transcripts hold people. At the root only.
+  if (kmsConfig) appendFileSync(gitignorePath, "\n/sources/\n/.workorders/\n");
 
   let repointed = 0;
   const repoint = (file) => {
@@ -930,7 +956,12 @@ if (kmsConfig) {
     const kms = yaml.load(readFileSync(kmsPath, "utf-8"));
     if (kmsExtensions.length) kms.extensions = kmsExtensions;
     if (kmsConfig.store) kms.store = kmsConfig.store;
+    // Where the public files will be served. kms checks it when it writes them: without one it writes none.
+    if (kmsConfig.base_url) kms.publish = { ...(kms.publish || {}), base_url: kmsConfig.base_url };
     if (kmsConfig.federation_namespace) kms.federation_namespace = kmsConfig.federation_namespace;
+    // A new library shows a note nobody reviewed only when it is marked so (docs/KMS.md). An existing library is never given
+    // this: its owners turn it on. Nor is the public plane, which receives only what `export` requires to be reviewed.
+    kms.publish = { ...kms.publish, unreviewed: "marked" };
     // The public plane, when asked for: named in the canon's kms.yaml, and scaffolded as an
     // instance of its own under repos/ (gitignored by the canon — it is a separate repository).
     // It carries the same packs, so the types it opts into are known to it, and no gate.
@@ -1008,12 +1039,18 @@ if (!noGit && !dry && !skipGenesisCommit) {
   log("stage 8", `git init + initial commit`);
   try {
     execSync("git init -q", { cwd: target });
+    if (operatorIdent?.set) {
+      for (const key of ["name", "email"]) {
+        const set = spawnSync("git", ["config", "--local", "--replace-all", `user.${key}`, operatorIdent[key]], { cwd: target, encoding: "utf-8" });
+        if (set.status !== 0) throw new Error(set.stderr || "git config failed");
+      }
+    }
     execSync("git add .", { cwd: target });
     // An argument, not a shell string: the message comes from the strings catalogue.
     const committed = spawnSync(
       "git",
       ["-c", "user.email=clone-framework@org-os", "-c", "user.name=clone-framework", "commit", "-q", "-m", str("genesis_commit")],
-      { cwd: target, encoding: "utf-8" },
+      { cwd: target, encoding: "utf-8", ...(operatorIdent ? { env: { ...process.env, GIT_AUTHOR_NAME: operatorIdent.name, GIT_AUTHOR_EMAIL: operatorIdent.email } } : {}) },
     );
     if (committed.status !== 0) throw new Error(committed.stderr || "git commit failed");
     log("stage 8", `initial commit created`);

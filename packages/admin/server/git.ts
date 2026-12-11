@@ -46,6 +46,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   'rev-list': ['--first-parent', '--reverse', '--count'],
   'rev-parse': ['--git-path', '--verify', '-q'],
   show: [],
+  'update-index': ['-q', '--unmerged', '--refresh'],
   'update-ref': [],
   worktree: ['--detach'],
 }
@@ -164,6 +165,10 @@ function checkArgv(argv: readonly string[]): void {
     const file = args[0] === '--allow-empty' ? args.slice(1) : args
     if (file.length !== 2 || file[0] !== '-F' || file[1]!.startsWith('-') || operands(file).length !== 2) refuse('commit takes [--allow-empty] -F <message file>, nothing else.')
   }
+  if (sub === 'update-index') {
+    // Only the refresh of what the index knows of each file's time: no content, no entry and no flag is changed by it.
+    if (args.join(' ') !== '-q --unmerged --refresh') refuse('update-index takes -q --unmerged --refresh, nothing else.')
+  }
   if (sub === 'update-ref') {
     const [ref, next, old] = args
     if (args.length !== 3 || !PROPOSAL_REF.test(ref!) || !HEX40.test(next!) || !HEX40.test(old!)) {
@@ -241,7 +246,8 @@ const firstLine = (text: string): string => text.trim().split('\n')[0] ?? ''
 
 /** The files the server may write: the records, the pages, the identity files and the agent layer. `<dir>/` is
  *  everything under it. DECISIONS.md is ratify's alone (`{ ratify: true }`). */
-const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md']
+// `knowledge/connected.yaml`: the library's connections (the window, W3), the one file under knowledge/ the server writes.
+const WRITABLE_FILES = ['IDENTITY.md', 'federation.yaml', 'MEMORY.md', 'HEARTBEAT.md', 'knowledge/connected.yaml']
 // `federation/outgoing/` is the node's own requests to join a network (N2 Task 8); governed as class identity.
 const WRITABLE_DIRS = ['data/', 'pages/', 'memory/', 'docs/plans/', 'docs/agent-plans/', 'federation/outgoing/']
 /** Never written, whatever a list says: git's own, the platform's private state, and what is generated from the records. */
@@ -580,8 +586,14 @@ export async function mergeFfOnly(repo: string, rev: string): Promise<string> {
 
 /** `git merge --abort`: the platform's one undo. With no merge in progress it throws git's sentence. It restores
  *  staged files and keeps unstaged edits, and it refuses a file whose working bytes differ from the index
- *  (`not uptodate`): see the spec, §3.8 step 6. */
+ *  (`not uptodate`): see the spec, §3.8 step 6.
+ *
+ *  The index is refreshed first. The abort itself tells a changed file by its time, in whole seconds, and does not read its
+ *  bytes: a file put back byte for byte, or only touched, in a later second than the merge was refused as if edited, and the
+ *  merge was left pending. The refresh compares the bytes, so only a real edit is refused; it changes no content. When it
+ *  cannot run (another git holds the index), the abort is tried all the same and its own words are what is reported. */
 export async function mergeAbort(repo: string): Promise<void> {
+  try { await run('update-index', ['-q', '--unmerged', '--refresh'], repo) } catch { /* the abort says what is wrong */ }
   await run('merge', ['--abort'], repo)
 }
 

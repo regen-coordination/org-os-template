@@ -700,6 +700,7 @@ export const PUBLIC_READS: readonly string[] = [
   '/api/proposals/:id',
   '/api/pages', // DAO-OS L6 §4.7: public pages only (server/workspace/pages.ts)
   '/api/pages/:id',
+  '/api/portal', // kms's public selection through confirmedOnly (server/portal/build.ts); /api/portal/members is not listed
 ]
 
 const asPattern = (path: string) => new RegExp(`^${path.split('/').map(s => {

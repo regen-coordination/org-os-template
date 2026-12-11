@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { execSync } from 'node:child_process'
 import type { Hono } from 'hono'
 import { removeFixtureRepo } from '../fixtures.ts'
@@ -9,7 +9,7 @@ import { makeChangeRepo, git } from '../changes/fixtures.ts'
 import { createApp } from '../../server/app.ts'
 import { mountProposals } from '../../server/proposals/routes.ts'
 import { buildBranch, type BranchProposal } from '../../server/proposals/branch.ts'
-import { ratify, type RatifyDeps } from '../../server/proposals/ratify.ts'
+import { applyRatifyMerge, ratify, type RatifyDeps } from '../../server/proposals/ratify.ts'
 import { readLedger } from '../../server/proposals/ledger.ts'
 import { GitExit, mergeAbort, mergeNoFf, stageMergeFiles, showFile } from '../../server/git.ts'
 import { validateRepo } from '../../lib/data-validate.mjs'
@@ -216,6 +216,34 @@ describe('a failed ratify leaves the trunk as it was: one row of spec §3.8’s 
     expect(r).toMatchObject({ status: 503, body: { code: 'RATIFY_UNDONE', error: expect.stringMatching(/index\.lock/) } })
     expect(calls).toMatchObject({ merge: 1, abort: 1 })
     expect(adds).toBeGreaterThanOrEqual(3) // the re-add of the files written
+    expect(snapshot()).toEqual(before)
+  })
+
+  it.each(['write', 'stage'])('(6) a new file whose %s fails, after a file the merge also changed was written and staged: the abort; the tree is clean', async fails => {
+    await ready()
+    const C = (await handBuild()(repo, { id: ID, author: 'ana', ops: ledgerOps() }, sha())).tip
+    const before = snapshot()
+    const gov = 'data/governance.yaml', fresh = 'pages/new.md'
+    const merged = await showFile(repo, C, gov)
+    const plan = { files: [{ path: gov, text: `${merged}# and the ledger\n` }, { path: fresh, text: '# New\n', fresh: true }], allowed: [gov, fresh, 'data/projects.yaml'], message: 'm', trailers: {} }
+    const write = (path: string, text: string) => { mkdirSync(dirname(path), { recursive: true }); if (fails === 'write' && path.endsWith('new.md')) throw new Error('the disk filled up'); writeFileSync(path, text) }
+    const stage = async (r: string, paths: string[], allowed: string[]) => { if (fails === 'stage' && paths.length === 1 && paths[0] === fresh) throw new Error('it could not be staged'); return stageMergeFiles(r, paths, allowed) }
+    const r = await refusal(applyRatifyMerge(repo, { trunk: sha(), commit: C, plan: plan as never }, { write, stage }))
+    expect(r, JSON.stringify(r.body)).toMatchObject({ status: 503, body: { code: 'RATIFY_UNDONE', error: expect.stringMatching(/pages\/new\.md could not be written or staged/) } })
+    expect(snapshot()).toEqual(before)
+    expect(existsSync(join(repo, fresh))).toBe(false)
+  })
+
+  it('(6) the put-back bytes land in a later second and cannot be staged again: the abort still undoes it', async () => {
+    await ready()
+    const C = (await handBuild()(repo, { id: ID, author: 'ana', ops: ledgerOps() }, sha())).tip
+    const before = snapshot()
+    const gov = 'data/governance.yaml'
+    const plan = { files: [{ path: gov, text: 'never written\n' }], allowed: [gov, 'data/projects.yaml'], message: 'm', trailers: {} }
+    const write = () => { throw new Error('the disk filled up') }
+    const stage = async (r: string) => { utimesSync(join(r, gov), new Date(Date.now() + 5000), new Date(Date.now() + 5000)); throw new Error('not now') }
+    const r = await refusal(applyRatifyMerge(repo, { trunk: sha(), commit: C, plan: plan as never }, { write, stage }))
+    expect(r, JSON.stringify(r.body)).toMatchObject({ status: 503, body: { code: 'RATIFY_UNDONE' } })
     expect(snapshot()).toEqual(before)
   })
 

@@ -1,3 +1,4 @@
+import { isAwaitingReview } from '../src/util.mjs';
 // test/connector.test.mjs — seam 3: runConnector (describe -> pull -> map -> validate -> upsert/store -> card -> retract).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -205,4 +206,51 @@ test('a no-op pull leaves a reviewer-written review_needs alone', async () => {
   getAdapter('repo-data').update(dir, ref, { review_needs: 'check the licence' });
   await runConnector(pullOf(theRecord()), { ...ctx(dir), now: () => 't2' });
   assert.equal(peerNote(dir).object.review_needs, 'check the licence');
+});
+
+test('an origin cannot say who reviewed our copy: neither on a new one nor on an update', async () => {
+  const dir = instance(); seed(dir, { old: { ...localOld, ai_assisted: true, sourceUri: 'at://peer/x/old' } });
+  await runConnector(fake({ map: () => [{ schema: 'resource', object: { title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v2', reviewed_by: 'theirs', last_reviewed: '2026-01-01' } }, { schema: 'resource', object: { title: 'New', type: 'resource', sourceUri: 'at://peer/x/new', reviewed_by: 'theirs' } }] }), ctx(dir));
+  for (const { object } of resources(dir)) assert.equal('reviewed_by' in object, false, object.title);
+  assert.equal(resources(dir).find(({ object }) => object.title === 'Old').object.notes, 'v2');
+});
+test('and an update keeps the name of who reviewed it here', async () => {
+  const dir = instance(); seed(dir, { old: { ...localOld, reviewed_by: 'ours', sourceUri: 'at://peer/x/old' } });
+  await runConnector(one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v2', reviewed_by: 'theirs' }), ctx(dir));
+  assert.equal(resources(dir)[0].object.reviewed_by, 'ours');
+});
+
+// A review is of the words that were read (the orchestrator, 29 Nov): where an origin changes them, who and when go with them.
+const reviewedHere = { ...localOld, ai_assisted: true, reviewed_by: 'ours', last_reviewed: '2026-07-05', sourceUri: 'at://peer/x/old', type: 'resource', notes: 'v1' };
+for (const incoming of [{ ai_assisted: true }, { ai_assisted: false }, {}]) test(`text changed at its origin takes the review with it, and the AI mark stays (origin says ${JSON.stringify(incoming)})`, async () => {
+  for (const change of [{ notes: 'v2' }, { title: 'Older' }, { url: 'https://example.org' }]) {
+    const dir = instance(); seed(dir, { old: reviewedHere });
+    await runConnector(one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v1', ...change, ...incoming }), ctx(dir));
+    const o = resources(dir)[0].object;
+    assert.equal('reviewed_by' in o, false); assert.equal('last_reviewed' in o, false); assert.equal(o.ai_assisted, true); assert.equal(o.maturity, 'reviewed');
+    assert.equal(isAwaitingReview(o), true, 'it waits for a person again'); assert.match(o.review_needs, /updated at origin/);
+    const again = await runConnector(one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v9', ...incoming }), ctx(dir));
+    assert.deepEqual(again.invalid, []); assert.equal(resources(dir)[0].object.notes, 'v9', 'and it is not frozen by it'); assert.equal(resources(dir)[0].object.ai_assisted, true);
+  }
+});
+test('nothing changed at the origin: the review stays', async () => {
+  const dir = instance(); seed(dir, { old: { ...localOld, ai_assisted: true, sourceUri: 'at://peer/x/old' } });
+  const same = one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v1' });
+  await runConnector(same, ctx(dir));
+  const a = getAdapter('repo-data'); const { ref } = resources(dir)[0]; a.update(dir, ref, { reviewed_by: 'ours', last_reviewed: '2026-07-05' });
+  const out = await runConnector(same, ctx(dir));
+  const o = resources(dir)[0].object; assert.equal(out.unchanged, 1); assert.equal(o.reviewed_by, 'ours'); assert.equal(o.last_reviewed, '2026-07-05');
+});
+test('a day from outside is no review’s day, on a new copy', async () => {
+  const dir = instance(); seed(dir, {});
+  await runConnector(one({ title: 'New', type: 'resource', sourceUri: 'at://peer/x/new', last_reviewed: '2026-01-01', reviewed_by: 'theirs' }), ctx(dir));
+  const o = resources(dir)[0].object; assert.equal('last_reviewed' in o, false); assert.equal('reviewed_by' in o, false);
+});
+
+// 30 Nov, the breaks: a copy that went out holds no name, so there the day alone says it was reviewed.
+for (const [what, said] of [['only the day', { reviewed_by: undefined, last_reviewed: '2026-07-05' }], ['only who', { reviewed_by: 'ours', last_reviewed: undefined }]]) test(`where the words change at the origin, ${what} goes with them too`, async () => {
+  const copy = Object.fromEntries(Object.entries({ ...reviewedHere, ...said }).filter(([, v]) => v !== undefined));
+  const dir = instance(); seed(dir, { old: copy });
+  await runConnector(one({ title: 'Old', type: 'resource', sourceUri: 'at://peer/x/old', notes: 'v2' }), ctx(dir));
+  const o = resources(dir)[0].object; assert.equal(o.notes, 'v2'); assert.equal('last_reviewed' in o, false); assert.equal('reviewed_by' in o, false);
 });

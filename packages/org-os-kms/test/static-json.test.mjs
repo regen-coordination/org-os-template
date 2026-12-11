@@ -93,3 +93,7 @@ test('an unchanged pull still fetches index + collections (combined hash); only 
   assert.deepEqual(seen, ['/api/index.json', '/api/protocols.json', '/api/affordances.json']);
   assert.deepEqual(openhaven.collections, ['/api/protocols.json', '/api/affordances.json']);
 });
+
+test('the day a source last looked is no review’s day: it is not written as one', () => {
+  for (const item of JSON.parse(fx('protocols.json'))) for (const { object } of openhaven.map({ collection: '/api/protocols.json', item: { ...item, lastInvestigated: '2026-01-15' } })) assert.equal('last_reviewed' in object, false);
+});

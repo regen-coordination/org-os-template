@@ -1,0 +1,192 @@
+// The network index, read (the member's window, /network). The index is a SQLite file the separate org-os-network repo
+// builds (its index/src/db.mjs: tables `members`, `meta` and `records(uri, did, collection, rkey, cid, record_json,
+// indexed_at)`). The Hub opens it read-only, reads it whole and closes it; it never writes to it. Where it is: the
+// admin flag `--network-index <path>`, else the env var ORG_OS_NETWORK_INDEX. This is the one place the index is read:
+// when the index is served over HTTP, `readNetworkIndex` is what changes, and its answer keeps this shape.
+//
+// The same path may name a snapshot directory instead (SNAPSHOT.md, F2): `snapshot.json` (`readAt`, `accounts`) and
+// `records/<collection>.json` (`{ records: [{ uri, did, cid, firstSeen, value }] }`), read whole from disk. The snapshot
+// read from an https address is not here yet: it would fetch, and nothing in this module fetches.
+//
+// Who asked to be left off is taken out here (org-os-network docs/LEAVE-OFF.md §1a), where every screen reads, so that none can
+// forget it: members' screens too. The list is named by ORG_OS_NETWORK_LEAVE_OFF. The keeper's database holds everyone, so with
+// no list nothing of it is shown; a snapshot was written with one. A list that cannot be read, is not one, or holds a request
+// that cannot be told, shows nothing: never everybody.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { leaveOffOf, type LeaveOff } from '../../lib/federation/leave-off.mjs'
+import { readingAge } from '../../lib/federation/shelf.mjs'
+import type { IndexRecord } from '../../lib/federation/window.mjs'
+
+export type { IndexRecord }
+
+/** `connecting`: a snapshot account's own word on being connected (`nobody`), when it gives one (W3). */
+export interface IndexMember { name: string; did: string | null; handle: string | null; connecting?: string }
+export interface NetworkIndex {
+  /** What was read: the keeper's SQLite file, or a snapshot directory. */
+  source: 'sqlite' | 'snapshot'
+  /** When the index was last rebuilt (its `meta.rebuilt_at`, a snapshot's `readAt`), or null. */
+  rebuiltAt: string | null
+  members: IndexMember[]
+  records: IndexRecord[]
+}
+
+/** Said when no index is set. */
+export const NO_INDEX = 'No network index is configured for this Hub, so nothing the network has published is shown here.'
+/** Said when one is set but can't be read. The path is not said: it is the server's, not the page's. */
+export const UNREADABLE_INDEX = "The network index set for this Hub can't be read, so nothing the network has published is shown here."
+
+/** Said of the keeper's database when this Hub names no list: it holds everyone, and some may have asked not to be shown. */
+export const NO_LIST = 'The network index set for this Hub holds every group, and this Hub names no list of who asked to be left off, so nothing of it is shown here.'
+/** Said of a list that can't be read or told. Neither its place nor anybody in it is said. */
+export const BAD_LIST = 'The list of who asked to be left off can’t be read, or holds a request that can’t be told, so nothing the network has published is shown here.'
+
+/** Where the index is: `--network-index <path>`, else ORG_OS_NETWORK_INDEX; null when neither is set. */
+export function networkIndexPath(argv: readonly string[], env: Record<string, string | undefined>): string | null {
+  const i = argv.indexOf('--network-index')
+  const flag = i >= 0 ? argv[i + 1] : undefined
+  const path = (flag && !flag.startsWith('--') ? flag : env.ORG_OS_NETWORK_INDEX)?.trim()
+  return path ? path : null
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** A snapshot file larger than this is refused as unreadable rather than read into memory. */
+const SNAPSHOT_FILE_MAX = 64 * 1024 * 1024
+
+/** A JSON file of the snapshot, or undefined when it is missing, too large or does not parse. */
+function readJson(path: string): unknown {
+  try {
+    const st = statSync(path)
+    if (!st.isFile() || st.size > SNAPSHOT_FILE_MAX) return undefined
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch { return undefined }
+}
+
+/** `at://<did>/<collection>/<rkey>` taken apart, or null. */
+function partsOf(uri: string): { did: string; collection: string; rkey: string } | null {
+  const m = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(uri)
+  return m ? { did: m[1]!, collection: m[2]!, rkey: m[3]! } : null
+}
+
+/** A snapshot directory, read whole. A records file or a record that does not read is skipped. */
+function readSnapshotDir(dir: string): { index: NetworkIndex } | { problem: string } {
+  const snapshot = readJson(join(dir, 'snapshot.json'))
+  if (!isObject(snapshot)) return { problem: UNREADABLE_INDEX }
+  const members: IndexMember[] = (Array.isArray(snapshot.accounts) ? snapshot.accounts : []).filter(isObject)
+    .filter(a => text(a.name) !== null).map(a => {
+      const connecting = text(a.connecting)
+      return { name: String(a.name), did: text(a.did), handle: text(a.handle), ...(connecting ? { connecting } : {}) }
+    })
+  const records: IndexRecord[] = []
+  let files: string[] = []
+  try { files = readdirSync(join(dir, 'records')).filter(f => f.endsWith('.json')).sort() } catch { files = [] }
+  for (const f of files) {
+    const body = readJson(join(dir, 'records', f))
+    if (!isObject(body) || !Array.isArray(body.records)) continue
+    for (const r of body.records) {
+      if (!isObject(r) || !isObject(r.value)) continue
+      const uri = text(r.uri)
+      const parts = uri ? partsOf(uri) : null
+      if (!uri || !parts) continue
+      records.push({ uri, did: text(r.did) ?? parts.did, collection: parts.collection, rkey: parts.rkey, cid: text(r.cid), firstSeen: text(r.firstSeen), value: r.value })
+    }
+  }
+  records.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
+  return { index: { source: 'snapshot', rebuiltAt: text(snapshot.readAt), members, records } }
+}
+
+const PROFILE = 'org.orgosnetwork.profile'
+const ORGANISATION = 'app.certified.actor.organization'
+/** A list larger than this is not one. */
+const LIST_MAX = 1024 * 1024
+
+/** The list a path names: null for none named, 'bad' for one that can't be read or is not a list. */
+function listAt(path: string | null | undefined): LeaveOff | 'bad' | null {
+  const at = (path ?? '').trim()
+  if (at === '') return null
+  try {
+    const st = statSync(at)
+    if (!st.isFile() || st.size > LIST_MAX) return 'bad'
+    return leaveOffOf(JSON.parse(readFileSync(at, 'utf8'))) ?? 'bad'
+  } catch { return 'bad' }
+}
+
+/** The account a record's subject is, or is in the repository of: a DID, an at:// address, or a reference with a uri. */
+function accountOf(subject: unknown): string | null {
+  const s = isObject(subject) ? subject.uri : subject
+  return typeof s === 'string' ? s.replace(/^at:\/\//, '').split('/')[0]! : null
+}
+
+/** The index without any group on the list, nor any record that points at one; null where one can't be told. A group's addresses
+ *  are the ones it publishes of itself: its profile's site and instance, and its Certified organisation's. */
+function without(index: NetworkIndex, list: LeaveOff): NetworkIndex | null {
+  const sites = new Map<string, unknown[]>()
+  const add = (did: string, more: unknown[]) => sites.set(did, [...(sites.get(did) ?? []), ...more])
+  for (const m of index.members) if (m.did !== null) add(m.did, [])
+  for (const r of index.records) {
+    add(r.did, r.collection === PROFILE || r.collection === ORGANISATION
+      ? [r.value.homepage, r.value.instance, ...(Array.isArray(r.value.urls) ? r.value.urls.map(u => (isObject(u) ? u.url : null)) : [])] : [])
+  }
+  const off = new Set<string>()
+  for (const [did, its] of sites) {
+    const answer = list.answer({ dids: [did], sites: its })
+    if (answer === 'ask') return null
+    if (answer === 'off') off.add(did)
+  }
+  // An account the index only points at (a link's subject) has no address here: it is off by its DID alone.
+  const isOff = (did: unknown): boolean => typeof did === 'string' && (off.has(did) || list.answer({ dids: [did], sites: [] }) === 'off')
+  return { ...index, members: index.members.filter(m => !isOff(m.did)), records: index.records.filter(r => !isOff(r.did) && !isOff(accountOf(r.value.subject))) }
+}
+
+/** The whole index, read-only, or why it can't be read; without who asked to be left off. Never throws, never writes. A snapshot
+ *  past its days, or whose day can't be read, shows nobody: someone who asked after it was read would still be on it. `leaveOff`:
+ *  the list's path, for tests; else the one this Hub names. */
+export function readNetworkIndex(path: string | null, opts: { now?: Date; leaveOff?: string | null } = {}): { index: NetworkIndex } | { problem: string } {
+  const got = readWhole(path)
+  if ('problem' in got) return got
+  const list = listAt(opts.leaveOff === undefined ? process.env.ORG_OS_NETWORK_LEAVE_OFF : opts.leaveOff)
+  if (list === 'bad') return { problem: BAD_LIST }
+  if (list === null && got.index.source === 'sqlite') return { problem: NO_LIST }
+  if (got.index.source === 'snapshot') {
+    const now = opts.now ?? new Date()
+    const { state } = readingAge(got.index.rebuiltAt, now)
+    const ahead = got.index.rebuiltAt !== null && Date.parse(got.index.rebuiltAt) - now.getTime() > 86_400_000
+    if (state === 'stopped' || state === 'unknown' || ahead) return { index: { ...got.index, members: [], records: [] } }
+  }
+  if (list === null) return got
+  const left = without(got.index, list)
+  return left === null ? { problem: BAD_LIST } : { index: left }
+}
+
+/** The whole index as it is kept, read-only, or why it can't be read. Never throws, never writes: the file is opened with
+ *  `readOnly`, so even a statement that would write is refused by SQLite. A record whose JSON does not read is skipped. */
+function readWhole(path: string | null): { index: NetworkIndex } | { problem: string } {
+  if (!path) return { problem: NO_INDEX }
+  try {
+    if (!existsSync(path)) return { problem: UNREADABLE_INDEX }
+    if (statSync(path).isDirectory()) return readSnapshotDir(path)
+    if (!statSync(path).isFile()) return { problem: UNREADABLE_INDEX }
+  } catch { return { problem: UNREADABLE_INDEX } }
+  let db: DatabaseSync | null = null
+  try {
+    db = new DatabaseSync(path, { readOnly: true })
+    const meta = db.prepare("SELECT value FROM meta WHERE key = 'rebuilt_at'").get() as { value?: unknown } | undefined
+    const members = (db.prepare('SELECT name, did, handle FROM members ORDER BY name').all() as Record<string, unknown>[])
+      .map(m => ({ name: String(m.name), did: text(m.did), handle: text(m.handle) }))
+    const records: IndexRecord[] = []
+    for (const r of db.prepare('SELECT uri, did, collection, rkey, cid, record_json FROM records ORDER BY uri').all() as Record<string, unknown>[]) {
+      let value: unknown
+      try { value = JSON.parse(String(r.record_json)) } catch { continue }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+      records.push({ uri: String(r.uri), did: String(r.did), collection: String(r.collection), rkey: String(r.rkey), cid: text(r.cid), firstSeen: null, value: value as Record<string, unknown> })
+    }
+    return { index: { source: 'sqlite', rebuiltAt: text(meta?.value), members, records } }
+  } catch {
+    return { problem: UNREADABLE_INDEX }
+  } finally {
+    try { db?.close() } catch { /* already closed */ }
+  }
+}

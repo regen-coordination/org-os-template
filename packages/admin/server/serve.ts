@@ -40,8 +40,16 @@ import { mountBootstrap } from './bootstrap/routes.ts'
 import { mountWizards } from './wizards/routes.ts'
 import { mountSystemsMap } from './systems/map-routes.ts'
 import { mountFederation } from './federation/routes.ts'
+import { mountWindow } from './federation/window.ts'
+import { networkIndexPath } from './network-index/read.ts'
 import { mountKnowledge } from './knowledge/routes.ts'
 import { catalogueWith, opById, refreshedAdapters, type OperationNetwork } from './operations/catalogue.ts'
+import { mountPortal } from './portal/routes.ts'
+import { mountWalls, NOT_SHOWN } from './portal/v2/hubRoutes.ts'
+import { readLeaveOff } from './portal/v2/leaveOff.ts'
+import { fileURLToPath } from 'node:url'
+import { openIndex } from './portal/v2/sources/index.ts'
+import { openFunding } from './portal/v2/sources/funding.ts'
 import { parseRpcConfig } from './systems/chains.ts'
 import { SystemReader, READ_TTL_MS } from './systems/reader.ts'
 import { FAILED_READ_TTL_MS, type FetchLike } from './systems/driver.ts'
@@ -107,6 +115,9 @@ export interface ServeOptions {
    *  CLI never passes it): `HOUSE_INSTANCE_WRITES`, hosted default off, and a hosted on refused while
    *  BEFORE_PILOT_OPEN is not empty. */
   instanceWrites?: InstanceWrites
+  /** The network index the Network page reads (the member's window): a SQLite file, opened read-only. Absent: the
+   *  admin flag `--network-index`, else ORG_OS_NETWORK_INDEX (`networkIndexPath`); null: none. */
+  networkIndex?: string | null
 }
 
 /** How often crew is asked again while an agent is seated: herdr's working, idle and blocked
@@ -175,10 +186,24 @@ export interface Running {
   app: Hono
 }
 
+/** The walls' outside sources, opened once when named; one that cannot be opened is said once and left out. The index is
+ *  the Hub's own (`networkIndex`), the one the window reads: never another, and none when the Hub has none. */
+function wallSources(ix: string | null): { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } {
+  const out: { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } = {}
+  const open = <T>(name: string, f: () => T): T | undefined => { try { return f() } catch (e) { console.error(`${name}: ${(e as Error).message}`); return undefined } }
+  const fd = process.env.ORG_OS_COFUND_DATASET
+  // the keeper's leave-off list, when one is named; one that cannot be read leaves the index unread rather than unfiltered, and
+  // with none the keeper's database is not read at all: the walls say so in a sentence, as the window does
+  const lo = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
+  if (ix) { const r = open('the network index (--network-index or ORG_OS_NETWORK_INDEX)', () => openIndex(ix, lo ? { leaveOff: readLeaveOff(lo) } : {})); if (r) out.index = r; else out.noIndex = NOT_SHOWN }
+  if (fd) { const r = open('ORG_OS_COFUND_DATASET', () => openFunding(fd)); if (r) out.funding = r }
+  return out
+}
+
 /** The API plus the built UI on one port, bound to 127.0.0.1 only. Kept apart
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
-export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites }: ServeOptions): Promise<Running> {
+export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites, networkIndex = networkIndexPath(process.argv, process.env) }: ServeOptions): Promise<Running> {
   // Read once, before anything listens: the trunk must not follow a later checkout.
   // (A directory that is not a git repository has none; the server still serves what it can.)
   // Hosted, every commit is the Hub's (L9 §5.5): set before any git process starts, which all inherit it.
@@ -298,7 +323,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     if (privateStore) {
       const personIdOf = (c: Parameters<typeof requestPersonOf>[0]) => { const p = requestPersonOf(c); return p?.kind === 'person' ? p.person.id : null }
       mountAtproto(a, {
-        config: atproto, store: privateStore, hosted, personOf: personIdOf,
+        repo, config: atproto, store: privateStore, hosted, personOf: personIdOf,
         // B8: a round-trip may go back to the org's other sites (the network site), on the emailed link's cookie domain (I6).
         returnDomain: signIn?.cookie.domain ?? null,
         // B3: a proven account signs in (a linked member, or a Guest) with the shared cookie. B4: a member links theirs.
@@ -325,7 +350,14 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     mountWizards(a, { repo, hosted })
     mountSystemsMap(a, { repo, fetch })
     mountFederation(a, { repo, fetch, withLock: ctx.withLock, notify: msg => emit(msg), startBranch, invalidate: () => federationChanged(), hosted, readOnly: instanceWrites === 'off' })
-    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock })
+    mountWindow(a, { repo, indexPath: networkIndex }) // the member's window (/network): read-only, never fetches
+    mountKnowledge(a, { repo, jobs, withLock: ctx.withLock, indexPath: networkIndex }) // the window's shelf reads the same index
+    // The portal's model from the canon (network-map pack); the members' preview is guarded as /api/knowledge is.
+    mountPortal(a, { repo })
+    // The portals screen's reads (portal: 2 walls; slice 5): the list, a starter's file for New to stage, a preview, the
+    // GitHub Pages dry run's manifest. The network's index is the Hub's own (the window's); co-fund's dataset only when named (
+    // ORG_OS_COFUND_DATASET); a board that reads one not named says which.
+    mountWalls(a, { repo, appDist: appDist ?? fileURLToPath(new URL('../app/dist', import.meta.url)), fetch: fetch as unknown as typeof globalThis.fetch, ...wallSources(networkIndex) })
     mountVisibility(a, { repo, membership, systems: systemReader, withLock: ctx.withLock, privateStore: ctx.privateStore, notify: msg => emit(msg) })
     mountPush(a, { pusher: () => pusher })
     // Every mode (ruling P1): public, `{ ok }` and nothing more (L9 §5.11).

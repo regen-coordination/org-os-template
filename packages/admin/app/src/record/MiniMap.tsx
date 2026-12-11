@@ -15,7 +15,7 @@ export type RadialPlace = (typeof RADIAL)[number]
 
 /** Each place's point on the map (per cent of its box, start to end and top to bottom): the line from the record
  *  runs to it, under the neighbour's pill. css/map.css puts the pills there (`.mini-at-<place>`). */
-const POINT: Record<RadialPlace, [number, number]> = {
+export const RADIAL_POINT: Record<RadialPlace, [number, number]> = {
   'above-start': [20, 20], 'above-end': [80, 20], 'below-start': [20, 80], 'below-end': [80, 80], start: [8, 50], end: [92, 50],
 }
 
@@ -64,7 +64,7 @@ export function MiniMap({ centre, neighbours, more = 0, size = 'page', entryOf }
     <div className="mini-w" role="group" aria-label={`What ${nameOf(centre)} touches`}>
       <div className={`mini mini-${size}`} data-testid="minimap">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {shown.map((n, i) => { const [x, y] = POINT[RADIAL[i]!]; return <line key={n.id} x1={50} y1={50} x2={x} y2={y} /> })}
+          {shown.map((n, i) => { const [x, y] = RADIAL_POINT[RADIAL[i]!]; return <line key={n.id} x1={50} y1={50} x2={x} y2={y} /> })}
         </svg>
         <span className="mini-at mini-at-centre">
           <span className="mini-n is-me" aria-current={size === 'page' ? 'page' : undefined}>

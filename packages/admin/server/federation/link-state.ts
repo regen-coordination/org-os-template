@@ -17,7 +17,8 @@ import type { Runner } from '../resources/types.ts'
 type Fed = ReturnType<typeof readFederation>
 type Peer = Fed['peers'][number]
 
-/** Every way another instance could point at this one: its folder and its `origin` remote (none when git fails).
+/** Every way another instance could point at this one: its folder, its `origin` remote (none when git fails) and its
+ *  `identity.url` when that is a public https URL (a hub that lists it by the address it publishes lists it).
  *  Only `origin` is this instance: an `upstream` (the framework template every instance carries) or any other remote
  *  is someone else's repository, and a peer that lists or names it must never read as listing this one. */
 export async function selfAddressesOf(repo: string, run: Runner): Promise<Address[]> {
@@ -28,7 +29,9 @@ export async function selfAddressesOf(repo: string, run: Runner): Promise<Addres
       remotes = [...new Set(r.stdout.split('\n').map(l => l.trim().split(/\s+/)).filter(([name, url]) => name === 'origin' && url).map(([, url]) => url))]
     }
   } catch { /* no remotes */ }
-  return selfAddresses(repo, remotes, nodePeerIO)
+  const own = nodePeerIO.readFederationAt(repo)
+  const identityUrl = own.found && 'doc' in own ? (own.doc as { identity?: { url?: unknown } } | null)?.identity?.url : undefined
+  return selfAddresses(repo, remotes, nodePeerIO, identityUrl)
 }
 
 /** Their files, as this machine can read them: the local folder, and (when no folder was looked at and the peer has a

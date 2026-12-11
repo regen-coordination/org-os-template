@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import * as fw from '../framework.mjs';
 import { rewriteRefs, resolverFrom } from '../refs.mjs';
-import { slugFromRef } from '../manifest.mjs';
+import { otherAccountReason, slugFromRef } from '../manifest.mjs';
 import { packPublishRules } from '../pack-publish.mjs';
 import { visibilityFloor, scrubUnpublishedRefs } from '../visibility.mjs';
 import { isClaim, claimFloor, claimSchemaReason, claimView, missingClaimMarks, CLAIM_RECORD_FIELDS, CLAIM_IDENTITY_MARKS } from '../claims.mjs';
@@ -20,6 +20,9 @@ export function contentHash(record) { return createHash('sha256').update(stable(
  * that returns null leaves the object canon-only. Core types are unchanged.
  */
 export function planPublish({ items: given, all = given, manifest, did, authority, shared = {}, publishClaims = false, claimPublisher }) {
+  // Fail closed, whoever called: a manifest of another account's records can plan nothing for this one.
+  const other = otherAccountReason(manifest, did);
+  if (other) return { ok: false, errors: [{ slug: null, errors: [other] }], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], previous: manifest.objects };
   const claimConfig = { publish: { claims: publishClaims, claim_publisher: claimPublisher } };
   // Fail closed: whoever called, a public record's refs never name an object outside `given` (spec 6.3). `all` is the whole canon when known.
   const items = scrubUnpublishedRefs(given, all);
@@ -103,7 +106,7 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
 
 export async function applyPublish(plan, { client, did, now = () => new Date().toISOString() }) {
   if (!plan.ok) throw new Error('applyPublish called with a failed plan');
-  const manifest = { version: 1, objects: {} };
+  const manifest = { version: 1, did, objects: {} };
   for (const id of plan.skip) manifest.objects[id] = plan.previous[id];
   const out = { applied: { created: 0, updated: 0, deleted: 0 }, failures: [], manifest };
   const orphans = [];

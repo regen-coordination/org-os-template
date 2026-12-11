@@ -1,0 +1,466 @@
+/* The skin "rc": Regen Coordination's look, DESIGN.md v1.0.0 (sections 2, 3, 4.2 and 11). A warm off-white page, one sky-to-sun
+   brand gradient for hero surfaces, ink for the one primary action, deep gold for what is selected or yours, danger red for
+   what needs a person; Poppins display, Inter body, JetBrains Mono for figures and statuses. Same shape as house.css: every
+   token bare defines, one declaration per line, plus --font-display and --brand-gradient. Light first; dark under the system
+   preference unless the browser chose light, and dark whenever it chose dark (the two dark blocks hold the same values;
+   contrast.test.ts checks they agree). rc answers only to its own data-skin: house keeps the plain :root, and a portal that
+   wants rc writes data-skin="rc" into the page. Colours are DESIGN.md hex (the OKLCH column's twin), mapped onto the house roles:
+   --paper --bg, --raised --surface-1, --sunken and --wash --surface-2, --wash-strong --surface-3, --ink --text-primary,
+   --mute --text-muted, --rule --border-subtle, --edge --border-default, --attn --danger. Where a DESIGN.md pair fails a house
+   use, the house role wins and the line says so. The dark block is DESIGN.md 2.4: dark surfaces step up from --bg through
+   surface-1 and 2 to 3, so --sunken is a step lighter than --paper here (house's is darker): that is DESIGN.md's order. */
+:root[data-skin="rc"] {
+  /* colour, light */
+  --paper: #fdfbfa; /* --bg */
+  --ink: #1f1a13; /* --text-primary */
+  --mute: #59544e; /* --text-muted */
+  --faint: #645e56; /* between --text-muted and the surfaces: 4.5:1 on every one, which --text-muted lightened would not keep */
+  --rule: #dbd7d0; /* --border-subtle */
+  --wash: #f0ece7; /* hover and row fill: --surface-2 (--surface-3 is under 4.5:1 for --mute text and 3:1 for --edge) */
+  --attn: #c53637; /* --danger */
+  --raised: #f7f5f1; /* --surface-1 */
+  --edge: #867f77; /* --border-default */
+  --solid: #1f1a13; /* the one primary fill stays ink: sun-deep on --bg is 2.9:1, under the 3:1 a control fill needs (house role wins) */
+  --on-solid: #fdfbfa; /* --bg */
+  --focus: #b27900; /* DESIGN.md says sun-deep, 2.9:1 on --bg; primary-active, the same hue one step down, is the first token to clear the 3:1 a ring needs */
+  --pop: #fdfbfa; /* menus, palette, sheets, popovers: --bg, lifted by shadow (surface-2 is the well, --sunken) */
+  --sunken: #f0ece7; /* wells, the map canvas, board columns: --surface-2 */
+  --wash-strong: #e6e0d9; /* chip hover, avatar fill (ink text only): --surface-3, the one surface muted text may not sit on */
+  --rule-strong: #c9c3ba; /* outline of a secondary button or chip, tree connectors (decoration): between --border-subtle and --border-default */
+  --on-accent: #fdfbfa; /* text on a deep-gold or danger fill: --bg */
+  --attn-soft: #fbeeed; /* attention tile, stale row, failed strip: danger at ~8%, pale enough for --attn text at 4.5:1 */
+  --map-dot: #e6e0d9; /* the dot grid behind maps (decoration): --surface-3 */
+  /* roles a skin may draw apart from the ones above */
+  --accent: #8a5d00; /* selection, staged, yours, value moving: sun-deep (primary-active hue 77) darkened to oklch(~50% .11 77), because sun-deep is never text on light */
+  --accent-soft: #f5ecd9; /* a pale sun wash (brand-sun at ~15%) behind selected rows and nodes; text on it keeps 4.5:1 */
+  --row-hover: var(--wash);
+  --nav-ink: var(--mute);
+  --nav-on-bg: var(--wash);
+  --input-fill: var(--raised);
+  --input-edge: var(--edge);
+  --block-bg: var(--raised);
+  color-scheme: light;
+
+  /* type: Poppins display, Inter body and UI, JetBrains Mono figures (DESIGN.md 3) */
+  --display: var(--font-display);
+  --font-display: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; /* headlines and display: Poppins 600/700 (DESIGN.md 3.4) */
+  --brand-gradient: linear-gradient(180deg, #aab8c1 0%, #d4c8b8 50%, #e0b789 100%); /* DESIGN.md --gradient-brand: sky, horizon, sun; static, hero backdrops only */
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-micro: .6875rem;
+  --fs-av: .625rem; /* the two letters of a presence monogram, Sans 600 10 (§7.12) */
+  --fs-tiny: .75rem;
+  --fs-label: .75rem;
+  --fs-meta: .8125rem;
+  --fs-code: .78125rem;
+  --fs-ui: .8125rem;
+  --fs-body: .875rem;
+  --fs-sub: 1rem;
+  --fs-title: 1.5rem;
+  --fs-greet: 1.75rem;
+  --fs-page: 2rem;
+  --fs-amount: 2rem;
+  --fs-d-hero: clamp(2.5rem, 1.25rem + 4.2vw, 4.75rem);
+  --fs-d-sec: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  --fs-d-card: 1.5rem;
+  --fs-d-lead: clamp(1.1875rem, 1.05rem + .5vw, 1.375rem);
+  --fs-d-body: 1.0625rem;
+  --fs-d-fig: clamp(2.25rem, 1.8rem + 1.6vw, 2.75rem);
+  --fs-d-fact: 1.625rem;
+  --lh-body: 1.5;
+  --lh-code: 1.6;
+  --lh-title: 1.25;
+  --lh-row: 1.35;
+  --lh-prose: 1.65;
+  --lh-d-hero: 1.02;
+  --lh-d-sec: 1.1;
+  --lh-d-lead: 1.45;
+  --lh-greet: 1.15; /* Home's line and a page title in the editor */
+  --lh-ui: 1; /* buttons, tabs, segments, kbd: one line, centred by the control (§3.3 fs-ui, fs-micro) */
+  --lh-label: 1.3; /* field labels and column heads (§3.3 fs-label) */
+  --lh-tiny: 1.2; /* chips, status words, ages, counts (§3.3 fs-tiny) */
+  --lh-addr-full: 1.4; /* the full address, wrapped (§7.5) */
+  --ws-unit: -.25em; /* the no-break space before a unit, narrowed: a mono space (.6em) less this is the gallery's .35em gap (§7.7) */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-strong: 600;
+  --fw-display: 600; /* Poppins has no light cut here: the display weight is the headline weight, 600 (700 for the hero via --fw-strong +) */
+  --ls-label: 0;
+  --ls-node: var(--ls-eyebrow); /* a node's kind is an eyebrow */
+  --ls-name: -.005em;
+  --ls-title: -.015em;
+  --ls-eyebrow: .08em;
+  --ls-display: -.025em;
+  --ls-d-sec: -.02em;
+  --ls-amount: -.02em; /* a large amount, in Poppins (§7.7) */
+  --ls-av: .02em; /* a monogram's letters (§7.12) */
+  --soft: 50; /* Poppins' SOFT axis: Poppins ignores it */
+  --soft-hero: 80; /* the portal hero */
+  --soft-sec: 60; /* portal section heads */
+
+  /* space */
+  --sp-1: 1px;
+  --sp-2: 2px;
+  --sp-3: 3px;
+  --sp-4: 4px;
+  --sp-5: 6px;
+  --sp-6: 8px;
+  --sp-7: 10px;
+  --sp-8: 12px;
+  --sp-9: 14px;
+  --sp-10: 16px;
+  --sp-11: 20px;
+  --sp-12: 24px;
+  --sp-13: 32px;
+  --sp-14: 40px;
+  --sp-15: 56px;
+  --sp-16: 72px;
+  --sp-17: 96px;
+  --sp-18: 128px;
+
+  /* rules, marks, corners (DESIGN.md 4.2: sm 4, md 8, lg 12, xl 20), depth, motion */
+  --rule-w: 1px;
+  --rule-w-heavy: 2px;
+  --rule-w-mark: 3px;
+  --stroke-w: 1.5px; /* a drawn ring or outline that matches the icon stroke: the spinner, a radio */
+  --mark: 8px;
+  --mark-bar: 2px;
+  --w-mark-bar: 9px; /* the failed and closed bar, 9×2 (§6.1) */
+  --radius-mark: 2px; /* the staged, stale and draft squares (§6.1) */
+  --radius-mark-bar: 1px;
+  --mark-check: 10px; /* the done mark's box; its tick is drawn by the three lengths below */
+  --mark-tick-w: 4px;
+  --mark-tick-h: 7px;
+  --mark-tick-x: 3px;
+  --grip: 12px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-ctl: 8px;
+  --radius-pop: 12px;
+  --radius-lg: 12px;
+  --radius-plate: 20px;
+  --shadow-card: 0 1px 0 rgba(31,26,19,.03), 0 1px 3px rgba(31,26,19,.05);
+  --shadow-raise: 0 1px 0 rgba(31,26,19,.03), 0 10px 28px -14px rgba(31,26,19,.28);
+  --shadow-pop: 0 0 0 1px rgba(31,26,19,.06), 0 18px 44px -14px rgba(31,26,19,.30), 0 4px 10px -4px rgba(31,26,19,.08);
+  --scrim: rgba(31,26,19,.32);
+  --o-disabled: .45;
+  --o-dim: .38;
+  --o-inert: .6;
+  --o-hover: .88; /* a primary button under the pointer (§7.1) */
+  --o-breathe: .55; /* a loading skeleton's faint end (§3.7) */
+  --o-proposed: .5; /* a proposed or prepared band in the fund flow, accent at half (§9.8) */
+  --dash: 3 3;
+  --dur: var(--dur-1);
+  --dur-1: 120ms;
+  --dur-press: 150ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-flow: 1100ms;
+  --dur-out: 150ms; /* a menu or popover leaving: opacity only (§3.7) */
+  --dur-spin: 800ms; /* one turn of the reading ring */
+  --dur-breathe: 1400ms; /* a loading skeleton's breath, one way (§3.7) */
+  --ease: cubic-bezier(.2,0,0,1);
+  --press-scale: .96;
+  --dur-copy: 300ms; /* the address chip's glyph, copy → check: a cross-fade (§7.5) */
+  --scale-copy: .25; /* the glyph that is not shown, at this scale */
+  --blur-copy: 4px; /* and blurred this much */
+
+  /* structure: widths and heights of the shell and its parts */
+  --w-nav: 240px;
+  --w-rail: 56px;
+  --w-kind: 80px;
+  --w-label: 120px;
+  --w-dt: 72px;
+  --w-field-label-min: 96px; /* a field row's label column, at its narrowest (§9.3) */
+  --w-field-label-max: 132px; /* and at its widest */
+  --w-inspector: 360px;
+  --w-aside: 280px;
+  --w-palette: 640px;
+  --w-panel: 300px;
+  --w-panel-form: 464px; /* a right-slot panel holding a form (Propose): a field row's two columns (420) and its padding (E-55) */
+  --w-content: 1040px;
+  --w-prose: 68ch;
+  --w-portal: 1120px;
+  --w-portal-board: 1360px; /* the network's board plate at its widest, out of the page's column from a 1168px page (iteration 4o) */
+  --w-parts: 1272px; /* a /parts group page: the approved gallery's content width, 1320 less its 24px gutters (R-12) */
+  --w-spec-two: 520px; /* a /parts card in a group laid out two a row, at its narrowest (the gallery's spec-grid two) */
+  --w-node: 200px;
+  --w-node-min: 148px;
+  --w-node-big: 236px; /* the main Safe on the DAO map (§8.3); map/layers.ts LAYOUT.big */
+  --h-node: 56px; /* a map node's height: a name and a line of facts (§8.3); map/layers.ts LAYOUT.nodeH */
+  --h-node-big: 84px; /* the main Safe's: its eyebrow, the display name, the facts; LAYOUT.bigH */
+  --h-node-tag: 18px; /* a node's "staged" or "not deployed" pill, and its order badge (§8.3) */
+  --h-attn-dot: 10px; /* the attn dot at a node's top-end corner (§8.3) */
+  --ring-attn-dot: 2.5px; /* the canvas-coloured ring that parts it from the node */
+  --w-attn-ring: 1.25px; /* the attn ring that grows from it twice */
+  --ic-node-f: 11px; /* the clock or alert glyph leading a node's facts */
+  --stroke-edge: 1.25; /* an edge, 3:1 on the canvas (§8.4) */
+  --stroke-edge-on: 1.75; /* an edge on the selected path, or a flow's path */
+  --stroke-flow: 3; /* the travelling dash (§8.5) */
+  --dash-flow-dot: .1; /* its dot, round-capped */
+  --dash-flow-gap: 11; /* the gap after each */
+  --dash-flow: var(--dash-flow-dot) var(--dash-flow-gap); /* one run moves it two periods (map.css hflow) */
+  --dash-bad: 4 4; /* an invalid edge on the compose canvas */
+  --o-edge-dim: .3; /* an edge off the selected path */
+  --o-ring: .9; /* the attention ring as it starts */
+  --dur-ring: 2400ms; /* one run of it */
+  --map-grid: 18px; /* the dot grid behind the map */
+  --map-dot-r: 1px; /* a dot of it */
+  --map-dot-fade: 1.3px; /* and its soft edge */
+  --fs-node-k: .625rem; /* the big node's eyebrow, Mono 10 */
+  --fs-node-big: 1.0625rem; /* the big node's name, Poppins 17 */
+  --fs-node-big-narrow: .9375rem; /* and on a narrow map, 15 */
+  --fs-node-narrow: .625rem; /* a node's facts on a narrow map, Mono 10 */
+  --fs-node-tag: .65625rem; /* a node's tag, Sans 500 10.5 */
+  --lh-node: 1.25; /* a node's name */
+  --lh-node-f: 1.3; /* its facts */
+  --lh-node-big: 1.2; /* the big node's name */
+  --ls-node-big: -.01em;
+  --pad-elabel: 3px 5px; /* an edge label's pill (§8.4) */
+  --radius-group: 14px; /* the linked group's dashed frame */
+  --h-mini: 188px; /* the small map in the inspector (§8.6) */
+  --h-mini-page: 220px; /* and on a record page */
+  --map-grid-mini: 14px; /* its dot grid */
+  --ic-mini: 12px; /* a small-map pill's glyph */
+  --h-mini-dot: 8px; /* a small-map neighbour's attention dot */
+  --ring-mini-dot: 2px; /* the canvas-coloured ring that parts it from the pill */
+  --w-shelf: 200px; /* the compose canvas's Place shelf (§8.7) */
+  --w-shelf-item-min: 140px; /* a shelf item, at its narrowest, in the row the shelf becomes under 820px */
+  --h-shelf-item: 34px; /* a shelf item */
+  --radius-cmp: 8px; /* a shelf item's corners, and the invalid connection's note */
+  --w-cmp-insp: 280px; /* the compose canvas's inspector column */
+  --h-cmp-canvas: 440px; /* the compose canvas, at least */
+  --w-cmp-node: 190px; /* a node on it; elements/compose/compose.ts COMPOSE.nodeW */
+  --h-handle: 9px; /* a connection handle at the selected node's sides */
+  --w-cmp-note: 210px; /* the invalid connection's note, at its widest */
+  --h-sheet-max: 88dvh; /* the inspector's bottom sheet on the phone, at its tallest (§5.10) */
+  --w-tile: 180px;
+  --w-kcol: 280px;
+  --w-kcol-min: 240px; /* a board column, at its narrowest (§10.2) */
+  --radius-kcard: 8px; /* a board card's corners */
+  --h-kdrop: 44px; /* the slot a dragged card would drop into */
+  --lift-rotate: -1deg; /* a lifted board card's tilt (none under reduced motion) */
+  --h-cal-day: 96px; /* a calendar day, at least (§10.2) */
+  --h-cal-date: 22px; /* its date's circle */
+  --h-ev: 20px; /* an event pill */
+  --radius-ev: 5px; /* its corners */
+  /* the workspace (§10.1–§10.4) */
+  --h-ed-bar: 48px; /* the page editor's bar (§10.1) */
+  --w-ed-min: 560px; /* the editor beside its thread, at its narrowest; under it the thread goes below */
+  --fs-page-narrow: 1.625rem; /* a page's title under 760px of the editor, 26 (§10.1 phone) */
+  --fs-h2: 1.25rem; /* a page's H2, Sans 600 20 (§10.1) */
+  --ls-page: -.02em; /* a page's title in the editor (§3.3 fs-page) */
+  --h-erow: 44px; /* a row of an embedded record */
+  --h-selbar-b: 28px; /* a selection toolbar button */
+  --w-slash: 260px; /* the slash menu */
+  --w-mpop: 280px; /* the mention picker (§10.4) */
+  --w-thread: 320px; /* the comment thread beside a page (§10.3); the editor beside it keeps 760 in /parts at 1440 */
+  --h-av-lg: 28px; /* a comment's monogram (§10.3) */
+  --pad-reply: 54px; /* a reply's indent: under its comment's body (§10.3) */
+  --h-composer: 40px; /* the composer's text, at least */
+  --w-menu: 220px; /* a menu's narrowest */
+  --w-sites: 272px; /* the sites bar's list of sites (frame/SitesBar.tsx) */
+  --w-tip: 32ch; /* a tooltip's widest (§7.3) */
+  --w-chip: 24ch;
+  --w-filter: 14em;
+  --w-token-input: 10em;
+  --h-topbar: 52px;
+  --h-row: 56px;
+  --h-row-1: 40px;
+  --h-thead: 36px; /* a table view's sticky head (§10.2) */
+  --h-trow-grp: 32px; /* a table view's group row */
+  --h-need: 72px; /* a Needs you row, at least (§9.4) */
+  --h-call-n: 22px; /* a prepared call's number square (§9.6) */
+  --h-tl-mark: 22px; /* a proposal timeline's step marker (§9.5) */
+  --h-tl-dot: 10px; /* a compact timeline's dot, in rows and on the portal (§9.5) */
+  --w-tl-join: 14px; /* and the line that joins two dots */
+  --h-rt-row: 44px; /* a role tree's row, at least (§9.7) */
+  --h-rt-tg: 18px; /* its chevron toggle */
+  --h-rt-hat: 26px; /* its hat disc */
+  --pad-rt-indent: 22px; /* the indent of the hats inside a hat */
+  --w-rt-elbow: 9px; /* a connector's elbow, from the vertical to the row */
+  --w-ff: 980px; /* the fund flow at its widest (§9.8) */
+  --h-tray: 56px;
+  --h-bottombar: 60px;
+  --h-ctl: 32px;
+  --h-ctl-touch: 44px;
+  --h-input: 36px;
+  --h-chip: 22px;
+  --h-addr: 24px;
+  --h-ctl-sm: 26px; /* a small button inside dense rows and cards; a segment (§7.1, §7.3) */
+  --h-viewas: 28px; /* the view-as control in the top bar (§5.9) */
+  --h-org: 36px; /* the org switcher at the sidebar's head (§5.2) */
+  --h-seal: 22px; /* the org's seal on --solid */
+  --h-side-sub: 28px; /* a Workspace collection under its section (§5.2 item 4) */
+  --pad-side-sub: 34px; /* and its indent */
+  --h-rail-a: 40px; /* a rail target, 40×40 (§5.3) */
+  --fs-rail-count: .625rem; /* a rail count, the 10px superscript (§5.3) */
+  --h-hatmark: 24px; /* the identity's hat circle (§5.2 item 6) */
+  --h-dot: 6px; /* the unread-mentions dot on the notifications button (§5.5) */
+  --h-phonebar: 48px; /* the phone bar, the frame's top under 760px (§5.1, §5.4) */
+  --h-badge: 16px; /* the bottom bar's count badge on Needs you (§5.4) */
+  --radius-badge: 8px; /* and its corners: a pill */
+  --fs-badge: .625rem; /* and its figure, Sans 600 10 */
+  --w-grab: 36px; /* the More sheet's grab handle, 36×4 (§5.4) */
+  --h-grab: 4px;
+  --radius-grab: 2px;
+  --w-specimen-phone: 390px; /* a /parts frame specimen on a phone, as wide as the gallery's */
+  --h-specimen: 860px; /* a /parts frame specimen, as tall as the gallery's */
+  --h-specimen-short: 640px; /* the rail specimen */
+  --h-tab: 36px; /* a tab (§7.3) */
+  --h-kbd: 18px; /* a key cap (§7.3) */
+  --h-check: 16px; /* a checkbox or a radio (§7.2) */
+  --radio-dot: 5px; /* the accent border of a chosen radio (§7.2) */
+  --h-ktile: 28px; /* the kind tile in a row (§7.14) */
+  --h-ktile-needs: 32px; /* on Needs you */
+  --h-ktile-header: 40px; /* on a record header */
+  --radius-ktile-needs: 8px;
+  --radius-well: 8px; /* the payload's well (§9.6) */
+  --w-meter-seg: 12px; /* one segment of a meter, 12×4 (§7.13) */
+  --h-meter: 4px;
+  --w-meter-bar: 96px; /* the meter over 12, a bar */
+  --radius-meter: 2px;
+  --w-chain-glyph: 7px; /* the chain chip's hollow circle (§7.6) */
+  --w-chain-bar: 3px; /* one of the three bars of the several-chains glyph, 3×6, 1px apart */
+  --h-chain-bars: 6px;
+  --h-spin-age: 11px; /* the reading ring in a read age (§7.9) */
+  --h-av: 24px; /* a presence monogram, a circle (§7.12) */
+  --h-av-sm: 20px; /* a row's presence stack: a page others have open, in a list (C6) */
+  --ring-av: 2px; /* the --paper ring that parts monograms in a stack, and the pen badge from its monogram */
+  --h-av-pen: 12px; /* the editing badge on a monogram */
+  --h-skel: 10px; /* a loading skeleton's bar (§6.2) */
+  --h-skel-sub: 8px; /* its second line */
+  --radius-skel: 5px;
+  --w-skel-end: 52px; /* the bar at a row's end */
+  --w-skel-end-1: 40px; /* the bar at a table row's end */
+  --w-row-age: 84px; /* a Systems row's read-age column (§9.2) */
+  --w-signin: 420px; /* the sign-in card, at its widest (§11.4) */
+  --h-signin-go: 40px; /* its full-width primary, Sign in with Ethereum */
+  --h-portal-top: 76px; /* the portal's top bar (§12.1) */
+  --w-portal-seal: 26px; /* its wordmark's square, the org's mark on --solid */
+  --h-lib-card: 172px; /* a library entry card, at least (§11.1) */
+  --w-lib-card: 260px; /* and at its narrowest, in the shelf's grid */
+  --fs-lib-t: .9375rem; /* its title, Sans 600 15 */
+  --w-wiz-rail: 220px; /* a wizard's step rail (§11.3) */
+  --h-wiz-dot: 20px; /* a step's numbered circle */
+  --fs-wiz-n: .65625rem; /* its number, Mono 500 10.5 */
+  --fs-wiz-h: 1.25rem; /* a wizard screen's question, Sans 600 20 */
+  --radius-portal-seal: 7px;
+  --fs-d-mark: 1.1875rem; /* the wordmark's name, Poppins 500 19 */
+  --w-portal-label: 240px; /* a section's sticky label column (§12.4) */
+  --w-portal-lead: 34em; /* a section's lead, at its widest */
+  --w-portal-desc: 42ch; /* the hero's description */
+  --lh-d-body: 1.6; /* the portal's body and description */
+  --fs-d-row: 1.1875rem; /* a ledger row's title, Poppins 19 */
+  --fs-d-hat: 1.125rem; /* a hat's name, Poppins 18 */
+  --lh-d-row: 1.3;
+  --radius-portal-card: 12px; /* a pool card and the treasury's panels */
+  --w-portal-dot: 20px; /* a signer's dot */
+  --w-portal-dot-ring: 1.5px;
+  --w-portal-id: 120px; /* the ledger's id column */
+  --h-log: 260px;
+  --h-embed: 480px;
+  --h-canvas-chrome: 140px;
+  --h-canvas-min: 360px;
+  --h-canvas-small: 260px;
+  --h-cell: 120px;
+  --h-kcol: 80px;
+  --h-textarea: 4em;
+  --h-palette-top: 12vh;
+  --h-pal-in: 52px; /* the palette's input row (§5.7) */
+  --h-pal-list: 380px; /* its results, at most, before they scroll */
+  --w-keymap-col: 190px; /* a key map column, at least (§5.8) */
+  --h-keymap-row: 30px; /* a key map row */
+
+  /* icons: one stroke set on a 24 grid */
+  --ic-xs: 13px;
+  --ic-sm: 14px;
+  --ic: 16px;
+  --ic-lg: 20px;
+  --ic-menu: 15px; /* a menu item's glyph (§7.3) */
+  --ic-pen: 8px; /* the pen inside the editing badge (§7.12) */
+  --ic-band: 15px; /* the eye on the view-as band (§5.9) */
+  --ic-chev: 12px; /* the chevron on the visibility control (§7.10) */
+  --ic-pal: 18px; /* the search glyph in the palette's input (§5.7) */
+  --stroke-pen: 2; /* its stroke, heavier so 8px still reads */
+  --icon-stroke: 1.5;
+
+  /* the parts of a look that are not a colour or a length */
+  --focus-w: 2px;
+  --label-case: none;
+  --label-font: var(--sans);
+  --font-btn: var(--sans);
+  --nav-on-weight: var(--fw-medium);
+  --input-bw: 1px;
+  --radius-chip: 999px;
+  --radius-input: 4px;
+  --radius-step: 50%; /* the shape of a wizard step marker */
+  /* pieces of a look that markup carries: house shows the org's seal */
+  --block-pad: var(--sp-10);
+  --divider: var(--rule);
+  --nav-pad: 0 var(--sp-6);
+  --brand-dot-display: inline-flex;
+  --input-pad: 0 var(--sp-8); /* the padding inside a field */
+  --input-w: 100%; /* a field's width in its cell */
+  --font-data: var(--mono); /* figures and statuses in JetBrains Mono (DESIGN.md 3.1) */
+  --data-nums: tabular-nums; /* the figures of that data: tabular-nums lines columns of numbers up */
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="rc"]:not([data-theme="light"]) {
+    --paper: #090705;
+    --ink: #f5f1ec;
+    --mute: #a8a49e;
+    --faint: #9a968f;
+    --rule: #36322d;
+    --wash: #26211a; /* --surface-3 */
+    --attn: #ec6360; /* --danger lifted from #e1514e: under 4.5:1 on --wash and --accent-soft (house role wins) */
+    --raised: #120f0b;
+    --edge: #7a756d; /* --border-default (#6d6861) is 2.7:1 on --wash; this is the nearest step that holds 3:1 on every surface */
+    --solid: #f5f1ec; /* the primary fill stays ink, as in light */
+    --on-solid: #090705;
+    --focus: #d59725; /* primary-active (dark), the lifted gold */
+    --pop: #1c1812; /* --surface-2 */
+    --sunken: #1c1812; /* --surface-2 */
+    --wash-strong: #26211a;
+    --rule-strong: #4a443d;
+    --on-accent: #171008;
+    --attn-soft: #2e1311;
+    --map-dot: #26211a;
+    --accent: #d69f44; /* sun-deep, which on dark is legible as text and the primary action colour */
+    --accent-soft: #2a2410; /* DESIGN.md --accent (#2f2a00) darkened a step: --attn text on it needs 4.5:1 */
+    --shadow-card: 0 1px 0 rgba(0,0,0,.25);
+    --shadow-raise: 0 1px 0 rgba(0,0,0,.25), 0 12px 30px -14px rgba(0,0,0,.75);
+    --shadow-pop: 0 0 0 1px rgba(245,241,236,.07), 0 22px 50px -14px rgba(0,0,0,.8);
+    --scrim: rgba(0,0,0,.55);
+    color-scheme: dark;
+  }
+}
+:root[data-skin="rc"][data-theme="dark"] {
+  --paper: #090705;
+  --ink: #f5f1ec;
+  --mute: #a8a49e;
+  --faint: #9a968f;
+  --rule: #36322d;
+  --wash: #26211a;
+  --attn: #ec6360;
+  --raised: #120f0b;
+  --edge: #7a756d;
+  --solid: #f5f1ec;
+  --on-solid: #090705;
+  --focus: #d59725;
+  --pop: #1c1812;
+  --sunken: #1c1812;
+  --wash-strong: #26211a;
+  --rule-strong: #4a443d;
+  --on-accent: #171008;
+  --attn-soft: #2e1311;
+  --map-dot: #26211a;
+  --accent: #d69f44;
+  --accent-soft: #2a2410;
+  --shadow-card: 0 1px 0 rgba(0,0,0,.25);
+  --shadow-raise: 0 1px 0 rgba(0,0,0,.25), 0 12px 30px -14px rgba(0,0,0,.75);
+  --shadow-pop: 0 0 0 1px rgba(245,241,236,.07), 0 22px 50px -14px rgba(0,0,0,.8);
+  --scrim: rgba(0,0,0,.55);
+  color-scheme: dark;
+}

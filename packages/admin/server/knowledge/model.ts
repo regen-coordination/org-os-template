@@ -5,11 +5,12 @@
  *  and their precedence), §4.2 (checks, references, provenance), §5-N1–N5. */
 import type { CanonRow, CheckRow, FieldRow, Lane, LaneId, Mark, ProvenanceRow, RefRow } from './types.ts'
 
-/** The four lanes in pipeline order, with what moves a card out of each. The standline draws the gates in the gaps
+/** The lanes in pipeline order, with what moves a card out of each. Reviewed is drawn only when it holds something. The standline draws the gates in the gaps
  *  from these words (`Lane.movesOn`). */
 export const LANES: readonly { id: LaneId; word: string; movesOn: string }[] = [
   { id: 'draft', word: 'Draft', movesOn: 'Moves on: a field it still needs.' },
   { id: 'awaiting', word: 'Awaiting review', movesOn: 'Moves on: a person.' },
+  { id: 'reviewed', word: 'Reviewed', movesOn: 'Moves on: someone puts it forward.' },
   { id: 'published', word: 'Published', movesOn: 'Moves on: a run.' },
   { id: 'internal', word: 'Internal only', movesOn: 'Moves on: your decision.' },
 ]
@@ -18,7 +19,7 @@ export const LANES: readonly { id: LaneId; word: string; movesOn: string }[] = [
 export interface LaneFacts {
   publicUse: string | null
   maturity: string | null
-  /** kms's `isAwaitingReview`: raw, held, or written with AI help. */
+  /** kms's `isAwaitingReview`: raw, held, or written with AI help; but for one a person already answered (lib/workspace/review.mjs). */
   awaiting: boolean
   /** `ai_assisted: true` — the object's own flag, so the row can say which of the queue's reasons applies. */
   aiAssisted: boolean
@@ -30,34 +31,45 @@ export interface LaneFacts {
   rejected: string | null
   /** The schema is one this instance may publish (`publishableTypes`), so a draft's reason can say so. */
   optedIn: boolean
+  /** The library's own card (kms.yaml `self_ref`), which `init` makes: a record to fill in, not a note to review. */
+  ownCard?: boolean
 }
+
+/** The maturities a person's review gives (kms draws each as done). "Traced to its source" is not one. */
+const REVIEWED: ReadonlySet<string> = new Set(['reviewed', 'field-informed', 'pattern-generating'])
 
 /**
  * The lane an entry is in, and why, from one predicate each, taken in this order: **internal > awaiting > published >
- * draft**. A steward's decision outranks a person's turn, which outranks the selection, which outranks not-yet-ready
+ * reviewed > draft**. A steward's decision outranks a person's turn, which outranks the selection, which outranks not-yet-ready
  * (spec §3, K-3). `held` is a withdrawal, so it outranks the review queue it would otherwise sit in.
  */
 export function laneOf(f: LaneFacts): { lane: LaneId; why: string } {
   if (f.publicUse === 'internal-only') return { lane: 'internal', why: 'public use: internal only' }
   if (f.maturity === 'held') return { lane: 'internal', why: 'withdrawn · maturity held' }
+  if (f.awaiting && f.ownCard === true && !f.selected) return { lane: 'draft', why: 'your library’s own card: its details are not filled in yet' }
   if (f.awaiting) {
     const why = [f.maturity === 'raw' ? 'raw' : null, f.aiAssisted ? 'written with AI help' : null].filter(Boolean).join(' · ') || 'in the review queue'
     // kms's floor does not read the review queue: an entry in it with a publishable public use is selected, and a run
     // publishes it as it stands. The lane stays a person's turn (K-3); the row must not hide what the run will do.
     return { lane: 'awaiting', why: f.selected ? `${why} · selected: a run publishes it unreviewed` : why }
   }
+  // publish.unreviewed: marked — withheld until a person reviews it (or it is marked): a person's turn, not a decision made.
+  if (f.rejected?.startsWith('not reviewed')) return { lane: 'awaiting', why: f.rejected }
   if (f.rejected !== null) return { lane: 'internal', why: `your rule: ${f.rejected}` }
   if (f.selected) return { lane: 'published', why: 'in the selection' }
   if (!f.optedIn) return { lane: 'draft', why: 'this kind is opt-in, and this instance has not opted in' }
-  if (f.publicUse === null || f.publicUse === '') return { lane: 'draft', why: 'no public use yet' }
-  if (f.publicUse === 'not-public-yet') return { lane: 'draft', why: 'not public yet' }
+  // A note a person reviewed needs no field: it waits for someone to put it forward.
+  const waiting = f.maturity !== null && REVIEWED.has(f.maturity) ? 'reviewed' : 'draft'
+  if (f.publicUse === null || f.publicUse === '') return { lane: waiting, why: 'no public use yet' }
+  if (f.publicUse === 'not-public-yet') return { lane: waiting, why: 'not public yet' }
   if (!f.publishable) return { lane: 'draft', why: `its public use, ${f.publicUse}, is not one that is published` } // walk W7, D3: no "floor"
   return { lane: 'draft', why: 'not in the selection' }
 }
 
-/** The four lanes with their rows, in pipeline order. Every row lands in exactly one lane. */
+/** The lanes with their rows, in pipeline order. Every row lands in exactly one lane; Reviewed is left out when empty. */
 export function groupLanes(rows: CanonRow[]): Lane[] {
   return LANES.map(l => ({ ...l, count: rows.filter(r => r.lane === l.id).length, rows: rows.filter(r => r.lane === l.id) }))
+    .filter(l => l.id !== 'reviewed' || l.count > 0)
 }
 
 /** The count line the plate shows, from the grouped lanes. */

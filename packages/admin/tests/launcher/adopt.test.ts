@@ -307,6 +307,17 @@ describe('the adopt routes', () => {
     expect(scaffoldMod.scaffold).not.toHaveBeenCalled()
   })
 
+  it('refuses a knowledge library while adopting, makes no scratch and touches nothing; none is let through', async () => {
+    const dir = repo()
+    const before = { tree: tree(dir), branches: branches(dir), status: status(dir) }
+    const r = await post('plan', { path: dir, answers: { ...answers, library: 'plain' } })
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toBe("A knowledge library can't be added while adopting a repo yet. Nothing was written.")
+    expect(scaffoldMod.scaffold).not.toHaveBeenCalled()
+    expect({ tree: tree(dir), branches: branches(dir), status: status(dir) }).toEqual(before)
+    expect((await post('plan', { path: dir, answers: { ...answers, library: 'none' } })).status).toBe(200)
+  })
+
   it('refuses a plan from another page (the /api guard)', async () => {
     const dir = repo()
     const r = await launcher.app.request(`http://127.0.0.1:${launcher.port}/api/launcher/adopt/plan`, {

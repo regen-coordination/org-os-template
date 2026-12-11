@@ -70,10 +70,10 @@ describe('palette', () => {
   })
 
   it('lists Skin: … only when more than one skin ships', () => {
-    expect(SKINS.length).toBe(2) // house and bare ship: listed
-    expect(items.filter(i => i.label.startsWith('Skin: ')).length).toBe(2)
-    // C9 (§3.1, E-75): the skins are ⌘K's alone now that the Skin select left the frame — Bare, and the Hub's
-    expect(items.filter(i => i.label.startsWith('Skin: ')).map(i => i.label)).toEqual(['Skin: Bare', 'Skin: Hub'])
+    expect(SKINS.length).toBe(4) // house, bare, rc and plain ship: listed
+    expect(items.filter(i => i.label.startsWith('Skin: ')).length).toBe(4)
+    // C9 (§3.1, E-75): the skins are ⌘K's alone now that the Skin select left the frame — Bare, the Hub's, Regen Coordination's and Plain (the one-pagers' look)
+    expect(items.filter(i => i.label.startsWith('Skin: ')).map(i => i.label)).toEqual(['Skin: Bare', 'Skin: Hub', 'Skin: Regen Coordination', 'Skin: Plain'])
     const one = paletteItems([], [], [], { ...nowhere, skins: [{ id: 'house', label: 'Hub' }] }) // C9 (E-75): the label is the Hub's
     expect(one.filter(i => i.label.startsWith('Skin: '))).toEqual([])
   })
@@ -125,6 +125,15 @@ describe('palette', () => {
     const resources = [res('project:p', 'project', 'organization', 'P')]
     expect(places(resources, [], new Map(), { deploy: true }).filter(p => p.href === '/deploy')).toEqual([{ label: 'Deploy', href: '/deploy', detail: 'page' }])
     expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/deploy')
+  })
+
+  // The member's window: the Network page, for the members' side only (its route is not a public read)
+  it('lists the Network page only when asked to, as a page', () => {
+    const resources = [res('project:p', 'project', 'organization', 'P')]
+    expect(places(resources, [], new Map(), { network: true }).filter(p => p.href === '/network')).toEqual([{ label: 'The network', href: '/network', detail: 'page' }])
+    expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/network')
+    expect(places(resources, [], new Map(), { network: true }).filter(p => p.href === '/c/knowledge/across')).toEqual([{ label: 'Across groups', href: '/c/knowledge/across', detail: 'page' }])
+    expect(places(resources, [], new Map()).map(p => p.href)).not.toContain('/c/knowledge/across')
   })
 
   it('knows when the page is a record', () => {

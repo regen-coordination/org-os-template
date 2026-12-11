@@ -1,4 +1,5 @@
 // packages/org-os-kms/src/static/surface.mjs — the non-AT-Proto publication target. Projected, allowlisted, absolute URLs, merged manifest.
+import { shownUnmarked } from '../unreviewed.mjs';
 import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import yaml from 'js-yaml';
@@ -7,6 +8,7 @@ import { publicViewOf, claimFloor } from '../claims.mjs';
 import { removePublicPages } from '../pages/owned.mjs';
 import { loadDrawing } from '../drawing.mjs';
 import { readReads } from '../reads.mjs';
+import { siteAddressProblem } from './site-address.mjs';
 
 // Never add extensions.yaml here: it is GENERATED below from the instance's packs, never copied from a hand-authored root file.
 const WELL_KNOWN_ALLOW = ['dao.json'];
@@ -17,8 +19,9 @@ const publicGeo = (g) => { if (!g || typeof g !== 'object') return undefined; co
 // Async: with publish.pages: true it loads the pages (and through them the map package) first, before anything is
 // written, so a missing map package fails the surface plainly and leaves the output folder as it was (R-38).
 export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config }) {
-  const baseUrl = config.publish?.base_url?.replace(/\/$/, '');
-  if (!baseUrl) throw new Error('publish.base_url is required for the static surface');
+  const problem = siteAddressProblem(config.publish?.base_url);
+  if (problem) throw new Error(problem);
+  const baseUrl = config.publish.base_url.replace(/\/$/, '');
   if (typeof outDir !== 'string' || !outDir || isAbsolute(outDir)) throw new Error('outDir must be a relative path inside dir');
   const rel = relative(resolve(dir), resolve(dir, outDir));
   if (!rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new Error('outDir must be a relative path inside dir');
@@ -56,7 +59,7 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
   // Who this instance reads (peer DIDs / source base_urls) is disclosed only on an explicit `publish.disclose_subscriptions: true`.
   const subscribed = config.publish?.disclose_subscriptions !== true ? [] : (config.connectors || []).flatMap((c) => c.name === 'atproto' ? (c.config?.peers || []) : c.config?.base_url ? [c.config.base_url] : []);
   // allItems is the whole canon: a claim-marked source-system object (an opt-in type) would put its steward, a person, into this file. Same floor as the rest of publish.
-  const cards = allItems.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok).map(({ object }) => ({ title: object.title, url: object.url, steward: object.steward }));
+  const cards = allItems.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config)).map(({ object }) => ({ title: object.title, url: object.url, steward: object.steward }));
   const sources = [...(km.sources || [])];
   for (const c of cards) if (!sources.some((s) => s.title === c.title)) sources.push(c);
   write('.well-known/knowledge.json', { ...km, did: config.atproto?.did ?? km.did, geo: publicGeo(config.geo ?? km.geo), exchange: { published_domains: authority ? schemas.map((s) => fw.nsidFor(s, authority)) : [], subscribed_domains: subscribed }, sources });

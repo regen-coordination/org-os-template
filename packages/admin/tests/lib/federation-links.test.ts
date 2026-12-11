@@ -13,9 +13,9 @@ const link = (o: Record<string, unknown> = {}) => ({ $type: LINK_NSID, subject: 
 
 describe('the constants', () => {
   it('one authority, two collections, three relations', () => {
-    expect(NETWORK_AUTHORITY).toBe('example.orgosnetwork')
-    expect(LINK_NSID).toBe('example.orgosnetwork.link')
-    expect(PROFILE_NSID).toBe('example.orgosnetwork.profile')
+    expect(NETWORK_AUTHORITY).toBe('org.orgosnetwork')
+    expect(LINK_NSID).toBe('org.orgosnetwork.link')
+    expect(PROFILE_NSID).toBe('org.orgosnetwork.profile')
     expect(RELATIONS).toEqual(['memberOf', 'hasMember', 'peerOf'])
     expect(Object.isFrozen(RELATIONS)).toBe(true)
   })

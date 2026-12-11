@@ -36,21 +36,43 @@ describe('laneOf — one predicate each, taken in order', () => {
   })
 
   it('leaves what the floor refuses for a fixable reason in Draft, saying which reason', () => {
-    expect(laneOf({ ...base, selected: false, publishable: false, publicUse: 'not-public-yet' })).toEqual({ lane: 'draft', why: 'not public yet' })
-    expect(laneOf({ ...base, selected: false, publishable: false, publicUse: null })).toEqual({ lane: 'draft', why: 'no public use yet' })
+    expect(laneOf({ ...base, maturity: 'draft', selected: false, publishable: false, publicUse: 'not-public-yet' })).toEqual({ lane: 'draft', why: 'not public yet' })
+    expect(laneOf({ ...base, maturity: 'draft', selected: false, publishable: false, publicUse: null })).toEqual({ lane: 'draft', why: 'no public use yet' })
     expect(laneOf({ ...base, selected: false, optedIn: false, publishable: true })).toEqual({ lane: 'draft', why: 'this kind is opt-in, and this instance has not opted in' })
+  })
+
+  it('puts what a person reviewed and nobody published in Reviewed, not Draft: it waits to be put forward (the look of 29 Nov)', () => {
+    const waits = { ...base, selected: false, publishable: false }
+    for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) {
+      expect(laneOf({ ...waits, maturity, publicUse: 'not-public-yet' }), maturity).toEqual({ lane: 'reviewed', why: 'not public yet' })
+      expect(laneOf({ ...waits, maturity, publicUse: null }), maturity).toEqual({ lane: 'reviewed', why: 'no public use yet' })
+    }
+    // A draft is one, and so is a note only traced to its source; so is one of a kind this library does not publish.
+    for (const maturity of ['draft', 'source-linked', 'candidate', null]) expect(laneOf({ ...waits, maturity, publicUse: 'not-public-yet' }).lane, String(maturity)).toBe('draft')
+    expect(laneOf({ ...waits, optedIn: false, publicUse: 'not-public-yet' }).lane).toBe('draft')
+    // What outranked Draft outranks this.
+    expect(laneOf({ ...waits, awaiting: true, aiAssisted: true, publicUse: 'not-public-yet' }).lane).toBe('awaiting')
+    expect(laneOf({ ...waits, publicUse: 'internal-only' }).lane).toBe('internal')
+  })
+
+  it('puts the library’s own card in Draft until its details are filled in, not in a person’s review (the look of 29 Nov)', () => {
+    const card = { ...base, ownCard: true, awaiting: true, aiAssisted: true, maturity: 'raw', selected: false, publishable: false, publicUse: null }
+    expect(laneOf(card)).toEqual({ lane: 'draft', why: 'your library’s own card: its details are not filled in yet' })
+    // Selected all the same, a run publishes it as it stands: the row still says so.
+    expect(laneOf({ ...card, selected: true }).why).toMatch(/a run publishes it unreviewed/)
+    expect(laneOf({ ...card, awaiting: false, aiAssisted: false, maturity: 'reviewed', selected: true, publishable: true, publicUse: 'reviewed-for-guidance' }).lane).toBe('published')
   })
 
   it('is exhaustive: every combination lands in exactly one lane', () => {
     const seen = new Set<string>()
     for (const publicUse of [null, 'reviewed-for-guidance', 'internal-only', 'not-public-yet'])
-      for (const maturity of ['raw', 'reviewed', 'held'])
+      for (const maturity of ['raw', 'draft', 'reviewed', 'held'])
         for (const awaiting of [true, false])
           for (const aiAssisted of [true, false])
           for (const selected of [true, false])
             for (const rejected of [null, 'x'])
               seen.add(laneOf({ publicUse, maturity, awaiting, aiAssisted, publishable: publicUse === 'reviewed-for-guidance', selected, rejected, optedIn: true }).lane)
-    expect([...seen].sort()).toEqual(['awaiting', 'draft', 'internal', 'published'])
+    expect([...seen].sort()).toEqual(['awaiting', 'draft', 'internal', 'published', 'reviewed'])
   })
 })
 

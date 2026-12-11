@@ -1,0 +1,54 @@
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseNewArgs, parsePortalArgs } from '../../scripts/portal.ts'
+import { newPortal } from '../../server/portal/v2/new.ts'
+import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+
+describe('portal new', () => {
+  it('writes portals/<name>.yaml from the Project starter, and it reads', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    const rel = newPortal(repo, 'seed-bank', 'project')
+    expect(rel).toBe('portals/seed-bank.yaml')
+    const text = readFileSync(join(repo, rel), 'utf8')
+    expect(text).not.toContain('{{')
+    const w = parseWallConfig(text, 'seed-bank')
+    expect(w.starter).toBe('project')
+    expect(w.theme).toBe('plain')
+    expect(w.copy.title).toBe('seed-bank')
+    expect(w.boards.map(b => b.kind)).toEqual(['offer', 'standing', 'with', 'build', 'fund'])
+    expect(w.boards[1]!.source).toEqual({ development: 'seed-bank' })
+    expect(text).toMatch(/^# Everything in this file is published with the portal/m)
+  })
+  it('never writes over a portal', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'seed-bank.yaml'), 'mine')
+    expect(() => newPortal(repo, 'seed-bank', 'project')).toThrow('portals/seed-bank.yaml is already there')
+    expect(readFileSync(join(repo, 'portals', 'seed-bank.yaml'), 'utf8')).toBe('mine')
+  })
+  it('writes each of the other starters, and each reads', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    const kinds = { group: ['facts', 'work', 'networks', 'needs', 'calls', 'joining'], network: ['record', 'knows', 'asks', 'globe', 'map', 'runs', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
+    for (const [starter, boards] of Object.entries(kinds)) {
+      const name = `the-${starter}`
+      const w = parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name)
+      expect(w.starter).toBe(starter)
+      expect(w.boards.map(b => b.kind)).toEqual(boards)
+    }
+    expect(readFileSync(join(repo, 'portals', 'the-shelf.yaml'), 'utf8')).toContain('subject: "the-shelf"')
+  })
+  it('refuses a starter there is none of, and a name a portal cannot have', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    expect(() => newPortal(repo, 'seed-bank', 'shop')).toThrow('no starter "shop"')
+    expect(() => newPortal(repo, 'Seed Bank', 'project')).toThrow('lowercase')
+    expect(existsSync(join(repo, 'portals', 'Seed Bank.yaml'))).toBe(false)
+  })
+  it('the command reads new <name> --starter <kind>', () => {
+    expect(parseNewArgs(['seed-bank', '--starter', 'project', '--repo', '/tmp/x'])).toEqual({ command: 'new', name: 'seed-bank', starter: 'project', repo: '/tmp/x' })
+    expect(() => parseNewArgs(['--starter', 'project'])).toThrow('new needs a portal name')
+    expect(() => parseNewArgs(['seed-bank'])).toThrow('--starter')
+    // build and publish read as before: `new` is its own command, parsed before them
+    expect(() => parsePortalArgs(['new', 'seed-bank'])).toThrow('unknown command "new"')
+  })
+})

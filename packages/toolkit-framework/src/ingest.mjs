@@ -164,6 +164,7 @@ export function acceptWorkOrder({ workOrdersDir, id }) {
     if ('maturity' in schemaFields(c.schema)) { // KB-content schema → born-rules
       if (c.object.ai_assisted !== true) errors.push(where('agent-produced objects must set ai_assisted: true'));
       if (c.object.maturity !== 'raw') errors.push(where('maturity must be "raw" at accept — promotion is review-promote\'s job'));
+      if (c.object.reviewed_by !== undefined || c.object.last_reviewed !== undefined) errors.push(where('a draft does not say who reviewed it, or when: that is the reviewer\'s to write'));
       if (!c.object.provenance?.origin) errors.push(where('provenance.origin is required (Principle 1)'));
     }
   }

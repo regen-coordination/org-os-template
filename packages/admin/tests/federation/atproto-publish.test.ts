@@ -1,17 +1,18 @@
 // Publishing this org's own link records (network N2 Task 7): planned from federation.yaml on the trunk, written through
 // kms's atproto session, confirmed. Every test runs in a fresh temp repository with a solo governance file and the fake
-// network on two hosts, and passes allowPlaceholderLexicons (the lexicon is still example.*). No test touches the
-// network, a real PDS or plc.directory.
+// network on two hosts. The network's lexicon is under its real authority, so nothing lifts the placeholder guard (R10).
+// No test touches the network, a real PDS or plc.directory.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeFixtureRepo, removeFixtureRepo } from '../fixtures.ts'
 import { makeFakeNetwork, plcDid, type FakeNetwork } from '../fake-pds.ts'
-import { LINK_NSID, PROFILE_NSID, linkKey } from '../../lib/federation/links.mjs'
+import { LINK_NSID, PROFILE_NSID, linkKey, NETWORK_NAME_HELD } from '../../lib/federation/links.mjs'
 import { atprotoCache, readRepo } from '../../server/federation/atproto/read.ts'
 import {
-  publishLinks, planPublish, publishFacts, publishLinksOperation, guardedWriteFetch, receiptPath, publishOutput, SENTENCES, type PublishDeps,
+  publishLinks, planPublish, publishFacts, publishLinksOperation, guardedWriteFetch, receiptPath, publishOutput, placeholderLexicon, heldCollection, SENTENCES,
+  type PublishDeps,
 } from '../../server/federation/atproto/publish.ts'
 import { CATALOGUE, catalogueWith, opById, type InProcess } from '../../server/operations/catalogue.ts'
 import { LocalExecutor } from '../../server/operations/executor.ts'
@@ -66,7 +67,7 @@ const QUIET_PEER = ['  - name: Quiet Cove', `    did: "${QUIET}"`, '    url: htt
 const HUB_PEER = ['  - name: Mesh Hub', `    did: "${HUB}"`, `    url: ${HUB_SITE}`, '    decision: "2026-10-01"']
 
 const deps = (o: Partial<PublishDeps> = {}): PublishDeps => ({
-  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, allowPlaceholderLexicons: true, run: runCommand, ...o,
+  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, allowPlaceholderLexicons: true, ...o,
 })
 /** What a confirmed check-links leaves: this instance's records, read and cached. */
 const check = async () => atprotoCache(repo).put(SELF, await readRepo(SELF, { fetch: net.fetch, lookup: net.lookup, now: NOW }), NOW)
@@ -213,11 +214,35 @@ describe('nothing is written unless the identity lines up', () => {
     expectNothingWritten()
   })
 
-  it('an example.* lexicon on a live account (allowPlaceholderLexicons not given)', async () => {
+  it('an example.* lexicon is a placeholder, never written to a live account; the network\'s own authority is not one', () => {
+    expect(placeholderLexicon(['example.orgosnetwork.link'])).toBe(true)
+    expect(placeholderLexicon([LINK_NSID, 'example.commons.need'])).toBe(true)
+    expect(placeholderLexicon([LINK_NSID, PROFILE_NSID])).toBe(false)
+    expect(placeholderLexicon()).toBe(false)
+    expect(placeholderLexicon(['org.example.link'])).toBe(false)
+    expect(LINK_NSID.startsWith('example.') || PROFILE_NSID.startsWith('example.')).toBe(false)
+  })
+
+  // The operator, 29 Nov: 0.7.7 lands, and the writing under the network's name is held off until the name is registered. One
+  // constant, and not a setting: no flag, file or environment of one instance can turn it on.
+  it('the network’s name is held: nothing is written under it, in the operation and before anything is sent', async () => {
+    expect(NETWORK_NAME_HELD).toBe(true)
+    await check(); const n = net.requests.length
+    expect(await refusal(publishLinks(repo, deps({ allowPlaceholderLexicons: false })))).toBe(SENTENCES.nameHeld)
+    expect(await refusal(publishLinks(repo, deps({ allowPlaceholderLexicons: undefined })))).toBe(SENTENCES.nameHeld)
+    expect(await refusal(planOf({ allowPlaceholderLexicons: false }))).toBe(`Not published: ${SENTENCES.nameHeld}`)
+    expect(SENTENCES.nameHeld).toBe('The network’s name, orgosnetwork.org, is not registered yet, so nothing is written under it.')
+    expectNothingWritten(); expect(net.requests.slice(n).filter(r => /repo\.(put|delete|create)Record|createSession/.test(JSON.stringify(r)))).toEqual([])
+  })
+  it('no environment lifts it', async () => {
     await check()
-    expect(await refusal(publishLinks(repo, deps({ allowPlaceholderLexicons: undefined })))).toBe(SENTENCES.placeholder)
-    expect(await refusal(planOf({ allowPlaceholderLexicons: false }))).toBe(`Not published: ${SENTENCES.placeholder}`)
-    expectNothingWritten()
+    for (const k of ['ORG_OS_ALLOW_PLACEHOLDER', 'NETWORK_NAME_HELD', 'ORG_OS_NETWORK_NAME_HELD', 'ALLOW_PLACEHOLDER_LEXICONS']) for (const v of ['0', '1', 'false', 'true'])
+      expect(await refusal(publishLinks(repo, deps({ allowPlaceholderLexicons: false, env: { ATPROTO_APP_PASSWORD: PASSWORD, [k]: v } }))), k).toBe(SENTENCES.nameHeld)
+  })
+  it('it holds the network’s collections and nothing that only looks like them; registered, they are free', () => {
+    for (const c of [LINK_NSID, PROFILE_NSID, 'org.orgosnetwork.need']) { expect(heldCollection([c]), c).toBe(true); expect(heldCollection([c], false), c).toBe(false) }
+    for (const c of ['org.orgosnetworks.link', 'com.example.org.orgosnetwork.link', 'app.certified.actor.organization', 'org.example.kb.claim']) expect(heldCollection([c]), c).toBe(false)
+    expect(heldCollection()).toBe(true); expect(heldCollection(['org.example.kb.claim', LINK_NSID])).toBe(true); expect(heldCollection([])).toBe(false)
   })
 
   it('a PDS on a private address is refused, and says so', async () => {
@@ -245,7 +270,9 @@ describe('nothing is written unless the identity lines up', () => {
     await check()
     expect(await available()).toBeNull()
     expect(await available({ env: {} })).toBe(SENTENCES.noPassword)
-    expect(await available({ allowPlaceholderLexicons: false })).toBe(SENTENCES.placeholder)
+    // Step 6: the network's name is held until it is registered; the first refusal is still the one said.
+    expect(await available({ allowPlaceholderLexicons: false })).toBe(SENTENCES.nameHeld)
+    expect(await available({ allowPlaceholderLexicons: false, env: {} })).toBe(SENTENCES.noPassword)
     writeKms({ did: STRAY })
     expect(await available()).toBe(SENTENCES.kmsMismatch)
     writeKms()
@@ -483,7 +510,7 @@ describe('the receipt and the self card', () => {
 
 describe('the acceptance seam (ruling R12)', () => {
   afterEach(() => vi.useRealTimers())
-  it('catalogueWith swaps in the given network for the two atproto operations only; the live catalogue never lifts the placeholder guard', async () => {
+  it('catalogueWith swaps in the given network for the two atproto operations only; the live catalogue reaches the live network', async () => {
     // catalogueWith takes no clock (the pilot's server runs on the real one), so its publish plan reads the cache at the wall
     // clock. Date is pinned to this file's NOW: else `check()`'s reading at NOW is past the DID document's TTL (a day) once
     // the wall clock is a day after NOW, and the plan refuses "Check the links first."
@@ -503,14 +530,17 @@ describe('the acceptance seam (ruling R12)', () => {
     expect(publish.unavailable(await selfCard(), repo)).toBeNull()
     expect(((await publish.plan(await selfCard(), {}, repo)) as InProcess).summary).toBe('Publish 1 link and withdraw 0, and update the profile.')
 
-    // The live entry, even with an app password in the environment, refuses the example.* lexicon.
+    // The live entry, with an app password in the environment: the network's name is held, so it is not offered and plans nothing.
     const had = process.env.ATPROTO_APP_PASSWORD
     process.env.ATPROTO_APP_PASSWORD = PASSWORD
     try {
       const live = opById('federation.publish-links')!
-      expect(live.unavailable(await selfCard(), repo)).toBe(SENTENCES.placeholder)
-      expect(await refusal(Promise.resolve(live.plan(await selfCard(), {}, repo)))).toBe(`Not published: ${SENTENCES.placeholder}`)
+      expect(live.unavailable(await selfCard(), repo)).toBe(SENTENCES.nameHeld)
+      const n = net.requests.length
+      expect(await refusal(Promise.resolve(live.plan(await selfCard(), {}, repo)))).toBe(`Not published: ${SENTENCES.nameHeld}`)
+      expect(net.requests).toHaveLength(n)
     } finally { if (had === undefined) delete process.env.ATPROTO_APP_PASSWORD; else process.env.ATPROTO_APP_PASSWORD = had }
+    expect(net.writes).toEqual([])
     // Only startServer's `network` option mounts a swapped catalogue; the command line passes none.
     const cli = readFileSync(join(import.meta.dirname, '..', '..', 'server', 'index.ts'), 'utf8')
     expect(cli).not.toMatch(/network:|allowPlaceholderLexicons/)
@@ -524,7 +554,7 @@ describe('federation.publish-links, the operation', () => {
     expect(o.params.properties).toBeUndefined()
     // The catalogue's own copy reaches the real network, which refuses under a test run; its plan needs no network.
     await check()
-    const err = await Promise.resolve(op({ allowPlaceholderLexicons: false }).plan(await selfCard(), {}, repo)).then(() => null, (e: unknown) => e)
+    const err = await Promise.resolve(op({ env: {} }).plan(await selfCard(), {}, repo)).then(() => null, (e: unknown) => e)
     expect(err).toBeInstanceOf(HttpError)
     expect((err as HttpError).status).toBe(409)
     expect(o.unavailable({ ...(await selfCard()), facts: { self: false } }, repo)).toBe("offered on this instance's own card")

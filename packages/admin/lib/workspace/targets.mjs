@@ -71,6 +71,8 @@ export function targetsOfPath(path, readPage) {
   if (page !== undefined) return pageTargets(page, ancestorsOf(page, readPage))
   if (p.startsWith('pages/')) return [`${WORKSPACE}:pages`, WORKSPACE]
   if (p.startsWith('data/kb/')) return recordTargets('knowledge')
+  // The library's connections file (the window, W3) is judged as the library is.
+  if (p === 'knowledge/connected.yaml') return recordTargets('knowledge')
   const custom = /^data\/collections\/([^/]+)\.ya?ml$/.exec(p)?.[1]
   if (custom !== undefined) return recordTargets(custom)
   const registry = /^data\/([^/]+)\.ya?ml$/.exec(p)?.[1]

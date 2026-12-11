@@ -341,10 +341,11 @@ node "$FW/src/cli.mjs" review promote kb/objects/concept-lineage/quadratic-fundi
 ✓ "Quadratic Funding" → source-linked (reviewed by Ana (steward))
 ```
 
-`ai_assisted` clears to `false` on **any** reviewer-present promotion — even
-to `draft` — because the flag means "a named human now answers for this," not
-"this is fully verified." `provenance.authorship` still says `ai-assisted`,
-so the history isn't erased, just superseded.
+**No** promotion clears `ai_assisted`: a note an agent drafted and a person
+reviewed says both. What tells it was reviewed is a review's maturity
+(`reviewed`, `field-informed`, `pattern-generating`) with who reviewed it and
+the day. Only such a promotion writes `last_reviewed`; `source-linked`, above,
+writes the name alone, and the note still awaits review.
 
 **Demotion** doesn't need a reviewer — `raw` is the floor, never gate-kept:
 
@@ -358,13 +359,12 @@ node "$FW/src/cli.mjs" review promote kb/objects/concept-lineage/quadratic-fundi
 
 ```yaml
 maturity: raw
-ai_assisted: false
+ai_assisted: true
 …
 reviewed_by: Ana (steward)
-last_reviewed: '2026-07-04'
 ```
 
-The old `reviewed_by`/`last_reviewed` stamps are left in place as history
+The old `reviewed_by` stamp (and `last_reviewed`, had it been reviewed) is left in place as history
 rather than erased. Per the `review-promote` skill: record *why* in the
 object's `notes` field before you demote, so the trail stays honest.
 

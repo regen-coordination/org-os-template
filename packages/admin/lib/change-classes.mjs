@@ -19,6 +19,8 @@ import { isMap } from './yaml-util.mjs'
 import { KNOWLEDGE } from './registries.mjs'
 import { pageWidens } from './workspace/pages.mjs'
 import { becomesPublishable } from './workspace/publishable.mjs'
+import { releases } from './workspace/unreviewed.mjs'
+import { kindOfFile, knowledgeIdParts } from './workspace/knowledge.mjs'
 import { KNOWLEDGE_FILE, canonObjects, canonReadDiffers } from './workspace/knowledge.mjs'
 
 /** @typedef {{ registry?: string, path?: string, class: string }} ClassRow */
@@ -120,11 +122,12 @@ export function widens(op, before, config) {
  * tray (`classesOf`, `targetsOfOps`), a file op (`fileWidens`), the commons' entry page and validate:governance.
  * `before`: a record op's record as it was staged against (null: none, for a create); a file op's text before it (null: no
  * file). `ctx.pages`: the git pages as they are, for a page's file op (its parents decide its level); absent, the page is
- * judged alone, with `before` as its text. A delete publishes nothing.
+ * judged alone, with `before` as its text. `ctx.markedOnly`: this library shows an unreviewed note only when marked (kms.yaml
+ * `publish.unreviewed`), so an edit that lets a withheld one out publishes it (`releases`). A delete publishes nothing.
  * @param {{ op: string, record?: string, path?: string, text?: string | null, base?: string | null, set?: Record<string, unknown>, value?: Record<string, unknown> }} op
  * @param {Record<string, unknown> | string | null | undefined} before
  * @param {import('./visibility.mjs').VisibilityPolicy | null | undefined} policy
- * @param {{ pages?: { id: string, text: string }[] }} [ctx]
+ * @param {{ pages?: { id: string, text: string }[], markedOnly?: boolean }} [ctx]
  * @returns {boolean}
  */
 export function publishes(op, before, policy, ctx = {}) {
@@ -143,7 +146,8 @@ export function publishes(op, before, policy, ctx = {}) {
       // by the house's reading, so writing one is a publication decision, whatever the house reads in it.
       if (text !== null && canonReadDiffers(text) !== null) return true
       const was = canonObjects(typeof before === 'string' ? before : null) ?? new Map()
-      return [...(canonObjects(text) ?? new Map())].some(([slug, object]) => becomesPublishable(was.get(slug) ?? null, object))
+      return [...(canonObjects(text) ?? new Map())].some(([slug, object]) => becomesPublishable(was.get(slug) ?? null, object)
+        || (ctx.markedOnly === true && releases(kindOfFile(path) ?? '', was.get(slug) ?? null, object)))
     }
     return false
   }
@@ -152,7 +156,8 @@ export function publishes(op, before, policy, ctx = {}) {
   if (widens(op, was, policy)) return true
   if (!op.record.startsWith(`${KNOWLEDGE.name}:`)) return false
   const after = op.op === 'update' ? { ...(was ?? {}), ...(isMap(op.set) ? op.set : {}) } : (isMap(op.value) ? op.value : null)
-  return becomesPublishable(was, after)
+  if (becomesPublishable(was, after)) return true
+  return ctx.markedOnly === true && releases(knowledgeIdParts(op.record.slice(KNOWLEDGE.name.length + 1))?.type ?? '', was, after)
 }
 
 /** The wallet addresses `op` adds to a member's `handles.wallet` (CAIP-10, as `walletsOf` reads them), and whose record it

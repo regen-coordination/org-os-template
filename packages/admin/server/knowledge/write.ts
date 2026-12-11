@@ -12,6 +12,8 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PUT_FORWARD_AI, addsBreach } from '../../lib/workspace/put-forward.mjs'
+import { answerGone, notAnAgents } from '../../lib/workspace/only-a-person.mjs'
 import { HttpError } from '../errors.ts'
 import { applyToText, asObject, canonRel, checkFields, entryOf, judgeCanonWrite, type EditRequest, type FieldValue } from './canon-text.ts'
 import { Refusal } from '../changes/apply.ts'
@@ -21,6 +23,8 @@ import { effectiveRule, hatsActedUnder, readRuleContext, ruleIds } from '../gove
 import { classOf, publishes } from '../../lib/change-classes.mjs'
 import { targetsOfPath } from '../../lib/workspace/targets.mjs'
 import { readEntry } from './read.ts'
+import { kms } from './kms.ts'
+import { markedOnlyIn } from './marked.ts'
 import type { PreparedEdit } from './types.ts'
 
 export { applyToText, checkFields, type EditRequest, type FieldValue } from './canon-text.ts'
@@ -45,11 +49,11 @@ export function canonFile(repo: string, type: string): { rel: string; abs: strin
  *  validate:governance judge by: the commons' floor, maturity and public use (ruling R-L6-T10-1). kms's own
  *  `isPublishable` also asks the kind (the instance's opt-in and opt-out), so it can only say "not publishing" of an edit
  *  the floor calls publishing, never the reverse; it is not consulted here, so it never makes such an edit direct. */
-export function editClasses(type: string, slug: string, before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+export function editClasses(type: string, slug: string, before: Record<string, unknown>, after: Record<string, unknown>, repo: string): string[] {
   const own = String(classOf({ path: canonRel(type) }))
   const set = Object.fromEntries(Object.keys({ ...before, ...after }).filter(k => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null))
     .map(k => [k, after[k] ?? null]))
-  return publishes({ op: 'update', record: knowledgeRecord(type, slug), set }, before, null) ? [own, 'publication'] : [own]
+  return publishes({ op: 'update', record: knowledgeRecord(type, slug), set }, before, null, { markedOnly: markedOnlyIn(repo) }) ? [own, 'publication'] : [own]
 }
 
 /** The record op a canon edit is in the change engine (L6 Task 10): `knowledge:<type>/<slug>`. */
@@ -84,17 +88,43 @@ function changesOf(before: Record<string, unknown>, fields: Record<string, Field
   return Object.entries(fields).map(([field, after]) => ({ field, before: before[field] ?? null, after }))
 }
 
+/** kms's own review rules (`checkInvariants`), asked of the entry as the edit would leave it: what the edit adds against
+ *  them is refused, in words. An entry already against a rule is not frozen: it can be edited, and put right. */
+async function refuseAgainstRules(repo: string, before: Record<string, unknown>, after: Record<string, unknown>, given: Record<string, unknown>): Promise<void> {
+  const loaded = await kms(repo)
+  if (!loaded.ok) throw new HttpError(404, loaded.reason)
+  const had = new Set(loaded.kms.checkInvariants(before).violations)
+  const added = loaded.kms.checkInvariants(after).violations.filter(v => !had.has(v))
+  // The Hub's own, held beside kms's: stamps already in an agent's note do not make an edit of its maturity a review. Read of what
+  // the person gave, and not of what changes by it: the same person, or the same day, said again is still said.
+  const ai = addsBreach(before, given) === PUT_FORWARD_AI
+  if (added.length === 0 && !ai) return
+  throw new HttpError(422, ai
+    ? 'An agent drafted this note, so it is marked reviewed only by a person who answers for it. Nothing was written.'
+    : `${added[0]}. Nothing was written.`)
+}
+
+/** An edit by a member that is not a person: refused what only a person writes of a note, and with the answer its words take. */
+function byMember(actor: Actor, type: string, before: Record<string, unknown>, fields: Record<string, FieldValue>): Record<string, FieldValue> {
+  if (!isKnown(actor) || actor.kind === 'person') return fields
+  const why = notAnAgents(type, before, fields)
+  if (why !== null) throw new HttpError(422, `${why} Nothing was written.`)
+  return { ...fields, ...answerGone(before, fields) as Record<string, FieldValue> }
+}
+
 /** Prepare an edit. Nothing is written: `applyEdit` is the only writer, and the base it needs is in this answer, with
  *  what the rules will say of it for `actor` (a reader: not direct). */
 export async function prepareEdit(repo: string, type: string, slug: string, request: EditRequest, opts: { now?: string } = {},
   actor: Actor = { unknown: '' }): Promise<PreparedEdit> {
-  const fields = checkFields(asObject(request.fields))
+  let fields = checkFields(asObject(request.fields))
   await readEntry(repo, type, slug, opts) // the entry must be the canon's, and this says so in the app's own words
   const file = canonFile(repo, type)
   const before = entryOf(file.text, type, slug)
+  fields = byMember(actor, type, before, fields)
   const text = applyToText(file.text, type, slug, fields)
   const after = entryOf(text, type, slug)
-  const classes = editClasses(type, slug, before, after)
+  await refuseAgainstRules(repo, before, after, fields)
+  const classes = editClasses(type, slug, before, after, repo)
   return {
     type, slug, file: file.rel, base: file.base, record: knowledgeRecord(type, slug),
     changes: changesOf(before, fields),
@@ -110,7 +140,7 @@ export interface ApplyResult { commit: string | null; changed: boolean; classes:
  *  alone, write it, one commit with the house's trailers (Org-Actor, Org-Rule, Org-Change, Org-Hat) and the house's
  *  authorship for a signed-in actor — the tray's Apply, for one file. Callers hold the repository's write lock. */
 export async function applyEdit(repo: string, type: string, slug: string, request: EditRequest, actor: KnownActor): Promise<ApplyResult> {
-  const fields = checkFields(asObject(request.fields))
+  let fields = checkFields(asObject(request.fields))
   if (typeof request.base !== 'string' || request.base === '') {
     throw new HttpError(400, 'An apply names the base its prepare answered: prepare the edit first, then apply it. Nothing was written.')
   }
@@ -119,6 +149,7 @@ export async function applyEdit(repo: string, type: string, slug: string, reques
     throw new HttpError(409, `${file.rel} has changed since this edit was prepared. Nothing was written: read what it holds now, and prepare the edit again.`)
   }
   const before = entryOf(file.text, type, slug)
+  fields = byMember(actor, type, before, fields)
   // Only what the entry does not already hold: a field set to its own value changes no file, and staging it would put
   // a row in the card that Apply cannot write.
   const differs = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)
@@ -128,7 +159,8 @@ export async function applyEdit(repo: string, type: string, slug: string, reques
   }
   const text = applyToText(file.text, type, slug, real)
   const after = entryOf(text, type, slug)
-  const classes = editClasses(type, slug, before, after)
+  await refuseAgainstRules(repo, before, after, fields)
+  const classes = editClasses(type, slug, before, after, repo)
   // The whole file, before against after (PF-R3): no other entry moves, and nothing becomes publishable undecided.
   judgeCanonWrite(file.text, text, type, new Set([slug]), classes.includes('publication'))
   // The rules, before anything is written (R-45): a publication is decided by the org's rule for it, never assumed.

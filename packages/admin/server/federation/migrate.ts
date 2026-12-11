@@ -48,7 +48,7 @@ export function claimedDid(repo: string, url: string | null): string | null {
   return doc && isDid(doc.did) ? doc.did : null
 }
 
-/** The addresses a DID's own profiles name, each with the date it was read: `example.orgosnetwork.profile` `instance` and
+/** The addresses a DID's own profiles name, each with the date it was read: `PROFILE_NSID`'s `instance` and
  *  `homepage` (read with the reading), and the Certified organization profile's `urls[].url` (read when a confirmed
  *  lookup listed it, `readAt`; a listing kept from before that date has none and counts as stale). */
 export function profileNames(r: Reading): { url: string; at: string | null }[] {

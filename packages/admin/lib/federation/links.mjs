@@ -13,8 +13,11 @@ import { addressOf, sameAddress } from './peers.mjs'
 import { isPublishedPeer } from '../standards/federation.mjs'
 import { sha256Hex } from '../sha256.mjs'
 
-/** The lexicon authority of the network's records, until the network's own domain is fixed (knowledge-network phase 2). */
-export const NETWORK_AUTHORITY = 'example.orgosnetwork'
+/** The lexicon authority of the network's records: its domain, orgosnetwork.org, reversed. Every NSID below derives from it. */
+export const NETWORK_AUTHORITY = 'org.orgosnetwork'
+/** Whether writing under that name is held off: true until the domain is registered (the operator, 29 Nov 2026). One line, changed
+ *  by a release and by nothing else: a setting could be turned on in one instance. Reading is not held. */
+export const NETWORK_NAME_HELD = true
 /** A link: { subject: did, relation, network?, createdAt }. */
 export const LINK_NSID = `${NETWORK_AUTHORITY}.link`
 /** The org's profile, key `self`: { name, …, networks: [{ hub: did, name }], createdAt }. */

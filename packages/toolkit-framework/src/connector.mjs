@@ -44,7 +44,9 @@ export async function runConnector(connector, { config, cursor, adapter, target,
   const toStore = []; const toUpdate = []; const invalid = []; const collided = []; let unchanged = 0;
   mapped.forEach(({ schema, object }, idx) => {
     if (object.sourceUri && lastByOrigin.get(object.sourceUri) !== idx) return;
-    const base = { ...object, ai_assisted: object.ai_assisted ?? true,
+    // Who reviewed our copy, and when, is ours to say: no origin brings it, nor a day of its own in that field.
+    const { reviewed_by: _who, last_reviewed: _day, ...said } = object;
+    const base = { ...said, ai_assisted: object.ai_assisted ?? true,
       work_order: `connector:${connector.name}:${stamp}`,
       source_lineage: object.sourceUri ?? object.source_lineage ?? source.return_path,
       provenance: { origin: `${connector.name}:${source.return_path || source.title}`, ...(object.provenance || {}) } };
@@ -55,16 +57,25 @@ export async function runConnector(connector, { config, cursor, adapter, target,
     if (errs.length) { invalid.push({ title: object.title, errors: errs }); return; }
     const existing = object.sourceUri && byOrigin.get(object.sourceUri);
     if (existing) {
+      let gone = [];
       const patch = {}; for (const [k, x] of Object.entries(candidate)) if (!LOCAL_ONLY.includes(k)) patch[k] = x;
       patch.review_needs = 'updated at origin';
+      // The AI mark is never cleared: an origin that no longer says it does not take it from our copy.
+      if (existing.object.ai_assisted === true) delete patch.ai_assisted;
+      // A review is of the words that were read: where they change, who and when go with them.
+      if (existing.object.ai_assisted === true && !sameContent(existing.object, { ...existing.object, ...patch })
+        && (existing.object.reviewed_by !== undefined || existing.object.last_reviewed !== undefined)) { gone = ['reviewed_by', 'last_reviewed']; }
       // The kept local maturity/public_use must not clash with the incoming ai_assisted: keep the local value if so.
-      let violations = checkInvariants({ ...existing.object, ...patch }).violations;
-      if (violations.length) { delete patch.ai_assisted; violations = checkInvariants({ ...existing.object, ...patch }).violations; }
+      // Only what the update adds: a copy already against a rule (its review went with its words) can still be updated.
+      const had = checkInvariants(existing.object).violations;
+      const adds = () => checkInvariants({ ...existing.object, ...patch }).violations.filter((v) => !had.includes(v));
+      let violations = adds();
+      if (violations.length) { delete patch.ai_assisted; violations = adds(); }
       if (violations.length) { invalid.push({ title: object.title, errors: violations }); return; }
       // What update() would write is what is already stored: nothing changed at the origin. Skip it entirely
       // (no rewrite, no re-flag) so a reviewer's own review_needs and the stored work_order are left alone.
       if (sameContent(existing.object, { ...existing.object, ...patch })) { unchanged++; return; }
-      toUpdate.push({ ref: existing.ref, patch });
+      toUpdate.push({ ref: existing.ref, patch, gone });
     } else {
       // Never clobber local data: a NEW candidate whose slug is already taken (locally or earlier in this batch) is skipped.
       const key = `${schema}:${slugFor(candidate)}`;
@@ -76,7 +87,7 @@ export async function runConnector(connector, { config, cursor, adapter, target,
   const report = { source, pulled: records.length, candidates: toStore.length + toUpdate.length, unchanged, invalid, stored: 0, updated: 0, collisions: collided.length, collided, cursor, retractions: 0, errors, dry };
   if (dry) return report;
 
-  for (const u of toUpdate) a.update(target, u.ref, u.patch);
+  for (const u of toUpdate) a.update(target, u.ref, { ...u.patch, ...Object.fromEntries(u.gone.map((k) => [k, undefined])) });
   const { stored } = toStore.length ? a.store(target, toStore) : { stored: [] };
 
   // The federation primitive is always written: the source's own card (never overwritten once it exists).

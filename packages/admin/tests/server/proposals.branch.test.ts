@@ -44,6 +44,9 @@ const rejection = async (p: Promise<unknown>) => { try { await p } catch (e) { r
 
 // Review MEDIUM-C: a trunk named proposal/<id> made buildBranch move the trunk to the proposal's commit, with no ratify.
 // Review LOW-C: the idempotence rule is "tree equal AND first parent equal `from`"; no test could see the second half.
+/** What a commit made from the ops is: a commit, its parent and its tree. The same second may give the same commit again. */
+const madeAs = (rev: string | undefined): string => `${sha(`${rev}^`)} ${sha(`${rev}^{tree}`)}`
+
 describe('buildBranch idempotence needs the parent as well as the tree', () => {
   it('a trunk that moved without changing any tree: the branch is built again on the new tip', async () => {
     const first = await buildBranch(repo, proposal(), head())
@@ -56,7 +59,9 @@ describe('buildBranch idempotence needs the parent as well as the tree', () => {
   })
   it('the same tip again moves nothing', async () => {
     const first = await buildBranch(repo, proposal(), head())
-    expect(await buildBranch(repo, proposal(), head())).toEqual({ tip: first.tip, from: head(), moved: false })
+    const again = await buildBranch(repo, proposal(), head())
+    expect(again).toEqual({ tip: first.tip, from: head(), moved: false, made: again.made })
+    expect(madeAs(again.made)).toBe(madeAs(first.tip)) // the tip is kept; `made` is what this call built, of the same parent and tree
   })
   // Fix round 1 of Task 15: the content commit names the rev it was built from, so a tip built from older ops is known.
   it('the content commit says which rev of the ops it holds; a tip that does not say this rev is built again, even on the same tree', async () => {
@@ -116,7 +121,7 @@ describe('buildBranch (spec §3.5: one commit on the trunk tip, the ops and noth
   it('makes proposal/<id> one commit whose first parent is `from` and whose tree is from’s plus the ops', async () => {
     const from = head()
     const built = await buildBranch(repo, proposal(), from, { change: 'chg_1' })
-    expect(built).toEqual({ tip: sha(REF), from, moved: true })
+    expect(built).toEqual({ tip: sha(REF), from, moved: true, made: sha(REF) }) // `made` is what this call built, and the tip is moved to it
     expect(sha(`${REF}^`)).toBe(from)
     expect(git(repo, `diff --name-only ${from} ${REF}`).trim().split('\n').sort()).toEqual(['data/members.yaml', 'data/projects.yaml'])
     expect(git(repo, `rev-list --count ${from}..${REF}`).trim()).toBe('1')
@@ -156,13 +161,16 @@ describe('buildBranch (spec §3.5: one commit on the trunk tip, the ops and noth
       const refs = git(repo, "for-each-ref --format='%(refname)=%(objectname)'")
       const log = reflog()
       expect(log).not.toBe('') // the control: a moved ref writes a reflog line, so an unchanged log means nothing moved
+      let made: string | undefined
       await withGitTrace(async started => {
         const second = await buildBranch(repo, proposal(), from)
-        expect(second).toEqual({ tip: first.tip, from, moved: false })
+        made = second.made
+        expect(second).toEqual({ tip: first.tip, from, moved: false, made })
         const calls = started()
         expect(calls.filter(c => c.startsWith('worktree add')), 'it builds again (one worktree)').toHaveLength(1)
         expect(calls.filter(c => c.startsWith('update-ref')), 'and moves no ref').toHaveLength(0)
       })
+      expect(madeAs(made)).toBe(madeAs(first.tip)) // it built again, so it answers a commit; the ref stays on the one it had
       expect(git(repo, "for-each-ref --format='%(refname)=%(objectname)'")).toBe(refs)
       expect(reflog()).toBe(log)
       expect(worktrees()).toBe(1)

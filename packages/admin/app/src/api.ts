@@ -4,6 +4,7 @@ import type { ProposeInput } from '../../server/proposals/propose.ts'
 import type { PrepareResult } from '../../server/proposals/prepare.ts'
 import type { OutcomeReading } from '../../server/systems/driver.ts'
 import type { EventInput } from '../../server/proposals/events.ts'
+import type { PortalModel } from './portal/portal.ts'
 import type { Actor } from '../../server/actor.ts'
 import type { BoardRead } from '../../server/boards/types.ts'
 import type { InstanceBar } from '../../server/instanceBar.ts'
@@ -65,6 +66,7 @@ export type { Problem } from '../../lib/data-validate.mjs'
 export type {
   KnowledgeView, EntryView, CanonRow, Lane, KindRow, PeerRow, RunRow, CheckRow, RefRow, ProvenanceRow, FieldRow,
   PublicFace, Mark, LaneId, CanonFile, RuleView, DryRead, PublishPlan, PreparedEdit,
+  ReviewNote, ReviewQueue, Loading, LoadingOrder,
 } from '../../server/knowledge/types.ts'
 
 /** The actor's change. `revises` is the proposal it updates, when it was loaded from one by Revise (spec 3.4
@@ -335,9 +337,32 @@ export interface FedMigrationRow {
 }
 export interface FedReceived { ref: string | null; outcome: string; sentence: string; proposal?: string }
 export interface FedInvite { id: string; link: string; text: string; expires: string; staged?: true; commit?: string }
+// The window's shelf (W1): GET /api/knowledge/across… (server/knowledge/across.ts). Read-only.
+export type { AcrossView, ShelfView, EntryShelfView, Reading, SubjectRow, OwnNote, TheirNote, Line, ConnectedRow, ConnectedFile } from '../../server/knowledge/across.ts'
+export type { PutForwardView } from '../../server/knowledge/put-forward.ts'
+export type { Standing as ForwardStanding } from '../../lib/workspace/put-forward.mjs'
+// The member's window (/network): GET /api/federation/window (server/federation/window.ts). Read-only.
+export type { WindowView, WindowItem, WindowLink, DraftWhy } from '../../server/federation/window.ts'
+
+/** The portals screen's list: each wall (or a file of the first shape, or one that does not read) and the starters. */
+export interface WallRow { name: string; shape: 1 | 2; title?: string; starter?: string; theme?: string; audience?: string; boards?: number; publish?: { target: string; repo: string; url: string } | null; error?: string }
+export interface WallList { portals: WallRow[]; starters: { id: string; sentence: string }[] }
+/** A GitHub Pages dry run's manifest (server/portal/v2/targets/githubPages.ts). */
+export interface WallPlan {
+  target: string; portal: string; dryRun: true; at: string; named: boolean; repo: string; branch: string; url: string
+  files: { path: string; bytes: number; sha256: string }[]; leftOut: { path: string; why: string }[]; total: { files: number; bytes: number }; note: string
+}
 
 export const api = {
   status: () => fetchJSON<Status>('/api/status'),
+  // The portal: the instance's public model, and the members' preview (guarded); `name` picks one of its portals
+  // (`portals/<name>.yaml`), else its first. `{ configured: false }`: no network map here.
+  portal: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal${name ? `?portal=${enc(name)}` : ''}`),
+  portalMembers: (name?: string) => fetchJSON<PortalModel | { configured: false }>(`/api/portal/members${name ? `?portal=${enc(name)}` : ''}`),
+  // The portals screen (portal: 2 walls, server/portal/v2/hubRoutes.ts): reads only; New stages the starter's file.
+  walls: () => fetchJSON<WallList>('/api/walls'),
+  wallNew: (name: string, starter: string) => fetchJSON<{ path: string; text: string }>(`/api/walls/new?name=${enc(name)}&starter=${enc(starter)}`),
+  wallPlan: (name: string) => fetchJSON<{ manifest: WallPlan; folder: string }>(`/api/walls/${enc(name)}/plan`),
   registries: () => fetchJSON<RegistrySummary[]>('/api/registries'),
   registry: (name: string) => fetchJSON<RegistryRead>(`/api/registries/${enc(name)}`),
   /** Walk M5: the last commit of a record no adapter makes a Resource of (members only; 404 for one not held). */
@@ -393,12 +418,25 @@ export const api = {
   // The knowledge commons (spec §2): the canon as kms reads it, one entry, what the commons shows, the dry read, the
   // plan a run would make, and the canon's one write — a prepared edit and its apply (R-32). Reads write nothing.
   knowledge: () => fetchJSON<import('../../server/knowledge/types.ts').KnowledgeView>('/api/knowledge'),
+  /** The window (W1): the library across groups, a subject's shelf, an entry's shelf. Read-only, members only. */
+  knowledgeAcross: () => fetchJSON<import('../../server/knowledge/across.ts').AcrossView>('/api/knowledge/across'),
+  knowledgeShelf: (subject: string) => fetchJSON<import('../../server/knowledge/across.ts').ShelfView>(`/api/knowledge/across/${enc(subject)}`),
+  /** Putting a note forward (W2): what it would do, and where it stands. Read-only. */
+  knowledgePutForward: (type: string, slug: string) =>
+    fetchJSON<import('../../server/knowledge/put-forward.ts').PutForwardView>(`/api/knowledge/entry/${enc(type)}/${enc(slug)}/put-forward`),
+  knowledgeEntryShelf: (type: string, slug: string) =>
+    fetchJSON<import('../../server/knowledge/across.ts').EntryShelfView>(`/api/knowledge/across/entry/${enc(type)}/${enc(slug)}`),
   knowledgeEntry: (type: string, slug: string) =>
     fetchJSON<import('../../server/knowledge/types.ts').EntryView>(`/api/knowledge/entry/${enc(type)}/${enc(slug)}`),
   knowledgePreview: (type: string, slug: string) =>
     fetchJSON<{ entry: import('../../server/knowledge/types.ts').PublicFace; json: Record<string, unknown> | null }>(
       `/api/knowledge/entry/${enc(type)}/${enc(slug)}/preview`),
   knowledgeDryRead: () => fetchJSON<import('../../server/knowledge/types.ts').DryRead>('/api/knowledge/dry-read', json('POST', {})),
+  knowledgeLoading: () => fetchJSON<import('../../server/knowledge/types.ts').Loading>('/api/knowledge/loading'),
+  knowledgeAddFiles: (files: { name: string; text: string }[]) =>
+    fetchJSON<{ added: string[]; already: string[]; refused: string[] }>('/api/knowledge/sources', json('POST', { files })),
+  knowledgeTakeIn: (id: string) => fetchJSON<{ commit: string | null; notes: string[] }>(`/api/knowledge/loading/${enc(id)}/take`, json('POST', {})),
+  knowledgeReview: () => fetchJSON<import('../../server/knowledge/types.ts').ReviewQueue>('/api/knowledge/review'),
   knowledgePlan: () => fetchJSON<import('../../server/knowledge/types.ts').PublishPlan>('/api/knowledge/plan'),
   knowledgePrepare: (type: string, slug: string, fields: Record<string, unknown>) =>
     fetchJSON<import('../../server/knowledge/types.ts').PreparedEdit>(
@@ -538,6 +576,8 @@ export const api = {
   federationRecord: (id: string) => fetchJSON<{ id: string; text: string } & FedWrite>(`/api/federation/outgoing/${enc(id)}/record`, json('POST', {})),
   /** The saved copy of an invited request, as a download link: its text holds the invite, so the page never shows it. */
   federationRequestFile: (id: string) => `/api/federation/outgoing/${enc(id)}/request-file`,
+  /** The member's window (/network): who the org speaks as, its links, and what the network index holds for it. */
+  federationWindow: () => fetchJSON<import('../../server/federation/window.ts').WindowView>('/api/federation/window'),
   federationMigration: () => fetchJSON<{ rows: FedMigrationRow[]; kept: { private: number; noUrl: number } } | { problem: string }>('/api/federation/migration'),
   federationMigrate: (set: { index: number; did?: string; link?: string }[]) =>
     fetchJSON<{ set: number[]; notes?: string[] } & FedWrite>('/api/federation/migration', json('POST', { set })),

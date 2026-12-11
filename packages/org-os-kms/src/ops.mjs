@@ -14,15 +14,17 @@ import { recordRead } from './reads.mjs';
 import { renderDashboardSection, renderSiteData } from './render.mjs';
 import { checkPeers } from './federate.mjs';
 import { ensureIds } from './identity.mjs';
-import { readManifest, writeManifest } from './manifest.mjs';
+import { otherAccountReason, readManifest, writeManifest } from './manifest.mjs';
 import { planPublish, applyPublish } from './atproto/publish.mjs';
 import { createClient as defaultCreateClient } from './atproto/client.mjs';
 import { planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
+import { asShown } from './unreviewed.mjs';
 import { loadSharedLexicons, cutToPublicFields } from './pack-publish.mjs';
 import { scrubUnpublishedRefs } from './visibility.mjs';
+import { siteAddressProblem } from './static/site-address.mjs';
 import { getConnector, mergeConnectors } from './connectors/index.mjs';
 import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
@@ -68,7 +70,7 @@ export const OPS = {
     { ok: true, report: { draft: true, note: 'git add/commit/push — draft-and-present, run after review' } }
   ) },
 
-  // publish: plan mode by default (what `close` runs); real PDS writes only with --apply
+  // publish: plan mode by default (`close` runs publish.plan, below, which is dry); real PDS writes only with --apply
   // (flags.apply) or publish.apply:true in kms.yaml. Framework gate is the floor; the canon gate
   // (no role, canon-shaped knowledge base) and the instance gate can only narrow (selectPublic, src/gate.mjs).
   // Manifest is written only when applyPublish ran (right after it).
@@ -96,6 +98,15 @@ export const OPS = {
     const target = join(dir, config.target);
     const adapter = fw.getAdapter(config.adapter);
     const report = { dry, ...(regate ? { regate } : {}), atproto: { status: 'not-configured' }, static: null };
+    // The public files carry the address they are served at: without a real one nothing is minted and nothing is written. Where
+    // there is a PDS to write to as well, the records do not depend on it, so the surface refuses on its own, below, as before.
+    const hasPds = Boolean(config.atproto?.did && config.atproto?.pds && config.atproto?.nsid_authority);
+    // The record of what is published is another account's: refused before anything is planned, minted, written or sent.
+    const manifest = readManifest(dir);
+    const otherAccount = hasPds ? otherAccountReason(manifest, config.atproto.did) : null;
+    if (otherAccount) return { ok: false, report: { ...report, refused: 'other-account-record', reason: otherAccount } };
+    const addressProblem = dry || hasPds || config.publish?.static === false ? null : siteAddressProblem(config.publish?.base_url);
+    if (addressProblem) return { ok: false, report: { ...report, static: { status: 'failed', error: addressProblem } } };
 
     const all = adapter.list(target);
     // No role, but a canon-shaped knowledge base: selectPublic runs the canon gate too (src/planes/canon-gate.mjs), so a draft cannot
@@ -108,7 +119,7 @@ export const OPS = {
     }
     const candidates = sel.candidates;
     if (sel.canonGate) report.canonGate = sel.canonGate;
-    if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims) report.withheld = { ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
+    if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims || sel.withheld?.unreviewed) report.withheld = { ...(sel.withheld.unreviewed ? { unreviewed: sel.withheld.unreviewed } : {}), ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
     if (sel.gated) {
       const by_reason = {}; for (const r of sel.rejected) by_reason[r.reason] = (by_reason[r.reason] || 0) + 1;
       report.gate = { passed: candidates.length, rejected: sel.rejected.length, by_reason };
@@ -117,17 +128,17 @@ export const OPS = {
     // an instance with nowhere to publish would get tracked yaml rewritten on every close. The preview
     // (in-memory ids, report.minted) is unchanged.
     const at = config.atproto;
-    const hasTarget = Boolean(at?.did && at?.pds && at?.nsid_authority) || config.publish?.static !== false;
+    const hasTarget = hasPds || config.publish?.static !== false;
     const { minted, items: identified } = ensureIds({ adapter: config.adapter, target, items: candidates, write: !dry && hasTarget, mintGeo: Boolean(config.geo?.space) });
     report.minted = minted.length;
     // A visibility-gated type leaves the instance cut to its declared public_fields (ensureIds re-reads the canon, so it is cut after).
     // …and its refs are scrubbed of every object that is not itself selected (spec 6.3): the AT plan, the static API and the pages all read `items`.
     const scrub = {};
-    const items = scrubUnpublishedRefs(identified.map((it) => ({ ...it, object: carryClaim(it.object, cutToPublicFields(it.schema, it.object)) })), all, scrub);
+    const items = scrubUnpublishedRefs(identified.map((it) => ({ ...it, object: carryClaim(it.object, cutToPublicFields(it.schema, it.object)) })), all, scrub)
+      .map((it) => ({ ...it, object: asShown(it.object, config) })); // after the scrub: a link it takes out is not one to open
     // An author learns that a value or key was dropped because it equals a non-public object's slug or id (an ordinary word can collide): a count per item, never the value.
     if (scrub.total) report.scrubbed = { total: scrub.total, items: scrub.items, note: 'values or keys equal to the slug or id of an object that is not public were left out of the public record; rename the object or the value if the word was ordinary' };
 
-    const manifest = readManifest(dir);
     let next = manifest;
     let surfaceItems = items; // what the static API and the pages show: less any claim the AT plan withholds (below)
     if (at?.did && at?.pds && at?.nsid_authority) {
@@ -207,6 +218,27 @@ export const OPS = {
     }
     else report.static = 'skipped (dry)';
     return { ok: report.atproto.status !== 'failed' && report.static?.status !== 'failed' && !['failed', 'invalid'].includes(report.standard_site?.status), report };
+  } },
+
+  // publish.plan: what `close` runs in place of `publish`. It only plans: `publish` run dry, with publish.apply put aside and a
+  // client that cannot be made, so no setting or password makes closing send. A canon has nothing to plan (it never publishes);
+  // that is a step not run, with the reason, not a failure. So is one whose
+  // record of what is published is another account's: closing sends nothing, so it only says so.
+  'publish.plan': { kind: 'exec', write: true, run: async (ctx) => {
+    const dir = ctx.dir || '.';
+    const config = ctx.config || (ctx.config = loadKmsConfig(dir));
+    const { publish = {} } = config;
+    const deps = { ...(ctx.deps || {}), createClient: () => { throw new Error('closing never sends'); } };
+    const { ok, report: plan } = await OPS.publish.run({ dir, config: { ...config, publish: { ...publish, apply: false } }, deps, flags: { dry: true, apply: false } });
+    if (plan.refused === 'canon' || plan.refused === 'other-account-record') return { ok: true, notRun: plan.reason };
+    if (!ok) return { ok, report: { plan } };
+    const { candidates } = await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) });
+    const notes = [];
+    if (publish.apply === true) notes.push('publish.apply is set, but closing never sends: run the command when you mean to.');
+    const addressProblem = publish.static === false ? null : siteAddressProblem(publish.base_url);
+    if (addressProblem && !publish.base_url) notes.push('the public files are not planned: kms.yaml names no site address (publish.base_url)');
+    else if (addressProblem) notes.push(`the public files are not planned: ${addressProblem}`);
+    return { ok, report: { ready: candidates.length, command: 'org-os-kms publish --apply', ...(notes.length ? { note: notes.join(' ') } : {}), plan } };
   } },
 
   // ingest.pull: CLI verb only (`org-os-kms ingest`), deliberately NOT bound to any lifecycle event.

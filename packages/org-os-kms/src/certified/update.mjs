@@ -7,6 +7,7 @@ import { loadKmsConfig } from '../config.mjs';
 import { atomicWrite } from '../atomic-write.mjs';
 import { slugFromRef } from '../manifest.mjs';
 import { isClaim, isDate, claimFloor } from '../claims.mjs';
+import { shownUnmarked } from '../unreviewed.mjs';
 import { textToLeaflet } from './leaflet.mjs';
 
 const COLLECTION = 'org.hypercerts.context.attachment';
@@ -36,7 +37,8 @@ export function buildUpdateRecord(signal, { subject, createdAt }) {
 }
 
 /** → { eligible: true } or { eligible: false, reason }. The signal is the node's own update, with the node's yes or the node's own authorship. */
-function eligibility(object) {
+function eligibility(object, config) {
+  if (!shownUnmarked(object, config)) return { reason: 'not reviewed: a Certified update has no place for the mark' };
   if (!fw.isPublishable(object, { schema: 'signal', types: ['signal'] })) return { reason: `public_use is ${object.public_use ?? 'missing'} or the signal is held: not publishable` };
   if (!present(object.certified_subject)) return { reason: 'no certified_subject: the AT-URI of the node\'s activity, collection or profile' };
   if (!String(object.certified_subject).startsWith('at://')) return { reason: 'certified_subject is not an AT-URI' };
@@ -66,7 +68,7 @@ export async function exportUpdateDrafts({ dir = '.', config, outDir, now } = {}
     if (schema !== 'signal' || object.signal_type !== 'implementation') continue;
     const slug = slugFromRef(ref);
     if (present(object.sourceUri)) { report.ignored.ingested++; continue; }
-    const v = eligibility(object);
+    const v = eligibility(object, cfg);
     if (!v.eligible) { report.skipped.push({ id: slug, reason: v.reason }); continue; }
     // A claim about a node is drafted only when it clears the same floor as publish (publish.claims on, a publisher, still claimed, a claim_for): a
     // superseded claim is a node that now speaks for itself, and the draft is the one place update_text, which a claim's cut drops everywhere else, is carried.

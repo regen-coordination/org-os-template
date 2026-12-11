@@ -13,6 +13,7 @@ import * as fw from './framework.mjs';
 import { registryBindings } from './bind.mjs';
 import { cutToPublicFields, loadSharedLexicons, sharedLexiconSchemas } from './pack-publish.mjs';
 import { visibilityFloor, scrubUnpublishedRefs } from './visibility.mjs';
+import { shownUnmarked } from './unreviewed.mjs';
 import { atomicWrite } from './atomic-write.mjs';
 import { isClaim, claimFloor, claimView, carryClaim } from './claims.mjs';
 import { planPublish } from './atproto/publish.mjs';
@@ -44,7 +45,7 @@ function upsertRegistryMany(absPath, stem, objects) {
 
 function writeMarkdownDoc(absPath, obj) {
   const { title = 'Untitled', body = '', ...rest } = obj;
-  const fm = yaml.dump({ title, ...rest }, { lineWidth: -1 }).trim();
+  const fm = yaml.dump(fw.withoutSourceNames({ title, ...rest }), { lineWidth: -1 }).trim(); // the page is the site's: no name of a file kept here
   atomicWrite(absPath, `---\n${fm}\n---\n\n${body}\n`);
   return { doc: absPath };
 }
@@ -57,6 +58,13 @@ function withholdReason(obj) {
   if (obj.public_use === 'not-public-yet' || obj.public_use === 'internal-only') return obj.public_use;
   if (obj.maturity === 'held') return 'held';
   return null;
+}
+
+// Closing runs unattended, so it writes a page only for an entry a person reviewed and whose public use is one that is
+// published: an agent's draft, or an entry nobody decided on, gets none. The `bridge` verb keeps withholdReason alone.
+function closingWithholds(obj) {
+  if (!fw.PUBLISHABLE_PUBLIC_USE.includes(obj.public_use)) return 'no public use that is published';
+  return fw.isAwaitingReview(obj) || obj.public_use === 'source-linked-unreviewed' ? 'not reviewed' : null;
 }
 
 /**
@@ -99,7 +107,8 @@ export function bridge(ctx) {
     const byPlan = isClaim(object) ? planWithheld.get(`${schema}|${slugFromRef(ref)}`) : undefined;
     if (byPlan) { report.withheld.push({ schema, title: object.title, reason: byPlan }); continue; }
     if (registry.endsWith('/')) {
-      const reason = withholdReason(object);
+      // publish.unreviewed: marked — a page here is the site's own to draw, so it may drop the mark: reviewed entries only.
+      const reason = withholdReason(object) ?? (shownUnmarked(object, config) ? null : 'not reviewed') ?? (ctx.event === 'close' ? closingWithholds(object) : null);
       if (reason) { report.withheld.push({ schema, title: object.title, reason }); continue; }
       try {
         const slug = fw.slugify(object.title || 'untitled');

@@ -32,4 +32,4 @@ export function getAdapter(name) {
 }
 
 // deriveIndex + isAwaitingReview live in util.mjs (a leaf module) — see its docstring for why.
-export { slugify, deriveIndex, isAwaitingReview } from './util.mjs';
+export { slugify, deriveIndex, isAwaitingReview, namesItsReview, reviewDay, REVIEW_MATURITIES } from './util.mjs';

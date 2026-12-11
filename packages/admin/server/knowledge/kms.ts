@@ -8,9 +8,9 @@
  *
  *  The types below are deliberately loose. Mirroring kms's signatures in TypeScript would be a second copy of kms's
  *  shape — the thing R-35 exists to prevent. */
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Where kms's code is. Two places, in this order: the repository this server serves (an org-os checkout carries
@@ -19,7 +19,30 @@ import { fileURLToPath } from 'node:url'
 export function kmsSrc(repo: string): string {
   const beside = join(repo, 'packages', 'org-os-kms', 'src')
   if (existsSync(join(beside, 'framework.mjs'))) return beside
-  return fileURLToPath(new URL('../../../org-os-kms/src/', import.meta.url)).replace(/\/$/, '')
+  return SHIPPED
+}
+
+const SHIPPED = fileURLToPath(new URL('../../../org-os-kms/src/', import.meta.url)).replace(/\/$/, '')
+
+/** Whether what kms imports can be found from the instance's copy: js-yaml from it and from the framework beside it, and beside
+ *  it the map package its page model loads (a library made before the launcher's choice carried it has none). Asked where
+ *  node asks: from a file's real place, so a `packages`, or a package, that is a link counts by what it leads to. */
+function depsInstalled(repo: string): boolean {
+  try {
+    const beside = dirname(realpathSync(join(repo, 'packages', 'org-os-kms')))
+    return existsSync(join(beside, 'org-os-federation-map', 'src', 'layout.mjs')) && ['org-os-kms', 'toolkit-framework'].every(name => {
+      createRequire(join(realpathSync(join(beside, name)), 'src', 'index.mjs')).resolve('js-yaml'); return true
+    })
+  } catch { return false }
+}
+
+/** Where kms's code is read from in this process: the instance's own copy, or, where that copy's one dependency is not
+ *  there, the one this Hub shipped with. A library just created has the packages and nothing installed, and it must open.
+ *  Only that absence is passed over: a copy broken in any other way says so. Reading only: an operation that writes or
+ *  publishes runs `kmsSrc`'s CLI, the instance's own, and `createClient` refuses while this is not it. */
+export function kmsReadSrc(repo: string): string {
+  const src = kmsSrc(repo)
+  return src === SHIPPED || depsInstalled(repo) ? src : SHIPPED
 }
 
 /** One load per file, kept: kms's modules are pure, and a route reads the canon on every request.
@@ -31,7 +54,7 @@ const modules = new Map<string, Promise<unknown>>()
 const req = createRequire(import.meta.url)
 
 function load(repo: string, rel: string): Promise<unknown> {
-  const path = join(kmsSrc(repo), rel)
+  const path = join(kmsReadSrc(repo), rel)
   let hit = modules.get(path)
   if (!hit) {
     hit = Promise.resolve().then(() => req(path))
@@ -52,6 +75,8 @@ export interface Kms {
   buildCommons: (input: any) => any
   readReads: (dir: string) => Record<string, any>
   readManifest: (dir: string) => any
+  /** Why nothing may be published to `did` from this manifest, or null. An older kms in the instance has no such check. */
+  otherAccountReason?: (manifest: any, did: string | null | undefined) => string | null
   planeRole: (config: any) => string | null
   slugFromRef: (ref: string) => string
   glyphFor: (schema: string, entities?: any) => string
@@ -59,9 +84,13 @@ export interface Kms {
   maturityMark: (maturity: string) => { shape: string; word: string } | null
   validateObject: (schema: string, object: Record<string, unknown>) => { errors?: string[]; ok?: boolean }
   isAwaitingReview: (object: Record<string, unknown>) => boolean
+  /** kms's own review rules, read on an object as an edit would leave it. */
+  checkInvariants: (object: Record<string, unknown>) => { ok: boolean; violations: string[] }
   isPublishable: (object: Record<string, unknown>, opts?: { schema?: string; types?: string[] }) => boolean
   publishableTypes: (config: any) => string[]
   publicView: (object: Record<string, unknown>) => Record<string, unknown>
+  /** A note as it goes out: traced with no link others can open is a draft, where the library marks (kms's `asShown`). */
+  asShown: (object: Record<string, unknown>, config: any) => Record<string, unknown>
   privateFields: readonly string[]
   publishablePublicUse: readonly string[]
   /** kms's own field labels (KI K-14), so a field row is named as the page names it. */
@@ -75,7 +104,7 @@ export type KmsLoad = { ok: true; kms: Kms } | { ok: false; reason: string }
 
 /** Whether this repository carries kms at all. `reason` is the sentence the app shows. */
 export function kmsPresence(repo: string): { ok: true } | { ok: false; reason: string } {
-  const src = kmsSrc(repo)
+  const src = kmsReadSrc(repo)
   if (!existsSync(join(src, 'framework.mjs'))) {
     return { ok: false, reason: 'the KMS is not here (no packages/org-os-kms/src/framework.mjs). Point this repository at org-os-kms to manage a knowledge commons.' }
   }
@@ -90,7 +119,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
   const present = kmsPresence(repo)
   if (!present.ok) return present
   try {
-    const [fw, config, gate, model, reads, manifest, role, icons, labels, client] = await Promise.all([
+    const [fw, config, gate, model, reads, manifest, role, icons, labels, client, unreviewed] = await Promise.all([
       load(repo, 'framework.mjs'),
       load(repo, 'config.mjs'),
       load(repo, 'gate.mjs'),
@@ -101,6 +130,8 @@ export async function kms(repo: string): Promise<KmsLoad> {
       load(repo, 'house/icons.mjs'),
       load(repo, 'pages/labels.mjs'),
       load(repo, 'atproto/client.mjs'),
+      // A copy of kms from before this rule has no such module or function, and shows a note as it is.
+      load(repo, 'unreviewed.mjs').catch(() => ({})),
     ]) as any[]
     return {
       ok: true,
@@ -111,6 +142,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         buildCommons: model.buildCommons,
         readReads: reads.readReads,
         readManifest: manifest.readManifest,
+        otherAccountReason: manifest.otherAccountReason,
         planeRole: role.planeRole,
         slugFromRef: manifest.slugFromRef,
         glyphFor: icons.glyphFor,
@@ -118,13 +150,16 @@ export async function kms(repo: string): Promise<KmsLoad> {
         maturityMark: (m: string) => labels.MATURITY_MARK?.[m] ?? null,
         validateObject: fw.validateObject,
         isAwaitingReview: fw.isAwaitingReview,
+        checkInvariants: fw.checkInvariants,
         isPublishable: fw.isPublishable,
         publishableTypes: fw.publishableTypes,
         publicView: fw.publicView,
+        asShown: unreviewed.asShown ?? ((o: Record<string, unknown>) => o),
         privateFields: fw.PRIVATE_FIELDS ?? [],
         publishablePublicUse: fw.PUBLISHABLE_PUBLIC_USE ?? [],
         labelFor: labels.labelFor,
-        createClient: client.createClient,
+        createClient: kmsReadSrc(repo) === kmsSrc(repo) ? client.createClient
+          : () => { throw new Error('This instance’s own knowledge system is not installed yet, so nothing is published from it.') },
       },
     }
   } catch (err) {

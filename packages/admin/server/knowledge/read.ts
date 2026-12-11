@@ -6,8 +6,13 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { HttpError } from '../errors.ts'
 import { kms, kmsPresence } from './kms.ts'
+import { REVIEW_MATURITIES } from '../../lib/workspace/review-day.mjs'
+import { personReviewed } from '../../lib/workspace/unreviewed.mjs'
+import { answered } from '../../lib/workspace/review.mjs'
+import { reviewFirstOf } from './review-first.ts'
 import { checksOf, daysSince, fieldRows, groupLanes, laneCounts, laneOf, provenanceOf, readState, refRow } from './model.ts'
-import type { CanonFile, CanonRow, EntryView, FieldRow, KindRow, KnowledgeView, Lane, Mark, PeerRow, PublicFace, RefRow, RunRow } from './types.ts'
+import { citesOf, sourceOf, subjectOf } from '../../lib/federation/shelf.mjs'
+import type { CanonFile, CanonRow, EntryView, FieldRow, KindRow, KnowledgeView, Lane, Mark, PeerRow, PublicFace, RefRow, RunRow, ShelfNote } from './types.ts'
 
 const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown): string | null =>
@@ -122,18 +127,22 @@ function rowOf(it: any, c: CanonRead, k: Awaited<ReturnType<typeof kms>> & { ok:
   const selected = isSelected(c, it)
   const facts = {
     publicUse: str(o.public_use), maturity: str(o.maturity),
-    awaiting: k.kms.isAwaitingReview(o),
+    awaiting: k.kms.isAwaitingReview(o) && !answered(o),
     aiAssisted: o.ai_assisted === true,
     publishable,
     selected,
     rejected: publishable && !selected ? c.rejected.find(r => r.slug === slug)?.reason ?? null : null,
     optedIn: types.includes(schema),
+    ownCard: schema === 'source-system' && str(c.config.self_ref) !== null && slug === k.kms.slugFromRef(String(c.config.self_ref)),
   }
   const { lane, why } = laneOf(facts)
   const previewEntry = c.preview.entries.find((e: any) => e.slug === slug && e.schema === schema)
   const publicEntry = c.published.entries.find((e: any) => e.slug === slug && e.schema === schema)
   const updated = str(o.updated) ?? str(o.last_reviewed)
-  const mark = k.kms.maturityMark(facts.maturity ?? '') as Mark | null
+  // Never reviewed alone of what an agent drafted (LD-2026-066): with who and the day it says both, without them it is unreviewed.
+  const plain = k.kms.maturityMark(facts.maturity ?? '') as Mark | null
+  const mark: Mark | null = plain === null || !facts.aiAssisted || !REVIEW_MATURITIES.includes(facts.maturity ?? '') ? plain
+    : personReviewed(o) ? { ...plain, word: `Its record says ${plain.word.toLowerCase()} and drafted with AI` } : { shape: 'aged', word: 'Unreviewed' }
   const origin = previewEntry?.origin ?? null
   // The commons' record only for an entry the commons publishes: the manifest can still name one an earlier run minted
   // for an entry that is internal now (walk M8), and the preview would carry it.
@@ -261,6 +270,45 @@ export async function readKnowledge(repo: string, opts: { now?: string; runs?: R
   }
 }
 
+/** Every canon object with its row, for a reader that needs both (the review queue). */
+export async function readRows(repo: string, opts: { now?: string } = {}): Promise<
+  { configured: true; rows: { row: CanonRow; object: Record<string, unknown> }[]; labelFor: (field: string) => string } | { configured: false; reason: string }> {
+  const presence = kmsPresence(repo)
+  if (!presence.ok) return { configured: false, reason: presence.reason }
+  let c: CanonRead
+  try { c = await readCanon(repo, opts.now ?? new Date().toISOString()) } catch (err) {
+    if (err instanceof NotConfigured) return { configured: false, reason: err.message }
+    throw err
+  }
+  const loaded = await kms(repo)
+  if (!loaded.ok) return { configured: false, reason: loaded.reason }
+  return { configured: true, rows: c.all.map(it => ({ row: rowOf(it, c, loaded), object: asObject(it.object) })), labelFor: f => loaded.kms.labelFor(f, { config: c.config }) }
+}
+
+/** The group's own notes as the window's shelf reads them (W1): every lane, each with its subject (`domain`), the page it
+ *  was read from and the AT-URIs it names. A copy kms read from a peer is another library's, so it is left out. Reads only. */
+export async function readShelfNotes(repo: string, opts: { now?: string } = {}): Promise<
+  { configured: true; notes: ShelfNote[]; did: string | null; instance: string | null } | { configured: false; reason: string }> {
+  const now = opts.now ?? new Date().toISOString()
+  const presence = kmsPresence(repo)
+  if (!presence.ok) return { configured: false, reason: presence.reason }
+  let c: CanonRead
+  try { c = await readCanon(repo, now) } catch (err) {
+    if (err instanceof NotConfigured) return { configured: false, reason: err.message }
+    throw err
+  }
+  const loaded = await kms(repo)
+  if (!loaded.ok) return { configured: false, reason: loaded.reason }
+  const notes: ShelfNote[] = []
+  for (const it of c.all) {
+    const row = rowOf(it, c, loaded)
+    if (row.peer !== null) continue
+    const o = asObject(it.object)
+    notes.push({ ...row, subject: subjectOf(o), source: sourceOf(o), cites: citesOf(o), reviewFirst: reviewFirstOf(loaded.kms, o) !== null })
+  }
+  return { configured: true, notes, did: str(asObject(c.config.atproto).did) ?? str(asObject(c.knowledge).did), instance: str(c.config.instance) }
+}
+
 /** The plate's public plane: where it is written, what it writes, and when it was last written. */
 function planeView(repo: string, config: any, now: string): KnowledgeView['plane'] {
   const plane = publicPlane(repo, config)
@@ -280,6 +328,15 @@ function planeView(repo: string, config: any, now: string): KnowledgeView['plane
 
 /** The header fields the record shows above the body, in the order the page reads them (spec §4.2). */
 const HEADER_FIELDS = ['title', 'page_type', 'maturity', 'public_use', 'currentness', 'audience', 'steward', 'updated'] as const
+
+/** What the note says, as the first block of its body: kms's pages draw it as the lead, apart from the rest, and a kind says
+ *  it in a field of its own (a claim, a summary, its use cases), so the block carries that field's name. */
+function leadOf(o: Record<string, unknown>, entry: any, label: (field: string) => string): { field: string; label: string; text: string }[] {
+  const lead = String(entry?.lead ?? '').trim()
+  if (lead === '') return []
+  const field = Object.keys(o).find(f => str(o[f]) === lead || (Array.isArray(o[f]) && (o[f] as unknown[]).map(x => String(x).trim()).join('\n') === lead))
+  return [{ field: field ?? 'summary', label: label(field ?? 'summary'), text: lead }]
+}
 
 /** One entry, with its checks, references, provenance, the paths it goes to, and its public face. */
 export async function readEntry(repo: string, type: string, slug: string, opts: { now?: string } = {}): Promise<EntryView> {
@@ -360,7 +417,7 @@ export async function readEntry(repo: string, type: string, slug: string, opts: 
   return {
     row, checks,
     fields: [...fields, ...extra],
-    body: previewEntry?.body ?? [],
+    body: [...leadOf(o, previewEntry, f => k.labelFor(f, { config: c.config })), ...(previewEntry?.body ?? [])],
     references,
     provenance: provenanceOf(o, k.privateFields),
     goes: [

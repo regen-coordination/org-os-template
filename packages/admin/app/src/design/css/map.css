@@ -21,6 +21,8 @@
 .hmap-linked { position: absolute; box-sizing: border-box; pointer-events: none; border: var(--rule-w) dashed var(--rule-strong); border-radius: var(--radius-group); }
 .hmap-linked-k { position: absolute; inset-block-start: var(--sp-6); inset-inline-start: var(--sp-8);
   font: var(--fw-medium) var(--fs-node-k)/var(--lh-ui) var(--mono); letter-spacing: var(--ls-eyebrow); text-transform: uppercase; color: var(--faint); }
+/* a grouped map's frame (a project's home, "People"): its label on one line, cut short to the frame */
+.hmap-group .hmap-linked-k { max-inline-size: calc(100% - 2 * var(--sp-8)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* a node (§8.3): one line of name, one of facts; the laid-out height (map/layers.ts LAYOUT) */
 .hnode { position: relative; box-sizing: border-box; inline-size: 100%; block-size: var(--h-node); min-width: 0; display: grid; align-content: center; gap: var(--sp-3);
@@ -76,6 +78,8 @@
 .hedge.is-on, .hedge.is-path { stroke: var(--accent); stroke-width: var(--stroke-edge-on); }
 .hedge.is-dim { opacity: var(--o-edge-dim); }
 .hedge.is-bad { stroke: var(--attn); stroke-dasharray: var(--dash-bad); }
+/* a link of the records not yet confirmed (the portal's board): dashed, as an unconfirmed card's outline */
+.hedge.is-dash { stroke-dasharray: var(--dash); }
 .hedge-dash { fill: none; stroke: var(--accent); stroke-width: var(--stroke-flow); stroke-linecap: round; stroke-dasharray: var(--dash-flow); }
 .hdiag-head { fill: var(--edge); }
 .hlabel { position: absolute; pointer-events: none; white-space: nowrap; padding: var(--pad-elabel); border-radius: var(--radius-xs);

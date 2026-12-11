@@ -127,7 +127,8 @@ export interface OperationNetwork {
   fetch: FetchLike
   lookup: (host: string) => Promise<string[]>
   resolveTxt: (name: string) => Promise<string[][]>
-  /** Lets the publisher write the `example.*` lexicons. Only tests and the acceptance pilot set it. */
+  /** Lets the publisher write `example.*` lexicons (ruling R10). The network's own lexicon is not one, so it changes
+   *  nothing unless a placeholder is set in its place. Only tests and the acceptance pilot set it. */
   allowPlaceholderLexicons?: boolean
   /** Where the publisher reads `ATPROTO_APP_PASSWORD`. Default: the server's own environment. Two servers in one process
    *  (the pilot) each get their own. */

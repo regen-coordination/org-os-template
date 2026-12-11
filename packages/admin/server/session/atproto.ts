@@ -14,6 +14,7 @@ import { JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-clien
 import type { PrivateStore } from '../private/store.ts'
 import { safeReturn } from '../../lib/return-url.mjs'
 import { normalizeHandle } from '../network/check.ts'
+import { instanceName } from '../resources/util.ts'
 
 /** Every variable the AT Proto sign-in reads. */
 export const ATPROTO_ENV = ['HOUSE_ATPROTO_PRIVATE_JWK', 'HOUSE_ATPROTO_BRAND_COLOR'] as const
@@ -75,14 +76,23 @@ export function readAtprotoConfig(env: Record<string, string | undefined>, o: { 
     ...(colour && BRAND_COLOR.test(colour) ? { brandColor: colour } : {}) } }
 }
 
+/** What the account's consent page calls this Hub: the instance's own name, on one line and short, or its address where the
+ *  instance has none. Never another organisation's: the person reads it to know whom they are signing in to. */
+export function hubName(repo: string, origin: string): string {
+  const name = (instanceName(repo) ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
+  if (name === '') return new URL(origin).host
+  const short = [...name].slice(0, 80).join('').trim()
+  return /\bhub$/i.test(short) ? short : `${short} Hub`
+}
+
 /** The client's metadata (served at its client_id when confidential). Identity only: scope exactly `atproto`. Certified's
  *  sign-in page (ePDS) reads two more fields: `brand_color`, and `epds_handle_login_url`, its "Sign in with Atmosphere"
  *  button, which sends the typed handle to the Hub's ATMOSPHERE_PATH page. */
-export function clientMetadata(config: AtprotoConfig): Record<string, unknown> {
+export function clientMetadata(config: AtprotoConfig, name: string): Record<string, unknown> {
   const common = { client_id: config.clientId, redirect_uris: [config.redirectUri], scope: 'atproto', grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'], dpop_bound_access_tokens: true }
   if (config.kind === 'loopback') return { ...common, application_type: 'native', token_endpoint_auth_method: 'none' }
-  return { ...common, client_name: 'ReFi DAO Hub', client_uri: config.origin, application_type: 'web', token_endpoint_auth_method: 'private_key_jwt',
+  return { ...common, client_name: name, client_uri: config.origin, application_type: 'web', token_endpoint_auth_method: 'private_key_jwt',
     token_endpoint_auth_signing_alg: 'ES256', jwks_uri: `${config.origin}${JWKS_PATH}`,
     epds_handle_login_url: `${config.origin}${ATMOSPHERE_PATH}`, ...(config.brandColor ? { brand_color: config.brandColor } : {}) }
 }
@@ -106,6 +116,8 @@ export const HANDLE_INVALID = 'handle.invalid'
 export type IdentityHandler = (c: Context, who: AtprotoIdentity) => Promise<Response> | Response
 
 export interface AtprotoDeps {
+  /** The instance this Hub serves: its name is the one on the consent page, read when it is asked for. */
+  repo: string
   /** null: not offered (hosted without the key). The routes are still there, so the route tables never depend on it. */
   config: AtprotoConfig | null
   store: PrivateStore
@@ -157,7 +169,7 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
   const clientOf = () => (client ??= (async () => {
     const { stateStore, sessionStore } = d.store.oauthStores()
     return new NodeOAuthClient({
-      clientMetadata: clientMetadata(config) as never,
+      clientMetadata: clientMetadata(config, hubName(d.repo, config.origin)) as never,
       ...(config.kind === 'confidential' ? { keyset: [await JoseKey.fromImportable(config.privateJwk as never, config.privateJwk.kid)] } : {}),
       stateStore: stateStore as never, sessionStore: sessionStore as never, requestLock: requestLocalLock,
       ...(d.fetch ? { fetch: d.fetch } : {}),
@@ -211,7 +223,7 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
   }
 
   if (config.kind === 'confidential') {
-    app.get(METADATA_PATH, c => c.json(clientMetadata(config), 200, { 'cache-control': 'public, max-age=300' }))
+    app.get(METADATA_PATH, c => c.json(clientMetadata(config, hubName(d.repo, config.origin)), 200, { 'cache-control': 'public, max-age=300' }))
     app.get(JWKS_PATH, c => c.json(publicJwks(config), 200, { 'cache-control': 'public, max-age=300' }))
   }
 

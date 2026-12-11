@@ -36,7 +36,8 @@ export function WritingLedger({ writing }: { writing: PortalModel['writing'] }) 
       {writing.map(w => (
         <li key={w.href + w.title} className="portal-row portal-row-w">
           <a className="portal-row-t" href={w.href}>{w.title}</a>
-          <time className="portal-row-s" dateTime={w.date}>{portalDate(w.date)}</time>
+          {w.mark && <span className="portal-row-s">{w.mark}</span>}
+          {w.date !== '' && <time className="portal-row-s" dateTime={w.date}>{portalDate(w.date)}</time>}
         </li>
       ))}
     </ul>

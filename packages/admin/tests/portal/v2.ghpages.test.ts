@@ -1,0 +1,64 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
+
+const wall = (extra = '') => parseWallConfig(`portal: 2\nstarter: project\ntheme: plain\ncopy: { title: org-os, headline: H }\nboards:\n  - kind: offer\n    source: { list: [{ title: A }] }\n${extra}`, 'org-os')
+/** A built wall site as buildWallSite leaves it (out/site). */
+function site() {
+  const dir = mkdtempSync(join(tmpdir(), 'portal-built-'))
+  mkdirSync(join(dir, 'assets')); mkdirSync(join(dir, 'api'))
+  writeFileSync(join(dir, 'portal.html'), '<!doctype html><title>org-os</title><link rel="stylesheet" crossorigin href="/assets/index-abc.css"><p>the wall</p>')
+  writeFileSync(join(dir, 'assets', 'index-abc.css'), '@font-face{font-family:G;src:url(/assets/g.woff2) format("woff2")}body{}')
+  writeFileSync(join(dir, 'assets', 'g.woff2'), 'font')
+  writeFileSync(join(dir, 'assets', 'index-abc.js'), 'console.log(1)')
+  writeFileSync(join(dir, 'assets', 'unused.woff2'), 'font')
+  writeFileSync(join(dir, 'api', 'portal.json'), '{"name":"org-os","boards":[]}')
+  writeFileSync(join(dir, '_headers'), '/*\n  Referrer-Policy: no-referrer\n')
+  writeFileSync(join(dir, 'robots.txt'), 'User-agent: *\nAllow: /\n')
+  return dir
+}
+const out = () => join(mkdtempSync(join(tmpdir(), 'portal-pages-')), 'dry')
+const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex')
+
+describe('the github-pages target, a dry run', () => {
+  it('stages what would leave, and a manifest of it, in a temp folder only', () => {
+    const o = out()
+    const m = stageGithubPages({ wall: wall('publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n'), site: site(), out: o, now: '2026-11-28T05:00:00Z' })
+    expect(m).toMatchObject({ target: 'github-pages', portal: 'org-os', repo: 'example/org-os-portal', branch: 'gh-pages', url: 'https://example.github.io/org-os-portal/', named: true, dryRun: true, at: '2026-11-28T05:00:00Z' })
+    expect(m.files.map(f => f.path)).toEqual(['.nojekyll', 'assets/g.woff2', 'assets/index-abc.css', 'index.html', 'robots.txt'])
+    expect(m.leftOut).toEqual([
+      { path: '_headers', why: 'GitHub Pages does not read it' }, { path: 'api/portal.json', why: 'the page already holds what it says' },
+      { path: 'assets/index-abc.js', why: 'the page does not use it' }, { path: 'assets/unused.woff2', why: 'the page does not use it' },
+    ])
+    for (const f of m.files) { expect(f.sha256).toBe(sha(join(o, 'pages', f.path))); expect(f.bytes).toBe(readFileSync(join(o, 'pages', f.path)).length) }
+    expect(readFileSync(join(o, 'pages', 'index.html'), 'utf8')).toContain('the wall')
+    expect(JSON.parse(readFileSync(join(o, 'manifest.json'), 'utf8'))).toEqual(m)
+    expect(readFileSync(join(o, 'manifest.md'), 'utf8')).toMatch(/^# What would leave: org-os → example\/org-os-portal \(gh-pages\)/)
+    expect(readdirSync(o).sort()).toEqual(['manifest.json', 'manifest.md', 'pages'])
+  })
+  it('writes a CNAME for an address of its own, and none on github.io', () => {
+    const o = out()
+    const m = stageGithubPages({ wall: wall('publish: { target: github-pages, repo: example/org-os-portal, url: "https://portal.example.org/" }\n'), site: site(), out: o })
+    expect(m.files.map(f => f.path)).toContain('CNAME')
+    expect(readFileSync(join(o, 'pages', 'CNAME'), 'utf8')).toBe('portal.example.org\n')
+  })
+  it('a wall that names no repository yet is staged against a placeholder, and the manifest says so', () => {
+    const m = stageGithubPages({ wall: wall(), site: site(), out: out() })
+    expect(m).toMatchObject({ named: false, repo: '<owner>/<public-repository>', url: 'https://<owner>.github.io/<public-repository>/' })
+    expect(m.note).toContain('names no public repository yet')
+  })
+  it('refuses a members wall: GitHub Pages cannot gate', () => {
+    const o = out()
+    expect(() => stageGithubPages({ wall: wall('audience: members\n'), site: site(), out: o })).toThrow('members portal')
+    expect(existsSync(o)).toBe(false)
+  })
+  it('refuses a folder that is not empty, and a site with no page', () => {
+    const o = out(); mkdirSync(o); writeFileSync(join(o, 'x'), '1')
+    expect(() => stageGithubPages({ wall: wall(), site: site(), out: o })).toThrow('not empty')
+    expect(() => stageGithubPages({ wall: wall(), site: mkdtempSync(join(tmpdir(), 'empty-')), out: out() })).toThrow('no portal.html')
+  })
+})

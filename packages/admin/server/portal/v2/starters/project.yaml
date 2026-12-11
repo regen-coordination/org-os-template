@@ -1,0 +1,37 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Project portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter project`.
+# The page shows exactly what this file says: change the words, add or remove boards, put them in your order.
+# Each board reads one source: list (written here), development (data/development.yaml), repository (a public
+# GitHub repository, read at build time), portals (other portals of this instance, by name).
+portal: 2
+starter: project
+about: project/{{name}}
+theme: plain
+copy:
+  title: "{{name}}"
+  eyebrow: "Organise, connect or fund: the layer it belongs to"
+  headline: "One sentence: what a group can do with it."
+boards:
+  - kind: offer
+    heading: What it gives your group
+    source:
+      list:
+        - { title: "The first thing it gives", text: "One or two sentences on it." }
+        - { title: "The second thing it gives", text: "One or two sentences on it." }
+  - kind: standing
+    lead: "Who runs on it, and what the next mark is."
+    source: { development: {{name}} }
+    today: ["Where it is today, in one line."]
+    next: ["What comes next, in one line."]
+  - kind: with
+    heading: With the other two
+    source: { portals: [] }            # the other Project portals, by name
+  - kind: build
+    heading: If you build
+    source: { repository: owner/{{name}} }
+  - kind: fund
+    heading: If you fund
+    source:
+      list:
+        - { title: "How its development is paid for" }
+audience: public

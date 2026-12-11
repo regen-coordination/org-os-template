@@ -13,6 +13,7 @@ export function runLifecycle(event, ctx = {}, deps = {}) {
 
   return (async () => {
     const report = { event, ran: [], skills: [], errors: [] };
+    ctx.event = event; // what an op may read to know it runs unattended (the bridge's pages, on close)
     for (const name of names) {
       const op = ops[name];
       if (!op) { report.errors.push(`unregistered op: ${name}`); return report; } // config error → fail-hard
@@ -20,7 +21,7 @@ export function runLifecycle(event, ctx = {}, deps = {}) {
       try {
         const res = (await op.run(ctx)) || {};
         const ok = res.ok !== false;
-        report.ran.push({ op: name, ok, report: res.report });
+        report.ran.push({ op: name, ok, ...(res.notRun ? { notRun: res.notRun } : {}), report: res.report });
         // A write op that REPORTS failure (without throwing) is also fail-hard: the real write
         // ops (bridge) signal errors via { ok:false }, not exceptions.
         if (!ok && op.write) { report.errors.push(`${name}: reported failure`); return report; }

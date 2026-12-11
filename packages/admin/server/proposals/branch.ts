@@ -15,7 +15,7 @@ import { commitMessage } from '../changes/records.ts'
 import { addWorktree, removeWorktree, moveProposalBranch, resolveRev, showFile, repoStatus, messageOf, treeDiffNames, GitExit, type GitIdent } from '../git.ts'
 import { stateDir } from '../state.ts'
 import { entriesFromText } from '../registry.ts'
-import { governanceRecord } from '../changes/canonical.ts'
+import { baseOf, governanceRecord } from '../changes/canonical.ts'
 import { rebaseOp, isStale } from '../changes/merge.ts'
 import { named } from '../changes/stage.ts'
 import { parseRecord } from '../changes/records.ts'
@@ -41,6 +41,8 @@ export interface BuildResult {
   from: string
   /** Whether the ref was created or moved. */
   moved: boolean
+  /** The commit this call made from the ops, also where the existing tip is kept (then nothing refers to it). */
+  made?: string
 }
 
 /** The id shape a branch is built for: the one the server mints (final review I5), as `moveProposalBranch` takes it. */
@@ -93,8 +95,9 @@ export function buildFailureWords(err: Error): { words: string; left: string | n
 }
 
 /** How a build commits: `change` names the content commit's `Org-Change`; `ident` authors and commits it (L5 spec §6.4:
- *  `commitIdent` of the actor whose act builds it, the house for a signed-in actor; absent, git's identity, as 0.6). */
-export interface BuildOptions { change?: string; ident?: GitIdent }
+ *  `commitIdent` of the actor whose act builds it, the house for a signed-in actor; absent, git's identity, as 0.6).
+ *  `fresh`: the ref moves to the commit this build makes, whatever it held: nothing is kept, and `tip` is that commit. */
+export interface BuildOptions { change?: string; ident?: GitIdent; fresh?: boolean }
 
 /**
  * Build `proposal/<id>` on `fromRev` (the trunk tip `T`), or leave it be when it already holds exactly that.
@@ -176,8 +179,8 @@ export async function buildBranch(repo: string, proposal: BranchProposal, fromRe
 
   // 5. the ref moves only when the tree differs (the idempotence rule), or the tip says it holds another rev
   const tree = await resolveRev(repo, `${commit}^{tree}`)
-  if (old !== null && (await resolveRev(repo, `${old}^`)) === from && (await resolveRev(repo, `${old}^{tree}`)) === tree && (await builtRev(repo, id)) === rev) {
-    return { tip: old, from, moved: false }
+  if (!opts.fresh && old !== null && (await resolveRev(repo, `${old}^`)) === from && (await resolveRev(repo, `${old}^{tree}`)) === tree && (await builtRev(repo, id)) === rev) {
+    return { tip: old, from, moved: false, made: commit }
   }
   try {
     await moveProposalBranch(repo, id, commit, old)
@@ -188,7 +191,7 @@ export async function buildBranch(repo: string, proposal: BranchProposal, fromRe
     }
     throw err
   }
-  return { tip: commit, from, moved: true }
+  return { tip: commit, from, moved: true, made: commit }
 }
 
 
@@ -294,7 +297,10 @@ async function chosenOps(repo: string, proposal: Proposal, from: string, choose:
           `Keep mine, or Withdraw the proposal and write a new one. Nothing was changed.` })
       }
     }
-    const before = choose === 'theirs' && was !== null ? await recordAt(repo, was, op.record) : null
+    // A knowledge note's op is read against the note as it was whichever is chosen: what it says is of the words as they were.
+    const knowledge = op.record.startsWith('knowledge:')
+    const then = was !== null && (choose === 'theirs' || knowledge) ? await recordAt(repo, was, op.record) : null
+    const before = knowledge && (then === null || baseOf(then) !== op.base) ? null : then
     const kept = rebaseOp({ ...op, before } as RecordStaged, current, choose)
     if (kept === null) continue
     const { before: _before, ...rest } = kept

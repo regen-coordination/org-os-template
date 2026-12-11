@@ -1,0 +1,22 @@
+# opportunity — a funding opportunity as read at its source. There is no amount field.
+id: opportunity
+version: 0.1.0
+extends: frontmatter
+description: A funding opportunity as read at its source.
+required: [title, funder, url]
+fields:
+  funder: { type: string }
+  url: { type: string }
+  close_date: { type: string }         # YYYY-MM-DD, only when read at source
+  is_open: { type: boolean }
+  mechanism: { type: string }
+  grant_pool_uri: { type: string }
+  fits: { type: array }                # project slugs
+  weave: { type: string }              # url
+  maturity: { axis: maturity }
+  last_reviewed: { type: string }
+  public_use: { axis: public_use }
+  source_lineage: { type: string }
+  provenance: { type: object }
+  consent_note: { type: string }       # PRIVATE (framework PRIVATE_FIELDS): date and channel of the yes
+  last_checked: { type: string }       # date (YYYY-MM-DD) the entry was last checked against its source

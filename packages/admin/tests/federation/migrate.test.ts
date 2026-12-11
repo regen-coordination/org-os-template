@@ -144,7 +144,7 @@ const applyStaged = () => {
   commit('apply the staged change')
 }
 const pdeps = (o: Partial<PublishDeps> = {}): PublishDeps => ({
-  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, allowPlaceholderLexicons: true, run: runCommand, startBranch: 'main', ...o,
+  fetch: net.fetch, lookup: net.lookup, env: { ATPROTO_APP_PASSWORD: PASSWORD }, now: NOW, run: runCommand, allowPlaceholderLexicons: true, startBranch: 'main', ...o,
 })
 const ownCheck = async () => atprotoCache(repo).put(SELF, await readRepo(SELF, { fetch: net.fetch, lookup: net.lookup, now: NOW }), NOW)
 
@@ -407,10 +407,10 @@ describe('a peer at a github.com url, tied when both sides name each other (cont
     expect((await migrate([{ index: COOP_INDEX, did: 'fixture-coop.certified.one' }])).res.status).toBe(200)
   })
 
-  it('its own example.orgosnetwork.profile naming the url as instance ties it as well, with their federation.json agreeing', async () => {
+  it('its own org.orgosnetwork.profile naming the url as instance ties it as well, with their federation.json agreeing', async () => {
     setup(CONSENSUS, COOP_FED)
     theirFile(COOP)
-    net.seed(COOP, 'example.orgosnetwork.profile', 'self', { $type: 'example.orgosnetwork.profile', name: 'Fixture Coop', networks: [], instance: COOP_REPO })
+    net.seed(COOP, 'org.orgosnetwork.profile', 'self', { $type: 'org.orgosnetwork.profile', name: 'Fixture Coop', networks: [], instance: COOP_REPO })
     await lookUp({ did: COOP })
     expect((await migrate([{ index: COOP_INDEX, did: COOP }])).res.status).toBe(200)
   })

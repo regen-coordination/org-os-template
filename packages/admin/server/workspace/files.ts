@@ -10,6 +10,7 @@
 //
 // GET /api/editors answers the §11.1 table; GET /api/files?path= a governed file as the source editor opens it.
 
+import { markedOnlyIn } from '../knowledge/marked.ts'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -544,7 +545,7 @@ export function fileWidens(repo: string, op: StageOp | Op): boolean {
   // text that makes a knowledge object publishable (refused as a file op by PF-R1; judged all the same), are publications:
   // lib's `publishes`, read against the file as it is and, for a page, the git pages.
   if (isFileOp(op) && /^pages\/[^/]+\.md$/.test(op.path)) return publishes(op, fileText(repo, op.path), config, { pages: gitPages(repo) })
-  if (isFileOp(op) && KNOWLEDGE_FILE.test(op.path)) return publishes(op, fileText(repo, op.path), config)
+  if (isFileOp(op) && KNOWLEDGE_FILE.test(op.path)) return publishes(op, fileText(repo, op.path), config, { markedOnly: markedOnlyIn(repo) })
   return recordDeltasOf(repo, op).some(d => widens(d.op, d.before, config))
 }
 

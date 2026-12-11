@@ -29,7 +29,7 @@ import { fileOfRecord } from '../../lib/registries.mjs'
 import { entriesFromText } from '../registry.ts'
 import { registriesOf, registryFileOf } from '../registries.ts'
 import {
-  authorEmail, commitMerge, isAncestor, moveProposalBranch, mergeAbort, mergeInProgress, mergeNoFf, resolveRev, showFile,
+  commitMerge, isAncestor, mergeAbort, mergeInProgress, mergeNoFf, resolveRev, showFile,
   stageMergeFiles, stagedNames, trackedChanges, unmergedPaths, type CommitOptions, type GitIdent, type MergeStart,
 } from '../git.ts'
 import { buildBranch, buildFailureWords, landingOps, type BranchProposal, type BuildResult } from './branch.ts'
@@ -123,7 +123,7 @@ export interface RatifyDeps extends LedgerOptions {
   /** The fresh readings of every counted actor (`readDeciders`), taken before the write lock (Q1, §7.4). Ratify judges the
    *  book with them and records them as `closed.checked`; a counted actor they do not cover refuses the ratify. */
   checked?: DeciderCheck[]
-  /** Builds `proposal/<id>` when its parent is not the trunk tip. Default: `buildBranch`. */
+  /** Builds `proposal/<id>`, always; the commit it answers is the one merged. Default: `buildBranch`, keeping nothing. */
   build?: (repo: string, proposal: BranchProposal, from: string) => Promise<BuildResult>
   ratifyGit?: MergeDeps
   /** Step 4's whole-tree check over a scratch directory. Default: `validateRepo`. */
@@ -399,7 +399,11 @@ export async function applyRatifyMerge(repo: string, at: { trunk: string; commit
           else writeFileSync(join(repo, p), was)
         } catch { lost.push(p) }
       }
-      try { await stage(repo, written, plan.allowed) } catch { /* the bytes are back; the index still holds the merge's own text */ }
+      // One at a time: git adds nothing when one of the names is not there, and a new file just removed is not, so together it
+      // left every other file's new text in the index, which the abort rightly refuses to throw away.
+      for (const p of written) {
+        try { await stage(repo, [p], plan.allowed) } catch { /* the bytes are back; the index still holds what it held */ }
+      }
       return await undo(503, 'RATIFY_UNDONE', `${written.at(-1)} could not be written or staged (${firstLine(err)})` +
         (lost.length > 0 ? `, and ${lost.join(', ')} could not be put back to the merge's own text` : ''))
     }
@@ -597,7 +601,7 @@ export async function ratify(repo: string, actor: KnownActor, id: string, deps: 
   let moves: PlannedMove[] = []
   if (privateOps.length > 0) { try { moves = planMoves(repo, privateStore!, privateOps, policy, null) } catch (err) { staleMove(err) } }
 
-  // 2. the branch, rebuilt on the trunk tip when it stands elsewhere; then "already in the trunk"; then C^ = T
+  // 2. the branch, built on the trunk tip; then "already in the trunk"; then C^ = T
   const trunk = await resolveRev(repo, 'HEAD')
   if (trunk === null) throw new HttpError(409, 'This repository has no commit yet, so there is no trunk to ratify on.')
   // PF-R4: the ops as they will land on the trunk, judged again for the classes the proposal was opened for (a ledger an
@@ -628,29 +632,20 @@ export async function ratify(repo: string, actor: KnownActor, id: string, deps: 
       refuseRaisedTargets(repo, entry, moved, words)
     } catch (err) { staleMove(err) }
   }
-  const ref = `refs/heads/proposal/${id}`
-  const tip = await resolveRev(repo, ref)
-  // Hosted, a branch whose tip the Hub did not author (built before the instance moved to hosting, L9 §5.5) is built again.
-  const foreign = deps.hosted === true && tip !== null && (await authorEmail(repo, tip)) !== HOUSE_IDENT.email
-  if (tip === null || foreign || (await resolveRev(repo, `${tip}^`)) !== trunk) {
-    try {
-      // buildBranch leaves a branch alone whose parent and tree are the new commit's; the foreign tip is therefore first set
-      // back onto the trunk tip (compare-and-swap, a cache), so the build moves it to a commit the Hub authors.
-      if (foreign && tip !== null && (await resolveRev(repo, `${tip}^`)) === trunk) await moveProposalBranch(repo, id, trunk, tip)
-      // Rebuilt by the ratifier's act: committed as they commit (L5 §6.4, the house for a signed-in actor); hosted, always the Hub.
-      const build = deps.build ?? ((r: string, p: BranchProposal, f: string) => buildBranch(r, p, f, { ident: deps.hosted ? HOUSE_IDENT : commitIdent(actor) }))
-      await build(repo, { id, author: entry.author, ops: entry.ops as BranchProposal['ops'] }, trunk)
-    } catch (err) {
-      // A refusal of the build's own (stale ops, a branch moved meanwhile) is its answer. Anything else (a hook that
-      // refused the build's commit) is said in words, never with the local path the build used, which is logged here.
-      if (err instanceof Refusal || !(err instanceof Error)) throw err
-      const { words, left } = buildFailureWords(err)
-      if (left) console.warn(`proposal/${id} could not be built for a ratify: ${left}`)
-      throw refuse(409, 'NO_BRANCH', `Not ratified: proposal/${id} could not be built (${words}). ${nothing}`)
-    }
+  // Always built, from the ops the ledger holds, and merged by the build's own answer: nothing of a branch that was there is kept.
+  let commit: string
+  try {
+    // Built by the ratifier's act: committed as they commit (L5 §6.4, the house for a signed-in actor); hosted, always the Hub.
+    const build = deps.build ?? ((r: string, p: BranchProposal, f: string) => buildBranch(r, p, f, { ident: deps.hosted ? HOUSE_IDENT : commitIdent(actor), fresh: true }))
+    commit = (await build(repo, { id, author: entry.author, ops: entry.ops as BranchProposal['ops'] }, trunk)).tip
+  } catch (err) {
+    // A refusal of the build's own (stale ops, a branch moved meanwhile) is its answer. Anything else (a hook that
+    // refused the build's commit) is said in words, never with the local path the build used, which is logged here.
+    if (err instanceof Refusal || !(err instanceof Error)) throw err
+    const { words, left } = buildFailureWords(err)
+    if (left) console.warn(`proposal/${id} could not be built for a ratify: ${left}`)
+    throw refuse(409, 'NO_BRANCH', `Not ratified: proposal/${id} could not be built (${words}). ${nothing}`)
   }
-  const commit = await resolveRev(repo, ref)
-  if (commit === null) throw refuse(409, 'NO_BRANCH', `Not ratified: proposal/${id} could not be built, so there is nothing to merge. ${nothing}`)
   if (await (git.isAncestor ?? isAncestor)(repo, commit, trunk)) {
     throw refuse(409, 'NOTHING_TO_MERGE', `Not ratified: this change is already in the trunk; there is nothing to merge. ${nothing}`)
   }

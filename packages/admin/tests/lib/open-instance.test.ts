@@ -3,12 +3,14 @@
 // framework's command is the judge: it is asked, with --dry, whether it accepts what this makes.
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { ORG_TYPES, cloneCommand, cloneConfigText, defaultFolder, orgProblem, youProblem } from '../../lib/open-instance.mjs'
+import { LIBRARIES, ORG_TYPES, cloneCommand, cloneConfigText, defaultFolder, orgProblem, youProblem } from '../../lib/open-instance.mjs'
 import { REAL_REPO } from '../fixtures.ts'
+import { loadWizards } from '../../lib/wizards.mjs'
+import { siteAddressProblem } from '../../../org-os-kms/src/static/site-address.mjs'
 
 const answers = { start: 'open', name: 'Alder Commons', type: 'LocalNode', description: 'A cooperative of seed keepers in the Alder valley.', language: 'en', license: 'MIT', folder: '../alder-commons', operatorName: 'Ana Costa', email: 'ana@alder.example' }
 
@@ -63,6 +65,80 @@ describe('the config draft', () => {
         expect(r.status, `${value}: ${r.stdout}${r.stderr}`).toBe(0)
       }
     } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+describe('the knowledge library choice', () => {
+  const kmsPackages = { 'toolkit-framework': true, 'org-os-kms': true, 'org-os-federation-map': true } as const
+  const expected: Record<string, { packages: Record<string, true>; kms: Record<string, unknown> }> = {
+    plain: { packages: kmsPackages, kms: {} },
+    'needs-offers': { packages: { ...kmsPackages, 'org-os-needs-offers': true }, kms: { extensions: ['org-os-needs-offers'] } },
+    places: { packages: { ...kmsPackages, 'org-os-territory': true }, kms: { extensions: ['org-os-territory'] } },
+  }
+
+  it('offers no library first, then the three kinds', () => {
+    expect(LIBRARIES.map(l => l.value)).toEqual(['none', 'plain', 'needs-offers', 'places'])
+  })
+
+  it('no library: the config is byte for byte what it was', () => {
+    for (const library of ['', 'none']) expect(cloneConfigText({ ...answers, library })).toBe(cloneConfigText(answers))
+    expect(Object.keys(parse(cloneConfigText(answers)) as object)).toEqual(['org', 'operator'])
+  })
+
+  it.each(Object.keys(expected))('%s: the packages and the kms block the command reads, and nothing that publishes', library => {
+    const c = parse(cloneConfigText({ ...answers, library })) as Record<string, unknown>
+    expect(Object.keys(c)).toEqual(['org', 'operator', 'packages', 'kms'])
+    expect({ packages: c.packages, kms: c.kms }).toEqual(expected[library])
+  })
+
+  it('a value that is not in the list is refused, and the config never names it', () => {
+    expect(orgProblem({ ...answers, library: 'org-os-admin' })).toBe('Choose a knowledge library from the list.')
+    expect(orgProblem({ ...answers, library: 'constructor' })).toBe('Choose a knowledge library from the list.')
+    expect(Object.keys(parse(cloneConfigText({ ...answers, library: 'org-os-admin' })) as object)).toEqual(['org', 'operator'])
+    for (const value of ['', ...LIBRARIES.map(l => l.value)]) expect(orgProblem({ ...answers, library: value })).toBeNull()
+  })
+
+  it.each(Object.keys(expected))('%s is accepted by the framework\'s own command, with --dry', library => {
+    const dir = mkdtempSync(join(tmpdir(), 'open-library-'))
+    try {
+      writeFileSync(join(dir, 'draft.yaml'), cloneConfigText({ ...answers, library }))
+      const r = spawnSync(process.execPath, ['scripts/clone-framework.mjs', '--target', join(dir, 'out'), '--config', join(dir, 'draft.yaml'), '--dry', '--no-git'], { cwd: REAL_REPO, encoding: 'utf8' })
+      expect(r.status, r.stdout + r.stderr).toBe(0)
+      expect(r.stdout).toContain('knowledge system: instance "alder-commons"')
+      expect(existsSync(join(dir, 'out'))).toBe(false)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('the address its public files will be served at, when there is one: written, and only with a library', () => {
+    const c = (a: Record<string, unknown>) => parse(cloneConfigText({ ...answers, ...a })) as Record<string, any>
+    expect(c({ library: 'plain', address: ' https://library.alder.example ' }).kms).toEqual({ base_url: 'https://library.alder.example' })
+    expect(c({ library: 'plain', address: '' }).kms).toEqual({})
+    expect(c({ library: 'none', address: 'https://library.alder.example' })).not.toHaveProperty('kms')
+  })
+  it('an address that is not an https address of a real host is refused, and read as kms reads it', () => {
+    for (const address of ['http://127.0.0.1:4799', 'https://localhost', 'library.alder.example', 'http://alder.example', 'https://u:p@alder.example', 'https://10.0.0.5']) {
+      expect(orgProblem({ ...answers, library: 'plain', address }), address).toBe('The address is where its public files will be served: https://, and a real host. Leave it empty if you do not know it yet.')
+    }
+    for (const address of ['', '  ', undefined, 'https://library.alder.example', 'https://alder.example/notes']) expect(orgProblem({ ...answers, library: 'plain', address }), String(address)).toBeNull()
+    expect(orgProblem({ ...answers, library: 'none', address: 'nonsense' })).toBeNull()
+    for (const url of ['https://t.example', 'https://t.example/x', 'http://t.example', 'https://127.0.0.1', 'https://[::1]', 'https://x.local', 'https://intranet', 'https://a@b.example', 'https://t.example?x', 'x']) {
+      expect(orgProblem({ ...answers, library: 'plain', address: url }) === null, url).toBe(siteAddressProblem(url) === null)
+    }
+  })
+
+  it('the launcher takes exactly the addresses kms takes and the network reads: one table, in both repositories', () => {
+    const { ok, no } = JSON.parse(readFileSync(new URL('../../../org-os-kms/test/fixtures/site-addresses.json', import.meta.url), 'utf8')) as { ok: string[]; no: (string | null)[] }
+    const taken = (address: string) => orgProblem({ ...answers, library: 'plain', address }) === null
+    for (const a of ok) expect(taken(a), a).toBe(true)
+    // An empty answer is "not known yet", and the launcher trims what was typed: neither is an address it takes.
+    for (const a of no) if (a !== null && a.trim() !== '' && a === a.trim()) expect(taken(a), a).toBe(false)
+  })
+
+  it('the wizard draws the same list', () => {
+    const def = loadWizards().wizards.find(w => w.id === 'open-instance')!
+    const field = def.steps.find(s => s.id === 'org')!.fields!.find(f => f.id === 'library')!
+    expect(field).toMatchObject({ label: 'Knowledge library', kind: 'choice' })
+    expect(field.options).toEqual(LIBRARIES.map(({ value, label, help }) => ({ value, label, help })))
   })
 })
 

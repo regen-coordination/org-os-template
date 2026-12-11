@@ -1,0 +1,45 @@
+entries:
+  # Public: open and reviewed, of a public project.
+  handbook:
+    title: The handbook
+    kind: doc
+    url: https://docs.example/handbook
+    access: open
+    of: alpha
+    line: How alpha works.
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/docs.md
+    last_checked: '2026-11-05'
+  # Never public: the group's own board.
+  group-board:
+    title: The group board
+    kind: board
+    url: https://board.example/b
+    access: group
+    of: home-a
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/docs.md
+  # Public, but of a project that is not: in public it is of nothing.
+  zeta-repo:
+    title: The zeta repo
+    kind: repo
+    url: https://code.example/zeta
+    access: open
+    of: zeta
+    maturity: reviewed
+    last_reviewed: '2026-11-05'
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/docs.md
+  # Members only: not reviewed.
+  draft-notes:
+    title: The draft notes
+    kind: notes
+    url: https://notes.example/draft
+    access: open
+    maturity: draft
+    public_use: ok-with-caveat
+    source_lineage: repos/test-src/docs.md

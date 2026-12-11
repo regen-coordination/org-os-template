@@ -185,6 +185,8 @@ export function mountProposals(app: Hono, { repo, withLock, notify, systems, pri
   const visits: DetailDeps['visits'] = new Map()
   /** The last build each proposal's page visit tried that failed (view.ts): not tried again at the same rev and trunk tip. */
   const failedBuilds: DetailDeps['failedBuilds'] = new Map()
+  /** The commit this process built for each open proposal's page (view.ts): what the page draws, never the branch by name. */
+  const drawn: DetailDeps['drawn'] = new Map()
   /** Every proposal route answers the proposal as the actor sees it now (a ProposalView: `branchState` is the build
    *  state, `branch` the ledger's name for the branch), with what the write said beside it. */
   const answerView = async (c: Context, id: string, extra: Record<string, unknown>, status = 200): Promise<Response> => {
@@ -301,7 +303,7 @@ export function mountProposals(app: Hono, { repo, withLock, notify, systems, pri
       return Response.json(readable(c, { ...view, diff: null, note: PUBLIC_NO_DIFF, current }))
     }
     const { build, startBranch } = deps
-    const detail = await detailView(repo, id, readerOf(c), { withLock, now: clock(), build, startBranch, systems, visits, failedBuilds, hosted: deps.hosted, readOnly: deps.readOnly })
+    const detail = await detailView(repo, id, readerOf(c), { withLock, now: clock(), build, startBranch, systems, visits, failedBuilds, drawn, hosted: deps.hosted, readOnly: deps.readOnly })
     return Response.json({ ...readable(c, named(shownTo(detail, viewer, privateStore, readConfig(repo)), viewer)), visibility: formatLevel(level ?? MEMBERS) })
   }))
   app.post('/api/proposals/:id/revise', async c => {

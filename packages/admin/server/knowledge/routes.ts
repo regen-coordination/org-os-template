@@ -3,8 +3,12 @@
 import type { Context, Hono } from 'hono'
 import { HttpError } from '../errors.ts'
 import { JobStore, type JobRecord } from '../state.ts'
+import { acrossOf, entryShelfOf, shelfViewOf } from './across.ts'
+import { putForwardOf } from './put-forward.ts'
 import { dryRead, previewEntry, publishPlan } from './gate.ts'
 import { readEntry, readKnowledge } from './read.ts'
+import { reviewQueueOf } from './review.ts'
+import { addFiles, loadingOf, takeIn } from './loading.ts'
 import { applyEdit, prepareEdit, type EditRequest } from './write.ts'
 import { knownActorOf, readerOf } from '../request.ts'
 import { fileReader } from '../workspace/reads.ts'
@@ -18,6 +22,8 @@ export interface KnowledgeRoutesDeps {
   jobs?: JobStore
   /** The clock, for tests. */
   now?: () => string
+  /** The network index the window's shelf reads (W1): a SQLite file or a snapshot directory, opened read-only; null: none. */
+  indexPath?: string | null
 }
 
 /** Which runs are the commons': this lane's own operations, and the connector ingest that feeds the canon. */
@@ -46,7 +52,7 @@ async function readEdit(c: { req: { json: () => Promise<unknown> } }): Promise<E
   return { fields: fields as EditRequest['fields'], ...(typeof base === 'string' ? { base } : {}) }
 }
 
-export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), now = () => new Date().toISOString() }: KnowledgeRoutesDeps): void {
+export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), now = () => new Date().toISOString(), indexPath = null }: KnowledgeRoutesDeps): void {
   const runs = (): RunRow[] => (jobs ? jobs.list(undefined, 50).filter(j => isKnowledgeRun(j.op)).slice(0, 8).map(runRow) : [])
 
   // 0.7.2 (review I1): the canon is data/kb/**. A viewer the `files` section keeps it from is answered as for a route that
@@ -66,7 +72,44 @@ export function mountKnowledge(app: Hono, { repo, jobs, withLock = fn => fn(), n
     return c.json(await readEntry(repo, type, slug, { now: now() }))
   })
 
+  // Loading (library L4): files added on this machine, what is drafted from them, and taking the drafts in.
+  k.get('/api/knowledge/loading', async c => c.json(await loadingOf(repo)))
+  k.post('/api/knowledge/sources', async c => {
+    knownActorOf(c)
+    const body = await c.req.json().catch(() => null) as { files?: unknown } | null
+    if (!Array.isArray(body?.files) || body.files.length === 0) throw new HttpError(400, 'The body must be {"files": [{"name", "text"}]}.')
+    const files = body.files as { name: string; text: string }[]
+    return c.json(await withLock(() => addFiles(repo, files)))
+  })
+  k.post('/api/knowledge/loading/:id/take', async c => {
+    const actor = knownActorOf(c)
+    const { id } = c.req.param()
+    return c.json(await withLock(() => takeIn(repo, id, actor)))
+  })
+
+  // The review queue: what awaits a person, by source. A verdict is a tray op, so nothing here writes.
+  k.get('/api/knowledge/review', async c => c.json(await reviewQueueOf(repo, { now: now() })))
+
   k.get('/api/knowledge', async c => c.json(await readKnowledge(repo, { now: now(), runs: runs() })))
+
+  /* ── the window: the library across groups (W1), read-only, members only ─────────────────────────────────────── */
+  const across = { repo, indexPath, now: () => new Date(now()) }
+  k.get('/api/knowledge/across', async c => c.json(await acrossOf(across)))
+  k.get('/api/knowledge/across/entry/:type/:slug', async c => {
+    const { type, slug } = c.req.param()
+    return c.json(await entryShelfOf(across, type, slug))
+  })
+  k.get('/api/knowledge/across/:subject', async c => {
+    const { subject } = c.req.param()
+    return c.json(await shelfViewOf(across, subject))
+  })
+
+  // Putting a note forward (the window, W2): what it would do and where it stands, for this person. Read-only: the
+  // put forward itself is the tray's op and the house's Propose.
+  k.get('/api/knowledge/entry/:type/:slug/put-forward', async c => {
+    const { type, slug } = c.req.param()
+    return c.json(await putForwardOf(repo, type, slug, readerOf(c), { now: now() }))
+  })
 
   /* ── the gate, read-only (T2): the app plans and previews; only the CLI writes (K-1) ─────────────────────────── */
 
