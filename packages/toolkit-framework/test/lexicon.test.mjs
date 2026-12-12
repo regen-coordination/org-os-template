@@ -109,3 +109,26 @@ test('declaring the two fields removes and renames nothing: every field a lexico
     for (const [k, v] of Object.entries(before)) assert.deepEqual(p[k], v, `${doc.id}: ${k}`);
   }
 });
+
+// Line c, commit 1b (ruled 12 Dec, (a) on the stop of commit 2): every field the static export allows today is declared,
+// so that the floor's turn stops nothing that leaves today. Lexicons only gain optional fields.
+test('the fields the static export allows are declared: the organisation\'s, the resource\'s summary, the instance layer\'s', () => {
+  const org = flattenSchema('organization');
+  for (const k of ['legal_form', 'founded', 'governance', 'relation_to_public_administration', 'evidence']) {
+    assert.deepEqual(org.fields[k], { type: 'string' }, `organization: ${k}`);
+    assert.ok(!org.required.includes(k), `organization: ${k} optional`);
+  }
+  assert.deepEqual(org.fields.membership, { type: 'object', shape: 'membership' });
+  assert.deepEqual(flattenSchema('resource').fields.summary, { type: 'string' });
+  for (const t of ALL_TYPES.filter((x) => x !== 'public-use-boundary')) {
+    const f = flattenSchema(t).fields;
+    for (const k of ['summary_en', 'lang', 'locator']) assert.deepEqual(f[k], { type: 'string' }, `${t}: ${k}`);
+    for (const k of ['serves', 'unit_refs']) assert.deepEqual(f[k], { type: 'array' }, `${t}: ${k}`);
+  }
+});
+
+test('membership\'s shape is a count, a day and the criteria: it has no place for whom', () => {
+  const p = generateLexicon('organization', { authority: AUTH }).defs.main.record.properties;
+  assert.deepEqual(p.membership, { type: 'object', properties: { count: { type: 'integer' }, as_of: { type: 'string' }, criteria: { type: 'string' } } });
+  assert.deepEqual(Object.keys(flattenSchema('membership').fields).sort(), ['as_of', 'count', 'criteria']);
+});

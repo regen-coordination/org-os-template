@@ -25,3 +25,9 @@ fields:
   viaUri: { type: string }                  # immediate peer AT-URI this copy was pulled from
   caveat: { type: string }                  # what a reader must know before using it; asked of public_use: ok-with-caveat
   provenance: { type: object, shape: provenance, private: [surfaced_by] }  # the provenance block (provenance.yaml); surfaced_by is a canon batch label and never published
+  # The instance layer's fields (org-os-territory): the static export already allows them on every schema.
+  serves: { type: array }                   # the kinds of work it serves
+  summary_en: { type: string }              # one or two sentences of English summary
+  lang: { type: string }                    # the language the entry is written in
+  locator: { type: string }                 # where in its source (a page, a section)
+  unit_refs: { type: array }                # unit_ids of the territorial units it covers

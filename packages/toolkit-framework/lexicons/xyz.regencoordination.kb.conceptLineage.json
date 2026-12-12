@@ -139,6 +139,27 @@
               }
             }
           },
+          "serves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_en": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "unit_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "short_description": {
             "type": "string"
           },
