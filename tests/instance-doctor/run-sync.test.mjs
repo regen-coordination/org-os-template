@@ -22,6 +22,11 @@ import { makeInstance, git } from '../helpers/instance-fixtures.mjs';
 import { ORG_ROOT, nodeModulesDir } from '../helpers/repo-paths.mjs';
 import { standardsVendorSet, diskSource } from '../../scripts/lib/standards-vendor.mjs';
 
+// Without a network, as the header says: every git this file starts (the fixtures' and the real runner's) may use
+// local paths only, so a stage pointed at github.com fails here instead of fetching the public framework quietly.
+// node --test runs each file in its own process, so this reaches no other file.
+process.env.GIT_ALLOW_PROTOCOL = 'file';
+
 const OK = { ok: true, out: '' };
 
 const CANONICAL_FED_RAW =
@@ -946,14 +951,16 @@ test('the local stages work against real repositories', () => {
 // temporary framework checkout, against a temporary instance still on "3.0".
 test('doctor sync reaches the 0.6 migration on an instance still on the old numbering', () => {
   const SAFE = '0x1111111111111111111111111111111111111111';
+  // The instance's upstream is the temporary framework repository, never github.com: an upstream that is already
+  // canonical is kept as it is (ensure-upstream), so a canonical fixture would fetch the public framework.
+  const upstreamRepo = mkdtempSync(path.join(tmpdir(), 'doctor-upstream-'));
   const instance = makeInstance({
     frameworkVersion: '3.0',
-    remotes: { upstream: 'https://github.com/regen-coordination/org-os-template.git' },
+    remotes: { upstream: upstreamRepo },
     files: {
       'data/governance.yaml': `governance:\n  model: "consensus"\n  infrastructure:\n    safe: "${SAFE}"\n    chain: "eip155:42220"\n`,
     },
   });
-  const upstreamRepo = mkdtempSync(path.join(tmpdir(), 'doctor-upstream-'));
   const frameworkDir = mkdtempSync(path.join(tmpdir(), 'doctor-framework-'));
   try {
     writeFileSync(path.join(upstreamRepo, 'README.md'), '# framework\n');
@@ -982,7 +989,7 @@ test('doctor sync reaches the 0.6 migration on an instance still on the old numb
       packageJson: JSON.parse(readFileSync(path.join(instance, 'package.json'), 'utf-8')),
       packageJsonRaw: readFileSync(path.join(instance, 'package.json'), 'utf-8'),
       versionMd: null,
-      git: { isRepo: true, remotes: { upstream: 'https://github.com/regen-coordination/org-os-template.git' }, dirtyCount: 0 },
+      git: { isRepo: true, remotes: { upstream: upstreamRepo }, dirtyCount: 0 },
       machinery: {},
       framework: { dir: frameworkDir, version: '0.6.0', headSha: 'f'.repeat(40) },
     };
@@ -1088,11 +1095,11 @@ test('a framework that predates the standards builder injects the sync machinery
 });
 
 test('against real repositories, the vendored generator lands committed and loads in the instance with no packages', () => {
+  const upstreamRepo = mkdtempSync(path.join(tmpdir(), 'doctor-upstream-'));
   const instance = makeInstance({
     frameworkVersion: '0.6',
-    remotes: { upstream: 'https://github.com/regen-coordination/org-os-template.git' },
+    remotes: { upstream: upstreamRepo },
   });
-  const upstreamRepo = mkdtempSync(path.join(tmpdir(), 'doctor-upstream-'));
   const frameworkDir = mkdtempSync(path.join(tmpdir(), 'doctor-framework-'));
   try {
     writeFileSync(path.join(upstreamRepo, 'README.md'), '# framework\n');
@@ -1119,7 +1126,7 @@ test('against real repositories, the vendored generator lands committed and load
       packageJson: JSON.parse(readFileSync(path.join(instance, 'package.json'), 'utf-8')),
       packageJsonRaw: readFileSync(path.join(instance, 'package.json'), 'utf-8'),
       versionMd: null,
-      git: { isRepo: true, remotes: { upstream: 'https://github.com/regen-coordination/org-os-template.git' }, dirtyCount: 0 },
+      git: { isRepo: true, remotes: { upstream: upstreamRepo }, dirtyCount: 0 },
       machinery: {},
       framework: { dir: frameworkDir, version: '0.6.0', headSha: 'f'.repeat(40) },
     };
