@@ -75,3 +75,8 @@ test('the real lookup refuses under a test run, and that refusal is thrown, neve
   await assert.rejects(() => networkLookup('pds.example'), /no network in tests/);
   await assert.rejects(() => guardedRead('https://pds.example/x', { fetchImpl: fakeFetch(), maxBytes: 64 }), /no network in tests/);
 });
+
+// p7D, 12 Dec 2026 (reading reader.mjs whole): DNS rebinding. The name is resolved once to check every address is
+// public, and again by fetch to connect, so a host that answers differently the second time is reached unchecked.
+// Owed, not tonight: connect to the address that was checked.
+test('owed: connect to the checked address', { todo: 'DNS rebinding: the name is resolved to check and again to connect (p7D, 12 Dec 2026)' }, () => {});

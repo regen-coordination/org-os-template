@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Admitted, WallItem } from '../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, WallItem } from '../../../portals/src/model.ts'
 import { admit, project, readList, whyOf } from '../../server/portal/v2/membrane.ts'
 
 describe('the membrane', () => {

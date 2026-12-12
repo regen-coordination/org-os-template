@@ -3,7 +3,7 @@
  *  kms's), and a plain date or number is not the same thing to both. A file's comments are not kept. */
 import { isDeepStrictEqual } from 'node:util'
 import { stringify } from 'yaml'
-import { LOOK_THEMES, variantsOf } from '../../../app/src/portal/wall/wall.model.ts'
+import { LOOK_THEMES, variantsOf } from '../../../../portals/src/model.ts'
 import { PortalConfigError } from '../config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 

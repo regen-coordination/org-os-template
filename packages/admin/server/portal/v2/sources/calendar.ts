@@ -1,6 +1,6 @@
 /** The `calendar` source (spec 2026-11-27 §3.3): a public calendar's address (.ics), read with no credentials at
  *  build time. Only what is coming (from the build's day), soonest first: each event's title, day and https link. */
-import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { admit } from '../membrane.ts'
 

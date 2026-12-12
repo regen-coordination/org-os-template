@@ -6,7 +6,7 @@
  *  the document is for the DID asked and that its PDS entry is one by id and type, at a public https address; every
  *  read goes through `guardedJson` (a host that resolves only to public addresses, no redirect, 10 s, a size cap before
  *  parsing). A PDS that answers for another repository is not believed. One page, of at most a hundred records. */
-import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { guardedJson } from '../../../federation/remote.ts'
 import { resolveDid, type ResolveDeps } from '../../../federation/atproto/resolve.ts'

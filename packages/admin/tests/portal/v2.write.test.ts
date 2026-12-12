@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it, vi } from 'vitest'
-import { BOARD_KINDS, LOOK_THEMES, variantsOf } from '../../app/src/portal/wall/wall.model.ts'
+import { BOARD_KINDS, LOOK_THEMES, variantsOf } from '../../../portals/src/model.ts'
 import { parseWallConfig, SOURCES_OF, THEMES, type BoardSpec, type SourceSpec, type WallConfig } from '../../server/portal/v2/shape.ts'
 import { inTheme, wallText } from '../../server/portal/v2/write.ts'
 

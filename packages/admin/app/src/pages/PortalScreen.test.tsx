@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import PortalScreen from './PortalScreen.tsx'
-import { LOOK_THEMES, VARIANTS_OF, variantsOf } from '../portal/wall/wall.model.ts'
+import { LOOK_THEMES, VARIANTS_OF, variantsOf } from '../../../../portals/src/model.ts'
 import { fetchRoutes } from '../test/fetchRoutes.ts'
 import { renderAt } from '../test/render.tsx'
 import { baseRoutes, changeView, refuse } from '../test/data.ts'

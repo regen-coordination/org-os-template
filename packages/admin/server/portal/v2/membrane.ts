@@ -6,7 +6,7 @@
  *
  *  The mutation check (scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
+import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../../portals/src/model.ts'
 import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the

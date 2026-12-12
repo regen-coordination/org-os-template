@@ -4,7 +4,7 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { admit } from '../membrane.ts'
 

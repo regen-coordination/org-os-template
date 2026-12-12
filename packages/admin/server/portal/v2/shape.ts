@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
 import { PUBLICATION_URI } from './discover.ts'
-import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../../portals/src/model.ts'
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
 import { ASK_FIRST } from '../../../../show-rule/src/caveat.mjs'
 

@@ -1,0 +1,10 @@
+{
+  "name": "@org-os/portals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Portals: a group's public page drawn from what it already publishes (the wall6 engine). Moved out of packages/admin in line c's step c; renamed with the organisation's name at line d.",
+  "type": "module",
+  "exports": {
+    "./model": "./src/model.ts"
+  }
+}

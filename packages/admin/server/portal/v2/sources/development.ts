@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Admitted, Standing } from '../../../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, Standing } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { admit } from '../membrane.ts'
 

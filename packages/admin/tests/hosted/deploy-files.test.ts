@@ -74,6 +74,14 @@ describe('.dockerignore (an allow-list)', () => {
     expect(docker).toContain('COPY --from=build /build/packages/show-rule/ packages/show-rule/')
     expect(docker).toContain('COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs')
   })
+
+  it('lets in the portals package without its tests, in both stages: the app is built from it and the server reads it (line c, step c)', () => {
+    const lines = read('.dockerignore').split('\n').map(l => l.trim())
+    for (const l of ['!packages/portals', 'packages/portals/tests']) expect(lines).toContain(l)
+    const docker = dockerfile()
+    expect(docker).toContain('COPY packages/portals/ packages/portals/')
+    expect(docker).toContain('COPY --from=build /build/packages/portals/ packages/portals/')
+  })
 })
 
 describe('deploy/hub/env.example', () => {

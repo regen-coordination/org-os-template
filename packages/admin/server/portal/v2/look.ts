@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isLook } from '../../../app/src/portal/wall/wall.model.ts'
+import { isLook } from '../../../../portals/src/model.ts'
 
 export { isLook }
 

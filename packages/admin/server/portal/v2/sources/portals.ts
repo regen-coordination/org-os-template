@@ -1,6 +1,6 @@
 /** The `portals` source (spec 2026-11-27 §3.3): other portals of this instance, by name. Each is itself a published
  *  portal, so its title, headline and address may be shown. Local first; by record in slice 4 (§6). */
-import type { Admitted, WallItem } from '../../../../app/src/portal/wall/wall.model.ts'
+import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
 import { PORTALS_DIR, PortalConfigError, readPortalFile } from '../../config.ts'
 import { admit } from '../membrane.ts'
 

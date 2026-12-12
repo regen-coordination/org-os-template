@@ -11,7 +11,7 @@ import { PageHead } from '../design/PageHead.tsx'
 import { Rows, type Column } from '../design/Rows.tsx'
 import { Section } from '../design/Section.tsx'
 import { announce } from '../parts/live.tsx'
-import { DEFAULT_HEADINGS, variantsOf, type BoardKind } from '../portal/wall/wall.model.ts'
+import { DEFAULT_HEADINGS, variantsOf, type BoardKind } from '../../../../portals/src/model.ts'
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const said = (e: unknown) => (e instanceof ApiError && e.errors.length > 0 ? e.errors.map(x => x.message).join(' ') : e instanceof Error ? e.message : String(e))
