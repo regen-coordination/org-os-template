@@ -37,7 +37,8 @@ test('refs rewritten against the manifest; validation is all-or-nothing', () => 
   const manifest = { version: 1, objects: { 'id-c': { slug: 'c', type: 'concept-lineage', atUri: `at://${DID}/x/id-c`, rkey: 'id-c', cid: 'x', hash: 'h', publishedAt: 't' } } };
   const p = planPublish({ items: [item('a', { related_concepts: ['c', 'zzz'] })], manifest, did: DID, authority: AUTH });
   assert.deepEqual(p.create[0].record.related_concepts, [`at://${DID}/x/id-c`, 'zzz']);
-  const bad = planPublish({ items: [item('a', { provenance: { score: 0.1 } }), item('b')], manifest: empty, did: DID, authority: AUTH });
+  // A float the floor lets out (inside a declared block: membership.count); one in an undeclared key never reaches the record (line c).
+  const bad = planPublish({ items: [item('a', { type: 'organization', membership: { count: 0.1 } }, 'organization'), item('b')], manifest: empty, did: DID, authority: AUTH });
   assert.equal(bad.ok, false); assert.equal(bad.create.length, 0); assert.match(bad.errors[0].errors[0], /float/);
 });
 
@@ -108,4 +109,28 @@ test('F8: an object moved back to the old collection is never deleted by its own
   const plan = planPublish({ items: [item('a')], manifest, did: DID, authority: 'old.example.kb' });
   assert.equal(plan.ok, true);
   assert.deepEqual(plan.orphans, [], 'the stale entry now names the live record: drop it, never delete it');
+});
+
+// ---- Line c, commit 2: the floor turned round (BRIEF-line-c-floor-and-show-rule §3). Invented entries only. ----
+test('F2: a file\'s undeclared field never reaches a record', () => {
+  const four = { lead_consent: 'yes', owner: 'someone', source_ref: 'row 12', coords: '41.9,2.2' };
+  const p = planPublish({ items: [item('o', { type: 'organization', ...four }, 'organization')], manifest: empty, did: DID, authority: AUTH });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  for (const k of Object.keys(four)) assert.equal(k in p.create[0].record, false, k);
+  for (const k of Object.keys(four)) assert.equal(p.dropped[k], 1, k);
+});
+
+test('F6: the plan sums what the floor left out as undeclared, by name and count, never the value', () => {
+  const items = Array.from({ length: 10 }, (_, i) => item(`r${i}`, i < 3 ? { zz_undeclared: `value ${i}` } : {}));
+  const p = planPublish({ items, manifest: empty, did: DID, authority: AUTH });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  assert.equal(p.dropped.zz_undeclared, 3);
+  assert.equal(JSON.stringify(p.dropped).includes('value'), false);
+  assert.equal('notes' in p.dropped, false, 'private fields are not counted as undeclared');
+});
+
+test('the publish coerces and never fails on data a library holds: founded as a number, serves as one text', () => {
+  const p = planPublish({ items: [item('o', { type: 'organization', founded: 2019, serves: 'reports' }, 'organization')], manifest: empty, did: DID, authority: AUTH });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  assert.equal(p.create[0].record.founded, '2019'); assert.deepEqual(p.create[0].record.serves, ['reports']);
 });

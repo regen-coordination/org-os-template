@@ -41,7 +41,8 @@ export function createAtprotoConnector({ createClient = defaultCreateClient } = 
         if (claimedOriginDid !== originDid(uri) && (config.peers || []).includes(claimedOriginDid)) return [];
       }
       const { $type, id, ...rest } = value;
-      return [{ schema, object: { ...fw.publicView(rest), sourceUri, viaUri: uri } }];
+      // Cut as a record going out is: only what the schema declares, less the private fields (the floor, line c).
+      return [{ schema, object: { ...fw.publicView(rest, { schema }), sourceUri, viaUri: uri } }];
     },
   };
 }

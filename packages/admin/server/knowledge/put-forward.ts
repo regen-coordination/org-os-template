@@ -81,7 +81,7 @@ export async function putForwardOf(repo: string, type: string, slug: string, act
     if (could) reviewFirst = reviewFirstOf(loaded.kms, before)
     const config = loaded.kms.loadKmsConfig(repo) as Record<string, unknown>
     const label = loaded.kms.labelFor
-    face = Object.entries(loaded.kms.publicView(loaded.kms.asShown(after, config))).filter(([field]) => field !== 'id').sort(([a], [b]) => Number(b === 'title') - Number(a === 'title'))
+    face = Object.entries(loaded.kms.publicView(loaded.kms.asShown(after, config, type), { schema: type })).filter(([field]) => field !== 'id').sort(([a], [b]) => Number(b === 'title') - Number(a === 'title'))
       .map(([field, v]) => ({ field, label: label(field, { config }) || field.replace(/_/g, ' '), value: inWords(v) }))
     account = str(obj(config.atproto).did)
     instance = str(config.instance)

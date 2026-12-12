@@ -113,11 +113,12 @@ describe('what putting forward would do', () => {
   it('and it is what kms writes: the same fields with the same values as its own public file', async () => {
     const dir = world(); const got = await handbook(dir, [['provenance', { origin: 'A book, 1999', surfaced_by: 'x', transformation: 'quoted' }], ['tags', ['soil', 'water']]] as never)
     const { createRequire } = await import('node:module')
-    const { publicView } = createRequire(new URL('../../../../org-os-kms/src/map.mjs', import.meta.url))('./framework.mjs') as { publicView: (o: unknown) => Record<string, unknown> }
+    const { publicView } = createRequire(new URL('../../../../org-os-kms/src/map.mjs', import.meta.url))('./framework.mjs') as { publicView: (o: unknown, opts?: { schema?: string }) => Record<string, unknown> }
     const after = { ...parse(readFileSync(join(dir, 'data/kb/encyclopedia-entry.yaml'), 'utf8')).entries['staff-handbook'], ...Object.fromEntries(got.change.map(c => [c.field, c.after])) }
-    const { id: _id, ...view } = publicView(after)
+    const { id: _id, ...view } = publicView(after, { schema: 'encyclopedia-entry' })
     expect(got.face.map(f => f.field).sort()).toEqual(Object.keys(view).sort())
-    expect(got.face.find(f => f.field === 'tags')!.value).toBe('soil, water'); expect(got.face.find(f => f.field === 'provenance')!.value).toBe('origin: A book, 1999 · transformation: quoted')
+    // `tags` is declared by no schema: since the floor turned (line c), it stays home, on the face as in kms's file.
+    expect(got.face.find(f => f.field === 'tags')).toBeUndefined(); expect(got.face.find(f => f.field === 'provenance')!.value).toBe('origin: A book, 1999 · transformation: quoted')
   })
   it('traced, with no link others can open: in a library that marks, its public face says draft, and its own page’s data too', async () => {
     const marked = () => { const dir = world(); const k = join(dir, 'kms.yaml'); writeFileSync(k, readFileSync(k, 'utf8').replace('publish:\n', 'publish:\n  unreviewed: marked\n')); return dir }

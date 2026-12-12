@@ -28,13 +28,18 @@ const opens = (s) => {
 };
 const linkIn = (v) => (typeof v === 'string' ? RECORD.test(v) || (v.match(ADDRESS) ?? []).some(opens)
   : v !== null && typeof v === 'object' && Object.values(v).some(linkIn));
-/** Whether a note, as it goes out, names a source that other people can open: a public address, or a record's. */
-export const hasOpenLink = (object) => { const o = fw.publicView(object); return SOURCES.some((k) => linkIn(o[k])); };
+/** Whether a note, as it goes out, names a source that other people can open: a public address, or a record's. Read on the
+ *  floor's projection for the note's schema. A caller with no schema to give is read as before the floor turned (every field
+ *  but the private ones), so that a note is never made a draft for a link its schema would have let out. */
+export const hasOpenLink = (object, schema) => {
+  const o = schema ? fw.publicView(object, { schema }) : fw.withoutSourceNames(Object.fromEntries(Object.entries(object).filter(([k]) => !fw.PRIVATE_FIELDS.includes(k))));
+  return SOURCES.some((k) => linkIn(o[k]));
+};
 
 /** A note as it goes out. "Traced to its source" needs a link other people can open: without one, where the library marks, it goes
  *  out as a draft. The library's own object keeps the answer. */
-export function asShown(object, config) {
-  if (markedOnly(config) && object.maturity === 'source-linked' && !hasOpenLink(object)) return { ...object, maturity: 'draft' };
+export function asShown(object, config, schema) {
+  if (markedOnly(config) && object.maturity === 'source-linked' && !hasOpenLink(object, schema)) return { ...object, maturity: 'draft' };
   return planeRole(config) === 'public' ? object : withReviewDay(object);
 }
 

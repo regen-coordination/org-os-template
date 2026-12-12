@@ -62,7 +62,7 @@ export async function previewEntry(repo: string, type: string, slug: string, opt
   }
   // The API twin: kms's own projection of the canon's object, which is what `public/api/<schema>/<id>.json` carries.
   const raw = all.find((i: any) => String(i.schema) === type && k.slugFromRef(i.ref) === slug)
-  const projected = raw ? k.publicView(k.asShown(asObject(raw.object), config)) : null
+  const projected = raw ? k.publicView(k.asShown(asObject(raw.object), config, type), { schema: type }) : null
   return { entry: face, json: projected }
 }
 
