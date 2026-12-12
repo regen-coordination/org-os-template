@@ -15,3 +15,5 @@ export { NETWORK } from './namespace.mjs';
 export { leaveOffOf } from './leave-off.mjs';
 /** Drafts: what a page says of a note's review. */
 export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf } from './drafts.mjs';
+/** Private fields: the people checks, the name check and amounts. */
+export { handlesOf, namesOf, nameHits, pageNameProblems, phraseRes, statesAmount } from './private-fields.mjs';

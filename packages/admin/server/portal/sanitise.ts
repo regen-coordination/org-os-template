@@ -4,6 +4,9 @@
  *  person handle: it says how many times one appears, not which. */
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { handlesOf, namesOf, type PeopleFile } from './people.ts'
+// The name check is the show rule's (line c, STEP-C §3: private fields); the older portal's sanitise() stays here.
+import { nameHits, pageNameProblems, phraseRes } from '../../../show-rule/src/private-fields.mjs'
+export { nameHits, pageNameProblems }
 
 export interface CleanStats { blankedSources: number; droppedSources: number; droppedGroup: { id?: string; url?: string }[] }
 
@@ -51,40 +54,6 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const handleRe = (h: string) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(h)}(?![A-Za-z0-9])`, 'g')
 
 export interface NameCheck { phrases: string[]; deny: string[]; allow: string[] }
-/** What separates a phrase's words as a name is written in text, a URL, a slug or an id: any run of spaces (Unicode
- *  ones too: a non-breaking or thin space), underscores or hyphens. */
-const SEPARATORS = /[\s_-]+/u
-/** A phrase as the name check finds it: whole, between non-letters and non-digits (Unicode, so accents count as
- *  letters), in any case, its words joined by any `SEPARATORS`, NFC; and, for a phrase of more than one word, its words
- *  run together (`anaexample` in a URL or a handle-like id). */
-const phraseRes = (p: string): RegExp[] => {
-  const words = p.normalize('NFC').trim().split(SEPARATORS).filter(w => w !== '')
-  if (words.length === 0) return []
-  const whole = (body: string) => new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'giu')
-  return [whole(words.map(escapeRe).join('[\\s_-]+')), ...(words.length > 1 ? [whole(escapeRe(words.join('')))] : [])]
-}
-/** A matched text as the allow list compares it: NFC, lower case, its separators gone (so an allowed text clears its
- *  separated and run-together forms alike). */
-const allowKey = (s: string) => s.normalize('NFC').toLowerCase().split(SEPARATORS).join('')
-
-/** The JSON paths (`projects[0].line`) of every string that holds one of `names` as a whole phrase and is not an allowed
- *  text. Never the phrase itself. */
-export function nameHits(model: unknown, names: NameCheck): string[] {
-  const phrases = [...names.phrases, ...names.deny].map(p => p.trim()).filter(p => p !== '')
-  const allow = new Set(names.allow.map(a => allowKey(a.trim())))
-  const res = phrases.flatMap(phraseRes)
-  const out: string[] = []
-  const walk = (node: unknown, path: string): void => {
-    if (typeof node === 'string') {
-      const text = node.normalize('NFC')
-      const hit = res.some(re => [...text.matchAll(re)].some(m => !allow.has(allowKey(m[0]))))
-      if (hit) out.push(path)
-    } else if (Array.isArray(node)) node.forEach((v, i) => walk(v, `${path}[${i}]`))
-    else if (isObj(node)) for (const [k, v] of Object.entries(node)) walk(v, path ? `${path}.${k}` : k)
-  }
-  walk(model, '')
-  return out
-}
 
 /** What would still leak, as problem lines. Empty when the model is safe. */
 export function leaks(model: unknown, stats: CleanStats, handles: readonly string[], names?: NameCheck): string[] {
@@ -128,23 +97,7 @@ export class SanitiseError extends Error {
   }
 }
 
-/** The entities `renderToString` writes, and any numeric one, read back as characters. */
-const readEntities = (s: string): string => s
-  .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
-  .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
 
-/** The name check over a prerendered page, as problem lines (`a person's name in portal.html`), never the phrase. It
- *  reads the page twice: its text, with every tag (and React's `<!-- -->`) read as a space, so a first name that ends
- *  one element and a last name that opens the next read as the phrase a reader sees; and its attribute values, each
- *  on its own, so a name in a title or an aria-label is found too. */
-export function pageNameProblems(html: string, people: PeopleFile, opts: { deny?: string[]; allow?: string[] } = {}): string[] {
-  const names: NameCheck = { phrases: namesOf(people), deny: opts.deny ?? [], allow: opts.allow ?? [] }
-  const read = (s: string) => readEntities(s).replace(/\s+/g, ' ')
-  const attributes = [...html.matchAll(/="([^"]*)"/g)].map(m => read(m[1]!))
-  const hits = nameHits({ 'portal.html': read(html.replace(/<[^>]*>/g, ' ')), 'portal.html (an attribute)': attributes.join(' | ') }, names)
-  return hits.map(path => `a person's name in ${path}`)
-}
 
 /** The model as the JSON to publish, cleaned and checked; throws `SanitiseError` rather than return a leak. */
 export function sanitise(model: PortalModel, people: PeopleFile, opts: { peopleNone?: boolean; deny?: string[]; allow?: string[] } = {}): { json: string; stats: CleanStats } {

@@ -61,15 +61,8 @@ export function readPeople(repo: string, rel: string | undefined): PeopleFile {
 }
 
 /** Each person's handle, trimmed, the empty ones left out. For the publish check only: a handle is never printed. */
-export const handlesOf = (file: PeopleFile): string[] => file.people.map(p => (typeof p.handle === 'string' ? p.handle.trim() : '')).filter(h => h !== '')
-
-/** Each person's full name, title and aliases, trimmed and de-duplicated, for the people-free name check. A single word
- *  (a first name, a one-word title or alias) is left out: it would refuse ordinary copy. */
-export const namesOf = (file: PeopleFile): string[] => {
-  const all = file.people.flatMap(p => [p.full_name, p.title, ...(Array.isArray(p.aliases) ? p.aliases : [])])
-    .filter((v): v is string => typeof v === 'string').map(v => v.trim()).filter(v => /\s/.test(v))
-  return [...new Set(all)]
-}
+// The two people checks are the show rule's (line c, STEP-C §3: private fields); reading the file stays here.
+export { handlesOf, namesOf } from '../../../show-rule/src/private-fields.mjs'
 
 const consentOf = (p: PeopleFile['people'][number]) => {
   const withdrawn = !!p.withdrawn

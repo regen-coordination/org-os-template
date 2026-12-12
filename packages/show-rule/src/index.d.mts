@@ -4,3 +4,4 @@ export const PRIVATE_FIELDS: readonly string[]
 export const NETWORK: string
 export { leaveOffOf } from './leave-off.mjs'
 export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf } from './drafts.mjs'
+export { handlesOf, namesOf, nameHits, pageNameProblems, phraseRes, statesAmount } from './private-fields.mjs'
