@@ -8,6 +8,25 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### Hardening after round two
+
+**Changed. This changes what is published**
+
+- **A library with no account follows the same two rules as one with an account.** A source system whose steward cannot go out, and, with `publish.require_caveat: true`, a note with no caveat written, are left
+  out of the public files too. The publish report names them with the reason, and gives the fields left out and the caveats not written as counts.
+- **A person is never published as a steward**, even when listed under `publish.stewards`: where `kms.yaml` names a people file (`portal.people`), stewards are compared with the people in it. When that file
+  cannot be read the report says so, under `people_check`, and publishing goes on.
+
+**Fixed**
+
+- `.well-known/knowledge.json` listed a source system's steward as written. It now follows the rule above, and so do the lines an instance wrote in its own file.
+- Reading a stranger's address connects to the address that was checked, so a name cannot point elsewhere between the check and the read.
+- The older portal refuses a model that holds any of the private fields.
+
+**Upgrading**
+
+- Run `org-os-kms publish --dry` and read `withheld`, `dropped` and `people_check` before the next publish.
+
 ### The library with no terminal, a group's agent, and finished articles (round two)
 
 **Added**
@@ -59,14 +78,14 @@ _(Append changes here as they land.)_
 - **A steward is published only when it names an organisation that goes out too, or a role listed under `publish.stewards`.** A source system whose steward cannot go out is withheld, with the reason.
 - **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. On a portal it says "caveat not yet written"; one whose caveat is written says
   "with a caveat" on a card, and the caveat itself is read in the record list. A caveat that says to ask first keeps the note off the page.
-- **The publish report of a library with an account names each field left out, with a count**, and never a value. A library that only writes public files gets no such list yet.
+- **The publish report names each field left out, with a count**, and never a value.
 - **Each peer is read from the host its own account names.** A pull therefore tells the PLC directory, or the peer's own web host, which accounts this library follows; `resolve: false` on the connector reads every
   peer from its `pds`, as before. Requests have a deadline, a listing that repeats itself ends, and only records of the account asked for are taken.
 - The rule for what a page may show is one package, `packages/show-rule`; what a portal is made of begins to move to `packages/portals`. No page changes by it.
 
 **Upgrading**
 
-- **Run `org-os-kms publish --dry` before the next publish and read `dropped`** (with no account, compare the public files before and after). A field of your own that no schema declares stops going out, and the next publish with `--apply` updates the records that held it.
+- **Run `org-os-kms publish --dry` before the next publish and read `dropped`**. A field of your own that no schema declares stops going out, and the next publish with `--apply` updates the records that held it.
   To keep one, declare it in your pack's schema.
 - A steward that is a role has to be listed: `publish: { stewards: ["Field steward"] }`.
 
