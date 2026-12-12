@@ -21,7 +21,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
-  record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index'], globe: ['certified'], runs: ['list'],
+  record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
 }
 export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
@@ -37,7 +37,9 @@ export type SourceSpec =
   | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
   /** `subjects`: how many subjects a collections board draws, `limit` notes of each. */
   | { index: { limit: number; subject?: string; member?: string; subjects?: number } }
-  | { account: { did: string; collection: string; limit: number } }
+  /** The portal's own account. `collection`: one kind of its records; with none, its notes of every kind (a notes or a
+   *  collections board). `subjects`: as the index's, on a collections board. */
+  | { account: { did: string; collection?: string; limit: number; subjects?: number } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
   /** `notes`: how many of the libraries' notes a record draws among the updates. */
@@ -193,12 +195,19 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     }
     const didOf = (v: unknown, where: string) => { const d = text1(v, where); if (!DID.test(d)) bad(`${where} ${show(d)} must be a DID (did:plc:… or did:web:…)`); return d }
     if (k === 'account') {
-      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit'])
-      const coll = text1(a.collection, `${at}.account.collection`); if (!NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
-      if (!mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
+      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit', 'subjects'])
+      if (a.subjects !== undefined && kind !== 'collections') bad(`${at}.account.subjects: only a collections board has subjects`)
+      if (kind === 'collections') {
+        if (a.collection !== undefined) bad(`${at}.account: a collections board is of every note of the account, not of one collection`)
+        if (!Number.isInteger(a.subjects) || a.subjects < 1 || a.subjects > 50) bad(`${at}.account.subjects ${show(a.subjects)} must be a whole number from 1 to 50: how many subjects the board draws`)
+      }
+      const every = kind === 'collections' || (kind === 'notes' && a.collection === undefined)
+      const coll = every ? undefined : text1(a.collection, `${at}.account.collection`)
+      if (coll !== undefined && !NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
+      if (coll !== undefined && !mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
       const did = didOf(a.did, `${at}.account.did`)
       if (top.about !== did) bad(`${at}.account reads only the portal's own account: the file's about must be ${show(did)}`)
-      return { account: { did, collection: coll, limit: limitOf(a, `${at}.account`) } }
+      return { account: { did, ...(coll !== undefined ? { collection: coll } : {}), limit: limitOf(a, `${at}.account`), ...(kind === 'collections' ? { subjects: a.subjects as number } : {}) } }
     }
     if (k === 'funding') {
       const f = mapping(val, `${at}.funding`, ['show', 'limit'])
@@ -284,7 +293,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
     if (b.page !== undefined) {
       if (b.page !== true) bad(`${at}.page must be true, or not there`)
-      if (layer || !PAGED.includes(kind) || !('index' in out.source || 'certified' in out.source || 'library' in out.source)) bad(`${at}.page: only a ${PAGED.join(', ')} board that reads a part of something has a page of its own`)
+      if (layer || !PAGED.includes(kind) || !('index' in out.source || 'certified' in out.source || 'library' in out.source || ('account' in out.source && out.source.account.collection === undefined))) bad(`${at}.page: only a ${PAGED.join(', ')} board that reads a part of something has a page of its own`)
       out.page = true
     }
     if (b.waits !== undefined) {

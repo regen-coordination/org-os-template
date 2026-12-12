@@ -89,6 +89,8 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     if (opened?.key !== key) { let of: WallReads; try { of = deps.open(file) } catch { of = { noIndex: NOT_SHOWN } } opened = { key, of } }
     return { fetch: deps.fetch, ...opened.of }
   }
+  // what is only looked at here, an account of the file read once for all of it; a build asks with sources(), and is no preview
+  const looked = () => ({ ...sources(), preview: true, accounts: new Map() })
   const wallOf = (name: string) => {
     let read
     try { read = readPortalFile(repo, name) } catch (e) { return asHttp(e) }
@@ -139,7 +141,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.post('/api/walls/:name/see', async c => {
     const { wall } = await given(c)
     try {
-      const r = checkDraft(repo, c.req.param('name'), wall), d = await drawDraft(repo, r.wall, sources())
+      const r = checkDraft(repo, c.req.param('name'), wall), d = await drawDraft(repo, r.wall, looked())
       return c.html(drawn(deps, r.wall, d.html, true), 200, { 'content-security-policy': STILL, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' })
     } catch (e) { return asHttp(e) }
   })
@@ -147,7 +149,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.get('/api/walls/:name/preview', async c => {
     const wall = wallOf(c.req.param('name'))
     let model
-    try { model = await buildWall(repo, wall, sources()); await buildParts(repo, wall, model, sources()) } catch (e) { return asHttp(e) }
+    try { const of = looked(); model = await buildWall(repo, wall, of); await buildParts(repo, wall, model, of) } catch (e) { return asHttp(e) }
     return c.html(drawn(deps, wall, renderToString(createElement(WallPage, { model }))))
   })
 
@@ -180,7 +182,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.get('/api/walls/:name/:file{board-[0-9]+\\.html}', async c => {
     const wall = wallOf(c.req.param('name'))
     let part: WallPart | undefined
-    try { part = (await buildParts(repo, wall, await buildWall(repo, wall, sources()), sources())).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
+    try { const of = looked(); part = (await buildParts(repo, wall, await buildWall(repo, wall, of), of)).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
     if (!part) throw new HttpError(404, 'no such page')
     return c.html(drawn(deps, wall, renderToString(createElement(BoardPage, { title: wall.copy.title, part, back: `preview#${part.at}` }))))
   })

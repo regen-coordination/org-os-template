@@ -1,0 +1,130 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { NOTES_MAX, readAccountNotes } from '../../server/portal/v2/sources/account.ts'
+import { buildParts, buildWall } from '../../server/portal/v2/wall.ts'
+import { mkdtempSync } from './made.ts'
+
+/** Line e (12 Dec 2026): a page from one account. Its notes are read whole, from the account alone, and drawn by subject.
+ *  Every host, account, note and name here is invented; the fetch and the DNS lookup are fakes, and nothing is sent. */
+const DID = 'did:plc:abcdefghijklmnopqrstuvwx', PDS = 'https://pds.example.org', KB = 'org.example.seeds.kb'
+const note = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', ...o })
+type Held = Record<string, Record<string, unknown>[]>
+interface Pds { fetch: typeof fetch; asked: string[]; lookup: (h: string) => Promise<string[]> }
+/** An account's PDS that answers as one does: what the account holds, and each collection a page of `limit` at a time. */
+function pds(held: Held, o: { profile?: boolean; repeat?: boolean } = {}): Pds {
+  const all: Held = { 'app.bsky.actor.profile': [{ displayName: 'PRIVATE-MARKER' }], ...(o.profile === false ? {} : { 'app.certified.actor.organization': [{ displayName: 'Riverbend Seed Library' }] }), ...held }, asked: string[] = []
+  const fetch = (async (url: string) => {
+    asked.push(url)
+    const u = new URL(url), q = u.searchParams, say = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
+    if (u.hostname === 'plc.directory') return say({ id: DID, alsoKnownAs: [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+    if (u.pathname.endsWith('describeRepo')) return say({ did: DID, collections: Object.keys(all) })
+    const c = q.get('collection')!, from = o.repeat ? 0 : Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
+    return say({ records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${DID}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) })
+  }) as unknown as typeof globalThis.fetch
+  return { fetch, asked, lookup: async () => ['93.184.216.34'] }
+}
+const many = (n: number, o: (i: number) => object = () => ({})) => Array.from({ length: n }, (_, i) => note(String(i), o(i)))
+
+describe('every note of one account', () => {
+  it('is read a page at a time until there is no more, from every kind of note it holds and from nothing else', async () => {
+    const p = pds({ [`${KB}.resource`]: many(230), [`${KB}.claimEvidence`]: many(3), [`${KB}.person`]: [note('PRIVATE-MARKER')] })
+    const got = await readAccountNotes(DID, p)
+    expect(got.length).toBe(233); expect(new Set(got.map(r => r.uri)).size).toBe(233)
+    expect(JSON.stringify(got)).not.toContain('PRIVATE-MARKER')
+    expect(p.asked.filter(u => u.includes('listRecords') && u.includes('resource')).length).toBe(3)
+    expect(got.every(r => r.member!.name === 'Riverbend Seed Library')).toBe(true)
+  })
+
+  it('is the newest first, and one note when its type is there under an older and a newer name', async () => {
+    const p = pds({ [`${KB}.resource`]: [note('a', { last_reviewed: '2026-10-01' }), note('b', { last_reviewed: '2026-12-01' })], 'org.example.newer.kb.resource': [note('a', { last_reviewed: '2026-10-01' })], [`${KB}.signal`]: [note('a')] })
+    expect((await readAccountNotes(DID, p)).map(r => [r.collection.split('.').pop(), r.record.id])).toEqual([['resource', 'b'], ['signal', 'a'], ['resource', 'a']])
+  })
+
+  it('past the most a page reads, nothing is drawn and the limit is said: no count on the page is short', async () => {
+    await expect(readAccountNotes(DID, pds({ [`${KB}.resource`]: many(NOTES_MAX) }))).resolves.toHaveLength(NOTES_MAX)
+    await expect(readAccountNotes(DID, pds({ [`${KB}.resource`]: many(NOTES_MAX + 1) }))).rejects.toThrow(`it holds more than ${NOTES_MAX} notes, the most a page reads from one account`)
+    await expect(readAccountNotes(DID, pds({ [`${KB}.resource`]: many(2000, () => ({ claim: 'x'.repeat(9_000) })) }))).rejects.toThrow('its notes are more than 16 MB')
+    await expect(readAccountNotes(DID, pds({ [`${KB}.resource`]: many(100, () => ({ claim: 'x'.repeat(20_000) })) }))).rejects.toThrow('sent more than 1024 KB')
+  })
+
+  it('a PDS that gives the same page again is stopped, not asked for ever', async () => {
+    await expect(readAccountNotes(DID, pds({ [`${KB}.resource`]: many(150) }, { repeat: true }))).rejects.toThrow('answered the same notes again')
+  })
+
+  it('an account with no organisation\'s profile is refused; a build that is only looked at takes the name it is given, and says so', async () => {
+    const bare = () => pds({ [`${KB}.resource`]: many(1) }, { profile: false }), said: string[] = []
+    await expect(readAccountNotes(DID, bare())).rejects.toThrow('not an organisation\'s account')
+    const got = await readAccountNotes(DID, { ...bare(), named: { name: 'Riverbend, from the file', say: s => said.push(s) } })
+    expect(got[0]!.member!.name).toBe('Riverbend, from the file'); expect(said).toEqual([expect.stringMatching(/^no profile on the account yet/)])
+    const named: string[] = []; await readAccountNotes(DID, { ...pds({}), named: { name: 'x', say: s => named.push(s) } }); expect(named, 'one that has a profile goes by it').toEqual([])
+  })
+})
+
+const repo = () => {
+  const r = mkdtempSync(join(tmpdir(), 'portal-account-')); mkdirSync(join(r, 'private'))
+  writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\n')
+  writeFileSync(join(r, 'private', 'people.yaml'), 'people:\n  - { handle: zed-h, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n')
+  return r
+}
+const file = (boards: string, theme = 'linen') => parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: ${theme}\ncopy: { title: Riverbend, headline: H. }\nboards:\n${boards}`, 'x')
+const SUBJECTS = (subjects: number, limit: number) => `  - kind: collections\n    heading: What it knows\n    source: { account: { did: "${DID}", subjects: ${subjects}, limit: ${limit} } }\n`
+const NOTES = (limit: number) => `  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${DID}", limit: ${limit} } }\n`
+const LIBRARY: Held = {
+  [`${KB}.encyclopediaEntry`]: [note('s1', { domain: 'soil' }), note('s2', { domain: 'soil', last_reviewed: '2026-12-01' }), note('w1', { domain: 'water_rights' })],
+  [`${KB}.claimEvidence`]: [note('s3', { domain: 'soil', last_reviewed: '2026-10-01' }), note('zed', { domain: 'soil', title: 'Zed Quillon speaks' }), note('home', { domain: 'soil', public_use: 'internal-only', title: 'PRIVATE-MARKER' })],
+  [`${KB}.resource`]: [note('none'), note('d1', { domain: 'seed' })],
+}
+const build = (text: ReturnType<typeof file>, p: Pds, o: object = {}) => buildWall(repo(), text, { fetch: p.fetch, lookup: p.lookup, ...o })
+
+describe('a page from one account', () => {
+  it('draws its subjects, the largest first, the newest notes of each; its table holds every note it may show', async () => {
+    const b = (await build(file(SUBJECTS(2, 2)), pds(LIBRARY))).boards[0]!
+    expect(b.shelves!.map(s => [s.name, s.count])).toEqual([['soil', '3 notes from 1 library'], ['seed', '1 note from 1 library']])
+    expect(b.items.map(i => i.title)).toEqual(['Note s2', 'Note s1', 'Note d1'])
+    expect(b.find!.map(f => f.title).sort()).toEqual(['Note d1', 'Note none', 'Note s1', 'Note s2', 'Note s3', 'Note w1'])
+    expect(b.find!.filter(f => f.card !== undefined).map(f => [f.title, b.cards![f.card!]!.title])).toEqual([['Note s2', 'Note s2'], ['Note s1', 'Note s1'], ['Note d1', 'Note d1']])
+    expect(JSON.stringify(b)).not.toMatch(/Zed|PRIVATE-MARKER/)
+  })
+
+  it('each card says it was read from the group\'s own account, with no day of an index', async () => {
+    const index = Object.assign(() => [], { at: () => '2026-11-01T00:00:00Z' }) as never
+    const cards = (await build(file(SUBJECTS(1, 1)), pds(LIBRARY), { index })).boards[0]!.cards!
+    expect(cards[0]).toMatchObject({ how: 'read from its own account', library: 'Riverbend Seed Library', subject: 'soil' }); expect(cards[0]).not.toHaveProperty('read')
+  })
+
+  it('a notes board with no collection is the newest of every kind; a name held back takes no other note\'s place', async () => {
+    const b = (await build(file(NOTES(5)), pds(LIBRARY))).boards[0]!
+    expect(b.items.length).toBe(5); expect(JSON.stringify(b)).not.toMatch(/Zed|PRIVATE-MARKER/); expect(b.items[0]!.text).toBe('Note s2')
+  })
+
+  it('the account is read once, for both boards and the board\'s own page', async () => {
+    const p = pds(LIBRARY), r = repo(), text = file(SUBJECTS(1, 1).replace('    source', '    page: true\n    source') + NOTES(2)), deps = { fetch: p.fetch, lookup: p.lookup, accounts: new Map() }
+    const m = await buildWall(r, text, deps), parts = await buildParts(r, text, m, deps)
+    expect(parts[0]!.board.items.length).toBe(5) // every note that has a subject
+    expect(p.asked.filter(u => u.includes('describeRepo')).length).toBe(1)
+    expect(renderToString(createElement(WallPage, { model: m }))).toContain('What it knows')
+  })
+
+  it('in a preview the page\'s title names the group, said once; a build for anyone is refused', async () => {
+    const said: string[] = [], text = file(SUBJECTS(1, 1) + NOTES(1)), bare = () => pds(LIBRARY, { profile: false })
+    expect((await build(text, bare(), { preview: true, say: (s: string) => said.push(s) })).boards[0]!.shelves![0]!.libraries[0]!.name).toBe('Riverbend'); expect(said.length).toBe(1)
+    await expect(build(text, bare())).rejects.toThrow('not an organisation\'s account')
+  })
+})
+
+describe('the file', () => {
+  const bad = (board: string, why: string) => expect(() => file(board)).toThrow(why)
+  it('says how many subjects, and names no collection, on a collections board', () => {
+    bad(`  - { kind: collections, source: { account: { did: "${DID}", limit: 3 } } }`, 'how many subjects')
+    bad(`  - { kind: collections, source: { account: { did: "${DID}", limit: 3, subjects: 2, collection: ${KB}.resource } } }`, 'not of one collection')
+    bad(`  - { kind: notes, source: { account: { did: "${DID}", limit: 3, subjects: 2 } } }`, 'only a collections board')
+    bad(`  - { kind: needs, source: { account: { did: "${DID}", limit: 3 } } }`, 'collection')
+    bad(`  - { kind: collections, source: { account: { did: "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz", limit: 3, subjects: 2 } } }`, 'own account')
+  })
+})

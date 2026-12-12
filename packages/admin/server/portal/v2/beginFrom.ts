@@ -28,7 +28,7 @@ function yours(s: SourceSpec, kind: BoardSpec['kind'], name: string): SourceSpec
   if ('repository' in s) return { repository: 'your-org/your-repository' }
   if ('portals' in s) return { portals: ['your-other-portal'] }
   if ('index' in s) { const { subject: _theirs, member, ...rest } = s.index; return { index: { ...rest, ...(member !== undefined ? { member: YOUR_DID } : {}) } } }
-  if ('account' in s) return { account: { did: YOUR_DID, collection: s.account.collection, limit: s.account.limit } }
+  if ('account' in s) return { account: { ...s.account, did: YOUR_DID } }
   if ('calendar' in s) return { calendar: 'https://example.org/your-calendar.ics' }
   if ('library' in s) return { library: { own: true, limit: s.library.limit } }
   if ('shelves' in s) return kind === 'collections' ? { library: { own: true, limit: 50 } } : kind === 'record' ? { certified: { show: 'updates', limit: 10 } } : null
