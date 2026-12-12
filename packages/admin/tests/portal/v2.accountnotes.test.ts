@@ -129,6 +129,21 @@ describe('a page from one account', () => {
   })
 })
 
+describe('what its notes lead to', () => {
+  const L: Held = { [`${KB}.claimEvidence`]: [note('page', { commons_page: 'https://commons.example/k/page' }), note('bare', { title: 'A grant of $5,000 for seeds' }), note('odd', { commons_page: 'javascript:alert(1)' })], [`${KB}.resource`]: [note('out', { url: 'https://out.example/a' })] }
+  const all = Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.map(n => ({ ...n, domain: 'soil' }))]))
+
+  it('its page where its record names one, a resource its address, and no other note a link', async () => {
+    const b = (await build(file(SUBJECTS(1, 9)), pds(all))).boards[0]!, to = Object.fromEntries(b.items.map((i, n) => [i.title, [i.href, b.cards![n]!.href]]))
+    expect(to).toEqual({ 'Note page': ['https://commons.example/k/page', 'https://commons.example/k/page'], 'Note out': ['https://out.example/a', 'https://out.example/a'], 'A grant of $5,000 for seeds': [undefined, undefined], 'Note odd': [undefined, undefined] })
+  })
+
+  it('the build says how many have none, and how many titles state an amount, and repeats no title', async () => {
+    const said: string[] = []; await build(file(SUBJECTS(1, 1)), pds(all), { say: (s: string) => said.push(s) })
+    expect(said).toEqual(['“What it knows”: 2 notes of 4 have no link, because their records name no page', '“What it knows”: 1 note whose title states an amount of money is drawn, as on any group\'s own page'])
+  })
+})
+
 describe('the file', () => {
   const bad = (board: string, why: string) => expect(() => file(board)).toThrow(why)
   it('says how many subjects, and names no collection, on a collections board', () => {
