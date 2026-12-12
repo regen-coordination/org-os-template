@@ -18,7 +18,7 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
       const fixed = config.resolve === false;
       if (fixed && !config.pds) return { records: [], cursor: next, retracted: [], errors: peers.map((did) => ({ did, error: 'atproto: resolve is false and no pds is named' })) };
       const clients = new Map(); // host -> client, one per host
-      const clientFor = (pds) => { if (!clients.has(pds)) clients.set(pds, createClient({ pds })); return clients.get(pds); };
+      const clientFor = (pds) => { if (!clients.has(pds)) clients.set(pds, createClient({ pds, guarded: true })); return clients.get(pds); }; // a peer's host: read through the shared core
       const records = []; const retracted = []; const errors = [];
       for (const did of [...new Set(peers)]) {
         try {

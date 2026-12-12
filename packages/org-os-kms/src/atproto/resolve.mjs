@@ -1,20 +1,14 @@
-// packages/org-os-kms/src/atproto/resolve.mjs — a peer's PDS, read from its DID document (#16, draft 015). kms's own: it
-// cannot import the Hub's server/federation/atproto/resolve.ts. A did:plc from the PLC directory, a did:web from its own
+// packages/org-os-kms/src/atproto/resolve.mjs — a peer's PDS, read from its DID document (#16, draft 015). Since line c it
+// reads through the shared AT Proto core's one reader (packages/atproto-core). A did:plc from the PLC directory, a did:web from its own
 // host's /.well-known/did.json; https only, no redirect followed, a time limit and a size limit on the document. A host
 // that is an address or a name no public host can have (localhost, .local, .internal, .home.arpa, .lan) is refused
 // before any request, the document's host and its PDS's host alike.
 
-export const PLC_DIRECTORY = 'https://plc.directory';
-const PRIVATE_SUFFIXES = ['localhost', 'local', 'internal', 'home.arpa', 'lan'];
+import { guardedRead, networkLookup, hostRefusal as coreHostRefusal } from '../../../atproto-core/src/reader.mjs';
 
-/** Why `host` (a URL's hostname, brackets and all) may not be asked, or null where it may. */
-export function hostRefusal(host) {
-  const h = String(host).toLowerCase().replace(/\.$/, '');
-  if (h === '') return 'it has no host';
-  if (h.startsWith('[') || /^[0-9.]+$/.test(h) || (h.includes(':') && /^[0-9a-f:.]+$/.test(h))) return `${host} is an address, not a public name`;
-  if (!h.includes('.') || PRIVATE_SUFFIXES.some((s) => h === s || h.endsWith(`.${s}`))) return `${host} is not a public name`;
-  return null;
-}
+export const PLC_DIRECTORY = 'https://plc.directory';
+/** Why `host` may not be asked, or null where it may: the shared core's one list (line c). */
+export const hostRefusal = coreHostRefusal;
 
 /** The URL of `did`'s document, or a refusal (`{ refused }`). did:web's colons after the host are its path. */
 export function didDocUrl(did, plc = PLC_DIRECTORY) {
@@ -29,50 +23,27 @@ export function didDocUrl(did, plc = PLC_DIRECTORY) {
   return { url: `https://${host}/${path}` };
 }
 
-/** Read at most `maxBytes` of `res`'s body; more is refused. */
-async function bodyOf(res, maxBytes) {
-  const said = Number(res.headers.get('content-length'));
-  if (Number.isFinite(said) && said > maxBytes) throw new Error(`its DID document is too big (over ${maxBytes} bytes)`);
-  if (!res.body) return '';
-  const reader = res.body.getReader(); const parts = []; let n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    n += value.byteLength;
-    // Cancelled, not awaited: a stream shared with another reader settles its cancel only when that one cancels too.
-    if (n > maxBytes) { reader.cancel().catch(() => {}); throw new Error(`its DID document is too big (over ${maxBytes} bytes)`); }
-    parts.push(Buffer.from(value));
-  }
-  return Buffer.concat(parts).toString('utf8');
-}
-
-export function createResolver({ fetchImpl = globalThis.fetch, plc = PLC_DIRECTORY, timeoutMs = 5000, maxBytes = 64 * 1024 } = {}) {
+export function createResolver({ fetchImpl = globalThis.fetch, lookup = networkLookup, plc = PLC_DIRECTORY, timeoutMs = 5000, maxBytes = 64 * 1024 } = {}) {
+  // Its own words, for what the shared core's reader answers (line c, commit 5).
+  const words = (r) => ({
+    timeout: `its DID document did not come in time (${timeoutMs} ms)`,
+    redirect: 'its DID document answered a redirect, which is not followed',
+    status: `its DID document answered ${r.status}`,
+    'too-big': `its DID document is too big (over ${maxBytes} bytes)`,
+    'not-json': 'its DID document is not JSON',
+    'not-public': `its DID document's host does not resolve to a public address; nothing was asked of it`,
+    'not-found': `its DID document's host could not be found`,
+  }[r.reason] ?? `its DID document could not be read (${r.problem})`);
   return {
     /** `did`'s PDS, an https origin; throws, in words that begin "atproto: ", where it cannot be read or may not be asked. */
     async resolvePds(did) {
       const where = didDocUrl(did, plc);
       if (where.refused) throw new Error(`atproto: ${did}: ${where.refused}; nothing was asked`);
       const fail = (why) => new Error(`atproto: ${did}: ${why}`);
-      // The time limit covers the answer and its body; a timer of our own, cleared when the read ends.
-      const stop = new AbortController();
-      const timer = setTimeout(() => stop.abort(Object.assign(new Error('timed out'), { name: 'TimeoutError' })), timeoutMs);
-      const late = (e) => e?.name === 'TimeoutError' || e?.name === 'AbortError' || stop.signal.aborted;
-      let text;
-      try {
-        let res;
-        try {
-          res = await fetchImpl(where.url, { redirect: 'manual', signal: stop.signal, headers: { accept: 'application/did+json, application/json' } });
-        } catch (e) {
-          throw fail(late(e) ? `its DID document did not come in time (${timeoutMs} ms)` : `its DID document could not be read (${e?.message ?? e})`);
-        }
-        if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') throw fail('its DID document answered a redirect, which is not followed');
-        if (!res.ok) throw fail(`its DID document answered ${res.status}`);
-        try { text = await bodyOf(res, maxBytes); } catch (e) {
-          throw fail(late(e) ? `its DID document did not come in time (${timeoutMs} ms)` : e.message);
-        }
-      } finally { clearTimeout(timer); }
-      let doc;
-      try { doc = JSON.parse(text); } catch { throw fail('its DID document is not JSON'); }
+      // The shared core's one reader: https, no redirect, every address public, the deadline and the size cap.
+      const r = await guardedRead(where.url, { fetchImpl, lookup, maxBytes, timeoutMs, accept: 'application/did+json, application/json' });
+      if (!('json' in r)) throw fail(words(r));
+      const doc = r.json;
       if (!doc || doc.id !== did) throw fail('its DID document is of another DID');
       const svc = (Array.isArray(doc.service) ? doc.service : []).find((s) => s && (s.id === '#atproto_pds' || s.id === `${did}#atproto_pds`) && s.type === 'AtprotoPersonalDataServer');
       if (!svc || typeof svc.serviceEndpoint !== 'string') throw fail('its DID document names no PDS');
