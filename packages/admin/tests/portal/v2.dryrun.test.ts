@@ -28,6 +28,20 @@ describe('portal publish --dry-run, for a wall', () => {
     expect(existsSync(join(out, 'dry', 'manifest.json'))).toBe(true)
     expect(existsSync(join(out, 'build', 'site', 'portal.html'))).toBe(true)
   })
+  it('prepares the record readers would find the portal by, shows it, and sends it nowhere (LD-2026-077)', async () => {
+    const did = 'did:plc:abcdefghijklmnopqrstuvwx', asked: string[] = []
+    const { repo, appDist, out } = setup(`about: "${did}"\npublish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n`)
+    const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: (async (u: string | URL, init?: RequestInit) => { asked.push(`${init?.method ?? 'GET'} ${String(u)}`); throw new TypeError('offline') }) as unknown as typeof fetch })
+    const value = { $type: 'site.standard.publication', url: 'https://example.github.io/org-os-portal/', name: 'org-os', description: 'A group runs from its files.', preferences: { showInDiscover: true } }
+    expect(m.record).toEqual({ collection: 'site.standard.publication', account: did, value, sent: false })
+    const md = readFileSync(join(out, 'dry', 'manifest.md'), 'utf8'); expect(md).toContain('Not sent.'); expect(md).toContain(JSON.stringify(value, null, 2))
+    expect(asked.filter(a => !a.startsWith('GET '))).toEqual([]) // nothing is written anywhere
+    expect(m.files.map(f => f.path)).not.toContain('.well-known/site.standard.publication') // its address is known only once it is written
+  })
+  it('a file that names no address has no such record, and the manifest says so', async () => {
+    const { repo, appDist, out } = setup(); const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: offline })
+    expect(m.record).toBeNull(); expect(readFileSync(join(out, 'dry', 'manifest.md'), 'utf8')).toContain('None yet: portals/org-os.yaml names no address to publish at.')
+  })
   it('a file in the old shape is not a wall', async () => {
     const { repo, appDist, out } = setup()
     writeFileSync(join(repo, 'portals', 'river.yaml'), 'centre: organization/river\n')
