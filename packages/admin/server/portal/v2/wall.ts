@@ -2,12 +2,12 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from '../../../../portals/src/model.ts'
 import { PortalConfigError } from '../config.ts'
-import { cardOf, admit, isNoteItem, noteTitle, readList } from './membrane.ts'
+import { cardOf, admit, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
-import { readAccount } from './sources/account.ts'
+import { readAccount, readAccountNotes, type AccountDeps } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
 import { statesAmount, titleRule } from './titles.ts'
@@ -34,6 +34,10 @@ export interface WallDeps {
   say?: (sentence: string) => void
   /** Told how many notes of a board were kept out because their title states an amount of money. */
   amounts?: (heading: string, n: number) => void
+  /** A build that is looked at and never published: the one that may name a group from its file (sources/account.ts). */
+  preview?: boolean
+  /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
+  accounts?: Map<string, Promise<RawRecord[]>>
   members?: MembersReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -124,7 +128,7 @@ function cardsOf(items: BoardModel['items'], index?: IndexReader): (WallCard | n
   return items.map(i => {
     const c = cardOf(i)
     if (!c) return null
-    const { href, from, ...rest } = c, read = rest.read ?? (isNoteItem(i) ? index?.at?.('index')?.slice(0, 10) : undefined)
+    const { href, from, ...rest } = c, read = rest.read ?? (isNoteItem(i) && rest.how === 'read from the network index' ? index?.at?.('index')?.slice(0, 10) : undefined)
     return { ...rest, ...(read ? { read } : {}), ...(href && !index?.off?.(href) ? { href } : {}), ...(from && !index?.off?.(from.href) ? { from } : {}) }
   })
 }
@@ -152,6 +156,10 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
 }
 
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
+  const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
+  let told = false
+  const reading: AccountDeps = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
+  const notesOf = (did: string) => { const had = accounts.get(did); if (had) return had; const now = readAccountNotes(did, reading); accounts.set(did, now); return now }
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
   if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
@@ -211,23 +219,32 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding) }
     }
-    else if ('account' in s) board = { ...base, items: await readAccount(s.account, { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }) }
+    else if ('account' in s) {
+      const { did, collection, limit } = s.account
+      board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
+        : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r)).filter((x): x is Admitted<WallItem> => x !== null) }
+    }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     // a note's title is the one thing on a page another group wrote: it is checked against the people file (LD-2026-055 item 5)
     if (board.items.some(i => isNoteItem(i))) { may ??= titleRule(repo); board = { ...board, items: board.items.filter(i => !isNoteItem(i) || may!(noteTitle(i))) } }
-    // a network's collections: the subjects with most notes of those this page may draw, and the newest of each
-    if (b.kind === 'collections' && 'index' in s) { const c = collectionsOf(board.items, s.index.subjects ?? 1, s.index.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
+    // the account's notes, once those a page may not show are out: a limit counts only what it draws
+    const every = board.items
+    if ('account' in s && s.account.collection === undefined && b.kind === 'notes') board.items = every.slice(0, s.account.limit)
+    // a network's collections, or an account's own: the subjects with most notes of those this page may draw, and the newest of each
+    const by = 'index' in s ? s.index : 'account' in s ? s.account : undefined
+    if (b.kind === 'collections' && by) { const c = collectionsOf(board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(config.shelves!, board.items) }
     if (look) { const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards } }
-    // the table (§12, 4): on a group's own library all its notes, under the same rule for names; anywhere else what the board draws
+    // the table (§12, 4): on a group's own library, or its own account, all its notes, under the same rule for names; anywhere else
+    // what the board draws
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = 'account' in s ? every : board.items, theirs = cardsOf(listed, deps.index)
       board = { ...board, find: own
         ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= titleRule(repo))(noteTitle(i))).map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(i.meta ? { says: i.meta } : {}) }))
-        : board.items.map((it, i) => { const c = board.cards?.[i]; const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
+        : listed.map((it, n) => { const c = theirs[n], i = drawn.get(it); const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
             const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = c ? c.review : it.meta
-            return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c ? { card: i } : {}) } }) }
+            return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
     }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)
