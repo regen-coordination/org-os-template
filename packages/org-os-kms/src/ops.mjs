@@ -30,6 +30,7 @@ import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
 import { stewardsFor } from './stewards.mjs';
 import { floorReport } from './floor-report.mjs';
+import { PEOPLE } from './people.mjs';
 import { exportUpdateDrafts } from './certified/update.mjs';
 
 export const OPS = {
@@ -104,6 +105,7 @@ export const OPS = {
     const report = { dry, ...(regate ? { regate } : {}), atproto: { status: 'not-configured' }, static: null };
     const authorsAt = authorsNamedIn(config.atproto?.standard_site); // the pages read these settings too, documents or not
     if (authorsAt.length) report.refused_settings = authorsAt.map((at) => `kms.yaml names authors in atproto.standard_site.${at}, and it is not used: people's names go out on no document and no page, only in a group's own article files (org-os-kms articles).`);
+    if (config[PEOPLE]?.problem) report.people_check = config[PEOPLE].problem;
     // The public files carry the address they are served at: without a real one nothing is minted and nothing is written. Where
     // there is a PDS to write to as well, the records do not depend on it, so the surface refuses on its own, below, as before.
     const hasPds = Boolean(config.atproto?.did && config.atproto?.pds && config.atproto?.nsid_authority);

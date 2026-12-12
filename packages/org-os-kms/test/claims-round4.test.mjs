@@ -22,7 +22,7 @@ function instance(publish = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-r4-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), yaml.dump({ entries: rows }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], claim_publisher: 'ReFi DAO', ...publish } }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], stewards: ['Plain Steward Org'], claim_publisher: 'ReFi DAO', ...publish } }));
   return dir;
 }
 const sourcesOf = (dir) => JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8')).sources;
