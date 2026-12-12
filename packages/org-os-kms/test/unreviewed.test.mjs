@@ -163,7 +163,7 @@ test('knowledge.json names only the sources a person reviewed', async () => {
   const card = (title, more) => ({ title, steward: 's', return_path: 'r', url: 'https://c.example', ...more });
   const kb = { 'source-system': { a: card('Reviewed card', { maturity: 'reviewed', public_use: 'ok-with-caveat' }), b: card('Raw card', { maturity: 'raw', public_use: 'source-linked-unreviewed' }) } };
   const sources = async (publish) => {
-    const dir = library({ types_opt_in: ['source-system'], ...publish }, kb);
+    const dir = library({ types_opt_in: ['source-system'], stewards: ['s'], ...publish }, kb);
     await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
     return JSON.parse(readFileSync(join(dir, 'public/.well-known/knowledge.json'), 'utf8')).sources.map((s) => s.title);
   };

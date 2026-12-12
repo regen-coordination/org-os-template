@@ -4,6 +4,7 @@
 // Declared extension packs are registered here — before any op can run — and exposed as config.packs.
 import * as fw from './framework.mjs';
 import { loadExtensions } from './extensions.mjs';
+import { PEOPLE, peopleNames } from './people.mjs';
 
 export function loadKmsConfig(dir = '.', { packagesDir } = {}) {
   const cfg = fw.loadConfig(dir);
@@ -15,5 +16,7 @@ export function loadKmsConfig(dir = '.', { packagesDir } = {}) {
   // render.fonts defaults to 'house' (the vendored fonts); an explicit 'system' is kept.
   const render = { ...(cfg.render || {}) };
   if (render.fonts === undefined) render.fonts = 'house';
-  return { peers: {}, connectors: [], publish: {}, extensions: [], ...cfg, render, packs };
+  // The people file's names go with the config, so every surface judges a steward by them (src/stewards.mjs).
+  const people = peopleNames(dir, cfg);
+  return { peers: {}, connectors: [], publish: {}, extensions: [], ...cfg, render, packs, ...(people ? { [PEOPLE]: people } : {}) };
 }

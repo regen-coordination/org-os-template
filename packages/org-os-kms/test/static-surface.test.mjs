@@ -19,7 +19,7 @@ const allItems = [...items,
   { schema: 'source-system', ref: 's#self', object: { title: 'S', type: 'knowledge-garden', public_use: 'ok-with-caveat', url: 'https://kc', steward: 'x' } },
   { schema: 'source-system', ref: 's#priv', object: { title: 'P', type: 'database', public_use: 'internal-only' } }];
 const manifest = { version: 1, objects: { 'id-a': { slug: 'a', type: 'resource', rkey: 'id-a', atUri: 'at://d/c/id-a', cid: 'cid-a', hash: 'h', publishedAt: 't' } } };
-const config = { instance: 't', publish: { base_url: 'https://kc.example', types_opt_in: ['source-system'] }, atproto: { did: 'did:plc:me', nsid_authority: 'xyz.regencoordination.kb' }, geo: { parent_space: 'p', space: null },
+const config = { instance: 't', publish: { base_url: 'https://kc.example', types_opt_in: ['source-system'], stewards: ['x'] }, atproto: { did: 'did:plc:me', nsid_authority: 'xyz.regencoordination.kb' }, geo: { parent_space: 'p', space: null },
   connectors: [{ name: 'atproto', config: { peers: ['did:plc:peer'] } }] };
 
 test('projected entries, absolute @context, merged knowledge.json, allowlisted .well-known', async () => {
