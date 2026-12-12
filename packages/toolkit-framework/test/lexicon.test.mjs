@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nsidFor, typeForNsid, flattenSchema, generateLexicon, generateAll, validateRecord, toRecord } from '../src/lexicon.mjs';
-import { ALL_TYPES } from '../src/publishable.mjs';
+import { ALL_TYPES, PRIVATE_FIELDS } from '../src/publishable.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AUTH = 'xyz.regencoordination.kb';
@@ -147,4 +147,14 @@ test('F1 through toRecord: an undeclared field never reaches a record; the schem
   assert.equal(r.url, 'https://example.org/a'); assert.equal('zz_undeclared' in r, false);
   const card = toRecord({ title: 'S', type: 'forum', steward: 'An organisation', return_path: 'p' }, 'x.y.z', { schema: 'source-system' });
   assert.equal(card.return_path, 'p', 'a source card\'s type is a subtype; its schema is source-system');
+});
+
+// Line c, commit 4, F12: the published schema and the floor agree. Written now and OWED TO AT 4a: the first-edition lexicons
+// still list private fields (notes, review_needs, high_risk and others). Do not edit lexicons to make it pass; AT 4a's build
+// does. Marked `todo`, so it is reported on every run and fails none until then.
+test('F12: no generated lexicon lists a field PRIVATE_FIELDS names', { todo: 'owed to AT 4a (the second edition of the lexicons)' }, () => {
+  for (const doc of Object.values(generateAll({ authority: AUTH }))) {
+    const listed = Object.keys(doc.defs.main.record.properties).filter((k) => PRIVATE_FIELDS.includes(k));
+    assert.deepEqual(listed, [], `${doc.id} lists ${listed.join(', ')}`);
+  }
 });
