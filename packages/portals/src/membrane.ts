@@ -46,7 +46,7 @@ export const kindWord = (collection: string) => KIND_WORDS[collection] ?? (colle
 export const dateOfRecord = (r: Record<string, unknown>): string | undefined => { for (const k of ['createdAt', 'last_reviewed']) { const s = word(r[k]); if (s && ISO.test(s) && !Number.isNaN(Date.parse(s))) return s } return undefined }
 
 /** A record an account published, as the index or the account read it: who published it, and the record. */
-export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown>; made?: typeof MADE }
+export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown>; made?: typeof MADE; /** Read from the group's own account, not through the index: said on its card. An adapter's word, never a record's. */ own?: true }
 // The members' layer (which collections a public page may draw, and which only members may) is the show rule's
 // (line c, STEP-C §3); re-exported for the engine's callers.
 export { isNote, mayDraw, mayDrawForMembers }
@@ -245,7 +245,7 @@ function cardOfRecord(raw: RawRecord): WallCard | undefined {
   const caveat = caveatOf({ ...r, public_use: publicUse(r) })
   const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
   // a card quotes nothing (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC): the standard sentence, or 'with a caveat', never its words
-  return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
+  return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: raw.own === true ? HOW_READ.account[0] : 'read from the network index',
     ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
 }
 
