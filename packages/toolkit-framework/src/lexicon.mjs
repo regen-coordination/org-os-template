@@ -1,4 +1,5 @@
 // packages/toolkit-framework/src/lexicon.mjs — yaml schema → AT Proto Lexicon. Generated, never hand-edited. Lexicon objects are open (unknown fields allowed).
+// A field declared `{ type: object, shape: <schema>, private: [...] }` is a block: its Lexicon object lists the shape's fields, less the private ones.
 import { loadSchema } from './index.mjs';
 import { allTypes, publicView } from './publishable.mjs';
 
@@ -32,6 +33,12 @@ const axisValues = (axis) => {
 };
 
 function toProperty(def) {
+  if (def.type === 'object' && def.shape) {
+    const held = new Set(def.private || []);
+    const properties = {};
+    for (const [k, d] of Object.entries(flattenSchema(def.shape).fields)) if (!held.has(k)) properties[k] = toProperty(d);
+    return { type: 'object', properties };
+  }
   if (def.enum) return { type: 'string', knownValues: [...def.enum] };
   if (def.axis) return { type: 'string', knownValues: [...axisValues(def.axis)] };
   if (def.type === 'boolean') return { type: 'boolean' };

@@ -103,6 +103,43 @@
           "viaUri": {
             "type": "string"
           },
+          "caveat": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "origin": {
+                "type": "string"
+              },
+              "adapted_from": {
+                "type": "string"
+              },
+              "transformation": {
+                "type": "string",
+                "knownValues": [
+                  "quoted",
+                  "summarized",
+                  "synthesized",
+                  "translated",
+                  "remixed",
+                  "inferred"
+                ]
+              },
+              "authorship": {
+                "type": "string",
+                "knownValues": [
+                  "human-authored",
+                  "ai-assisted",
+                  "inferred",
+                  "reviewed",
+                  "disputed",
+                  "deprecated",
+                  "candidate"
+                ]
+              }
+            }
+          },
           "audience": {
             "type": "string"
           },
