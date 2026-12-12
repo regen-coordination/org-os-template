@@ -4,9 +4,11 @@
 
 // The public use of a note nobody has reviewed yet: one of the four, named so a page can say it without spelling it.
 export const UNREVIEWED = 'source-linked-unreviewed';
+// The public use of a note shared with a caveat: one of the four, named for the same reason.
+export const WITH_CAVEAT = 'ok-with-caveat';
 // The public uses the floor publishes.
 export const PUBLISHABLE_PUBLIC_USE = Object.freeze([
-  'ok-with-caveat', UNREVIEWED, 'reviewed-for-explanation', 'reviewed-for-guidance',
+  WITH_CAVEAT, UNREVIEWED, 'reviewed-for-explanation', 'reviewed-for-guidance',
 ]);
 // Editorial internals that never leave the instance (records, static entries, published stores).
 export const PRIVATE_FIELDS = Object.freeze([

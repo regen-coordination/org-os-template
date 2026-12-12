@@ -6,6 +6,8 @@ import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
 import { PUBLICATION_URI } from './discover.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../app/src/portal/wall/wall.model.ts'
+// Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
+import { ASK_FIRST } from '../../../../show-rule/src/caveat.mjs'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
@@ -89,8 +91,6 @@ const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'p
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
-/** Words of a caveat that say it may not be shown yet. */
-const ASK_FIRST = /\bask\b[\s\S]*\bbefore\b|\b(do not|don['’]t|not to be|must not be) (show|shown|publish|published|share|shared)\b|\bpermission\b/i
 
 /** The boards that may have a page of their own: those that draw a part of what they read. */
 const PAGED: readonly BoardKind[] = ['record', 'collections', 'latest', 'notes']
