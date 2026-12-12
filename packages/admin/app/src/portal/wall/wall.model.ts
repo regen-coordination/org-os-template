@@ -68,7 +68,7 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   /** A note's kind, where its file or its record says it: its tile's face. */
   noteKind?: NoteKind }
 /** What a note's card says (spec 2026-11-29 §11): facts about the note, and nothing of what it says. */
-export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
+export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; /** A note shared with a caveat: its own in full, or the standard sentence (show rule, LD-2026-081 item 14). */ caveat?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
 /** Where a board was read from: the kind draws its mark, the words say it. */
 export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | 'other'; words: string; /** When it was read, where its reading says. */ at?: string }

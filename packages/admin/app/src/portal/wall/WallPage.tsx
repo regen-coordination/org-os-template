@@ -180,7 +180,7 @@ function Card({ id, card }: { id: string; card: WallCard }) {
   const line = (k: string, v: ReactNode) => v ? <div><dt>{k}</dt><dd>{v}</dd></div> : null
   return <aside className="wall-card" popover="auto" id={id} aria-label={card.title}>
     <h3>{card.title}</h3>
-    <dl>{line('Library', card.library)}{line('Subject', card.subject)}{line('Kind', card.kind)}{line('How', [card.how, card.read && shortDay(card.read)].filter(Boolean).join(' · '))}{line('Review', [card.review, card.reviewed && shortDay(card.reviewed)].filter(Boolean).join(' · '))}</dl>
+    <dl>{line('Library', card.library)}{line('Subject', card.subject)}{line('Kind', card.kind)}{line('How', [card.how, card.read && shortDay(card.read)].filter(Boolean).join(' · '))}{line('Review', [card.review, card.reviewed && shortDay(card.reviewed)].filter(Boolean).join(' · '))}{line('Caveat', card.caveat)}</dl>
     {card.href && <p><a href={card.href}>Open the note ↗</a></p>}
     {card.from && <p>{'made from '}<a href={card.from.href}>{card.from.host}</a></p>}
     <button type="button" className="wall-open" popoverTarget={id} popoverTargetAction="hide">Close</button>

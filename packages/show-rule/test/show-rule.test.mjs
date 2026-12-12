@@ -89,14 +89,16 @@ test('members: a public page draws the network\'s own records and notes; a membe
 });
 
 // A note shared with a caveat (LD-2026-081 item 14): its own line, the one standard line, or not drawn.
-import { caveatOf, CAVEAT_UNWRITTEN, CAVEAT_MAX } from '../src/index.mjs';
+import { caveatOf, CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_MAX } from '../src/index.mjs';
 import { WITH_CAVEAT } from '../../toolkit-framework/src/floor-lists.mjs';
 
 test('caveat: none written draws the standard line; its own is one line, cut; one that says ask first hides the note', () => {
-  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT }), { line: CAVEAT_UNWRITTEN });
-  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: '  ' }), { line: CAVEAT_UNWRITTEN });
-  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: 'Figures\nfrom 2024.' }), { line: 'Figures from 2024.' });
-  assert.equal(caveatOf({ public_use: WITH_CAVEAT, caveat: 'x'.repeat(400) }).line.length, CAVEAT_MAX);
+  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT }), { open: CAVEAT_UNWRITTEN, row: CAVEAT_MARK });
+  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: '  ' }), { open: CAVEAT_UNWRITTEN, row: CAVEAT_MARK });
+  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: 'Figures\nfrom 2024.' }), { open: 'Figures from 2024.', row: 'Figures from 2024.' });
+  const long = caveatOf({ public_use: WITH_CAVEAT, caveat: 'x'.repeat(400) });
+  assert.equal(long.row.length, CAVEAT_MAX); assert.equal(long.open.length, 400);
+  assert.equal(CAVEAT_MARK, 'caveat not yet written');
   assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: 'Please ask the group before sharing.' }), { hide: true });
   assert.equal(caveatOf({ public_use: UNREVIEWED }), null);
   assert.equal(caveatOf(null), null);

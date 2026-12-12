@@ -11,7 +11,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, UNCLEAR, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -88,7 +88,11 @@ function publicRecord(raw: RawRecord): WallItem | null {
   if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
   const use = publicUse(record)
   if (!use || !kept(record)) return null
-  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: [member.name, markOf(use, record.ai_assisted === true, hasReview(record))].filter(Boolean).join(' · '), date: dateOfRecord(record), href: record.url })
+  // a note shared with a caveat (LD-2026-081 item 14): its own, cut to a row's length, or the short mark; one that says
+  // to ask first is not drawn
+  const caveat = caveatOf({ ...record, public_use: use })
+  if (caveat && 'hide' in caveat) return null
+  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: [member.name, markOf(use, record.ai_assisted === true, hasReview(record)), caveat?.row].filter(Boolean).join(' · '), date: dateOfRecord(record), href: record.url })
 }
 
 /** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
@@ -168,7 +172,9 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const mark = unknown ? 'unreviewed' : raw.aiAssisted === undefined && raw.review === 'unclear' ? markOf(use, true, true) : markOf(use, raw.aiAssisted === true, said && reviewGiven(raw))
     const group = word(raw.short?.group), title = word(raw.short?.title)
     if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
-    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark].filter(Boolean).join(' · ') })
+    const caveat = caveatOf({ public_use: use, caveat: raw.caveat })
+    if (caveat && 'hide' in caveat) return null
+    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark, caveat?.row].filter(Boolean).join(' · ') })
     const dated = out.date ? DATED.get(raw.short?.dateKind) : undefined
     // only what a person reviewed is said to be reviewed: not what is marked, nor what carries a day and no review
     if (dated && (dated !== 'reviewed' || (!mark && raw.review === 'reviewed' && reviewGiven(raw)))) out.dated = dated
@@ -179,8 +185,10 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const both = [raw.note, raw.home], title = word(raw.note.title)
     if (!title || !both.every(r => publicUse(r) && kept(r) && !CLAIMED.some(k => Object.hasOwn(r, k)))) return null
     const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : markOf(undefined, both.some(r => r.ai_assisted === true), both.every(hasReview))
+    const caveat = caveatOf({ public_use: publicUse(raw.note), caveat: raw.note.caveat })
+    if (caveat && 'hide' in caveat) return null
     // a day of review shows only where both records have a maturity a review gives: an earlier answer may have written it
-    const out = item({ title, href: raw.href, meta: mark, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
+    const out = item({ title, href: raw.href, meta: [mark, caveat?.row].filter(Boolean).join(' · ') || undefined, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
     if (out.date) out.dated = 'reviewed'
     return out
   },
@@ -207,7 +215,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'a note of a collection': (raw: RawRecord) => {
     const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
     if (!ok?.text || !raw.member) return null
-    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'row' in caveat ? caveat.row : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
     // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
@@ -231,8 +240,9 @@ const site = (v: unknown): { host: string; href: string } | undefined => {
 function cardOfRecord(raw: RawRecord): WallCard | undefined {
   const r = raw.record, title = word(r.title) ?? word(r.name) ?? word(r.displayName)
   if (!title || !raw.member) return undefined
+  const caveat = caveatOf({ ...r, public_use: publicUse(r) })
   const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
-  return { title, library: raw.member.name, ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
+  return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
     ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
 }
 
