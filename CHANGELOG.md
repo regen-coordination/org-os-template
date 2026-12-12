@@ -47,6 +47,29 @@ _(Append changes here as they land.)_
 - An agent or a script that calls `ingest accept` must leave the record of what it left out.
 - A repository whose hooks are slow or have side effects runs them when its Hub starts, once for each open proposal.
 
+### What a library publishes: only what its schemas declare (line c)
+
+**Changed. This changes what is published**
+
+- **A field is published only when its schema declares it.** It used to be the other way round: a short list of private fields stayed home and every other field went out. The rule is one, for records on an
+  account, the static files, the pages and the Standard.site documents, and for what is read from a peer. The private fields stay home whatever a schema or a setting says. A block goes out cut to its
+  declared fields; a list of blocks never does.
+- **About 30 optional fields are declared** so that what libraries publish today keeps going out, `caveat`, `provenance`, `tags`, `updated`, `description` and an organisation's `links`, `place` (as written, never
+  coordinates) and `membership` (a count and the criteria, never who) among them. The lexicons only gain optional fields. A field a library names in its own Standard.site settings passes too.
+- **A steward is published only when it names an organisation that goes out too, or a role listed under `publish.stewards`.** A source system whose steward cannot go out is withheld, with the reason.
+- **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. On a portal it says "caveat not yet written"; one whose caveat is written says
+  "with a caveat" on a card, and the caveat itself is read in the record list. A caveat that says to ask first keeps the note off the page.
+- **The publish report of a library with an account names each field left out, with a count**, and never a value. A library that only writes public files gets no such list yet.
+- **Each peer is read from the host its own account names.** A pull therefore tells the PLC directory, or the peer's own web host, which accounts this library follows; `resolve: false` on the connector reads every
+  peer from its `pds`, as before. Requests have a deadline, a listing that repeats itself ends, and only records of the account asked for are taken.
+- The rule for what a page may show is one package, `packages/show-rule`; what a portal is made of begins to move to `packages/portals`. No page changes by it.
+
+**Upgrading**
+
+- **Run `org-os-kms publish --dry` before the next publish and read `dropped`** (with no account, compare the public files before and after). A field of your own that no schema declares stops going out, and the next publish with `--apply` updates the records that held it.
+  To keep one, declare it in your pack's schema.
+- A steward that is a role has to be listed: `publish: { stewards: ["Field steward"] }`.
+
 ### A library vendors the shared AT Proto core with kms (line c)
 
 kms now reads other accounts through `packages/atproto-core`, the one guarded reader kms and the Hub share (every
@@ -161,6 +184,12 @@ packages" instead of failing to load.
 - An agent's note says both or unreviewed, never reviewed alone. On latest, notes and a library's tiles, a title that states an amount of money, where it can tell that it does, is drawn only on its own group's page, and the build says how many were kept out.
   Where a group is, only to about 10 km: a finer point is drawn as none.
 - **The first shape and the AI mark.** Of a record an agent drafted, the public view asks, of every kind, a review's maturity, a real day that has come and who reviewed it. Each note in the public model's list that has something to say of its review says it, and an agent's note is never dated by its review.
+- **The boards' look.** Each of the six themes has a light and a dark half (`mode:`), and each starter opens in its own. Collections opens on tiles, each with the face of its kind of note, and a tile opens a
+  side panel; it can also be read as a table, narrowed by subject and kind with no script. The ties between groups are drawn as a constellation, and as a ledger on a phone. Each board says where it reads from, and
+  some have a page of their own.
+- **Beginning from another portal**: `npm run portal -- new <name> --from <portal file | page address>` takes its arrangement and none of its content. A public page says it is a portal and carries its arrangement.
+- **A board can wait, or be shown locked** on a public page where it is the members'. A members' board may name the AT Proto space it will read; nothing reads it yet.
+- **`--static`** builds a public wall as plain files, with no Function beside them.
 - Starters (project, group, network, shelf, library), the Hub's Portals page (it lists, previews and shows the dry run), six themes with their fonts and licences.
 
 **Changed**
@@ -173,8 +202,8 @@ packages" instead of failing to load.
 - `package.json` has one new script, `portal`, which runs the one in `packages/admin`. `tests/clone-manifest.txt` has one new line, for the new `docs/PORTALS.md`.
 - `npm run portal -- build` makes the MEMBERS' site unless `--audience public` is said.
 - Walls that read the network's index need `ORG_OS_NETWORK_LEAVE_OFF` (or `--leave-off`) when the index is the keeper's database.
-- Known: the Hub's **New portal** is refused, always ("portals/… is not a governed file, so it has no editor here. Nothing was staged."). Start one with `npm run portal -- new <name> --starter <kind>`. An empty list on that page still says "start one below".
-- Known: each press of Plan leaves a folder in the machine's temporary place, and the answer names it. A board of an account says "its own account": it cannot know that an account is a test one.
+- `npm run portal -- new` writes the file and does not commit it; the Hub's screen changes it once it is committed, and says so.
+- A board of an account says "its own account" unless the portal's file lists that account under `test_accounts`.
 
 ### Giving up a merge
 
