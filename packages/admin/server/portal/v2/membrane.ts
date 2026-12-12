@@ -11,7 +11,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE } from '../../../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, UNCLEAR, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -20,15 +20,11 @@ const titles = new WeakMap<object, string | undefined>()
 const cards = new WeakMap<object, WallCard>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
-/** What a page says of a note nobody has reviewed. It comes from `public_use`, never from `maturity`. */
-/** Of a note whose record says both that a person reviewed it and that AI drafted it (LD-2026-066). */
-const UNCLEAR = 'its record says reviewed and drafted with AI'
-const unreviewed = (use: unknown) => use === 'source-linked-unreviewed'
 export { NETWORK }
 
 const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
-const day = (v: unknown): string | undefined => { const s = word(v); return s && ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s.slice(0, 10) : undefined }
+const day = dayOf
 /** Only the display fields, each a string; nothing else leaves. */
 function item(fields: Record<string, unknown>): WallItem {
   const out: WallItem = {}
@@ -67,16 +63,8 @@ function publicUse(r: Record<string, unknown>): string | undefined {
   const said = ['public_use', 'publicUse'].filter(k => r[k] !== undefined).map(k => r[k])
   return said.length > 0 && said.every(u => u === said[0] && typeof u === 'string' && PUBLIC_USE.includes(u)) ? said[0] as string : undefined
 }
-/** A maturity that a review gives, and no other answer does: what kms, the Hub and the network's reading call reviewed. */
-const reviewGiven = (r: Record<string, unknown>) => typeof r.maturity === 'string' && ['reviewed', 'field-informed', 'pattern-generating'].includes(r.maturity)
-/** A real calendar day that has come: `2026-02-30` parses, and is none. */
-const pastDay = (v: unknown): boolean => { const d = day(v); return d !== undefined && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d && d <= new Date().toISOString().slice(0, 10) }
-/** A review, as a reader can see one: the maturity a review gives and the day. Who reviewed it is the library's own. */
-export const hasReview = (r: Record<string, unknown>) => reviewGiven(r) && pastDay(r.last_reviewed)
-/** What a page says of a note's review (orders of 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-066; and 2 Dec 2026, spec
- *  2026-11-29-portal-screen-design §12, 6). A note with no review a reader can see says unreviewed, whoever drafted it. The AI
- *  mark is never cleared: a reviewed note drafted with AI is said to be both; never reviewed alone. */
-export const markOf = (use: unknown, ai: boolean, review: boolean) => (unreviewed(use) || !review ? 'unreviewed' : ai ? UNCLEAR : undefined)
+// Drafts: what a page says of a note's review, from the show rule (line c, STEP-C §3); re-exported for the Hub's callers.
+export { hasReview, markOf }
 const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
 
 /** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or

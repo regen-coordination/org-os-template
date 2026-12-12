@@ -2,9 +2,11 @@
 // publishable.mjs re-exports them and applies them; packages/show-rule imports them from here, so a page never keeps a
 // copy of its own, and the Hub's image carries this one file instead of the whole toolkit.
 
+// The public use of a note nobody has reviewed yet: one of the four, named so a page can say it without spelling it.
+export const UNREVIEWED = 'source-linked-unreviewed';
 // The public uses the floor publishes.
 export const PUBLISHABLE_PUBLIC_USE = Object.freeze([
-  'ok-with-caveat', 'source-linked-unreviewed', 'reviewed-for-explanation', 'reviewed-for-guidance',
+  'ok-with-caveat', UNREVIEWED, 'reviewed-for-explanation', 'reviewed-for-guidance',
 ]);
 // Editorial internals that never leave the instance (records, static entries, published stores).
 export const PRIVATE_FIELDS = Object.freeze([

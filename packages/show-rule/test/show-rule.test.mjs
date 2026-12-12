@@ -53,3 +53,23 @@ test('leave-off: what is not a list is null, never read as an empty list', () =>
     assert.equal(leaveOffOf(given), null, JSON.stringify(given));
   }
 });
+
+// Drafts, one of the rule's four parts (moved here from membrane.ts with line c).
+import { markOf, hasReview, UNCLEAR, isUnreviewed } from '../src/index.mjs';
+import { UNREVIEWED } from '../../toolkit-framework/src/floor-lists.mjs';
+
+test('drafts: unreviewed unless a review shows; a reviewed note drafted with AI says both; never reviewed alone', () => {
+  assert.equal(markOf(UNREVIEWED, false, true), 'unreviewed');
+  assert.equal(markOf(undefined, false, false), 'unreviewed');
+  assert.equal(markOf(undefined, true, true), UNCLEAR);
+  assert.equal(markOf(undefined, false, true), undefined);
+  assert.equal(isUnreviewed(UNREVIEWED), true);
+  assert.ok(floor.PUBLISHABLE_PUBLIC_USE.includes(UNREVIEWED), 'the named value is one of the floor\'s four');
+});
+
+test('drafts: a review a reader can see is a review maturity and a real day that has come', () => {
+  assert.equal(hasReview({ maturity: 'reviewed', last_reviewed: '2026-01-05' }), true);
+  assert.equal(hasReview({ maturity: 'reviewed', last_reviewed: '2026-02-30' }), false);
+  assert.equal(hasReview({ maturity: 'reviewed', last_reviewed: '2999-01-01' }), false);
+  assert.equal(hasReview({ maturity: 'draft', last_reviewed: '2026-01-05' }), false);
+});
