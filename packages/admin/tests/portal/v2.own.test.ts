@@ -40,6 +40,10 @@ describe('a group\'s own library', () => {
     expect(i.map(x => whyOf(x))).toEqual(['this group’s own library', 'this group’s own library', 'this group’s own library'])
     expect(JSON.stringify(i)).not.toContain(M)
   })
+  it('an author a published file names is on no page: the files may carry one (a group\'s articles, as-written), the portal never', async () => {
+    const r = repo({ own: [n('1', { type: 'resource' })], published: [n('1', { type: 'resource', authors: [M] })], type: 'resource' })
+    expect(JSON.stringify(await build(r))).toContain('Note 1'); expect(JSON.stringify(await build(r))).not.toContain(M)
+  })
   it('a note published on another group\'s behalf is told by the home record: the public copy has had the marks taken out', async () => {
     for (const m of MARKS) expect((await items(repo({ own: [n('1', { [m]: 'x' })], published: [n('1')] }))).length, m).toBe(0)
     expect(await items(repo({ own: [n('1')], published: [n('1')] }))).toHaveLength(1)

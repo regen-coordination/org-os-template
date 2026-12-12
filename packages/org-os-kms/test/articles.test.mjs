@@ -6,6 +6,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { writeArticles } from '../src/articles/articles.mjs';
 import { dispatch, exitCodeFor } from '../src/cli.mjs';
+import { OPS } from '../src/ops.mjs';
+import * as fw from '../src/framework.mjs';
+import { writeStaticSurface } from '../src/static/surface.mjs';
+import { toDocument } from '../src/atproto/standard-site.mjs';
+import { buildCommons } from '../src/pages/model.mjs';
 
 const BASE = { name: 'A group', base_url: 'https://group.example', articles: 'posts', page: 'https://group.example/{slug}/', include: { status: 'published' } };
 const put = (dir, files) => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } };
@@ -25,6 +30,7 @@ function site(posts = { 'soil.md': ONE }, config = {}, more = {}) {
 }
 const run = (dir, o = {}) => writeArticles({ dir, outDir: 'dist', ...o });
 const json = (dir, p) => JSON.parse(readFileSync(join(dir, 'dist', p), 'utf8'));
+const json2 = (dir, p) => JSON.parse(readFileSync(join(dir, p), 'utf8'));
 const notes = (dir) => json(dir, 'api/resource.json').items;
 const tree = (dir, at = 'dist') => (existsSync(join(dir, at)) ? readdirSync(join(dir, at), { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => join(e.parentPath ?? e.path, e.name).slice(join(dir, at).length + 1)).sort() : []);
 /** Refused, saying `re`, with nothing written. */
@@ -192,22 +198,52 @@ test('each way of naming an author asks for the choice', async () => {
 test('an author on an article that does not go out asks nothing', async () => {
   assert.equal((await run(site({ 'a.md': ONE, 'b.md': post(['title: B', 'status: draft', 'author: X Y']) }))).ok, true);
 });
-// Authors as-written is held for Luiz's answer (12 Dec, architect's ruling): line c's floor lets out only declared fields, and no
-// schema declares authors, so tonight the floor wins and no name is written. Leave-out is still tested below; the as-written
-// half, to restore with his answer:
-//   const as = site({ 'a.md': BY, 'b.md': post(['title: B', 'status: published', 'authors: [X Y, Z W]']) }, { authors: 'as-written' });
-//   await run(as);
-//   assert.deepEqual(notes(as).map((n) => n.authors), [['Invented Person'], ['X Y', 'Z W']]);
-test('leave-out writes no name anywhere', async () => {
-  const out = site({ 'a.md': BY }, { authors: 'leave-out' });
-  await run(out);
-  for (const p of tree(out)) assert.doesNotMatch(readFileSync(join(out, 'dist', p), 'utf8'), /Invented Person/, p);
-});
-test.todo('authors as-written held for his answer');
-test('until then the floor wins: as-written writes no name either, since no schema declares authors', async () => {
-  const as = site({ 'a.md': BY }, { authors: 'as-written' });
+// Authors follow the group's own choice, and only in the plain files its own build writes. No schema declares `authors`, so the floor
+// drops them everywhere else; the articles path alone keeps them, and only when the group's file says as-written. The five bounds:
+const TWO = { 'a.md': BY, 'b.md': post(['title: B', 'status: published', 'authors: [X Y, Z W]']) };
+const everyFile = (dir, at = 'dist') => tree(dir, at).map((p) => readFileSync(join(dir, at, p), 'utf8')).join('\n');
+test('authors go out as the group wrote them, or not at all', async () => {
+  const as = site(TWO, { authors: 'as-written' });
   await run(as);
-  for (const p of tree(as)) assert.doesNotMatch(readFileSync(join(as, 'dist', p), 'utf8'), /Invented Person/, p);
+  assert.deepEqual(notes(as).map((n) => n.authors), [['Invented Person'], ['X Y', 'Z W']]);
+  assert.deepEqual(json(as, 'api/resource/a.json').authors, ['Invented Person']);
+  const out = site(TWO, { authors: 'leave-out' });
+  await run(out);
+  assert.doesNotMatch(everyFile(out), /Invented Person|X Y|Z W|"authors"/);
+});
+/** A note exactly as the as-written file carries it, authors and all, for the paths that must drop them. */
+async function written() {
+  const dir = site({ 'a.md': BY }, { authors: 'as-written' });
+  await run(dir);
+  const { '@context': _, ...object } = notes(dir)[0];
+  assert.deepEqual(object.authors, ['Invented Person'], 'the note carries a name before it is put anywhere else');
+  return { schema: 'resource', ref: 'data/kb/resource.yaml#a', object };
+}
+test('a note outside the articles path loses its authors, with the same articles.yaml beside it', async () => {
+  const item = await written();
+  const dir = folder('kms-articles-library-');
+  put(dir, { 'articles.yaml': JSON.stringify({ ...BASE, authors: 'as-written' }), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', publish: { base_url: 'https://group.example' } }), 'data/kb/resource.yaml': JSON.stringify({ schema_version: '1.0', entries: { a: item.object } }) });
+  const r = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
+  assert.notEqual(r?.ok, false, JSON.stringify(r));
+  assert.equal(json2(dir, 'public/api/resource.json').items[0].title, 'Soil', 'the note itself goes out');
+  assert.doesNotMatch(everyFile(dir, 'public'), /Invented Person|"authors"/);
+});
+test('what is private stays home even where a caller keeps it', async () => {
+  const { object } = await written(); const dir = folder('kms-articles-keep-');
+  const homeOnly = Object.fromEntries(fw.PRIVATE_FIELDS.map((k) => [k, `HOME ${k}`]));
+  await writeStaticSurface({ dir, items: [{ schema: 'resource', ref: 'x#a', object: { ...object, ...homeOnly } }], allItems: [], manifest: { objects: {} }, config: { instance: 'g', publish: { base_url: 'https://group.example' } }, keep: ['authors', ...fw.PRIVATE_FIELDS] });
+  assert.deepEqual(json2(dir, 'public/api/resource.json').items[0].authors, ['Invented Person']);
+  assert.doesNotMatch(everyFile(dir, 'public'), /HOME /);
+});
+test('authors reach no AT Proto record, no document and no page', async () => {
+  const item = await written(); const config = { instance: 'g', publish: { base_url: 'https://group.example' }, atproto: { did: 'did:plc:me', nsid_authority: 'xyz.example.kb' } };
+  const shown = {
+    record: fw.toRecord(item.object, 'xyz.example.kb.resource', { schema: 'resource' }),
+    document: toDocument(item, { did: 'did:plc:me', authority: 'xyz.example.kb', publicationUri: 'at://did:plc:me/site.standard.publication/pub', settings: {} }),
+    page: buildCommons({ items: [item], manifest: { objects: {} }, config, now: '2026-12-12T00:00:00Z', mode: 'public' }),
+    preview: buildCommons({ items: [item], manifest: { objects: {} }, config, now: '2026-12-12T00:00:00Z', mode: 'preview' }),
+  };
+  for (const [what, v] of Object.entries(shown)) { assert.match(JSON.stringify(v), /Soil/, `${what} holds the note`); assert.doesNotMatch(JSON.stringify(v), /Invented Person|"authors"/, what); }
 });
 test('an author written with an email is refused, not published', async () => {
   const r = await refuses(site({ 'a.md': post(['title: A', 'status: published', 'author: X <x@group.example>']) }, { authors: 'as-written' }), /posts\/a\.md.*email/);

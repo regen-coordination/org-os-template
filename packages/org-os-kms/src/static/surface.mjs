@@ -17,9 +17,11 @@ const WELL_KNOWN_ALLOW = ['dao.json'];
 const GEO_PUBLIC = new Set(['network', 'space', 'parent_space']);
 const publicGeo = (g) => { if (!g || typeof g !== 'object') return undefined; const out = Object.fromEntries(Object.entries(g).filter(([k]) => GEO_PUBLIC.has(k))); return Object.keys(out).length ? out : undefined; };
 
+// `keep`: fields no schema declares that the caller lets into these plain files. Only the articles path passes it (authors, where the
+// group's own file says as-written: LD-2026-062); the private fields stay home whatever it holds.
 // Async: with publish.pages: true it loads the pages (and through them the map package) first, before anything is
 // written, so a missing map package fails the surface plainly and leaves the output folder as it was (R-38).
-export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config }) {
+export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config, keep = [] }) {
   const problem = siteAddressProblem(config.publish?.base_url);
   if (problem) throw new Error(problem);
   const baseUrl = config.publish.base_url.replace(/\/$/, '');
@@ -38,7 +40,7 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
   const stewards = stewardsFor(config, items); // F8: a steward goes out only as an organisation that goes out or a listed role
   for (const { schema, object } of items) {
     const m = manifest.objects[object.id];
-    const entry = { ...publicViewOf(object, { schema, publisher: config.publish?.claim_publisher, stewards }), '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
+    const entry = { ...publicViewOf(object, { schema, publisher: config.publish?.claim_publisher, keep, stewards }), '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
     if (!bySchema.has(schema)) bySchema.set(schema, []);
     bySchema.get(schema).push(entry);
   }

@@ -225,7 +225,7 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
   const stage = mkdtempSync(join(tmpdir(), 'kms-articles-out-'));
   try {
     const items = notes.map(({ object }) => ({ schema: 'resource', ref: `resource#${object.id}`, object }));
-    const { files: made } = await writeStaticSurface({ dir: stage, outDir: 'public', items, allItems: [], manifest: { objects: {} }, config: { instance: c.name.trim(), publish: { base_url: c.base_url } } });
+    const { files: made } = await writeStaticSurface({ dir: stage, outDir: 'public', items, allItems: [], manifest: { objects: {} }, config: { instance: c.name.trim(), publish: { base_url: c.base_url } }, keep: c.authors === 'as-written' ? ['authors'] : [] });
     const list = [...made, LIST].sort();
     const { out, before } = output;
     for (const p of list) if (!before.includes(p) && existsSync(join(out, p))) return refuse(`${p} is in the output and this did not write it: it is not touched`);
