@@ -19,7 +19,7 @@ export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf }
 /** Private fields: the people checks, the name check and amounts. */
 /** The members' layer: what a public page may draw, what only members may, and the words for the rest. */
 /** A note shared with a caveat: its own line, the standard line, or not drawn. */
-export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf } from './caveat.mjs';
+export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf, unwrittenOn } from './caveat.mjs';
 /** A library's record, whichever edition of the types it is, in the names a page reads. */
 export { inFileNames } from './edition.mjs';
 export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs';
