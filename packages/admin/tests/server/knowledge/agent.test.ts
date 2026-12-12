@@ -289,6 +289,11 @@ describe('a person’s doors (LD-2026-058)', () => {
   it.each(['agent', 'organization', 'role'].flatMap(kind => DOORS.map(([path, body]) => [kind, path, body] as const)))('a member that is %s: %s is refused, and nothing runs or is written', async (kind, path, body) => {
     await ready('touch ran.txt\n'); as(kind); const before = outside(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBe(403); expect(await r.text()).toMatch(/Only a person/); expect(outside()).toEqual(before); expect((await agentOf(dir)).running).toBeNull()
   })
-  it.each(DOORS)('a person’s is as it was: %s', async (path, body) => { await ready(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBeLessThan(400); await stopAgent(dir) })
+  // Starting needs a way to keep the agent to its folder (macOS's sandbox-exec, as the Hub's own guard asks). Where there is
+  // none, as on a Linux runner, the Hub rightly refuses the start with 409, so that one door is asked only where it can start.
+  const START = '/api/knowledge/agent/start'
+  const confined = mac && existsSync('/usr/bin/sandbox-exec')
+  it.each(DOORS.filter(([path]) => path !== START))('a person’s is as it was: %s', async (path, body) => { await ready(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBeLessThan(400); await stopAgent(dir) })
+  it.runIf(confined)('a person’s is as it was: /api/knowledge/agent/start (only where an agent can be kept to its folder; elsewhere the Hub refuses, 409)', async () => { const path = START, body = undefined; await ready(); const r = await post(path, body); expect(r.status, await r.clone().text()).toBeLessThan(400); await stopAgent(dir) })
 })
 
