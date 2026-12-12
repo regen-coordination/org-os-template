@@ -1,0 +1,10 @@
+# Membership — how many belong to an organisation, as of when, and by what criteria. A block, held inside an organisation
+# entry (`membership: { type: object, shape: membership }`). It counts; it never lists. Whom it counts is nobody's to
+# publish: a key that names members is declared nowhere, so the floor drops it (line c, ruled 12 Dec).
+id: membership
+version: 0.1.0
+description: How many belong to an organisation, as of when, and by what criteria. Counts, never names.
+fields:
+  count: { type: integer }
+  as_of: { type: string }
+  criteria: { type: string }

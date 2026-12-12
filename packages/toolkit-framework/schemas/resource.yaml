@@ -12,5 +12,6 @@ fields:
   toolkit_route: { type: string }
   link_status: { enum: [active, broken, redirected, inaccessible, paywalled, archived, duplicate, replacement-needed, unresolved] }
   original_source: { type: string }     # provenance of the lift (sheet/row)
+  summary: { type: string }             # declared for line c (ruled 12 Dec): the static export already allows it
   related_concepts: { type: array }
   related_options: { type: array }

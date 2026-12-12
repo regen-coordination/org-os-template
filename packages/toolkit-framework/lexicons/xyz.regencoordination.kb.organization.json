@@ -139,6 +139,27 @@
               }
             }
           },
+          "serves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary_en": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "unit_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "org_type": {
             "type": "string"
           },
@@ -147,6 +168,35 @@
           },
           "is_source_system_candidate": {
             "type": "boolean"
+          },
+          "legal_form": {
+            "type": "string"
+          },
+          "founded": {
+            "type": "string"
+          },
+          "governance": {
+            "type": "string"
+          },
+          "relation_to_public_administration": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "as_of": {
+                "type": "string"
+              },
+              "criteria": {
+                "type": "string"
+              }
+            }
           }
         }
       }

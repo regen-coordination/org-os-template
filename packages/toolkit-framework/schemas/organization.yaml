@@ -11,3 +11,10 @@ fields:
   url: { type: string }
   steward: { type: string }
   is_source_system_candidate: { type: boolean }
+  # Declared for line c (ruled 12 Dec): the static export already allows them (kms planes/public-fields.mjs).
+  legal_form: { type: string }
+  founded: { type: string }
+  governance: { type: string }
+  relation_to_public_administration: { type: string }
+  evidence: { type: string }
+  membership: { type: object, shape: membership }   # a count, a day and the criteria; never whom
