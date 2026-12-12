@@ -3,7 +3,8 @@
  *  file a person or another program saves there is neither taken for closing's, nor undone, nor committed under the closer's name.
  *  What comes back is written only over bytes that are still those the copy began with. */
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
+import { peoplePath } from '../portal/people.ts'
 import { stateDir } from '../state.ts'
 
 /** What kms reads of a library, beside the folder of its public files. */
@@ -52,7 +53,11 @@ export function closingCopy(repo: string, folder: string): ClosingCopy {
   }
   let was: Map<string, Buffer>
   try {
-    for (const rel of [...READS, folder]) if (existsSync(join(repo, rel)) || isLink(join(repo, rel))) take(rel)
+    // the people file kms.yaml names, where it is kept beside those folders: without it publishing stops (kms src/people.mjs)
+    const people = peoplePath(repo), inside = people !== undefined && !isAbsolute(people) && !people.split('/').includes('..')
+    const beside = inside && !READS.includes(people.split('/')[0]!) && existsSync(join(repo, people)) ? [people] : []
+    for (const rel of beside) mkdirSync(dirname(join(dir, rel)), { recursive: true })
+    for (const rel of [...READS, folder, ...beside]) if (existsSync(join(repo, rel)) || isLink(join(repo, rel))) take(rel)
     was = all()
   } catch (err) { gone(); throw err }
   const changed = (): Change[] => {

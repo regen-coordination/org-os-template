@@ -89,6 +89,8 @@ export interface Kms {
   readManifest: (dir: string) => any
   /** Why nothing may be published to `did` from this manifest, or null. An older kms in the instance has no such check. */
   otherAccountReason?: (manifest: any, did: string | null | undefined) => string | null
+  /** Why nothing may be published while the people file kms.yaml names cannot be read, or null. An older kms has no such check. */
+  peopleProblem?: (config: any) => string | null
   planeRole: (config: any) => string | null
   slugFromRef: (ref: string) => string
   glyphFor: (schema: string, entities?: any) => string
@@ -132,7 +134,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
   const present = kmsPresence(repo)
   if (!present.ok) return present
   try {
-    const [fw, config, gate, model, reads, manifest, role, icons, labels, client, unreviewed] = await Promise.all([
+    const [fw, config, gate, model, reads, manifest, role, icons, labels, client, unreviewed, people] = await Promise.all([
       load(repo, 'framework.mjs'),
       load(repo, 'config.mjs'),
       load(repo, 'gate.mjs'),
@@ -145,6 +147,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
       load(repo, 'atproto/client.mjs'),
       // A copy of kms from before this rule has no such module or function, and shows a note as it is.
       load(repo, 'unreviewed.mjs').catch(() => ({})),
+      load(repo, 'people.mjs').catch(() => ({})),
     ]) as any[]
     return {
       ok: true,
@@ -156,6 +159,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         readReads: reads.readReads,
         readManifest: manifest.readManifest,
         otherAccountReason: manifest.otherAccountReason,
+        peopleProblem: people.peopleProblem,
         planeRole: role.planeRole,
         slugFromRef: manifest.slugFromRef,
         glyphFor: icons.glyphFor,

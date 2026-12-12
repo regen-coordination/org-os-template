@@ -35,7 +35,7 @@ const sources = (dir) => JSON.parse(readFileSync(join(dir, 'public', '.well-know
 
 test('a person listed as a steward is on no page and in no file; a role and an organisation are', async () => {
   const dir = library(); const { ok, report } = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
-  assert.equal(ok, true, JSON.stringify(report)); assert.equal(report.people_check, undefined);
+  assert.equal(ok, true, JSON.stringify(report));
   assert.ok(existsSync(join(dir, 'public', 'index.html')), 'the pages were written');
   assert.deepEqual(holding(dir, PERSON), []); assert.deepEqual(holding(dir, ALIAS), []);
   assert.ok(holding(dir, ROLE).some((f) => f.endsWith('.html')) && holding(dir, ORG).some((f) => f.endsWith('.html')));
@@ -65,11 +65,25 @@ test('the records on the account follow the same rule', async () => {
   assert.deepEqual(holding(dir, PERSON), []);
 });
 
-test('a people file that is named and not here: the report says nobody was compared, and never why in its words', async () => {
-  for (const [people, why] of [[null, /not on this machine/], ['people: [', /cannot be read/], [{ someone: PERSON }, /no list of people/]]) {
-    const { ok, report } = await OPS.publish.run({ dir: library({ people }), flags: { dry: true }, deps: { env: {} } });
-    assert.equal(ok, true); assert.match(report.people_check, why); assert.doesNotMatch(report.people_check, /quill/i);
+const UNREAD = [[null, /not on this machine/], ['people: [', /cannot be read/], [{ someone: PERSON }, /no list of people/]];
+test('a people file that is named and cannot be read stops publishing, with the reason: no file, no id, no record, and no name said', async () => {
+  for (const [people, why] of UNREAD) for (const flags of [{ dry: true }, {}, { apply: true }]) {
+    const dir = library({ people, at: true }); const was = walk(dir).map((f) => [f, readFileSync(f, 'utf8')]); let asked = 0;
+    const createClient = () => { asked += 1; throw new Error('not to be asked'); };
+    const { ok, report } = await OPS.publish.run({ dir, flags, deps: { createClient, env: { ATPROTO_APP_PASSWORD: 'pw' } } });
+    assert.equal(ok, false); assert.equal(report.refused, 'people-file'); assert.equal(report.dry, flags.dry === true);
+    assert.match(report.reason, why); assert.match(report.reason, /Nothing was published/); assert.doesNotMatch(report.reason, /quill/i);
+    assert.deepEqual(walk(dir).map((f) => [f, readFileSync(f, 'utf8')]), was); assert.equal(asked, 0);
   }
+});
+
+test('one that names no people file, or an empty list, publishes', async () => {
+  for (const it of [{ people: null, named: false }, { people: { people: [] } }]) assert.equal((await OPS.publish.run({ dir: library(it), flags: {}, deps: { env: {} } })).ok, true);
+});
+
+test('closing is not stopped by it: closing sends nothing, so the plan says why it was not made', async () => {
+  const res = await OPS['publish.plan'].run({ dir: library({ people: null }), deps: { env: {} } });
+  assert.equal(res.ok, true); assert.match(res.notRun, /not on this machine/);
 });
 
 test('the names go with a loaded config and into nothing written from it', () => {
