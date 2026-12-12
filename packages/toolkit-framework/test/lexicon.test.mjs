@@ -76,3 +76,36 @@ test('toRecord applies publicView, strips undefined/null, keeps nested objects',
   const r = toRecord({ title: 'A', type: 'resource', notes: 'x', work_order: 'w', url: null, provenance: { origin: 'o', surfaced_by: 's' } }, 'x.y.z');
   assert.deepEqual(r, { $type: 'x.y.z', title: 'A', type: 'resource', provenance: { origin: 'o' } });
 });
+
+// Line c, commit 1 (brief §3, ruled 11 Dec 14:46 UTC): `caveat` and `provenance` are in libraries' files and in today's
+// records, and no schema declared them. They are declared before the floor turns round, so that the turn keeps them.
+test('the shared header declares caveat (a string) and provenance (the provenance block, less surfaced_by)', () => {
+  for (const t of ALL_TYPES.filter((x) => x !== 'public-use-boundary')) {
+    const f = flattenSchema(t);
+    assert.deepEqual(f.fields.caveat, { type: 'string' }, `${t}: caveat`);
+    assert.equal(f.fields.provenance?.type, 'object', `${t}: provenance is a block`);
+    assert.equal(f.fields.provenance?.shape, 'provenance', `${t}: provenance has the provenance block's shape`);
+    assert.ok(!f.required.includes('caveat') && !f.required.includes('provenance'), `${t}: both optional`);
+  }
+  assert.ok(!('caveat' in flattenSchema('public-use-boundary').fields), 'the boundary stands alone, as before');
+});
+
+test('a declared block becomes a Lexicon object with its shape\'s fields, less the ones it holds private', () => {
+  const p = generateLexicon('claim-evidence', { authority: AUTH }).defs.main.record.properties;
+  assert.deepEqual(p.caveat, { type: 'string' });
+  assert.equal(p.provenance.type, 'object');
+  assert.deepEqual(Object.keys(p.provenance.properties).sort(), ['adapted_from', 'authorship', 'origin', 'transformation']);
+  assert.deepEqual(p.provenance.properties.origin, { type: 'string' });
+  assert.ok(p.provenance.properties.transformation.knownValues.includes('summarized'));
+  assert.ok(!('surfaced_by' in p.provenance.properties), 'surfaced_by is not a published field');
+  assert.ok(!('required' in p.provenance), 'nothing inside the block is required of a record');
+});
+
+test('declaring the two fields removes and renames nothing: every field a lexicon had is still there, the same', () => {
+  const before = { title: { type: 'string' }, steward: { type: 'string' }, viaUri: { type: 'string' } };
+  for (const doc of Object.values(generateAll({ authority: AUTH }))) {
+    const p = doc.defs.main.record.properties;
+    if (doc.id.endsWith('.publicUseBoundary')) continue;
+    for (const [k, v] of Object.entries(before)) assert.deepEqual(p[k], v, `${doc.id}: ${k}`);
+  }
+});

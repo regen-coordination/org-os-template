@@ -23,3 +23,5 @@ fields:
   grc20Id: { type: string }                 # Geo entity id for the same concept; minted only when a Geo space is configured
   sourceUri: { type: string }               # origin URI (AT-URI, or canonical https URL for static sources); immutable across republishes
   viaUri: { type: string }                  # immediate peer AT-URI this copy was pulled from
+  caveat: { type: string }                  # what a reader must know before using it; asked of public_use: ok-with-caveat
+  provenance: { type: object, shape: provenance, private: [surfaced_by] }  # the provenance block (provenance.yaml); surfaced_by is a canon batch label and never published
