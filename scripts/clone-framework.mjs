@@ -37,7 +37,7 @@ import {
 import { execSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import yaml from "js-yaml";
 import { render } from "../templates/render.mjs";
 import {
@@ -45,7 +45,6 @@ import {
 } from "./lib/clone-excludes.mjs";
 import { standardsVendorSet } from "./lib/standards-vendor.mjs";
 
-import { KMS_CLOSURE } from "../packages/admin/lib/library-packages.mjs";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frameworkRoot = path.resolve(__dirname, "..");
@@ -99,6 +98,13 @@ const kmsExtensions = Array.isArray(kmsConfig?.extensions) ? kmsConfig.extension
 if (kmsConfig) {
   const enabled = config.packages || {};
   // kms and what it needs to load, from the one list of what a library vendors (packages/admin/lib/library-packages.mjs).
+  // Loaded here only: an instance carries this script but not packages/admin, and never clones a kms library from itself.
+  const listFile = path.join(frameworkRoot, "packages", "admin", "lib", "library-packages.mjs");
+  if (!existsSync(listFile)) {
+    console.error("✗ Config has a kms block, but this checkout has no packages/admin/lib/library-packages.mjs (what a library vendors): clone a kms library from the framework");
+    process.exit(1);
+  }
+  const { KMS_CLOSURE } = await import(pathToFileURL(listFile).href);
   const missing = KMS_CLOSURE.filter((p) => enabled[p] !== true);
   if (missing.length) {
     console.error(`✗ Config has a kms block but packages.${missing.join(" and packages.")} ${missing.length > 1 ? "are" : "is"} not enabled — a kms library vendors ${KMS_CLOSURE.join(", ")} side by side`);
