@@ -27,6 +27,7 @@ function ownCopy(framework: string, installed: boolean): string {
   write('kms.yaml', 'instance: own\nadapter: repo-data\ntarget: .\n')
   write('packages/org-os-kms/src/framework.mjs', framework)
   write('packages/toolkit-framework/src/index.mjs', '')
+  write('packages/atproto-core/src/reader.mjs', '')
   if (installed) {
     write('node_modules/js-yaml/package.json', '{ "name": "js-yaml", "version": "4.1.0", "main": "index.js" }')
     write('node_modules/js-yaml/index.js', 'module.exports = {}')

@@ -11,6 +11,7 @@
 // whether it accepts what this makes.
 
 import { stringify } from 'yaml'
+import { LIBRARY_PACKAGES } from './library-packages.mjs'
 
 /** The kinds the framework names (docs: federation `type`), with the sentence that says what each is. */
 export const ORG_TYPES = Object.freeze([
@@ -91,7 +92,7 @@ export function cloneConfigText(a) {
   const operator = { name: text(a.operatorName), email: text(a.email) }
   const library = libraryOf(a)
   if (!library) return stringify({ org, operator }, { lineWidth: 0 })
-  const packages = Object.fromEntries(['toolkit-framework', 'org-os-kms', 'org-os-federation-map', ...library.packs].map(p => [p, true]))
+  const packages = Object.fromEntries([...LIBRARY_PACKAGES, ...library.packs].map(p => [p, true]))
   return stringify({ org, operator, packages, kms: { ...(library.packs.length > 0 ? { extensions: library.packs } : {}), ...(text(a.address) !== '' ? { base_url: text(a.address) } : {}) } }, { lineWidth: 0 })
 }
 

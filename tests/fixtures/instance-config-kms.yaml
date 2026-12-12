@@ -19,6 +19,7 @@ network:
 packages:
   toolkit-framework: true
   org-os-kms: true
+  atproto-core: true
   org-os-territory: true
 
 skills:

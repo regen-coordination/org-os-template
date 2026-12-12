@@ -77,6 +77,19 @@ test("a kms block without the two packages it needs is refused before anything i
   }
 });
 
+test("a kms block without the shared AT Proto core it reads accounts through is refused before anything is written (line c)", () => {
+  const v = variant((c) => { delete c.packages["atproto-core"]; });
+  const { dst, r } = clone(v.file);
+  try {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /packages\.atproto-core/);
+    assert.equal(existsSync(dst), false);
+  } finally {
+    rmSync(dst, { recursive: true, force: true });
+    rmSync(v.dir, { recursive: true, force: true });
+  }
+});
+
 test("an extension that is not an enabled package is refused before anything is written", () => {
   const v = variant((c) => { c.packages["org-os-territory"] = false; });
   const { dst, r } = clone(v.file);

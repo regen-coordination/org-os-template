@@ -45,6 +45,7 @@ import {
 } from "./lib/clone-excludes.mjs";
 import { standardsVendorSet } from "./lib/standards-vendor.mjs";
 
+import { KMS_CLOSURE } from "../packages/admin/lib/library-packages.mjs";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frameworkRoot = path.resolve(__dirname, "..");
@@ -97,9 +98,10 @@ const kmsConfig = config.kms || null;
 const kmsExtensions = Array.isArray(kmsConfig?.extensions) ? kmsConfig.extensions : [];
 if (kmsConfig) {
   const enabled = config.packages || {};
-  const missing = ["toolkit-framework", "org-os-kms"].filter((p) => enabled[p] !== true);
+  // kms and what it needs to load, from the one list of what a library vendors (packages/admin/lib/library-packages.mjs).
+  const missing = KMS_CLOSURE.filter((p) => enabled[p] !== true);
   if (missing.length) {
-    console.error(`✗ Config has a kms block but packages.${missing.join(" and packages.")} ${missing.length > 1 ? "are" : "is"} not enabled — org-os-kms and toolkit-framework must both be vendored, side by side`);
+    console.error(`✗ Config has a kms block but packages.${missing.join(" and packages.")} ${missing.length > 1 ? "are" : "is"} not enabled — a kms library vendors ${KMS_CLOSURE.join(", ")} side by side`);
     process.exit(1);
   }
   const plane = kmsConfig.public_plane;

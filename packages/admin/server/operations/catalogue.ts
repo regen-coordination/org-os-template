@@ -14,7 +14,7 @@ import { publishLinksOperation } from '../federation/atproto/publish.ts'
 import { federationNodeOperations } from '../federation/node.ts'
 import { federationHubOperations } from '../federation/hub.ts'
 import { resolveTrunk } from '../proposals/ledger.ts'
-import { kmsSrc } from '../knowledge/kms.ts'
+import { kmsSrc, vendorProblem } from '../knowledge/kms.ts'
 import { validTrunkName } from '../../lib/rules.mjs'
 import type { Kind, Resource } from '../resources/types.ts'
 import type { FetchLike } from '../systems/driver.ts'
@@ -93,7 +93,7 @@ const npmScripts = (repo: string): Record<string, unknown> => {
 }
 /** The kms CLI the commons is read from (`kmsSrc`: the repository's own, else the one this server shipped beside). */
 const kmsCli = (repo: string) => join(kmsSrc(repo), 'cli.mjs')
-const noKms = (repo: string) => (existsSync(kmsCli(repo)) ? null : 'the KMS is not here (no org-os-kms cli.mjs beside this repository or this app)')
+const noKms = (repo: string) => (existsSync(kmsCli(repo)) ? vendorProblem(repo) : 'the KMS is not here (no org-os-kms cli.mjs beside this repository or this app)')
 
 /** Characters that mean something only to a shell. The platform runs commands without one, so
  *  a check that needs them would not do what its author meant; it is left to a terminal. */

@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdtempSync } from './made.ts'
+import { LIBRARY_PACKAGES } from '../../lib/library-packages.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = join(HERE, '..', 'fixtures', 'portal')
@@ -27,7 +28,7 @@ export interface PortalInstance { dir: string; snapshot: () => Record<string, st
 export function makeVendor(): { dir: string; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), 'portal-vendor-'))
   const skip = (src: string) => !src.split(sep).some(p => p === 'node_modules' || p === 'test')
-  for (const p of ['toolkit-framework', 'org-os-kms', 'org-os-federation-map']) cpSync(join(PACKAGES, p), join(root, 'packages', p), { recursive: true, filter: skip })
+  for (const p of LIBRARY_PACKAGES) cpSync(join(PACKAGES, p), join(root, 'packages', p), { recursive: true, filter: skip })
   cpSync(join(FIXTURE, 'packages', 'org-os-network-map'), join(root, 'packages', 'org-os-network-map'), { recursive: true })
   const yamlDir = dirname(createRequire(join(PACKAGES, 'org-os-kms', 'src', 'map.mjs')).resolve('js-yaml/package.json'))
   mkdirSync(join(root, 'node_modules'), { recursive: true })

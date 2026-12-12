@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { makeFixtureRepo, removeFixtureRepo } from '../fixtures.ts'
 import { CATALOGUE, opById, needsConfirm, commandArgv, safeId, type Planned, type InProcess } from '../../server/operations/catalogue.ts'
 import { HttpError } from '../../server/errors.ts'
+import { LIBRARY_PACKAGES } from '../../lib/library-packages.mjs'
 import type { Resource } from '../../server/resources/types.ts'
 
 let repo: string
 beforeEach(() => {
   repo = makeFixtureRepo()
-  for (const dir of ['scripts', 'memory/crew', 'packages/org-os-kms/src']) mkdirSync(join(repo, dir), { recursive: true })
+  for (const dir of ['scripts', 'memory/crew', 'packages/org-os-kms/src', ...LIBRARY_PACKAGES.map(p => `packages/${p}`)]) mkdirSync(join(repo, dir), { recursive: true })
   for (const file of ['scripts/crew.mjs', 'scripts/doctor.mjs', 'scripts/analyze-instances.mjs', 'packages/org-os-kms/src/cli.mjs', 'packages/org-os-kms/src/framework.mjs', 'present.md']) writeFileSync(join(repo, file), '')
   writeFileSync(join(repo, 'data', 'instances.yaml'), 'instances: []\n')
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'buzz:doctor': 'node x' } }))

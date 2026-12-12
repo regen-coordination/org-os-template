@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { kmsReadSrc, kmsSrc } from '../../../server/knowledge/kms.ts'
+import { LIBRARY_PACKAGES } from '../../../lib/library-packages.mjs'
 
 const PACKAGES = fileURLToPath(new URL('../../../../', import.meta.url))
 let root: string
@@ -15,7 +16,7 @@ const skip = (src: string) => !/\/(node_modules|test)(\/|$)/.test(src.slice(PACK
 /** A folder with kms, the framework and the map package, and js-yaml installed beside them or not. */
 function vendor(name: string, installed: boolean) {
   const dir = join(root, name)
-  for (const p of ['toolkit-framework', 'org-os-kms', 'org-os-federation-map']) cpSync(join(PACKAGES, p), join(dir, 'packages', p), { recursive: true, filter: skip })
+  for (const p of LIBRARY_PACKAGES) cpSync(join(PACKAGES, p), join(dir, 'packages', p), { recursive: true, filter: skip })
   if (installed) { mkdirSync(join(dir, 'node_modules')); symlinkSync(dirname(createRequire(join(PACKAGES, 'org-os-kms', 'src', 'map.mjs')).resolve('js-yaml/package.json')), join(dir, 'node_modules', 'js-yaml'), 'dir') }
   return dir
 }
@@ -41,7 +42,7 @@ describe('where kms is read from, when packages is a link', () => {
   it('kms alone a link, to a copy with everything beside it: the instance’s own', () => {
     const own = linkKms(vendor('shared', true)); expect(kmsReadSrc(own)).toBe(kmsSrc(own))
   })
-  it.each(['org-os-federation-map', 'toolkit-framework'])('kms alone a link, to a copy with no %s beside it: not its own, whatever the instance has', gone => {
+  it.each(['org-os-federation-map', 'toolkit-framework', 'atproto-core'])('kms alone a link, to a copy with no %s beside it: not its own, whatever the instance has', gone => {
     const shared = vendor('shared', true); rmSync(join(shared, 'packages', gone), { recursive: true })
     const own = linkKms(shared); expect(kmsReadSrc(own)).not.toBe(kmsSrc(own))
   })

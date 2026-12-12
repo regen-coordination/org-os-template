@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import { LIBRARIES, ORG_TYPES, cloneCommand, cloneConfigText, defaultFolder, orgProblem, youProblem } from '../../lib/open-instance.mjs'
 import { REAL_REPO } from '../fixtures.ts'
+import { LIBRARY_PACKAGES } from '../../lib/library-packages.mjs'
 import { loadWizards } from '../../lib/wizards.mjs'
 import { siteAddressProblem } from '../../../org-os-kms/src/static/site-address.mjs'
 
@@ -69,7 +70,7 @@ describe('the config draft', () => {
 })
 
 describe('the knowledge library choice', () => {
-  const kmsPackages = { 'toolkit-framework': true, 'org-os-kms': true, 'org-os-federation-map': true } as const
+  const kmsPackages = Object.fromEntries(LIBRARY_PACKAGES.map(p => [p, true])) as Record<string, true>
   const expected: Record<string, { packages: Record<string, true>; kms: Record<string, unknown> }> = {
     plain: { packages: kmsPackages, kms: {} },
     'needs-offers': { packages: { ...kmsPackages, 'org-os-needs-offers': true }, kms: { extensions: ['org-os-needs-offers'] } },

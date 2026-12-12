@@ -12,6 +12,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY_PACKAGES, missingPackage } from '../../lib/library-packages.mjs'
 
 /** Where kms's code is. Two places, in this order: the repository this server serves (an org-os checkout carries
  *  `packages/org-os-kms` beside `packages/admin`), and then this package's own sibling — so a server started against
@@ -28,12 +29,23 @@ const SHIPPED = fileURLToPath(new URL('../../../org-os-kms/src/', import.meta.ur
  *  it the map package its page model loads (a library made before the launcher's choice carried it has none). Asked where
  *  node asks: from a file's real place, so a `packages`, or a package, that is a link counts by what it leads to. */
 function depsInstalled(repo: string): boolean {
+  if (vendorProblem(repo) !== null) return false
   try {
     const beside = dirname(realpathSync(join(repo, 'packages', 'org-os-kms')))
     return existsSync(join(beside, 'org-os-federation-map', 'src', 'layout.mjs')) && ['org-os-kms', 'toolkit-framework'].every(name => {
       createRequire(join(realpathSync(join(beside, name)), 'src', 'index.mjs')).resolve('js-yaml'); return true
     })
   } catch { return false }
+}
+
+/** A library's own kms copy that lacks a package it needs beside it (packages/admin/lib/library-packages.mjs), said as a
+ *  sentence, or null: a copy made before the shared AT Proto core joined the list has no packages/atproto-core (line c).
+ *  Asked from the copy's real place, as depsInstalled asks. Null where the library carries no kms of its own. */
+export function vendorProblem(repo: string): string | null {
+  let beside: string
+  try { beside = dirname(realpathSync(join(repo, 'packages', 'org-os-kms'))) } catch { return null }
+  const gone = LIBRARY_PACKAGES.find(name => !existsSync(join(beside, name)))
+  return gone === undefined ? null : missingPackage(gone)
 }
 
 /** Where kms's code is read from in this process: the instance's own copy, or, where that copy's one dependency is not
@@ -160,7 +172,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         publishablePublicUse: fw.PUBLISHABLE_PUBLIC_USE ?? [],
         labelFor: labels.labelFor,
         createClient: kmsReadSrc(repo) === kmsSrc(repo) ? client.createClient
-          : () => { throw new Error('This instance’s own knowledge system is not installed yet, so nothing is published from it.') },
+          : () => { throw new Error(vendorProblem(repo) ?? 'This instance’s own knowledge system is not installed yet, so nothing is published from it.') },
       },
     }
   } catch (err) {

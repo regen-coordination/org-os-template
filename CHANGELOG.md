@@ -8,6 +8,15 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### A library vendors the shared AT Proto core with kms (line c)
+
+kms now reads other accounts through `packages/atproto-core`, the one guarded reader kms and the Hub share (every
+address a host resolves to must be public, a deadline, a size cap, no redirect). What a library vendors is one list,
+`packages/admin/lib/library-packages.mjs`: `toolkit-framework`, `org-os-kms`, `atproto-core`, `org-os-federation-map`.
+A new library gets all four. **A library made before this needs `packages/atproto-core` at its next kms update**;
+until then the Hub reads it with its own kms and says "packages/atproto-core is missing: update the vendored
+packages" instead of failing to load.
+
 ### Changed
 
 - **The repository carries less of the maintainer's machine and person.** `USER.md` keeps the working
