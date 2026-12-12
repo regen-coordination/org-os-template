@@ -4,6 +4,7 @@ import { buildPortalModel } from '../../server/portal/build.ts'
 import { readPeople, type PeopleFile } from '../../server/portal/people.ts'
 import { cleanModel, leaks, pageNameProblems, sanitise, SanitiseError } from '../../server/portal/sanitise.ts'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
+import { PRIVATE_FIELDS } from '../../../show-rule/src/index.mjs'
 import { HANDLES, PORTAL_NOW, makePortalInstance, makeVendor } from './fixture.ts'
 
 const person = (handle: string): PeopleFile['people'][number] => ({ handle, title: 'A person', roles: [], consent_status: 'no' })
@@ -65,6 +66,18 @@ describe('leaks', () => {
   it('forbidden substrings are refused', () => {
     const m: any = { a: { consent_note: 'x' } }
     expect(leaks(m, cleanModel(m), [])).toContain('forbidden substring consent_note')
+  })
+
+  it.each([...PRIVATE_FIELDS])('a field the floor keeps home is refused wherever it is: %s', field => {
+    const m: any = { projects: [{ name: 'Seed library', more: { [field]: 'SECRET-VALUE' } }] }
+    const problems = leaks(m, cleanModel(m), [])
+    expect(problems).toContain(`private field ${field}`)
+    expect(problems.join('\n')).not.toContain('SECRET-VALUE')
+  })
+
+  it('a word a private field is named by is a word: in a title, a kind or an address it is not refused', () => {
+    const m: any = { documents: [{ title: 'Release notes, and the tensions and uncertainty in them', kind: 'notes', url: 'https://x.example/notes/interpretation' }] }
+    expect(leaks(m, cleanModel(m), [])).toEqual([])
   })
 })
 
