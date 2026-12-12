@@ -76,7 +76,7 @@ export function BoardPage({ title, part, back }: { title: string; part: { title:
         <p className="wall-back"><a href={back}>{`← ${title}`}</a></p>
         <h1 className="portal-h1">{part.title}</h1>
         {part.lead && <p className="portal-desc">{part.lead}</p>}
-        {board.caveats && <p className="wall-caveats wall-shelf-n">{board.caveats}</p>}
+        {board.caveats && <p className="wall-shelf-n">{board.caveats}</p>}
         <p className="wall-shelf-n">{notes ? counted(rows.length, 'note') : counted(rows.length, 'line')}</p>
         <div className="wall-table-f" tabIndex={0} role="region" aria-label={`${part.title}, the whole table`}>
           <table className="wall-table"><thead><tr>{['What', 'Whose', 'Subject', 'Kind', 'When', 'It says'].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
@@ -241,7 +241,7 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
         {board.locked ? <Locked text={board.locked} /> : <Waiting waits={board.waits!} />}
       </div> : <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
-        {board.caveats && <p className={look ? 'wall-caveats wall-shelf-n' : 'portal-lead'}>{board.caveats}</p>}
+        {board.caveats && <p className={look ? 'wall-shelf-n' : 'portal-lead'}>{board.caveats}</p>}
         {!look && control}
         {look && control && <div className="wall-tools">{control}</div>}
         {look && mixed(board) && <fieldset className="wall-filter"><legend>Show</legend>{FILTERS.map(([k, w]) => <label key={k}><input type="radio" className={`wall-f-${k}`} name={`show-${id}`} value={k} defaultChecked={k === 'all'} />{w}</label>)}</fieldset>}
