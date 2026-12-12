@@ -161,6 +161,17 @@ test('F9: a source system whose steward is a free name is withheld with the reas
   assert.equal(JSON.stringify(p.withheld).includes('Some Free Name'), false, 'the reason names no one');
 });
 
+// Round two (library brief s.3, the public copy of an agent's note, 959fdcd9): an agent's note meets the same floor as any
+// other: a steward that is a free name stays home, and no caveat written is published and counted, never refused.
+test('round two: an agent\u2019s note passes the floor as any note does: its free-name steward stays home, its unwritten caveat is counted', () => {
+  const note = item('agent-note', { type: 'encyclopedia-entry', page_type: 'concept', ai_assisted: true, maturity: 'draft', steward: 'Some Free Name' }, 'encyclopedia-entry');
+  const p = planPublish({ items: [note], manifest: empty, did: DID, authority: AUTH, stewards: { named: ['Field steward'] } });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  assert.deepEqual(p.create.map((c) => c.slug), ['agent-note']);
+  assert.equal('steward' in p.create[0].record, false); assert.equal(p.dropped.steward, 1);
+  assert.equal(p.caveat_missing, 1);
+});
+
 test('F7 as changed: no caveat written is published and counted; with publish.require_caveat, withheld with the reason', () => {
   const bare = item('bare'); const written = item('written', { caveat: 'invented for a test' });
   const p = planPublish({ items: [bare, written], manifest: empty, did: DID, authority: AUTH });
