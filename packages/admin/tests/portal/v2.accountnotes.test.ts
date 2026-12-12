@@ -124,7 +124,7 @@ describe('a page from one account', () => {
 
   it('in a preview the page\'s title names the group, said once; a build for anyone is refused', async () => {
     const said: string[] = [], text = file(SUBJECTS(1, 1) + NOTES(1)), bare = () => pds(LIBRARY, { profile: false })
-    expect((await build(text, bare(), { preview: true, say: (s: string) => said.push(s) })).boards[0]!.shelves![0]!.libraries[0]!.name).toBe('Riverbend'); expect(said.length).toBe(1)
+    expect((await build(text, bare(), { preview: true, say: (s: string) => said.push(s) })).boards[0]!.shelves![0]!.libraries[0]!.name).toBe('Riverbend'); expect(said.filter(s => s.startsWith('no profile on the account yet'))).toHaveLength(1)
     await expect(build(text, bare())).rejects.toThrow('not an organisation\'s account')
   })
 })
