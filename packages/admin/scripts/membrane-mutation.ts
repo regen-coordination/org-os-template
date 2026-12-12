@@ -1,6 +1,6 @@
 /** The mutation check (spec 2026-11-27 §3.4, test 3): the membrane must be what keeps private items off a page.
- *  In a temporary copy of packages/admin (never the working tree), the one projection line in
- *  server/portal/v2/membrane.ts is replaced with `return raw`; the hostile config suite must then fail. Exits 0
+ *  In a temporary copy of packages/admin and the packages it imports (never the working tree), the one projection line
+ *  in packages/portals/src/membrane.ts (moved there in line c, step c) is replaced with `return raw`; the hostile config suite must then fail. Exits 0
  *  when it does (the membrane is load-bearing), 1 when it still passes (the suite tests nothing), 2 on a setup
  *  fault. Run once per change to the membrane module: `npx tsx scripts/membrane-mutation.ts`. */
 import { spawnSync } from 'node:child_process'
@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 const admin = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LINE = 'return RULES[why](raw) // MEMBRANE: the one projection'
 const SUITE = 'tests/portal/v2.hostile.test.ts'
+/** What admin reaches by relative path outside its own folder (line c): copied beside the copy, so it resolves as here. */
+const SIBLINGS = ['portals', 'show-rule', 'toolkit-framework', 'atproto-core', 'org-os-kms', 'org-os-federation-map']
 
 export function mutate(source: string): string {
   if (source.split(LINE).length !== 2) throw new Error(`membrane.ts holds the projection line ${JSON.stringify(LINE)} not exactly once`)
@@ -29,8 +31,10 @@ function main(): number {
       cpSync(join(admin, p), join(copy, p), { recursive: true, filter: s => !/\/node_modules(\/|$)/.test(s) && !/\/app\/dist(\/|$)/.test(s) })
     }
     symlinkSync(join(admin, 'node_modules'), join(copy, 'node_modules'))
+    // the packages admin imports by relative path (line c): the membrane itself, the show rule, the floor and the core
+    for (const p of SIBLINGS) cpSync(join(admin, '..', p), join(root, 'packages', p), { recursive: true, filter: s => !/\/node_modules(\/|$)/.test(s) })
     if (existsSync(join(admin, '..', '..', 'node_modules'))) symlinkSync(join(admin, '..', '..', 'node_modules'), join(root, 'node_modules'))
-    const file = join(copy, 'server', 'portal', 'v2', 'membrane.ts')
+    const file = join(root, 'packages', 'portals', 'src', 'membrane.ts')
     writeFileSync(file, mutate(readFileSync(file, 'utf8')))
     const r = spawnSync('npx', ['vitest', 'run', SUITE], { cwd: copy, encoding: 'utf8', env: { ...process.env, CI: '1' } })
     const out = `${r.stdout}\n${r.stderr}`

@@ -1,0 +1,290 @@
+/** The membrane in code (spec 2026-11-27 §3.4), in one module. An item reaches a board only as `Admitted`, and
+ *  `admit(why, raw)` is its only maker: an adapter reads what its source holds and hands the raw read over with the
+ *  reason it may be shown; the rule for that reason (`RULES`) checks it and returns only the fields a page may draw.
+ *  Adapters read; the membrane decides and picks. A config names a source kind, never a reader, so nothing in a
+ *  portal file can reach a record this module would not let through.
+ *
+ *  The mutation check (packages/admin/scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
+ *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
+import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
+import { countryOf } from './place.ts'
+// types only, erased when it runs: shape.ts reads yaml, so it stays in admin until line d (README)
+import type { ListItem, ShelfNote } from '../../admin/server/portal/v2/shape.ts'
+// The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
+// network's lexicon authority is one name (S2).
+import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../show-rule/src/index.mjs'
+
+export class MembraneError extends Error {}
+const reasons = new WeakMap<object, Why>()
+/** The title each admitted note shows. */
+const titles = new WeakMap<object, string | undefined>()
+const cards = new WeakMap<object, WallCard>()
+const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
+const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
+export { NETWORK }
+
+const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
+const day = dayOf
+/** Only the display fields, each a string; nothing else leaves. */
+function item(fields: Record<string, unknown>): WallItem {
+  const out: WallItem = {}
+  for (const k of ['title', 'text', 'caption', 'meta'] as const) { const v = word(fields[k]); if (v) out[k] = v }
+  const href = https(fields.href); if (href) out.href = href
+  const begin = https(fields.begin); if (begin) out.begin = begin
+  const image = word(fields.image); if (image && !image.startsWith('/') && !image.split('/').includes('..') && !/^[a-z]+:/i.test(image)) out.image = image
+  const d = day(fields.date); if (d) out.date = d
+  return out
+}
+const KIND_WORDS: Record<string, string> = {
+  'xyz.regencoordination.kb.claimEvidence': 'claim', 'xyz.regencoordination.kb.conceptLineage': 'lineage', 'xyz.regencoordination.kb.encyclopediaEntry': 'entry',
+  [`${NETWORK}.need`]: 'need', [`${NETWORK}.offer`]: 'offer', 'app.certified.actor.organization': 'Certified profile',
+}
+/** A note's kind, by the last name of its record's type, whoever publishes that type. */
+const NOTE_KIND_OF: Record<string, NoteKind> = { encyclopediaEntry: 'entry', claimEvidence: 'claim', conceptLineage: 'lineage', signal: 'signal' }
+export const kindWord = (collection: string) => KIND_WORDS[collection] ?? (collection.split('.').pop() ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+export const dateOfRecord = (r: Record<string, unknown>): string | undefined => { for (const k of ['createdAt', 'last_reviewed']) { const s = word(r[k]); if (s && ISO.test(s) && !Number.isNaN(Date.parse(s))) return s } return undefined }
+
+/** A record an account published, as the index or the account read it: who published it, and the record. */
+export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown>; made?: typeof MADE }
+// The members' layer (which collections a public page may draw, and which only members may) is the show rule's
+// (line c, STEP-C §3); re-exported for the engine's callers.
+export { isNote, mayDraw, mayDrawForMembers }
+/** The marker of what an adapter counted or joined itself. A record cannot carry it: it is an object only this module has. */
+export const MADE = Symbol('made by the adapter')
+
+/** A note's public_use, in either spelling of the key: one of the gate's words, or nothing. Two that disagree are nothing. */
+function publicUse(r: Record<string, unknown>): string | undefined {
+  const said = ['public_use', 'publicUse'].filter(k => r[k] !== undefined).map(k => r[k])
+  return said.length > 0 && said.every(u => u === said[0] && typeof u === 'string' && PUBLIC_USE.includes(u)) ? said[0] as string : undefined
+}
+// Drafts: what a page says of a note's review, from the show rule (line c, STEP-C §3); re-exported for the Hub's callers.
+export { hasReview, markOf }
+const kept = (r: Record<string, unknown>) => !['held', 'deprecated', 'archived'].includes(String(r.maturity ?? ''))
+
+/** One public record, or nothing: a member the index reads and who has not asked not to be connected; a need or
+ *  offer only while open; a note only with a public_use in the gate's words. What a group wrote about itself or its work
+ *  (a description, a summary, a text, an update's title) is not read here. */
+function publicRecord(raw: RawRecord): WallItem | null {
+  const { member, collection, record } = raw
+  if (!member || member.connect === false) return null
+  // what the index adapter counted or joined from records it read (a member's card, a topic, an edge): display
+  // fields only, the publisher still one the index reads
+  if (raw.made === MADE) return item(record)
+  if (!mayDraw(collection)) return null
+  if (collection === `${NETWORK}.profile`) return item({ title: word(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
+  if (collection === 'app.certified.actor.organization') {
+    const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))
+    return item({ title: word(record.displayName) ?? word(record.name) ?? member.name, href: site, meta: 'its Certified profile' })
+  }
+  if (collection === `${NETWORK}.link`) {
+    const rel = word(record.relation)
+    return item({ title: member.name, text: word(record.network) ?? word(record.subject), meta: rel === 'memberOf' ? 'member of' : rel === 'hasMember' ? 'has member' : rel === 'peerOf' ? 'peer of' : rel })
+  }
+  if (collection === `${NETWORK}.need` || collection === `${NETWORK}.offer`) {
+    if (record.status !== 'open') return null
+    return item({ title: kindWord(collection), text: record.title, meta: member.name, date: dateOfRecord(record) })
+  }
+  // an update on a group's work: the group, the date and where it was published (LD-2026-055 item 2), never its own title
+  if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
+  const use = publicUse(record)
+  if (!use || !kept(record)) return null
+  // a note shared with a caveat (LD-2026-081 item 14): its own, cut to a row's length, or the short mark; one that says
+  // to ask first is not drawn
+  const caveat = caveatOf({ ...record, public_use: use })
+  if (caveat && 'hide' in caveat) return null
+  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: [member.name, markOf(use, record.ai_assisted === true, hasReview(record)), caveat?.row].filter(Boolean).join(' · '), date: dateOfRecord(record), href: record.url })
+}
+
+/** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
+ *  address, a payout route, a reviewer or a person. */
+export interface RawFunding { kind: 'funder' | 'pool' | 'call'; entry: Record<string, unknown> }
+function fundingEntry(raw: RawFunding): WallItem | null {
+  const e = raw.entry
+  if (e.withdrawn_at !== undefined || (e.status !== undefined && e.status !== 'reviewed')) return null
+  const src = https(e.source)
+  const meta = ['read', src ? `from ${new URL(src).host}` : undefined, day(e.retrieved_at)].filter(Boolean).join(' · ')
+  const closes = day(e.closes)
+  const what = raw.kind === 'call' ? (closes ? `open call, closes ${closes}` : 'open call') : raw.kind
+  return item({ title: word(e.name) ?? word(e.title), meta: `${what} · ${meta}`, href: e.url ?? e.homepage })
+}
+
+/** How a note was read, for a line of its own and for one that follows the library's name. */
+/** A collection note's kind (wall6): what its file says, or a site where it was read from one and says none. */
+const kindOfNote = (n: ShelfNote): NoteKind | undefined => n.kind ?? (n.how === 'site' && n.href ? 'site' : undefined)
+const HOW_READ: Record<ShelfNote['how'], readonly [string, string]> = {
+  site: ['read on its public site', 'via its public site'], files: ['read from its own files', 'via its own files'], account: ['read from its own account', 'via its own account'], test: ['read from a test account', 'via a test account'],
+}
+/** The reading's word for what a date is of, in a reader's. Any other word is not repeated. */
+const DATED = new Map<unknown, NonNullable<WallItem['dated']>>([['reviewed', 'reviewed'], ['firstSeen', 'first read'], ['created', 'posted']])
+/** Any of these on a note says it was published on another group's behalf (kms claims): it is not the group's own. */
+const CLAIMED = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_on', 'publisher', 'superseded_by']
+
+const RULES: { [W in Why]: (raw: any) => object | null } = {
+  // Everything in a portal file is published with it: its own items, display fields only.
+  'in the portal file': (raw: ListItem) => {
+    if (raw.read === undefined) return item(raw as Record<string, unknown>)
+    const out = item({ ...raw, date: raw.read })
+    if (out.date) out.dated = 'read'
+    return out
+  },
+  'development record, public fields': (raw: Record<string, unknown>) => {
+    if (typeof raw?.standing !== 'string' || !(STANDINGS as readonly string[]).includes(raw.standing)) throw new MembraneError(`a standing must be one of ${STANDINGS.join(', ')}`)
+    if (typeof raw.layer !== 'string' || raw.layer.trim() === '') throw new MembraneError('a project record names its layer')
+    return { word: raw.standing as Standing, layer: raw.layer }
+  },
+  'a public repository': (raw: { field: 'address' | 'licence' | 'release'; repo: Record<string, any>; release?: Record<string, any> }) => {
+    if (raw.repo?.private !== false || !https(raw.repo.html_url)) throw new MembraneError('not a public repository')
+    if (raw.field === 'address') return item({ title: 'Repository', text: raw.repo.full_name, href: raw.repo.html_url })
+    if (raw.field === 'licence') { const s = word(raw.repo.license?.spdx_id); return item({ title: 'Licence', text: s && s !== 'NOASSERTION' ? s : 'no licence file' }) }
+    return raw.release && word(raw.release.tag_name) ? item({ title: 'Latest release', text: raw.release.tag_name, date: raw.release.published_at, href: raw.release.html_url }) : null
+  },
+  'a published portal': (raw: { name: string; audience: string; title: string; headline: string; url?: string }) => {
+    if (raw.audience !== 'public') throw new MembraneError(`portals/${raw.name}.yaml is a members portal; a public page cannot point to it`)
+    return item({ title: raw.title, text: raw.headline, href: raw.url })
+  },
+  'published to the index': publicRecord,
+  'on the account': publicRecord,
+  'read from public pages': fundingEntry,
+  // the network's reading of Certified: a group's name, country (never the place as written: it may be an address), kinds, point and page; an update's group, date and link.
+  // What a group wrote of itself or its work (`asPublished`, an older reading's `title` and `text`) is never read by this rule.
+  'read from Certified': (raw: { of: 'group' | 'update'; record: Record<string, any> }) => {
+    const link = https(raw.record.short?.link)
+    if (!link) return null
+    if (raw.of === 'update') return item({ title: raw.record.short.group, date: raw.record.short.date, href: link })
+    const out = item({ title: raw.record.name, text: countryOf(raw.record.place?.name), meta: (Array.isArray(raw.record.types) ? raw.record.types : []).filter((t: unknown) => typeof t === 'string' && /^[a-z][a-z-]{0,39}$/.test(t)).join(', '), href: link })
+    const { lat, lon } = raw.record.place ?? {}
+    // a place that gives no country gives no point either: nothing else says where it is
+    // about 10 km, cut by the reading and never here: a finer one is no point (the operator, 29 Nov 2026); 0,0 is a map's empty form
+    const cut = (n: unknown, max: number): n is number => typeof n === 'number' && Math.abs(n) <= max && n === Math.round(n * 10) / 10
+    if (out.text && cut(lat, 90) && cut(lon, 180) && !(lat === 0 && lon === 0)) out.at = [lat, lon]
+    return out
+  },
+  // a library's own public files: the note's title, its date and where it is, with what its public_use says of review.
+  // The title is the one thing here the group wrote. It is the reading's `short.title`, which it gives only to a note the
+  // group published itself (READS.md 4b), never `asPublished.title`. It shows by LD-2026-055 item 5, after the names
+  // in the people file have been looked for in it (titles.ts). The summary does not.
+  'published as plain files': (raw: Record<string, any>) => {
+    const use = publicUse(raw) ?? '', link = https(raw.short?.link)
+    if (!link || !PUBLIC_USE.includes(use) || !kept(raw)) return null
+    // the reading gives no day of a note that says both, so its own word stands for the day; an older one has that word alone
+    const said = raw.review === 'unclear' || raw.review === 'reviewed'
+    const unknown = raw.review !== undefined && !said && raw.review !== 'unreviewed'
+    const mark = unknown ? 'unreviewed' : raw.aiAssisted === undefined && raw.review === 'unclear' ? markOf(use, true, true) : markOf(use, raw.aiAssisted === true, said && reviewGiven(raw))
+    const group = word(raw.short?.group), title = word(raw.short?.title)
+    if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
+    const caveat = caveatOf({ public_use: use, caveat: raw.caveat })
+    if (caveat && 'hide' in caveat) return null
+    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark, caveat?.row].filter(Boolean).join(' · ') })
+    const dated = out.date ? DATED.get(raw.short?.dateKind) : undefined
+    // only what a person reviewed is said to be reviewed: not what is marked, nor what carries a day and no review
+    if (dated && (dated !== 'reviewed' || (!mark && raw.review === 'reviewed' && reviewGiven(raw)))) out.dated = dated
+    return out
+  },
+  // the group's own note, as it published it: its title, its review and where it is; nothing it says of who found it
+  'this group’s own library': (raw: { note: Record<string, unknown>; home: Record<string, unknown>; href?: unknown }) => {
+    const both = [raw.note, raw.home], title = word(raw.note.title)
+    if (!title || !both.every(r => publicUse(r) && kept(r) && !CLAIMED.some(k => Object.hasOwn(r, k)))) return null
+    const mark = both.some(r => unreviewed(publicUse(r)!)) ? 'unreviewed' : markOf(undefined, both.some(r => r.ai_assisted === true), both.every(hasReview))
+    const caveat = caveatOf({ public_use: publicUse(raw.note), caveat: raw.note.caveat })
+    if (caveat && 'hide' in caveat) return null
+    // a day of review shows only where both records have a maturity a review gives: an earlier answer may have written it
+    const out = item({ title, href: raw.href, meta: [mark, caveat?.row].filter(Boolean).join(' · ') || undefined, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
+    if (out.date) out.dated = 'reviewed'
+    return out
+  },
+  // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
+  'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
+  // a note of a commons (spec 2026-11-29 §9): the keeper of the page read it and wrote where, how and when. Its title is
+  // another group's, so it is checked against the people file as any note's is. The record names the library and the note.
+  'read for a collection': (raw: { as: 'collections' | 'record'; shelf: unknown; note: ShelfNote }) => {
+    const n = raw.note, [how, via] = HOW_READ[n.how]
+    // what the note's own line says beside it is said on the page, or the note is not on it (the file is refused: shape.ts)
+    const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · ') || undefined
+    const out = raw.as === 'record'
+      ? item({ title: n.library, text: n.title, caption: via, meta: mark, href: n.href, date: n.read })
+      : item({ title: n.title, text: `${word(n.library)} · ${how}`, meta: mark, href: n.href, date: n.read })
+    if (out.date) out.dated = 'read'
+    const shelf = word(raw.shelf), library = word(n.library)
+    if (shelf) out.shelf = shelf
+    if (library) out.library = library
+    if (n.how === 'test') out.test = true
+    const kind = kindOfNote(n); if (kind) out.noteKind = kind
+    return out
+  },
+  // a note of the index among its subject's: the same record, the same rule, its title first and its library beside it
+  'a note of a collection': (raw: RawRecord) => {
+    const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
+    if (!ok?.text || !raw.member) return null
+    // a tile quotes nothing (Luiz, 3 Dec): a caveat is a short mark on it, never its words
+    const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    if (shelf) out.shelf = shelf
+    out.library = raw.member.name
+    // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
+    const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(raw.record.url) ? 'site' : undefined)
+    if (kind) out.noteKind = kind
+    if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
+    return out
+  },
+  'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
+    const d = day(raw.start)
+    return d ? item({ title: raw.summary, date: d, href: raw.url }) : null
+  },
+}
+
+/** An address of another's as a link: https, a name and not a number, nothing before it or after its host. */
+const site = (v: unknown): { host: string; href: string } | undefined => {
+  const s = https(v); if (!s) return undefined
+  try { const u = new URL(s); return /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(u.hostname) && !u.port && !u.username && !u.password ? { host: u.hostname.replace(/^www\./, ''), href: s } : undefined } catch { return undefined }
+}
+/** The card of a note of the index: what it is, where and how it was read, and its review. Nothing of what it says. */
+function cardOfRecord(raw: RawRecord): WallCard | undefined {
+  const r = raw.record, title = word(r.title) ?? word(r.name) ?? word(r.displayName)
+  if (!title || !raw.member) return undefined
+  const caveat = caveatOf({ ...r, public_use: publicUse(r) })
+  const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
+  // a card quotes nothing (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC): the standard sentence, or 'with a caveat', never its words
+  return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
+    ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
+}
+
+/** The one projection: what the rule for `why` lets through of `raw`, or nothing. */
+export function project(why: Why, raw: unknown): object | null {
+  return RULES[why](raw) // MEMBRANE: the one projection
+}
+
+export function admit(why: 'development record, public fields', raw: unknown): Admitted<{ word: Standing; layer: string }>
+export function admit(why: Why, raw: unknown): Admitted<WallItem> | null
+export function admit(why: Why, raw: unknown): object | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError(`admit: what was read for "${why}" is not an item`)
+  const out = project(why, raw)
+  if (out === null) return null
+  reasons.set(out, why)
+  if (why === 'published as plain files' || why === 'this group’s own library') titles.set(out, (out as WallItem).title)
+  else if (why === 'a note of a collection') titles.set(out, (out as WallItem).title)
+  else if (why === 'read for a collection') {
+    const n = (raw as { note: ShelfNote }).note
+    titles.set(out, word(n.title))
+    const mark = [n.review === 'unreviewed' ? 'unreviewed' : n.review === 'unclear' ? UNCLEAR : undefined, word(n.caveat)].filter(Boolean).join(' · '), at = site(n.href)
+    cards.set(out, { title: n.title, library: n.library, ...(word((raw as { shelf?: unknown }).shelf) ? { subject: word((raw as { shelf?: unknown }).shelf)! } : {}), ...(kindOfNote(n) ? { kind: kindOfNote(n)! } : {}), how: HOW_READ[n.how][0], read: n.read, ...(mark ? { review: mark } : {}), ...(at ? { href: at.href } : {}) })
+  }
+  else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
+  if (why === 'a note of a collection' || (why === 'published to the index' && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection)))) { const c = cardOfRecord(raw as RawRecord); if (c) cards.set(out, c) }
+  return out
+}
+
+/** Why an item was let through; undefined for anything `admit` did not make. */
+export const whyOf = (x: object): Why | undefined => reasons.get(x)
+
+/** The card of a note `admit` made, where it has one. */
+export const cardOf = (x: object): WallCard | undefined => cards.get(x)
+
+/** Which admitted items are notes, and the title each shows: what titles.ts looks for names in. */
+export const isNoteItem = (x: object): boolean => titles.has(x)
+export const noteTitle = (x: object): string | undefined => titles.get(x)
+
+/** The `list` source: items written in the portal file itself. */
+export function readList(spec: { list: ListItem[] }): Admitted<WallItem>[] {
+  return spec.list.map(i => admit('in the portal file', { ...i })).filter((x): x is Admitted<WallItem> => x !== null)
+}

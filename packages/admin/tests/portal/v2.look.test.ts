@@ -17,7 +17,7 @@ import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */
 const LOOK = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']
-const assets = fileURLToPath(new URL('../../server/portal/v2/assets/', import.meta.url))
+const assets = fileURLToPath(new URL('../../../portals/assets/', import.meta.url))
 const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', OFF = 'did:plc:cccccccccccccccccccccccc'
 function reads() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-look-')), files: Record<string, string> = {}

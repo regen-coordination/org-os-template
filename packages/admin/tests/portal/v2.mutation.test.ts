@@ -7,7 +7,7 @@ import { mutate } from '../../scripts/membrane-mutation.ts'
  *  would leave the check with nothing to remove. (The check itself runs once per change to the membrane, by hand:
  *  `npx tsx scripts/membrane-mutation.ts`; it spawns its own suite run in a temporary copy.) */
 describe('the membrane mutation check', () => {
-  const src = readFileSync(fileURLToPath(new URL('../../server/portal/v2/membrane.ts', import.meta.url)), 'utf8')
+  const src = readFileSync(fileURLToPath(new URL('../../../portals/src/membrane.ts', import.meta.url)), 'utf8')
   it('finds the one projection line, and removes it', () => {
     const m = mutate(src)
     expect(m).not.toContain('return RULES[why](raw)')

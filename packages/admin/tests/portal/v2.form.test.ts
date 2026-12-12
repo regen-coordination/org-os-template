@@ -99,7 +99,7 @@ describe('how the groups are tied', () => {
     const [a, b, c] = [n('Alder Commons'), n('Birch Library'), n('Cedar Group')]
     expect(p).toContain(`#${id}:has([data-n=${a}]:is(:hover, :focus-visible)) :is([data-a=${a}], [data-b=${a}], [data-n=${a}], [data-n=${b}]) { --wall-lit: 1; }`)
     expect(p).not.toMatch(new RegExp(`#${id}:has\\(\\[data-n=${a}\\][^}]*\\[data-n=${c}\\]`))
-    const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+    const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/wall.css', import.meta.url)), 'utf8')
     expect(css).toMatch(/\[data-wall\] \.wall-ties-f:has\(\.wall-tie-g:is\(:hover, :focus-visible\)\) :is\(\.wall-tie, \.wall-tie-g\) \{[^}]*opacity: var\(--wall-lit, \.14\)/)
   })
   it('on a phone it is a ledger: a row for each group, most tied first, saying in words whom it names and who names it', async () => {
@@ -107,7 +107,7 @@ describe('how the groups are tied', () => {
     const rows = [...p.matchAll(/<li class="wall-tie-row[^"]*">([\s\S]*?)<\/li>/g)].map(m => text(m[1]!).trim())
     expect(rows).toEqual(['Alder Commons names 1 · named by 2 · 1 both sides', 'Birch Library names 1 · named by 1 · 1 both sides', 'Cedar Group names 1'])
     expect(p).toMatch(/<div class="wall-tie-ledger"[^>]*><svg class="wall-tie-gutter"[^>]*aria-hidden="true">/)
-    const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+    const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/wall.css', import.meta.url)), 'utf8')
     expect(css).toMatch(/\[data-wall\] \.wall-tie-ledger \{[^}]*display: none/)
     expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*\[data-wall\] \.wall-ties \.wall-ties-f \{ display: none; \}[^@]*\[data-wall\] \.wall-tie-ledger \{ display: grid;/)
   })
@@ -225,7 +225,7 @@ describe('the drawing of the ties', () => {
   })
   it('on a phone it is as wide as can be read, and scrolls in its own frame, by keyboard too', async () => {
     const p = pane(html(await build(TIES, { index: reading({ links: [[A, B]] }) })), 'map'); expect(p).toMatch(/<div class="wall-ties-f" id="[^"]+" tabindex="0" role="group" aria-label="The drawing, which scrolls sideways where it is wider than the page">\s*<svg/)
-    const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8'); expect(css).toMatch(/\.wall-ties-f \{[^}]*overflow-x: auto/); expect(css).toMatch(/@media[^{]*\{[^@]*\.wall-ties svg \{ min-width: 7\d\dpx/)
+    const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/wall.css', import.meta.url)), 'utf8'); expect(css).toMatch(/\.wall-ties-f \{[^}]*overflow-x: auto/); expect(css).toMatch(/@media[^{]*\{[^@]*\.wall-ties svg \{ min-width: 7\d\dpx/)
   })
   it('uses its frame: nine groups reach across most of it', () => { const P = [...layTies(names, ties).values()], x = P.map(p => p.x), y = P.map(p => p.y); expect(Math.max(...x) - Math.min(...x)).toBeGreaterThan(640); expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(360) })
   it('a name is crossed by few lines: in nine groups and ten ties, at most two', () => {
@@ -355,7 +355,7 @@ describe("what it runs on: the tools it reads, and a second row of those that wo
 // designed as in the previous mockups - ie the knowledge collection board, toggles/details on the boards, blocks in boards 8
 // and 9". Each board below is drawn as wall6 (docs/temp/2026-12-07-wall6) draws it; the words stay the file's.
 describe('the boards drawn as wall6 draws them (8 Dec 2026)', () => {
-  const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+  const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/wall.css', import.meta.url)), 'utf8')
   const RUNS = `  - kind: runs\n    source: { list: [{ title: org-os, text: Files a group owns., href: "https://org-os.example" }, { title: The network index, text: Reads what groups publish. }, { title: Libraries (kms), text: Notes for public use. }, { title: Certified, text: Accounts and updates., href: "https://certified.example" }, { title: Loom, text: A tool for partners., caption: nothing read }] }\n    alongside:\n      - { title: Field App, text: Sightings., href: "https://field.example" }\n`
   it('what it runs on is one joined grid of its tools, each a link where it has an address, its source marked, its own line at its foot', async () => {
     const h = html(await build(RUNS))

@@ -86,7 +86,7 @@ describe('wall6: each tile has the face of its note\'s kind', () => {
 })
 
 describe('wall6: how the faces and a note\'s card are drawn in the six themes', () => {
-  const css = readFileSync(fileURLToPath(new URL('../../server/portal/v2/assets/wall.css', import.meta.url)), 'utf8')
+  const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/wall.css', import.meta.url)), 'utf8')
   it('each kind has its own face in the themes\' stylesheet', () => {
     for (const k of ['claim', 'site', 'signal', 'lineage']) expect(css, k).toContain(`[data-wall] .wall-face-${k} {`)
     expect(css).toContain('[data-wall] .wall-face-k {'); expect(css).toContain('[data-wall] .wall-face-host {')
