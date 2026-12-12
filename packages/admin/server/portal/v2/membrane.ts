@@ -11,7 +11,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, CAVEAT_UNWRITTEN, CAVEAT_MARK, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -216,7 +216,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
     if (!ok?.text || !raw.member) return null
     const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
-    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'row' in caveat && caveat.row === CAVEAT_MARK ? caveat.row : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), // a tile quotes nothing: only the short mark (held for p7D) shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), // a tile quotes nothing (Luiz, 3 Dec): a short mark only shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
     // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
@@ -242,9 +242,8 @@ function cardOfRecord(raw: RawRecord): WallCard | undefined {
   if (!title || !raw.member) return undefined
   const caveat = caveatOf({ ...r, public_use: publicUse(r) })
   const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
-  // the opened card says only the standard sentence: a record's own caveat is its text, and a card quotes nothing (7 Dec;
-  // tests/portal/v2.cards 'never says its caveat'): held for p7D
-  return { title, library: raw.member.name, ...(caveat && 'open' in caveat && caveat.open === CAVEAT_UNWRITTEN ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
+  // a card quotes nothing (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC): the standard sentence, or 'with a caveat', never its words
+  return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: 'read from the network index',
     ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { admit, cardOf } from '../../server/portal/v2/membrane.ts'
-import { CAVEAT_MARK, CAVEAT_UNWRITTEN } from '../../../show-rule/src/caveat.mjs'
+import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN } from '../../../show-rule/src/caveat.mjs'
 
 /** A note shared with a caveat (LD-2026-081 item 14; p7D, 12 Dec 2026 05:21 UTC): in a row or on a tile, its own caveat
  *  cut to a row's length or the short mark; where it is opened, its own in full or the standard sentence; a caveat that
@@ -16,12 +16,14 @@ describe('a note shared with a caveat', () => {
     expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat' }))!)?.caveat).toBe(CAVEAT_UNWRITTEN)
   })
 
-  it('its own: cut to 280 in a row; the opened card does not quote it (a card quotes nothing)', () => {
+  it('its own: cut to 280 in a row; on its card, \'with a caveat\' and none of its words (a card quotes nothing)', () => {
     expect(meta({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })).toBe('Valley Commons · Figures from 2024.')
     const long = 'y'.repeat(400)
     expect(meta({ public_use: 'ok-with-caveat', caveat: long })!.split(' · ').pop()!.length).toBe(280)
-    expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: long }))!)?.caveat).toBeUndefined()
-    expect((admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })) as { meta?: string }).meta).not.toContain('Figures')
+    expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: long }))!)?.caveat).toBe(CAVEAT_WRITTEN)
+    const tile = (admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })) as { meta?: string }).meta!
+    expect(tile).toContain(CAVEAT_WRITTEN); expect(tile).not.toContain('Figures')
+    expect(JSON.stringify(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' }))!))).not.toContain('Figures')
     expect((admit('a note of a collection', rec({ public_use: 'ok-with-caveat' })) as { meta?: string }).meta).toContain(CAVEAT_MARK)
   })
 
