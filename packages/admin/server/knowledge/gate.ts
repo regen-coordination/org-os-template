@@ -124,7 +124,7 @@ export async function publishPlan(repo: string, opts: { now?: string } = {}): Pr
   const leaves = [...manifestSlugs.keys()].filter(s => !selectedSlugs.has(s)).length
   const refused = role === 'canon'
     ? `this instance is a canon: it publishes nothing itself. Run \`export\` here, then \`publish\` in its public plane (${str(asObject(asObject(config.planes).public).instance) ?? 'its public plane'}).`
-    : (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
+    : k.peopleProblem?.(config) || (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
   const calls = [
     { n: 1, what: 'One index, and a page per kind', where: `${plane}/index.html · ${plane}/k/` },
     { n: 2, what: 'A page and an API object per selected entry', where: `${plane}/k/ · ${plane}/api/` },

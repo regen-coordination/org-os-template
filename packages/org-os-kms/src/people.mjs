@@ -8,12 +8,16 @@ import yaml from 'js-yaml';
 /** Where a loaded config carries what `peopleNames` gave. A symbol: no file or report written from a config holds it. */
 export const PEOPLE = Symbol.for('org-os-kms.people');
 
+/** Why nothing may be published from this config, or null: the people file it names could not be read. */
+export const peopleProblem = (config) => config?.[PEOPLE]?.problem ?? null;
+
 /** → null where kms.yaml names no people file; else { names, problem }: each person's title, full name, aliases and handle,
- *  and a sentence where the file could not be read (it is private, so a machine that only publishes may not have it). */
+ *  and a sentence where the file could not be read. A file that is named and not read stops publishing (src/ops.mjs), as it
+ *  stops a portal's build: nobody can tell then whether a steward is a person. */
 export function peopleNames(dir, config = {}) {
   const rel = config.portal?.people;
   if (typeof rel !== 'string' || !rel.trim()) return null;
-  const none = (why) => ({ names: [], problem: `the people file kms.yaml names (portal.people) ${why}, so no steward was compared with the people in it` });
+  const none = (why) => ({ names: [], problem: `the people file kms.yaml names (portal.people) ${why}, so no steward can be compared with the people in it` });
   const from = relative(resolve(dir), resolve(dir, rel.trim()));
   if (isAbsolute(rel.trim()) || from === '..' || from.startsWith(`..${sep}`) || isAbsolute(from)) return none('is outside this library');
   const file = join(dir, rel.trim());

@@ -15,7 +15,7 @@ _(Append changes here as they land.)_
 - **A library with no account follows the same two rules as one with an account.** A source system whose steward cannot go out, and, with `publish.require_caveat: true`, a note with no caveat written, are left
   out of the public files too. The publish report names them with the reason, and gives the fields left out and the caveats not written as counts.
 - **A person is never published as a steward**, even when listed under `publish.stewards`: where `kms.yaml` names a people file (`portal.people`), stewards are compared with the people in it. When that file
-  cannot be read the report says so, under `people_check`, and publishing goes on.
+  is not there or cannot be read, publishing stops and says why, as a portal's build already does. Closing is not stopped.
 
 **Fixed**
 
@@ -25,7 +25,8 @@ _(Append changes here as they land.)_
 
 **Upgrading**
 
-- Run `org-os-kms publish --dry` and read `withheld`, `dropped` and `people_check` before the next publish.
+- Run `org-os-kms publish --dry` and read `withheld` and `dropped` before the next publish.
+- A machine that publishes a library whose `kms.yaml` names a people file needs that file. A build server that has never had it stops until it does, or until the line is taken out.
 
 ### The library with no terminal, a group's agent, and finished articles (round two)
 

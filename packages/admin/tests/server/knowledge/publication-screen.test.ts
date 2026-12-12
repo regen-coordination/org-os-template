@@ -55,6 +55,29 @@ const everyFile = (at: string) => readdirSync(at, { recursive: true, withFileTyp
 const tracked = () => git('ls-files').split('\n').filter(f => !f.startsWith('data/kb/claim-evidence') && !f.startsWith('data/kb/signal') && !f.startsWith('packages/')).map(f => read(f)).join('\n')
 const snapshot = () => Object.fromEntries(everyFile(dir).filter(f => !f.startsWith('node_modules') && !f.startsWith('.git/')).map(f => [f, read(f)]))
 
+/** Names a people file in kms.yaml, and lists a person of it as a steward by mistake. */
+const namesPeople = (at: string) => {
+  const doc = parseDocument(read('kms.yaml')); doc.setIn(['portal', 'people'], at); doc.setIn(['publish', 'stewards'], ['Zelda Quillfeather']); writeFileSync(join(dir, 'kms.yaml'), doc.toString())
+  writeFileSync(join(dir, `data/kb/${KIND}.yaml`), read(`data/kb/${KIND}.yaml`).replace('title: Read and held\n', 'title: Read and held\n    steward: Zelda Quillfeather\n'))
+  expect(read(`data/kb/${KIND}.yaml`)).toContain('steward: Zelda')
+  writeFileSync(join(dir, '.gitignore'), `${read('.gitignore').trimEnd()}\n/kept/\n`); git('add', 'kms.yaml', 'data', '.gitignore'); git('commit', '-qm', 'names a people file')
+}
+
+describe('the people file kms.yaml names', () => {
+  it('not on this machine: the page says so before the click, and nothing is written', async () => {
+    namesPeople('kept/people.yaml'); const before = snapshot()
+    const v = await get(); expect(v.refused).toMatch(/people file kms\.yaml names .* is not on this machine/)
+    const res = await publish(); expect(res.status).toBe(409); expect(await res.text()).toMatch(/not on this machine/); expect(snapshot()).toEqual(before)
+  }, 120_000)
+
+  it('kept beside the data and out of git: the copy has it, so a person listed as a steward is in no public file', async () => {
+    namesPeople('kept/people.yaml'); mkdirSync(join(dir, 'kept')); writeFileSync(join(dir, 'kept/people.yaml'), 'people:\n  - { handle: zq-invented, title: Z. Q., full_name: Zelda Quillfeather }\n')
+    expect((await get()).refused).toBeNull(); await ok()
+    const out = everyFile(join(dir, 'public')); expect(out.length).toBeGreaterThan(0)
+    expect(out.filter(f => read(`public/${f}`).includes('Quillfeather'))).toEqual([]); expect(out.some(f => f.includes('kept'))).toBe(false); expect(git('ls-files', 'kept')).toBe('')
+  }, 120_000)
+})
+
 describe('what would go out', () => {
   it('note by note, the unreviewed one marked; what stays home, and why; nothing is written by looking', async () => {
     const before = snapshot()

@@ -30,7 +30,7 @@ import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
 import { stewardsFor } from './stewards.mjs';
 import { floorReport } from './floor-report.mjs';
-import { PEOPLE } from './people.mjs';
+import { peopleProblem } from './people.mjs';
 import { exportUpdateDrafts } from './certified/update.mjs';
 
 export const OPS = {
@@ -100,12 +100,14 @@ export const OPS = {
         return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.' } };
       }
     }
+    // A people file that is named and cannot be read: refused, dry or not, before anything is listed, minted or written.
+    const noPeople = peopleProblem(config);
+    if (noPeople) return { ok: false, report: { dry, refused: 'people-file', reason: `${noPeople}. Nothing was published. Put the file there, or take the line out of kms.yaml if this library keeps none.` } };
     const target = join(dir, config.target);
     const adapter = fw.getAdapter(config.adapter);
     const report = { dry, ...(regate ? { regate } : {}), atproto: { status: 'not-configured' }, static: null };
     const authorsAt = authorsNamedIn(config.atproto?.standard_site); // the pages read these settings too, documents or not
     if (authorsAt.length) report.refused_settings = authorsAt.map((at) => `kms.yaml names authors in atproto.standard_site.${at}, and it is not used: people's names go out on no document and no page, only in a group's own article files (org-os-kms articles).`);
-    if (config[PEOPLE]?.problem) report.people_check = config[PEOPLE].problem;
     // The public files carry the address they are served at: without a real one nothing is minted and nothing is written. Where
     // there is a PDS to write to as well, the records do not depend on it, so the surface refuses on its own, below, as before.
     const hasPds = Boolean(config.atproto?.did && config.atproto?.pds && config.atproto?.nsid_authority);
@@ -250,14 +252,15 @@ export const OPS = {
   // publish.plan: what `close` runs in place of `publish`. It only plans: `publish` run dry, with publish.apply put aside and a
   // client that cannot be made, so no setting or password makes closing send. A canon has nothing to plan (it never publishes);
   // that is a step not run, with the reason, not a failure. So is one whose
-  // record of what is published is another account's: closing sends nothing, so it only says so.
+  // record of what is published is another account's, or whose people file is not on this machine: closing sends nothing, so it
+  // only says so.
   'publish.plan': { kind: 'exec', write: true, run: async (ctx) => {
     const dir = ctx.dir || '.';
     const config = ctx.config || (ctx.config = loadKmsConfig(dir));
     const { publish = {} } = config;
     const deps = { ...(ctx.deps || {}), createClient: () => { throw new Error('closing never sends'); } };
     const { ok, report: plan } = await OPS.publish.run({ dir, config: { ...config, publish: { ...publish, apply: false } }, deps, flags: { dry: true, apply: false } });
-    if (plan.refused === 'canon' || plan.refused === 'other-account-record') return { ok: true, notRun: plan.reason };
+    if (['canon', 'other-account-record', 'people-file'].includes(plan.refused)) return { ok: true, notRun: plan.reason };
     if (!ok) return { ok, report: { plan } };
     const { candidates } = await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) });
     const notes = [];
