@@ -504,7 +504,7 @@ describe('the portal routes', () => {
     mkdirSync(join(broken, 'packages', 'org-os-kms', 'src'), { recursive: true })
     writeFileSync(join(broken, 'packages', 'org-os-kms', 'src', 'framework.mjs'), 'throw new Error(\'kms is broken here\')\n')
     // with what kms imports beside it: an instance with nothing installed is read by the Hub's own kms (new-library.test)
-    for (const [rel, text] of [['node_modules/js-yaml/package.json', '{ "name": "js-yaml", "version": "4.1.0", "main": "index.js" }'], ['node_modules/js-yaml/index.js', 'module.exports = {}'], ['packages/toolkit-framework/src/index.mjs', ''], ['packages/org-os-federation-map/src/layout.mjs', '']] as const) {
+    for (const [rel, text] of [['node_modules/js-yaml/package.json', '{ "name": "js-yaml", "version": "4.1.0", "main": "index.js" }'], ['node_modules/js-yaml/index.js', 'module.exports = {}'], ['packages/toolkit-framework/src/index.mjs', ''], ['packages/atproto-core/src/reader.mjs', ''], ['packages/org-os-federation-map/src/layout.mjs', '']] as const) {
       mkdirSync(dirname(join(broken, rel)), { recursive: true }); writeFileSync(join(broken, rel), text)
     }
     await expect(buildPortalModel(broken, { view: 'members', now: PORTAL_NOW })).rejects.toMatchObject({ status: 500, message: expect.stringContaining('could not be loaded') })

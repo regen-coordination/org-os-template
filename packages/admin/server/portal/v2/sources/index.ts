@@ -112,7 +112,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Of
       const groups = this.certified!('groups', Infinity), names = Object.keys(more).filter(k => k.startsWith('libraries/')).map(k => k.slice(10, -5))
       const libs = names.map(n => this.library!(n, Infinity).filter(may)), index = (this as IndexReader)('latest', { limit: Infinity }).filter(may)
       return { groups: groups.length, updates: this.certified!('updates', Infinity).length, places: groups.filter(g => g.text).length, notes: index.length + libs.reduce((n, l) => n + l.length, 0),
-        publishers: new Set(index.map(i => i.meta?.replace(/ · (unreviewed|its record says reviewed and drafted with AI)$/, ''))).size, accounts: roster, libraries: libs.filter(l => l.length > 0).length }
+        publishers: new Set(index.map(i => i.meta?.split(' · ')[0])).size /* a note's line starts with its publisher; marks and a caveat follow */, accounts: roster, libraries: libs.filter(l => l.length > 0).length }
     },
     library(name, limit) {
       fresh()

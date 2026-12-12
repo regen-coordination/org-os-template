@@ -17,7 +17,7 @@ const M = 'PRIVATE-MARKER', A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc
 const HEAD = 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\n', OWN = `${HEAD}about: "${A}"\n`
 const LINK = `https://certified.app/${A}`, ASK = 'leave_off: "https://example.org/leave"\n'
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
-const note = (o: object) => ({ title: 'A note', domain: 'soil', createdAt: '2026-11-20T00:00:00Z', public_use: 'ok-with-caveat', ...o })
+const note = (o: object) => ({ title: 'A note', domain: 'soil', createdAt: '2026-11-20T00:00:00Z', public_use: 'reviewed-for-explanation', ...o })
 const rec = (collection: string, record: object) => admit('on the account', { member: { name: 'handle.example', did: A }, collection, uri: 'at://x', record })
 const KB = 'xyz.example.kb.encyclopediaEntry'
 function snap(o: { groups?: any[]; updates?: any[]; records?: Record<string, any[]>; accounts?: any[]; library?: any } = {}) {

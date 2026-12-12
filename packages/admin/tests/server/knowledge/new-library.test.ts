@@ -109,7 +109,7 @@ describe('whose knowledge system reads an instance', () => {
     expect((opById('knowledge.publish')!.plan(r, {}, dir) as Planned).args[0]).toBe(join(own, 'cli.mjs'))
     const got = await kms(dir)
     expect(got.ok).toBe(true)
-    if (got.ok) expect(() => got.kms.createClient({ pds: 'https://pds.example', fetchImpl: async () => ({}) })).toThrow('This instance’s own knowledge system is not installed yet, so nothing is published from it.')
+    if (got.ok) expect(() => got.kms.createClient({ pds: 'https://pds.example', fetchImpl: async () => ({}) })).toThrow('packages/org-os-federation-map is missing: update the vendored packages') // a copy made before its packages were all vendored says which (line c)
   })
 
   it('a copy that is installed but broken is not hidden: its own error is said', async () => {

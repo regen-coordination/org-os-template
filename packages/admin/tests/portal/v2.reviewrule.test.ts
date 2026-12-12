@@ -8,9 +8,9 @@ const BOTH = 'its record says reviewed and drafted with AI', DAY = '2026-11-20'
 const REVIEWS = ['reviewed', 'field-informed', 'pattern-generating'], OTHERS = [undefined, 'raw', 'draft', 'source-linked', 'Reviewed', '', 7, ['reviewed']]
 const FUTURE = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10), TODAY = new Date().toISOString().slice(0, 10)
 const NO_DAY = [undefined, '', 'soon', '2026-13-45', 20261120, null, '2026-02-30', '2025-02-29', '2026-04-31T10:00:00Z', FUTURE, `${FUTURE}T00:00:00Z`]
-const account = (o: object) => admit('published to the index', { member: { name: 'Seed Library', did: 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa' }, collection: 'xyz.example.kb.resource', uri: 'at://x', record: { title: 'A note', public_use: 'ok-with-caveat', createdAt: '2026-11-01T00:00:00Z', ...o } } as never)
-const own = (home: object, pub: object = home) => admit('this group’s own library', { note: { title: 'A note', public_use: 'ok-with-caveat', ...pub }, home: { public_use: 'ok-with-caveat', ...home }, href: 'https://lib.example/1' } as never)
-const plain = (o: object) => admit('published as plain files', { short: { title: 'A note', group: 'Seed Library', link: 'https://lib.example/1', date: null, dateKind: null }, publicUse: 'ok-with-caveat', ...o } as never)
+const account = (o: object) => admit('published to the index', { member: { name: 'Seed Library', did: 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa' }, collection: 'xyz.example.kb.resource', uri: 'at://x', record: { title: 'A note', public_use: 'reviewed-for-explanation', createdAt: '2026-11-01T00:00:00Z', ...o } } as never)
+const own = (home: object, pub: object = home) => admit('this group’s own library', { note: { title: 'A note', public_use: 'reviewed-for-explanation', ...pub }, home: { public_use: 'reviewed-for-explanation', ...home }, href: 'https://lib.example/1' } as never)
+const plain = (o: object) => admit('published as plain files', { short: { title: 'A note', group: 'Seed Library', link: 'https://lib.example/1', date: null, dateKind: null }, publicUse: 'reviewed-for-explanation', ...o } as never)
 const mark = (x: { meta?: string } | null) => (x!.meta ?? '').replace(/^Seed Library( · )?/, '')
 
 describe('a note read from an account', () => {

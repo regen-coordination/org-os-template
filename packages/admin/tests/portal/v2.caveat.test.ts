@@ -16,11 +16,13 @@ describe('a note shared with a caveat', () => {
     expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat' }))!)?.caveat).toBe(CAVEAT_UNWRITTEN)
   })
 
-  it('its own: in full where opened, cut to 280 in a row', () => {
+  it('its own: cut to 280 in a row; the opened card does not quote it (a card quotes nothing)', () => {
     expect(meta({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })).toBe('Valley Commons · Figures from 2024.')
     const long = 'y'.repeat(400)
     expect(meta({ public_use: 'ok-with-caveat', caveat: long })!.split(' · ').pop()!.length).toBe(280)
-    expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: long }))!)?.caveat).toBe(long)
+    expect(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: long }))!)?.caveat).toBeUndefined()
+    expect((admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })) as { meta?: string }).meta).not.toContain('Figures')
+    expect((admit('a note of a collection', rec({ public_use: 'ok-with-caveat' })) as { meta?: string }).meta).toContain(CAVEAT_MARK)
   })
 
   it('one that says to ask first: not drawn at all', () => {
