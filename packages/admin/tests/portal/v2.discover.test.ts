@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError } from '../../server/portal/config.ts'
 import { buildPortalSite } from '../../server/portal/site.ts'
+import { arrangementText } from '../../server/portal/v2/beginFrom.ts'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { discoverTags, PUBLICATION_URI, publicationOf, wellKnownPublication } from '../../server/portal/v2/discover.ts'
 import { mkdtempSync } from './made.ts'
@@ -48,6 +49,23 @@ describe('the portal file: listed and began_from', () => {
   it('a members\' portal is never listed and names nothing it began from: it has no record', () => {
     refused(file('listed: true\n', { audience: 'members' }), 'members')
     refused(file(`began_from: "${FROM}"\n`, { audience: 'members' }), 'members')
+  })
+})
+
+describe('the portal file: where its own publication is', () => {
+  const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', MINE = `at://${A}/site.standard.publication/3mabcdefghijk`
+  it('is kept as its first publish wrote it, and is none until then', () => {
+    expect(parse(file()).publication).toBeUndefined()
+    expect(parse(file(`publication: "${MINE}"\nabout: "${A}"\n`)).publication).toBe(MINE)
+  })
+  it('refuses what is no publication, a key that is no TID, another account\'s, and a portal with none to have', () => {
+    refused(file(`publication: "at://${A}/app.bsky.feed.post/3mabcdefghijk"\n`), 'publication'); refused(file(`publication: "${FROM}"\n`), 'own record')
+    refused(file(`publication: "${MINE}"\nabout: "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb"\n`), 'another account')
+    refused(file(`publication: "${MINE}"\n`, { publish: false }), 'needs publish'); refused(file(`publication: "${MINE}"\n`, { audience: 'members' }), 'members')
+    refused(file(`publication: "${MINE}"\nbegan_from: "${MINE}"\n`), 'itself')
+  })
+  it('a portal that begins from this one does not take it', () => {
+    expect(arrangementText(parse(file(`publication: "${MINE}"\n`)), 'another').text).not.toContain('3mabcdefghijk')
   })
 })
 
