@@ -177,8 +177,9 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   const { repo, wall, audience } = opts
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
-  const model = await buildWall(repo, wall, { fetch: opts.fetch, audience, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
-  const parts = await buildParts(repo, wall, model, { fetch: opts.fetch, audience, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const once = { preview: opts.preview, accounts: new Map() }
+  const model = await buildWall(repo, wall, { fetch: opts.fetch, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const parts = await buildParts(repo, wall, model, { fetch: opts.fetch, audience, ...once, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   const json = JSON.stringify(model, null, 2)
   const people = peoplePath(repo)
   if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
