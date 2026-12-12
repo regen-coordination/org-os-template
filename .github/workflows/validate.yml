@@ -99,6 +99,11 @@ jobs:
         working-directory: packages/org-os-kms
         run: npm test
 
+      # The shared AT Proto core's one guarded reader (line c): kms and the Hub read public addresses through it.
+      - name: AT Proto core tests
+        working-directory: packages/atproto-core
+        run: npm test
+
       # Includes verify-build.mjs, which enforces the base-prefix gate.
       - name: Build site
         working-directory: site
