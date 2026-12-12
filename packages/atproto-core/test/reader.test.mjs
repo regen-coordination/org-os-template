@@ -2,7 +2,10 @@
 // guard were gone: the fake fetch records every call, and a refused read must leave it uncalled. No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardedRead, hostRefusal, isPublicAddress, networkLookup } from '../src/reader.mjs';
+import { EventEmitter } from 'node:events';
+import http from 'node:http';
+import { Readable } from 'node:stream';
+import { fetchAt, guardedRead, hostRefusal, isPublicAddress, networkLookup } from '../src/reader.mjs';
 
 const PUBLIC = async () => ['93.184.216.34'];
 const answer = (body, { status = 200, headers = {} } = {}) => ({ ok: status >= 200 && status < 300, status, type: 'basic',
@@ -76,7 +79,70 @@ test('the real lookup refuses under a test run, and that refusal is thrown, neve
   await assert.rejects(() => guardedRead('https://pds.example/x', { fetchImpl: fakeFetch(), maxBytes: 64 }), /no network in tests/);
 });
 
-// p7D, 12 Dec 2026 (reading reader.mjs whole): DNS rebinding. The name is resolved once to check every address is
-// public, and again by fetch to connect, so a host that answers differently the second time is reached unchecked.
-// Owed, not tonight: connect to the address that was checked.
-test('owed: connect to the checked address', { todo: 'DNS rebinding: the name is resolved to check and again to connect (p7D, 12 Dec 2026)' }, () => {});
+// DNS rebinding: a host that answers a public address to the check and a private one to the connection. The reader asks the
+// name once and connects to the addresses it checked.
+const fakeRequest = (body = '{"ok":true}') => {
+  const asked = [];
+  const request = (options, cb) => {
+    const req = new EventEmitter();
+    req.end = () => options.lookup(options.hostname, { all: true }, (_err, list) => {
+      asked.push({ options, addresses: list.map((a) => a.address) });
+      cb(Object.assign(Readable.from([Buffer.from(body)]), { statusCode: 200, headers: {} }));
+    });
+    return req;
+  };
+  return { request, asked };
+};
+
+test('the connection goes to the address that was checked: the name is asked once, whatever it would answer next', async () => {
+  let n = 0; const lookup = async () => (n++ === 0 ? ['93.184.216.34', '2606:2800:220:1::1'] : ['10.0.0.7']);
+  const { request, asked } = fakeRequest();
+  assert.deepEqual(await guardedRead('https://pds.example/xrpc/x?y=1', { lookup, request, maxBytes: 1024 }), { json: { ok: true } });
+  assert.equal(n, 1, 'the name was asked once');
+  assert.deepEqual(asked.map((a) => a.addresses), [['93.184.216.34', '2606:2800:220:1::1']]);
+  const { options } = asked[0];
+  assert.equal(options.hostname, 'pds.example', 'the name is kept: the certificate is checked against it');
+  assert.equal(options.path, '/xrpc/x?y=1'); assert.equal(options.rejectUnauthorized, undefined); assert.equal(options.servername, undefined);
+});
+
+test('a name that resolves to a private address is refused before any connection', async () => {
+  const { request, asked } = fakeRequest();
+  const r = await guardedRead('https://pds.example/x', { lookup: async () => ['93.184.216.34', '10.0.0.7'], request, maxBytes: 1024 });
+  assert.equal(r.reason, 'not-public'); assert.equal(asked.length, 0);
+});
+
+// A real connection, to a server on this machine: plain http, through ClientRequest itself, since the no-network setup
+// judges http.request by its host name. `pds.example` resolves nowhere: only the address given can have been reached.
+const overHttp = (options, cb) => new http.ClientRequest(options, cb);
+async function served(respond, body) {
+  const seen = []; const server = http.createServer((req, res) => { seen.push({ host: req.headers.host, url: req.url, headers: req.headers }); respond(req, res); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try { return await body(server.address().port, seen); } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+}
+
+test('fetchAt: a real connection reaches the address it was given, under the name it was asked for', async () => {
+  await served((_q, res) => { res.setHeader('x-a', 'b'); res.end('{"a":1}'); }, async (port, seen) => {
+    const res = await fetchAt(['127.0.0.1'], { request: overHttp })(`https://pds.example:${port}/x?y=1`, { method: 'GET', headers: { accept: 'application/json' } });
+    assert.equal(res.ok, true); assert.equal(res.status, 200); assert.equal(res.headers.get('X-A'), 'b'); assert.equal(res.headers.get('nothing'), null);
+    assert.equal(await res.text(), '{"a":1}');
+    assert.deepEqual(seen.map((s) => [s.host, s.url]), [[`pds.example:${port}`, '/x?y=1']]);
+    assert.equal(seen[0].headers['accept-encoding'], 'identity', 'nothing here unpacks an answer');
+  });
+});
+
+test('fetchAt: a redirect is handed back and not followed; an endless answer stops at the signal', async () => {
+  await served((_q, res) => { res.statusCode = 302; res.setHeader('location', 'https://elsewhere.example/'); res.end(); }, async (port, seen) => {
+    const res = await fetchAt(['127.0.0.1'], { request: overHttp })(`https://pds.example:${port}/x`);
+    assert.equal(res.status, 302); assert.equal(res.ok, false); assert.equal(seen.length, 1);
+  });
+  await served((_q, res) => { res.write('{'); }, async (port) => {
+    const ac = new AbortController();
+    const res = await fetchAt(['127.0.0.1'], { request: overHttp })(`https://pds.example:${port}/x`, { signal: ac.signal });
+    const reading = res.text(); ac.abort(); await assert.rejects(reading);
+  });
+});
+
+test('fetchAt: a host that is not there is an error, not a hang', async () => {
+  let port; await served((_q, res) => res.end(), async (p) => { port = p; });
+  await assert.rejects(fetchAt(['127.0.0.1'], { request: overHttp })(`https://pds.example:${port}/x`));
+});

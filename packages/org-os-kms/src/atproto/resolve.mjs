@@ -23,7 +23,8 @@ export function didDocUrl(did, plc = PLC_DIRECTORY) {
   return { url: `https://${host}/${path}` };
 }
 
-export function createResolver({ fetchImpl = globalThis.fetch, lookup = networkLookup, plc = PLC_DIRECTORY, timeoutMs = 5000, maxBytes = 64 * 1024 } = {}) {
+// With no `fetchImpl` the shared reader connects by itself, to the address it checked.
+export function createResolver({ fetchImpl, lookup = networkLookup, plc = PLC_DIRECTORY, timeoutMs = 5000, maxBytes = 64 * 1024 } = {}) {
   // Its own words, for what the shared core's reader answers (line c, commit 5).
   const words = (r) => ({
     timeout: `its DID document did not come in time (${timeoutMs} ms)`,
