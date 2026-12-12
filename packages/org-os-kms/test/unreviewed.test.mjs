@@ -89,7 +89,8 @@ test('a pack’s shared record has no place for the mark, so an unreviewed one i
 const PAGES = { unreviewed: 'marked', pages: true };
 const LINKED = { resource: { ...KB.resource,
   sourced: r('Sourced', { maturity: 'source-linked', public_use: 'source-linked-unreviewed', source_lineage: 'https://example.org/report' }),
-  reviewed: r('Reviewed', { maturity: 'reviewed', public_use: 'reviewed-for-explanation', related_resources: ['sourced'] }) } };
+  // related_options, not related_resources: a resource declares the first (line c: an undeclared ref field never leaves, so no related row).
+  reviewed: r('Reviewed', { maturity: 'reviewed', public_use: 'reviewed-for-explanation', related_options: ['sourced'] }) } };
 async function published(publish, kb = LINKED, more = {}) {
   const dir = library(publish, kb, { render: { fonts: 'system' }, ...more });
   const res = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
@@ -271,7 +272,7 @@ test('an agent’s note that a person reviewed goes out as reviewed, and says it
   }
   const page = text(p.page('both')); assert.match(page, /Maturity Its record says reviewed and drafted with AI/); assert.match(page, /Its record says reviewed and drafted with AI\. Reviewed for explanation\./);
   assert.doesNotMatch(text(p.page('own')), both2); assert.match(text(p.page('own')), /Maturity Reviewed/);
-  const related = await published(PAGES, { resource: { ...kb.resource, own: r('Own', { ...both, ai_assisted: false, related_resources: ['both'] }) } });
+  const related = await published(PAGES, { resource: { ...kb.resource, own: r('Own', { ...both, ai_assisted: false, related_options: ['both'] }) } });
   const rel = rowsOf(related.page('own'), 'Both'); assert.ok(rel.length > 0); for (const row of rel) assert.match(row, both2);
 });
 

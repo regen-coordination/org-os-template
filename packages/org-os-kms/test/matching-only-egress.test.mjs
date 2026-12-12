@@ -167,7 +167,7 @@ test('index.json (render.site) counts a gated type only when it passes the floor
 test('a public resource whose related names a matching-only and a private need leaks neither slug anywhere outside the canon', async () => {
   const resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat',
     related: ['m-need', 'need:m-need', 'x-need', 'p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'],
-    related_concepts: ['x-need', 'p-need'] };
+    related_concepts: ['m-need', 'need:m-need', 'x-need', 'p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'] };
   const dir = instance({ 'm-need': matching, 'x-need': { ...matching, title: 'other', visibility: 'private' }, 'p-need': pub }, resource);
   const puts = []; const dels = []; const config = loadKmsConfig(dir);
   const res = await publish(dir, puts, dels);
@@ -184,10 +184,14 @@ test('a public resource whose related names a matching-only and a private need l
     assert.deepEqual(hit, ['data/kb/need.yaml', 'data/kb/resource.yaml'], `${slug} reached ${hit}`);
   }
   // What stays: a selected object, an at:// URI, and a ref that resolves to nothing local.
-  assert.deepEqual(rec.record.related, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'], 'the payload keeps only what is public, a foreign at:// and a dangling ref');
+  // Line c: `related` is declared by no schema, so it never reaches a record or the static API (the stronger outcome); the
+  // scrub is proved on the declared ref field, related_concepts, carrying the same mix.
+  const kept = ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'];
+  assert.equal('related' in rec.record, false);
+  assert.deepEqual(rec.record.related_concepts, kept, 'the payload keeps only what is public, a foreign at:// and a dangling ref');
   const api = JSON.parse(readFileSync(join(dir, 'public', 'api', 'resource.json'), 'utf8'));
-  assert.deepEqual(api.items[0].related, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
-  assert.deepEqual(api.items[0].related_concepts, ['p-need']);
+  assert.equal('related' in api.items[0], false);
+  assert.deepEqual(api.items[0].related_concepts, kept);
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
   assert.deepEqual(rows[0].related, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
 });
@@ -198,7 +202,8 @@ test('a public resource whose related names a matching-only and a private need l
 test('an unlisted field naming a matching-only or private need (slug, id, type:slug) reaches no file outside the canon and no putRecord payload', async () => {
   const resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat',
     superseded_by: 'm-need', supersedes: ['need:x-need', 'p-need', 'idx-777'], parent: 'idm-777', see_also: ['x-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'],
-    lineage: { from: ['need:m-need', 'p-need'], note: { about: 'idx-777', keep: 'p-need' }, solo: 'x-need' } };
+    lineage: { from: ['need:m-need', 'p-need'], note: { about: 'idx-777', keep: 'p-need' }, solo: 'x-need' },
+    related_concepts: ['need:x-need', 'p-need', 'idx-777', 'idm-777', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'] };
   const dir = instance({ 'm-need': { ...matching, id: 'idm-777' }, 'x-need': { ...matching, title: 'other', visibility: 'private', id: 'idx-777' }, 'p-need': pub }, resource);
   const puts = []; const dels = []; const config = loadKmsConfig(dir);
   const res = await publish(dir, puts, dels);
@@ -215,12 +220,15 @@ test('an unlisted field naming a matching-only or private need (slug, id, type:s
     assert.equal(hit.every((f) => f === 'data/kb/need.yaml' || f === 'data/kb/resource.yaml'), true, `${needle} reached ${hit}`);
   }
   // What stays: the public need, a foreign at:// URI, a dangling ref.
-  assert.equal(rec.record.superseded_by, undefined); assert.equal(rec.record.parent, undefined);
-  assert.deepEqual(rec.record.supersedes, ['p-need']);
-  assert.deepEqual(rec.record.see_also, ['at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
-  assert.deepEqual(rec.record.lineage, { from: ['p-need'], note: { keep: 'p-need' } });
+  // Line c: superseded_by is declared now and still scrubbed (its value named a hidden need); supersedes, parent, see_also and
+  // lineage are declared by no schema and never leave at all (the stronger outcome). The scrub by value is proved on the
+  // declared related_concepts, by slug, type:slug and id.
+  assert.equal(rec.record.superseded_by, undefined);
+  for (const k of ['parent', 'supersedes', 'see_also', 'lineage']) assert.equal(k in rec.record, false, k);
+  assert.deepEqual(rec.record.related_concepts, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
   const api = JSON.parse(readFileSync(join(dir, 'public', 'api', 'resource.json'), 'utf8'));
-  assert.equal(api.items[0].superseded_by, undefined); assert.deepEqual(api.items[0].supersedes, ['p-need']);
+  assert.equal(api.items[0].superseded_by, undefined); assert.equal('supersedes' in api.items[0], false);
+  assert.deepEqual(api.items[0].related_concepts, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
   for (const needle of ['m-need', 'x-need', 'idm-777', 'idx-777']) assert.equal(JSON.stringify(rows).includes(needle), false, `a registry row carries ${needle}`);
 });
@@ -230,7 +238,7 @@ test('an unlisted field naming a matching-only or private need (slug, id, type:s
 test('round 4: vocabulary fields outside their list, padded / newlined / upper-cased slugs and slug KEYS reach no output outside the canon; the report counts the drop', async () => {
   const resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat',
     link_status: 'm-need', maturity: 'm-need', lifecycle_state: 'idx-777',
-    related: [' m-need ', 'm-need\n', 'M-NEED', 'p-need'], see_also: ['\tNeed:X-Need '],
+    related_concepts: [' m-need ', 'm-need\n', 'M-NEED', 'p-need'], see_also: ['\tNeed:X-Need '],
     'm-need': 'anything', nested: { 'x-need': 1, keep: 'p-need', deeper: [{ 'M-NEED': true, ok: 1 }] } };
   const dir = instance({ 'm-need': matching, 'x-need': { ...matching, title: 'other', visibility: 'private', id: 'idx-777' }, 'p-need': pub }, resource);
   const kmsFile = join(dir, 'kms.yaml'); const kmsDoc = yaml.load(readFileSync(kmsFile, 'utf8')); kmsDoc.publish.pages = true; writeFileSync(kmsFile, yaml.dump(kmsDoc)); // the pages are written beside the API
@@ -254,11 +262,13 @@ test('round 4: vocabulary fields outside their list, padded / newlined / upper-c
   const pages = walk(dir).filter((f) => f.startsWith(join('public', 'k')) && f.endsWith('.html'));
   assert.ok(pages.length > 0, 'no page was rendered'); // the page HTML is in the walk above
   for (const k of ['link_status', 'maturity', 'lifecycle_state']) assert.equal(rec.record[k], undefined, `${k} survived outside its vocabulary`);
-  assert.deepEqual(rec.record.related, ['p-need']); assert.deepEqual(rec.record.see_also, []);
-  assert.deepEqual(rec.record.nested, { keep: 'p-need', deeper: [{ ok: 1 }] });
+  // Line c: the padded slugs ride a declared ref field (related_concepts); see_also and nested are declared by no schema and
+  // never reach the record at all. The scrub still counts them below: it runs before the floor.
+  assert.deepEqual(rec.record.related_concepts, ['p-need']); assert.equal('see_also' in rec.record, false);
+  assert.equal('nested' in rec.record, false);
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
   for (const needle of ['m-need', 'x-need', 'idx-777']) assert.equal(lower(JSON.stringify(rows)).includes(needle), false, `a registry row carries ${needle}`);
-  // 3 vocabulary values + 3 related + 1 see_also + the top-level key + nested key + deeper key = 10; counted, never named.
+  // 3 vocabulary values + 3 related_concepts + 1 see_also + the top-level key + nested key + deeper key = 10; counted, never named.
   assert.equal(res.report.scrubbed.total, 10);
   assert.deepEqual(res.report.scrubbed.items.map((x) => x.count), [10]);
   assert.equal(lower(JSON.stringify(res.report.scrubbed)).includes('m-need'), false, 'the report names no removed value');

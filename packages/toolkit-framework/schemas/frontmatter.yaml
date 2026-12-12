@@ -32,3 +32,8 @@ fields:
   locator: { type: string }                 # where in its source (a page, a section)
   unit_refs: { type: array }                # unit_ids of the territorial units it covers
   tags: { type: array }                     # free words a library files a note under (declared for line c, ruled 12 Dec: shown today, so still shown)
+  # Declared for line c, commit 2c (ruled 12 Dec, same rule): kms's pages and records show these today.
+  updated: { type: string }                 # the day the entry last changed, as written
+  description: { type: string }             # a longer account than the summary, where a library keeps one
+  superseded_by: { type: string }           # the entry that replaces this one (an entry reference; an address at AT 4a)
+  source_system: { type: string }           # the source-system card a note came from (its slug)

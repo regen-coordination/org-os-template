@@ -45,8 +45,12 @@ test('F2 standard.site: a document of a claim carries no consent date, even when
 });
 
 test('a plain object is unchanged by the claim view on every surface', async () => {
-  const plain = { id: 'claim-1', type: 'organization', title: 'Plain', public_use: 'ok-with-caveat', consent_atproto: CONSENT };
-  assert.equal((await staticJson(plain)).consent_atproto, CONSENT, 'not a claim: the static API is as it was');
+  // Since the floor turned (line c), a plain object keeps what its schema declares (legal_form), and an undeclared field
+  // (consent_atproto) stays home for every object, claim or not: the claim view adds no cut of its own to a plain object.
+  const plain = { id: 'claim-1', type: 'organization', title: 'Plain', public_use: 'ok-with-caveat', legal_form: 'SCCL', consent_atproto: CONSENT };
+  const j = await staticJson(plain);
+  assert.equal(j.legal_form, 'SCCL', 'not a claim: a declared field goes out as before');
+  assert.equal('consent_atproto' in j, false, 'undeclared: stays home since the floor turned');
 });
 
 // ---- F6: a claim is cut to an allow-list, whatever else sits on the object ----
@@ -82,6 +86,8 @@ test('F6 pages: the page model carries no contact, claimed_by or unknown field, 
 });
 
 test('F6: a plain (non-claim) object is not cut by the claim allow-list', async () => {
-  const j = await staticJson({ id: 'claim-1', type: 'organization', title: 'Plain', public_use: 'ok-with-caveat', internal_ref: 'kept-as-before' });
-  assert.equal(j.internal_ref, 'kept-as-before');
+  // The claim allow-list keeps no org_type from a claim beyond its declared fields; a plain object keeps every declared one.
+  // An undeclared field (internal_ref) stays home for both since the floor turned (line c).
+  const j = await staticJson({ id: 'claim-1', type: 'organization', title: 'Plain', public_use: 'ok-with-caveat', governance: 'assembly', internal_ref: 'kept-as-before' });
+  assert.equal(j.governance, 'assembly'); assert.equal('internal_ref' in j, false);
 });

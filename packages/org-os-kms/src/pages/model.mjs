@@ -6,7 +6,7 @@
 // steward's preview lists internal entries and broken refs.
 import * as fw from '../framework.mjs';
 import { publicViewOf } from '../claims.mjs';
-import { FIELD_MAP } from '../atproto/standard-site.mjs';
+import { FIELD_MAP, configuredFields } from '../atproto/standard-site.mjs';
 import { REF_ARRAY_FIELDS } from '../refs.mjs';
 import { slugFromRef } from '../manifest.mjs';
 import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown, bothWord, hasOpenLink, markedOnly } from '../unreviewed.mjs';
@@ -43,7 +43,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
   // ── pass 1: one entry per item, without relations ───────────────────────────
   const entries = pool.map((it) => {
     const { schema, ref } = it;
-    const o = publicViewOf(asShown(it.object, config, schema), { schema, publisher: config.publish?.claim_publisher });
+    const o = publicViewOf(asShown(it.object, config, schema), { schema, publisher: config.publish?.claim_publisher, keep: configuredFields(schema, config.atproto?.standard_site) });
     const slug = slugFromRef(ref);
     const id = String(o.id ?? slug);
     const settings = config.atproto?.standard_site;

@@ -32,9 +32,16 @@ const linkIn = (v) => (typeof v === 'string' ? RECORD.test(v) || (v.match(ADDRES
  *  floor's projection for the note's schema. A caller with no schema to give is read as before the floor turned (every field
  *  but the private ones), so that a note is never made a draft for a link its schema would have let out. */
 export const hasOpenLink = (object, schema) => {
-  const o = schema ? fw.publicView(object, { schema }) : fw.withoutSourceNames(Object.fromEntries(Object.entries(object).filter(([k]) => !fw.PRIVATE_FIELDS.includes(k))));
+  const o = schema ? fw.publicView(object, { schema }) : beforeTheTurn(object);
   return SOURCES.some((k) => linkIn(o[k]));
 };
+// The floor as it read before line c, for a caller with no schema: every field but the private ones, provenance less its
+// surfaced_by (the block's own private key), machine paths cut.
+function beforeTheTurn(object) {
+  const o = Object.fromEntries(Object.entries(object ?? {}).filter(([k]) => !fw.PRIVATE_FIELDS.includes(k)));
+  if (o.provenance && typeof o.provenance === 'object' && !Array.isArray(o.provenance)) { const { surfaced_by: _s, ...rest } = o.provenance; o.provenance = rest; }
+  return fw.withoutSourceNames(o);
+}
 
 /** A note as it goes out. "Traced to its source" needs a link other people can open: without one, where the library marks, it goes
  *  out as a draft. The library's own object keeps the answer. */

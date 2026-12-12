@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planPublish } from '../src/atproto/publish.mjs';
-import { tidFor, toDocument, planStandardSite, applyStandardSite, PUBLICATION, DOCUMENT } from '../src/atproto/standard-site.mjs';
+import { tidFor, toDocument, planStandardSite, applyStandardSite, PUBLICATION, DOCUMENT, configuredFields } from '../src/atproto/standard-site.mjs';
 
 const AUTH = 'xyz.regencoordination.kb'; const DID = 'did:plc:me';
 const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/;
@@ -196,4 +196,15 @@ test('apply failures are per record: a failed publication stops the documents; a
   const log3 = [];
   const out3 = await applyStandardSite(p3.ss, { client: fakeClient(log3), did: DID, entries: {} });
   assert.deepEqual(log3.map((l) => l[1]), [PUBLICATION]); assert.match(out3.failures[0].error, /entry record is not published/);
+});
+
+// Line c, commit 2c, B (ruled 12 Dec): a field a library names in its settings passes the floor, never a private one.
+test('a library\'s configured fields pass the floor as its own; a config naming notes still publishes no notes', () => {
+  const base = { did: DID, authority: AUTH, publicationUri: 'at://x/y/z' };
+  const settings = { language_field: 'idioma', fields: { 'encyclopedia-entry': { description: 'resum', body: ['resum', 'notes'] } }, tag_fields: ['etiquetes', 'reviewed_by'] };
+  assert.deepEqual(configuredFields('encyclopedia-entry', settings), ['resum', 'etiquetes', 'idioma']);
+  const doc = toDocument(item('a', { idioma: 'ca', resum: 'Un resum.', etiquetes: ['sòl'], notes: 'PRIVATE words', reviewed_by: 'Someone' }), { ...base, settings });
+  assert.deepEqual(doc.record.langs, ['ca']); assert.equal(doc.record.description, 'Un resum.'); assert.deepEqual(doc.record.tags, ['sòl']);
+  assert.equal(JSON.stringify(doc.record).includes('PRIVATE'), false); assert.equal(JSON.stringify(doc.record).includes('Someone'), false);
+  for (const f of ['notes', 'review_needs', 'high_risk']) assert.deepEqual(configuredFields('encyclopedia-entry', { language_field: f, fields: { 'encyclopedia-entry': { description: f } } }), [], f);
 });

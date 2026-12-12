@@ -176,11 +176,12 @@ test('scrub round 4 (5): each item reports HOW MANY values and keys were removed
 test('planPublish scrubs again, whatever the caller did: a record built from unscrubbed items carries no hidden slug', () => {
   loadKmsConfig(instance());
   const m = { schema: 'need', object: { ...need('matching-only'), id: 'id-m' }, ref: 'data/kb/need.yaml#m-need' };
-  const r = { schema: 'resource', object: { id: 'id-r', title: 'R', type: 'resource', public_use: 'ok-with-caveat', related: ['m-need', 'nowhere'], related_concepts: ['need:m-need'] }, ref: 'data/kb/resource.yaml#r' };
+  // Carried in declared ref fields (line c: an undeclared `related` never reaches a record at all, so it proves nothing here).
+  const r = { schema: 'resource', object: { id: 'id-r', title: 'R', type: 'resource', public_use: 'ok-with-caveat', related_concepts: ['m-need', 'nowhere', 'need:m-need'], related: ['m-need'] }, ref: 'data/kb/resource.yaml#r' };
   const plan = planPublish({ items: [r], all: [r, m], manifest: { version: 1, objects: {} }, did: 'did:plc:me', authority: AUTH });
   assert.equal(plan.ok, true, JSON.stringify(plan.errors));
   assert.equal(JSON.stringify(plan.create).includes('m-need'), false);
-  assert.deepEqual(plan.create[0].record.related, ['nowhere']);
+  assert.deepEqual(plan.create[0].record.related_concepts, ['nowhere']); assert.equal('related' in plan.create[0].record, false);
 });
 
 // ── Polish N4: a YAML-number id is still an id ──

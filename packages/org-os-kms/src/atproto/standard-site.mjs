@@ -59,9 +59,17 @@ export function tidFor(seed) {
 const asText = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join('\n') : typeof v === 'string' ? v.trim() : '');
 
 // One entry → its plan-time document record. `publishedAt`, `updatedAt` and the strongRef's cid are stamped at apply.
+/** The fields a library names in its own Standard.site settings for a schema (its field map, tag fields, language field).
+ *  They pass the floor as the caller's own (`keep`), never when PRIVATE_FIELDS names them: private wins (line c, F5). */
+export function configuredFields(schema, settings = {}) {
+  const m = settings?.fields?.[schema] || {};
+  const named = [m.description, ...[m.body ?? []].flat(), ...[settings?.tag_fields ?? []].flat(), settings?.language_field];
+  return [...new Set(named.filter((f) => typeof f === 'string' && f && !fw.PRIVATE_FIELDS.includes(f)))];
+}
+
 export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {} }) {
   const slug = slugFromRef(ref);
-  const o = publicViewOf(object, { schema });
+  const o = publicViewOf(object, { schema, keep: configuredFields(schema, settings) });
   if (typeof o.title !== 'string' || !o.title.trim()) return { skipped: 'no title: a document needs one' };
   const errors = []; let warning;
   const map = { ...(FIELD_MAP[schema] || {}), ...(settings.fields?.[schema] || {}) };

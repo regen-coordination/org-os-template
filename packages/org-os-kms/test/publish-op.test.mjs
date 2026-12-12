@@ -92,7 +92,8 @@ test('--dry: plans, mints nothing, writes nothing', async () => {
 
 test('validation failure fails hard before any PDS write', async () => {
   const dir = instance(); const log = [];
-  writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { a: { title: 'A', type: 'resource', public_use: 'ok-with-caveat', provenance: { score: 0.5 } } } }));
+  // The float sits where the floor lets it out (membership.count, a declared block); in an undeclared key it never reaches a record (line c).
+  writeFileSync(join(dir, 'data', 'kb', 'organization.yaml'), yaml.dump({ entries: { a: { title: 'A', type: 'organization', public_use: 'ok-with-caveat', membership: { count: 0.5 } } } }));
   const res = await OPS.publish.run({ dir, deps: { createClient: fakeClientFactory(log), env } });
   assert.equal(res.ok, false); assert.equal(log.length, 0); assert.match(JSON.stringify(res.report.errors), /float/);
 });

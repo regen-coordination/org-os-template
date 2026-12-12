@@ -170,3 +170,11 @@ test('the shared header declares tags, an optional list, and a note\'s tags stil
   assert.deepEqual(doc.defs.main.record.properties.tags, { type: 'array', items: { type: 'string' } });
   assert.deepEqual(toRecord({ title: 'E', type: 'encyclopedia-entry', tags: ['soil', 'water'] }, doc.id, { schema: 'encyclopedia-entry' }).tags, ['soil', 'water']);
 });
+
+// Line c, commit 2c (ruled 12 Dec): kms's pages and records show updated, description, superseded_by and source_system today.
+test('the shared header declares updated, description, superseded_by and source_system, each optional text', () => {
+  for (const t of ALL_TYPES.filter((x) => x !== 'public-use-boundary')) {
+    const f = flattenSchema(t);
+    for (const k of ['updated', 'description', 'superseded_by', 'source_system']) { assert.deepEqual(f.fields[k], { type: 'string' }, `${t}.${k}`); assert.ok(!f.required.includes(k), `${t}.${k}`); }
+  }
+});

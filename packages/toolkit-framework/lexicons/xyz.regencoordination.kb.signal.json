@@ -167,6 +167,18 @@
               "type": "string"
             }
           },
+          "updated": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "superseded_by": {
+            "type": "string"
+          },
+          "source_system": {
+            "type": "string"
+          },
           "signal_type": {
             "type": "string",
             "knownValues": [
