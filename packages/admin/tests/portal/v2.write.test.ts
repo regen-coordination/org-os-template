@@ -48,6 +48,8 @@ describe('the file a screen writes', () => {
   it('every other thing a file can say', () => {
     const c = wall({ about: 'project/a', copy: { title: 'T', eyebrow: 'E', headline: 'One two three.', description: 'D', accent: 'two three.' }, publish: { target: 'github-pages', repo: 'o/r', url: 'https://example.org/p' }, leaveOff: 'https://example.org/leave', opening: 'reads', audience: 'members' })
     expect(again(c)).toEqual(c)
+    // Explore's two lines: the screen saves a portal that began from another page (it was refused: the file's word is began_from)
+    for (const o of [{ beganFrom: 'https://example.org/a-group/' }, { listed: false }, { listed: true, beganFrom: `at://${DID}/site.standard.publication/3mabcdefghijk` }]) expect(again(wall(o))).toEqual(wall(o))
     for (const opening of ['reads', 'boards'] as const) expect(again(wall({ opening })).opening).toBe(opening)
     expect('opening' in again(wall())).toBe(false)
   })
