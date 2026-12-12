@@ -98,7 +98,7 @@ describe('a group’s own library on its wall', () => {
     expect(out).toMatchObject({ maturity: 'draft' }); expect('last_reviewed' in out).toBe(false)
     // The wall's own guard, kept tested: the old day put back into the copy by hand, as a copy published before that cure has it.
     out.last_reviewed = '2026-11-20'; writeFileSync(api, JSON.stringify(copy))
-    // the draft is shared with a caveat nobody wrote (LD-2026-081 item 14): its mark says so
-    const d = await drawn(); expect(d['Draft note']).toEqual(['unreviewed · caveat not yet written', undefined, undefined]); expect(d['Read note']).toEqual([BOTH, undefined, undefined])
+    // the draft is shared with a caveat nobody wrote (LD-2026-081 item 14): its board says so, once, and not its tile
+    const d = await drawn(); expect(d['Draft note']).toEqual(['unreviewed', undefined, undefined]); expect(d['Read note']).toEqual([BOTH, undefined, undefined])
   })
 })

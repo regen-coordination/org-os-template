@@ -2,7 +2,7 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from '../../../../portals/src/model.ts'
 import { PortalConfigError } from '../config.ts'
-import { cardOf, admit, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
@@ -10,6 +10,7 @@ import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountNotes, type AccountDeps } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
+import { unwrittenOn } from '../../../../show-rule/src/index.mjs'
 import { statesAmount, titleRule } from './titles.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
@@ -238,14 +239,19 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (look) { const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards } }
     // the table (§12, 4): on a group's own library, or its own account, all its notes, under the same rule for names; anywhere else
     // what the board draws
+    let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = 'account' in s ? every : board.items, theirs = cardsOf(listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= titleRule(repo))(noteTitle(i))) : 'account' in s ? every : board.items, theirs = cardsOf(listed, deps.index)
+      here = listed
       board = { ...board, find: own
-        ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= titleRule(repo))(noteTitle(i))).map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(i.meta ? { says: i.meta } : {}) }))
+        ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(i.meta ? { says: i.meta } : {}) }))
         : listed.map((it, n) => { const c = theirs[n], i = drawn.get(it); const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
             const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = c ? c.review : it.meta
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
     }
+    // said once for the board, of every note its table holds, else of those it draws (p7D, 12 Dec 2026, R-d)
+    const caveats = unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
+    if (caveats) board = { ...board, caveats }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)
     else if (b.waits) { const { from: _f, cards: _c, find: _d, ...kept } = board; boards.push({ ...kept, items: [], waits: b.waits }) }

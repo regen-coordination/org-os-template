@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import { BoardPage, WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { parseWallConfig } from '../../server/portal/v2/shape.ts'
 import { NOTES_MAX, readAccountNotes } from '../../server/portal/v2/sources/account.ts'
 import { buildParts, buildWall } from '../../server/portal/v2/wall.ts'
@@ -101,6 +101,17 @@ describe('a page from one account', () => {
   it('a notes board with no collection is the newest of every kind; a name held back takes no other note\'s place', async () => {
     const b = (await build(file(NOTES(5)), pds(LIBRARY))).boards[0]!
     expect(b.items.length).toBe(5); expect(JSON.stringify(b)).not.toMatch(/Zed|PRIVATE-MARKER/); expect(b.items[0]!.text).toBe('Note s2')
+  })
+
+  it('says once, with the count, how many notes have a caveat nobody wrote: of all its table holds, on no tile, and in each opened note', async () => {
+    const c = { public_use: 'ok-with-caveat', domain: 'soil' }, held = { [`${KB}.resource`]: [note('1', c), note('2', c), note('3', { ...c, caveat: 'Read from one farm only.' }), note('4', { domain: 'soil' }), note('5', { ...c, title: 'Zed Quillon speaks' })] }
+    const text = file(SUBJECTS(1, 1).replace('    source', '    page: true\n    source') + NOTES(10)), p = pds(held), r = repo(), deps = { fetch: p.fetch, lookup: p.lookup }
+    const m = await buildWall(r, text, deps), SAYS = '2 of 4 notes here are shared with a caveat their keepers have not yet written.'
+    expect(m.boards.map(b => b.caveats)).toEqual([SAYS, SAYS])
+    expect(m.boards[0]!.items[0]!.meta ?? '').not.toContain('caveat'); expect(m.boards[0]!.cards![0]!.caveat).toBe('Shared with a caveat its keepers have not yet written.')
+    expect(renderToString(createElement(WallPage, { model: m })).split(SAYS).length - 1).toBe(2)
+    const part = (await buildParts(r, text, m, deps))[0]!; expect(renderToString(createElement(BoardPage, { title: 'Riverbend', part, back: 'portal.html' }))).toContain(SAYS)
+    expect((await build(file(SUBJECTS(1, 5)), pds({ [`${KB}.resource`]: [note('4', { domain: 'soil' })] }))).boards[0]).not.toHaveProperty('caveats')
   })
 
   it('the account is read once, for both boards and the board\'s own page', async () => {

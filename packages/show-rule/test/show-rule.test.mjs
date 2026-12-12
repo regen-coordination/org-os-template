@@ -89,12 +89,12 @@ test('members: a public page draws the network\'s own records and notes; a membe
 });
 
 // A note shared with a caveat (LD-2026-081 item 14): its own line, the one standard line, or not drawn.
-import { caveatOf, CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX } from '../src/index.mjs';
+import { caveatOf, unwrittenOn, CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX } from '../src/index.mjs';
 import { WITH_CAVEAT } from '../../toolkit-framework/src/floor-lists.mjs';
 
 test('caveat: none written draws the standard line; its own is one line, cut; one that says ask first hides the note', () => {
-  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT }), { row: CAVEAT_MARK, tile: CAVEAT_MARK, open: CAVEAT_UNWRITTEN });
-  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: '  ' }), { row: CAVEAT_MARK, tile: CAVEAT_MARK, open: CAVEAT_UNWRITTEN });
+  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT }), { row: CAVEAT_MARK, tile: '', open: CAVEAT_UNWRITTEN });
+  assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: '  ' }), { row: CAVEAT_MARK, tile: '', open: CAVEAT_UNWRITTEN });
   assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: 'Figures\nfrom 2024.' }), { row: 'Figures from 2024.', tile: CAVEAT_WRITTEN, open: CAVEAT_WRITTEN });
   const long = caveatOf({ public_use: WITH_CAVEAT, caveat: 'x'.repeat(400) });
   assert.equal(long.row.length, CAVEAT_MAX); assert.equal(long.open, CAVEAT_WRITTEN);
@@ -103,5 +103,10 @@ test('caveat: none written draws the standard line; its own is one line, cut; on
   assert.deepEqual(caveatOf({ public_use: WITH_CAVEAT, caveat: 'Please ask the group before sharing.' }), { hide: true });
   assert.equal(caveatOf({ public_use: UNREVIEWED }), null);
   assert.equal(caveatOf(null), null);
+  // a board says it once, with the count (p7D, 12 Dec 14:59 UTC)
+  assert.equal(unwrittenOn(0, 40), undefined);
+  assert.equal(unwrittenOn(1241, 1607), '1,241 of 1,607 notes here are shared with a caveat their keepers have not yet written.');
+  assert.equal(unwrittenOn(1, 5), '1 of 5 notes here is shared with a caveat its keepers have not yet written.');
+  assert.equal(unwrittenOn(1, 1), 'The one note here is shared with a caveat its keepers have not yet written.');
   assert.ok(floor.PUBLISHABLE_PUBLIC_USE.includes(WITH_CAVEAT));
 });

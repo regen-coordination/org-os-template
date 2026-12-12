@@ -95,6 +95,8 @@ export interface BoardModel {
   /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
   shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[] }[]
   items: Admitted<WallItem>[]
+  /** How many of its notes are shared with a caveat nobody has written, in one sentence; their tiles say nothing of it. */
+  caveats?: string
   /** Each item's card, in their order, where its drawing has them. */
   cards?: (WallCard | null)[]
   /** A standing board's word and layer, from the development record. */
