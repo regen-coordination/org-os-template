@@ -4,7 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from '../config.ts'
-import { PUBLICATION_URI } from './discover.ts'
+import { KEPT_URI, PUBLICATION_URI } from './discover.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '../../../../portals/src/model.ts'
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
 import { ASK_FIRST } from '../../../../show-rule/src/caveat.mjs'
@@ -79,6 +79,9 @@ export interface WallConfig {
   listed?: boolean
   /** The page it began from: a standard.site publication's at:// address, or an https page. Public portals only. */
   beganFrom?: string
+  /** Where this portal's own publication is, at://<did>/site.standard.publication/<key>: written here at its first publish, so
+   *  that a republish updates the same record (architect's ruling, 12 Dec 2026). */
+  publication?: string
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -89,7 +92,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -363,6 +366,16 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (publish && b.replace(/\/+$/, '') === publish.url.replace(/\/+$/, '')) bad('began_from is this portal\'s own address: a portal does not begin from itself')
     beganFrom = b
   }
+  let publication: string | undefined
+  if (top.publication !== undefined) {
+    const p = text1(top.publication, 'publication'), m = KEPT_URI.exec(p)
+    if (audience === 'members') bad('publication: a members\' portal has none')
+    if (!publish) bad('publication needs publish: the address the record gives')
+    if (!m) bad(`publication ${show(p)} must be this portal's own record, at://<did>/site.standard.publication/<key>, as its first publish wrote it`)
+    if (about?.startsWith('did:') && m![1] !== about) bad('publication is on another account than the file\'s about')
+    if (p === beganFrom) bad('began_from is this portal\'s own publication: a portal does not begin from itself')
+    publication = p
+  }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}) }
 }

@@ -33,10 +33,16 @@ describe('portal publish --dry-run, for a wall', () => {
     const { repo, appDist, out } = setup(`about: "${did}"\npublish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n`)
     const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: (async (u: string | URL, init?: RequestInit) => { asked.push(`${init?.method ?? 'GET'} ${String(u)}`); throw new TypeError('offline') }) as unknown as typeof fetch })
     const value = { $type: 'site.standard.publication', url: 'https://example.github.io/org-os-portal/', name: 'org-os', description: 'A group runs from its files.', preferences: { showInDiscover: true } }
-    expect(m.record).toEqual({ collection: 'site.standard.publication', account: did, value, sent: false })
-    const md = readFileSync(join(out, 'dry', 'manifest.md'), 'utf8'); expect(md).toContain('Not sent.'); expect(md).toContain(JSON.stringify(value, null, 2))
+    expect(m.record).toEqual({ collection: 'site.standard.publication', account: did, address: null, value, sent: false })
+    const md = readFileSync(join(out, 'dry', 'manifest.md'), 'utf8'); expect(md).toContain('Not sent.'); expect(md).toContain('Key: minted at first publish'); expect(md).toContain(JSON.stringify(value, null, 2))
     expect(asked.filter(a => !a.startsWith('GET '))).toEqual([]) // nothing is written anywhere
     expect(m.files.map(f => f.path)).not.toContain('.well-known/site.standard.publication') // its address is known only once it is written
+  })
+  it('a file that keeps the address of its record shows that one: the same record is updated', async () => {
+    const kept = 'at://did:plc:abcdefghijklmnopqrstuvwx/site.standard.publication/3mabcdefghijk'
+    const { repo, appDist, out } = setup(`publication: "${kept}"\npublish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n`)
+    const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: offline }), md = readFileSync(join(out, 'dry', 'manifest.md'), 'utf8')
+    expect(m.record?.address).toBe(kept); expect(md).toContain(`Key: kept, ${kept}`); expect(md).not.toContain('minted')
   })
   it('a file that names no address has no such record, and the manifest says so', async () => {
     const { repo, appDist, out } = setup(); const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: offline })

@@ -17,6 +17,7 @@ _(Append changes here as they land.)_
   nothing is drawn and the build says so.
 - `npm run portal -- new <name> --starter group --account <did>` writes such a page: what the group knows, what it reviewed lately and what it needs. A board the account has nothing for is left out.
 - `portal publish <name> --dry-run` shows the record readers would find the portal by (`site.standard.publication`), as the group would write it to its own account. Nothing sends it.
+  A portal's file may keep the record's address (`publication`), so that publishing again updates the same record.
 - A note read from the group's own account leads to its page where its record names one (`commons_page`), and a resource to its address. The build says how many notes have no link.
 - **A preview of a group whose account has no organisation's profile yet** takes the name from the portal's file, and says "no profile on the account yet". A public build still refuses it.
 
