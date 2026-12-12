@@ -3,11 +3,14 @@
 // It keeps the stronger guard of each: https only, no login in the address, no redirect followed (redirect: 'error', and a
 // 3xx refused should a fetch hand one back); a host by address or by
 // a name no public host has is refused before anything is asked (kms's list); every address the host's name resolves to
-// must be public (the Hub's); a deadline over the whole read and the caller's signal; a size cap on the bytes before any
+// must be public (the Hub's), and the connection goes to the addresses checked, never to a second answer of the name
+// (DNS rebinding); a deadline over the whole read and the caller's signal; a size cap on the bytes before any
 // parsing. It never throws for a host's fault: it answers { json } | { text } | { problem, reason }, and each caller says
 // the reason in its own words. It throws only where a test reached for the network ("no network in tests").
 import { isIP } from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
+import { request as httpsRequest } from 'node:https';
+import { Readable } from 'node:stream';
 
 const PRIVATE_SUFFIXES = ['localhost', 'local', 'internal', 'home.arpa', 'lan'];
 export const TIMEOUT_MS = 10_000;
@@ -79,6 +82,37 @@ export async function networkLookup(host) {
   return (await dnsLookup(host, { all: true })).map((a) => a.address);
 }
 
+/**
+ * A fetch that connects to `addresses` and to nothing else: the name in the URL is never resolved again, and is still the
+ * one the certificate is checked against. https only (`request` is node:https's; a test gives another), no redirect
+ * followed (a 3xx comes back as it is), one connection for one read. The caller has checked the addresses.
+ */
+export function fetchAt(addresses, { request = httpsRequest } = {}) {
+  const checked = addresses.map((address) => ({ address, family: isIP(address) }));
+  const lookup = (_host, options, cb) => (options?.all ? cb(null, checked) : cb(null, checked[0].address, checked[0].family));
+  return (url, { method = 'GET', headers = {}, signal } = {}) => new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const options = {
+      hostname: u.hostname, port: u.port || 443, path: `${u.pathname}${u.search}`, method, lookup, agent: false,
+      // Nothing here unpacks an answer, so it asks for a plain one; and some hosts answer 403 to a request that names no client.
+      headers: { 'user-agent': 'org-os', 'accept-encoding': 'identity', ...headers },
+      ...(signal ? { signal } : {}),
+    };
+    const req = request(options, (res) => {
+      res.on('error', () => {}); // said by whoever reads the body
+      const status = res.statusCode ?? 0;
+      const body = Readable.toWeb(res);
+      resolve({
+        ok: status >= 200 && status < 300, status, type: 'basic', body,
+        headers: { get: (name) => { const v = res.headers[name.toLowerCase()]; return Array.isArray(v) ? v.join(', ') : v ?? null; } },
+        text: () => new Response(body).text(),
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 const tested = (err) => /no network in tests/.test(String(err?.message ?? err));
 // What node's fetch throws when redirect: 'error' meets a redirect: a TypeError whose cause says so.
 const redirected = (err) => /redirect/i.test(String(err?.cause?.message ?? '')) || /redirect/i.test(String(err?.message ?? ''));
@@ -104,8 +138,10 @@ async function bodyWithin(res, maxBytes, run) {
  * Read `url` under every guard. `maxBytes` is required (a caller states its cap). `as`: 'json' (default) or 'text'.
  * Answers { json } | { text } | { problem, reason[, status] }; reason is one of refused, cancelled, not-found, not-public,
  * timeout, unreachable, redirect, status, too-big, unreadable, not-json. The problem names the host, never the path.
+ * With no `fetchImpl` the reader connects by itself, to the addresses it checked (`fetchAt`). A caller that gives one
+ * answers for where it connects: the Hub's checks the address again as it connects (packages/admin/server/net.ts).
  */
-export async function guardedRead(url, { fetchImpl = globalThis.fetch, lookup = networkLookup, maxBytes, timeoutMs = TIMEOUT_MS, signal, accept, as = 'json' } = {}) {
+export async function guardedRead(url, { fetchImpl, request, lookup = networkLookup, maxBytes, timeoutMs = TIMEOUT_MS, signal, accept, as = 'json' } = {}) {
   if (!Number.isFinite(maxBytes) || maxBytes <= 0) throw new Error('guardedRead: maxBytes is required');
   let u;
   try { u = new URL(url); } catch { return { problem: 'that is not an address', reason: 'refused' }; }
@@ -136,18 +172,21 @@ export async function guardedRead(url, { fetchImpl = globalThis.fetch, lookup = 
     if (!addresses.every(isPublicAddress)) return { problem: `${label} does not resolve to a public address`, reason: 'not-public' };
 
     let res;
+    const ask = fetchImpl ?? fetchAt(addresses, request ? { request } : {});
     const headers = { accept: accept ?? (as === 'text' ? 'text/plain, */*' : 'application/json') };
-    try { res = await run(fetchImpl(u.href, { method: 'GET', headers, redirect: 'error', signal: ac.signal })); } catch (err) {
+    try { res = await run(ask(u.href, { method: 'GET', headers, redirect: 'error', signal: ac.signal })); } catch (err) {
       if (tested(err)) throw err;
       if (ac.signal.aborted) return interrupted();
       if (redirected(err)) return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect' };
       return { problem: `${label} could not be reached`, reason: 'unreachable' };
     }
-    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect', status: res.status };
-    if (!res.ok) return { problem: `${label} answered ${res.status}`, reason: 'status', status: res.status };
+    // An answer whose body is not read is let go, or its connection stays open.
+    const letGo = () => { if (typeof res.body?.cancel === 'function') Promise.resolve(res.body.cancel()).catch(() => {}); };
+    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') { letGo(); return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect', status: res.status }; }
+    if (!res.ok) { letGo(); return { problem: `${label} answered ${res.status}`, reason: 'status', status: res.status }; }
     const said = Number(res.headers?.get?.('content-length'));
     const tooBig = { problem: `${label} sent more than ${maxBytes} bytes`, reason: 'too-big' };
-    if (Number.isFinite(said) && said > maxBytes) return tooBig;
+    if (Number.isFinite(said) && said > maxBytes) { letGo(); return tooBig; }
     let text;
     try { text = await bodyWithin(res, maxBytes, run); } catch { return ac.signal.aborted ? interrupted() : { problem: `${label} could not be read`, reason: 'unreadable' }; }
     if (text === null) return tooBig;

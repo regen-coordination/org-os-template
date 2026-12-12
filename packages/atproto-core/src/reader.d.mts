@@ -12,8 +12,12 @@ export type ReadFetch = (url: string, init: ReadInit) => Promise<ReadAnswer>
 export type ReadReason = 'refused' | 'cancelled' | 'not-found' | 'not-public' | 'timeout' | 'unreachable' | 'redirect'
   | 'status' | 'too-big' | 'unreadable' | 'not-json'
 export type Read = { json: unknown } | { text: string } | { problem: string; reason: ReadReason; status?: number }
+/** What node:https's `request` is asked with; a test gives its own. */
+export type ReadRequest = (options: Record<string, unknown>, cb: (res: unknown) => void) => unknown
 export interface ReadOptions {
+  /** With none, the reader connects by itself, to the addresses it checked. */
   fetchImpl?: ReadFetch
+  request?: ReadRequest
   lookup?: (host: string) => Promise<string[]>
   maxBytes: number
   timeoutMs?: number
@@ -25,4 +29,5 @@ export const TIMEOUT_MS: number
 export function hostRefusal(host: string): string | null
 export function isPublicAddress(address: string): boolean
 export function networkLookup(host: string): Promise<string[]>
+export function fetchAt(addresses: string[], options?: { request?: ReadRequest }): ReadFetch
 export function guardedRead(url: string, options: ReadOptions): Promise<Read>

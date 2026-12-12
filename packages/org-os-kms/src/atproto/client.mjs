@@ -13,9 +13,11 @@ export class XrpcError extends Error {
 }
 
 /** `guarded`: a peer's host (somebody else's machine). Its reads go through the shared core's one reader: https, no redirect,
- *  every address public, a deadline, a size cap. A library's own PDS (writes, login) is called as before. */
-export function createClient({ pds, fetchImpl = globalThis.fetch, timeoutMs, guarded = false, lookup = networkLookup }) {
+ *  every address public, a deadline, a size cap; with no `fetchImpl` it connects to the address the reader checked. A
+ *  library's own PDS (writes, login) is called as before, with node's fetch. */
+export function createClient({ pds, fetchImpl, timeoutMs, guarded = false, lookup = networkLookup }) {
   if (!pds) throw new Error('atproto: pds not configured');
+  const send = fetchImpl ?? globalThis.fetch;
   const base = pds.replace(/\/$/, '');
   let accessJwt = null;
 
@@ -32,7 +34,7 @@ export function createClient({ pds, fetchImpl = globalThis.fetch, timeoutMs, gua
     const headers = { 'content-type': 'application/json' };
     if (accessJwt) headers.Authorization = `Bearer ${accessJwt}`;
     const { res, text } = await withTimeout(timeoutOf(timeoutMs), async (signal) => {
-      const r = await fetchImpl(url.toString(), { method, headers, body: body ? JSON.stringify(body) : undefined, signal });
+      const r = await send(url.toString(), { method, headers, body: body ? JSON.stringify(body) : undefined, signal });
       return { res: r, text: await r.text() };
     });
     const json = text ? JSON.parse(text) : {};
