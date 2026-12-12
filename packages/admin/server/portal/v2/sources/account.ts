@@ -5,40 +5,99 @@
  *  It goes from the DID to the PDS as the Hub does, and through the same reader (6 Dec 2026): `resolveDid` checks that
  *  the document is for the DID asked and that its PDS entry is one by id and type, at a public https address; every
  *  read goes through `guardedJson` (a host that resolves only to public addresses, no redirect, 10 s, a size cap before
- *  parsing). A PDS that answers for another repository is not believed. One page, of at most a hundred records. */
+ *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
+ *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { guardedJson } from '../../../federation/remote.ts'
 import { resolveDid, type ResolveDeps } from '../../../federation/atproto/resolve.ts'
 import { LIST_MAX_BYTES, PAGE_LIMIT } from '../../../federation/atproto/read.ts'
-import { admit, NETWORK } from '../membrane.ts'
+import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 
-export type AccountDeps = Pick<ResolveDeps, 'lookup' | 'signal'> & { fetch: typeof fetch }
+export type AccountDeps = Pick<ResolveDeps, 'lookup' | 'signal'> & {
+  fetch: typeof fetch
+  /** Set only for a build that is looked at and never published: the name the portal's file gives, for an account that has
+   *  no organisation's profile yet (p7D, 12 Dec 2026, R-a). Told in a sentence; without it such an account is refused. */
+  named?: { name: string; say: (sentence: string) => void }
+}
+
+/** The most notes a page reads from one account, the most it reads of them in all, and in one answer of a hundred. Past any
+ *  of them nothing is drawn: a count on the page would be short, and it would not say so. */
+export const NOTES_MAX = 5_000
+export const NOTES_BYTES_MAX = 16 * 1024 * 1024
+export const ANSWER_BYTES_MAX = 1024 * 1024
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export async function readAccount(spec: { did: string; collection: string; limit: number }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
-  const bad = (why: string): never => { throw new PortalConfigError(`account ${spec.did}: ${why}`) }
+type Listed = { uri: string; value: Record<string, unknown> }
+/** The account as it may be read: the name it goes by here, and its records, a collection and an answer at a time. */
+async function openAccount(did: string, deps: AccountDeps) {
+  const bad = (why: string): never => { throw new PortalConfigError(`account ${did}: ${why}`) }
   const guard = { fetch: deps.fetch as unknown as ResolveDeps['fetch'], ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.signal ? { signal: deps.signal } : {}) }
-  const at = await resolveDid(spec.did, guard)
+  const at = await resolveDid(did, guard)
   if ('problem' in at) return bad(at.problem)
   const host = new URL(at.pds).hostname
-  const list = async (collection: string, limit: number): Promise<{ uri: string; value: Record<string, unknown> }[]> => {
-    const query = new URLSearchParams({ repo: spec.did, collection, limit: String(Math.min(limit, PAGE_LIMIT)) })
-    const got = await guardedJson(`${at.pds}/xrpc/com.atproto.repo.listRecords?${query}`, guard, { maxBytes: LIST_MAX_BYTES, signal: deps.signal })
+  const ask = async (method: string, query: Record<string, string>, maxBytes: number): Promise<Record<string, unknown>> => {
+    const got = await guardedJson(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, { maxBytes, signal: deps.signal })
     if ('problem' in got) return bad(got.problem)
     const body = 'json' in got ? got.json : null
-    if (!isObj(body) || !Array.isArray(body.records)) return bad(`Not read: ${host} did not answer a list of records.`)
-    const prefix = `at://${spec.did}/${collection}/`
-    return body.records.map(r => {
+    return isObj(body) ? body : {}
+  }
+  const list = async (collection: string, limit: number, more: { cursor?: string; maxBytes?: number } = {}): Promise<{ records: Listed[]; cursor?: string }> => {
+    const body = await ask('com.atproto.repo.listRecords', { repo: did, collection, limit: String(Math.min(limit, PAGE_LIMIT)), ...(more.cursor ? { cursor: more.cursor } : {}) }, more.maxBytes ?? LIST_MAX_BYTES)
+    if (!Array.isArray(body.records)) return bad(`Not read: ${host} did not answer a list of records.`)
+    const prefix = `at://${did}/${collection}/`
+    const records = body.records.map(r => {
       if (!isObj(r) || typeof r.uri !== 'string' || !r.uri.startsWith(prefix) || r.uri.length === prefix.length) return bad(`Not read: ${host} answered for another repository.`)
       return { uri: r.uri, value: isObj(r.value) ? r.value : {} }
     })
+    return { records, ...(typeof body.cursor === 'string' && body.cursor !== '' ? { cursor: body.cursor } : {}) }
   }
   // only an organisation's account, under the name its own record gives: a person's account and any handle stay off the page
-  const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1))[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && x.trim() !== '')?.trim() }
-  const name = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
-  if (!name) return bad('it is not an organisation\'s account: it has no profile record that names one')
-  const records = await list(spec.collection, spec.limit)
-  return records.map(r => admit('on the account', { member: { name, did: spec.did }, collection: spec.collection, uri: r.uri, record: r.value })).filter((x): x is Admitted<WallItem> => x !== null)
+  const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && x.trim() !== '')?.trim() }
+  let name = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
+  if (!name) {
+    if (!deps.named) return bad('it is not an organisation\'s account: it has no profile record that names one')
+    name = deps.named.name
+    deps.named.say('no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one')
+  }
+  return { bad, host, ask, list, member: { name, did } }
+}
+
+export async function readAccount(spec: { did: string; collection: string; limit: number }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
+  const { list, member } = await openAccount(spec.did, deps)
+  const { records } = await list(spec.collection, spec.limit)
+  return records.map(r => admit('on the account', { member, collection: spec.collection, uri: r.uri, record: r.value, own: true })).filter((x): x is Admitted<WallItem> => x !== null)
+}
+
+/** Every note the account holds, of every kind the membrane draws, the newest first: which kinds it has is asked of its own
+ *  PDS, so a library's notes are read whatever its types are named under. A note that is there twice, under an older and a
+ *  newer name of its type, is one note. */
+export async function readAccountNotes(did: string, deps: AccountDeps): Promise<RawRecord[]> {
+  const { bad, host, ask, list, member } = await openAccount(did, deps)
+  const repo = await ask('com.atproto.repo.describeRepo', { repo: did }, LIST_MAX_BYTES)
+  if (repo.did !== did || !Array.isArray(repo.collections)) return bad(`Not read: ${host} did not say what this account holds.`)
+  const out: RawRecord[] = [], uris = new Set<string>(), ids = new Set<string>()
+  let bytes = 0
+  for (const collection of repo.collections.filter((c): c is string => typeof c === 'string' && isNote(c))) {
+    let cursor: string | undefined
+    do {
+      const page = await list(collection, PAGE_LIMIT, { ...(cursor ? { cursor } : {}), maxBytes: ANSWER_BYTES_MAX })
+      const fresh = page.records.filter(r => !uris.has(r.uri))
+      if (page.cursor && fresh.length === 0) return bad(`Not read: ${host} answered the same notes again, and not the next.`)
+      for (const r of fresh) uris.add(r.uri)
+      bytes += Buffer.byteLength(JSON.stringify(fresh))
+      if (uris.size > NOTES_MAX) return bad(`it holds more than ${NOTES_MAX} notes, the most a page reads from one account: nothing of it is drawn.`)
+      if (bytes > NOTES_BYTES_MAX) return bad(`its notes are more than ${NOTES_BYTES_MAX / 1024 / 1024} MB, the most a page reads from one account: nothing of it is drawn.`)
+      for (const r of fresh) {
+        const id = typeof r.value.id === 'string' && r.value.id !== '' ? `${collection.split('.').pop()} ${r.value.id}` : undefined
+        if (id !== undefined && ids.has(id)) continue
+        if (id !== undefined) ids.add(id)
+        out.push({ member, collection, uri: r.uri, record: r.value, own: true })
+      }
+      cursor = page.cursor
+    } while (cursor)
+  }
+  const at = new Map(out.map(r => [r, dateOfRecord(r.record)?.slice(0, 10) ?? '']))
+  return out.sort((a, b) => at.get(b)!.localeCompare(at.get(a)!))
 }
