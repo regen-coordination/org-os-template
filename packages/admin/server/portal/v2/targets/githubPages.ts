@@ -9,6 +9,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
+import { PUBLICATION, publicationOf, type Publication } from '../discover.ts'
 import { drawsReadGroups, type WallConfig } from '../shape.ts'
 
 export interface PagesManifest {
@@ -18,6 +19,9 @@ export interface PagesManifest {
   files: { path: string; bytes: number; sha256: string }[]
   leftOut: { path: string; why: string }[]
   total: { files: number; bytes: number }
+  /** The record that lets readers find the portal (LD-2026-077), as the group would write it to its own account after
+   *  signing in: prepared here to be read, and sent by nothing here. Null while the file names no address. */
+  record: { collection: typeof PUBLICATION; /** The account the page is about, when the file names it. */ account?: string; value: Publication; sent: false } | null
   note: string
 }
 const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
@@ -86,9 +90,11 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const files = walk(pages).sort().map(rel => { const body = readFileSync(join(pages, rel)); return { path: rel, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') } })
   const bytes = files.reduce((n, f) => n + f.bytes, 0)
   if (bytes > LIMIT) throw new PortalConfigError(`${wall.file}: ${bytes} bytes would leave; a GitHub Pages site holds at most 1 GB`)
+  const value = publicationOf(wall)
   const manifest: PagesManifest = {
     target: 'github-pages', portal: wall.name, dryRun: true, at: opts.now ?? new Date().toISOString(), named, repo, branch: 'gh-pages', url,
     files, leftOut, total: { files: files.length, bytes },
+    record: value && { collection: PUBLICATION, ...(wall.about?.startsWith('did:') ? { account: wall.about } : {}), value, sent: false },
     note: named
       ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
       : `A dry run: ${wall.file} names no public repository yet (the operator's call, spec §9 slice 3), so the repository and address are placeholders. Nothing was pushed, no repository was created, no network was used.`,
@@ -98,6 +104,9 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     `# What would leave: ${wall.name} → ${repo} (gh-pages)`, '', manifest.note, '', `Address: ${url}`, '',
     '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
     `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
+    '## The record readers would find it by', '',
+    ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', '```json', JSON.stringify(value, null, 2), '```', '']
+      : [`None yet: ${wall.file} names no address to publish at.`, '']),
   ].join('\n'))
   return manifest
 }
