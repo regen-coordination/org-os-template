@@ -215,8 +215,9 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'a note of a collection': (raw: RawRecord) => {
     const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
     if (!ok?.text || !raw.member) return null
+    // a tile quotes nothing (Luiz, 3 Dec): a caveat is a short mark on it, never its words
     const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
-    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), // a tile quotes nothing (Luiz, 3 Dec): a short mark only shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
     // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site

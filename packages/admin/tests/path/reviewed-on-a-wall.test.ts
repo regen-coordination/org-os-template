@@ -95,6 +95,7 @@ describe('a group’s own library on its wall', () => {
     const done = await publish(); expect(done.ok, JSON.stringify(done.report)).toBe(true)
     const out = JSON.parse(readFileSync(join(repo, `public/api/${KIND}.json`), 'utf8')).items.find((n: Note) => n.title === 'Draft note')
     expect(out).toMatchObject({ maturity: 'draft', last_reviewed: expect.stringMatching(/^2026-11-20/) }) // it is public, and carries the day: the case is real
-    const d = await drawn(); expect(d['Draft note']).toEqual(['unreviewed · caveat not yet written', undefined, undefined]) // shared with a caveat nobody wrote (LD-2026-081 item 14); expect(d['Read note']).toEqual([BOTH, undefined, undefined])
+    // the draft is shared with a caveat nobody wrote (LD-2026-081 item 14): its mark says so
+    const d = await drawn(); expect(d['Draft note']).toEqual(['unreviewed · caveat not yet written', undefined, undefined]); expect(d['Read note']).toEqual([BOTH, undefined, undefined])
   })
 })
