@@ -12,7 +12,7 @@ function fakeFetch(respond = () => answer('{"ok":true}')) { const calls = []; co
 test('a public https address is read as JSON, with redirect off and a signal on the request', async () => {
   const f = fakeFetch();
   assert.deepEqual(await guardedRead('https://pds.example/xrpc/x?y=1', { fetchImpl: f, lookup: PUBLIC, maxBytes: 1024 }), { json: { ok: true } });
-  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].init.redirect, 'manual'); assert.ok(f.calls[0].init.signal);
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].init.redirect, 'error'); assert.ok(f.calls[0].init.signal);
 });
 
 test('not https, a login in the address, or not an address: refused before any request', async () => {
@@ -43,6 +43,9 @@ test('a redirect is not followed', async () => {
   const f = fakeFetch(() => answer('', { status: 302, headers: { location: 'https://169.254.169.254/' } }));
   const r = await guardedRead('https://pds.example/x', { fetchImpl: f, lookup: PUBLIC, maxBytes: 1024 });
   assert.equal(r.reason, 'redirect'); assert.equal(f.calls.length, 1, 'asked once; the redirect is never asked');
+  // What node's fetch does with redirect: 'error': it throws, and the cause says why.
+  const thrown = await guardedRead('https://pds.example/x', { fetchImpl: async () => { throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') }); }, lookup: PUBLIC, maxBytes: 1024 });
+  assert.equal(thrown.reason, 'redirect');
 });
 
 test('a body over the cap is refused, said by its length or found while reading', async () => {

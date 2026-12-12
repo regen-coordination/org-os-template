@@ -50,7 +50,7 @@ test('two peers on two hosts: each read from the host its DID document names (di
   assert.deepEqual(out.errors, []);
   assert.deepEqual(out.records.map((r) => r.value.title).sort(), ['one', 'two']);
   assert.deepEqual(h.made.sort(), ['https://pds-one.example', 'https://pds-two.example']);
-  assert.ok(asked.every((a) => a.redirect === 'manual'), 'no redirect is followed');
+  assert.ok(asked.every((a) => a.redirect === 'error'), 'no redirect is followed'); // the shared core's (line c): the Hub's mechanism, kms's rule
 });
 
 test('a declaration that names its host and says not to resolve: that host only, and no DID document is asked for', async () => {

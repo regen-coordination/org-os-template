@@ -1,6 +1,7 @@
 // packages/atproto-core/src/reader.mjs — the shared AT Proto core's one guarded reader (line c, commit 5; brief §4b).
 // Made from the two that were: kms's (src/atproto/resolve.mjs, client.mjs) and the Hub's (server/federation/remote.ts).
-// It keeps the stronger guard of each: https only, no login in the address, no redirect followed; a host by address or by
+// It keeps the stronger guard of each: https only, no login in the address, no redirect followed (redirect: 'error', and a
+// 3xx refused should a fetch hand one back); a host by address or by
 // a name no public host has is refused before anything is asked (kms's list); every address the host's name resolves to
 // must be public (the Hub's); a deadline over the whole read and the caller's signal; a size cap on the bytes before any
 // parsing. It never throws for a host's fault: it answers { json } | { text } | { problem, reason }, and each caller says
@@ -79,6 +80,8 @@ export async function networkLookup(host) {
 }
 
 const tested = (err) => /no network in tests/.test(String(err?.message ?? err));
+// What node's fetch throws when redirect: 'error' meets a redirect: a TypeError whose cause says so.
+const redirected = (err) => /redirect/i.test(String(err?.cause?.message ?? '')) || /redirect/i.test(String(err?.message ?? ''));
 
 /** Read at most `maxBytes` of an answer's body; null where it holds more. */
 async function bodyWithin(res, maxBytes, run) {
@@ -134,12 +137,13 @@ export async function guardedRead(url, { fetchImpl = globalThis.fetch, lookup = 
 
     let res;
     const headers = { accept: accept ?? (as === 'text' ? 'text/plain, */*' : 'application/json') };
-    try { res = await run(fetchImpl(u.href, { method: 'GET', headers, redirect: 'manual', signal: ac.signal })); } catch (err) {
+    try { res = await run(fetchImpl(u.href, { method: 'GET', headers, redirect: 'error', signal: ac.signal })); } catch (err) {
       if (tested(err)) throw err;
       if (ac.signal.aborted) return interrupted();
+      if (redirected(err)) return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect' };
       return { problem: `${label} could not be reached`, reason: 'unreachable' };
     }
-    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect' };
+    if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect', status: res.status };
     if (!res.ok) return { problem: `${label} answered ${res.status}`, reason: 'status', status: res.status };
     const said = Number(res.headers?.get?.('content-length'));
     const tooBig = { problem: `${label} sent more than ${maxBytes} bytes`, reason: 'too-big' };
