@@ -27,7 +27,7 @@ test('create / skip / update(swapRecord) / delete', () => {
 
 test('source-system card: NSID from schema, not from object.type', () => {
   const card = item('blog', { type: 'blog', steward: 's', return_path: 'r' }, 'source-system');
-  const p = planPublish({ items: [card], manifest: empty, did: DID, authority: AUTH });
+  const p = planPublish({ items: [card], manifest: empty, did: DID, authority: AUTH, stewards: { named: ['s'] } }); // F8: 's' stands for a listed role
   assert.equal(p.ok, true, JSON.stringify(p.errors));
   assert.equal(p.create[0].collection, `${AUTH}.sourceSystem`);
   assert.equal(p.create[0].record.type, 'blog');
@@ -133,4 +133,40 @@ test('the publish coerces and never fails on data a library holds: founded as a 
   const p = planPublish({ items: [item('o', { type: 'organization', founded: 2019, serves: 'reports' }, 'organization')], manifest: empty, did: DID, authority: AUTH });
   assert.equal(p.ok, true, JSON.stringify(p.errors));
   assert.equal(p.create[0].record.founded, '2019'); assert.deepEqual(p.create[0].record.serves, ['reports']);
+});
+
+// ---- Line c, commit 3: F8/F9 (a steward names an organisation or a role) and F7 as changed 12 Dec. Invented entries only. ----
+test('F8 through the plan: a steward goes out as an organisation in the plan or a listed role; a free name is dropped and counted', () => {
+  const org = item('coop', { type: 'organization', title: 'Example Seed Cooperative' }, 'organization');
+  const byOrg = item('e1', { type: 'encyclopedia-entry', page_type: 'concept', steward: 'Example Seed Cooperative' }, 'encyclopedia-entry');
+  const byRole = item('e2', { type: 'encyclopedia-entry', page_type: 'concept', steward: 'Field steward' }, 'encyclopedia-entry');
+  const byName = item('e3', { type: 'encyclopedia-entry', page_type: 'concept', steward: 'Some Free Name' }, 'encyclopedia-entry');
+  const p = planPublish({ items: [org, byOrg, byRole, byName], manifest: empty, did: DID, authority: AUTH, stewards: { named: ['Example Seed Cooperative', 'Field steward'] } });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  const rec = (slug) => p.create.find((c) => c.slug === slug).record;
+  assert.equal(rec('e1').steward, 'Example Seed Cooperative'); assert.equal(rec('e2').steward, 'Field steward'); assert.equal('steward' in rec('e3'), false);
+  assert.equal(p.dropped.steward, 1);
+  const withPeople = planPublish({ items: [byRole], manifest: empty, did: DID, authority: AUTH, stewards: { named: ['Field steward'], people: ['Field Steward'] } });
+  assert.equal('steward' in withPeople.create[0].record, false, 'a people list naming it wins even over the listed role');
+  const byDefault = planPublish({ items: [org, byOrg, byName], manifest: empty, did: DID, authority: AUTH });
+  assert.equal(byDefault.create.find((c) => c.slug === 'e1').record.steward, 'Example Seed Cooperative', 'with no lists given: the plan\'s own organisations');
+});
+
+test('F9: a source system whose steward is a free name is withheld with the reason; the other entries publish', () => {
+  const card = item('blog', { type: 'blog', steward: 'Some Free Name', return_path: 'r' }, 'source-system');
+  const p = planPublish({ items: [card, item('a')], manifest: empty, did: DID, authority: AUTH, stewards: { named: ['Field steward'] } });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  assert.deepEqual(p.create.map((c) => c.slug), ['a']);
+  assert.equal(p.withheld.length, 1); assert.equal(p.withheld[0].slug, 'blog'); assert.match(p.withheld[0].reason, /steward/);
+  assert.equal(JSON.stringify(p.withheld).includes('Some Free Name'), false, 'the reason names no one');
+});
+
+test('F7 as changed: no caveat written is published and counted; with publish.require_caveat, withheld with the reason', () => {
+  const bare = item('bare'); const written = item('written', { caveat: 'invented for a test' });
+  const p = planPublish({ items: [bare, written], manifest: empty, did: DID, authority: AUTH });
+  assert.equal(p.ok, true, JSON.stringify(p.errors));
+  assert.deepEqual(p.create.map((c) => c.slug).sort(), ['bare', 'written']); assert.equal(p.caveat_missing, 1);
+  const strict = planPublish({ items: [bare, written], manifest: empty, did: DID, authority: AUTH, requireCaveat: true });
+  assert.deepEqual(strict.create.map((c) => c.slug), ['written']);
+  assert.equal(strict.withheld[0].slug, 'bare'); assert.match(strict.withheld[0].reason, /require_caveat/);
 });

@@ -113,8 +113,21 @@ function shaped(v, def, path, dropped) {
 /** The public projection and what it left out. `dropped` names each field it cut and why (`private` or `undeclared`), a
  *  field inside a block by its path (`provenance.where`); never a value. `keep` names fields a caller adds to the schema's
  *  (a claim's marks, a gated pack's public_fields): private still wins over them. */
-export function publicProjection(object, { schema, keep = [] } = {}) {
-  if (!object || typeof object !== 'object') return { view: {}, dropped: {} };
+/** F8: a steward leaves only when it names an organisation or a role: one of `named` (the titles of the organisation entries
+ *  that pass the floor, and the library's `publish.stewards`), and none of `people` (a list of people's names a caller holds),
+ *  which wins even over `named`. With no lists, no steward leaves (fail closed). Compared trimmed; people also ignore case. */
+export function stewardAllowed(value, stewards = {}) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const t = value.trim();
+  for (const p of stewards?.people ?? []) if (typeof p === 'string' && p.trim().toLowerCase() === t.toLowerCase()) return false;
+  for (const n of stewards?.named ?? []) if (typeof n === 'string' && n.trim() === t) return true;
+  return false;
+}
+/** F7 (as changed 12 Dec, LD-2026-081 item 14): "ok with caveat" with no written caveat is published and counted, never refused here. */
+export const caveatMissing = (object) => object?.public_use === 'ok-with-caveat' && !(typeof object.caveat === 'string' && object.caveat.trim());
+
+export function publicProjection(object, { schema, keep = [], stewards } = {}) {
+  if (!object || typeof object !== 'object') return { view: {}, dropped: {}, caveat_missing: false };
   const fields = declaredOf(schema);
   const extra = new Set(keep);
   const view = {}; const dropped = {};
@@ -126,7 +139,8 @@ export function publicProjection(object, { schema, keep = [] } = {}) {
     if (y === GONE) { dropped[k] = 'undeclared'; continue; }
     own(view, k, y);
   }
-  return { view: withoutSourceNames(view), dropped };
+  if (has(view, 'steward') && !stewardAllowed(view.steward, stewards)) { delete view.steward; dropped.steward = 'steward'; }
+  return { view: withoutSourceNames(view), dropped, caveat_missing: caveatMissing(object) };
 }
 
 /** What may leave of an object: the fields its schema declares, less the private ones, with no path under sources/ nor from a

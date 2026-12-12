@@ -7,6 +7,7 @@
 import * as fw from '../framework.mjs';
 import { publicViewOf } from '../claims.mjs';
 import { FIELD_MAP, configuredFields } from '../atproto/standard-site.mjs';
+import { stewardsFor } from '../stewards.mjs';
 import { REF_ARRAY_FIELDS } from '../refs.mjs';
 import { slugFromRef } from '../manifest.mjs';
 import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown, bothWord, hasOpenLink, markedOnly } from '../unreviewed.mjs';
@@ -35,6 +36,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
   const ownDid = config.atproto?.did ?? knowledge?.did ?? null;
   const entities = fw.extensionEntities?.() ?? {};
   const publicRefs = new Set(items.map((i) => i.ref));
+  const stewards = stewardsFor(config, items); // F8: only organisations that go out, and the library's listed roles
   const pool = preview
     ? [...allItems, ...items.filter((i) => !allItems.includes(i))].filter((i) => i.schema !== 'person')
     : items;
@@ -43,7 +45,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
   // ── pass 1: one entry per item, without relations ───────────────────────────
   const entries = pool.map((it) => {
     const { schema, ref } = it;
-    const o = publicViewOf(asShown(it.object, config, schema), { schema, publisher: config.publish?.claim_publisher, keep: configuredFields(schema, config.atproto?.standard_site) });
+    const o = publicViewOf(asShown(it.object, config, schema), { schema, publisher: config.publish?.claim_publisher, keep: configuredFields(schema, config.atproto?.standard_site), stewards });
     const slug = slugFromRef(ref);
     const id = String(o.id ?? slug);
     const settings = config.atproto?.standard_site;
@@ -154,7 +156,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     e.neighbours = { items: near.slice(0, NEIGHBOURS_MAX), more: Math.max(0, near.length - NEIGHBOURS_MAX) };
     const lin = e._o.source_system ?? e._o.source_lineage;
     const src = lin ? pool.find((i) => i.schema === 'source-system' && (slugFromRef(i.ref) === lin || i.object.title === lin || i.object.url === lin)) : null;
-    e.cite = src ? (asText(publicViewOf(src.object, { schema: src.schema }).how_to_credit) || null) : null;
+    e.cite = src ? (asText(publicViewOf(src.object, { schema: src.schema, stewards }).how_to_credit) || null) : null;
     const lab = e._lab;
     const row = (l, v) => (v ? [[l, v]] : []);
     e.about = [...row(lab('kind'), e.kindLabel), ...row(lab('page_type'), e.pageType ? kindLabel(e.pageType) : null), ...row(lab('maturity'), e.mark?.word ?? e.maturity),

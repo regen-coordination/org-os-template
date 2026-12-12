@@ -172,3 +172,23 @@ test('the source-name cut stays the last step: an undeclared field is dropped an
   const out = publicView({ ...base('claim-evidence'), zz_undeclared: 'x', source_lineage: '/Users/some-person/call.md', claim: 'c' }, { schema: 'claim-evidence' });
   assert.equal('zz_undeclared' in out, false); assert.equal('source_lineage' in out, false); assert.equal(out.claim, 'c');
 });
+
+// ---- Line c, commit 3: F8 (a steward names an organisation or a role) and F7 as changed 12 Dec (counted, never refused). ----
+import { stewardAllowed, caveatMissing } from '../src/publishable.mjs';
+test('F8: a steward leaves as an organisation that goes out or a listed role; a free name is dropped and said; a people list wins', () => {
+  const named = ['Example Seed Cooperative', 'Field steward'];
+  const view = (steward, people = []) => publicProjection({ ...base('encyclopedia-entry'), steward }, { schema: 'encyclopedia-entry', stewards: { named, people } });
+  assert.equal(view('Example Seed Cooperative').view.steward, 'Example Seed Cooperative');
+  assert.equal(view('Field steward').view.steward, 'Field steward');
+  const free = view('Some Free Name'); assert.equal('steward' in free.view, false); assert.equal(free.dropped.steward, 'steward');
+  assert.equal('steward' in view('Field steward', ['field steward']).view, false, 'a people list naming it wins, whatever the case');
+  assert.equal('steward' in publicView({ ...base('encyclopedia-entry'), steward: 'Field steward' }, { schema: 'encyclopedia-entry' }), false, 'no lists: no steward (fail closed)');
+  assert.equal(stewardAllowed('  Field steward ', { named }), true); assert.equal(stewardAllowed('', { named: [''] }), false);
+});
+test('F7 as changed: ok-with-caveat with no caveat is published and counted, never refused by the floor', () => {
+  const { view, caveat_missing } = publicProjection({ title: 'T', type: 'resource', public_use: 'ok-with-caveat' }, { schema: 'resource' });
+  assert.equal(view.public_use, 'ok-with-caveat'); assert.equal(caveat_missing, true);
+  for (const caveat of ['', '   ']) assert.equal(caveatMissing({ public_use: 'ok-with-caveat', caveat }), true);
+  assert.equal(publicProjection({ ...base('resource') }, { schema: 'resource' }).caveat_missing, false);
+  assert.equal(caveatMissing({ public_use: 'reviewed-for-guidance' }), false);
+});

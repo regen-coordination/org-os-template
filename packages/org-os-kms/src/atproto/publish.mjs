@@ -6,12 +6,16 @@ import { otherAccountReason, slugFromRef } from '../manifest.mjs';
 import { packPublishRules } from '../pack-publish.mjs';
 import { visibilityFloor, scrubUnpublishedRefs } from '../visibility.mjs';
 import { isClaim, claimFloor, claimSchemaReason, claimView, missingClaimMarks, CLAIM_RECORD_FIELDS, CLAIM_IDENTITY_MARKS } from '../claims.mjs';
+import { stewardsFor } from '../stewards.mjs';
 
 function stable(v) {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
   if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`;
   return JSON.stringify(v);
 }
+/** The fields a schema requires, its parents' included; [] for a schema that cannot be loaded. */
+function requiredOf(schema) { try { return fw.flattenSchema(schema).required; } catch { return []; } }
+
 export function contentHash(record) { return createHash('sha256').update(stable(record)).digest('hex'); }
 
 /**
@@ -19,10 +23,10 @@ export function contentHash(record) { return createHash('sha256').update(stable(
  * toRecord(object), validated against `doc`, and the collection is doc.id, not nsidFor(schema, authority). A toRecord
  * that returns null leaves the object canon-only. Core types are unchanged.
  */
-export function planPublish({ items: given, all = given, manifest, did, authority, shared = {}, publishClaims = false, claimPublisher }) {
+export function planPublish({ items: given, all = given, manifest, did, authority, shared = {}, publishClaims = false, claimPublisher, stewards = stewardsFor({}, given), requireCaveat = false }) {
   // Fail closed, whoever called: a manifest of another account's records can plan nothing for this one.
   const other = otherAccountReason(manifest, did);
-  if (other) return { ok: false, errors: [{ slug: null, errors: [other] }], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, previous: manifest.objects };
+  if (other) return { ok: false, errors: [{ slug: null, errors: [other] }], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, caveat_missing: 0, previous: manifest.objects };
   const claimConfig = { publish: { claims: publishClaims, claim_publisher: claimPublisher } };
   // Fail closed: whoever called, a public record's refs never name an object outside `given` (spec 6.3). `all` is the whole canon when known.
   const items = scrubUnpublishedRefs(given, all);
@@ -30,7 +34,8 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
   const lexicons = fw.generateAll({ authority });
   const resolve = resolverFrom(manifest);
   // `dropped` sums, over the records this plan writes or keeps, each field the floor left out as undeclared: names and counts, never values.
-  const plan = { ok: true, errors: [], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, previous: manifest.objects };
+  // `caveat_missing` counts the records going out marked ok-with-caveat with no caveat written (F7 as changed 12 Dec): published, counted.
+  const plan = { ok: true, errors: [], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, caveat_missing: 0, previous: manifest.objects };
   const seen = new Set();
   for (const { schema, object, ref } of items) {
     const sharedEntry = shared[schema] ?? null;
@@ -67,7 +72,12 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
     }
     // The floor keeps a field only when the schema declares it; a claim's marks and a gated pack's public_fields are the caller's own.
     const keep = [...(rules?.public_fields ?? []), ...(isClaim(object) ? CLAIM_RECORD_FIELDS : [])];
-    const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection, { schema, keep });
+    const projection = fw.publicProjection(source, { schema, keep, stewards });
+    // F9: a schema that requires a steward (source-system) never goes out without one: the entry is withheld, with the reason.
+    if (projection.dropped.steward && requiredOf(schema).includes('steward')) { plan.withheld.push({ id: object.id, slug, type: schema, reason: 'withheld: its steward names no organisation that goes out and no role the library lists (publish.stewards)' }); continue; }
+    // F7, the library's switch (publish.require_caveat): "ok with caveat" with no caveat written is withheld, with the reason.
+    if (requireCaveat && projection.caveat_missing) { plan.withheld.push({ id: object.id, slug, type: schema, reason: 'withheld: marked ok-with-caveat with no caveat written (publish.require_caveat)' }); continue; }
+    const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection, { schema, keep, stewards });
     if (isClaim(object) && record !== null && sharedEntry) {
       const dropped = CLAIM_IDENTITY_MARKS.filter((k) => record[k] === undefined);
       if (dropped.length) { plan.withheld.push({ id: object.id, slug, type: schema, reason: `claim withheld: the shared lexicon ${sharedEntry.doc.id} maps a claim to a record without ${dropped.join(', ')}, so it would read as the node's own record` }); continue; }
@@ -85,7 +95,8 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
       plan.errors.push({ slug, errors }); continue;
     }
     const id = object.id; seen.add(id);
-    if (!sharedEntry) for (const [field, why] of Object.entries(fw.publicProjection(source, { schema, keep }).dropped)) if (why === 'undeclared') plan.dropped[field] = (plan.dropped[field] ?? 0) + 1;
+    if (!sharedEntry) for (const [field, why] of Object.entries(projection.dropped)) if (why === 'undeclared' || why === 'steward') plan.dropped[field] = (plan.dropped[field] ?? 0) + 1;
+    if (projection.caveat_missing) plan.caveat_missing += 1;
     const hash = contentHash(record);
     const prev = manifest.objects[id];
     const op = { id, slug, type: schema, collection, rkey: id, record, hash };

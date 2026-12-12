@@ -42,7 +42,9 @@ export function createAtprotoConnector({ createClient = defaultCreateClient } = 
       }
       const { $type, id, ...rest } = value;
       // Cut as a record going out is: only what the schema declares, less the private fields (the floor, line c).
-      return [{ schema, object: { ...fw.publicView(rest, { schema }), sourceUri, viaUri: uri } }];
+      // The steward its publisher let out is kept as that publisher's word (F8 is the publisher's floor); the show rule judges it
+      // again against a people list (S4).
+      return [{ schema, object: { ...fw.publicView(rest, { schema, stewards: { named: [rest.steward] } }), sourceUri, viaUri: uri } }];
     },
   };
 }

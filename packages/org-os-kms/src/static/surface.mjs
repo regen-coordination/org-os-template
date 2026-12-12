@@ -5,6 +5,7 @@ import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
 import { publicViewOf, claimFloor } from '../claims.mjs';
+import { stewardsFor } from '../stewards.mjs';
 import { removePublicPages } from '../pages/owned.mjs';
 import { loadDrawing } from '../drawing.mjs';
 import { readReads } from '../reads.mjs';
@@ -34,9 +35,10 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
 
   write('api/context.jsonld', fw.toJsonLdContext(undefined, { packs: (config.packs || []).map((p) => p.name) }));
   const bySchema = new Map();
+  const stewards = stewardsFor(config, items); // F8: a steward goes out only as an organisation that goes out or a listed role
   for (const { schema, object } of items) {
     const m = manifest.objects[object.id];
-    const entry = { ...publicViewOf(object, { schema, publisher: config.publish?.claim_publisher }), '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
+    const entry = { ...publicViewOf(object, { schema, publisher: config.publish?.claim_publisher, stewards }), '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
     if (!bySchema.has(schema)) bySchema.set(schema, []);
     bySchema.get(schema).push(entry);
   }

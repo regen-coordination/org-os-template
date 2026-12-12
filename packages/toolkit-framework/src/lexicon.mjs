@@ -75,7 +75,7 @@ function coerced(view, fields) {
 
 /** The AT Proto record of an object: its public view for its schema (publicView), cleaned of empty values and coerced to the
  *  declared types. Pass the schema; `keep` adds fields a caller owns (a claim's marks, a gated pack's public_fields). */
-export function toRecord(object, nsid, { schema, keep } = {}) {
+export function toRecord(object, nsid, { schema, keep, stewards } = {}) {
   const clean = (v) => {
     if (Array.isArray(v)) return v.map(clean);
     if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== null) o[k] = clean(x); return o; }
@@ -83,7 +83,7 @@ export function toRecord(object, nsid, { schema, keep } = {}) {
   };
   let fields = {};
   try { fields = flattenSchema(schema ?? 'frontmatter').fields; } catch { fields = flattenSchema('frontmatter').fields; }
-  return { $type: nsid, ...coerced(clean(publicView(object, { schema, keep })), fields) };
+  return { $type: nsid, ...coerced(clean(publicView(object, { schema, keep, stewards })), fields) };
 }
 
 function findFloat(v, path = '') {

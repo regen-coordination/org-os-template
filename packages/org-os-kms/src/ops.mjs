@@ -28,6 +28,7 @@ import { siteAddressProblem } from './static/site-address.mjs';
 import { getConnector, mergeConnectors } from './connectors/index.mjs';
 import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
+import { stewardsFor } from './stewards.mjs';
 import { exportUpdateDrafts } from './certified/update.mjs';
 
 export const OPS = {
@@ -147,13 +148,22 @@ export const OPS = {
       // objects on disk are not rewritten.
       const records = items.map((it) => (it.object.type ? it : { ...it, object: { type: it.schema, ...it.object } }));
       const shared = await loadSharedLexicons(config.packs);
-      const plan = planPublish({ items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher });
+      const plan = planPublish({ items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher,
+        stewards: stewardsFor(config, records), requireCaveat: config.publish?.require_caveat === true });
       if (!plan.ok) return { ok: false, report: { ...report, errors: plan.errors } };
       // A claim whose shared lexicon has no claim marks is withheld by the plan (src/atproto/publish.mjs): counted with the floor's claims, and named.
       // A claim the plan withheld (a shared lexicon without claim marks, a record that does not validate) is withheld everywhere: the
       // static API and the pages must not list a claim the open network does not carry, cut and marked but with no atUri.
-      if (plan.withheld.length) { const out = new Set(plan.withheld.map((w) => w.id)); surfaceItems = items.filter((it) => !(isClaim(it.object) && out.has(it.object.id))); }
-      if (plan.withheld.length) report.withheld = { ...(report.withheld ?? {}), claims: (report.withheld?.claims ?? 0) + plan.withheld.length, claim_details: plan.withheld.map(({ slug, type, reason }) => ({ slug, type, reason })) };
+      // Line c: an entry the plan withholds for its steward (F9) or, where the library asks, for a caveat not written (F7's switch)
+      // is withheld everywhere too: the static API and the pages never show what the open network does not carry.
+      if (plan.withheld.length) { const out = new Set(plan.withheld.map((w) => w.id)); surfaceItems = items.filter((it) => !out.has(it.object.id)); }
+      const claimsOut = plan.withheld.filter((w) => w.reason.startsWith('claim withheld'));
+      const entriesOut = plan.withheld.filter((w) => !w.reason.startsWith('claim withheld'));
+      if (claimsOut.length) report.withheld = { ...(report.withheld ?? {}), claims: (report.withheld?.claims ?? 0) + claimsOut.length, claim_details: claimsOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
+      if (entriesOut.length) report.withheld = { ...(report.withheld ?? {}), entries: entriesOut.length, entry_details: entriesOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
+      // What the floor left out, by field name and count, never a value (F6); and how many go out without the caveat their mark asks for.
+      if (Object.keys(plan.dropped).length) report.dropped = plan.dropped;
+      if (plan.caveat_missing) report.caveat_missing = plan.caveat_missing;
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
       // standard.site (opt-in, docs/CONNECTORS.md §14): each entry also as a site.standard.document. Its plan never blocks the entries;
       // an invalid one is reported (status 'invalid', ok:false) and nothing of it is written.

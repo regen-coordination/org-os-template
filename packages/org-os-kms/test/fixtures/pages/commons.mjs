@@ -58,7 +58,8 @@ export const config = {
   instance: 'Example DAO Commons',
   atproto: { did: OWN, nsid_authority: 'org.exampledao' },
   connectors: [{ name: 'atproto', config: { peers: [PEER] } }],
-  peers: {}, render: {}, publish: {}, packs: [],
+  // Line c, F8: a steward goes out only as an organisation that goes out or a role the library lists; this commons lists its one.
+  peers: {}, render: {}, publish: { stewards: ['Field steward'] }, packs: [],
 };
 export const knowledge = { did: OWN, description: 'Field notes and practice from the Example DAO growers.', sources: [{ title: 'Example DAO Seed Library' }] };
 export const reads = { atproto: { ok_at: day(3), attempt_at: day(3), error: null } };

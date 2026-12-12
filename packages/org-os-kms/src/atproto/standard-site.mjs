@@ -6,6 +6,7 @@ import * as fw from '../framework.mjs';
 import { slugFromRef } from '../manifest.mjs';
 import { contentHash } from './publish.mjs';
 import { publicViewOf, isClaim } from '../claims.mjs';
+import { stewardsFor } from '../stewards.mjs';
 import { shownUnmarked } from '../unreviewed.mjs';
 
 export const PUBLICATION = 'site.standard.publication';
@@ -67,9 +68,9 @@ export function configuredFields(schema, settings = {}) {
   return [...new Set(named.filter((f) => typeof f === 'string' && f && !fw.PRIVATE_FIELDS.includes(f)))];
 }
 
-export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {} }) {
+export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {}, stewards }) {
   const slug = slugFromRef(ref);
-  const o = publicViewOf(object, { schema, keep: configuredFields(schema, settings) });
+  const o = publicViewOf(object, { schema, keep: configuredFields(schema, settings), stewards });
   if (typeof o.title !== 'string' || !o.title.trim()) return { skipped: 'no title: a document needs one' };
   const errors = []; let warning;
   const map = { ...(FIELD_MAP[schema] || {}), ...(settings.fields?.[schema] || {}) };
@@ -144,15 +145,19 @@ export function planStandardSite({ items, entryPlan, manifest, did, authority, c
   const publicationUri = `at://${did}/${PUBLICATION}/${pubRkey}`;
 
   const entryChanged = new Set([...entryPlan.create, ...entryPlan.update].map((op) => op.id));
+  const entryWithheld = new Map((entryPlan.withheld ?? []).map((w) => [w.id, w.reason]));
+  const stewards = stewardsFor(config, items); // F8, as the entry plan judged it
   const seen = new Set();
   for (const item of items) {
     const id = item.object.id; const slug = slugFromRef(item.ref);
+    // An entry its own plan withheld (F9's steward, F7's switch) has no document either.
+    if (entryWithheld.has(id) && !isClaim(item.object)) { plan.withheld.push({ id, slug, reason: entryWithheld.get(id) }); continue; }
     // …nor a place to say nobody reviewed it (publish.unreviewed: marked); the same withholding.
     if (!shownUnmarked(item.object, config)) { plan.withheld.push({ id, slug, reason: 'not reviewed: a site.standard.document has no place for the mark' }); continue; }
     // A site.standard.document has no claim marks (claim_for, claim_status, publisher): a claim's document would read as the
     // instance's own page about itself. Withheld with a reason, like an entry with no title; a document published earlier is deleted below.
     if (isClaim(item.object)) { plan.withheld.push({ id, slug, reason: 'claim withheld: a site.standard.document carries no claim marks, so it would read as the instance\'s own page' }); continue; }
-    const { record, errors, warning, skipped } = toDocument(item, { did, authority, publicationUri, settings });
+    const { record, errors, warning, skipped } = toDocument(item, { did, authority, publicationUri, settings, stewards });
     if (skipped) { plan.withheld.push({ id, slug, reason: skipped }); continue; }
     if (errors.length) { plan.errors.push({ slug, errors }); continue; }
     if (warning) plan.warnings.push({ slug, warning });
