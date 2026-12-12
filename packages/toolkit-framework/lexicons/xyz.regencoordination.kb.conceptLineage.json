@@ -160,6 +160,12 @@
               "type": "string"
             }
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "short_description": {
             "type": "string"
           },

@@ -158,3 +158,15 @@ test('F12: no generated lexicon lists a field PRIVATE_FIELDS names', { todo: 'ow
     assert.deepEqual(listed, [], `${doc.id} lists ${listed.join(', ')}`);
   }
 });
+
+// Line c, commit 2b (ruled 12 Dec): what is shown today keeps showing. A library's tags are on the Hub's put-forward face
+// and in kms's own public file; declared on the shared header as an optional list, they survive the turn.
+test('the shared header declares tags, an optional list, and a note\'s tags still leave', () => {
+  for (const t of ALL_TYPES.filter((x) => x !== 'public-use-boundary')) {
+    const f = flattenSchema(t);
+    assert.deepEqual(f.fields.tags, { type: 'array' }, t); assert.ok(!f.required.includes('tags'), t);
+  }
+  const doc = generateLexicon('encyclopedia-entry', { authority: AUTH });
+  assert.deepEqual(doc.defs.main.record.properties.tags, { type: 'array', items: { type: 'string' } });
+  assert.deepEqual(toRecord({ title: 'E', type: 'encyclopedia-entry', tags: ['soil', 'water'] }, doc.id, { schema: 'encyclopedia-entry' }).tags, ['soil', 'water']);
+});

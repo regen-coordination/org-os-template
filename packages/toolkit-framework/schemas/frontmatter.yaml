@@ -31,3 +31,4 @@ fields:
   lang: { type: string }                    # the language the entry is written in
   locator: { type: string }                 # where in its source (a page, a section)
   unit_refs: { type: array }                # unit_ids of the territorial units it covers
+  tags: { type: array }                     # free words a library files a note under (declared for line c, ruled 12 Dec: shown today, so still shown)

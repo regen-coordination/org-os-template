@@ -161,6 +161,12 @@
               "type": "string"
             }
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "signal_type": {
             "type": "string",
             "knownValues": [
