@@ -5,6 +5,8 @@ import { buildCommons } from '../src/pages/model.mjs';
 import { LABELS, MATURITY_MARK, CAVEATS, labelFor, kindLabel } from '../src/pages/labels.mjs';
 import { FIELD_MAP } from '../src/atproto/standard-site.mjs';
 import * as F from './fixtures/pages/commons.mjs';
+import { loadExtensions } from '../src/extensions.mjs';
+import { resetPacks } from '../src/framework.mjs';
 
 const base = { items: F.items, allItems: F.allItems, manifest: F.manifest, config: F.config, knowledge: F.knowledge, reads: F.reads, now: F.NOW };
 const pub = (o = {}) => buildCommons({ ...base, mode: 'public', ...o });
@@ -100,16 +102,21 @@ test('body follows FIELD_MAP order with labels; render.labels overrides one; oth
 });
 
 test('a pack type: body from standard_site.fields, other fields only as extra', () => {
-  const unit = { schema: 'territorial-unit', ref: 'data/kb/territorial-unit.yaml#north-bank', object: { type: 'territorial-unit', id: 'id-nb', title: 'North bank', maturity: 'draft', public_use: 'ok-with-caveat', blurb: 'A strip of floodplain.', notes_for_crew: 'Walk it in April.', hectares: 12 } };
+  // Line c: a pack type keeps what its pack's schema declares, so the pack is registered as a library's kms.yaml would; a field
+  // the pack does not declare (the old fixture's notes_for_crew, hectares) no longer leaves.
+  loadExtensions({ extensions: ['org-os-territory'] });
+  try {
+  const unit = { schema: 'territorial-unit', ref: 'data/kb/territorial-unit.yaml#north-bank', object: { type: 'territorial-unit', id: 'id-nb', title: 'North bank', maturity: 'draft', public_use: 'ok-with-caveat', blurb: 'A strip of floodplain.', level: 'municipi', defined_by: 'river-survey' } };
   const config = { ...F.config, atproto: { ...F.config.atproto, standard_site: { fields: { 'territorial-unit': { description: 'blurb', body: ['blurb'] } } } } };
   const m = pub({ items: [unit], allItems: [unit], manifest: { version: 1, objects: {} }, config });
   const e = m.entries[0];
   assert.equal(e.summary, 'A strip of floodplain.');
   assert.deepEqual(e.body, []);
-  assert.deepEqual(e.extra.map((x) => [x.label, x.value]), [['Notes for crew', 'Walk it in April.'], ['Hectares', '12']]);
+  assert.deepEqual(e.extra.map((x) => [x.label, x.value]), [['Level', 'municipi'], ['Defined by', 'river-survey']]);
   assert.equal(e.kindLabel, 'Territorial unit'); assert.equal(e.glyphType, 'pin');
   const e2 = pub({ items: [{ ...unit, object: { ...unit.object, blurb: 'A strip.', summary_long: 'Longer text.' } }], allItems: [], manifest: { version: 1, objects: {} }, config: { ...config, atproto: { ...config.atproto, standard_site: { fields: { 'territorial-unit': { description: 'blurb', body: ['blurb', 'summary_long'] } } } } } }).entries[0];
   assert.deepEqual(e2.body.map((b) => b.field), ['summary_long']);
+  } finally { resetPacks(); }
 });
 
 test('labelFor: render.labels > pack > LABELS > humanised; every FIELD_MAP body field has a label', () => {

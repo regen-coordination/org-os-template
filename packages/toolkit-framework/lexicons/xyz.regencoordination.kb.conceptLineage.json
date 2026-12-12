@@ -210,6 +210,12 @@
           },
           "risks_of_flattening": {
             "type": "string"
+          },
+          "related_concepts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

@@ -14,3 +14,4 @@ fields:
   tensions: { type: array }
   risks_of_flattening: { type: string }
   maturity: { axis: maturity }
+  related_concepts: { type: array }    # declared for line c (12 Dec): libraries link a lineage to concepts today

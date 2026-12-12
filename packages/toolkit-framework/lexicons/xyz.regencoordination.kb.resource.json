@@ -221,6 +221,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "related_resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
