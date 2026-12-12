@@ -99,7 +99,7 @@ export async function publicationOf(repo: string, actor: Actor, opts: { now?: st
     const there = typeof o.id === 'string' && existsSync(join(out, 'api', type, `${o.id}.json`))
     return {
       record: `knowledge:${type}/${slug}`, title: str(o.title) ?? slug, kind: k.kindLabel(type), mark: o.public_use === MARKED ? 'Unreviewed' : null, standing: there ? 'there' : 'new',
-      hash: createHash('sha256').update(JSON.stringify(k.publicView(o))).digest('hex'),
+      hash: createHash('sha256').update(JSON.stringify(k.publicView(o, { schema: type }))).digest('hex'),
     }
   }).sort((a: Goes, b: Goes) => a.title.localeCompare(b.title))
   const ids = new Set(items.map((i: any) => obj(i.object).id).filter((v: unknown) => typeof v === 'string'))
