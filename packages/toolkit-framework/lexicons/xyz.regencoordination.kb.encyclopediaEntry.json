@@ -161,6 +161,12 @@
               "type": "string"
             }
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "page_type": {
             "type": "string",
             "knownValues": [

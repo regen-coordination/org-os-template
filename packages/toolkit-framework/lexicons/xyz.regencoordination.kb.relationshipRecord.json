@@ -163,6 +163,12 @@
               "type": "string"
             }
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "subject": {
             "type": "string"
           },

@@ -160,6 +160,12 @@
               "type": "string"
             }
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "org_type": {
             "type": "string"
           },
