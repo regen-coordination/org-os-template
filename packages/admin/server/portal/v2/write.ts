@@ -11,8 +11,8 @@ export const FIRST = '# Everything in this file is published with the portal: wr
 
 /** The file's own words for what a portal says. A key this does not know goes into the file, where the reader refuses it. */
 function docOf(c: WallConfig): Record<string, unknown> {
-  const { shape, file: _file, name: _name, leaveOff, leaveOffWords, testAccounts, starter, about, theme, copy, opening, shelves, boards, publish, audience, ...unknown } = c
-  return { portal: shape, starter, about, theme, copy, opening, leave_off: leaveOff, leave_off_words: leaveOffWords, test_accounts: testAccounts, shelves, boards: boards.map(({ kind, layer, variant, heading, lead, way, page, source, today, next, ...rest }) => ({ kind, layer, variant, heading, lead, way, page, source, today, next, ...rest })), publish, audience, ...unknown }
+  const { shape, file: _file, name: _name, leaveOff, leaveOffWords, testAccounts, starter, about, theme, copy, opening, shelves, boards, publish, audience, beganFrom, ...unknown } = c
+  return { portal: shape, starter, about, theme, copy, opening, leave_off: leaveOff, leave_off_words: leaveOffWords, test_accounts: testAccounts, shelves, boards: boards.map(({ kind, layer, variant, heading, lead, way, page, source, today, next, ...rest }) => ({ kind, layer, variant, heading, lead, way, page, source, today, next, ...rest })), publish, audience, began_from: beganFrom, ...unknown }
 }
 
 /** The portal as its file, or the engine's refusal of it. What is read back must be what was given: never a portal that
