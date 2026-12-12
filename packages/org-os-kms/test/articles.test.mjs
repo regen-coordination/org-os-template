@@ -192,13 +192,22 @@ test('each way of naming an author asks for the choice', async () => {
 test('an author on an article that does not go out asks nothing', async () => {
   assert.equal((await run(site({ 'a.md': ONE, 'b.md': post(['title: B', 'status: draft', 'author: X Y']) }))).ok, true);
 });
-test('leave-out writes no name anywhere; as-written writes it as it is', async () => {
+// Authors as-written is held for Luiz's answer (12 Dec, architect's ruling): line c's floor lets out only declared fields, and no
+// schema declares authors, so tonight the floor wins and no name is written. Leave-out is still tested below; the as-written
+// half, to restore with his answer:
+//   const as = site({ 'a.md': BY, 'b.md': post(['title: B', 'status: published', 'authors: [X Y, Z W]']) }, { authors: 'as-written' });
+//   await run(as);
+//   assert.deepEqual(notes(as).map((n) => n.authors), [['Invented Person'], ['X Y', 'Z W']]);
+test('leave-out writes no name anywhere', async () => {
   const out = site({ 'a.md': BY }, { authors: 'leave-out' });
   await run(out);
   for (const p of tree(out)) assert.doesNotMatch(readFileSync(join(out, 'dist', p), 'utf8'), /Invented Person/, p);
-  const as = site({ 'a.md': BY, 'b.md': post(['title: B', 'status: published', 'authors: [X Y, Z W]']) }, { authors: 'as-written' });
+});
+test.todo('authors as-written held for his answer');
+test('until then the floor wins: as-written writes no name either, since no schema declares authors', async () => {
+  const as = site({ 'a.md': BY }, { authors: 'as-written' });
   await run(as);
-  assert.deepEqual(notes(as).map((n) => n.authors), [['Invented Person'], ['X Y', 'Z W']]);
+  for (const p of tree(as)) assert.doesNotMatch(readFileSync(join(as, 'dist', p), 'utf8'), /Invented Person/, p);
 });
 test('an author written with an email is refused, not published', async () => {
   const r = await refuses(site({ 'a.md': post(['title: A', 'status: published', 'author: X <x@group.example>']) }, { authors: 'as-written' }), /posts\/a\.md.*email/);

@@ -233,6 +233,9 @@
           },
           "commons_page": {
             "type": "string"
+          },
+          "license": {
+            "type": "string"
           }
         }
       }

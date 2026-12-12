@@ -18,3 +18,4 @@ fields:
   related_resources: { type: array }   # declared for line c (12 Dec): libraries link resources to resources today
   podcast_episode: { type: string }    # declared for line c (12 Dec)
   commons_page: { type: string }       # declared for line c (12 Dec)
+  license: { type: string }            # declared for round two (ruled 12 Dec): an article's own licence, written as it is
