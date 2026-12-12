@@ -24,6 +24,10 @@ _(Append changes here as they land.)_
 
 - A note whose caveat nobody has written has no mark on its tile. Its board says it once, with the count, and the note says it where it is opened.
 
+**Fixed**
+
+- The Hub saves a portal that began from another page. It refused to, because it wrote the page's address under a word the reader does not know.
+
 ### Hardening after round two
 
 **Changed. This changes what is published**
