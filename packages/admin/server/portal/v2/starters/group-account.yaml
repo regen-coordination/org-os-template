@@ -1,0 +1,27 @@
+# Everything in this file is published with the portal: write nothing here that is not public.
+# A Group portal drawn from the group's own account (plan step 3), written by
+# `npm run portal -- new {{name}} --starter group --account <did>`. Nothing of an org-os is read but the people file
+# (kms.yaml portal.people) that the notes' titles are checked against. A board the account has nothing for is left out.
+portal: 2
+starter: group
+about: "did:plc:yourgroupsdid"
+theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
+copy:
+  title: "{{name}}"
+  eyebrow: "What kind of group it is · since when"
+  headline: "One sentence: who the group is and what it does."
+boards:
+  - kind: collections
+    heading: What it knows
+    lead: "The subjects the group keeps notes on, the largest first. Every note is in the table, and stays on the group's own account."
+    page: true
+    source: { account: { did: "did:plc:yourgroupsdid", subjects: 8, limit: 6 } }
+  - kind: notes
+    heading: Lately reviewed
+    lead: "The group's newest notes, by the day each was last reviewed."
+    source: { account: { did: "did:plc:yourgroupsdid", limit: 8 } }
+  - kind: needs
+    heading: What it needs
+    lead: "What the group asked for, from its own account. No amounts."
+    source: { account: { did: "did:plc:yourgroupsdid", collection: org.orgosnetwork.need } }
+audience: public

@@ -7,18 +7,20 @@ import { fileURLToPath } from 'node:url'
 import { readLeaveOff, type LeaveOff } from '../server/portal/v2/leaveOff.ts'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--account did] [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]'
 
-export type NewArgs = { command: 'new'; name: string; starter: string; repo: string } | { command: 'new'; name: string; from: string; beganFrom?: string; repo: string }
+export type NewArgs = { command: 'new'; name: string; starter: string; account?: string; repo: string } | { command: 'new'; name: string; from: string; beganFrom?: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts).
+ *  With `--account <did>` the group starter is written to be drawn from that account alone.
  *  `new <name> --from <portal file> [--began-from <address>]`: begins from another portal's arrangement (v2/beginFrom.ts). */
 export function parseNewArgs(rest: string[]): NewArgs {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
-  let name: string | undefined, starter: string | undefined, from: string | undefined, beganFrom: string | undefined, repo = process.env.INIT_CWD ?? process.cwd()
+  let name: string | undefined, starter: string | undefined, account: string | undefined, from: string | undefined, beganFrom: string | undefined, repo = process.env.INIT_CWD ?? process.cwd()
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i]!
     const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
     if (a === '--starter') starter = value()
+    else if (a === '--account') account = value() // the group starter, drawn from this account alone
     else if (a === '--from') from = value()
     else if (a === '--began-from') beganFrom = value()
     else if (a === '--repo') repo = value()
@@ -29,9 +31,10 @@ export function parseNewArgs(rest: string[]): NewArgs {
   if (name === undefined) return fail('new needs a portal name')
   if (starter !== undefined && from !== undefined) return fail('new takes either --starter or --from, not both')
   if (beganFrom !== undefined && from === undefined) return fail('--began-from goes with --from: the portal file it began from')
+  if (account !== undefined && starter !== 'group') return fail('--account goes with --starter group: a page drawn from that account')
   if (from !== undefined) return { command: 'new', name, from, ...(beganFrom !== undefined ? { beganFrom } : {}), repo }
   if (starter === undefined) return fail('new needs --starter <project|group|network|shelf|library>')
-  return { command: 'new', name, starter, repo }
+  return { command: 'new', name, starter, ...(account !== undefined ? { account } : {}), repo }
 }
 
 export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; static: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
@@ -129,7 +132,7 @@ async function main(): Promise<void> {
       console.log(notCommitted(r.path))
       return
     }
-    const rel = newPortal(resolve(n.repo), n.name, n.starter)
+    const rel = newPortal(resolve(n.repo), n.name, n.starter, n.account)
     console.log(`wrote ${rel}: every board in it is yours to change`)
     console.log(notCommitted(rel)) // it commits nothing: a CLI that commits is a rule change, not made here
     return
