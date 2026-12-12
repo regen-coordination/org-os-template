@@ -21,7 +21,7 @@ export interface PagesManifest {
   total: { files: number; bytes: number }
   /** The record that lets readers find the portal (LD-2026-077), as the group would write it to its own account after
    *  signing in: prepared here to be read, and sent by nothing here. Null while the file names no address. */
-  record: { collection: typeof PUBLICATION; /** The account the page is about, when the file names it. */ account?: string; value: Publication; sent: false } | null
+  record: { collection: typeof PUBLICATION; /** The account the page is about, when the file names it. */ account?: string; /** The record's address, kept in the portal's file since its first publish; null before it. */ address: string | null; value: Publication; sent: false } | null
   note: string
 }
 const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
@@ -94,7 +94,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const manifest: PagesManifest = {
     target: 'github-pages', portal: wall.name, dryRun: true, at: opts.now ?? new Date().toISOString(), named, repo, branch: 'gh-pages', url,
     files, leftOut, total: { files: files.length, bytes },
-    record: value && { collection: PUBLICATION, ...(wall.about?.startsWith('did:') ? { account: wall.about } : {}), value, sent: false },
+    record: value && { collection: PUBLICATION, ...(wall.about?.startsWith('did:') ? { account: wall.about } : {}), address: wall.publication ?? null, value, sent: false },
     note: named
       ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
       : `A dry run: ${wall.file} names no public repository yet (the operator's call, spec §9 slice 3), so the repository and address are placeholders. Nothing was pushed, no repository was created, no network was used.`,
@@ -105,7 +105,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
     `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
     '## The record readers would find it by', '',
-    ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', '```json', JSON.stringify(value, null, 2), '```', '']
+    ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', manifest.record.address ? `Key: kept, ${manifest.record.address} (the same record is updated)` : 'Key: minted at first publish, and then kept in the portal\'s file', '', '```json', JSON.stringify(value, null, 2), '```', '']
       : [`None yet: ${wall.file} names no address to publish at.`, '']),
   ].join('\n'))
   return manifest
