@@ -227,3 +227,48 @@ test('an object that turns held after publishing is unpublished on the next appl
   const api = JSON.parse(readFileSync(join(dir, 'public', 'api', 'resource.json'), 'utf8'));
   assert.ok(!JSON.stringify(api).includes('"title":"A"'), 'held object is gone from the static surface too');
 });
+
+// ---- A library with no account: the floor's report, and what it withholds, without an AT plan. Invented entries only. ----
+function noAccount(publish = {}) {
+  const dir = instance({ atproto: false });
+  writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: {
+    written: { title: 'Written', type: 'resource', public_use: 'ok-with-caveat', caveat: 'Read from one farm only.', shed_number: 'SECRET-SHED', steward: 'SECRET Name' },
+    bare: { title: 'Bare', type: 'resource', public_use: 'ok-with-caveat', shed_number: 'SECRET-SHED', notes: 'SECRET-NOTE' },
+    home: { title: 'Home', type: 'resource', public_use: 'internal-only', gate_code: 'SECRET-GATE' } } }));
+  writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), yaml.dump({ entries: {
+    role: { title: 'Kept by a role', type: 'blog', public_use: 'reviewed-for-guidance', steward: 'Field steward', return_path: 'r' },
+    name: { title: 'Kept by a name', type: 'blog', public_use: 'reviewed-for-guidance', steward: 'SECRET Name', return_path: 'r' } } }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+    publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], stewards: ['Field steward'], ...publish } }));
+  return dir;
+}
+const titlesIn = (dir, type) => { const f = join(dir, 'public', 'api', `${type}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).items.map((i) => i.title).sort() : []; };
+
+test('no account: the report names each field left out, with a count, and how many caveats are not written; never a value', async () => {
+  for (const flags of [{ dry: true }, {}]) {
+    const { ok, report } = await OPS.publish.run({ dir: noAccount(), flags, deps: { env: {} } });
+    assert.equal(ok, true, JSON.stringify(report));
+    assert.equal(report.atproto.status, 'not-configured');
+    assert.deepEqual(report.dropped, { shed_number: 2, steward: 1 }, 'a private field and an entry that stays home are not counted');
+    assert.equal(report.caveat_missing, 1);
+    assert.doesNotMatch(JSON.stringify(report), /SECRET/);
+  }
+});
+
+test('no account: a source system whose steward cannot go out is in no file, with the reason (F9)', async () => {
+  const dir = noAccount(); const { report } = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
+  assert.equal(report.withheld.entries, 1);
+  assert.equal(report.withheld.entry_details[0].slug, 'name'); assert.match(report.withheld.entry_details[0].reason, /steward/);
+  assert.deepEqual(titlesIn(dir, 'source-system'), ['Kept by a role']); assert.deepEqual(titlesIn(dir, 'resource'), ['Bare', 'Written']);
+});
+
+test('no account: publish.require_caveat withholds the note whose caveat is not written (F7)', async () => {
+  const dir = noAccount({ require_caveat: true }); const { report } = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
+  assert.deepEqual(report.withheld.entry_details.map((e) => e.slug).sort(), ['bare', 'name']); assert.equal(report.caveat_missing, undefined);
+  assert.deepEqual(titlesIn(dir, 'resource'), ['Written']);
+});
+
+test('no account and no public files: nothing goes out, so nothing is counted', async () => {
+  const { report } = await OPS.publish.run({ dir: noAccount({ static: false }), flags: {}, deps: { env: {} } });
+  for (const k of ['dropped', 'caveat_missing', 'withheld']) assert.equal(report[k], undefined, k);
+});

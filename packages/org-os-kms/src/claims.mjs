@@ -155,10 +155,12 @@ export function claimView(object, publisher, schema = object?.type) {
 }
 
 /** An object as the static API, the pages and standard.site show it: the framework's public view; for a claim, its allow-list cut (claimView). */
-export function publicViewOf(object, { schema, publisher, keep = [], stewards } = {}) {
-  if (!isClaim(object)) return fw.publicView(object, { schema, keep, stewards });
+export function publicViewOf(object, opts) { return publicProjectionOf(object, opts).view; }
+/** The same view with what it left out (`{ view, dropped, caveat_missing }`): the floor's projection. */
+export function publicProjectionOf(object, { schema, publisher, keep = [], stewards } = {}) {
+  if (!isClaim(object)) return fw.publicProjection(object, { schema, keep, stewards });
   const s = schema ?? object.type;
-  return fw.publicView(claimView(object, publisher, s), { schema: s, keep: [...CLAIM_RECORD_FIELDS, ...(packPublishRules(s)?.public_fields ?? []), ...keep], stewards });
+  return fw.publicProjection(claimView(object, publisher, s), { schema: s, keep: [...CLAIM_RECORD_FIELDS, ...(packPublishRules(s)?.public_fields ?? []), ...keep], stewards });
 }
 
 // ---- reconcile ----

@@ -7,14 +7,13 @@ import { packPublishRules } from '../pack-publish.mjs';
 import { visibilityFloor, scrubUnpublishedRefs } from '../visibility.mjs';
 import { isClaim, claimFloor, claimSchemaReason, claimView, missingClaimMarks, CLAIM_RECORD_FIELDS, CLAIM_IDENTITY_MARKS } from '../claims.mjs';
 import { stewardsFor } from '../stewards.mjs';
+import { withheldReason } from '../floor-report.mjs';
 
 function stable(v) {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
   if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`;
   return JSON.stringify(v);
 }
-/** The fields a schema requires, its parents' included; [] for a schema that cannot be loaded. */
-function requiredOf(schema) { try { return fw.flattenSchema(schema).required; } catch { return []; } }
 
 export function contentHash(record) { return createHash('sha256').update(stable(record)).digest('hex'); }
 
@@ -73,10 +72,9 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
     // The floor keeps a field only when the schema declares it; a claim's marks and a gated pack's public_fields are the caller's own.
     const keep = [...(rules?.public_fields ?? []), ...(isClaim(object) ? CLAIM_RECORD_FIELDS : [])];
     const projection = fw.publicProjection(source, { schema, keep, stewards });
-    // F9: a schema that requires a steward (source-system) never goes out without one: the entry is withheld, with the reason.
-    if (projection.dropped.steward && requiredOf(schema).includes('steward')) { plan.withheld.push({ id: object.id, slug, type: schema, reason: 'withheld: its steward names no organisation that goes out and no role the library lists (publish.stewards)' }); continue; }
-    // F7, the library's switch (publish.require_caveat): "ok with caveat" with no caveat written is withheld, with the reason.
-    if (requireCaveat && projection.caveat_missing) { plan.withheld.push({ id: object.id, slug, type: schema, reason: 'withheld: marked ok-with-caveat with no caveat written (publish.require_caveat)' }); continue; }
+    // F9 and F7's switch: an entry that does not go out at all, with the reason (src/floor-report.mjs).
+    const out = withheldReason(projection, schema, requireCaveat);
+    if (out) { plan.withheld.push({ id: object.id, slug, type: schema, reason: out }); continue; }
     const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection, { schema, keep, stewards });
     if (isClaim(object) && record !== null && sharedEntry) {
       const dropped = CLAIM_IDENTITY_MARKS.filter((k) => record[k] === undefined);

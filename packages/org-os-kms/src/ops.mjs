@@ -29,6 +29,7 @@ import { getConnector, mergeConnectors } from './connectors/index.mjs';
 import { loadPackConnectors } from './extensions.mjs';
 import { reconcileClaims, carryClaim, isClaim } from './claims.mjs';
 import { stewardsFor } from './stewards.mjs';
+import { floorReport } from './floor-report.mjs';
 import { exportUpdateDrafts } from './certified/update.mjs';
 
 export const OPS = {
@@ -145,7 +146,14 @@ export const OPS = {
     if (scrub.total) report.scrubbed = { total: scrub.total, items: scrub.items, note: 'values or keys equal to the slug or id of an object that is not public were left out of the public record; rename the object or the value if the word was ordinary' };
 
     let next = manifest;
-    let surfaceItems = items; // what the static API and the pages show: less any claim the AT plan withholds (below)
+    let surfaceItems = items; // what the static API and the pages show: less any entry withheld (below)
+    // An entry withheld whole, by slug, type and reason; what the floor left out, by field name and count, never a value (F6);
+    // and how many go out without the caveat their mark asks for.
+    const sayFloor = ({ dropped, caveat_missing, entries }) => {
+      if (entries.length) report.withheld = { ...(report.withheld ?? {}), entries: entries.length, entry_details: entries.map(({ slug, type, reason }) => ({ slug, type, reason })) };
+      if (Object.keys(dropped).length) report.dropped = dropped;
+      if (caveat_missing) report.caveat_missing = caveat_missing;
+    };
     if (at?.did && at?.pds && at?.nsid_authority) {
       // In a store whose file name IS the type (repo-data; what `export` writes into a public plane), an
       // object carries no `type` of its own — the record still must. Defaulted for the record only: the
@@ -164,10 +172,7 @@ export const OPS = {
       const claimsOut = plan.withheld.filter((w) => w.reason.startsWith('claim withheld'));
       const entriesOut = plan.withheld.filter((w) => !w.reason.startsWith('claim withheld'));
       if (claimsOut.length) report.withheld = { ...(report.withheld ?? {}), claims: (report.withheld?.claims ?? 0) + claimsOut.length, claim_details: claimsOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
-      if (entriesOut.length) report.withheld = { ...(report.withheld ?? {}), entries: entriesOut.length, entry_details: entriesOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
-      // What the floor left out, by field name and count, never a value (F6); and how many go out without the caveat their mark asks for.
-      if (Object.keys(plan.dropped).length) report.dropped = plan.dropped;
-      if (plan.caveat_missing) report.caveat_missing = plan.caveat_missing;
+      sayFloor({ ...plan, entries: entriesOut });
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
       // standard.site (opt-in, docs/CONNECTORS.md §14): each entry also as a site.standard.document. Its plan never blocks the entries;
       // an invalid one is reported (status 'invalid', ok:false) and nothing of it is written.
@@ -215,6 +220,12 @@ export const OPS = {
           }
         }
       }
+    }
+    // No account, so no plan: the floor is asked the same of the files about to be written, and an entry it withholds is in none.
+    if (!(at?.did && at?.pds && at?.nsid_authority) && config.publish?.static !== false) {
+      const floor = floorReport(items, { config, stewards: stewardsFor(config, items) });
+      if (floor.withheld.length) { const out = new Set(floor.withheld.map((w) => w.id)); surfaceItems = items.filter((it) => !out.has(it.object.id)); }
+      sayFloor({ ...floor, entries: floor.withheld });
     }
     if (config.publish?.static === false) report.static = 'disabled';
     else if (!dry) {
