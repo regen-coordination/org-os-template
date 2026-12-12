@@ -228,6 +228,9 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(raw.record.url) ? 'site' : undefined)
     if (kind) out.noteKind = kind
     if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
+    // the group's own note leads to its page where its record names one; an address is never made up for it (p7D, 12 Dec, R-e)
+    const page = raw.own === true ? site(raw.record.commons_page) : undefined
+    if (page) out.href = page.href
     return out
   },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
@@ -246,7 +249,7 @@ function cardOfRecord(raw: RawRecord): WallCard | undefined {
   const r = raw.record, title = word(r.title) ?? word(r.name) ?? word(r.displayName)
   if (!title || !raw.member) return undefined
   const caveat = caveatOf({ ...r, public_use: publicUse(r) })
-  const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
+  const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = (raw.own === true ? site(r.commons_page) : undefined) ?? site(r.url)
   // a card quotes nothing (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC): the standard sentence, or 'with a caveat', never its words
   return { title, library: raw.member.name, ...(caveat && 'open' in caveat ? { caveat: caveat.open } : {}), ...(word(r.domain) ? { subject: word(r.domain)!.replace(/[-_]+/g, ' ') } : {}), kind: kindWord(raw.collection), how: raw.own === true ? HOW_READ.account[0] : 'read from the network index',
     ...(mark ?? (hasReview(r) ? 'its record says reviewed' : undefined) ? { review: mark ?? 'its record says reviewed' } : {}), ...(hasReview(r) && mark !== 'unreviewed' ? { reviewed: day(r.last_reviewed)! } : {}), ...(at ? { href: at.href } : {}), ...(origin ? { from: origin } : {}) }
