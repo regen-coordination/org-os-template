@@ -10,5 +10,8 @@ packages/admin/tests
 packages/admin/app/e2e
 packages/admin/app/dist*
 packages/admin/.env*
+# The shared AT Proto core (line c): the Hub reads public addresses through it. Node's built-ins only, no install.
+!packages/atproto-core
+packages/atproto-core/test
 **/*.key
 **/.env*

@@ -18,6 +18,7 @@ import { isPublicUrl } from '../../lib/federation/peers.mjs'
 import { readFederation } from '../../lib/federation/read.mjs'
 import { stateDir } from '../state.ts'
 import { networkLookup, isPublicAddress } from '../net.ts'
+import { guardedRead, type ReadFetch } from '../../../atproto-core/src/reader.mjs'
 
 export { isPublicAddress }
 import { readYamlObject } from '../resources/util.ts'
@@ -54,66 +55,34 @@ export function notPublicHttps(u: URL): boolean {
     || !host.includes('.') || host === 'localhost' || /\.(localhost|local|internal)$/.test(host)
 }
 
-/** GET `url` under the guards above. Never throws: a refusal is `{ problem }`, a sentence a person reads. */
+/** GET `url` under the guards above. Never throws: a refusal is `{ problem }`, a sentence a person reads. Since line c
+ *  the read itself is the shared AT Proto core's one reader (packages/atproto-core); this keeps the Hub's words. */
 export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptions): Promise<Guarded> {
   let u: URL
   try { u = new URL(url) } catch { return { problem: 'Not read: that is not an address.' } }
   const host = u.hostname.toLowerCase().replace(/\.$/, '')
   const label = host === '' ? 'that address' : host
   if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.` }
-  const outer = opts.signal
-  if (outer?.aborted) return { problem: 'Not read: it was cancelled.' }
-
-  const ac = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => { timedOut = true; ac.abort() }, TIMEOUT_MS)
-  const onOuter = () => ac.abort()
-  outer?.addEventListener('abort', onOuter)
-  /** Rejects when the read is stopped, so a body that never ends cannot hold it. */
-  const stopped = new Promise<never>((_, reject) => {
-    const stop = () => reject(new Error('stopped'))
-    if (ac.signal.aborted) stop()
-    else ac.signal.addEventListener('abort', stop)
+  const r = await guardedRead(u.href, {
+    fetchImpl: deps.fetch as unknown as ReadFetch, lookup: deps.lookup ?? networkLookup, maxBytes: opts.maxBytes,
+    timeoutMs: TIMEOUT_MS, signal: opts.signal, accept: opts.accept, as: opts.as ?? 'json',
   })
-  stopped.catch(() => {})
-  const run = <T>(p: Promise<T>): Promise<T> => Promise.race([p, stopped])
-  const interrupted = (): { problem: string } => ({ problem: timedOut ? `Not read: ${label} took longer than ${TIMEOUT_MS / 1000} seconds.` : 'Not read: it was cancelled.' })
-  try {
-    let addresses: string[]
-    try { addresses = await run((deps.lookup ?? networkLookup)(host)) } catch (err) {
-      if (ac.signal.aborted) return interrupted()
-      if (/no network in tests/.test(String((err as Error)?.message))) throw err
-      return { problem: `Not read: ${label} could not be found.` }
-    }
-    if (addresses.length === 0) return { problem: `Not read: ${label} could not be found.` }
-    if (!addresses.every(isPublicAddress)) return { problem: `Not read: ${label} does not resolve to a public address.` }
-
-    const as = opts.as ?? 'json'
-    const accept = opts.accept ?? (as === 'text' ? 'text/plain, */*' : 'application/json')
-    let res: Awaited<ReturnType<FetchLike>>
-    try { res = await run(deps.fetch(u.href, { method: 'GET', headers: { accept }, redirect: 'error', signal: ac.signal })) } catch (err) {
-      if (ac.signal.aborted) return interrupted()
-      if (/no network in tests/.test(String((err as Error)?.message))) throw err
-      return { problem: `Not read: ${label} could not be reached.` }
-    }
-    if (!res.ok) return { problem: `Not read: ${label} answered ${res.status}.` }
-    const tooBig = { problem: `Not read: ${label} sent more than ${kb(opts.maxBytes)} KB.` }
-    const length = Number(res.headers?.get('content-length'))
-    if (Number.isFinite(length) && length > opts.maxBytes) return tooBig
-    let text: string
-    try {
-      if (!res.text) return { problem: `Not read: ${label} could not be read as text.` }
-      text = await run(res.text())
-    } catch {
-      return ac.signal.aborted ? interrupted() : { problem: `Not read: ${label} could not be read.` }
-    }
-    if (Buffer.byteLength(text, 'utf8') > opts.maxBytes) return tooBig
-    if (as === 'text') return { text }
-    try { return { json: JSON.parse(text) as unknown } } catch { return { problem: `Not read: ${label} did not answer JSON.` } }
-  } finally {
-    clearTimeout(timer)
-    outer?.removeEventListener('abort', onOuter)
+  if ('json' in r) return { json: r.json }
+  if ('text' in r) return { text: r.text }
+  const said: Record<string, string> = {
+    refused: `${label} is not a public https address.`,
+    'not-found': `${label} could not be found.`,
+    'not-public': `${label} does not resolve to a public address.`,
+    timeout: `${label} took longer than ${TIMEOUT_MS / 1000} seconds.`,
+    unreachable: `${label} could not be reached.`,
+    // The Hub's own fetch hands a redirect back as an answer (said by its status); node's throws (said as unreachable).
+    redirect: r.status ? `${label} answered ${r.status}.` : `${label} could not be reached.`,
+    status: `${label} answered ${r.status}.`,
+    'too-big': `${label} sent more than ${kb(opts.maxBytes)} KB.`,
+    unreadable: `${label} could not be read.`,
+    'not-json': `${label} did not answer JSON.`,
   }
+  return { problem: r.reason === 'cancelled' ? 'Not read: it was cancelled.' : `Not read: ${said[r.reason] ?? `${label} could not be read.`}` }
 }
 
 /** The address a federation.json is read from, or null. `https://host` and a `/.well-known/federation.json` url map to

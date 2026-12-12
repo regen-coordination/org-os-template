@@ -56,6 +56,15 @@ describe('.dockerignore (an allow-list)', () => {
     expect(lines.indexOf('packages/admin/node_modules')).toBeGreaterThan(lines.indexOf('!packages/admin'))
     for (const l of lines.filter(x => x.startsWith('!'))) expect(l).not.toMatch(/\.env|secrets|\.key/)
   })
+
+  it('lets in the shared AT Proto core without its tests, and the image carries it in both stages (line c)', () => {
+    const lines = read('.dockerignore').split('\n').map(l => l.trim())
+    expect(lines).toContain('!packages/atproto-core')
+    expect(lines).toContain('packages/atproto-core/test')
+    const docker = dockerfile()
+    expect(docker).toContain('COPY packages/atproto-core/ packages/atproto-core/')
+    expect(docker).toContain('COPY --from=build /build/packages/atproto-core/ packages/atproto-core/')
+  })
 })
 
 describe('deploy/hub/env.example', () => {

@@ -18,6 +18,8 @@ WORKDIR /build
 COPY package.json ./
 COPY schemas/ schemas/
 COPY scripts/ scripts/
+# The shared AT Proto core (line c): imported by the Hub by a relative path; Node's built-ins only.
+COPY packages/atproto-core/ packages/atproto-core/
 WORKDIR /build/packages/admin
 COPY packages/admin/package.json packages/admin/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -36,6 +38,7 @@ COPY --from=build /build/package.json ./
 COPY --from=build /build/schemas/ schemas/
 COPY --from=build /build/scripts/ scripts/
 COPY --from=build /build/packages/admin/ packages/admin/
+COPY --from=build /build/packages/atproto-core/ packages/atproto-core/
 # Hosted by default; the proxy in front sets the client's address (ORG_OS_TRUST_PROXY); the deploy key and the backup
 # public key are read-only files the platform provides (GIT_SSH_COMMAND names the key; override it to where yours is).
 ENV ORG_OS_HOSTED=1 \
