@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planPublish } from '../src/atproto/publish.mjs';
-import { tidFor, toDocument, planStandardSite, applyStandardSite, PUBLICATION, DOCUMENT, configuredFields } from '../src/atproto/standard-site.mjs';
+import { buildCommons } from '../src/pages/model.mjs';
+import { tidFor, toDocument, planStandardSite, applyStandardSite, PUBLICATION, DOCUMENT, configuredFields, authorsNamedIn } from '../src/atproto/standard-site.mjs';
 
 const AUTH = 'xyz.regencoordination.kb'; const DID = 'did:plc:me';
 const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/;
@@ -207,4 +208,26 @@ test('a library\'s configured fields pass the floor as its own; a config naming 
   assert.deepEqual(doc.record.langs, ['ca']); assert.equal(doc.record.description, 'Un resum.'); assert.deepEqual(doc.record.tags, ['sòl']);
   assert.equal(JSON.stringify(doc.record).includes('PRIVATE'), false); assert.equal(JSON.stringify(doc.record).includes('Someone'), false);
   for (const f of ['notes', 'review_needs', 'high_risk']) assert.deepEqual(configuredFields('encyclopedia-entry', { language_field: f, fields: { 'encyclopedia-entry': { description: f } } }), [], f);
+});
+
+// The maintainer's yes of 12 Dec covers a group's plain article files only: "never on a record or a portal's page". A library's own settings
+// are the one other way a name could get out, so both ways in are refused, on the document and on the page.
+for (const [way, settings, where] of [
+  ['a tag field', { tag_fields: ['domain', 'authors'] }, 'tag_fields'],
+  ['a body field', { fields: { 'encyclopedia-entry': { description: 'summary', body: ['summary', 'authors'] } } }, 'fields.encyclopedia-entry'],
+  ['a description', { fields: { 'encyclopedia-entry': { description: 'authors' } } }, 'fields.encyclopedia-entry'],
+  ['a language field', { language_field: 'authors' }, 'language_field'],
+]) test(`authors are on no document and no page, whatever the library's settings name: ${way}`, () => {
+  const it = item('a', { title: 'Soil', domain: 'land', summary: 'Why soil comes first.', authors: ['Invented Person'] });
+  assert.equal(configuredFields('encyclopedia-entry', settings).includes('authors'), false);
+  const { record } = toDocument(it, { did: DID, authority: AUTH, publicationUri: 'at://x/y/z', settings });
+  assert.equal(record.title, 'Soil'); assert.doesNotMatch(JSON.stringify(record), /Invented Person/);
+  for (const mode of ['public', 'preview']) {
+    const page = buildCommons({ items: [it], manifest: { objects: {} }, config: { publish: { base_url: 'https://t.example' }, atproto: { standard_site: settings } }, now: '2026-12-12T00:00:00Z', mode });
+    assert.match(JSON.stringify(page), /Soil/); assert.doesNotMatch(JSON.stringify(page), /Invented Person/, mode);
+  }
+  assert.deepEqual(authorsNamedIn(settings), [where]);
+});
+test('a library that names no authors is told nothing', () => {
+  for (const s of [undefined, {}, { tag_fields: ['domain'], fields: { resource: { body: ['summary'] } }, language_field: 'idioma' }]) assert.deepEqual(authorsNamedIn(s), []);
 });

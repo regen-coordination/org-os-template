@@ -61,11 +61,21 @@ const asText = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' 
 
 // One entry → its plan-time document record. `publishedAt`, `updatedAt` and the strongRef's cid are stamped at apply.
 /** The fields a library names in its own Standard.site settings for a schema (its field map, tag fields, language field).
- *  They pass the floor as the caller's own (`keep`), never when PRIVATE_FIELDS names them: private wins (line c, F5). */
+ *  They pass the floor as the caller's own (`keep`), never when PRIVATE_FIELDS names them: private wins (line c, F5). Nor
+ *  `authors`: a person's name goes out only in a group's own plain article files, never on a record or a page (the maintainer, 12 Dec). */
 export function configuredFields(schema, settings = {}) {
   const m = settings?.fields?.[schema] || {};
   const named = [m.description, ...[m.body ?? []].flat(), ...[settings?.tag_fields ?? []].flat(), settings?.language_field];
-  return [...new Set(named.filter((f) => typeof f === 'string' && f && !fw.PRIVATE_FIELDS.includes(f)))];
+  return [...new Set(named.filter((f) => typeof f === 'string' && f && f !== AUTHORS && !fw.PRIVATE_FIELDS.includes(f)))];
+}
+const AUTHORS = 'authors';
+/** Where a library's Standard.site settings name authors, which is refused above: the publish report says so. */
+export function authorsNamedIn(settings) {
+  const names = (...v) => v.flat().includes(AUTHORS);
+  return [
+    ...Object.entries(settings?.fields ?? {}).filter(([, m]) => names(m?.description, m?.body ?? [])).map(([schema]) => `fields.${schema}`),
+    ...(names(settings?.tag_fields ?? []) ? ['tag_fields'] : []), ...(names(settings?.language_field) ? ['language_field'] : []),
+  ];
 }
 
 export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {}, stewards }) {

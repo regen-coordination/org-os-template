@@ -139,3 +139,16 @@ test('switching standard_site off later leaves its records and manifest section 
   assert.ok(log.every((l) => l === 'login' || l[1].startsWith(AUTH)));
   assert.deepEqual(manifestOf(dir).standardSite, section);
 });
+
+test('the publish report says in a sentence that authors named in the settings stay home, with no name in it', async () => {
+  const entries = { soil: { ...ENTRIES.agrofloresta, authors: ['Invented Person'] } };
+  for (const enabled of [true, false]) { // the pages read these settings too, with no documents asked for
+    const dir = instance({ standardSite: { ...SS, enabled, tag_fields: ['authors'] }, entries });
+    const { ok, report } = await run(dir, [], {});
+    assert.equal(ok, true, JSON.stringify(report));
+    assert.equal(report.refused_settings.length, 1);
+    assert.match(report.refused_settings[0], /^kms\.yaml names authors in atproto\.standard_site\.tag_fields, and it is not used: /);
+    assert.doesNotMatch(JSON.stringify(report), /Invented Person/);
+  }
+  assert.equal('refused_settings' in (await run(instance({ standardSite: SS }), [], {})).report, false, 'nothing is said where nothing is named');
+});

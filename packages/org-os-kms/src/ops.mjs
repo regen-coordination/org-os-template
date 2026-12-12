@@ -17,7 +17,7 @@ import { ensureIds } from './identity.mjs';
 import { otherAccountReason, readManifest, writeManifest } from './manifest.mjs';
 import { planPublish, applyPublish } from './atproto/publish.mjs';
 import { createClient as defaultCreateClient } from './atproto/client.mjs';
-import { planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
+import { authorsNamedIn, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
@@ -101,6 +101,8 @@ export const OPS = {
     const target = join(dir, config.target);
     const adapter = fw.getAdapter(config.adapter);
     const report = { dry, ...(regate ? { regate } : {}), atproto: { status: 'not-configured' }, static: null };
+    const authorsAt = authorsNamedIn(config.atproto?.standard_site); // the pages read these settings too, documents or not
+    if (authorsAt.length) report.refused_settings = authorsAt.map((at) => `kms.yaml names authors in atproto.standard_site.${at}, and it is not used: people's names go out on no document and no page, only in a group's own article files (org-os-kms articles).`);
     // The public files carry the address they are served at: without a real one nothing is minted and nothing is written. Where
     // there is a PDS to write to as well, the records do not depend on it, so the surface refuses on its own, below, as before.
     const hasPds = Boolean(config.atproto?.did && config.atproto?.pds && config.atproto?.nsid_authority);
