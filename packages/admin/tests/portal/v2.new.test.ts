@@ -58,6 +58,16 @@ describe('portal new', () => {
     expect(read('group').text).toMatch(/# waits for the engine: The record/); expect(read('project').text).toMatch(/# waits for the engine: The record/)
     expect(read('project').text).toMatch(/# waits for the engine: Groups using it/); expect(read('library').text).toMatch(/# waits for the engine: Lately added/)
   })
+  it('the group starter, given an account, is drawn from that account alone; it is the group starter still, and no other has one', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-')), did = 'did:plc:abcdefghijklmnopqrstuvwx'
+    const text = readFileSync(join(repo, newPortal(repo, 'river', 'group', did)), 'utf8'), w = parseWallConfig(text, 'river')
+    expect(w).toMatchObject({ starter: 'group', theme: 'linen', about: did }); expect(text).not.toMatch(/yourgroupsdid|\{\{/)
+    expect(w.boards.map(b => [b.kind, Object.keys(b.source)[0]])).toEqual([['collections', 'account'], ['notes', 'account'], ['needs', 'account']])
+    expect(() => newPortal(repo, 'other', 'library', did)).toThrow('only the group starter'); expect(() => newPortal(repo, 'other', 'group', 'river.example')).toThrow('is a DID')
+    expect(existsSync(join(repo, 'portals', 'other.yaml'))).toBe(false)
+    expect(parseNewArgs(['river', '--starter', 'group', '--account', did, '--repo', '/r'])).toEqual({ command: 'new', name: 'river', starter: 'group', account: did, repo: '/r' })
+    expect(() => parseNewArgs(['river', '--starter', 'network', '--account', did])).toThrow('--account goes with --starter group')
+  })
   it('refuses a starter there is none of, and a name a portal cannot have', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
     expect(() => newPortal(repo, 'seed-bank', 'shop')).toThrow('no starter "shop"')

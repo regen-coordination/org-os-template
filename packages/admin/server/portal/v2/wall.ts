@@ -252,6 +252,12 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // said once for the board, of every note its table holds, else of those it draws (p7D, 12 Dec 2026, R-d)
     const caveats = unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
     if (caveats) board = { ...board, caveats }
+    // what whoever builds a page from an account should know of its notes: counts, never a title
+    if ('account' in s && s.account.collection === undefined) {
+      const bare = here.filter(i => !cardOf(i)?.href && !i.href).length, sums = here.filter(i => statesAmount(noteTitle(i))).length
+      if (bare > 0) deps.say?.(`“${base.heading}”: ${some(bare, 'note')} of ${here.length.toLocaleString('en-GB')} ${bare === 1 ? 'has' : 'have'} no link, because ${bare === 1 ? 'its record names' : 'their records name'} no page`)
+      if (sums > 0) deps.say?.(`“${base.heading}”: ${some(sums, 'note')} whose title states an amount of money ${sums === 1 ? 'is' : 'are'} drawn, as on any group's own page`)
+    }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)
     else if (b.waits) { const { from: _f, cards: _c, find: _d, ...kept } = board; boards.push({ ...kept, items: [], waits: b.waits }) }
