@@ -227,3 +227,22 @@ test("the generated mirror is deterministic and names every schema", () => {
     );
   }
 });
+
+// Line c, commit 2, F11: the static export's allow-list stays inside the floor's. Every field it allows on a core schema is
+// declared by that schema (the floor lets out only what a schema declares, and the export reads the floor's view first);
+// so are the keys it allows inside a block. Fails when a field is allowed here and declared nowhere.
+import { schemaFields, ALL_TYPES } from "../../src/framework.mjs";
+test("F11: every field the export allows on a core schema is declared by that schema, blocks included", () => {
+  const core = Object.keys(CONTENT_FIELDS).filter((s) => ALL_TYPES.includes(s));
+  assert.ok(core.length >= 6, "the export names the core schemas it allows");
+  for (const schema of core) {
+    const declared = schemaFields(schema);
+    for (const f of [...CONTENT_FIELDS[schema], ...METADATA_FIELDS, ...INSTANCE_FIELDS]) {
+      assert.ok(Object.prototype.hasOwnProperty.call(declared, f), `${schema}: "${f}" is allowed by the export and declared by no schema`);
+    }
+  }
+  const prov = schemaFields("provenance");
+  for (const k of PROVENANCE_FIELDS) assert.ok(k in prov && k !== "surfaced_by", `provenance.${k}`);
+  const member = schemaFields("membership");
+  for (const k of NESTED_FIELDS.membership) assert.ok(k in member, `membership.${k}`);
+});

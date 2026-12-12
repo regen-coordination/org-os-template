@@ -156,7 +156,9 @@ export function claimView(object, publisher, schema = object?.type) {
 
 /** An object as the static API, the pages and standard.site show it: the framework's public view; for a claim, its allow-list cut (claimView). */
 export function publicViewOf(object, { schema, publisher } = {}) {
-  return fw.publicView(isClaim(object) ? claimView(object, publisher, schema ?? object.type) : object);
+  if (!isClaim(object)) return fw.publicView(object, { schema });
+  const s = schema ?? object.type;
+  return fw.publicView(claimView(object, publisher, s), { schema: s, keep: [...CLAIM_RECORD_FIELDS, ...(packPublishRules(s)?.public_fields ?? [])] });
 }
 
 // ---- reconcile ----

@@ -1,5 +1,6 @@
 // packages/toolkit-framework/src/publishable.mjs — the publication gate (floor) and the outbound projection. Keyed on the adapter's schema, never object.type.
 import { getPacks } from './pack-registry.mjs';
+import { schemaFields } from './index.mjs';
 export const PUBLISHABLE_TYPES = Object.freeze([
   'claim-evidence', 'concept-lineage', 'encyclopedia-entry', 'implementation-record',
   'option-entry', 'organization', 'relationship-record', 'resource', 'signal', 'track',
@@ -78,9 +79,58 @@ export function withoutSourceNames(object) {
   return out;
 }
 
-export function publicView(object) {
-  const out = {};
-  for (const [k, v] of Object.entries(object)) if (!PRIVATE_FIELDS.includes(k)) out[k] = v;
-  if (out.provenance && typeof out.provenance === 'object') { const { surfaced_by, ...p } = out.provenance; out.provenance = p; }
-  return withoutSourceNames(out);
+// The floor turned round (line c, 12 Dec): a field leaves only when its schema declares it and PRIVATE_FIELDS does not name
+// it. It used to cut a list of private fields and let every other field through. Keyed on the caller's schema, never object.type.
+
+/** The fields a schema declares, `extends` followed. With no schema, or one that cannot be loaded, the shared header's only:
+ *  the floor never throws (pages call it) and never falls back to letting everything through. */
+function declaredOf(schema) {
+  if (typeof schema === 'string' && schema) { try { return schemaFields(schema); } catch { /* the header's, below */ } }
+  return schemaFields('frontmatter');
+}
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/** A value as its declaration lets it out, or GONE. A plain object leaves only as a declared block
+ *  (`{ type: object, shape, private }`), with its shape's fields less the private ones; a list holding a plain object never. */
+function shaped(v, def, path, dropped) {
+  if (isPlain(v)) {
+    if (!def || def.type !== 'object' || !def.shape) return GONE;
+    let shape; try { shape = schemaFields(def.shape); } catch { return GONE; }
+    const held = new Set([...(def.private || []), ...PRIVATE_FIELDS]);
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      const at = `${path}.${k}`;
+      if (held.has(k)) { dropped[at] = 'private'; continue; }
+      if (!has(shape, k)) { dropped[at] = 'undeclared'; continue; }
+      const y = shaped(x, shape[k], at, dropped);
+      if (y === GONE) dropped[at] = 'undeclared'; else own(out, k, y);
+    }
+    return out;
+  }
+  if (Array.isArray(v) && v.some(isPlain)) return GONE;
+  return v;
+}
+
+/** The public projection and what it left out. `dropped` names each field it cut and why (`private` or `undeclared`), a
+ *  field inside a block by its path (`provenance.where`); never a value. `keep` names fields a caller adds to the schema's
+ *  (a claim's marks, a gated pack's public_fields): private still wins over them. */
+export function publicProjection(object, { schema, keep = [] } = {}) {
+  if (!object || typeof object !== 'object') return { view: {}, dropped: {} };
+  const fields = declaredOf(schema);
+  const extra = new Set(keep);
+  const view = {}; const dropped = {};
+  for (const [k, v] of Object.entries(object)) {
+    if (PRIVATE_FIELDS.includes(k)) { dropped[k] = 'private'; continue; }
+    const def = has(fields, k) ? fields[k] : extra.has(k) ? {} : undefined;
+    if (def === undefined) { dropped[k] = 'undeclared'; continue; }
+    const y = shaped(v, def, k, dropped);
+    if (y === GONE) { dropped[k] = 'undeclared'; continue; }
+    own(view, k, y);
+  }
+  return { view: withoutSourceNames(view), dropped };
+}
+
+/** What may leave of an object: the fields its schema declares, less the private ones, with no path under sources/ nor from a
+ *  machine in it (withoutSourceNames, always the last step). Pass the schema: without one only the shared header leaves. */
+export function publicView(object, opts = {}) {
+  return publicProjection(object, opts).view;
 }

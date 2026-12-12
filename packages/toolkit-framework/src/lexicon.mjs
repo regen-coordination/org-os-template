@@ -60,13 +60,30 @@ export function generateAll({ authority }) {
   return out;
 }
 
-export function toRecord(object, nsid) {
+/** A record's value as its declared type asks, where a library's file holds it another plain way: a number where text is
+ *  declared becomes its text (`founded: 2019`), one text where a list is declared becomes a list of one (`serves: reports`).
+ *  The publish coerces and never fails on data a library holds today (ruled 12 Dec). Anything else is left as it is. */
+function coerced(view, fields) {
+  for (const [k, def] of Object.entries(fields)) {
+    if (!Object.prototype.hasOwnProperty.call(view, k)) continue;
+    const v = view[k];
+    if (def?.type === 'string' && typeof v === 'number' && Number.isFinite(v)) view[k] = String(v);
+    else if (def?.type === 'array' && typeof v === 'string') view[k] = [v];
+  }
+  return view;
+}
+
+/** The AT Proto record of an object: its public view for its schema (publicView), cleaned of empty values and coerced to the
+ *  declared types. Pass the schema; `keep` adds fields a caller owns (a claim's marks, a gated pack's public_fields). */
+export function toRecord(object, nsid, { schema, keep } = {}) {
   const clean = (v) => {
     if (Array.isArray(v)) return v.map(clean);
     if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== null) o[k] = clean(x); return o; }
     return v;
   };
-  return { $type: nsid, ...clean(publicView(object)) };
+  let fields = {};
+  try { fields = flattenSchema(schema ?? 'frontmatter').fields; } catch { fields = flattenSchema('frontmatter').fields; }
+  return { $type: nsid, ...coerced(clean(publicView(object, { schema, keep })), fields) };
 }
 
 function findFloat(v, path = '') {

@@ -88,9 +88,10 @@ export interface Kms {
   checkInvariants: (object: Record<string, unknown>) => { ok: boolean; violations: string[] }
   isPublishable: (object: Record<string, unknown>, opts?: { schema?: string; types?: string[] }) => boolean
   publishableTypes: (config: any) => string[]
-  publicView: (object: Record<string, unknown>) => Record<string, unknown>
+  /** The floor's public view: what the schema declares, less the private fields. Without a schema, the shared header only. */
+  publicView: (object: Record<string, unknown>, opts?: { schema?: string; keep?: string[] }) => Record<string, unknown>
   /** A note as it goes out: traced with no link others can open is a draft, where the library marks (kms's `asShown`). */
-  asShown: (object: Record<string, unknown>, config: any) => Record<string, unknown>
+  asShown: (object: Record<string, unknown>, config: any, schema?: string) => Record<string, unknown>
   privateFields: readonly string[]
   publishablePublicUse: readonly string[]
   /** kms's own field labels (KI K-14), so a field row is named as the page names it. */

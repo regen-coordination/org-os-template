@@ -43,7 +43,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
   // ── pass 1: one entry per item, without relations ───────────────────────────
   const entries = pool.map((it) => {
     const { schema, ref } = it;
-    const o = publicViewOf(asShown(it.object, config), { schema, publisher: config.publish?.claim_publisher });
+    const o = publicViewOf(asShown(it.object, config, schema), { schema, publisher: config.publish?.claim_publisher });
     const slug = slugFromRef(ref);
     const id = String(o.id ?? slug);
     const settings = config.atproto?.standard_site;
@@ -76,7 +76,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     const internal = preview && !publicRefs.has(ref);
     // publish.unreviewed: marked — the entry says nobody reviewed it wherever its mark is drawn (lists, related rows, About).
     const marked = markedOnly(config) && o.public_use === MARKED;
-    const sourceless = marked && !hasOpenLink(it.object);
+    const sourceless = marked && !hasOpenLink(it.object, it.schema);
     // What an agent drafted is never said to be reviewed alone: with a review's day it says both, without one it is unreviewed.
     const said = agentsReview(o);
     const unreviewed = marked || said === 'unreviewed';

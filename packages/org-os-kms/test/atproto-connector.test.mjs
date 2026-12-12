@@ -82,3 +82,13 @@ test('map: handles non-string sourceUri and missing value safely', () => {
   const missingValue = { uri: `at://did:plc:peer/${RES}/rk3`, cid: 'x' };
   assert.deepEqual(c.map(missingValue, cfg), [], 'missing value returns empty');
 });
+
+// Line c, commit 2, F10: a record coming in is cut as one going out is: only what its schema declares.
+test('F10: an incoming record of a known type loses a field its schema does not declare', () => {
+  const c = createAtprotoConnector({ createClient: () => ({}) });
+  const cfg = { self: 'did:plc:me', nsid_authority: AUTH };
+  const rec = { uri: `at://did:plc:peer/${RES}/rk9`, cid: 'cid', value: { $type: RES, title: 'T', type: 'resource', url: 'https://example.org/t', zz_undeclared: 'x', notes: 'n' } };
+  const [cand] = c.map(rec, cfg);
+  assert.equal(cand.object.url, 'https://example.org/t');
+  assert.equal('zz_undeclared' in cand.object, false); assert.equal('notes' in cand.object, false);
+});

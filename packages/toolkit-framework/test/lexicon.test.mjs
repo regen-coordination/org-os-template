@@ -132,3 +132,19 @@ test('membership\'s shape is a count, a day and the criteria: it has no place fo
   assert.deepEqual(p.membership, { type: 'object', properties: { count: { type: 'integer' }, as_of: { type: 'string' }, criteria: { type: 'string' } } });
   assert.deepEqual(Object.keys(flattenSchema('membership').fields).sort(), ['as_of', 'count', 'criteria']);
 });
+
+// Line c, commit 2 (ruled 12 Dec): the publish coerces to the declared type and never fails on data a library holds today.
+test('toRecord: a number where text is declared becomes its text; one text where a list is declared becomes a list of one', () => {
+  const doc = generateLexicon('organization', { authority: AUTH });
+  const r = toRecord({ title: 'O', type: 'organization', founded: 2019, serves: 'reports', unit_refs: ['a'], lang: 'ca' }, doc.id, { schema: 'organization' });
+  assert.equal(r.founded, '2019'); assert.deepEqual(r.serves, ['reports']); assert.deepEqual(r.unit_refs, ['a']); assert.equal(r.lang, 'ca');
+  assert.deepEqual(validateRecord(r, doc), { ok: true, errors: [] });
+});
+
+test('F1 through toRecord: an undeclared field never reaches a record; the schema is the caller\'s, never object.type', () => {
+  const doc = generateLexicon('resource', { authority: AUTH });
+  const r = toRecord({ title: 'A', type: 'resource', url: 'https://example.org/a', zz_undeclared: 'x' }, doc.id, { schema: 'resource' });
+  assert.equal(r.url, 'https://example.org/a'); assert.equal('zz_undeclared' in r, false);
+  const card = toRecord({ title: 'S', type: 'forum', steward: 'An organisation', return_path: 'p' }, 'x.y.z', { schema: 'source-system' });
+  assert.equal(card.return_path, 'p', 'a source card\'s type is a subtype; its schema is source-system');
+});

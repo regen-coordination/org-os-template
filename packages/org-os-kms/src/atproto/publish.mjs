@@ -22,14 +22,15 @@ export function contentHash(record) { return createHash('sha256').update(stable(
 export function planPublish({ items: given, all = given, manifest, did, authority, shared = {}, publishClaims = false, claimPublisher }) {
   // Fail closed, whoever called: a manifest of another account's records can plan nothing for this one.
   const other = otherAccountReason(manifest, did);
-  if (other) return { ok: false, errors: [{ slug: null, errors: [other] }], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], previous: manifest.objects };
+  if (other) return { ok: false, errors: [{ slug: null, errors: [other] }], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, previous: manifest.objects };
   const claimConfig = { publish: { claims: publishClaims, claim_publisher: claimPublisher } };
   // Fail closed: whoever called, a public record's refs never name an object outside `given` (spec 6.3). `all` is the whole canon when known.
   const items = scrubUnpublishedRefs(given, all);
   const original = new Map(given.map((g) => [g.ref, g.object]));
   const lexicons = fw.generateAll({ authority });
   const resolve = resolverFrom(manifest);
-  const plan = { ok: true, errors: [], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], previous: manifest.objects };
+  // `dropped` sums, over the records this plan writes or keeps, each field the floor left out as undeclared: names and counts, never values.
+  const plan = { ok: true, errors: [], create: [], update: [], delete: [], skip: [], orphans: [], withheld: [], dropped: {}, previous: manifest.objects };
   const seen = new Set();
   for (const { schema, object, ref } of items) {
     const sharedEntry = shared[schema] ?? null;
@@ -64,7 +65,9 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
       const marked = claimView(source, claimPublisher, schema);
       source = rules ? { ...source, ...Object.fromEntries(CLAIM_RECORD_FIELDS.filter((k) => marked[k] !== undefined).map((k) => [k, marked[k]])) } : marked;
     }
-    const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection);
+    // The floor keeps a field only when the schema declares it; a claim's marks and a gated pack's public_fields are the caller's own.
+    const keep = [...(rules?.public_fields ?? []), ...(isClaim(object) ? CLAIM_RECORD_FIELDS : [])];
+    const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection, { schema, keep });
     if (isClaim(object) && record !== null && sharedEntry) {
       const dropped = CLAIM_IDENTITY_MARKS.filter((k) => record[k] === undefined);
       if (dropped.length) { plan.withheld.push({ id: object.id, slug, type: schema, reason: `claim withheld: the shared lexicon ${sharedEntry.doc.id} maps a claim to a record without ${dropped.join(', ')}, so it would read as the node's own record` }); continue; }
@@ -82,6 +85,7 @@ export function planPublish({ items: given, all = given, manifest, did, authorit
       plan.errors.push({ slug, errors }); continue;
     }
     const id = object.id; seen.add(id);
+    if (!sharedEntry) for (const [field, why] of Object.entries(fw.publicProjection(source, { schema, keep }).dropped)) if (why === 'undeclared') plan.dropped[field] = (plan.dropped[field] ?? 0) + 1;
     const hash = contentHash(record);
     const prev = manifest.objects[id];
     const op = { id, slug, type: schema, collection, rkey: id, record, hash };
