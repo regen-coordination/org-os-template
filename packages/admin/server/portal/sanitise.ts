@@ -6,10 +6,13 @@ import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { handlesOf, namesOf, type PeopleFile } from './people.ts'
 // The name check is the show rule's (line c, STEP-C §3: private fields); the older portal's sanitise() stays here.
 import { nameHits, pageNameProblems, phraseRes } from '../../../show-rule/src/private-fields.mjs'
+import { PRIVATE_FIELDS } from '../../../show-rule/src/index.mjs'
 export { nameHits, pageNameProblems }
 
 export interface CleanStats { blankedSources: number; droppedSources: number; droppedGroup: { id?: string; url?: string }[] }
 
+/** Texts no model holds anywhere, a key or a value. The floor's private fields are refused as well, and by name of field
+ *  only (`leaks`): "notes" and "tensions" are also words people write. */
 export const FORBIDDEN = ['repos/', 'consent_note', 'home_record', 'handle', 'full_name', 'affiliation', 'syncs_joined', 'last_joined', 'additional_provenance'] as const
 
 const isUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\//.test(v)
@@ -66,16 +69,19 @@ export function leaks(model: unknown, stats: CleanStats, handles: readonly strin
   for (const s of FORBIDDEN) if (json.includes(s)) problems.push(`forbidden substring ${s}`)
 
   const notOpen: string[] = []
+  const held = new Set<string>()
   const strings = new Set<string>()
   const walk = (node: unknown): void => {
     if (typeof node === 'string') strings.add(node)
     else if (Array.isArray(node)) node.forEach(walk)
     else if (isObj(node)) {
       if (closed(node)) notOpen.push(typeof node.id === 'string' ? node.id : '(no id)')
+      for (const k of Object.keys(node)) if (PRIVATE_FIELDS.includes(k)) held.add(k)
       Object.values(node).forEach(walk)
     }
   }
   walk(model)
+  for (const k of held) problems.push(`private field ${k}`)
   for (const id of notOpen) problems.push(`not open: ${redact(id)}`)
 
   for (const d of stats.droppedGroup) {
