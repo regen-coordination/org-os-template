@@ -8,4 +8,8 @@ fields:
   tier:
     enum: [public, public-with-caveat, restricted-working-notes, private-steward-memory, anonymized-lessons, composted-patterns, never-publish-without-consent, requires-domain-review]
   consent_note: { type: string }
+  # Declared for line c (ruled 12 Dec): this schema has no shared header, and a library that opts in publishes these.
+  title: { type: string }
+  type: { type: string }
+  source_lineage: { type: string }
   review_type: { type: string }

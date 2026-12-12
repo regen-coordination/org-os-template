@@ -1,0 +1,11 @@
+# Links — an organisation's own addresses on social services. A block, held inside an organisation entry
+# (`links: { type: object, shape: links }`). Each is the organisation's handle or address as it writes it. It has no
+# place for a person: a key that names one is declared nowhere, so the floor drops it (line c, ruled 12 Dec).
+id: links
+version: 0.1.0
+description: An organisation's own addresses on social services, one per service. Never a person's.
+fields:
+  x: { type: string }
+  linkedin: { type: string }
+  instagram: { type: string }
+  telegram: { type: string }

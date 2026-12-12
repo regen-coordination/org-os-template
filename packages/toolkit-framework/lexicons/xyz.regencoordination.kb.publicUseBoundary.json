@@ -29,6 +29,15 @@
           },
           "review_type": {
             "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "source_lineage": {
+            "type": "string"
           }
         }
       }

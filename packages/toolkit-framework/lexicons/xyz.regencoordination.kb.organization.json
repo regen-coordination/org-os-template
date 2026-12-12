@@ -215,6 +215,44 @@
                 "type": "string"
               }
             }
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "string"
+              },
+              "linkedin": {
+                "type": "string"
+              },
+              "instagram": {
+                "type": "string"
+              },
+              "telegram": {
+                "type": "string"
+              }
+            }
+          },
+          "place": {
+            "type": "string"
+          },
+          "network_affiliations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "part_of": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
           }
         }
       }

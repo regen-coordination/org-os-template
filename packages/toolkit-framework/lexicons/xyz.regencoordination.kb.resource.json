@@ -227,6 +227,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "podcast_episode": {
+            "type": "string"
+          },
+          "commons_page": {
+            "type": "string"
           }
         }
       }

@@ -18,6 +18,7 @@ fields:
   use_type: { type: string }
   reuse_conditions: { type: string }
   return_path: { type: string }         # ← the federation / contribute-back primitive
+  url_aliases: { type: array }          # other addresses of the same source (declared for line c, 12 Dec)
   currentness: { type: string }
   update_rhythm: { type: string }
   extraction_status: { type: string }

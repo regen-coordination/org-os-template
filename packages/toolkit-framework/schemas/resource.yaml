@@ -16,3 +16,5 @@ fields:
   related_concepts: { type: array }
   related_options: { type: array }
   related_resources: { type: array }   # declared for line c (12 Dec): libraries link resources to resources today
+  podcast_episode: { type: string }    # declared for line c (12 Dec)
+  commons_page: { type: string }       # declared for line c (12 Dec)

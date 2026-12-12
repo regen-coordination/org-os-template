@@ -18,3 +18,11 @@ fields:
   relation_to_public_administration: { type: string }
   evidence: { type: string }
   membership: { type: object, shape: membership }   # a count, a day and the criteria; never whom
+  # Declared for line c (ruled 12 Dec): what real libraries publish today keeps leaving.
+  stage: { type: string }
+  status: { type: string }
+  links: { type: object, shape: links }       # the organisation's own handles, by service; never a person's
+  place: { type: string }                     # the place as written, in words; never coordinates
+  network_affiliations: { type: array }       # the networks it belongs to, by name
+  part_of: { type: string }                   # the organisation it is part of
+  scale: { type: string }

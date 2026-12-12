@@ -233,6 +233,12 @@
           },
           "toolkit_route": {
             "type": "string"
+          },
+          "url_aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

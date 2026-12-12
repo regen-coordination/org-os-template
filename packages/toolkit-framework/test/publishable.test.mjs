@@ -192,3 +192,22 @@ test('F7 as changed: ok-with-caveat with no caveat is published and counted, nev
   assert.equal(publicProjection({ ...base('resource') }, { schema: 'resource' }).caveat_missing, false);
   assert.equal(caveatMissing({ public_use: 'reviewed-for-guidance' }), false);
 });
+
+// ---- Line c (ruled 12 Dec): what real libraries publish today keeps leaving, as optional declared fields. Invented values. ----
+test('organisation: stage, status, links, place, network_affiliations, part_of and scale leave; links keeps only its handles', () => {
+  const { view, dropped } = publicProjection({ title: 'An invented coop', type: 'organization', stage: 'active', status: 'listed', place: 'A valley',
+    network_affiliations: ['A network'], part_of: 'A federation', scale: 'local',
+    links: { x: 'https://x.example/coop', linkedin: 'https://linkedin.example/coop', instagram: 'https://ig.example/coop', telegram: 'https://t.example/coop', founder: 'A Person' } }, { schema: 'organization' });
+  for (const k of ['stage', 'status', 'place', 'network_affiliations', 'part_of', 'scale']) assert.ok(k in view, k);
+  assert.deepEqual(Object.keys(view.links).sort(), ['instagram', 'linkedin', 'telegram', 'x']);
+  assert.equal(dropped['links.founder'], 'undeclared'); assert.equal(JSON.stringify(view).includes('A Person'), false);
+  for (const k of ['owner', 'lead_consent', 'source_ref', 'coords']) assert.equal(k in publicView({ title: 'C', type: 'organization', [k]: 'x' }, { schema: 'organization' }), false, `${k} still stops`);
+});
+test('source system url_aliases, resource podcast_episode and commons_page, and an opted-in boundary\'s title, type and source_lineage leave', () => {
+  assert.deepEqual(publicView({ title: 'S', type: 'blog', url_aliases: ['https://a.example'] }, { schema: 'source-system' }).url_aliases, ['https://a.example']);
+  const r = publicView({ title: 'R', type: 'resource', podcast_episode: 'https://p.example/1', commons_page: 'https://c.example/r' }, { schema: 'resource' });
+  assert.equal(r.podcast_episode, 'https://p.example/1'); assert.equal(r.commons_page, 'https://c.example/r');
+  assert.deepEqual(publicView({ tier: 'public', title: 'B', type: 'public-use-boundary', source_lineage: 'A report, 2024' }, { schema: 'public-use-boundary' }),
+    { tier: 'public', title: 'B', type: 'public-use-boundary', source_lineage: 'A report, 2024' });
+  assert.equal('source_lineage' in publicView({ tier: 'public', source_lineage: '/Users/someone/notes.md' }, { schema: 'public-use-boundary' }), false, 'the source-name cut still runs last');
+});
