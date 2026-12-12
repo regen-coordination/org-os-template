@@ -15,7 +15,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { leaveOffOf, type LeaveOff } from '../../lib/federation/leave-off.mjs'
+import { leaveOffOf, type LeaveOff } from '../../../show-rule/src/leave-off.mjs'
 import { readingAge } from '../../lib/federation/shelf.mjs'
 import type { IndexRecord } from '../../lib/federation/window.mjs'
 import { NETWORK } from '../../../show-rule/src/namespace.mjs'

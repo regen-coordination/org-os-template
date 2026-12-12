@@ -5,7 +5,7 @@
  *  on the list after it; never who. A change that can't be written down is not made. */
 import { appendFileSync, chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { leaveOffOf } from '../../../lib/federation/leave-off.mjs'
+import { leaveOffOf } from '../../../../show-rule/src/leave-off.mjs'
 import { HttpError } from '../../errors.ts'
 import { readLeaveOff, type LeaveOff } from './leaveOff.ts'
 

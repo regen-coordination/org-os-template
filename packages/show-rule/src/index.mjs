@@ -11,3 +11,5 @@ export const PUBLIC_USE = PUBLISHABLE_PUBLIC_USE;
 /** The editorial fields no page draws: exactly the floor's (`PRIVATE_FIELDS`). */
 export { PRIVATE_FIELDS };
 export { NETWORK } from './namespace.mjs';
+/** The leave-off list's rule: by account or whole address, never by host; where one is inside the other, ask. */
+export { leaveOffOf } from './leave-off.mjs';

@@ -35,3 +35,21 @@ test('S2: NETWORK is one name, with today\'s value', () => {
   const spelled = sources().filter(([f, text]) => f !== 'namespace.mjs' && f !== 'namespace.d.mts' && /orgosnetwork/.test(text));
   assert.deepEqual(spelled.map(([f]) => f), [], 'only namespace.mjs holds the value');
 });
+
+// The leave-off list, one of the rule's four parts (moved here with line c). The full table of cases stays in
+// packages/admin/tests/network-index/leave-off.test.ts, which now imports this module; these hold it in the package.
+import { leaveOffOf } from '../src/index.mjs';
+
+test('leave-off: by account or whole address is off; one address inside the other is asked; anything else is not', () => {
+  const list = leaveOffOf({ dids: ['did:plc:aaaa'], sites: ['https://group.example/notes'] });
+  assert.equal(list.answer({ dids: ['did:plc:aaaa'], sites: [] }), 'off');
+  assert.equal(list.answer({ dids: [], sites: ['https://www.group.example/notes/'] }), 'off');
+  assert.equal(list.answer({ dids: [], sites: ['https://group.example/notes/2026'] }), 'ask');
+  assert.equal(list.answer({ dids: [], sites: ['https://other.example/notes'] }), 'no');
+});
+
+test('leave-off: what is not a list is null, never read as an empty list', () => {
+  for (const given of [null, [], 'x', { dids: 'did:plc:aaaa' }, { dids: [], sites: ['http://group.example'] }, { dids: [], extra: 1 }]) {
+    assert.equal(leaveOffOf(given), null, JSON.stringify(given));
+  }
+});

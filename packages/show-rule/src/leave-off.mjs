@@ -1,4 +1,5 @@
-// packages/admin/lib/federation/leave-off.mjs
+// packages/show-rule/src/leave-off.mjs (moved from packages/admin/lib/federation/ with line c: the leave-off list is
+// one of the show rule's four parts, STEP-C §3; reading the list's file stays in admin, server/portal/v2/leaveOff.ts)
 //
 // Who asked to be left off (org-os-network docs/LEAVE-OFF.md §1), the network's own rule: by account or by whole address, never by
 // host. Where one address is inside the other it cannot be told whether the request means this one, and the answer is to ask. The

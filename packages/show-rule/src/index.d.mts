@@ -2,3 +2,4 @@
 export const PUBLIC_USE: readonly string[]
 export const PRIVATE_FIELDS: readonly string[]
 export const NETWORK: string
+export { leaveOffOf } from './leave-off.mjs'
