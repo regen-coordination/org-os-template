@@ -53,7 +53,9 @@ export const PUBLIC_VIEWER: Viewer = Object.freeze({ kind: 'public' })
 export const NOBODY: ParsedLevel = Object.freeze({ level: 'hat', hat: '' })
 
 /** §9.5: the members' side, asked by the public (hosted, no session, or past the grace of §5.2). */
-export const MEMBERS_ONLY = 'Sign in to see this: it is for members only.'
+// The members-only words are the show rule's (line c, STEP-C §3: the members' layer); the Hub's gates stay here.
+import { MEMBERS_ONLY } from '../../../show-rule/src/members.mjs'
+export { MEMBERS_ONLY }
 
 export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 

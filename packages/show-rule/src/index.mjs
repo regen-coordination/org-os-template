@@ -16,4 +16,6 @@ export { leaveOffOf } from './leave-off.mjs';
 /** Drafts: what a page says of a note's review. */
 export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf } from './drafts.mjs';
 /** Private fields: the people checks, the name check and amounts. */
+/** The members' layer: what a public page may draw, what only members may, and the words for the rest. */
+export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs';
 export { handlesOf, namesOf, nameHits, pageNameProblems, phraseRes, statesAmount } from './private-fields.mjs';

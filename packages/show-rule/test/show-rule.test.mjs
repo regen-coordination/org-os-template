@@ -73,3 +73,17 @@ test('drafts: a review a reader can see is a review maturity and a real day that
   assert.equal(hasReview({ maturity: 'reviewed', last_reviewed: '2999-01-01' }), false);
   assert.equal(hasReview({ maturity: 'draft', last_reviewed: '2026-01-05' }), false);
 });
+
+// The members' layer, one of the rule's four parts (moved here from membrane.ts and the Hub's gate with line c).
+import { mayDraw, mayDrawForMembers, MEMBERS_ONLY } from '../src/index.mjs';
+
+test('members: a public page draws the network\'s own records and notes; a members\' board draws things, never people or groups', () => {
+  assert.equal(mayDraw(`${NETWORK}.profile`), true);
+  assert.equal(mayDraw('xyz.example.kb.encyclopediaEntry'), true);
+  assert.equal(mayDraw('app.bsky.feed.post'), false);
+  assert.equal(mayDrawForMembers(`${NETWORK}.need`), true);
+  assert.equal(mayDrawForMembers('xyz.example.kb.claimEvidence'), true);
+  assert.equal(mayDrawForMembers(`${NETWORK}.profile`), false);
+  assert.equal(mayDrawForMembers(`${NETWORK}.link`), false);
+  assert.match(MEMBERS_ONLY, /members only/);
+});

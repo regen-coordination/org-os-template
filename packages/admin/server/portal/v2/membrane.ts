@@ -11,7 +11,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, UNCLEAR, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, UNCLEAR, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -46,15 +46,9 @@ export const dateOfRecord = (r: Record<string, unknown>): string | undefined => 
 
 /** A record an account published, as the index or the account read it: who published it, and the record. */
 export interface RawRecord { member: { name: string; did: string; connect?: boolean } | undefined; collection: string; uri: string; record: Record<string, unknown>; made?: typeof MADE }
-/** The records a page may draw, and no others: the network's own, an organisation's Certified profile, an update, and a
- *  commons' note of the six kinds about knowledge. A collection that is not here gives nothing, whatever it holds. */
-const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvidence|conceptLineage|resource|signal|optionEntry)$/
-const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
-export const isNote = (collection: string): boolean => NOTE.test(collection)
-export const mayDraw = (collection: string): boolean => ONE.has(collection) || isNote(collection)
-/** What a members' board may draw from a space (8 Dec 2026): needs, offers and notes. Never a profile, a tie between groups, a
- *  member list or any other record, whatever the space holds: a members' board is of things, never of people or groups. */
-export const mayDrawForMembers = (collection: string): boolean => collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` || isNote(collection)
+// The members' layer (which collections a public page may draw, and which only members may) is the show rule's
+// (line c, STEP-C §3); re-exported for the engine's callers.
+export { isNote, mayDraw, mayDrawForMembers }
 /** The marker of what an adapter counted or joined itself. A record cannot carry it: it is an object only this module has. */
 export const MADE = Symbol('made by the adapter')
 
