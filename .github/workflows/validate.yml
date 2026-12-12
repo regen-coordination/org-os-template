@@ -32,7 +32,6 @@ jobs:
             site/package-lock.json
             packages/admin/package-lock.json
             packages/org-os-federation-map/package-lock.json
-            packages/toolkit-framework/package-lock.json
 
       # `npm ci` only — the old `|| npm install` fallback meant a lockfile that
       # had drifted out of sync still produced a green run, which is the one
@@ -48,12 +47,6 @@ jobs:
 
       - name: Install site dependencies
         working-directory: site
-        run: npm ci
-
-      # The publishing floor and the schemas live in packages/toolkit-framework; no other step ran its
-      # tests, so a change to what may be published could pass this job untested (found on line c).
-      - name: Install toolkit-framework dependencies
-        working-directory: packages/toolkit-framework
         run: npm ci
 
       - name: Validate structure
@@ -91,6 +84,10 @@ jobs:
         run: npm run test:admin
 
       # What a library may publish (the floor, the schemas, the lexicons): their only run in this job.
+      # No install of its own: its one outside import (js-yaml) resolves from the root install, as it
+      # does for kms and the Hub. An install here put js-yaml 4.3.0 beside the root's 4.1.1 and changed
+      # how kms reads a key like 1_000 for every caller that reaches it through this folder (run
+      # 48925721325, admin's canon-yaml test).
       - name: Toolkit-framework tests
         working-directory: packages/toolkit-framework
         run: npm test
