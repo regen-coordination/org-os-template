@@ -348,12 +348,9 @@ describe('the address is written in this library’s own kms.yaml, and in no oth
     mkdirSync(join(dir, '.git/hooks'), { recursive: true }); writeFileSync(join(dir, '.git/hooks/pre-commit'), "#!/bin/sh\nprintf '# mine\\n' >> kms.yaml\nexit 1\n", { mode: 0o755 })
     const res = await post(`${P}/address`, { address: 'https://elsewhere.example' }); expect(res.status).toBe(503); const said = await res.text(); expect(said).toMatch(/left as it is/); expect(said).not.toMatch(/Nothing was written/); expect(read('kms.yaml').endsWith('# mine\n')).toBe(true)
   }, 120_000)
-  // Waits for the kms.yaml seam (6930c4a3, held out of round two with f5832d30): without it kms.yaml is not refused where no
-  // caller lists it, so the publication screen's guarantee is not enforced. The case as it stands, to restore with the seam:
-  // it('kms.yaml itself, where no caller lists it: refused like any file outside the data', async () => {
-  //   await expect(commitDataPaths(dir, ['kms.yaml'], 'x', { actor: 'operator', change: 'x' })).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, ['kms.yaml'])).rejects.toThrow(/guardrail|outside|refus/i)
-  // }, 120_000)
-  it.todo('kms.yaml itself, where no caller lists it: refused like any file outside the data (waits for the kms.yaml seam, 6930c4a3)')
+  it('kms.yaml itself, where no caller lists it: refused like any file outside the data', async () => {
+    await expect(commitDataPaths(dir, ['kms.yaml'], 'x', { actor: 'operator', change: 'x' })).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, ['kms.yaml'])).rejects.toThrow(/guardrail|outside|refus/i)
+  }, 120_000)
   it.each(['README.md', 'package.json', '../kms.yaml', 'data/../kms.yaml', './kms.yaml'])('the one exception is that exact name, whatever a caller lists: %s', async name => {
     const opts = { also: [name, 'kms.yaml'] as never }; await expect(commitDataPaths(dir, [name], 'x', { actor: 'operator', change: 'x' }, opts)).rejects.toThrow(/guardrail|outside|refus/i); await expect(restageDataPaths(dir, [name], opts)).rejects.toThrow(/guardrail|outside|refus/i)
   }, 120_000)
