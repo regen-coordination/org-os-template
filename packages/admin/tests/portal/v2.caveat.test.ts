@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admit, cardOf } from '../../server/portal/v2/membrane.ts'
+import { admit, cardOf, caveatUnwritten } from '../../server/portal/v2/membrane.ts'
 import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN } from '../../../show-rule/src/caveat.mjs'
 
 /** A note shared with a caveat (LD-2026-081 item 14; p7D, 12 Dec 2026 05:21 UTC): in a row or on a tile, its own caveat
@@ -24,7 +24,15 @@ describe('a note shared with a caveat', () => {
     const tile = (admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' })) as { meta?: string }).meta!
     expect(tile).toContain(CAVEAT_WRITTEN); expect(tile).not.toContain('Figures')
     expect(JSON.stringify(cardOf(admit('a note of a collection', rec({ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' }))!))).not.toContain('Figures')
-    expect((admit('a note of a collection', rec({ public_use: 'ok-with-caveat' })) as { meta?: string }).meta).toContain(CAVEAT_MARK)
+  })
+
+  it('none written, on a tile: no mark; its board says it once, with the count (p7D, 12 Dec 14:59 UTC), and the note where it is opened', () => {
+    const own = { public_use: 'ok-with-caveat', title: 'Local nodes', maturity: 'reviewed', last_reviewed: DAY }
+    const tiles = [admit('a note of a collection', rec({ public_use: 'ok-with-caveat' }))!, admit('this group’s own library', { note: own, home: own, href: 'https://a.example/1.json' })!,
+      admit('published as plain files', { ...own, review: 'reviewed', short: { title: 'Local nodes', group: 'Valley Commons', date: DAY, link: 'https://a.example/1' } })!]
+    for (const t of tiles) { expect((t as { meta?: string }).meta ?? '').not.toContain('caveat'); expect(caveatUnwritten(t)).toBe(true) }
+    for (const o of [{ public_use: 'ok-with-caveat', caveat: 'Figures from 2024.' }, { public_use: 'reviewed-for-explanation' }]) expect(caveatUnwritten(admit('a note of a collection', rec(o))!)).toBe(false)
+    expect(caveatUnwritten({ meta: CAVEAT_MARK })).toBe(false)
   })
 
   it('one that says to ask first: not drawn at all', () => {

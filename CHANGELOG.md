@@ -8,6 +8,19 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### A page from one account (line e)
+
+**Added**
+
+- **A portal draws a group's knowledge from its own account, with no library on the machine that builds it.** A collections board may read `account: { did, subjects, limit }`: the largest subjects, the newest
+  notes of each, and a table of every note it may show. A notes board may leave out `collection`, and is then the newest notes of every kind. At most 5,000 notes or 16 MB are read from one account; past that
+  nothing is drawn and the build says so.
+- **A preview of a group whose account has no organisation's profile yet** takes the name from the portal's file, and says "no profile on the account yet". A public build still refuses it.
+
+**Changed**
+
+- A note whose caveat nobody has written has no mark on its tile. Its board says it once, with the count, and the note says it where it is opened.
+
 ### Hardening after round two
 
 **Changed. This changes what is published**
@@ -77,8 +90,8 @@ _(Append changes here as they land.)_
 - **About 30 optional fields are declared** so that what libraries publish today keeps going out, `caveat`, `provenance`, `tags`, `updated`, `description` and an organisation's `links`, `place` (as written, never
   coordinates) and `membership` (a count and the criteria, never who) among them. The lexicons only gain optional fields. A field a library names in its own Standard.site settings passes too.
 - **A steward is published only when it names an organisation that goes out too, or a role listed under `publish.stewards`.** A source system whose steward cannot go out is withheld, with the reason.
-- **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. On a portal it says "caveat not yet written"; one whose caveat is written says
-  "with a caveat" on a card, and the caveat itself is read in the record list. A caveat that says to ask first keeps the note off the page.
+- **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. On a portal a note in a list says "caveat not yet written"; one whose caveat is written says
+  "with a caveat" on a card, a board says once how many of its notes have no caveat written, and the caveat itself is read in the record list. A caveat that says to ask first keeps the note off the page.
 - **The publish report names each field left out, with a count**, and never a value.
 - **Each peer is read from the host its own account names.** A pull therefore tells the PLC directory, or the peer's own web host, which accounts this library follows; `resolve: false` on the connector reads every
   peer from its `pds`, as before. Requests have a deadline, a listing that repeats itself ends, and only records of the account asked for are taken.
