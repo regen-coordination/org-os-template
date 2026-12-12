@@ -18,6 +18,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { leaveOffOf, type LeaveOff } from '../../lib/federation/leave-off.mjs'
 import { readingAge } from '../../lib/federation/shelf.mjs'
 import type { IndexRecord } from '../../lib/federation/window.mjs'
+import { NETWORK } from '../../../show-rule/src/namespace.mjs'
 
 export type { IndexRecord }
 
@@ -98,7 +99,7 @@ function readSnapshotDir(dir: string): { index: NetworkIndex } | { problem: stri
   return { index: { source: 'snapshot', rebuiltAt: text(snapshot.readAt), members, records } }
 }
 
-const PROFILE = 'org.orgosnetwork.profile'
+const PROFILE = `${NETWORK}.profile`
 const ORGANISATION = 'app.certified.actor.organization'
 /** A list larger than this is not one. */
 const LIST_MAX = 1024 * 1024

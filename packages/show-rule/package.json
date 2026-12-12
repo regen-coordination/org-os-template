@@ -1,0 +1,9 @@
+{
+  "name": "@org-os/show-rule",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What a page may show, from records that are already public. Leans on the floor (toolkit-framework) and never copies it.",
+  "exports": { ".": "./src/index.mjs", "./namespace": "./src/namespace.mjs" },
+  "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test" }
+}

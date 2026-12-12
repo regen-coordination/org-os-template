@@ -1,6 +1,7 @@
 // packages/toolkit-framework/src/publishable.mjs — the publication gate (floor) and the outbound projection. Keyed on the adapter's schema, never object.type.
 import { getPacks } from './pack-registry.mjs';
 import { schemaFields } from './index.mjs';
+import { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS } from './floor-lists.mjs';
 export const PUBLISHABLE_TYPES = Object.freeze([
   'claim-evidence', 'concept-lineage', 'encyclopedia-entry', 'implementation-record',
   'option-entry', 'organization', 'relationship-record', 'resource', 'signal', 'track',
@@ -10,14 +11,9 @@ export const ALL_TYPES = Object.freeze([...PUBLISHABLE_TYPES, ...OPT_IN_TYPES]);
 // Pack types (extension packs) are publish-ELIGIBLE, never default-publishable: they join the opt-in set only.
 export function optInTypes() { return [...OPT_IN_TYPES, ...[...getPacks().values()].flatMap((p) => p.types || [])]; }
 export function allTypes() { return [...PUBLISHABLE_TYPES, ...optInTypes()]; }
-export const PUBLISHABLE_PUBLIC_USE = Object.freeze([
-  'ok-with-caveat', 'source-linked-unreviewed', 'reviewed-for-explanation', 'reviewed-for-guidance',
-]);
-// Editorial internals that never leave the instance (records, static entries, published stores).
-export const PRIVATE_FIELDS = Object.freeze([
-  'notes', 'work_order', 'reviewed_by', 'review_needs', 'interpretation', 'uncertainty', 'tensions',
-  'risks_of_flattening', 'high_risk', 'consent_note', 'salvaged_from', 'legacy_status', 'additional_provenance',
-]);
+// The two lists live in floor-lists.mjs, a module with no imports, so a page's show rule (packages/show-rule) and the
+// Hub's image can import them without the rest of the toolkit (line c). Re-exported here; nothing else changes.
+export { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS };
 
 export function publishableTypes(config = {}) {
   const optIn = config.publish?.types_opt_in ?? [];

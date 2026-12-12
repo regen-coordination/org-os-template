@@ -25,6 +25,7 @@ import type { Runner } from '../resources/types.ts'
 import { readNetworkIndex, type IndexMember } from '../network-index/read.ts'
 import { atprotoCache, ORGANIZATION_NSID } from './atproto/read.ts'
 import { byFiles, linkStatesOf, selfAddressesOf } from './link-state.ts'
+import { NETWORK } from '../../../show-rule/src/namespace.mjs'
 
 /** Whether orgosnetwork.org publishes the profile's lexicon yet. Until it does, a live account refuses the record, so
  *  the page says so beside its disabled Publish. Flip it when the lexicon is published. */
@@ -112,7 +113,7 @@ export async function windowOf(deps: WindowDeps): Promise<WindowView> {
 
   const own = (collection: string) => (selfDid ? records.find(r => r.uri === `at://${selfDid}/${collection}/self`) ?? null : null)
   const certifiedRecord = own(ORGANIZATION_NSID)
-  const indexedProfile = own('org.orgosnetwork.profile')
+  const indexedProfile = own(`${NETWORK}.profile`)
   const isMember = selfDid !== null && members.some(m => m.did === selfDid)
   const profile: WindowView['self']['profile'] = !selfDid ? 'unknown'
     : indexedProfile || reading?.profile ? 'published'

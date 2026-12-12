@@ -1,0 +1,13 @@
+// packages/show-rule/src/index.mjs — @org-os/show-rule: what a page may show (STEP-C §3; line c). It decides whether a
+// record may be drawn and which of its fields; it never draws, never reads a source and never fetches (S3): a host hands
+// it records, and the reader that fetched them is the shared AT Proto core's.
+//
+// It leans on the floor and keeps no list of its own (S1): the public uses a page accepts and the fields it never draws
+// are the floor's, imported from toolkit-framework's floor-lists.mjs, the one module that holds them.
+import { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS } from '../../toolkit-framework/src/floor-lists.mjs';
+
+/** The public uses a page may draw: exactly the floor's (`PUBLISHABLE_PUBLIC_USE`). */
+export const PUBLIC_USE = PUBLISHABLE_PUBLIC_USE;
+/** The editorial fields no page draws: exactly the floor's (`PRIVATE_FIELDS`). */
+export { PRIVATE_FIELDS };
+export { NETWORK } from './namespace.mjs';

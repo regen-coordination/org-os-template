@@ -25,6 +25,7 @@ import { readLedger } from '../proposals/ledger.ts'
 import { standingOf } from '../../lib/workspace/put-forward.mjs'
 import { CONNECTED_PATH, connectionState, readConnections, type Connection } from '../../lib/workspace/connected.mjs'
 import { fileBase, fileText } from '../workspace/files.ts'
+import { NETWORK } from '../../../show-rule/src/namespace.mjs'
 
 export type { Line, OwnNote, TheirNote }
 
@@ -99,7 +100,7 @@ async function readBoth(deps: AcrossDeps) {
   // "Do not connect" (W3): a profile in the index that says `connecting: nobody`, or a snapshot account that does. Read from
   // the index only, never fetched from the group's own server (which would tell it who is looking).
   const nobody = new Set<string>([
-    ...(index?.records ?? []).filter(r => r.collection === 'org.orgosnetwork.profile' && str(r.value.connecting) === 'nobody').map(r => r.did),
+    ...(index?.records ?? []).filter(r => r.collection === `${NETWORK}.profile` && str(r.value.connecting) === 'nobody').map(r => r.did),
     ...(index?.members ?? []).filter(m => m.did !== null && m.connecting === 'nobody').map(m => m.did as string),
   ])
   const theirs: TheirNote[] = records.map(r => {

@@ -12,9 +12,10 @@ import { isDid } from './read.mjs'
 import { addressOf, sameAddress } from './peers.mjs'
 import { isPublishedPeer } from '../standards/federation.mjs'
 import { sha256Hex } from '../sha256.mjs'
+import { NETWORK } from '../../../show-rule/src/namespace.mjs'
 
 /** The lexicon authority of the network's records: its domain, orgosnetwork.org, reversed. Every NSID below derives from it. */
-export const NETWORK_AUTHORITY = 'org.orgosnetwork'
+export const NETWORK_AUTHORITY = NETWORK // held once, in packages/show-rule/src/namespace.mjs (line c, S2)
 /** Whether writing under that name is held off: true until the domain is registered (the operator, 29 Nov 2026). One line, changed
  *  by a release and by nothing else: a setting could be turned on in one instance. Reading is not held. */
 export const NETWORK_NAME_HELD = true

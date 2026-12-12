@@ -13,5 +13,9 @@ packages/admin/.env*
 # The shared AT Proto core (line c): the Hub reads public addresses through it. Node's built-ins only, no install.
 !packages/atproto-core
 packages/atproto-core/test
+# The show rule (line c), and the one floor module it imports (the floor's two lists; no imports of its own).
+!packages/show-rule
+packages/show-rule/test
+!packages/toolkit-framework/src/floor-lists.mjs
 **/*.key
 **/.env*

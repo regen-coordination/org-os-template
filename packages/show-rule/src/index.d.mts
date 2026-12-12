@@ -1,0 +1,4 @@
+// Types for index.mjs, for the TypeScript callers (the Hub's portal engine).
+export const PUBLIC_USE: readonly string[]
+export const PRIVATE_FIELDS: readonly string[]
+export const NETWORK: string

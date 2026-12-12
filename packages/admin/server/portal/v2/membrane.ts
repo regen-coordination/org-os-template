@@ -9,6 +9,9 @@
 import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from '../../../app/src/portal/wall/wall.model.ts'
 import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
+// The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
+// network's lexicon authority is one name (S2).
+import { NETWORK, PUBLIC_USE } from '../../../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -17,14 +20,11 @@ const titles = new WeakMap<object, string | undefined>()
 const cards = new WeakMap<object, WallCard>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
-/** The framework's own gate on a record (`public_use`, toolkit-framework PUBLISHABLE_PUBLIC_USE): any other value is
- *  not for a public page. */
-export const PUBLIC_USE = ['ok-with-caveat', 'source-linked-unreviewed', 'reviewed-for-explanation', 'reviewed-for-guidance']
 /** What a page says of a note nobody has reviewed. It comes from `public_use`, never from `maturity`. */
 /** Of a note whose record says both that a person reviewed it and that AI drafted it (LD-2026-066). */
 const UNCLEAR = 'its record says reviewed and drafted with AI'
 const unreviewed = (use: unknown) => use === 'source-linked-unreviewed'
-export const NETWORK = 'org.orgosnetwork'
+export { NETWORK }
 
 const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
@@ -41,7 +41,7 @@ function item(fields: Record<string, unknown>): WallItem {
 }
 const KIND_WORDS: Record<string, string> = {
   'xyz.regencoordination.kb.claimEvidence': 'claim', 'xyz.regencoordination.kb.conceptLineage': 'lineage', 'xyz.regencoordination.kb.encyclopediaEntry': 'entry',
-  'org.orgosnetwork.need': 'need', 'org.orgosnetwork.offer': 'offer', 'app.certified.actor.organization': 'Certified profile',
+  [`${NETWORK}.need`]: 'need', [`${NETWORK}.offer`]: 'offer', 'app.certified.actor.organization': 'Certified profile',
 }
 /** A note's kind, by the last name of its record's type, whoever publishes that type. */
 const NOTE_KIND_OF: Record<string, NoteKind> = { encyclopediaEntry: 'entry', claimEvidence: 'claim', conceptLineage: 'lineage', signal: 'signal' }

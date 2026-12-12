@@ -65,6 +65,15 @@ describe('.dockerignore (an allow-list)', () => {
     expect(docker).toContain('COPY packages/atproto-core/ packages/atproto-core/')
     expect(docker).toContain('COPY --from=build /build/packages/atproto-core/ packages/atproto-core/')
   })
+
+  it('lets in the show rule without its tests and the floor lists module alone, in both stages (line c)', () => {
+    const lines = read('.dockerignore').split('\n').map(l => l.trim())
+    for (const l of ['!packages/show-rule', 'packages/show-rule/test', '!packages/toolkit-framework/src/floor-lists.mjs']) expect(lines).toContain(l)
+    expect(lines).not.toContain('!packages/toolkit-framework')
+    const docker = dockerfile()
+    expect(docker).toContain('COPY --from=build /build/packages/show-rule/ packages/show-rule/')
+    expect(docker).toContain('COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs')
+  })
 })
 
 describe('deploy/hub/env.example', () => {

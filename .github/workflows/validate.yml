@@ -104,6 +104,11 @@ jobs:
         working-directory: packages/atproto-core
         run: npm test
 
+      # The show rule (line c): what a page may show; leans on the floor's lists, makes no network call.
+      - name: Show rule tests
+        working-directory: packages/show-rule
+        run: npm test
+
       # Includes verify-build.mjs, which enforces the base-prefix gate.
       - name: Build site
         working-directory: site
