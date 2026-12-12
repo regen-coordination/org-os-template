@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
+import { KMS_CLOSURE } from "../packages/admin/lib/library-packages.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.resolve(__dirname, "..", "scripts", "clone-framework.mjs");
@@ -44,7 +45,8 @@ test("a config with a kms block yields an instance that is already a knowledge s
     const cards = yaml.load(readFileSync(path.join(dst, "data/kb/source-system.yaml"), "utf-8"));
     assert.ok(JSON.stringify(cards).includes("test-commons"), "self card missing");
     // The packages the knowledge system needs sit side by side (CONNECTORS §6).
-    for (const p of ["toolkit-framework", "org-os-kms", "org-os-territory"]) {
+    // kms and what it needs to load, from the one list (packages/admin/lib/library-packages.mjs; line c), and the pack
+    for (const p of [...KMS_CLOSURE, "org-os-territory"]) {
       assert.ok(existsSync(path.join(dst, "packages", p, "package.json")), `packages/${p} missing`);
     }
   } finally {

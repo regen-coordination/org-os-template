@@ -1,5 +1,6 @@
-// test/vendored-alone.test.mjs — kms still runs vendored alone (spec §9, R-38): an instance that vendors only
-// packages/toolkit-framework and packages/org-os-kms (docs/SETUP-PATHS.md) can import the CLI and the ops and
+// test/vendored-alone.test.mjs — kms still runs vendored alone (spec §9, R-38): an instance that vendors only kms
+// and what it needs to load (packages/toolkit-framework, packages/org-os-kms, packages/atproto-core: KMS_CLOSURE in
+// packages/admin/lib/library-packages.mjs, the one list; docs/SETUP-PATHS.md) can import the CLI and the ops and
 // run every verb that does not draw. The three surfaces that draw — `render map html`, `render pages --preview`
 // and `publish` with publish.pages: true — load the map package only when asked, and say plainly when it is absent.
 import { test } from 'node:test';
@@ -13,12 +14,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const KMS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = join(KMS, '..');
 const SIBLING = 'org-os-federation-map';
+// what a library vendors is one list (line c); this test reads it rather than keeping its own
+const { KMS_CLOSURE } = await import(pathToFileURL(join(PACKAGES, 'admin', 'lib', 'library-packages.mjs')).href);
 
-// The vendored layout: <root>/packages/{toolkit-framework,org-os-kms} and <root>/node_modules/js-yaml — no map package.
+// The vendored layout: <root>/packages/<KMS_CLOSURE> and <root>/node_modules/js-yaml — no map package.
 function vendor() {
   const root = mkdtempSync(join(tmpdir(), 'kms-vendored-'));
   const skip = (src) => !src.split(sep).some((p) => p === 'node_modules' || p === 'test');
-  for (const p of ['toolkit-framework', 'org-os-kms']) cpSync(join(PACKAGES, p), join(root, 'packages', p), { recursive: true, filter: skip });
+  for (const p of KMS_CLOSURE) cpSync(join(PACKAGES, p), join(root, 'packages', p), { recursive: true, filter: skip });
   const yamlDir = dirname(createRequire(join(KMS, 'src', 'map.mjs')).resolve('js-yaml/package.json'));
   mkdirSync(join(root, 'node_modules'), { recursive: true });
   symlinkSync(yamlDir, join(root, 'node_modules', 'js-yaml'), 'dir');
