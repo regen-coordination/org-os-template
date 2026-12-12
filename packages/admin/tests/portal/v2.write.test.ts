@@ -50,6 +50,8 @@ describe('the file a screen writes', () => {
     expect(again(c)).toEqual(c)
     // Explore's two lines: the screen saves a portal that began from another page (it was refused: the file's word is began_from)
     for (const o of [{ beganFrom: 'https://example.org/a-group/' }, { listed: false }, { listed: true, beganFrom: `at://${DID}/site.standard.publication/3mabcdefghijk` }]) expect(again(wall(o))).toEqual(wall(o))
+    const kept = { publish: { target: 'github-pages' as const, repo: 'o/r', url: 'https://example.org/p' }, publication: `at://${DID}/site.standard.publication/3mabcdefghijk` }
+    expect(again(wall(kept))).toEqual(wall(kept)) // the screen saves the file with its record's address still in it
     for (const opening of ['reads', 'boards'] as const) expect(again(wall({ opening })).opening).toBe(opening)
     expect('opening' in again(wall())).toBe(false)
   })

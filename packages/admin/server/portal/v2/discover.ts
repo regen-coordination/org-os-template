@@ -13,6 +13,9 @@ export const PUBLICATION = 'site.standard.publication'
 /** A publication's address on an account: at://<did>/site.standard.publication/<record key>. */
 export const PUBLICATION_URI = /^at:\/\/did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)\/site\.standard\.publication\/[A-Za-z0-9._:~-]{1,512}$/
 
+/** A publication's address as a portal's own file keeps it: its key is a TID, as the type says (read at source, 12 Dec 2026). */
+export const KEPT_URI = /^at:\/\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/site\.standard\.publication\/[2-7a-j][2-7a-z]{12}$/
+
 export interface Publication {
   $type: typeof PUBLICATION
   url: string
