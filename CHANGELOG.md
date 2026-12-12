@@ -8,6 +8,45 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### The library with no terminal, a group's agent, and finished articles (round two)
+
+**Added**
+
+- **A library gets what it needs when it is opened.** The packages its knowledge system imports are copied from the Hub's own: no network, no script, nothing replaced.
+- **Close and publish have a screen, and it never sends.** It shows what would go out, note by note, and what stays home and why. One button closes, commits exactly what closing changed and writes
+  the public files into one folder, kept out of git; a download holds exactly those files. Where no address is set it asks for one. Publishing and the address are a person's to press.
+- **Asking for drafts has one button, and the Hub may start the group's agent** (macOS only, never on a hosted Hub). A member chooses the program on their own machine and starts it with a click. The system
+  keeps it to a folder of its own; it stops when told, with the Hub, or after 30 minutes. Only plain drafts come back, unreviewed and not public, and a person takes them in. **It reaches its own maker over
+  the network**, and the page says so before the click. No run is offered where a password for the group's account is set.
+- **A group's finished articles as plain files a commons can read**: `org-os-kms articles --out <folder>`, called by the site's own build. Title, summary, subject and address go out, with an article's own
+  licence where it states one; the text stays on the site. What is reviewed or drafted with AI is only what the group's `articles.yaml` says. **Authors' names go out only where that file says
+  `authors: as-written`, and only in these files**, never on a record, a document or a page. A library's Standard.site settings that name `authors` are refused, and the publish report says so.
+- **An agent can look up a title before it stores** (`ingest find-title`), and `ingest store` says what it did with each object, by name where one took a key of its own or was merged.
+- **An accepted work order not yet stored can be amended** (`ingest amend`), with who, why and when kept in the order.
+
+**Changed**
+
+- **`kms.yaml` is written only where a caller names it**: from the Publish page, for the address, and by a person's own save of the whole file. Every other write of the Hub's refuses it.
+- **Other words take the review of an agent's note**, by a person's hand too: who reviewed it and the day go with the old words, and it is said before anything is saved. A proposal says it in its own changes,
+  so an approval given before does not count for it; one opened before this must be revised by its author before it can be ratified.
+- **What takes a note back is applied at once**; what was said beside it waits.
+- **`ingest accept` refuses an order with no record of what was left out**: `excluded.yaml` in the order, an empty list included, or the comment block the ingest skill already asks for.
+- **The Hub builds an open proposal's page, a visit never does.** It builds every open one when it starts, which **runs the repository's hooks then, with nobody asking**. With writes off it builds none and
+  runs no hook.
+- A closed proposal's page draws what landed, or its branch only while that still holds what was proposed.
+- **One list of who asked not to be shown** for everything of a Hub that reads the network, asked at each reading. A list that is there and cannot be read shows nobody.
+- An article or a note an agent drafted is dated by its review only where it is one: the public copy no longer carries an earlier day.
+
+**Fixed**
+
+- A Hub says it has started only once it hears every file it watches.
+- The commons table's Maturity column says of an agent's note what its mark says.
+
+**Upgrading**
+
+- An agent or a script that calls `ingest accept` must leave the record of what it left out.
+- A repository whose hooks are slow or have side effects runs them when its Hub starts, once for each open proposal.
+
 ### A library vendors the shared AT Proto core with kms (line c)
 
 kms now reads other accounts through `packages/atproto-core`, the one guarded reader kms and the Hub share (every
@@ -95,8 +134,7 @@ packages" instead of failing to load.
 - An agent's note said to be reviewed with no name or no day reads as unreviewed, in every library. Marks cleared by an earlier release do not come back, and nothing tells those notes apart.
 - A Hub pointed at the keeper's database with no leave-off list shows nothing of it. A snapshot over 14 days shows nobody.
 - Not covered by the rule on words that moved: `claim_status` and `consent_atproto` (only where `publish.claims` is on), the AI mark cleared by hand, and a change of the note between the review page's last reading and the answer being put in the tray (one request).
-- Still so: a person can clear the AI mark or set a maturity, a name or a day by hand, on a note's page; an edit by hand that changes the words of a reviewed agent's note keeps its review (the next round takes it); the public copy of an agent's draft that was reviewed once can carry the old day, which no reader takes for a review; a date written plain by hand is a date to kms; closing copies notes into `data/*.yaml`. In the Hub's commons table the Maturity column, the entry page's Fields list and the lane's heading show the record's own word; the lane and the head beside them say both.
-- Still so: where a person reviews a note after a member that is not a person proposed words on it, a replay of that proposal takes the review with the words and the proposal doesn't say so; an approval given before counts, and the strict governance check names that landing.
+- Still so: a person can clear the AI mark or set a maturity, a name or a day by hand, on a note's page; a date written plain by hand is a date to kms; closing copies notes into `data/*.yaml`. In the Hub, the entry page's Fields list and the lane's heading show the record's own word; the lane and the head beside them say both.
 - A member is known by the roster: an agent working under a person's git address, or in a person's own browser session, is that person to the Hub; a member with no kind is a person; an agent whose rules let it write `data/members.yaml` could make itself one; a proposal whose agent is no longer a member is taken for a person's.
 - The framework's own `review promote`, and a hand edit of `data/kb` in a clone, ask nobody.
 - A note without the AI mark is as before: an agent may say reviewed of it, and its words leave a person's review on it.
@@ -161,8 +199,8 @@ packages" instead of failing to load.
 
 **Known**
 
-- Where a Hub's writes are off, and of a closed proposal, the page draws its branch.
-- The first visit to an open proposal after a Hub starts builds it, which takes about a second and runs the repository's hooks. One that can't be built is shown without a diff, with the reason.
+- Where a Hub's writes are off, an open proposal's page draws its branch.
+- An open proposal's page says "being built" until the Hub has built it. One that can't be built is shown without a diff, with the reason.
 - Not told of a title: a sum in words ("half a million", "40 bucks"), and a token that is in no list.
 - The build says of every title it keeps out that it "states an amount of money"; of one over 300 characters it cannot know that.
 
