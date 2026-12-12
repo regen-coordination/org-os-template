@@ -19,6 +19,8 @@ const reasons = new WeakMap<object, Why>()
 /** The title each admitted note shows. */
 const titles = new WeakMap<object, string | undefined>()
 const cards = new WeakMap<object, WallCard>()
+/** The admitted notes shared with a caveat their keepers have not written yet. */
+const unwritten = new WeakSet<object>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 export { NETWORK }
@@ -175,7 +177,8 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     if (!title) return null // the reading gives a title only to a note a group published itself, in its own library
     const caveat = caveatOf({ public_use: use, caveat: raw.caveat })
     if (caveat && 'hide' in caveat) return null
-    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark, caveat?.row].filter(Boolean).join(' · ') })
+    // it stands among a collection's notes: a caveat nobody wrote is the board's to say, once
+    const out = item({ title, date: raw.short?.date, href: link, meta: [group, mark, caveat?.tile && caveat.row].filter(Boolean).join(' · ') })
     const dated = out.date ? DATED.get(raw.short?.dateKind) : undefined
     // only what a person reviewed is said to be reviewed: not what is marked, nor what carries a day and no review
     if (dated && (dated !== 'reviewed' || (!mark && raw.review === 'reviewed' && reviewGiven(raw)))) out.dated = dated
@@ -189,7 +192,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
     const caveat = caveatOf({ public_use: publicUse(raw.note), caveat: raw.note.caveat })
     if (caveat && 'hide' in caveat) return null
     // a day of review shows only where both records have a maturity a review gives: an earlier answer may have written it
-    const out = item({ title, href: raw.href, meta: [mark, caveat?.row].filter(Boolean).join(' · ') || undefined, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
+    const out = item({ title, href: raw.href, meta: [mark, caveat?.tile && caveat.row].filter(Boolean).join(' · ') || undefined, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
     if (out.date) out.dated = 'reviewed'
     return out
   },
@@ -216,7 +219,7 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   'a note of a collection': (raw: RawRecord) => {
     const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
     if (!ok?.text || !raw.member) return null
-    // a tile quotes nothing (Luiz, 3 Dec): a caveat is a short mark on it, never its words
+    // a tile quotes nothing (Luiz, 3 Dec): a caveat is a short mark on it, never its words; one nobody wrote is its board's to say
     const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
     const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
@@ -271,8 +274,16 @@ export function admit(why: Why, raw: unknown): object | null {
   }
   else if ((why === 'published to the index' || why === 'on the account') && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection))) titles.set(out, (out as WallItem).text)
   if (why === 'a note of a collection' || (why === 'published to the index' && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection)))) { const c = cardOfRecord(raw as RawRecord); if (c) cards.set(out, c) }
+  if (titles.has(out)) {
+    const r = (why === 'this group’s own library' ? (raw as { note: unknown }).note : why === 'published as plain files' ? raw : (raw as { record?: unknown }).record) as Record<string, unknown> | undefined
+    const caveat = r ? caveatOf({ ...r, public_use: publicUse(r) }) : null
+    if (caveat && 'tile' in caveat && caveat.tile === '') unwritten.add(out)
+  }
   return out
 }
+
+/** Whether `admit` made it from a note shared with a caveat nobody has written: what a board counts and says once. */
+export const caveatUnwritten = (x: object): boolean => unwritten.has(x)
 
 /** Why an item was let through; undefined for anything `admit` did not make. */
 export const whyOf = (x: object): Why | undefined => reasons.get(x)
