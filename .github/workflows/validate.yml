@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     # 30, not 20: with the house's tests (selftest's test:admin, the site build and its tests) a green
     # run takes 18-19 minutes (19m03s on #21, 18m36s on main at 3e12c24f), too close to 20.
-    timeout-minutes: 30
+    # 35, not 30: the toolkit and kms suites below add their minutes to a job that already takes 19.
+    timeout-minutes: 35
     steps:
       # Full history: the site's verify-build looks up each doc's `verified`
       # commit (site/src/data/docs-manifest.mjs). A shallow clone has one
@@ -31,6 +32,7 @@ jobs:
             site/package-lock.json
             packages/admin/package-lock.json
             packages/org-os-federation-map/package-lock.json
+            packages/toolkit-framework/package-lock.json
 
       # `npm ci` only — the old `|| npm install` fallback meant a lockfile that
       # had drifted out of sync still produced a green run, which is the one
@@ -46,6 +48,12 @@ jobs:
 
       - name: Install site dependencies
         working-directory: site
+        run: npm ci
+
+      # The publishing floor and the schemas live in packages/toolkit-framework; no other step ran its
+      # tests, so a change to what may be published could pass this job untested (found on line c).
+      - name: Install toolkit-framework dependencies
+        working-directory: packages/toolkit-framework
         run: npm ci
 
       - name: Validate structure
@@ -81,6 +89,18 @@ jobs:
       # The admin suite's one run in this job: selftest above skips it.
       - name: Admin package tests
         run: npm run test:admin
+
+      # What a library may publish (the floor, the schemas, the lexicons): their only run in this job.
+      - name: Toolkit-framework tests
+        working-directory: packages/toolkit-framework
+        run: npm test
+
+      # The knowledge layer: publish plans, the AT Proto connector, the static export and its pages.
+      # It has no lockfile and no install of its own: its one outside import (js-yaml) resolves from
+      # the root install above, and it reaches the toolkit by relative path.
+      - name: KMS package tests
+        working-directory: packages/org-os-kms
+        run: npm test
 
       # Includes verify-build.mjs, which enforces the base-prefix gate.
       - name: Build site
