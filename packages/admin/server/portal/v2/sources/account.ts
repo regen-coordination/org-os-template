@@ -8,6 +8,7 @@
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
+import { inFileNames } from '../../../../../show-rule/src/edition.mjs'
 import { PortalConfigError } from '../../config.ts'
 import { guardedJson } from '../../../federation/remote.ts'
 import { resolveDid, type ResolveDeps } from '../../../federation/atproto/resolve.ts'
@@ -72,7 +73,8 @@ export async function readAccount(spec: { did: string; collection: string; limit
 
 /** Every note the account holds, of every kind the membrane draws, the newest first: which kinds it has is asked of its own
  *  PDS, so a library's notes are read whatever its types are named under. A note that is there twice, under an older and a
- *  newer name of its type, is one note. */
+ *  newer name of its type, is one note. Each is in the file's names, whichever edition of the types its record is; one that
+ *  says both editions is no note, and takes no other's place. */
 export async function readAccountNotes(did: string, deps: AccountDeps): Promise<RawRecord[]> {
   const { bad, host, ask, list, member } = await openAccount(did, deps)
   const repo = await ask('com.atproto.repo.describeRepo', { repo: did }, LIST_MAX_BYTES)
@@ -90,10 +92,12 @@ export async function readAccountNotes(did: string, deps: AccountDeps): Promise<
       if (uris.size > NOTES_MAX) return bad(`it holds more than ${NOTES_MAX} notes, the most a page reads from one account: nothing of it is drawn.`)
       if (bytes > NOTES_BYTES_MAX) return bad(`its notes are more than ${NOTES_BYTES_MAX / 1024 / 1024} MB, the most a page reads from one account: nothing of it is drawn.`)
       for (const r of fresh) {
-        const id = typeof r.value.id === 'string' && r.value.id !== '' ? `${collection.split('.').pop()} ${r.value.id}` : undefined
+        const record = inFileNames(collection, r.value)
+        if (record === null) continue
+        const id = typeof record.id === 'string' && record.id !== '' ? `${collection.split('.').pop()} ${record.id}` : undefined
         if (id !== undefined && ids.has(id)) continue
         if (id !== undefined) ids.add(id)
-        out.push({ member, collection, uri: r.uri, record: r.value, own: true })
+        out.push({ member, collection, uri: r.uri, record, own: true })
       }
       cursor = page.cursor
     } while (cursor)
