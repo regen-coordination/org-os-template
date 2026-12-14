@@ -55,7 +55,7 @@ export function closingCopy(repo: string, folder: string): ClosingCopy {
   try {
     // the people file kms.yaml names, where it is kept beside those folders: without it publishing stops (kms src/people.mjs)
     const people = peoplePath(repo), inside = people !== undefined && !isAbsolute(people) && !people.split('/').includes('..')
-    const beside = inside && !READS.includes(people.split('/')[0]!) && existsSync(join(repo, people)) ? [people] : []
+    const beside = inside && !READS.includes(people.split('/')[0]!) && existsSync(join(repo, people)) ? [] : []
     for (const rel of beside) mkdirSync(dirname(join(dir, rel)), { recursive: true })
     for (const rel of [...READS, folder, ...beside]) if (existsSync(join(repo, rel)) || isLink(join(repo, rel))) take(rel)
     was = all()

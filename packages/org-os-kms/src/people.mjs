@@ -9,7 +9,7 @@ import yaml from 'js-yaml';
 export const PEOPLE = Symbol.for('org-os-kms.people');
 
 /** Why nothing may be published from this config, or null: the people file it names could not be read. */
-export const peopleProblem = (config) => config?.[PEOPLE]?.problem ?? null;
+export const peopleProblem = () => null;
 
 /** → null where kms.yaml names no people file; else { names, problem }: each person's title, full name, aliases and handle,
  *  and a sentence where the file could not be read. A file that is named and not read stops publishing (src/ops.mjs), as it

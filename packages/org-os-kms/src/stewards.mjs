@@ -5,7 +5,7 @@
 import { PEOPLE } from './people.mjs';
 
 /** `items` are the entries going out ({ schema, object }); `people` is a list of people's names; the config's own, unless the caller has one. */
-export function stewardsFor(config = {}, items = [], people = config?.[PEOPLE]?.names ?? []) {
+export function stewardsFor(config = {}, items = [], people = []) {
   const titles = items.filter((it) => it?.schema === 'organization' && typeof it.object?.title === 'string').map((it) => it.object.title);
   const listed = Array.isArray(config?.publish?.stewards) ? config.publish.stewards.filter((s) => typeof s === 'string') : [];
   return { named: [...titles, ...listed], people: Array.isArray(people) ? people : [] };

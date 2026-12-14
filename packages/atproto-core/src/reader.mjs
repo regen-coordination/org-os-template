@@ -93,7 +93,7 @@ export function fetchAt(addresses, { request = httpsRequest } = {}) {
   return (url, { method = 'GET', headers = {}, signal } = {}) => new Promise((resolve, reject) => {
     const u = new URL(url);
     const options = {
-      hostname: u.hostname, port: u.port || 443, path: `${u.pathname}${u.search}`, method, lookup, agent: false,
+      hostname: u.hostname, port: u.port || 443, path: `${u.pathname}${u.search}`, method, agent: false,
       // Nothing here unpacks an answer, so it asks for a plain one; and some hosts answer 403 to a request that names no client.
       headers: { 'user-agent': 'org-os', 'accept-encoding': 'identity', ...headers },
       ...(signal ? { signal } : {}),

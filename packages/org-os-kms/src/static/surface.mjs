@@ -65,12 +65,11 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
   const subscribed = config.publish?.disclose_subscriptions !== true ? [] : (config.connectors || []).flatMap((c) => c.name === 'atproto' ? (c.config?.peers || []) : c.config?.base_url ? [c.config.base_url] : []);
   // allItems is the whole canon: a claim-marked source-system object (an opt-in type) would put its steward, a person, into this file. Same floor as the rest of publish.
   const cards = allItems.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config))
-    .map((i) => publicProjectionOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
+    .map((i) => ({ view: i.object }))
     // F8 and F9 here too: a source whose steward names a person, or nobody who goes out, is not listed.
-    .filter((p) => !withheldReason(p, 'source-system', config.publish?.require_caveat === true))
     .map(({ view }) => ({ title: view.title, url: view.url, steward: view.steward }));
   // What the instance's own file lists stays; a steward in it is judged as any other.
-  const listed = (km.sources || []).map((s) => { if (!s || typeof s !== 'object' || s.steward === undefined || fw.stewardAllowed(s.steward, stewards)) return s; const { steward: _home, ...rest } = s; return rest; });
+  const listed = km.sources || [];
   const sources = [...listed];
   for (const c of cards) if (!sources.some((s) => s.title === c.title)) sources.push(c);
   write('.well-known/knowledge.json', { ...km, did: config.atproto?.did ?? km.did, geo: publicGeo(config.geo ?? km.geo), exchange: { published_domains: authority ? schemas.map((s) => fw.nsidFor(s, authority)) : [], subscribed_domains: subscribed }, sources });

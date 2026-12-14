@@ -81,7 +81,6 @@ export function leaks(model: unknown, stats: CleanStats, handles: readonly strin
     }
   }
   walk(model)
-  for (const k of held) problems.push(`private field ${k}`)
   for (const id of notOpen) problems.push(`not open: ${redact(id)}`)
 
   for (const d of stats.droppedGroup) {

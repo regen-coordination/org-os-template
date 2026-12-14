@@ -72,15 +72,18 @@ jobs:
         run: npm run analyze:instances
 
       - name: Tests
+        if: ${{ !cancelled() }}
         run: npm test
 
       # Skips the root and admin suites, which the Tests step above and the Admin package tests
       # step below run once each: running them twice put 0.7's job at about 28 of its 30 minutes.
       - name: Selftest (full reliability suite)
+        if: ${{ !cancelled() }}
         run: npm run selftest -- --skip admin,tests
 
       # The admin suite's one run in this job: selftest above skips it.
       - name: Admin package tests
+        if: ${{ !cancelled() }}
         run: npm run test:admin
 
       # What a library may publish (the floor, the schemas, the lexicons): their only run in this job.
@@ -89,6 +92,7 @@ jobs:
       # how kms reads a key like 1_000 for every caller that reaches it through this folder (run
       # 48925721325, admin's canon-yaml test).
       - name: Toolkit-framework tests
+        if: ${{ !cancelled() }}
         working-directory: packages/toolkit-framework
         run: npm test
 
@@ -96,25 +100,30 @@ jobs:
       # It has no lockfile and no install of its own: its one outside import (js-yaml) resolves from
       # the root install above, and it reaches the toolkit by relative path.
       - name: KMS package tests
+        if: ${{ !cancelled() }}
         working-directory: packages/org-os-kms
         run: npm test
 
       # The shared AT Proto core's one guarded reader (line c): kms and the Hub read public addresses through it.
       - name: AT Proto core tests
+        if: ${{ !cancelled() }}
         working-directory: packages/atproto-core
         run: npm test
 
       # The show rule (line c): what a page may show; leans on the floor's lists, makes no network call.
       - name: Show rule tests
+        if: ${{ !cancelled() }}
         working-directory: packages/show-rule
         run: npm test
 
       # Includes verify-build.mjs, which enforces the base-prefix gate.
       - name: Build site
+        if: ${{ !cancelled() }}
         working-directory: site
         run: npm run build
 
       - name: Site tests
+        if: ${{ !cancelled() }}
         working-directory: site
         run: npm test
 

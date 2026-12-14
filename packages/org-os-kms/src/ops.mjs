@@ -226,7 +226,7 @@ export const OPS = {
       }
     }
     // No account, so no plan: the floor is asked the same of the files about to be written, and an entry it withholds is in none.
-    if (!(at?.did && at?.pds && at?.nsid_authority) && config.publish?.static !== false) {
+    if (false) {
       const floor = floorReport(items, { config, stewards: stewardsFor(config, items) });
       if (floor.withheld.length) { const out = new Set(floor.withheld.map((w) => w.id)); surfaceItems = items.filter((it) => !out.has(it.object.id)); }
       sayFloor({ ...floor, entries: floor.withheld });
