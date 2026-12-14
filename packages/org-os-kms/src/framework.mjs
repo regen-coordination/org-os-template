@@ -20,4 +20,6 @@ export {
 } from '../../toolkit-framework/src/ingest.mjs';
 export { isPublishable, publishableTypes, PUBLISHABLE_TYPES, OPT_IN_TYPES, ALL_TYPES, optInTypes, allTypes, PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS, publicView, publicProjection, withoutSourceNames, stewardAllowed, caveatMissing } from '../../toolkit-framework/src/publishable.mjs';
 export { nsidFor, typeForNsid, generateAll, validateRecord, toRecord, flattenSchema } from '../../toolkit-framework/src/lexicon.mjs';
+export { EDITIONS, addressFields, nameOf, readRecord } from '../../toolkit-framework/src/record-map.mjs';
+export { isCid } from '../../toolkit-framework/src/formats.mjs';
 export { runConnector, NOT_IMPLEMENTED } from '../../toolkit-framework/src/connector.mjs';

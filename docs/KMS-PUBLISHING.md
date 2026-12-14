@@ -71,6 +71,7 @@ atproto:
   handle: example.org              # login identifier; falls back to the did
   pds: https://pds.example         # the server
   nsid_authority: xyz.example.kb   # prefix of every collection name
+  edition: 1                       # the types' edition; leave it out for 1 (see "The types' second edition")
 publish:
   apply: false                     # true: `publish` and `close` write to the PDS
   base_url: https://example.org    # required for the static surface
@@ -90,6 +91,22 @@ Each published object becomes one record:
 The client (`src/atproto/client.mjs`) is a plain `fetch` wrapper over XRPC with no SDK. It calls `createSession`, `repo.putRecord` (always `validate: false`, since the package validates for itself), `repo.deleteRecord`, `repo.listRecords` and `sync.getLatestCommit`.
 
 The plan compares a SHA-256 of the record with the hash saved in the manifest: no entry in the manifest means create; same hash means skip; different hash means update; a manifest entry that is no longer selected means delete. Applying is per record, so one failure does not stop the others; failures appear in `report.atproto.failures`.
+
+### The types' second edition
+
+`atproto.edition: 2` publishes the same entries under the second edition of the types. Without the setting nothing changes. **The library's files are the same in both**: one map (`packages/toolkit-framework/src/record-map.mjs`) gives each field its name in a record, and gives it back when a record is read.
+
+What is different in an edition 2 record:
+
+- Names are camelCase (`publicUse`, `lastReviewed`), and no type lists a field the floor holds private.
+- Dates are whole moments: a bare day is that day at 00:00 UTC. `createdAt` is when the entry was first published. It is kept in `data/kms-published.json` and does not change.
+- `domain` is `subjects`, a list. `type` is not repeated in the record; a source system's own type is `systemType`.
+- `related_resources`, `related_options`, a track's `concepts` and `options`, and `related_track` hold addresses. A link to an entry that does not go out is left out, and the report counts it by field (`dropped_links`). Concept words and source traditions stay words.
+- A relationship's `subject` and `object` keep the file's words; `subjectUri` and `objectUri` hold an address where an end has one.
+- An origin or a peer's copy is named by its address and its hash (`source`, `via`). The hashes come from this library's own pulls, which keep them in `data/kms-cursors.json`. Where none is known, an origin goes out as an address alone (`sourceUrl`), a copy's address does not go out, and both are counted (`without_hash`).
+- Texts and lists have limits, and `resource` needs a `url`. A record that does not pass is named by its field, and the whole plan stops, as it does in edition 1.
+
+One name can't hold both editions. A library that already has records under its `nsid_authority` needs a name of its own for the second one; the publish is refused otherwise, with the reason.
 
 ## standard.site documents
 

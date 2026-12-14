@@ -26,6 +26,17 @@ export function writeCursors(dir, changes) {
   atomicWrite(join(dir, CURSORS_PATH), `${JSON.stringify({ version: 1, cursors: next }, null, 2)}\n`);
 }
 
+/** The hashes a library's pulls kept beside the addresses they read (atproto connector, an edition-2 library only): address → hash.
+ *  What an account's own host said of its record wins over what another account says of it. */
+export function knownHashes(cursors) {
+  const own = new Map(); const told = new Map();
+  for (const cursor of Object.values(cursors ?? {})) {
+    if (!cursor || typeof cursor !== 'object') continue;
+    for (const [did, read] of Object.entries(cursor)) for (const [uri, cid] of Object.entries(read?.hashes ?? {})) (uri.startsWith(`at://${did}/`) ? own : told).set(uri, cid);
+  }
+  return new Map([...told, ...own]);
+}
+
 // A connector's sidecar key is its name; a repeated name gets `#2`, `#3`, ... in declaration order.
 export function cursorKeys(declared) {
   const seen = {};

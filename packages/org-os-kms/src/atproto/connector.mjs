@@ -7,6 +7,14 @@ import { createResolver } from './resolve.mjs';
 
 const originDid = (uri) => uri.split('/')[2];
 
+/** The hash of every record listed, and of the origin a copy of the second edition names with its own. Nothing a host gives that is no hash. */
+function hashesOf(listed) {
+  const out = {};
+  for (const { value } of listed) if (typeof value?.source?.uri === 'string' && value.source.uri.startsWith('at://') && fw.isCid(value.source.cid)) out[value.source.uri] = value.source.cid;
+  for (const { uri, cid } of listed) if (fw.isCid(cid)) out[uri] = cid;
+  return out;
+}
+
 export function createAtprotoConnector({ createClient = defaultCreateClient, resolver = createResolver() } = {}) {
   return {
     name: 'atproto', protocol: 'AT Protocol (XRPC listRecords)', capabilities: { ingest: true, subscribe: false, publish: false },
@@ -25,7 +33,9 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
           const client = clientFor(fixed ? config.pds : await resolver.resolvePds(did));
           const { rev } = await client.getLatestCommit({ did });
           const prev = next[did] || { rev: null, seen: [] };
-          if (prev.rev === rev) continue;
+          // An edition-2 library refers to a record by its address and its hash, so it keeps both. A peer read before that is read again once.
+          const keepsHashes = config.edition === 2;
+          if (prev.rev === rev && (!keepsHashes || prev.hashes)) continue;
           // A host answers for the account asked and the collection asked, nothing else: a record it lists under another
           // account, another collection or no address at all is not taken, and the peer's report counts them (no address
           // of a host's making is repeated).
@@ -40,7 +50,7 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
           if (foreign) errors.push({ did, error: `atproto: ${foreign} record${foreign === 1 ? '' : 's'} its host listed under another account, another collection or no address ${foreign === 1 ? 'was' : 'were'} not taken` });
           const seen = listed.map((r) => r.uri);
           for (const u of prev.seen) if (!seen.includes(u)) retracted.push(u);
-          records.push(...listed); next[did] = { rev, seen };
+          records.push(...listed); next[did] = { rev, seen, ...(keepsHashes ? { hashes: hashesOf(listed) } : {}) };
         } catch (e) { errors.push({ did, error: e.message }); }
       }
       return { records, cursor: next, retracted, errors };
