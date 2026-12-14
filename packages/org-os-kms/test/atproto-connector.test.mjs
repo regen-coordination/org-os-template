@@ -158,7 +158,8 @@ test('a record that says both editions is not taken: the peer’s report counts 
 });
 
 test('a pull counts the copies whose origin came with no hash', async () => {
-  const c = createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r1', records: [recordIn('resource', 1), recordIn('signal', 2)] } }) });
+  const signal = recordIn('signal', 2); signal.value = { ...signal.value, source: { ...signal.value.source, uri: `${signal.value.source.uri}-2` } }; // an origin of its own: of two with one origin only the last is taken
+  const c = createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r1', records: [recordIn('resource', 1), signal] } }) });
   const run = (connector) => runConnector(connector, { config: cfgKb, cursor: null, adapter: 'repo-data', target: mkdtempSync(join(tmpdir(), 'kms-both-')), dry: true });
   const report = await run(c); assert.equal(report.pulled, 2); assert.equal(report.unverified, 1);
   assert.equal('unverified' in await run(createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r1', records: [recordIn('signal', 2)] } }) })), false);
