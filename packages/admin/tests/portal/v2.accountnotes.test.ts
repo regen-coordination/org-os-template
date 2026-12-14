@@ -129,6 +129,26 @@ describe('a page from one account', () => {
   })
 })
 
+/** A note as the types' second edition writes it (AT 4a): the same note under that edition's names. */
+const second = ({ public_use, last_reviewed, domain, commons_page, ai_assisted, ...same }: Record<string, unknown>) => ({ ...same, publicUse: public_use, lastReviewed: `${last_reviewed}T00:00:00.000Z`,
+  ...(domain ? { subjects: [domain] } : {}), ...(commons_page ? { commonsPage: commons_page } : {}), ...(ai_assisted ? { aiAssisted: ai_assisted } : {}) })
+
+describe('an account whose notes are of the types\' second edition', () => {
+  const held: Held = { ...LIBRARY, [`${KB}.resource`]: [note('none', { url: 'https://example.org/none' }), note('d1', { domain: 'seed', commons_page: 'https://example.org/d1', ai_assisted: true }), note('c1', { domain: 'seed', public_use: 'ok-with-caveat' })] }
+  const inTwo: Held = Object.fromEntries(Object.entries(held).map(([k, rows]) => [k, rows.map(second)]))
+  it('gives the page it gave: the same subjects, order, cards, links, table and caveats', async () => {
+    const text = file(SUBJECTS(3, 5) + NOTES(5)), one = (await build(text, pds(held))).boards, two = (await build(text, pds(inTwo))).boards
+    expect(two).toEqual(one)
+    expect(two[0]!.shelves!.map(s => s.name)).toEqual(['soil', 'seed', 'water rights']); expect(two[0]!.caveats).toMatch(/^1 of 7 notes here/)
+    expect(two[0]!.items.find(i => i.title === 'Note d1')!.href).toBe('https://example.org/d1')
+  })
+  it('is in the order of its days, and a note that says both editions is left out and takes no other\'s place', async () => {
+    const both = { ...second(note('a', { last_reviewed: '2026-12-05' })), public_use: 'reviewed-for-explanation' }
+    const got = await readAccountNotes(DID, pds({ 'org.example.aside.kb.resource': [both], [`${KB}.resource`]: [second(note('a', { last_reviewed: '2026-10-01' })), second(note('b', { last_reviewed: '2026-12-01' })), note('c', { last_reviewed: '2026-11-01' })] }))
+    expect(got.map(r => r.record.id)).toEqual(['b', 'c', 'a']); expect(got.every(r => r.collection === `${KB}.resource` && r.record.public_use === 'reviewed-for-explanation')).toBe(true)
+  })
+})
+
 describe('what its notes lead to', () => {
   const L: Held = { [`${KB}.claimEvidence`]: [note('page', { commons_page: 'https://commons.example/k/page' }), note('bare', { title: 'A grant of $5,000 for seeds' }), note('odd', { commons_page: 'javascript:alert(1)' })], [`${KB}.resource`]: [note('out', { url: 'https://out.example/a' })] }
   const all = Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.map(n => ({ ...n, domain: 'soil' }))]))
