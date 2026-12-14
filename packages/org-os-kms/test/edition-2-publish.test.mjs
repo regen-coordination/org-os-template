@@ -264,3 +264,14 @@ test('A13: a boundary published in the first edition is taken down by the second
     assert.deepEqual([type, count, rest], ['public-use-boundary', 1, {}]); assert.match(reason, /^withheld: the type of a public-use boundary is not published/);
   }
 });
+
+test('a library that takes the second edition is told, dry, how many of its records move to the new name; a first publish and a second one move none', async () => {
+  const dir = library({ resource: { a: entry(), b: entry({ title: 'Another' }), gone: entry({ title: 'One that leaves' }) } }, { edition: 1 });
+  const first = await sentFrom(dir); assert.equal('moved' in first.report, false);
+  const at = join(dir, 'data', 'kb', 'resource.yaml'); const file = yaml.load(readFileSync(at, 'utf8')); file.entries.gone.public_use = 'internal-only'; file.entries.fresh = entry({ title: 'A new one' }); writeFileSync(at, yaml.dump(file));
+  const config = yaml.load(readFileSync(join(dir, 'kms.yaml'), 'utf8')); config.atproto = { ...config.atproto, edition: 2, nsid_authority: 'example.second.kb' }; writeFileSync(join(dir, 'kms.yaml'), yaml.dump(config));
+  const dry = await OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: () => { throw new Error('a dry run asks no account'); }, env, now: () => LATER } });
+  assert.equal(dry.ok, true, JSON.stringify(dry.report)); assert.deepEqual(dry.report.moved, [{ from: AUTH, to: 'example.second.kb', count: 2 }]);
+  assert.deepEqual([dry.report.atproto.created, dry.report.atproto.deleted], [3, 3], 'the new one is created and the one that leaves is deleted beside the two that move');
+  assert.deepEqual((await sentFrom(dir)).report.moved, dry.report.moved); assert.equal('moved' in (await sentFrom(dir)).report, false);
+});

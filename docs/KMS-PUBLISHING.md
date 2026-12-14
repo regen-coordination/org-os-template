@@ -108,7 +108,7 @@ What is different in an edition 2 record:
 
 Whoever reads records reads both: an `ingest` pull, the Hub's network index and the portals' pages tell the edition from the record itself, and take the fields in the file's names. A record that says its public use in both editions is not read. A page dates a note by `createdAt` where it has one, so a note of the second edition shows the day it was published, and one of the first the day it was reviewed.
 
-One name can't hold both editions. A library that already has records under its `nsid_authority` needs a name of its own for the second one; the publish is refused otherwise, with the reason.
+One name can't hold both editions. A library that already has records under its `nsid_authority` needs a name of its own for the second one; the publish is refused otherwise, with the reason. Every record it had then goes out anew under the new name, and its old copy is deleted: the report says so under `moved`, with `--dry` too (the old name, the new one and how many; `created` and `deleted` count each of them as well).
 
 ## standard.site documents
 

@@ -197,6 +197,14 @@ export const OPS = {
       const down = new Map();
       for (const { type, reason } of plan.delete) if (reason) { const k = `${type}|${reason}`; down.set(k, { type, reason, count: (down.get(k)?.count ?? 0) + 1 }); }
       if (down.size) report.taken_down = [...down.values()];
+      // A library that takes the second edition takes a name of its own for it, so every record it had goes out anew under that name
+      // and its old copy is deleted: how many, from which name to which. `created` and `deleted` count each of them too.
+      if (at.edition === 2) {
+        const nameOf = (collection) => collection.slice(0, collection.lastIndexOf('.'));
+        const now = new Map(plan.create.map((op) => [op.id, nameOf(op.collection)])); const moved = new Map();
+        for (const d of plan.delete) if (d.moved) { const from = nameOf(d.collection); const to = now.get(d.id); const k = `${from}|${to}`; moved.set(k, { from, to, count: (moved.get(k)?.count ?? 0) + 1 }); }
+        if (moved.size) report.moved = [...moved.values()];
+      }
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
       const ssBase = ss?.ok ? { publication: ss.publication.action, created: ss.create.length, updated: ss.update.length, deleted: ss.delete.length, skipped: ss.skip.length, withheld: ss.withheld, warnings: ss.warnings } : null;
       if (ss) report.standard_site = ss.ok ? { status: 'planned', ...ssBase } : { status: 'invalid', errors: ss.errors };
