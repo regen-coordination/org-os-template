@@ -75,7 +75,6 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
     const sharedEntry = shared[schema] ?? null;
     const collection = sharedEntry ? sharedEntry.doc.id : fw.nsidFor(schema, authority);
     const slug = slugFromRef(ref);
-    if (second && schema === NOT_IN_EDITION_2) { plan.withheld.push({ id: object.id, slug, type: schema, reason: BOUNDARY_REASON }); continue; }
     // A type of a visibility-gated pack must declare both a floor and a field whitelist, or it is refused (fail closed);
     // when declared, the object is cut to the whitelist BEFORE toRecord, which would otherwise keep every non-private key.
     const linked = second && !sharedEntry ? addressRefs(object, resolveLink, schema, original.get(ref)) : null;

@@ -203,7 +203,6 @@ export const OPS = {
         const nameOf = (collection) => collection.slice(0, collection.lastIndexOf('.'));
         const now = new Map(plan.create.map((op) => [op.id, nameOf(op.collection)])); const moved = new Map();
         for (const d of plan.delete) if (d.moved) { const from = nameOf(d.collection); const to = now.get(d.id); const k = `${from}|${to}`; moved.set(k, { from, to, count: (moved.get(k)?.count ?? 0) + 1 }); }
-        if (moved.size) report.moved = [...moved.values()];
       }
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
       const ssBase = ss?.ok ? { publication: ss.publication.action, created: ss.create.length, updated: ss.update.length, deleted: ss.delete.length, skipped: ss.skip.length, withheld: ss.withheld, warnings: ss.warnings } : null;
