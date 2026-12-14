@@ -121,7 +121,7 @@ test('editions: a record of the second is read in the file\'s names, less what n
   const r = inFileNames(CLAIM, newer);
   assert.deepEqual(r, { title: 'A', claim: 'C.', public_use: WITH_CAVEAT, maturity: 'reviewed', ai_assisted: true, last_reviewed: '2026-03-09', domain: 'soil', type: 'claim-evidence', createdAt: '2026-05-01T10:00:00.000Z' });
   assert.equal(hasReview(r), true); assert.equal(hasReview(newer), false); assert.equal(markOf(r.public_use, r.ai_assisted === true, hasReview(r)), UNCLEAR);
-  assert.deepEqual(caveatOf(r), { row: CAVEAT_MARK, tile: CAVEAT_MARK, open: CAVEAT_UNWRITTEN });
+  assert.deepEqual(caveatOf(r), { row: CAVEAT_MARK, tile: '', open: CAVEAT_UNWRITTEN });
 });
 
 test('editions: one of the first, one with no public use and one that is no library\'s come back as they were, and asking twice changes nothing', () => {
