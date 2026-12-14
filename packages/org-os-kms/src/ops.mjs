@@ -17,7 +17,7 @@ import { ensureIds } from './identity.mjs';
 import { otherAccountReason, readManifest, writeManifest } from './manifest.mjs';
 import { planPublish, applyPublish } from './atproto/publish.mjs';
 import { createClient as defaultCreateClient } from './atproto/client.mjs';
-import { authorsNamedIn, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
+import { authorsNamedIn, documentAddresses, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
@@ -173,8 +173,15 @@ export const OPS = {
         try { second = { hashes: knownHashes(readCursors(dir)), originals: identified, now: deps.now?.() }; }
         catch (e) { return { ok: false, report: { ...report, refused: 'cursors', reason: `${e.message} Nothing was published.` } }; }
       }
-      const plan = planPublish({ edition: at.edition, ...second, items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher,
+      const planWith = (documents) => planPublish({ edition: at.edition, ...second, documents, items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher,
         stewards: stewardsFor(config, records), requireCaveat: config.publish?.require_caveat === true });
+      let plan = planWith(at.edition === 2 ? documentAddresses(null, manifest, at.did) : undefined);
+      if (!plan.ok) return { ok: false, report: { ...report, errors: plan.errors } };
+      // standard.site (opt-in, docs/CONNECTORS.md §14): each entry also as a site.standard.document. Its plan never blocks the entries;
+      // an invalid one is reported (status 'invalid', ok:false) and nothing of it is written.
+      const ss = at.standard_site?.enabled === true ? planStandardSite({ items: records, entryPlan: plan, manifest, did: at.did, authority: at.nsid_authority, config, edition: at.edition }) : null;
+      // An entry of the second edition names its document: which entries have one is known now, so their records are planned with it.
+      if (at.edition === 2 && ss?.ok) plan = planWith(documentAddresses(ss, manifest, at.did));
       if (!plan.ok) return { ok: false, report: { ...report, errors: plan.errors } };
       // A claim whose shared lexicon has no claim marks is withheld by the plan (src/atproto/publish.mjs): counted with the floor's claims, and named.
       // A claim the plan withheld (a shared lexicon without claim marks, a record that does not validate) is withheld everywhere: the
@@ -187,9 +194,6 @@ export const OPS = {
       if (claimsOut.length) report.withheld = { ...(report.withheld ?? {}), claims: (report.withheld?.claims ?? 0) + claimsOut.length, claim_details: claimsOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
       sayFloor({ ...plan, entries: entriesOut });
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
-      // standard.site (opt-in, docs/CONNECTORS.md §14): each entry also as a site.standard.document. Its plan never blocks the entries;
-      // an invalid one is reported (status 'invalid', ok:false) and nothing of it is written.
-      const ss = at.standard_site?.enabled === true ? planStandardSite({ items: records, entryPlan: plan, manifest, did: at.did, authority: at.nsid_authority, config }) : null;
       const ssBase = ss?.ok ? { publication: ss.publication.action, created: ss.create.length, updated: ss.update.length, deleted: ss.delete.length, skipped: ss.skip.length, withheld: ss.withheld, warnings: ss.warnings } : null;
       if (ss) report.standard_site = ss.ok ? { status: 'planned', ...ssBase } : { status: 'invalid', errors: ss.errors };
       const password = deps.env.ATPROTO_APP_PASSWORD;

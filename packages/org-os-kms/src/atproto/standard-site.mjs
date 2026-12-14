@@ -1,6 +1,8 @@
 // packages/org-os-kms/src/atproto/standard-site.mjs — every published entry ALSO as a standard.site document (docs/CONNECTORS.md §14).
 // The <authority>.<schema> record stays the entry (what peers exchange); the site.standard.document is its readable rendering and
 // points back at it. One site.standard.publication per commons. Plan (pure) then apply, like publish.mjs. Opt-in: atproto.standard_site.
+// Under the types' second edition (AT 4a) it is the entry that names its document, by address, and the document names no entry: each
+// can be rewritten without the other, where a hash on either side would have made one change two.
 import { createHash } from 'node:crypto';
 import * as fw from '../framework.mjs';
 import { slugFromRef } from '../manifest.mjs';
@@ -78,7 +80,7 @@ export function authorsNamedIn(settings) {
   ];
 }
 
-export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {}, stewards }) {
+export function toDocument({ schema, object, ref }, { did, authority, publicationUri, settings = {}, stewards, edition = 1 }) {
   const slug = slugFromRef(ref);
   const o = publicViewOf(object, { schema, keep: configuredFields(schema, settings), stewards });
   if (typeof o.title !== 'string' || !o.title.trim()) return { skipped: 'no title: a document needs one' };
@@ -111,7 +113,7 @@ export function toDocument({ schema, object, ref }, { did, authority, publicatio
     if (langs.every((l) => typeof l === 'string' && LANG_RE.test(l))) record.langs = langs; else errors.push(`language is not a BCP-47 tag: ${JSON.stringify(lang)}`);
   }
 
-  record.content = { $type: `${authority}.entryRef`, entry: { uri: `at://${did}/${fw.nsidFor(schema, authority)}/${object.id}` }, schema };
+  if (edition !== 2) record.content = { $type: `${authority}.entryRef`, entry: { uri: `at://${did}/${fw.nsidFor(schema, authority)}/${object.id}` }, schema };
   if (bytes(JSON.stringify(record)) > MAX_RECORD_BYTES) errors.push('document exceeds 1 MB');
   return { record, errors, warning };
 }
@@ -138,7 +140,17 @@ export function wellKnownPath(url) {
   return `.well-known/${PUBLICATION}${path}`;
 }
 
-export function planStandardSite({ items, entryPlan, manifest, did, authority, config }) {
+/** Each entry's document, by id → its address, for the entry's own record (edition 2). A document's key is worked out from the entry's
+ *  id, so its address is known before it is written. With no plan to go by (the setting is off, or not valid) nothing about documents
+ *  is written, so the ones already there are still each entry's. */
+export function documentAddresses(plan, manifest, did) {
+  const there = Object.entries(manifest.standardSite?.documents ?? {});
+  if (!plan?.ok) return new Map(there.map(([id, d]) => [id, `at://${did}/${DOCUMENT}/${d.rkey}`]));
+  const kept = new Set(plan.skip);
+  return new Map([...there.filter(([id]) => kept.has(id)).map(([id, d]) => [id, d.rkey]), ...[...plan.create, ...plan.update].map((op) => [op.id, op.rkey])].map(([id, rkey]) => [id, `at://${did}/${DOCUMENT}/${rkey}`]));
+}
+
+export function planStandardSite({ items, entryPlan, manifest, did, authority, config, edition = 1 }) {
   const settings = config.atproto.standard_site;
   const previous = { publication: manifest.standardSite?.publication ?? null, documents: manifest.standardSite?.documents ?? {} };
   const plan = { ok: true, errors: [], publication: null, create: [], update: [], delete: [], skip: [], withheld: [], warnings: [], previous };
@@ -167,7 +179,7 @@ export function planStandardSite({ items, entryPlan, manifest, did, authority, c
     // A site.standard.document has no claim marks (claim_for, claim_status, publisher): a claim's document would read as the
     // instance's own page about itself. Withheld with a reason, like an entry with no title; a document published earlier is deleted below.
     if (isClaim(item.object)) { plan.withheld.push({ id, slug, reason: 'claim withheld: a site.standard.document carries no claim marks, so it would read as the instance\'s own page' }); continue; }
-    const { record, errors, warning, skipped } = toDocument(item, { did, authority, publicationUri, settings, stewards });
+    const { record, errors, warning, skipped } = toDocument(item, { did, authority, publicationUri, settings, stewards, edition });
     if (skipped) { plan.withheld.push({ id, slug, reason: skipped }); continue; }
     if (errors.length) { plan.errors.push({ slug, errors }); continue; }
     if (warning) plan.warnings.push({ slug, warning });
@@ -177,7 +189,8 @@ export function planStandardSite({ items, entryPlan, manifest, did, authority, c
     const op = { id, slug, collection: DOCUMENT, rkey: prev?.rkey || tidFor(id), record, hash };
     if (!prev) plan.create.push(op);
     // The document also follows its entry: a new entry version means a new strongRef, even when the rendering is unchanged.
-    else if (prev.hash === hash && !entryChanged.has(id) && prev.entryCid === manifest.objects[id]?.cid) plan.skip.push(id);
+    // Edition 2's holds no reference to its entry, so it is rewritten only when its own words change.
+    else if (prev.hash === hash && (edition === 2 || (!entryChanged.has(id) && prev.entryCid === manifest.objects[id]?.cid))) plan.skip.push(id);
     else plan.update.push({ ...op, swapRecord: prev.cid });
   }
   for (const [id, prev] of Object.entries(previous.documents)) if (!seen.has(id)) plan.delete.push({ id, slug: prev.slug, collection: DOCUMENT, rkey: prev.rkey });
@@ -210,9 +223,10 @@ export async function applyStandardSite(plan, { client, did, entries, now = () =
         const entry = entries[op.id];
         if (!entry?.atUri || !entry?.cid) throw new Error('the entry record is not published');
         const publishedAt = prev?.publishedAt ?? now();
-        const record = { ...op.record, content: { ...op.record.content, entry: { uri: entry.atUri, cid: entry.cid } }, publishedAt, ...(prev ? { updatedAt: now() } : {}) };
+        const { content } = op.record;
+        const record = { ...op.record, ...(content ? { content: { ...content, entry: { uri: entry.atUri, cid: entry.cid } } } : {}), publishedAt, ...(prev ? { updatedAt: now() } : {}) };
         const { uri, cid } = await client.putRecord({ repo: did, collection: op.collection, rkey: op.rkey, record, swapRecord: op.swapRecord });
-        state.documents[op.id] = { slug: op.slug, rkey: op.rkey, atUri: uri, cid, hash: op.hash, entryCid: entry.cid, publishedAt };
+        state.documents[op.id] = { slug: op.slug, rkey: op.rkey, atUri: uri, cid, hash: op.hash, ...(content ? { entryCid: entry.cid } : {}), publishedAt };
         out.applied[kind]++;
       } catch (e) { out.failures.push({ id: op.id, error: e.message }); if (prev) state.documents[op.id] = prev; }
     }
