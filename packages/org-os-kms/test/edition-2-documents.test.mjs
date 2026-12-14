@@ -15,7 +15,7 @@ const entry = (extra = {}) => ({ title: 'Seed keeping', type: 'encyclopedia-entr
 function library({ entries = { a: entry({ id: 'id-a' }) }, site = {}, edition = 2 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-edition-2-docs-')); mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   const write = (file, doc) => writeFileSync(join(dir, file), yaml.dump(doc));
-  const settings = (more = {}) => write('kms.yaml', { instance: 't', adapter: 'repo-data', target: '.', publish: { static: false, base_url: 'https://library.example' },
+  const settings = (more = {}, publish = {}) => write('kms.yaml', { instance: 't', adapter: 'repo-data', target: '.', publish: { static: false, base_url: 'https://library.example', ...publish },
     atproto: { did: DID, handle: 'library.example', pds: 'https://pds.example', nsid_authority: AUTH, edition, standard_site: { enabled: true, title: 'An invented library', url: 'https://library.example', paths: { default: '/kb/{slug}' }, ...site, ...more } } });
   write('data/kb/encyclopedia-entry.yaml', { entries }); settings();
   const log = [];
@@ -50,6 +50,15 @@ test('P7: an entry with no document names none; where the setting is taken out, 
   const lib = library({ entries: two }); await lib.publish(); lib.settings({ enabled: false });
   const off = await lib.publish(); assert.equal(off.log.length, 0, 'the setting taken out leaves the documents there, and the entries still name them');
   const none = library({ site: { enabled: false } }); const first = await none.publish(); assert.equal('document' in put(first.log, ENTRY)[0].record, false);
+});
+
+test('P7: an entry whose document is withdrawn stops naming it in the same run', async () => {
+  const lib = library(); const first = await lib.publish(); assert.ok(put(first.log, ENTRY)[0].record.document);
+  // the library now marks what nobody reviewed, and a document has no place for the mark
+  lib.settings({}, { unreviewed: 'marked' }); lib.entries({ a: entry({ id: 'id-a', public_use: 'source-linked-unreviewed' }) });
+  const { res, log, manifest } = await lib.publish(); assert.equal(res.ok, true, JSON.stringify(res.report));
+  assert.deepEqual(log.filter((op) => op.gone).map((op) => [op.collection, op.rkey]), [[DOCUMENT, tidFor('id-a')]]);
+  const [e] = put(log, ENTRY); assert.equal(e.record.publicUse, 'source-linked-unreviewed'); assert.equal('document' in e.record, false); assert.deepEqual(manifest.standardSite.documents, {});
 });
 
 test('documentAddresses: what is planned, else what is there', () => {
