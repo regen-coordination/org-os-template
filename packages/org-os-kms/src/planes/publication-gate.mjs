@@ -74,7 +74,7 @@ const normKey = (v) => normStr(v).replace(/[_\s]+/g, '-');
 const NEVER_RENDERED_NORM = new Set(NEVER_RENDERED_TYPES.map(normKey));
 const BLOCKED_PUBLIC_USE_NORM = new Set(BLOCKED_PUBLIC_USE.map(normKey));
 const CLEARS_NORM = new Set(PUBLISHABLE_PUBLIC_USE.map(normKey));
-const clears = (publicUse) => typeof publicUse === 'string' && CLEARS_NORM.has(normKey(publicUse));
+const clears = (publicUse) => !BLOCKED_PUBLIC_USE_NORM.has(normKey(publicUse));
 
 // Anything other than false / "false" counts as flagged. Absence = unassessed, left alone.
 export function isRiskFlagged(value) {
