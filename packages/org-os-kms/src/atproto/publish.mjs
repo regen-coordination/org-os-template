@@ -155,7 +155,11 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
     }
     else if (prev.hash === hash) plan.skip.push(id); else plan.update.push({ ...op, swapRecord: prev.cid });
   }
-  for (const [id, prev] of Object.entries(manifest.objects)) if (!seen.has(id)) plan.delete.push({ id, slug: prev.slug, type: prev.type, collection: prev.collection ?? fw.nsidFor(prev.type, authority), rkey: prev.rkey });
+  // Edition 2 also says why a published record is taken down, where the plan knows: it withheld the entry, or the type is not in that edition
+  // (an earlier floor may have kept the entry from the plan, so the manifest's word for its type is what is asked).
+  const kept = new Map(plan.withheld.map((w) => [w.id, w.reason]));
+  const whyDown = (id, prev) => (second ? kept.get(id) ?? (prev.type === NOT_IN_EDITION_2 ? BOUNDARY_REASON : undefined) : undefined);
+  for (const [id, prev] of Object.entries(manifest.objects)) if (!seen.has(id)) { const reason = whyDown(id, prev); plan.delete.push({ id, slug: prev.slug, type: prev.type, collection: prev.collection ?? fw.nsidFor(prev.type, authority), rkey: prev.rkey, ...(reason ? { reason } : {}) }); }
   // Stale copies an earlier run could not delete (manifest.orphans): retried every run, including after their object was withdrawn.
   // One whose collection+rkey now names a record this run writes or keeps is live again: it is dropped, never deleted.
   const live = new Set([...plan.create, ...plan.update].map((o) => `${o.collection}/${o.rkey}`));

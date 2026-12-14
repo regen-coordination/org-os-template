@@ -235,7 +235,7 @@ test('G13: a library that holds a boundary is judged by the canon gate, which le
 });
 
 // A13: the one library the canon gate does not judge is a public plane with its re-gate off, with a boundary put in it by hand and opted in.
-const plane = (edition) => library({ resource: { a: entry() }, 'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'A rule', review_type: 'assembly' } } },
+const plane = (edition) => library({ resource: { a: entry() }, 'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'repos/Field-book/rule.md', review_type: 'assembly' } } },
   { edition, planes: { role: 'public', canon: 'elsewhere', regate: false }, publish: { static: false, types_opt_in: ['public-use-boundary'] } });
 const sentFrom = async (dir) => { const puts = []; const res = await OPS.publish.run({ dir, flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
   assert.equal(res.ok, true, JSON.stringify(res.report)); return { report: res.report, sent: Object.fromEntries(puts.map((p) => [p.collection.slice(AUTH.length + 1), p.record])) }; };
@@ -249,4 +249,18 @@ test('A13: there, in the second edition, it is withheld and counted under its ow
   const { report, sent } = await sentFrom(plane(2));
   assert.deepEqual(Object.keys(sent), ['resource']); assert.equal(report.withheld.entries, 1);
   assert.deepEqual(report.withheld.entry_details.map(({ slug, type }) => [slug, type]), [['tier', 'public-use-boundary']]); assert.match(report.withheld.entry_details[0].reason, /^withheld: the type of a public-use boundary is not published/);
+});
+
+test('A13: a boundary published in the first edition is taken down by the second, and a dry run says so first: its type, the reason and how many', async () => {
+  const dir = plane(1); await sentFrom(dir);
+  const config = yaml.load(readFileSync(join(dir, 'kms.yaml'), 'utf8')); const noRole = { ...config }; delete noRole.planes;
+  const none = () => { throw new Error('a dry run asks no account'); };
+  // as it stands; and as a library with no role, where the canon gate keeps the entry from the plan
+  for (const c of [config, noRole]) {
+    writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ ...c, atproto: { ...c.atproto, edition: 2, nsid_authority: 'example.second.kb' } }));
+    const res = await OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: none, env, now: () => LATER } });
+    assert.equal(res.ok, true, JSON.stringify(res.report)); assert.equal(res.report.atproto.status, 'planned'); assert.equal(res.report.atproto.deleted, 2);
+    assert.equal(res.report.taken_down.length, 1); const [{ type, count, reason, ...rest }] = res.report.taken_down;
+    assert.deepEqual([type, count, rest], ['public-use-boundary', 1, {}]); assert.match(reason, /^withheld: the type of a public-use boundary is not published/);
+  }
 });
