@@ -25,13 +25,14 @@ test('G7: a record without one thing it must have is refused by that name, one a
     const r = record(schema); delete r[k];
     assert.deepEqual(validateRecord(r, docOf(schema)).errors, [`missing required field: ${k}`], `${schema}.${k}`);
   }
-  assert.deepEqual(said('signal', { provenance: { adaptedFrom: 'An older one' } }), ['missing required field: provenance.origin']);
+  // A14: what the first edition did not ask for, nor does this one
+  assert.deepEqual(said('resource', { url: undefined }), []); assert.deepEqual(said('signal', { provenance: { adaptedFrom: 'An older one' } }), []);
 });
 
 test('G6: one wrong value for each format is refused, by its field and never its value', () => {
   const wrong = [
     ['signal', 'lastReviewed', '2026-03-09', /^lastReviewed must be a date and time/], ['signal', 'createdAt', 'in spring', /^createdAt must be a date and time/],
-    ['resource', 'url', 'example.org/seeds', /^url must be a whole address/], ['signal', 'sourceUrl', 'a book', /^sourceUrl must be a whole address/], ['resource', 'commonsPage', 'page 4', /^commonsPage must be/],
+    ['resource', 'url', 'example.org/seeds', /^url must be a whole address/], ['signal', 'sourceUrl', 'a book', /^sourceUrl must be a whole address/],
     ['implementation-record', 'relatedTrack', 'the first track', /^relatedTrack must be a whole address/], ['relationship-record', 'subjectUri', 'Seed store', /^subjectUri must be/], ['relationship-record', 'objectUri', 'x y', /^objectUri must be/],
     ['signal', 'document', 'https://example.org/doc', /^document must be a record's address/], ['track', 'concepts', [at('conceptLineage', 'c1'), 'seed bank'], /^concepts\[1\] must be a record's address/],
     ['organization', 'account', 'example.org', /^account must be an account's DID/],
@@ -43,6 +44,7 @@ test('G6: one wrong value for each format is refused, by its field and never its
     for (const part of [v].flat()) if (typeof part === 'string') assert.ok(!errors[0].includes(part), `${schema}.${k}: the value is repeated`);
   }
   assert.deepEqual(said('organization', { account: 'did:plc:inventedpeer000000000000' }), []);
+  assert.deepEqual(said('resource', { commonsPage: '/k/seed-store' }), []);
   assert.deepEqual(said('resource', { card: { uri: at('signal', 'a'), cid: CID } }), []);
 });
 
@@ -65,7 +67,7 @@ test('the formats as the rule reads: what each takes and what it does not', () =
 test('G9: one over each limit is refused, the limit itself is not', () => {
   const limits = [['signal', 'title', 300], ['signal', 'function', 1000], ['resource', 'summary', 10_000], ['signal', 'publicUse', 1000]];
   for (const [schema, k, n] of limits) { assert.deepEqual(said(schema, { [k]: 'a'.repeat(n) }), [], k); assert.deepEqual(said(schema, { [k]: 'a'.repeat(n + 1) }), [`${k} is longer than ${n} characters`]); }
-  assert.deepEqual(said('signal', { tags: ['a'.repeat(301)] }), ['tags[0] is longer than 300 characters']);
+  assert.deepEqual(said('signal', { tags: ['a'.repeat(1000)] }), []); assert.deepEqual(said('signal', { tags: ['a'.repeat(1001)] }), ['tags[0] is longer than 1000 characters']);
   assert.deepEqual(said('signal', { tags: Array(50).fill('a') }), []); assert.deepEqual(said('signal', { tags: Array(51).fill('a') }), ['tags has 51 items, and may have 50']);
   assert.deepEqual(said('track', { concepts: Array(101).fill(at('conceptLineage', 'c1')) }), ['concepts has 101 items, and may have 100']);
   assert.deepEqual(said('signal', { provenance: { origin: 'a'.repeat(1001) } }), ['provenance.origin is longer than 1000 characters']);

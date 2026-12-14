@@ -74,7 +74,7 @@ export const TYPES = Object.freeze({
     url: f('url', 'uri'), resource_type: f('resourceType', 'line'), is_source_system_candidate: f('isSourceSystemCandidate', 'boolean'),
     toolkit_route: f('toolkitRoute', 'line'), link_status: f('linkStatus', 'values'), original_source: f('originalSource', 'line'), summary: f('summary', 'prose'),
     related_concepts: f('relatedConcepts', 'list'), related_options: f('relatedOptions', 'addresses'), related_resources: f('relatedResources', 'addresses'),
-    podcast_episode: f('podcastEpisode', 'line'), commons_page: f('commonsPage', 'uri'), license: f('license', 'line'),
+    podcast_episode: f('podcastEpisode', 'line'), commons_page: f('commonsPage', 'line'), license: f('license', 'line'),
   }),
   signal: Object.freeze({ signal_type: f('signalType', 'values'), affected_layer: f('affectedLayer', 'line'), proposed_intervention: f('proposedIntervention', 'values') }),
   'option-entry': Object.freeze({
@@ -118,8 +118,6 @@ export const BLOCKS = Object.freeze({
   membership: Object.freeze({ count: f('count', 'integer'), as_of: f('asOf', 'line'), criteria: f('criteria', 'prose') }),
   links: Object.freeze({ x: f('x', 'line'), linkedin: f('linkedin', 'line'), instagram: f('instagram', 'line'), telegram: f('telegram', 'line') }),
 });
-/** What a block must hold when it is there. */
-export const BLOCK_REQUIRED = Object.freeze({ provenance: Object.freeze(['origin']) });
 
 /** The marks of a claim (kms claims.mjs), which a caller keeps on a record beside the schema's fields. */
 const MARKS = Object.freeze({ claim_for: 'claimFor', claim_status: 'claimStatus', claim_node_did: 'claimNodeDid', claim_checked_on: 'claimCheckedOn', publisher: 'publisher' });
@@ -133,9 +131,10 @@ export const RECORD_ONLY = Object.freeze({
   'relationship-record': Object.freeze({ subjectUri: 'uri', objectUri: 'uri', connection: 'ref' }),
 });
 
-/** What a record must have, beside the header's three. */
+/** What a record must have, beside the header's three: nothing the first edition did not ask for, in a block neither (A14). What is
+ *  required can't be let go once a type is published, and what is not can always be filled. */
 const REQUIRED = Object.freeze({
-  'encyclopedia-entry': ['pageType'], 'claim-evidence': ['claim'], 'concept-lineage': [], resource: ['url'], signal: ['signalType'], 'option-entry': ['category'],
+  'encyclopedia-entry': ['pageType'], 'claim-evidence': ['claim'], 'concept-lineage': [], resource: [], signal: ['signalType'], 'option-entry': ['category'],
   organization: [], 'relationship-record': ['subject', 'predicate', 'object'], track: ['audience'], 'implementation-record': ['sourcePosition'],
   'source-system': ['steward', 'returnPath'], 'public-use-boundary': ['tier'],
 });
@@ -143,7 +142,7 @@ const HEADER_REQUIRED = Object.freeze(['title', 'publicUse', 'createdAt']);
 
 /** Limits, in characters as a reader counts them (graphemes), with ten bytes to one, and in items for a list. Once a type
  *  is published its limits can't be changed (docs/LEXICON-RULES.md). */
-export const LIMITS = Object.freeze({ title: 300, line: 1000, values: 1000, prose: 10_000, item: 300, list: 50, addresses: 100, bytesPerGrapheme: 10 });
+export const LIMITS = Object.freeze({ title: 300, line: 1000, values: 1000, prose: 10_000, item: 1000, list: 50, addresses: 100, bytesPerGrapheme: 10 });
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export const isMapped = (schema) => own(TYPES, schema);

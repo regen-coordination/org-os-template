@@ -5,7 +5,7 @@
 import { loadSchema } from './index.mjs';
 import { allTypes, publicView } from './publishable.mjs';
 import { PRIVATE_FIELDS } from './floor-lists.mjs';
-import { BLOCKS, BLOCK_REQUIRED, EDITIONS, HEADER_NEEDS, LIMITS, camelOf as camel, nameOf, recordField, recordOnly, requiredOf as needsOf, schemaOfName as kebab, toEdition2 } from './record-map.mjs';
+import { BLOCKS, EDITIONS, HEADER_NEEDS, LIMITS, camelOf as camel, nameOf, recordField, recordOnly, requiredOf as needsOf, schemaOfName as kebab, toEdition2 } from './record-map.mjs';
 import { formatProblem, graphemes } from './formats.mjs';
 
 const MAX_RECORD_BYTES = 1_000_000;
@@ -65,7 +65,7 @@ function propertyOf(as, def, field) {
   if (as === 'block') {
     const shape = flattenSchema(def.shape).fields; const properties = {};
     for (const [k, m] of Object.entries(BLOCKS[field])) properties[m.to] = propertyOf(m.as, shape[k], k);
-    return { type: 'object', ...(BLOCK_REQUIRED[field] ? { required: [...BLOCK_REQUIRED[field]] } : {}), properties };
+    return { type: 'object', properties };
   }
   return limited(LIMITS[as]);
 }

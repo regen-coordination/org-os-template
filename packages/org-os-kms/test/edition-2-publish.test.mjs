@@ -118,8 +118,8 @@ test('P8: no record in a plan carries a card or a connection, though a file says
 });
 
 test('P9: every record is held to the new schema, and one that does not pass stops the whole plan, named by its field', () => {
-  const p = plan([item('a', { url: undefined }), item('b')]);
-  assert.equal(p.ok, false); assert.equal(p.create.length, 0); assert.deepEqual(p.errors, [{ slug: 'a', errors: ['missing required field: url'] }]);
+  const p = plan([item('a', { page_type: undefined }, 'encyclopedia-entry'), item('b')]);
+  assert.equal(p.ok, false); assert.equal(p.create.length, 0); assert.deepEqual(p.errors, [{ slug: 'a', errors: ['missing required field: pageType'] }]);
   assert.match(plan([item('a', { last_reviewed: 'in spring' })]).errors[0].errors[0], /^lastReviewed must be a date and time/); assert.match(plan([item('a', { title: 'a'.repeat(301) })]).errors[0].errors[0], /^title is longer than 300/);
 });
 
@@ -132,8 +132,8 @@ const claim = (extra = {}) => ({ claim_for: 'https://example.org/node', claim_st
 const CLAIMS = { publishClaims: true, claimPublisher: 'Seed store' };
 
 test('P9: a claim that does not validate is withheld alone; one that does carries its marks in the new spelling, and its consent date stays home', () => {
-  const p = plan([item('good', claim()), item('bad', claim({ url: undefined })), item('b')], CLAIMS); ok(p);
-  assert.deepEqual(p.create.map((op) => op.slug).sort(), ['b', 'good']); assert.equal(p.withheld.length, 1); assert.match(p.withheld[0].reason, /claim withheld: it does not validate \(missing required field: url\)/);
+  const p = plan([item('good', claim()), item('bad', claim({ url: 'not an address' })), item('b')], CLAIMS); ok(p);
+  assert.deepEqual(p.create.map((op) => op.slug).sort(), ['b', 'good']); assert.equal(p.withheld.length, 1); assert.match(p.withheld[0].reason, /claim withheld: it does not validate \(url must be a whole address/);
   const r = recordOf(p, 'good'); assert.equal(r.claimFor, 'https://example.org/node'); assert.equal(r.claimStatus, 'claimed'); assert.equal(r.publisher, 'Seed store'); assert.ok(!JSON.stringify(r).includes('2026-04-01'));
 });
 
@@ -176,6 +176,16 @@ test('publish, with atproto.edition: 2 in kms.yaml: the new records, the lost li
   const file = readFileSync(join(dir, 'data', 'kb', 'resource.yaml'), 'utf8'); assert.ok(file.includes('public_use:') && !file.includes('publicUse'));
   const second = await OPS.publish.run({ dir, flags: { apply: true }, deps: { ...deps, now: () => LATER } });
   assert.equal(second.report.atproto.skipped, 2); assert.equal(second.report.atproto.created + second.report.atproto.updated, 0); assert.equal(puts.length, 2);
+});
+
+test('A14: a publish that is refused names every entry that does not pass, at once; a resource with no address, and a page that is a path, pass', async () => {
+  const { url: _none, ...bare } = entry({ commons_page: '/k/good' });
+  const dir = library({ resource: { long: entry({ title: 'a'.repeat(301) }), good: bare, odd: entry({ url: 'not an address', last_reviewed: 'in spring' }) } });
+  const run = () => OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: () => { throw new Error('a dry run asks no account'); }, env, now: () => NOW } });
+  const refused = await run(); assert.equal(refused.ok, false);
+  assert.deepEqual(refused.report.errors.map((e) => [e.slug, e.errors.map((x) => x.split(' ')[0]).sort()]).sort(), [['long', ['title']], ['odd', ['lastReviewed', 'url']]]);
+  const at = join(dir, 'data', 'kb', 'resource.yaml'); const file = yaml.load(readFileSync(at, 'utf8')); writeFileSync(at, yaml.dump({ entries: { good: file.entries.good } }));
+  const res = await run(); assert.equal(res.ok, true, JSON.stringify(res.report)); assert.equal(res.report.atproto.created, 1);
 });
 
 test('publish: an edition that is none, and a cursor file that can’t be read, write nothing', async () => {

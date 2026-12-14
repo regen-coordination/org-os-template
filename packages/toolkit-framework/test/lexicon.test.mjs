@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nsidFor, typeForNsid, flattenSchema, generateLexicon, generateAll, validateRecord, toRecord } from '../src/lexicon.mjs';
 import { ALL_TYPES, PRIVATE_FIELDS } from '../src/publishable.mjs';
-import { camelOf } from '../src/record-map.mjs';
+import { camelOf, nameOf } from '../src/record-map.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AUTH = 'xyz.regencoordination.kb';
@@ -210,23 +210,31 @@ test('G5: every field of every record is camelCase', () => {
 test('G6: each field that is an address, a date, an account or a reference says so', () => {
   const formatted = {
     'encyclopedia-entry': { lastReviewed: 'datetime', updated: 'datetime', createdAt: 'datetime', sourceUrl: 'uri', document: 'at-uri' },
-    resource: { url: 'uri', commonsPage: 'uri' }, organization: { url: 'uri', account: 'did' }, 'source-system': { url: 'uri' },
+    resource: { url: 'uri' }, organization: { url: 'uri', account: 'did' }, 'source-system': { url: 'uri' },
     'relationship-record': { subjectUri: 'uri', objectUri: 'uri' }, 'implementation-record': { relatedTrack: 'uri' },
   };
   for (const [t, fields] of Object.entries(formatted)) for (const [k, format] of Object.entries(fields)) assert.deepEqual(propsOf(t)[k], { type: 'string', format }, `${t}.${k}`);
   for (const [t, k] of [['encyclopedia-entry', 'relatedResources'], ['resource', 'relatedResources'], ['resource', 'relatedOptions'], ['track', 'concepts'], ['track', 'options']]) assert.deepEqual(propsOf(t)[k], { type: 'array', maxLength: 100, items: { type: 'string', format: 'at-uri' } }, `${t}.${k}`);
   for (const [t, k] of [['resource', 'source'], ['resource', 'via'], ['resource', 'card'], ['relationship-record', 'connection']]) assert.deepEqual(propsOf(t)[k], { type: 'ref', ref: 'com.atproto.repo.strongRef' }, `${t}.${k}`);
+  assert.deepEqual(propsOf('resource').commonsPage, { type: 'string', maxLength: 10_000, maxGraphemes: 1000 }, 'A14: real ones are paths too');
   // P4: words, not addresses
   for (const [t, k] of [['resource', 'relatedConcepts'], ['concept-lineage', 'sourceTraditions'], ['encyclopedia-entry', 'subjects']]) assert.equal(propsOf(t)[k].items.format, undefined, `${t}.${k}`);
 });
 
 test('G7: what a record must have: title, publicUse and createdAt on the eleven, and each type’s own', () => {
-  const own = { 'encyclopedia-entry': ['pageType'], 'claim-evidence': ['claim'], 'concept-lineage': [], resource: ['url'], signal: ['signalType'], 'option-entry': ['category'], organization: [],
+  const own = { 'encyclopedia-entry': ['pageType'], 'claim-evidence': ['claim'], 'concept-lineage': [], resource: [], signal: ['signalType'], 'option-entry': ['category'], organization: [],
     'relationship-record': ['subject', 'predicate', 'object'], track: ['audience'], 'implementation-record': ['sourcePosition'], 'source-system': ['steward', 'returnPath'] };
   for (const [t, more] of Object.entries(own)) assert.deepEqual(requiredIn(t), ['title', 'publicUse', 'createdAt', ...more], t);
   assert.deepEqual(requiredIn('public-use-boundary'), ['tier']);
   for (const t of ALL_TYPES) for (const k of requiredIn(t)) assert.ok(k in propsOf(t), `${t} requires ${k}, which it does not list`);
-  assert.deepEqual(propsOf('signal').provenance.required, ['origin']);
+});
+
+test('A14: the second edition requires nothing the first did not, but the header’s three, and a block requires nothing', () => {
+  for (const t of ALL_TYPES) {
+    const before = generateLexicon(t, { authority: NEW }).defs.main.record.required.map((k) => nameOf(t, k));
+    assert.deepEqual(requiredIn(t).filter((k) => !['title', 'publicUse', 'createdAt'].includes(k) && !before.includes(k)), [], t);
+    for (const [at, p] of everyProperty(propsOf(t))) assert.equal(p.required, undefined, `${t}.${at}`);
+  }
 });
 
 test('G8: every list of values is open', () => {
@@ -240,7 +248,7 @@ test('G9: every text has a format or both limits, never both and never neither; 
     if (p.type === 'array') assert.ok(p.maxLength === 50 || p.maxLength === 100, `${t}.${at}`);
     for (const s of texts) { if (s.format) assert.deepEqual([s.maxLength, s.maxGraphemes], [undefined, undefined], `${t}.${at}`); else assert.equal(s.maxLength, 10 * s.maxGraphemes, `${t}.${at}`); }
   }
-  assert.equal(propsOf('signal').title.maxGraphemes, 300); assert.equal(propsOf('signal').function.maxGraphemes, 1000); assert.equal(propsOf('resource').summary.maxGraphemes, 10_000); assert.equal(propsOf('signal').tags.items.maxGraphemes, 300);
+  assert.equal(propsOf('signal').title.maxGraphemes, 300); assert.equal(propsOf('signal').function.maxGraphemes, 1000); assert.equal(propsOf('resource').summary.maxGraphemes, 10_000); assert.equal(propsOf('signal').tags.items.maxGraphemes, 1000);
 });
 
 test('G10: no type is called type; a source system has its systemType', () => {

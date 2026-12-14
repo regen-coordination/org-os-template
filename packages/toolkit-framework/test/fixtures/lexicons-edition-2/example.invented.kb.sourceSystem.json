@@ -105,8 +105,8 @@
             "maxLength": 50,
             "items": {
               "type": "string",
-              "maxLength": 3000,
-              "maxGraphemes": 300
+              "maxLength": 10000,
+              "maxGraphemes": 1000
             }
           },
           "function": {
@@ -153,9 +153,6 @@
           },
           "provenance": {
             "type": "object",
-            "required": [
-              "origin"
-            ],
             "properties": {
               "origin": {
                 "type": "string",
@@ -201,8 +198,8 @@
             "maxLength": 50,
             "items": {
               "type": "string",
-              "maxLength": 3000,
-              "maxGraphemes": 300
+              "maxLength": 10000,
+              "maxGraphemes": 1000
             }
           },
           "summaryEn": {
@@ -225,8 +222,8 @@
             "maxLength": 50,
             "items": {
               "type": "string",
-              "maxLength": 3000,
-              "maxGraphemes": 300
+              "maxLength": 10000,
+              "maxGraphemes": 1000
             }
           },
           "tags": {
@@ -234,8 +231,8 @@
             "maxLength": 50,
             "items": {
               "type": "string",
-              "maxLength": 3000,
-              "maxGraphemes": 300
+              "maxLength": 10000,
+              "maxGraphemes": 1000
             }
           },
           "updated": {
@@ -296,8 +293,8 @@
             "maxLength": 50,
             "items": {
               "type": "string",
-              "maxLength": 3000,
-              "maxGraphemes": 300
+              "maxLength": 10000,
+              "maxGraphemes": 1000
             }
           },
           "currentness": {
