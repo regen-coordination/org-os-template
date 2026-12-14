@@ -3,7 +3,8 @@
 // it records, and the reader that fetched them is the shared AT Proto core's.
 //
 // It leans on the floor and keeps no list of its own (S1): the public uses a page accepts and the fields it never draws
-// are the floor's, imported from toolkit-framework's floor-lists.mjs, the one module that holds them.
+// are the floor's, imported from toolkit-framework's floor-lists.mjs, the one module that holds them. A record's field names
+// are the toolkit's too: record-map.mjs, through edition.mjs.
 import { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS } from '../../toolkit-framework/src/floor-lists.mjs';
 
 /** The public uses a page may draw: exactly the floor's (`PUBLISHABLE_PUBLIC_USE`). */
@@ -19,5 +20,7 @@ export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf }
 /** The members' layer: what a public page may draw, what only members may, and the words for the rest. */
 /** A note shared with a caveat: its own line, the standard line, or not drawn. */
 export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf } from './caveat.mjs';
+/** A library's record, whichever edition of the types it is, in the names a page reads. */
+export { inFileNames } from './edition.mjs';
 export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs';
 export { handlesOf, namesOf, nameHits, pageNameProblems, phraseRes, statesAmount } from './private-fields.mjs';

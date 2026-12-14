@@ -66,13 +66,14 @@ describe('.dockerignore (an allow-list)', () => {
     expect(docker).toContain('COPY --from=build /build/packages/atproto-core/ packages/atproto-core/')
   })
 
-  it('lets in the show rule without its tests and the floor lists module alone, in both stages (line c)', () => {
+  it('lets in the show rule without its tests and the two toolkit modules it imports, in both stages (line c, AT 4a)', () => {
     const lines = read('.dockerignore').split('\n').map(l => l.trim())
-    for (const l of ['!packages/show-rule', 'packages/show-rule/test', '!packages/toolkit-framework/src/floor-lists.mjs']) expect(lines).toContain(l)
+    for (const l of ['!packages/show-rule', 'packages/show-rule/test', '!packages/toolkit-framework/src/floor-lists.mjs', '!packages/toolkit-framework/src/record-map.mjs']) expect(lines).toContain(l)
     expect(lines).not.toContain('!packages/toolkit-framework')
     const docker = dockerfile()
     expect(docker).toContain('COPY --from=build /build/packages/show-rule/ packages/show-rule/')
-    expect(docker).toContain('COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs')
+    expect(docker).toContain('COPY packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/record-map.mjs packages/toolkit-framework/src/\n')
+    for (const m of ['floor-lists', 'record-map']) expect(docker).toContain(`COPY --from=build /build/packages/toolkit-framework/src/${m}.mjs packages/toolkit-framework/src/${m}.mjs`)
   })
 
   it('lets in the portals package without its tests, in both stages: the app is built from it and the server reads it (line c, step c)', () => {

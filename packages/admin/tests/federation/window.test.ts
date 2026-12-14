@@ -14,6 +14,7 @@ import { removeFixtureRepo } from '../fixtures.ts'
 import { createApp } from '../../server/app.ts'
 import { networkIndexPath, readNetworkIndex, NO_INDEX, UNREADABLE_INDEX } from '../../server/network-index/read.ts'
 import { mountWindow, type WindowView } from '../../server/federation/window.ts'
+import { isLibraryNote, theirNote } from '../../lib/federation/shelf.mjs'
 
 const NOW = new Date('2026-11-26T12:00:00.000Z')
 const SELF = 'did:plc:fixtureorgaaaaaaaaaaaaaa'
@@ -159,6 +160,22 @@ describe('readNetworkIndex: a snapshot directory (SNAPSHOT.md §3, the window’
     expect(got.index.records).toEqual([{ uri: RECORD.uri, did: RIVER, collection: CE, rkey: '3k1', cid: 'bafy-3k1', firstSeen: '2026-11-21T06:00:00.000Z', value: RECORD.value }])
   })
 
+  it('a library’s record comes out in the file’s names, whichever edition of the types it was published in; one that says both is skipped', () => {
+    const note = (rkey: string, value: Record<string, unknown>) => ({ ...rec(RIVER, 'example.invented.kb.claimEvidence', rkey, value), firstSeen: null })
+    const one = note('a', { title: 'Seed in shade', claim: 'It keeps.', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-09-20', domain: 'seeds', provenance: { origin: 'https://example.org/a' } })
+    const two = note('b', { title: 'Seed in shade', claim: 'It keeps.', publicUse: 'reviewed-for-explanation', maturity: 'reviewed', lastReviewed: '2026-09-20T00:00:00.000Z', subjects: ['seeds'], provenance: { origin: 'https://example.org/a' } })
+    const both = note('c', { title: 'Both', publicUse: 'reviewed-for-explanation', public_use: 'reviewed-for-explanation', maturity: 'reviewed' })
+    writeSnapshot({ 'snapshot.json': SNAPSHOT, 'records/kb.json': JSON.stringify({ records: [one, two, both] }) })
+    const read = (path: string) => { const got = readNetworkIndex(path, { now: new Date('2026-11-28T12:00:00.000Z') }); if (!('index' in got)) throw new Error(got.problem); return got.index.records.filter(r => r.collection.startsWith('example.invented.')) }
+    writeIndex(indexFile, [one, two, both])
+    for (const records of [read(dir), read(indexFile)]) {
+      expect(records.map(r => r.rkey)).toEqual(['a', 'b'])
+      expect(records.every(r => isLibraryNote(r.value))).toBe(true)
+      const [a, b] = records.map(r => { const { uri: _u, cid: _c, ...shown } = theirNote(r, 'Riverbend Commons'); return shown })
+      expect(a).toMatchObject({ title: 'Seed in shade', subject: 'seeds', date: { at: '2026-09-20', by: 'reviewed' }, source: 'https://example.org/a' })
+      expect(b).toEqual(a)
+    }
+  })
   it('skips a records file that does not parse and a record without a uri, and reads the rest', () => {
     writeSnapshot({
       'snapshot.json': SNAPSHOT,

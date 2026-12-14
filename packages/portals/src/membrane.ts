@@ -12,7 +12,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from '../../admin/server/portal/v2/shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../show-rule/src/index.mjs'
 
 export class MembraneError extends Error {}
 const reasons = new WeakMap<object, Why>()
@@ -87,13 +87,14 @@ function publicRecord(raw: RawRecord): WallItem | null {
   }
   // an update on a group's work: the group, the date and where it was published (LD-2026-055 item 2), never its own title
   if (collection === 'org.hypercerts.context.attachment') return item({ title: member.name, meta: 'posted an update', date: dateOfRecord(record) })
-  const use = publicUse(record)
-  if (!use || !kept(record)) return null
+  // a note: either edition of the types, read in the file's names; one that says both editions is not read
+  const note = inFileNames(collection, record), use = note ? publicUse(note) : undefined
+  if (!note || !use || !kept(note)) return null
   // a note shared with a caveat (LD-2026-081 item 14): its own, cut to a row's length, or the short mark; one that says
   // to ask first is not drawn
-  const caveat = caveatOf({ ...record, public_use: use })
+  const caveat = caveatOf({ ...note, public_use: use })
   if (caveat && 'hide' in caveat) return null
-  return item({ title: kindWord(collection), text: word(record.title) ?? word(record.name) ?? word(record.displayName), meta: [member.name, markOf(use, record.ai_assisted === true, hasReview(record)), caveat?.row].filter(Boolean).join(' · '), date: dateOfRecord(record), href: record.url })
+  return item({ title: kindWord(collection), text: word(note.title) ?? word(note.name) ?? word(note.displayName), meta: [member.name, markOf(use, note.ai_assisted === true, hasReview(note)), caveat?.row].filter(Boolean).join(' · '), date: dateOfRecord(note), href: note.url })
 }
 
 /** A funding entry co-fund read from a party's public pages: always shown as read, with where and when. Never an
@@ -215,16 +216,17 @@ const RULES: { [W in Why]: (raw: any) => object | null } = {
   // a note of the index among its subject's: the same record, the same rule, its title first and its library beside it
   'a note of a collection': (raw: RawRecord) => {
     const ok = isNote(raw.collection) && raw.made !== MADE ? publicRecord(raw) : null
-    if (!ok?.text || !raw.member) return null
+    const r = inFileNames(raw.collection, raw.record)
+    if (!ok?.text || !raw.member || !r) return null
     // a tile quotes nothing (Luiz, 3 Dec): a caveat is a short mark on it, never its words
-    const caveat = caveatOf({ ...raw.record, public_use: publicUse(raw.record) })
-    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(raw.record), raw.record.ai_assisted === true, hasReview(raw.record)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(raw.record.domain)?.replace(/[-_]+/g, ' ').trim()
+    const caveat = caveatOf({ ...r, public_use: publicUse(r) })
+    const out = item({ title: ok.text, text: `${raw.member.name} · ${kindWord(raw.collection)}`, meta: [markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), caveat && 'tile' in caveat ? caveat.tile : undefined].filter(Boolean).join(' · ') || undefined, date: ok.date }), shelf = word(r.domain)?.replace(/[-_]+/g, ' ').trim()
     if (shelf) out.shelf = shelf
     out.library = raw.member.name
     // its kind is its record's own (wall6): an entry, a claim, a lineage, a signal; a resource that is an address is a site
-    const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(raw.record.url) ? 'site' : undefined)
+    const k = raw.collection.split('.').pop() ?? '', kind: NoteKind | undefined = NOTE_KIND_OF[k] ?? (k === 'resource' && site(r.url) ? 'site' : undefined)
     if (kind) out.noteKind = kind
-    if (kind === 'site') out.href = site(raw.record.url)!.href // its face shows the address, and its title is the way there
+    if (kind === 'site') out.href = site(r.url)!.href // its face shows the address, and its title is the way there
     return out
   },
   'a public calendar': (raw: { summary?: unknown; start?: unknown; url?: unknown }) => {
@@ -240,8 +242,8 @@ const site = (v: unknown): { host: string; href: string } | undefined => {
 }
 /** The card of a note of the index: what it is, where and how it was read, and its review. Nothing of what it says. */
 function cardOfRecord(raw: RawRecord): WallCard | undefined {
-  const r = raw.record, title = word(r.title) ?? word(r.name) ?? word(r.displayName)
-  if (!title || !raw.member) return undefined
+  const r = inFileNames(raw.collection, raw.record), title = r ? word(r.title) ?? word(r.name) ?? word(r.displayName) : undefined
+  if (!r || !title || !raw.member) return undefined
   const caveat = caveatOf({ ...r, public_use: publicUse(r) })
   const mark = markOf(publicUse(r), r.ai_assisted === true, hasReview(r)), origin = r.provenance !== null && typeof r.provenance === 'object' ? site((r.provenance as { origin?: unknown }).origin) : undefined, at = site(r.url)
   // a card quotes nothing (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC): the standard sentence, or 'with a caveat', never its words

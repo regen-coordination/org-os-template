@@ -5,5 +5,6 @@ export const NETWORK: string
 export { leaveOffOf } from './leave-off.mjs'
 export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf } from './drafts.mjs'
 export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf } from './caveat.mjs'
+export { inFileNames } from './edition.mjs'
 export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs'
 export { handlesOf, namesOf, nameHits, pageNameProblems, phraseRes, statesAmount } from './private-fields.mjs'

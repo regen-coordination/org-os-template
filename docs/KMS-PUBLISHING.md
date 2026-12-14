@@ -106,6 +106,8 @@ What is different in an edition 2 record:
 - An origin or a peer's copy is named by its address and its hash (`source`, `via`). The hashes come from this library's own pulls, which keep them in `data/kms-cursors.json`. Where none is known, an origin goes out as an address alone (`sourceUrl`), a copy's address does not go out, and both are counted (`without_hash`).
 - Texts and lists have limits, and `resource` needs a `url`. A record that does not pass is named by its field, and the whole plan stops, as it does in edition 1.
 
+Whoever reads records reads both: an `ingest` pull, the Hub's network index and the portals' pages tell the edition from the record itself, and take the fields in the file's names. A record that says its public use in both editions is not read. A page dates a note by `createdAt` where it has one, so a note of the second edition shows the day it was published, and one of the first the day it was reviewed.
+
 One name can't hold both editions. A library that already has records under its `nsid_authority` needs a name of its own for the second one; the publish is refused otherwise, with the reason.
 
 ## standard.site documents

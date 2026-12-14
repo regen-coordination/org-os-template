@@ -7,6 +7,14 @@ import { createResolver } from './resolve.mjs';
 
 const originDid = (uri) => uri.split('/')[2];
 
+/** A peer's record in the files' own names, whichever edition of the types it is (record-map.mjs): `{ object, unverified }`.
+ *  Null for one that says both; undefined for one that is no record of a type this library knows. */
+function readOf(value, config) {
+  const schema = value && typeof value === 'object' ? fw.typeForNsid(value.$type, config.nsid_authority) : null;
+  if (!schema) return undefined;
+  return fw.readRecord(value, schema, { fields: Object.keys(fw.schemaFields(schema)) });
+}
+
 /** The hash of every record listed, and of the origin a copy of the second edition names with its own. Nothing a host gives that is no hash. */
 function hashesOf(listed) {
   const out = {};
@@ -48,6 +56,9 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
             }
           }
           if (foreign) errors.push({ did, error: `atproto: ${foreign} record${foreign === 1 ? '' : 's'} its host listed under another account, another collection or no address ${foreign === 1 ? 'was' : 'were'} not taken` });
+          // Neither is a record that says both editions of the types: nobody can read it. It is still there, so its copy is not taken back.
+          const both = listed.filter((r) => readOf(r.value, config) === null).length;
+          if (both) errors.push({ did, error: `atproto: ${both} record${both === 1 ? '' : 's'} could not be read: ${both === 1 ? 'it says' : 'they say'} both editions of the types` });
           const seen = listed.map((r) => r.uri);
           for (const u of prev.seen) if (!seen.includes(u)) retracted.push(u);
           records.push(...listed); next[did] = { rev, seen, ...(keepsHashes ? { hashes: hashesOf(listed) } : {}) };
@@ -59,19 +70,21 @@ export function createAtprotoConnector({ createClient = defaultCreateClient, res
       if (!record.value || typeof record.value !== 'object') return [];
       const { uri, value } = record;
       const schema = fw.typeForNsid(value.$type, config.nsid_authority);
-      if (!schema) return [];
-      const claimedSourceUri = typeof value.sourceUri === 'string' ? value.sourceUri : null;
+      const read = readOf(value, config);
+      if (!schema || !read) return [];
+      const { id: _theirs, ...rest } = read.object;
+      const claimedSourceUri = typeof rest.sourceUri === 'string' ? rest.sourceUri : null;
       const sourceUri = claimedSourceUri || uri;
       if (originDid(sourceUri) === config.self) return [];
       if (claimedSourceUri) {
         const claimedOriginDid = originDid(claimedSourceUri);
         if (claimedOriginDid !== originDid(uri) && (config.peers || []).includes(claimedOriginDid)) return [];
       }
-      const { $type, id, ...rest } = value;
       // Cut as a record going out is: only what the schema declares, less the private fields (the floor, line c).
       // The steward its publisher let out is kept as that publisher's word (F8 is the publisher's floor); the show rule judges it
       // again against a people list (S4).
-      return [{ schema, object: { ...fw.publicView(rest, { schema, stewards: { named: [rest.steward] } }), sourceUri, viaUri: uri } }];
+      // `unverified`: the origin it names came with no hash, so nothing shows the origin holds these words.
+      return [{ schema, ...(claimedSourceUri && read.unverified.includes('sourceUri') ? { unverified: true } : {}), object: { ...fw.publicView(rest, { schema, stewards: { named: [rest.steward] } }), sourceUri, viaUri: uri } }];
     },
   };
 }

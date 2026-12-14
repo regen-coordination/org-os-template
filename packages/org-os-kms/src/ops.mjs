@@ -328,7 +328,7 @@ export const OPS = {
         if (!dry && JSON.stringify(normalize(r.cursor)) !== JSON.stringify(normalize(current))) cursorChanges[keys[i]] = r.cursor ?? null;
         outcomes.push([keys[i], null]);
         report.connectors.push({ name: decl.name, status: 'ok', dry: r.dry, pulled: r.pulled, candidates: r.candidates, stored: r.stored, updated: r.updated, unchanged: r.unchanged,
-          collisions: r.collisions, collided: r.collided ?? [], invalid: r.invalid ?? [], retractions: r.retractions, errors: r.errors });
+          collisions: r.collisions, collided: r.collided ?? [], invalid: r.invalid ?? [], retractions: r.retractions, errors: r.errors, ...(r.unverified ? { unverified: r.unverified } : {}) });
       } catch (e) {
         if (e.code === 'NOT_IMPLEMENTED') report.connectors.push({ name: decl.name, status: 'not-implemented' });
         else {

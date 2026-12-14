@@ -41,9 +41,11 @@ export async function runConnector(connector, { config, cursor, adapter, target,
   const lastByOrigin = new Map();
   mapped.forEach((m, idx) => { if (m.object.sourceUri) lastByOrigin.set(m.object.sourceUri, idx); });
 
-  const toStore = []; const toUpdate = []; const invalid = []; const collided = []; let unchanged = 0;
-  mapped.forEach(({ schema, object }, idx) => {
+  const toStore = []; const toUpdate = []; const invalid = []; const collided = []; let unchanged = 0; let unverified = 0;
+  mapped.forEach(({ schema, object, unverified: open }, idx) => {
     if (object.sourceUri && lastByOrigin.get(object.sourceUri) !== idx) return;
+    // The origin a copy names without a hash: counted, so the keeper knows nothing shows that origin holds these words.
+    if (open) unverified++;
     // Who reviewed our copy, and when, is ours to say: no origin brings it, nor a day of its own in that field.
     const { reviewed_by: _who, last_reviewed: _day, ...said } = object;
     const base = { ...said, ai_assisted: object.ai_assisted ?? true,
@@ -84,7 +86,7 @@ export async function runConnector(connector, { config, cursor, adapter, target,
       toStore.push({ schema, object: candidate });
     }
   });
-  const report = { source, pulled: records.length, candidates: toStore.length + toUpdate.length, unchanged, invalid, stored: 0, updated: 0, collisions: collided.length, collided, cursor, retractions: 0, errors, dry };
+  const report = { source, pulled: records.length, candidates: toStore.length + toUpdate.length, unchanged, invalid, stored: 0, updated: 0, collisions: collided.length, collided, cursor, retractions: 0, errors, dry, ...(unverified ? { unverified } : {}) };
   if (dry) return report;
 
   for (const u of toUpdate) a.update(target, u.ref, { ...u.patch, ...Object.fromEntries(u.gone.map((k) => [k, undefined])) });
