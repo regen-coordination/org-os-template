@@ -20,7 +20,7 @@ org-os-kms certified draft                      [--dir <instance>]
   - `--dry` runs every pull and mapping and reports what would happen (`candidates`, `invalid`, `collided`) but stores nothing, writes no source-system card, applies no retractions, and writes no cursor (`data/kms-cursors.json` is not touched). Note that a dry run still performs the network pulls.
 - `publish` is described in section 2.
 
-The `ingest` report, per connector: `name`, `status`, `dry`, `pulled`, `candidates`, `stored`, `updated`, `unchanged`, `collisions`, `collided`, `invalid`, `retractions`, `errors`. Top level: `connectors`, `failed`, and, only when set, `warning` (unknown `--connector` name), or `error` (unusable `--connector` value, or an unreadable `data/kms-cursors.json`; nothing runs in either case).
+The `ingest` report, per connector: `name`, `status`, `dry`, `pulled`, `candidates`, `stored`, `updated`, `unchanged`, `collisions`, `collided`, `invalid`, `retractions`, `errors`, and `unverified` when it is not zero (copies that name an origin by its address alone, section 7). Top level: `connectors`, `failed`, and, only when set, `warning` (unknown `--connector` name), or `error` (unusable `--connector` value, or an unreadable `data/kms-cursors.json`; nothing runs in either case).
 
 **Exit codes.** `publish`, `ingest` and `validate` exit 1 when the result is `ok: false`: operator errors, a failed publish (failed login/apply, failed static surface, partial PDS failures) and the refused mass delete (section 2). Every other verb keeps fail-soft behaviour (exit 1 only for `{ error }` results such as an unknown verb or subcommand; e.g. `render` returns fail-soft `ok: false` deliberately and still exits 0). `ingest`'s per-connector failures are the exception described above: `ok: true`, exit 0, read `failed`/`errors`.
 
@@ -116,6 +116,8 @@ connectors:
 - `atproto.did` (as `self`), `atproto.nsid_authority` and `atproto.pds` are merged under each connector's own `config` (the connector's own keys win).
 - Cursor: `{ <did>: { rev, seen } }`. A peer whose commit `rev` is unchanged is skipped. A peer's full record list is compared to `seen` to detect retractions. A library that publishes the types' second edition (`atproto.edition: 2`) also keeps `hashes` there, each record's address with its hash, since its own records name an origin by both; a peer read before that is read once more. A per-peer failure goes into the connector's `errors` and the other peers continue.
 - Inbound records are treated as untrusted: they are passed through the same projection (private fields dropped), the peer's `id` is not kept, records claiming your own DID as origin are ignored, and a record that claims another listed peer as its origin is ignored.
+- **Both editions of the types are read**, and an entry gives the same local object from either: a record says which it is by its own field names (`public_use` or neither: the first; `publicUse`: the second). One that says both can't be read: it is not taken, the peer's `errors` count it, and a copy already held stays. A field of the second edition that no schema knows is left out.
+- A record may name the origin it was copied from. With the origin's hash (the second edition's `source`) the two can be compared; with an address alone (the first edition's `sourceUri`, the second's `sourceUrl`) nothing shows that the origin holds these words, and the report counts it as `unverified`.
 
 ## 8. Static JSON sources (`static-json` connector)
 

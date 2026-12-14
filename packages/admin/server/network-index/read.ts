@@ -13,10 +13,14 @@
 // ORG_OS_NETWORK_LEAVE_OFF, else the one a person keeps on the portals' screen. The keeper's database holds everyone, so with
 // no list nothing of it is shown; a snapshot was written with one. A list that cannot be read, is not one, or holds a request
 // that cannot be told, shows nothing: never everybody.
+//
+// A library's record comes out in the file's names, whichever edition of the types it was published in (the show rule's
+// edition.mjs), so no screen asks which. One that says both editions can't be read, and is skipped.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { leaveOffOf, type LeaveOff } from '../../../show-rule/src/leave-off.mjs'
+import { inFileNames } from '../../../show-rule/src/edition.mjs'
 import { readingAge } from '../../lib/federation/shelf.mjs'
 import type { IndexRecord } from '../../lib/federation/window.mjs'
 import { NETWORK } from '../../../show-rule/src/namespace.mjs'
@@ -93,7 +97,9 @@ function readSnapshotDir(dir: string): { index: NetworkIndex } | { problem: stri
       const uri = text(r.uri)
       const parts = uri ? partsOf(uri) : null
       if (!uri || !parts) continue
-      records.push({ uri, did: text(r.did) ?? parts.did, collection: parts.collection, rkey: parts.rkey, cid: text(r.cid), firstSeen: text(r.firstSeen), value: r.value })
+      const value = inFileNames(parts.collection, r.value)
+      if (value === null) continue
+      records.push({ uri, did: text(r.did) ?? parts.did, collection: parts.collection, rkey: parts.rkey, cid: text(r.cid), firstSeen: text(r.firstSeen), value })
     }
   }
   records.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
@@ -182,8 +188,10 @@ function readWhole(path: string | null): { index: NetworkIndex } | { problem: st
     for (const r of db.prepare('SELECT uri, did, collection, rkey, cid, record_json FROM records ORDER BY uri').all() as Record<string, unknown>[]) {
       let value: unknown
       try { value = JSON.parse(String(r.record_json)) } catch { continue }
-      if (!value || typeof value !== 'object' || Array.isArray(value)) continue
-      records.push({ uri: String(r.uri), did: String(r.did), collection: String(r.collection), rkey: String(r.rkey), cid: text(r.cid), firstSeen: null, value: value as Record<string, unknown> })
+      if (!isObject(value)) continue
+      const named = inFileNames(String(r.collection), value)
+      if (named === null) continue
+      records.push({ uri: String(r.uri), did: String(r.did), collection: String(r.collection), rkey: String(r.rkey), cid: text(r.cid), firstSeen: null, value: named })
     }
     return { index: { source: 'sqlite', rebuiltAt: text(meta?.value), members, records } }
   } catch {

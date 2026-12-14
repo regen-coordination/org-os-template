@@ -270,6 +270,8 @@ export function readRecord(record, schema, { fields = [] } = {}) {
       for (const [inner, n] of Object.entries(BLOCKS[k] ?? {})) if (there(v, n.to)) object[k][inner] = v[n.to];
     } else object[k] = v;
   }
+  // the AI mark is never cleared: one spelled the old way in a new record still counts, though nothing else so spelled does
+  if (said.ai_assisted === true) object.ai_assisted = true;
   if (object.sourceUri === undefined && schema !== NO_HEADER && typeof said.sourceUrl === 'string') { object.sourceUri = said.sourceUrl; if (said.sourceUrl.startsWith('at://')) unverified.push('sourceUri'); }
   // a file's `type` is its schema, and a record's is its own type name
   if (object.type === undefined && typeof schema === 'string') object.type = schema;

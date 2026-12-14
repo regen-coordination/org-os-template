@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { FROM_A_TEST, type Admitted, type BoardKind, type WallItem } from '../../../../../portals/src/model.ts'
 import { PortalConfigError } from '../../config.ts'
 import { leaveOffOf as judge } from '../../../../../show-rule/src/leave-off.mjs'
+import { inFileNames } from '../../../../../show-rule/src/edition.mjs'
 import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
@@ -197,7 +198,9 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
   const roster: Member[] = rosterRows.map(m => ({ name: m.did && tests.includes(m.did) ? m.name + FROM_A_TEST : m.name, did: m.did ?? '', ...(m.connect === false ? { connect: false } : {}) }))
   const byDid = new Map(roster.filter(m => m.did).map(m => [m.did, m]))
   const index: Member = { name: 'the index', did: '' }
-  const records: RawRecord[] = rows.flatMap(r => { try { return [{ member: byDid.get(r.did), collection: r.collection, uri: r.uri, record: JSON.parse(r.record_json) as Record<string, unknown> }] } catch { return [] } })
+  // a library's record is read in the file's names, whichever edition of the types it is, so what a board counts or joins by
+  // (its subject, its date) is one name; one that says both editions is not read
+  const records: RawRecord[] = rows.flatMap(r => { try { const record = inFileNames(r.collection, JSON.parse(r.record_json) as Record<string, unknown>); return record === null ? [] : [{ member: byDid.get(r.did), collection: r.collection, uri: r.uri, record }] } catch { return [] } })
   /** The records the rule lets through, each with its raw read beside it for counting and joining. */
   const admitted = records.flatMap(raw => { const a = admit('published to the index', raw); return a ? [{ raw, a }] : [] })
   const synth = (member: Member, kind: string, fields: WallItem) => admit('published to the index', { member, collection: '', uri: '', record: fields as Record<string, unknown>, made: MADE })

@@ -141,3 +141,8 @@ test('the map imports nothing, so a page can take it without the toolkit', () =>
   assert.doesNotMatch(src, /^\s*import\s/m); assert.doesNotMatch(src, /\bimport\(/); assert.doesNotMatch(src, /\bBuffer\b|\bprocess\b/);
   assert.equal(schemaOfName('encyclopediaEntry'), 'encyclopedia-entry');
 });
+
+test('the AI mark is never cleared by a spelling: the files’ own in an edition-2 record still counts, and nothing else so spelled does', () => {
+  const back = readRecord({ publicUse: 'reviewed-for-explanation', title: 'T', maturity: 'reviewed', ai_assisted: true, last_reviewed: '2026-03-09', domain: 'soil' }, 'resource');
+  assert.deepEqual(back.object, { title: 'T', maturity: 'reviewed', public_use: 'reviewed-for-explanation', ai_assisted: true, type: 'resource' });
+});

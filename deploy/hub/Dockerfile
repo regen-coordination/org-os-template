@@ -20,10 +20,10 @@ COPY schemas/ schemas/
 COPY scripts/ scripts/
 # The shared AT Proto core (line c): imported by the Hub by a relative path; Node's built-ins only.
 COPY packages/atproto-core/ packages/atproto-core/
-# The show rule and the floor's two lists it imports (line c); no install either.
+# The show rule and the two toolkit modules it imports (line c, AT 4a): the floor's lists and the record map; no install either.
 COPY packages/show-rule/ packages/show-rule/
 COPY packages/portals/ packages/portals/
-COPY packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs
+COPY packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/record-map.mjs packages/toolkit-framework/src/
 WORKDIR /build/packages/admin
 COPY packages/admin/package.json packages/admin/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -46,6 +46,7 @@ COPY --from=build /build/packages/atproto-core/ packages/atproto-core/
 COPY --from=build /build/packages/show-rule/ packages/show-rule/
 COPY --from=build /build/packages/portals/ packages/portals/
 COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs
+COPY --from=build /build/packages/toolkit-framework/src/record-map.mjs packages/toolkit-framework/src/record-map.mjs
 # Hosted by default; the proxy in front sets the client's address (ORG_OS_TRUST_PROXY); the deploy key and the backup
 # public key are read-only files the platform provides (GIT_SSH_COMMAND names the key; override it to where yours is).
 ENV ORG_OS_HOSTED=1 \

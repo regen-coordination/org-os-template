@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createAtprotoConnector } from '../src/atproto/connector.mjs';
 
 const AUTH = 'xyz.regencoordination.kb'; const RES = `${AUTH}.resource`; const SS = `${AUTH}.sourceSystem`;
@@ -109,4 +112,54 @@ test('pull: a record a host lists under another account or collection is not tak
   assert.equal(out.errors.length, 1); assert.equal(out.errors[0].did, 'did:plc:a');
   assert.match(out.errors[0].error, /3 records .* not taken/);
   assert.doesNotMatch(out.errors[0].error, /victim/, 'the report does not repeat an address a host made up');
+});
+
+// ---- both editions of the types (AT 4a, R1 to R3): the same invented entry, whichever names its record has ----
+import { toRecord, nsidFor, ALL_TYPES, runConnector } from '../src/framework.mjs';
+import { full, AUTH as KB, CID } from '../../toolkit-framework/test/fixtures/invented-entries.mjs';
+
+const PEER = 'did:plc:inventedlibrary000000000'; const cfgKb = { self: 'did:plc:me', nsid_authority: KB, peers: [PEER], pds: 'https://pds.example', resolve: false };
+const recordIn = (schema, edition) => { const nsid = nsidFor(schema, KB); const entry = full(schema);
+  return { uri: `at://${PEER}/${nsid}/k1`, cid: CID, value: toRecord(entry, nsid, { schema, stewards: { named: [entry.steward] }, edition, record: edition === 2 ? { createdAt: '2026-05-01T10:00:00.000Z', hashes: new Map([[entry.sourceUri, CID], [entry.viaUri, CID]]) } : undefined }) }; };
+const mapOne = (record) => createAtprotoConnector({ createClient: () => ({}) }).map(record, cfgKb)[0];
+
+test('R1: the same entry in each edition gives the same object, for every type; only the origin with no hash is unverified', () => {
+  for (const schema of ALL_TYPES) {
+    const one = mapOne(recordIn(schema, 1)); const two = mapOne(recordIn(schema, 2));
+    assert.deepEqual(two.object, one.object, schema); assert.equal(two.schema, schema); assert.equal('unverified' in two, false, schema);
+    assert.equal(one.unverified, schema === 'public-use-boundary' ? undefined : true, schema);
+  }
+  const { source, ...rest } = recordIn('resource', 2).value; // the same origin, no hash known when it was published
+  const bare = mapOne({ ...recordIn('resource', 2), value: { ...rest, sourceUrl: source.uri } });
+  assert.deepEqual(bare.object, mapOne(recordIn('resource', 1)).object); assert.equal(bare.unverified, true);
+});
+
+test('R3, A4: a field of the second edition no schema knows is left out, and so is a private one in either spelling', () => {
+  const clean = mapOne(recordIn('resource', 2)); const r = recordIn('resource', 2);
+  const more = mapOne({ ...r, value: { ...r.value, shelfLife: 3, zz_new: 'x', notes: 'PRIVATE', reviewedBy: 'PRIVATE', reviewed_by: 'PRIVATE', reviewNeeds: 'PRIVATE', consentNote: 'PRIVATE', provenance: { ...r.value.provenance, surfacedBy: 'PRIVATE', surfaced_by: 'PRIVATE' } } });
+  assert.deepEqual(more.object, clean.object); assert.equal(JSON.stringify(more).includes('PRIVATE'), false);
+});
+
+test('the rules on an origin hold in the second edition too: our own is not taken, nor one another listed peer publishes itself', () => {
+  const from = (did) => { const r = recordIn('resource', 2); return { ...r, value: { ...r.value, source: { uri: `at://${did}/${KB}.resource/o`, cid: CID } } }; };
+  assert.equal(mapOne(from('did:plc:me')), undefined);
+  const c = createAtprotoConnector({ createClient: () => ({}) });
+  assert.deepEqual(c.map(from('did:plc:q'), { ...cfgKb, peers: [PEER, 'did:plc:q'] }), []);
+});
+
+test('a record that says both editions is not taken: the peer’s report counts it, and a copy already held is not taken back', async () => {
+  const good = recordIn('resource', 2); const both = { ...recordIn('resource', 2), uri: `${good.uri}-2` }; both.value = { ...both.value, title: 'Both', public_use: 'ok-with-caveat' };
+  const other = { ...good, uri: `${good.uri}-3`, value: { title: 'No type of its own' } };
+  const c = createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r2', records: [good, both, other] } }) });
+  assert.deepEqual(c.map(both, cfgKb), []);
+  const out = await c.pull(cfgKb, { cursor: { [PEER]: { rev: 'r1', seen: [good.uri, both.uri] } } });
+  assert.deepEqual(out.retracted, []); assert.deepEqual(out.cursor[PEER].seen, [good.uri, both.uri, other.uri]);
+  assert.deepEqual(out.errors, [{ did: PEER, error: 'atproto: 1 record could not be read: it says both editions of the types' }]);
+});
+
+test('a pull counts the copies whose origin came with no hash', async () => {
+  const c = createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r1', records: [recordIn('resource', 1), recordIn('signal', 2)] } }) });
+  const run = (connector) => runConnector(connector, { config: cfgKb, cursor: null, adapter: 'repo-data', target: mkdtempSync(join(tmpdir(), 'kms-both-')), dry: true });
+  const report = await run(c); assert.equal(report.pulled, 2); assert.equal(report.unverified, 1);
+  assert.equal('unverified' in await run(createAtprotoConnector({ createClient: fakeClient({ [PEER]: { rev: 'r1', records: [recordIn('signal', 2)] } }) })), false);
 });

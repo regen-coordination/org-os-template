@@ -105,3 +105,26 @@ test('caveat: none written draws the standard line; its own is one line, cut; on
   assert.equal(caveatOf(null), null);
   assert.ok(floor.PUBLISHABLE_PUBLIC_USE.includes(WITH_CAVEAT));
 });
+
+// A library's record in either edition of the types (AT 4a, R1 and A8): one reading, in the file's names.
+import { inFileNames } from '../src/index.mjs';
+
+const CLAIM = 'example.invented.kb.claimEvidence';
+const newer = { $type: CLAIM, title: 'A', claim: 'C.', publicUse: WITH_CAVEAT, maturity: 'reviewed', aiAssisted: true, lastReviewed: '2026-03-09T00:00:00.000Z', subjects: ['soil'], createdAt: '2026-05-01T10:00:00.000Z', notKnown: 'x' };
+
+test('editions: a record of the second is read in the file\'s names, less what no schema knows; the marks and the caveat read it', () => {
+  const r = inFileNames(CLAIM, newer);
+  assert.deepEqual(r, { title: 'A', claim: 'C.', public_use: WITH_CAVEAT, maturity: 'reviewed', ai_assisted: true, last_reviewed: '2026-03-09', domain: 'soil', type: 'claim-evidence', createdAt: '2026-05-01T10:00:00.000Z' });
+  assert.equal(hasReview(r), true); assert.equal(hasReview(newer), false); assert.equal(markOf(r.public_use, r.ai_assisted === true, hasReview(r)), UNCLEAR);
+  assert.deepEqual(caveatOf(r), { row: CAVEAT_MARK, tile: CAVEAT_MARK, open: CAVEAT_UNWRITTEN });
+});
+
+test('editions: one of the first, one with no public use and one that is no library\'s come back as they were, and asking twice changes nothing', () => {
+  for (const [c, r] of [[CLAIM, { title: 'A', public_use: UNREVIEWED, domain: 'soil' }], [CLAIM, { title: 'A' }], [`${NETWORK}.need`, { title: 'A', publicUse: 'x', public_use: 'y' }], ['app.certified.actor.organization', { displayName: 'A' }]]) assert.equal(inFileNames(c, r), r);
+  const once = inFileNames(CLAIM, newer); assert.equal(inFileNames(CLAIM, once), once);
+});
+
+test('editions: one that says both is not read, the two agreeing or not; nor is what is no record', () => {
+  for (const u of [WITH_CAVEAT, UNREVIEWED]) assert.equal(inFileNames(CLAIM, { ...newer, public_use: u }), null);
+  for (const r of [null, 'x', []]) assert.equal(inFileNames(CLAIM, r), null);
+});
