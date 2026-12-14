@@ -84,7 +84,9 @@ function planWithheldClaims({ items, bindings, config, shared }) {
     const cut = carryClaim(object, cutToPublicFields(schema, object));
     return { schema, ref, object: { type: schema, id: slug, ...cut } };
   });
-  const plan = planPublish({ items: planItems, all: items, manifest: { version: 1, objects: {} }, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher });
+  const plan = planPublish({ items: planItems, all: items, manifest: { version: 1, objects: {} }, did: at.did, authority: at.nsid_authority, edition: at.edition, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher });
+  // A plan refused whole (an edition that is none) judged no claim: none is written, rather than all.
+  if (plan.refused) for (const { schema, ref } of planItems) out.set(`${schema}|${slugFromRef(ref)}`, `claim withheld: ${plan.errors[0].errors[0]}`);
   for (const w of plan.withheld) out.set(`${w.type}|${w.slug}`, w.reason);
   return out;
 }

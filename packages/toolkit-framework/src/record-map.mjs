@@ -162,6 +162,9 @@ export const recordOnly = (schema) => ({ ...(schema === NO_HEADER ? {} : RECORD_
 export const requiredOf = (schema) => (!isMapped(schema) ? undefined : schema === NO_HEADER ? [...REQUIRED[schema]] : [...HEADER_REQUIRED, ...REQUIRED[schema]]);
 export const HEADER_NEEDS = HEADER_REQUIRED;
 
+/** The fields of a schema that hold other records' addresses: `[file name, 'addresses' | 'address']` each. */
+export const addressFields = (schema) => (isMapped(schema) ? Object.entries(TYPES[schema]).filter(([, m]) => m?.as === 'addresses' || m?.as === 'address').map(([k, m]) => [k, m.as]) : []);
+
 /** A field's name in a record, whoever declared it: the map's, a claim's mark, or (an extension pack's) its own in camelCase. */
 export function nameOf(schema, field) {
   const m = recordField(schema, field);

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import * as fw from './framework.mjs';
 import { loadKmsConfig } from './config.mjs';
 import { bridge, bridgeAsync, bridgeNeedsSharedLexicons } from './registry-bridge.mjs';
-import { readCursors, writeCursors, cursorKeys } from './cursors.mjs';
+import { readCursors, writeCursors, cursorKeys, knownHashes } from './cursors.mjs';
 import { recordRead } from './reads.mjs';
 import { renderDashboardSection, renderSiteData } from './render.mjs';
 import { checkPeers } from './federate.mjs';
@@ -153,10 +153,12 @@ export const OPS = {
     let surfaceItems = items; // what the static API and the pages show: less any entry withheld (below)
     // An entry withheld whole, by slug, type and reason; what the floor left out, by field name and count, never a value (F6);
     // and how many go out without the caveat their mark asks for.
-    const sayFloor = ({ dropped, caveat_missing, entries }) => {
+    const sayFloor = ({ dropped, caveat_missing, entries, dropped_links = {}, without_hash = {} }) => {
       if (entries.length) report.withheld = { ...(report.withheld ?? {}), entries: entries.length, entry_details: entries.map(({ slug, type, reason }) => ({ slug, type, reason })) };
       if (Object.keys(dropped).length) report.dropped = dropped;
       if (caveat_missing) report.caveat_missing = caveat_missing;
+      if (Object.keys(dropped_links).length) report.dropped_links = dropped_links;
+      if (Object.keys(without_hash).length) report.without_hash = without_hash;
     };
     if (at?.did && at?.pds && at?.nsid_authority) {
       // In a store whose file name IS the type (repo-data; what `export` writes into a public plane), an
@@ -164,7 +166,14 @@ export const OPS = {
       // objects on disk are not rewritten.
       const records = items.map((it) => (it.object.type ? it : { ...it, object: { type: it.schema, ...it.object } }));
       const shared = await loadSharedLexicons(config.packs);
-      const plan = planPublish({ items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher,
+      // The types' edition is the library's to ask for (atproto.edition; absent = 1). Edition 2 refers to a record by its address and its
+      // hash, and the hashes its pulls kept are beside the cursors: a file that can't be read refuses, as ingest does.
+      let second = {};
+      if (at.edition === 2) {
+        try { second = { hashes: knownHashes(readCursors(dir)), originals: identified, now: deps.now?.() }; }
+        catch (e) { return { ok: false, report: { ...report, refused: 'cursors', reason: `${e.message} Nothing was published.` } }; }
+      }
+      const plan = planPublish({ edition: at.edition, ...second, items: records, all, manifest, did: at.did, authority: at.nsid_authority, shared, publishClaims: config.publish?.claims === true, claimPublisher: config.publish?.claim_publisher,
         stewards: stewardsFor(config, records), requireCaveat: config.publish?.require_caveat === true });
       if (!plan.ok) return { ok: false, report: { ...report, errors: plan.errors } };
       // A claim whose shared lexicon has no claim marks is withheld by the plan (src/atproto/publish.mjs): counted with the floor's claims, and named.
@@ -295,7 +304,7 @@ export const OPS = {
     if (typeof only === 'string' && !declared.some((d) => d.name === only)) {
       return { ok: true, report: { connectors: [], failed: 0, warning: `no declared connector named ${only}` } };
     }
-    const shared = { self: config.atproto?.did, nsid_authority: config.atproto?.nsid_authority, pds: config.atproto?.pds };
+    const shared = { self: config.atproto?.did, nsid_authority: config.atproto?.nsid_authority, pds: config.atproto?.pds, ...(config.atproto?.edition === 2 ? { edition: 2 } : {}) };
     const report = { connectors: [], failed: 0 };
     let stored;
     try { stored = readCursors(dir); } catch (e) { return { ok: false, report: { connectors: [], failed: 0, error: e.message } }; }
