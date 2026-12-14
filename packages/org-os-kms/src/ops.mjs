@@ -193,6 +193,10 @@ export const OPS = {
       const entriesOut = plan.withheld.filter((w) => !w.reason.startsWith('claim withheld'));
       if (claimsOut.length) report.withheld = { ...(report.withheld ?? {}), claims: (report.withheld?.claims ?? 0) + claimsOut.length, claim_details: claimsOut.map(({ slug, type, reason }) => ({ slug, type, reason })) };
       sayFloor({ ...plan, entries: entriesOut });
+      // Records on the account that this publish takes down for a reason the plan gives: by type and reason, counted, before anything is applied.
+      const down = new Map();
+      for (const { type, reason } of plan.delete) if (reason) { const k = `${type}|${reason}`; down.set(k, { type, reason, count: (down.get(k)?.count ?? 0) + 1 }); }
+      if (down.size) report.taken_down = [...down.values()];
       const counts = { created: plan.create.length, updated: plan.update.length, deleted: plan.delete.length, skipped: plan.skip.length, ...(plan.orphans.length ? { orphans: plan.orphans.length } : {}) };
       const ssBase = ss?.ok ? { publication: ss.publication.action, created: ss.create.length, updated: ss.update.length, deleted: ss.delete.length, skipped: ss.skip.length, withheld: ss.withheld, warnings: ss.warnings } : null;
       if (ss) report.standard_site = ss.ok ? { status: 'planned', ...ssBase } : { status: 'invalid', errors: ss.errors };
