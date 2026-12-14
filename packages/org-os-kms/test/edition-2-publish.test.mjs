@@ -217,13 +217,20 @@ test('P6: a hash that is none is not kept, and the publish reads the hashes the 
   assert.equal(res.ok, true, JSON.stringify(res.report)); assert.deepEqual(puts[0].record.source, { uri: origin, cid: CID }); assert.equal('without_hash' in res.report, false);
 });
 
-test('G13: a source system and a boundary go out only where the library opts in, under the new names; nothing else asks for it', async () => {
-  const files = { resource: { a: entry() }, 'source-system': { card: { title: 'A forum', type: 'forum', public_use: 'ok-with-caveat', caveat: 'Read once.', steward: 'Seed store', return_path: 'A post' } },
-    'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'A rule', review_type: 'assembly' } } };
+test('G13: a source system goes out only where the library opts in, under its new names; nothing else asks for it', async () => {
+  const files = { resource: { a: entry() }, 'source-system': { card: { title: 'A forum', type: 'forum', public_use: 'ok-with-caveat', caveat: 'Read once.', steward: 'Seed store', return_path: 'A post' } } };
   const sent = async (publish) => { const puts = []; const res = await OPS.publish.run({ dir: library(files, { publish: { static: false, stewards: ['Seed store'], ...publish } }), flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
     assert.equal(res.ok, true, JSON.stringify(res.report)); return Object.fromEntries(puts.map((p) => [p.collection.slice(AUTH.length + 1), p.record])); };
   assert.deepEqual(Object.keys(await sent({})), ['resource']);
-  const all = await sent({ types_opt_in: ['source-system', 'public-use-boundary'] });
-  assert.deepEqual(Object.keys(all).sort(), ['publicUseBoundary', 'resource', 'sourceSystem']);
-  assert.equal(all.sourceSystem.systemType, 'forum'); assert.equal(all.sourceSystem.returnPath, 'A post'); assert.equal(all.publicUseBoundary.reviewType, 'assembly'); assert.equal('public_use' in all.publicUseBoundary, false);
+  const all = await sent({ types_opt_in: ['source-system'] });
+  assert.deepEqual(Object.keys(all).sort(), ['resource', 'sourceSystem']); assert.equal(all.sourceSystem.systemType, 'forum'); assert.equal(all.sourceSystem.returnPath, 'A post');
+});
+
+test('G13: a library that holds a boundary is judged by the canon gate, which lets no boundary out, opted in or not, as in the first edition', async () => {
+  const files = { resource: { a: entry() }, 'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'repos/Field-book/rule.md', review_type: 'assembly' } } };
+  for (const edition of [1, 2]) {
+    const puts = []; const res = await OPS.publish.run({ dir: library(files, { edition, publish: { static: false, types_opt_in: ['public-use-boundary'] } }), flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
+    assert.equal(res.ok, true, JSON.stringify(res.report)); assert.deepEqual(puts, []);
+    assert.deepEqual(res.report.canonGate.by_reason, { 'no source_lineage': 1, 'structurally a public-use-boundary record (never rendered)': 1 });
+  }
 });
