@@ -1,0 +1,79 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build, type InlineConfig, type Rollup } from 'vite'
+import { describe, expect, it } from 'vitest'
+import { drawn } from '@org-os/portals/installed'
+import { LIBRARY_PACKAGES } from '../../lib/library-packages.mjs'
+import { notInstalled } from '../../scripts/installed.mjs'
+import { mkdtempSync } from './made.ts'
+
+/** Line d, first commit: the portals engine has its own install and the Hub reaches it by name. What must hold is C1 to C8 of its
+ *  brief; C1's other half is packages/portals/tests/installed.test.ts, C2's other half app/src/portal/engine.test.ts. */
+const ADMIN = fileURLToPath(new URL('../../', import.meta.url)), PACKAGES = join(ADMIN, '..')
+const json = (...p: string[]) => JSON.parse(readFileSync(join(PACKAGES, ...p), 'utf8'))
+
+describe('C1: the Hub reaches the engine by its name', () => {
+  it('in a test, and in a process of its own, as the Hub’s server runs', () => {
+    const html = '<button type="button">Seeds: 0</button>'
+    expect(drawn('title: Seeds')).toBe(html)
+    const script = "import('@org-os/portals/installed').then(m => process.stdout.write(m.drawn('title: Seeds')))"
+    expect(execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { cwd: ADMIN, encoding: 'utf8' })).toBe(html)
+  })
+  it('its lock file and the Hub’s say the same of what the engine needs', () => {
+    const said = json('admin', 'package-lock.json').packages['../portals'], own = json('portals', 'package.json')
+    for (const k of ['dependencies', 'devDependencies', 'peerDependencies']) expect(said[k], k).toEqual(own[k])
+  })
+})
+
+describe('C2: one React in the Hub’s bundle', () => {
+  /** Each folder a package was bundled from. */
+  const copies = async (name: string, config: InlineConfig) => {
+    const out = await build({ ...config, root: join(ADMIN, 'app'), logLevel: 'silent', build: { write: false, minify: false, rollupOptions: { input: fileURLToPath(new URL('./engine.entry.ts', import.meta.url)) } } }) as Rollup.RollupOutput
+    const ids = out.output.flatMap(o => (o.type === 'chunk' ? o.moduleIds : []))
+    return [...new Set(ids.flatMap(id => new RegExp(`([^\\0]*)/node_modules/${name}/`).exec(id)?.[1] ?? []))].map(p => p.split('/').pop())
+  }
+  it('under the app’s own settings, react and react-dom come once, from the Hub; without them there would be two', async () => {
+    const app = { configFile: join(ADMIN, 'app', 'vite.config.ts') }
+    for (const name of ['react', 'react-dom']) expect(await copies(name, app), name).toEqual(['admin'])
+    expect((await copies('react', { configFile: false })).sort()).toEqual(['admin', 'portals'])
+  })
+})
+
+describe('C3: what a library vendors is as it was', () => {
+  it('none of its packages imports another by name: a copied folder has no install to find it in', () => {
+    const named: string[] = []
+    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && /(?:from|import|require)\s*\(?\s*['"]@(?:org-os|regen-commons)\//.test(readFileSync(p, 'utf8'))) named.push(p) } }
+    for (const p of LIBRARY_PACKAGES) walk(join(PACKAGES, p))
+    expect(LIBRARY_PACKAGES.length).toBeGreaterThan(3); expect(named).toEqual([])
+  })
+})
+
+describe('C6: a checkout installed by half is told what is missing', () => {
+  const checkout = (...have: string[]) => { const dir = mkdtempSync(join(tmpdir(), 'portal-in-')); for (const p of have) { mkdirSync(join(dir, p), { recursive: true }); writeFileSync(join(dir, p, 'package.json'), '{}') } return dir }
+  const HUB = 'admin/node_modules/@org-os/portals', ENGINE = ['react', 'react-dom', 'yaml'].map(n => `portals/node_modules/${n}`)
+  it('the engine’s, the Hub’s, or both, each with its command; nothing when both are there', () => {
+    expect(notInstalled(checkout(HUB, ...ENGINE))).toBeNull()
+    expect(notInstalled(checkout(HUB))).toBe("The portals engine's packages are not installed. From the top folder, run: npm ci --prefix packages/portals")
+    expect(notInstalled(checkout(HUB, ENGINE[0]!))).toMatch(/^The portals engine's packages are not installed/)
+    expect(notInstalled(checkout(...ENGINE))).toBe("The Hub's packages are not installed. From the top folder, run: npm ci --prefix packages/admin")
+    expect(notInstalled(checkout())).toBe("The Hub's packages and the portals engine's packages are not installed. From the top folder, run: npm ci --prefix packages/admin && npm ci --prefix packages/portals")
+    expect(notInstalled(PACKAGES)).toBeNull()
+  })
+  it('it is asked before the Hub is built, worked on or asked for a portal, and starting or opening one builds it', () => {
+    const { scripts } = json('admin', 'package.json')
+    for (const k of ['prebuild', 'predev', 'preportal']) expect(scripts[k], k).toBe('node scripts/installed.mjs')
+    for (const k of ['start', 'open']) expect(scripts[k], k).toMatch(/^npm run build && /)
+  })
+})
+
+describe('C5: the check on GitHub', () => {
+  it('installs the engine with npm ci and runs its tests', () => {
+    const flow = readFileSync(join(PACKAGES, '..', '.github', 'workflows', 'validate.yml'), 'utf8')
+    expect(flow).toContain('- name: Install portals dependencies\n        working-directory: packages/portals\n        run: npm ci\n')
+    expect(flow).toContain('- name: Portals tests\n        working-directory: packages/portals\n        run: npm test\n')
+    expect(flow).not.toMatch(/run: npm install/)
+  })
+})

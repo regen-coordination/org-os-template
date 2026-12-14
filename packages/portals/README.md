@@ -2,13 +2,27 @@
 
 The portals engine as its own package (line c, step c: `docs/temp/2026-12-08-portals-taskforce/STEP-C-package.md` in
 lf-work-os). What a page may show is decided by `@org-os/show-rule`, imported, never copied or passed in. Reached by
-relative paths until line d, when it becomes an npm package with the organisation's name.
+relative paths, and since line d by its name too (`@org-os/portals`, a package beside admin: `file:../portals`).
+
+## Its install
+
+    npm ci --prefix packages/portals
+    npm test --prefix packages/portals
+
+It has its own `package.json`, lock file and `node_modules`, and is not an npm workspace: a workspace would put this
+folder's packages in the root's install, which the packages a library copies also read from. `yaml` is a dependency;
+`react` and `react-dom` are peers, so whoever draws with the engine brings them. npm installs peers here too, which is how
+the engine's own tests and the server find them.
+
+**One React in anything that renders together.** Admin's Vite and Vitest settings say `dedupe: ['react', 'react-dom']`: what
+the Hub draws of the engine's is drawn with the Hub's React, in its bundle and its tests. What is drawn to a string on
+the server must be drawn by a file here, start to end, as `src/installed.ts` does: a component of this folder passed to
+admin's own `renderToString` outside Vite would meet two.
 
 ## What has moved
 
-Step c moves only what imports no npm package (p7D's ruling, 12 Dec 2026, 06:40 UTC): a file here cannot reach
-`react` or `yaml`, which are installed only in `packages/admin/node_modules`, and there is no second install and no
-symlink. Each moved file left a re-export at its old path in admin, so no caller changed.
+Step c moved only what imports no npm package (p7D's ruling, 12 Dec 2026, 06:40 UTC): a file here could not reach
+`react` or `yaml` then. Each moved file left a re-export at its old path in admin, so no caller changed.
 
 | Here | Was (in `packages/admin/`) |
 |---|---|
@@ -23,10 +37,9 @@ symlink. Each moved file left a re-export at its old path in admin, so no caller
 `membrane.ts` still names two types of admin's `shape.ts` (`ListItem`, `ShelfNote`): an `import type`, erased when it
 runs. They move with `shape.ts`.
 
-## What stays in admin until line d, and why
+## What is still in admin, and why it stayed
 
-Line d's first commit is the real install (an npm workspace, decided there with the portals repository). This list is
-its checklist.
+Line d's first commit is the install above; it moved no file. This list is what moves next.
 
 | File (in `packages/admin/`) | Why it stays |
 |---|---|

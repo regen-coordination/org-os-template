@@ -16,8 +16,9 @@ packages/atproto-core/test
 # The show rule (line c), and the one floor module it imports (the floor's two lists; no imports of its own).
 !packages/show-rule
 packages/show-rule/test
-# The portals engine, moving out of admin (line c, step c); its tests stay out.
+# The portals engine, moving out of admin (line c, step c); its tests stay out, and the image installs its packages itself.
 !packages/portals
+packages/portals/node_modules
 packages/portals/tests
 !packages/toolkit-framework/src/floor-lists.mjs
 **/*.key

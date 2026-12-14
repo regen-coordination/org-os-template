@@ -8,6 +8,13 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### The portals engine has an install of its own
+
+**Upgrading**
+
+- Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. Nothing a person sees changes.
+- The Hub's image installs both itself.
+
 ### Hardening after round two
 
 **Changed. This changes what is published**

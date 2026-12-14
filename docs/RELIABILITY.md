@@ -81,7 +81,7 @@ The operator resolves divergences by hand. There is no merge tooling.
 6. Berd skills mirror in sync (`sync-skills-berd.mjs --check`) — framework repository only.
 7. `clone:framework --dry` against `tests/fixtures/instance-config.yaml`, into a temporary directory — skipped if the script is missing.
 8. `node --test tests/**/*.test.mjs`.
-9. `test:admin` — skipped, with the install command, if `packages/admin` or its dependencies are absent.
+9. `test:admin` — skipped, with the install command, if `packages/admin`, its dependencies or the portals engine's (`packages/portals`) are absent.
 
 A check whose script does not exist, or that does not apply to an instance, is reported as skipped rather than failed. `--verbose` shows each check's output; `--skip a,b` skips by key (`divergence`, `berd`, `clone`, `tests`, `admin`).
 

@@ -22,6 +22,10 @@ COPY scripts/ scripts/
 COPY packages/atproto-core/ packages/atproto-core/
 # The show rule and the floor's two lists it imports (line c); no install either.
 COPY packages/show-rule/ packages/show-rule/
+# The portals engine and its own install (line d), without what only its tests and types need; React is one of its peers, so
+# it is kept. The Hub's install below links to this folder and does not install it.
+COPY packages/portals/package.json packages/portals/package-lock.json packages/portals/
+RUN npm ci --omit=dev --prefix packages/portals --no-audit --no-fund
 COPY packages/portals/ packages/portals/
 COPY packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs
 WORKDIR /build/packages/admin
@@ -44,7 +48,9 @@ COPY --from=build /build/scripts/ scripts/
 COPY --from=build /build/packages/admin/ packages/admin/
 COPY --from=build /build/packages/atproto-core/ packages/atproto-core/
 COPY --from=build /build/packages/show-rule/ packages/show-rule/
+# with its node_modules: production packages only (above); the image is not built when the engine can't reach them
 COPY --from=build /build/packages/portals/ packages/portals/
+RUN cd packages/portals && node --input-type=module -e "await Promise.all(['yaml', 'react', 'react-dom/server'].map(name => import(name)))"
 COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages/toolkit-framework/src/floor-lists.mjs
 # Hosted by default; the proxy in front sets the client's address (ORG_OS_TRUST_PROXY); the deploy key and the backup
 # public key are read-only files the platform provides (GIT_SSH_COMMAND names the key; override it to where yours is).

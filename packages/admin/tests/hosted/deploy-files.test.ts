@@ -82,6 +82,16 @@ describe('.dockerignore (an allow-list)', () => {
     expect(docker).toContain('COPY packages/portals/ packages/portals/')
     expect(docker).toContain('COPY --from=build /build/packages/portals/ packages/portals/')
   })
+
+  it('installs the engine’s own packages, production only, before the Hub’s; nothing of this machine’s install goes in (line d, C8)', () => {
+    const ignored = read('.dockerignore').split('\n').map(l => l.trim())
+    expect(ignored.indexOf('packages/portals/node_modules')).toBeGreaterThan(ignored.indexOf('!packages/portals'))
+    const lines = instructions(dockerfile()), at = (l: string) => { const i = lines.indexOf(l); expect(i, l).toBeGreaterThan(-1); return i }
+    const order = ['COPY packages/portals/package.json packages/portals/package-lock.json packages/portals/', 'RUN npm ci --omit=dev --prefix packages/portals --no-audit --no-fund', 'COPY packages/portals/ packages/portals/', 'RUN npm ci --no-audit --no-fund', 'RUN npm run build', 'COPY --from=build /build/packages/portals/ packages/portals/'].map(at)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // the built image itself is asked, where it is built: no check on GitHub builds it
+    expect(lines.slice(order.at(-1)! + 1).find(l => l.startsWith('RUN '))).toBe(`RUN cd packages/portals && node --input-type=module -e "await Promise.all(['yaml', 'react', 'react-dom/server'].map(name => import(name)))"`)
+  })
 })
 
 describe('deploy/hub/env.example', () => {

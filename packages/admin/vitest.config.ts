@@ -9,6 +9,8 @@ process.env.LANG = 'en_US.UTF-8'
 process.env.LC_ALL = 'en_US.UTF-8'
 process.env.TZ = 'UTC'
 export default defineConfig({
+  // as the app's own settings (app/vite.config.ts): one React, the Hub's, in whatever a test draws
+  resolve: { dedupe: ['react', 'react-dom'] },
   // `globals: true` lets @testing-library/react auto-register afterEach(cleanup),
   // so component renders are torn down between tests (avoids duplicate-DOM matches).
   //

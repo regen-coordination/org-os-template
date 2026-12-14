@@ -31,12 +31,20 @@ jobs:
             package-lock.json
             site/package-lock.json
             packages/admin/package-lock.json
+            packages/portals/package-lock.json
             packages/org-os-federation-map/package-lock.json
 
       # `npm ci` only — the old `|| npm install` fallback meant a lockfile that
       # had drifted out of sync still produced a green run, which is the one
       # thing this step exists to catch.
       - name: Install dependencies
+        run: npm ci
+
+      # The portals engine has an install of its own (line d): the Hub reaches it by name, as a package beside it, and
+      # npm does not install what a linked package needs. Before the Hub's, as in its image (deploy/hub/Dockerfile): the
+      # Hub's install must leave this one as it is.
+      - name: Install portals dependencies
+        working-directory: packages/portals
         run: npm ci
 
       # packages/admin is not an npm workspace, so the root install does not
@@ -107,6 +115,11 @@ jobs:
       # The show rule (line c): what a page may show; leans on the floor's lists, makes no network call.
       - name: Show rule tests
         working-directory: packages/show-rule
+        run: npm test
+
+      # The portals engine, from its own folder and its own install (line d).
+      - name: Portals tests
+        working-directory: packages/portals
         run: npm test
 
       # Includes verify-build.mjs, which enforces the base-prefix gate.

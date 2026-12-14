@@ -2,9 +2,25 @@
   "name": "@org-os/portals",
   "version": "0.0.0",
   "private": true,
-  "description": "Portals: a group's public page drawn from what it already publishes (the wall6 engine). Moved out of packages/admin in line c's step c; renamed with the organisation's name at line d.",
+  "description": "Portals: a group's public page drawn from what it already publishes (the wall6 engine). Moved out of packages/admin in line c's step c; its own install since line d.",
   "type": "module",
+  "engines": { "node": ">=22.13.0" },
   "exports": {
-    "./model": "./src/model.ts"
+    "./model": "./src/model.ts",
+    "./installed": "./src/installed.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --import ../toolkit-framework/scripts/no-network-setup.mjs --test \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "yaml": "^2.6.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
   }
 }

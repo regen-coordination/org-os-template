@@ -222,6 +222,13 @@ if (!existsSync(path.join(adminDir, "package.json"))) {
     status: "SKIP",
     detail: "deps not installed — npm ci --prefix packages/admin",
   });
+} else if (!existsSync(path.join(rootDir, "packages", "portals", "node_modules"))) {
+  // The Hub draws with the portals engine, which has an install of its own (line d).
+  results.push({
+    name: "test:admin",
+    status: "SKIP",
+    detail: "deps not installed — npm ci --prefix packages/portals",
+  });
 } else {
   run("test:admin", "npm", ["run", "test:admin"], { skipKey: "admin" });
 }

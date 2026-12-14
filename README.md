@@ -82,7 +82,7 @@ of inventing its own.
 
 ```bash
 # Once, in this checkout: install exactly what the lockfiles say
-npm ci && npm ci --prefix packages/admin
+npm ci && npm ci --prefix packages/portals && npm ci --prefix packages/admin
 
 # The one recommended path
 node scripts/clone-framework.mjs --target ../my-new-org --config config.yaml

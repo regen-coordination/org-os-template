@@ -21,10 +21,11 @@ An AI agent can run all of this for you: see [Adopt org-os with an AI agent](ADO
 git clone https://github.com/regen-coordination/org-os-template.git
 cd org-os-template
 npm ci
+npm ci --prefix packages/portals
 npm ci --prefix packages/admin
 ```
 
-Use `npm ci`, which installs exactly what the lockfiles say and changes no file. (In 0.7.5 `npm install` also rewrote the header of the root `package-lock.json`, whose name and `engines` were out of date; the lockfile is corrected after 0.7.5.) The second install is for `packages/admin`, which has its own dependencies. The doctor (Step 5) runs `validate:data` and `validate:governance` from this checkout, and both load the admin's schemas and modules; without that install each is reported as `validator-did-not-run`. It is also what the [Admin app](ADMIN-APP.md) needs.
+Use `npm ci`, which installs exactly what the lockfiles say and changes no file. (In 0.7.5 `npm install` also rewrote the header of the root `package-lock.json`, whose name and `engines` were out of date; the lockfile is corrected after 0.7.5.) The other two are for the portals engine (`packages/portals`) and the Hub that uses it (`packages/admin`), which have their own dependencies. The doctor (Step 5) runs `validate:data` and `validate:governance` from this checkout, and both load the admin's schemas and modules; without the admin's install each is reported as `validator-did-not-run`. It is also what the [Admin app](ADMIN-APP.md) needs.
 
 The clone reads only **committed** files of the framework checkout (it lists `HEAD`), so an uncommitted local change in your checkout never ends up in a new instance.
 

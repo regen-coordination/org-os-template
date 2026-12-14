@@ -34,6 +34,8 @@ function main(): number {
     // the packages admin imports by relative path (line c): the membrane itself, the show rule, the floor and the core
     for (const p of SIBLINGS) cpSync(join(admin, '..', p), join(root, 'packages', p), { recursive: true, filter: s => !/\/node_modules(\/|$)/.test(s) })
     if (existsSync(join(admin, '..', '..', 'node_modules'))) symlinkSync(join(admin, '..', '..', 'node_modules'), join(root, 'node_modules'))
+    // the engine has an install of its own (line d)
+    if (existsSync(join(admin, '..', 'portals', 'node_modules'))) symlinkSync(join(admin, '..', 'portals', 'node_modules'), join(root, 'packages', 'portals', 'node_modules'))
     const file = join(root, 'packages', 'portals', 'src', 'membrane.ts')
     writeFileSync(file, mutate(readFileSync(file, 'utf8')))
     const r = spawnSync('npx', ['vitest', 'run', SUITE], { cwd: copy, encoding: 'utf8', env: { ...process.env, CI: '1' } })
