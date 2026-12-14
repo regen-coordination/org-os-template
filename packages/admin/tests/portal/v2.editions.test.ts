@@ -21,7 +21,7 @@ describe('a note in either edition of the types', () => {
     expect(two).toEqual(one)
     expect(one[0]!.i).toEqual({ title: 'resource', text: 'Seed in shade', meta: 'Seed Library', date: '2026-03-09', href: 'https://example.org/shade' })
     expect(one[2]!.i).toMatchObject({ title: 'Seed in shade', shelf: 'seed keeping', date: '2026-03-09', noteKind: 'site', href: 'https://example.org/shade' })
-    expect(one[2]!.card).toMatchObject({ subject: 'seed keeping', reviewed: '2026-03-09', from: 'https://book.example/1' })
+    expect(one[2]!.card).toMatchObject({ subject: 'seed keeping', reviewed: '2026-03-09', from: { host: 'book.example', href: 'https://book.example/1' } })
   })
   it('its AI mark, its missing review and its caveat are said the same', () => {
     expect(drawn({ ...TWO, aiAssisted: true })).toEqual(drawn({ ...ONE, ai_assisted: true }))
