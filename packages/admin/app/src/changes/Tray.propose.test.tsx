@@ -344,7 +344,10 @@ describe('fix round 1', () => {
     fireEvent.click(within(await tray()).getByRole('button', { name: 'Propose' }))
     const panel = await screen.findByRole('complementary', { name: 'Propose' })
     fireEvent.click(within(panel).getByRole('button', { name: 'Propose' }))
-    await within(panel).findByRole('status')
+    const news = await within(panel).findByRole('status')
+    // The news takes the focus in an effect, which a slow machine can run after the news is drawn. A Close pressed
+    // before it would lose the focus to a paragraph that is going away, which is not the case under test.
+    await waitFor(() => expect(document.activeElement).toBe(news))
     fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Propose' })).toBeNull())
     expect(document.activeElement).toBe(document.getElementById('main'))
