@@ -6,6 +6,7 @@ import { loadSchema } from './index.mjs';
 import { allTypes, publicView } from './publishable.mjs';
 import { PRIVATE_FIELDS } from './floor-lists.mjs';
 import { BLOCKS, BLOCK_REQUIRED, EDITIONS, HEADER_NEEDS, LIMITS, camelOf as camel, nameOf, recordField, recordOnly, requiredOf as needsOf, schemaOfName as kebab, toEdition2 } from './record-map.mjs';
+import { formatProblem, graphemes } from './formats.mjs';
 
 const MAX_RECORD_BYTES = 1_000_000;
 export const STRONG_REF = 'com.atproto.repo.strongRef';
@@ -140,19 +141,48 @@ function findFloat(v, path = '') {
   return null;
 }
 
-export function validateRecord(record, doc) {
+/** What is wrong with one value against its property, as sentences that name the field and never the value. Edition 1's
+ *  properties have no format, limit or reference, so nothing new is asked of it. */
+function problemsOf(at, v, p) {
+  if (p.type === 'array') {
+    if (!Array.isArray(v)) return [`${at} must be an array`];
+    const out = p.maxLength !== undefined && v.length > p.maxLength ? [`${at} has ${v.length} items, and may have ${p.maxLength}`] : [];
+    if (p.items && (p.items.format || p.items.maxLength)) v.forEach((x, i) => out.push(...problemsOf(`${at}[${i}]`, x, p.items)));
+    return out;
+  }
+  if (p.type === 'boolean') return typeof v === 'boolean' ? [] : [`${at} must be a boolean`];
+  if (p.type === 'integer') return Number.isInteger(v) ? [] : [`${at} must be an integer`];
+  if (p.type === 'ref') {
+    const bad = !v || typeof v !== 'object' || formatProblem('at-uri', v.uri) || formatProblem('cid', v.cid);
+    return p.ref === STRONG_REF && bad ? [`${at} must be a record's address with its hash`] : [];
+  }
+  if (p.type === 'object') {
+    // edition 1's blocks are open and unchecked, as before: a block is checked where its fields have formats, limits or needs
+    const strict = p.required || Object.values(p.properties ?? {}).some((x) => x.format || x.maxLength);
+    if (!strict) return [];
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return [`${at} must be an object`];
+    const out = (p.required ?? []).filter((r) => v[r] === undefined || v[r] === null || v[r] === '').map((r) => `missing required field: ${at}.${r}`);
+    for (const [k, q] of Object.entries(p.properties ?? {})) if (v[k] !== undefined) out.push(...problemsOf(`${at}.${k}`, v[k], q));
+    return out;
+  }
+  if (p.type === 'string') {
+    if (typeof v !== 'string') return [`${at} must be a string`];
+    if (p.format) { const bad = formatProblem(p.format, v); return bad ? [`${at} ${bad}`] : []; }
+    // a character is at least one unit and at most three bytes of a unit, so most texts are not counted
+    if (p.maxGraphemes !== undefined && v.length > p.maxGraphemes && graphemes(v) > p.maxGraphemes) return [`${at} is longer than ${p.maxGraphemes} characters`];
+    if (p.maxLength !== undefined && v.length * 3 > p.maxLength && Buffer.byteLength(v, 'utf8') > p.maxLength) return [`${at} is longer than ${p.maxLength} bytes`];
+  }
+  return [];
+}
+
+/** `formats: false` asks only what was asked before the second edition: what is required, and each field's plain type. It is for
+ *  a lexicon that is somebody else's (an extension pack's shared one), whose records are checked as they were. */
+export function validateRecord(record, doc, { formats = true } = {}) {
   const errors = [];
   const main = doc.defs.main.record;
   if (record.$type !== doc.id) errors.push(`$type must be ${doc.id}, got ${record.$type}`);
   for (const r of main.required) if (record[r] === undefined || record[r] === null || record[r] === '') errors.push(`missing required field: ${r}`);
-  for (const [k, p] of Object.entries(main.properties)) {
-    const v = record[k];
-    if (v === undefined) continue;
-    if (p.type === 'array' && !Array.isArray(v)) errors.push(`${k} must be an array`);
-    if (p.type === 'boolean' && typeof v !== 'boolean') errors.push(`${k} must be a boolean`);
-    if (p.type === 'string' && typeof v !== 'string') errors.push(`${k} must be a string`);
-    if (p.type === 'integer' && !Number.isInteger(v)) errors.push(`${k} must be an integer`);
-  }
+  for (const [k, p] of Object.entries(main.properties)) if (record[k] !== undefined) errors.push(...problemsOf(k, record[k], formats ? p : { type: p.type }));
   const fp = findFloat(record);
   if (fp) errors.push(`float at ${fp} — AT Proto records have no floats`);
   const bytes = Buffer.byteLength(JSON.stringify(record), 'utf8');
