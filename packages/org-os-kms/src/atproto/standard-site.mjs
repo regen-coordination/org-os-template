@@ -147,7 +147,7 @@ export function documentAddresses(plan, manifest, did) {
   const there = Object.entries(manifest.standardSite?.documents ?? {});
   if (!plan?.ok) return new Map(there.map(([id, d]) => [id, `at://${did}/${DOCUMENT}/${d.rkey}`]));
   const kept = new Set(plan.skip);
-  return new Map([...there.filter(([id]) => kept.has(id)).map(([id, d]) => [id, d.rkey]), ...[...plan.create, ...plan.update].map((op) => [op.id, op.rkey])].map(([id, rkey]) => [id, `at://${did}/${DOCUMENT}/${rkey}`]));
+  return new Map([...there.filter(([id]) => kept.has(id)).map(([id, d]) => [id, d.rkey]), ...[...plan.create, ...plan.update].map((op) => [op.id, `${op.rkey}-${String(op.hash).slice(0, 8)}`])].map(([id, rkey]) => [id, `at://${did}/${DOCUMENT}/${rkey}`]));
 }
 
 export function planStandardSite({ items, entryPlan, manifest, did, authority, config, edition = 1 }) {

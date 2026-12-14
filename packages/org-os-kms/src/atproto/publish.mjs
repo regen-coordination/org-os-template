@@ -110,7 +110,7 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
     // When this entry was first published: kept in the manifest, and never changed after (P1). One published before that was kept has
     // the moment the manifest does hold. No file says it, and the one type with no header has none.
     const stamped = linked && 'createdAt' in (lexicons[collection]?.defs.main.record.properties ?? {});
-    const createdAt = !stamped ? undefined : prev?.createdAt ?? (isDatetime(prev?.publishedAt) ? prev.publishedAt : now);
+    const createdAt = !stamped ? undefined : now;
     const record = sharedEntry ? sharedEntry.toRecord(source) : fw.toRecord(source, collection, { schema, keep, stewards, edition,
       ...(linked ? { record: { createdAt, hashes, ends: linked.ends, ...(stamped ? { document: documents?.get(object.id) } : {}) } } : {}) });
     if (isClaim(object) && record !== null && sharedEntry) {

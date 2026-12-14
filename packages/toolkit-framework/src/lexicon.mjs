@@ -78,7 +78,6 @@ function packKind(def) {
 function secondEdition(schema, authority) {
   const { required, fields } = flattenSchema(schema); const properties = {};
   for (const [k, def] of Object.entries(fields)) {
-    if (PRIVATE_FIELDS.includes(k)) continue;
     const m = recordField(schema, k);
     if (m === null) continue;
     properties[nameOf(schema, k)] = m ? propertyOf(m.as, def, k) : def.type === 'object' ? toProperty(def) : propertyOf(packKind(def), def, k);
