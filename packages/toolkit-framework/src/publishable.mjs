@@ -6,6 +6,7 @@ export const PUBLISHABLE_TYPES = Object.freeze([
   'claim-evidence', 'concept-lineage', 'encyclopedia-entry', 'implementation-record',
   'option-entry', 'organization', 'relationship-record', 'resource', 'signal', 'track',
 ]);
+// Opting in to public-use-boundary publishes none today: kms's canon gate (planes/publication-gate.mjs) lets no boundary out.
 export const OPT_IN_TYPES = Object.freeze(['source-system', 'public-use-boundary']);
 export const ALL_TYPES = Object.freeze([...PUBLISHABLE_TYPES, ...OPT_IN_TYPES]);
 // Pack types (extension packs) are publish-ELIGIBLE, never default-publishable: they join the opt-in set only.
