@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nsidFor, typeForNsid, flattenSchema, generateLexicon, generateAll, validateRecord, toRecord } from '../src/lexicon.mjs';
 import { ALL_TYPES, PRIVATE_FIELDS } from '../src/publishable.mjs';
+import { camelOf } from '../src/record-map.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AUTH = 'xyz.regencoordination.kb';
+// The second edition's name in tests is invented: the real one is written nowhere until it exists (AT 4a, A1).
+const NEW = 'example.invented.kb';
 
 test('nsidFor camel-cases the schema under the authority; typeForNsid inverts it over ALL_TYPES', () => {
   assert.equal(nsidFor('resource', AUTH), 'xyz.regencoordination.kb.resource');
@@ -149,13 +152,16 @@ test('F1 through toRecord: an undeclared field never reaches a record; the schem
   assert.equal(card.return_path, 'p', 'a source card\'s type is a subtype; its schema is source-system');
 });
 
-// Line c, commit 4, F12: the published schema and the floor agree. Written now and OWED TO AT 4a: the first-edition lexicons
-// still list private fields (notes, review_needs, high_risk and others). Do not edit lexicons to make it pass; AT 4a's build
-// does. Marked `todo`, so it is reported on every run and fails none until then.
-test('F12: no generated lexicon lists a field PRIVATE_FIELDS names', { todo: 'owed to AT 4a (the second edition of the lexicons)' }, () => {
-  for (const doc of Object.values(generateAll({ authority: AUTH }))) {
-    const listed = Object.keys(doc.defs.main.record.properties).filter((k) => PRIVATE_FIELDS.includes(k));
-    assert.deepEqual(listed, [], `${doc.id} lists ${listed.join(', ')}`);
+// Line c, commit 4, F12, owed to AT 4a and met by it (G4): the second edition lists no field the floor holds private. The first
+// edition's published types still list them (notes, review_needs, high_risk and others), and a published type can't drop a
+// field, so it is left as it is until AT 4b retires it.
+test('F12, G4: no lexicon of the second edition lists a field PRIVATE_FIELDS names, in either spelling', () => {
+  const held = new Set(PRIVATE_FIELDS.flatMap((k) => [k, camelOf(k)]));
+  const everyName = (p) => Object.entries(p).flatMap(([k, v]) => [k, ...(v.properties ? everyName(v.properties) : [])]);
+  for (const doc of Object.values(generateAll({ authority: NEW, edition: 2 }))) {
+    const names = everyName(doc.defs.main.record.properties);
+    assert.deepEqual(names.filter((k) => held.has(k)), [], doc.id);
+    assert.ok(!names.includes('surfacedBy') && !names.includes('surfaced_by'), doc.id);
   }
 });
 
@@ -177,4 +183,85 @@ test('the shared header declares updated, description, superseded_by and source_
     const f = flattenSchema(t);
     for (const k of ['updated', 'description', 'superseded_by', 'source_system']) { assert.deepEqual(f.fields[k], { type: 'string' }, `${t}.${k}`); assert.ok(!f.required.includes(k), `${t}.${k}`); }
   }
+});
+
+// ---- AT 4a: the second edition (BRIEF-AT-4a-generator §4, with A1 to A11). ----
+const propsOf = (schema) => generateLexicon(schema, { authority: NEW, edition: 2 }).defs.main.record.properties;
+const requiredIn = (schema) => generateLexicon(schema, { authority: NEW, edition: 2 }).defs.main.record.required;
+const everyProperty = (p, at = '') => Object.entries(p).flatMap(([k, v]) => [[`${at}${k}`, v], ...(v.properties ? everyProperty(v.properties, `${at}${k}.`) : [])]);
+
+test('G3: with no edition named, the generator gives edition 1; one that is not there is refused', () => {
+  assert.deepEqual(generateAll({ authority: AUTH }), generateAll({ authority: AUTH, edition: 1 }));
+  for (const edition of [0, 3, '2', null]) assert.throws(() => generateAll({ authority: AUTH, edition }), /no such edition/);
+});
+
+test('G3: edition 2, held by a second drift test under an invented authority', () => {
+  const dir = join(here, 'fixtures', 'lexicons-edition-2'); const all = generateAll({ authority: NEW, edition: 2 });
+  assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.json')).sort(), Object.keys(all).sort().map((n) => `${n}.json`));
+  for (const [nsid, doc] of Object.entries(all)) {
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, `${nsid}.json`), 'utf8')), doc, `${nsid}.json is stale — node scripts/gen-lexicons.mjs ${NEW} --edition 2 --out test/fixtures/lexicons-edition-2`);
+  }
+});
+
+test('G5: every field of every record is camelCase', () => {
+  for (const t of ALL_TYPES) for (const [at] of everyProperty(propsOf(t))) for (const k of at.split('.')) assert.match(k, /^[a-z][a-zA-Z0-9]*$/, `${t}: ${at}`);
+});
+
+test('G6: each field that is an address, a date, an account or a reference says so', () => {
+  const formatted = {
+    'encyclopedia-entry': { lastReviewed: 'datetime', updated: 'datetime', createdAt: 'datetime', sourceUrl: 'uri', document: 'at-uri' },
+    resource: { url: 'uri', commonsPage: 'uri' }, organization: { url: 'uri', account: 'did' }, 'source-system': { url: 'uri' },
+    'relationship-record': { subjectUri: 'uri', objectUri: 'uri' }, 'implementation-record': { relatedTrack: 'uri' },
+  };
+  for (const [t, fields] of Object.entries(formatted)) for (const [k, format] of Object.entries(fields)) assert.deepEqual(propsOf(t)[k], { type: 'string', format }, `${t}.${k}`);
+  for (const [t, k] of [['encyclopedia-entry', 'relatedResources'], ['resource', 'relatedResources'], ['resource', 'relatedOptions'], ['track', 'concepts'], ['track', 'options']]) assert.deepEqual(propsOf(t)[k], { type: 'array', maxLength: 100, items: { type: 'string', format: 'at-uri' } }, `${t}.${k}`);
+  for (const [t, k] of [['resource', 'source'], ['resource', 'via'], ['resource', 'card'], ['relationship-record', 'connection']]) assert.deepEqual(propsOf(t)[k], { type: 'ref', ref: 'com.atproto.repo.strongRef' }, `${t}.${k}`);
+  // P4: words, not addresses
+  for (const [t, k] of [['resource', 'relatedConcepts'], ['concept-lineage', 'sourceTraditions'], ['encyclopedia-entry', 'subjects']]) assert.equal(propsOf(t)[k].items.format, undefined, `${t}.${k}`);
+});
+
+test('G7: what a record must have: title, publicUse and createdAt on the eleven, and each type’s own', () => {
+  const own = { 'encyclopedia-entry': ['pageType'], 'claim-evidence': ['claim'], 'concept-lineage': [], resource: ['url'], signal: ['signalType'], 'option-entry': ['category'], organization: [],
+    'relationship-record': ['subject', 'predicate', 'object'], track: ['audience'], 'implementation-record': ['sourcePosition'], 'source-system': ['steward', 'returnPath'] };
+  for (const [t, more] of Object.entries(own)) assert.deepEqual(requiredIn(t), ['title', 'publicUse', 'createdAt', ...more], t);
+  assert.deepEqual(requiredIn('public-use-boundary'), ['tier']);
+  for (const t of ALL_TYPES) for (const k of requiredIn(t)) assert.ok(k in propsOf(t), `${t} requires ${k}, which it does not list`);
+  assert.deepEqual(propsOf('signal').provenance.required, ['origin']);
+});
+
+test('G8: every list of values is open', () => {
+  for (const edition of [1, 2]) for (const doc of Object.values(generateAll({ authority: NEW, edition }))) assert.doesNotMatch(JSON.stringify(doc), /"enum":|"closed":|"const":/, doc.id);
+  assert.ok(propsOf('signal').publicUse.knownValues.includes('internal-only'), 'a reader must recognise a value it refuses');
+});
+
+test('G9: every text has a format or both limits, never both and never neither; every list says how many', () => {
+  for (const t of ALL_TYPES) for (const [at, p] of everyProperty(propsOf(t))) {
+    const texts = p.type === 'string' ? [p] : p.type === 'array' ? [p.items] : [];
+    if (p.type === 'array') assert.ok(p.maxLength === 50 || p.maxLength === 100, `${t}.${at}`);
+    for (const s of texts) { if (s.format) assert.deepEqual([s.maxLength, s.maxGraphemes], [undefined, undefined], `${t}.${at}`); else assert.equal(s.maxLength, 10 * s.maxGraphemes, `${t}.${at}`); }
+  }
+  assert.equal(propsOf('signal').title.maxGraphemes, 300); assert.equal(propsOf('signal').function.maxGraphemes, 1000); assert.equal(propsOf('resource').summary.maxGraphemes, 10_000); assert.equal(propsOf('signal').tags.items.maxGraphemes, 300);
+});
+
+test('G10: no type is called type; a source system has its systemType', () => {
+  for (const t of ALL_TYPES) assert.equal('type' in propsOf(t), false, t);
+  assert.ok(propsOf('source-system').systemType.knownValues.includes('forum'));
+});
+
+test('A5: no lexicon of either edition lists authors', () => {
+  for (const edition of [1, 2]) for (const doc of Object.values(generateAll({ authority: NEW, edition }))) assert.equal('authors' in doc.defs.main.record.properties, false, doc.id);
+});
+
+// A1: the authority is a library's own setting. The vendored packages hold one default, in the script that writes edition 1's folder.
+test('G14: no source file of the packages a library vendors holds an authority, but the generator script’s default', () => {
+  const packages = join(here, '..', '..'); const found = [];
+  for (const [pkg, dir] of ['toolkit-framework', 'org-os-kms', 'atproto-core'].flatMap((p) => [[p, 'src'], [p, 'scripts']])) {
+    const root = join(packages, pkg, dir);
+    if (!existsSync(root)) continue;
+    for (const file of readdirSync(root, { recursive: true }).map(String).filter((x) => /\.(mjs|js|ts|json)$/.test(x))) {
+      // a name that ends in .kb, however it is quoted: an authority written out
+      for (const m of readFileSync(join(root, file), 'utf8').matchAll(/\b[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+\.kb\b/g)) found.push(`${pkg}/${dir}/${file}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(found, [`toolkit-framework/scripts/gen-lexicons.mjs: ${AUTH}`]);
 });

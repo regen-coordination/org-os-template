@@ -1,0 +1,299 @@
+{
+  "lexicon": 1,
+  "id": "example.invented.kb.encyclopediaEntry",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "title",
+          "publicUse",
+          "createdAt",
+          "pageType"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 3000,
+            "maxGraphemes": 300
+          },
+          "maturity": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "raw",
+              "held",
+              "draft",
+              "candidate",
+              "source-linked",
+              "reviewed",
+              "field-informed",
+              "pattern-generating",
+              "deprecated",
+              "archived"
+            ]
+          },
+          "publicUse": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "internal-only",
+              "raw-lead",
+              "ok-with-caveat",
+              "source-linked-unreviewed",
+              "reviewed-for-explanation",
+              "reviewed-for-guidance",
+              "requires-community-consent",
+              "requires-domain-review",
+              "not-public-yet",
+              "deprecated"
+            ]
+          },
+          "lifecycleState": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "raw-lead",
+              "routed",
+              "extracted",
+              "source-linked",
+              "ai-synthesis",
+              "human-reviewed",
+              "field-informed",
+              "public-candidate",
+              "mature",
+              "compost"
+            ]
+          },
+          "aiAssisted": {
+            "type": "boolean"
+          },
+          "subjects": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "function": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "sourceLineage": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "steward": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "lastReviewed": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "grc20Id": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "source": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "via": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "caveat": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "provenance": {
+            "type": "object",
+            "required": [
+              "origin"
+            ],
+            "properties": {
+              "origin": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000
+              },
+              "adaptedFrom": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000
+              },
+              "transformation": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000,
+                "knownValues": [
+                  "quoted",
+                  "summarized",
+                  "synthesized",
+                  "translated",
+                  "remixed",
+                  "inferred"
+                ]
+              },
+              "authorship": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000,
+                "knownValues": [
+                  "human-authored",
+                  "ai-assisted",
+                  "inferred",
+                  "reviewed",
+                  "disputed",
+                  "deprecated",
+                  "candidate"
+                ]
+              }
+            }
+          },
+          "serves": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "summaryEn": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "lang": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "locator": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "unitRefs": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "tags": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "updated": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "supersededBy": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "sourceSystem": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "pageType": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "concept",
+              "framework",
+              "comparison",
+              "guide",
+              "case-linked",
+              "anti-pattern",
+              "frontier"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "audience": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "knownTensions": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "relatedConcepts": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "relatedResources": {
+            "type": "array",
+            "maxLength": 100,
+            "items": {
+              "type": "string",
+              "format": "at-uri"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "document": {
+            "type": "string",
+            "format": "at-uri"
+          }
+        }
+      }
+    }
+  }
+}

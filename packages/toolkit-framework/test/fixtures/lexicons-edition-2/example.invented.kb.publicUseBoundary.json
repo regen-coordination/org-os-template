@@ -1,0 +1,48 @@
+{
+  "lexicon": 1,
+  "id": "example.invented.kb.publicUseBoundary",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "tier"
+        ],
+        "properties": {
+          "tier": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "public",
+              "public-with-caveat",
+              "restricted-working-notes",
+              "private-steward-memory",
+              "anonymized-lessons",
+              "composted-patterns",
+              "never-publish-without-consent",
+              "requires-domain-review"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 3000,
+            "maxGraphemes": 300
+          },
+          "sourceLineage": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "reviewType": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          }
+        }
+      }
+    }
+  }
+}

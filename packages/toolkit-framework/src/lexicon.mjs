@@ -1,11 +1,14 @@
 // packages/toolkit-framework/src/lexicon.mjs — yaml schema → AT Proto Lexicon. Generated, never hand-edited. Lexicon objects are open (unknown fields allowed).
 // A field declared `{ type: object, shape: <schema>, private: [...] }` is a block: its Lexicon object lists the shape's fields, less the private ones.
+// Two editions (AT 4a): 1, the files' own field names, as published until now; 2, the names, formats and limits of record-map.mjs,
+// less every field the floor holds private. The authority and the edition are the caller's; a library that says neither has edition 1.
 import { loadSchema } from './index.mjs';
 import { allTypes, publicView } from './publishable.mjs';
+import { PRIVATE_FIELDS } from './floor-lists.mjs';
+import { BLOCKS, BLOCK_REQUIRED, EDITIONS, HEADER_NEEDS, LIMITS, camelOf as camel, nameOf, recordField, recordOnly, requiredOf as needsOf, schemaOfName as kebab, toEdition2 } from './record-map.mjs';
 
 const MAX_RECORD_BYTES = 1_000_000;
-const camel = (s) => s.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
-const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+export const STRONG_REF = 'com.atproto.repo.strongRef';
 
 export function nsidFor(schema, authority) { return `${authority}.${camel(schema)}`; }
 
@@ -47,16 +50,56 @@ function toProperty(def) {
   return { type: 'string' };
 }
 
-export function generateLexicon(schema, { authority }) {
+// ---- the second edition ----
+const limited = (n) => ({ type: 'string', maxLength: n * LIMITS.bytesPerGrapheme, maxGraphemes: n });
+const FORMATS = { datetime: 'datetime', uri: 'uri', address: 'uri', 'at-uri': 'at-uri', did: 'did' };
+/** The Lexicon property of a kind of value (record-map.mjs). A text has a format or the two limits, never both. */
+function propertyOf(as, def, field) {
+  if (as === 'ref') return { type: 'ref', ref: STRONG_REF };
+  if (FORMATS[as]) return { type: 'string', format: FORMATS[as] };
+  if (as === 'boolean' || as === 'integer') return { type: as };
+  if (as === 'list') return { type: 'array', maxLength: LIMITS.list, items: limited(LIMITS.item) };
+  if (as === 'addresses') return { type: 'array', maxLength: LIMITS.addresses, items: { type: 'string', format: 'at-uri' } };
+  if (as === 'values') return { ...limited(LIMITS.values), knownValues: toProperty(def).knownValues };
+  if (as === 'block') {
+    const shape = flattenSchema(def.shape).fields; const properties = {};
+    for (const [k, m] of Object.entries(BLOCKS[field])) properties[m.to] = propertyOf(m.as, shape[k], k);
+    return { type: 'object', ...(BLOCK_REQUIRED[field] ? { required: [...BLOCK_REQUIRED[field]] } : {}), properties };
+  }
+  return limited(LIMITS[as]);
+}
+/** A field no map names is an extension pack's: its kind is read from how the pack declares it. */
+function packKind(def) {
+  if (def.enum || def.axis) return 'values';
+  if (def.type === 'array') return 'list';
+  return def.type === 'boolean' || def.type === 'integer' ? def.type : 'prose';
+}
+function secondEdition(schema, authority) {
+  const { required, fields } = flattenSchema(schema); const properties = {};
+  for (const [k, def] of Object.entries(fields)) {
+    if (PRIVATE_FIELDS.includes(k)) continue;
+    const m = recordField(schema, k);
+    if (m === null) continue;
+    properties[nameOf(schema, k)] = m ? propertyOf(m.as, def, k) : def.type === 'object' ? toProperty(def) : propertyOf(packKind(def), def, k);
+  }
+  const header = 'public_use' in fields;
+  if (header) for (const [k, as] of Object.entries(recordOnly(schema))) properties[k] = propertyOf(as);
+  const needs = needsOf(schema) ?? [...(header ? HEADER_NEEDS : []), ...required.map((k) => nameOf(schema, k)).filter((n) => n !== null && !(header && HEADER_NEEDS.includes(n)))];
+  return { lexicon: 1, id: nsidFor(schema, authority), defs: { main: { type: 'record', key: 'any', record: { type: 'object', required: needs, properties } } } };
+}
+
+export function generateLexicon(schema, { authority, edition = 1 }) {
+  if (!EDITIONS.includes(edition)) throw new Error(`no such edition of the types: ${edition}`);
+  if (edition === 2) return secondEdition(schema, authority);
   const { required, fields } = flattenSchema(schema);
   const properties = {};
   for (const [k, def] of Object.entries(fields)) properties[k] = toProperty(def);
   return { lexicon: 1, id: nsidFor(schema, authority), defs: { main: { type: 'record', key: 'any', record: { type: 'object', required: [...required], properties } } } };
 }
 
-export function generateAll({ authority }) {
+export function generateAll({ authority, edition = 1 }) {
   const out = {};
-  for (const t of allTypes()) { const d = generateLexicon(t, { authority }); out[d.id] = d; }
+  for (const t of allTypes()) { const d = generateLexicon(t, { authority, edition }); out[d.id] = d; }
   return out;
 }
 
@@ -74,16 +117,20 @@ function coerced(view, fields) {
 }
 
 /** The AT Proto record of an object: its public view for its schema (publicView), cleaned of empty values and coerced to the
- *  declared types. Pass the schema; `keep` adds fields a caller owns (a claim's marks, a gated pack's public_fields). */
-export function toRecord(object, nsid, { schema, keep, stewards } = {}) {
+ *  declared types. Pass the schema; `keep` adds fields a caller owns (a claim's marks, a gated pack's public_fields).
+ *  Edition 2 is the same public view, then the field map: `record` holds what no file does (createdAt, document, the known
+ *  hashes, a relationship's two addresses; record-map.mjs, toEdition2). The map never sees what the floor left out. */
+export function toRecord(object, nsid, { schema, keep, stewards, edition = 1, record } = {}) {
   const clean = (v) => {
+    if (edition === 2 && v instanceof Date) return v;
     if (Array.isArray(v)) return v.map(clean);
     if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) if (x !== undefined && x !== null) o[k] = clean(x); return o; }
     return v;
   };
   let fields = {};
   try { fields = flattenSchema(schema ?? 'frontmatter').fields; } catch { fields = flattenSchema('frontmatter').fields; }
-  return { $type: nsid, ...coerced(clean(publicView(object, { schema, keep, stewards })), fields) };
+  const view = clean(publicView(object, { schema, keep, stewards }));
+  return { $type: nsid, ...(edition === 2 ? toEdition2(view, { schema, ...record }) : coerced(view, fields)) };
 }
 
 function findFloat(v, path = '') {
