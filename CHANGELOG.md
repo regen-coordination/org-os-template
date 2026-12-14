@@ -8,6 +8,17 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### A source card clears its entries only by a list of what may go out
+
+**Changed. This changes what is published**
+
+- **A source card, or an entry, whose `public_use` is not one that goes out now keeps its entries home, whatever the value.** Until now a library with source cards refused two values by name, `raw-lead` and
+  `internal-only`, so a card marked `requires-community-consent`, `requires-domain-review` or `not-public-yet` cleared everything it claims. `publish: true` on an entry does not go past this.
+
+**Upgrading**
+
+- Run `org-os-kms publish --dry` and read `canonGate` before the next publish. If entries are now kept home by a card, decide the card's `public_use`; if they were published before, the next publish takes them down.
+
 ### The portals engine has an install of its own
 
 **Upgrading**

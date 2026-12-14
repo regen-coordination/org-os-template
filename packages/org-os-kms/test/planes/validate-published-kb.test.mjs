@@ -183,7 +183,7 @@ test("C1: a schema the framework floor never allows (person) dropped straight in
   );
 });
 
-test("C2: canon public_use drifts to a value the floor never allows, even though the gate itself does not block it", () => {
+test("C2: canon public_use drifts to a value the floor never allows: the floor's own check names it, beside the gate's", () => {
   const s = setup();
   patch(path.join(s.root, "data", "kb", "resource.yaml"), (d) => {
     d.entries.p.public_use = "needs-review";

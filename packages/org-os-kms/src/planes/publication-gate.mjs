@@ -48,8 +48,14 @@
 //
 // validateCards() reports cards whose prefixes or held_prefixes are dead text, so a control that
 // does nothing is loud rather than silent. The gate's own safety never depends on it.
+//
+// WHAT CLEARS IS A LIST OF WHAT MAY GO OUT, AND IT IS THE FLOOR'S (Dec 2026). A card and an object clear only with
+// a public_use in PUBLISHABLE_PUBLIC_USE. Any other value refuses, one nobody has heard of too. Before, the gate
+// refused two values by name, so a card marked requires-community-consent cleared all it claims.
+import { PUBLISHABLE_PUBLIC_USE } from '../framework.mjs';
 
 export const NEVER_RENDERED_TYPES = ['public-use-boundary', 'source-system'];
+// The two deliberate boundaries, named for their own reason and for the provider cards' lint; what clears is decided by `clears`.
 export const BLOCKED_PUBLIC_USE = ['raw-lead', 'internal-only'];
 const PROMOTED_MATURITIES = ['reviewed'];
 const NEVER_PUBLISH_TIER = 'never-publish-without-consent';
@@ -67,6 +73,8 @@ const normStr = (v) => String(v ?? '').trim().toLowerCase();
 const normKey = (v) => normStr(v).replace(/[_\s]+/g, '-');
 const NEVER_RENDERED_NORM = new Set(NEVER_RENDERED_TYPES.map(normKey));
 const BLOCKED_PUBLIC_USE_NORM = new Set(BLOCKED_PUBLIC_USE.map(normKey));
+const CLEARS_NORM = new Set(PUBLISHABLE_PUBLIC_USE.map(normKey));
+const clears = (publicUse) => typeof publicUse === 'string' && CLEARS_NORM.has(normKey(publicUse));
 
 // Anything other than false / "false" counts as flagged. Absence = unassessed, left alone.
 export function isRiskFlagged(value) {
@@ -79,18 +87,16 @@ export function isRiskFlagged(value) {
  *  document under it, independent of any specific lineage or held_prefixes. Mirrors the per-card
  *  checks inside evaluate() below so a consumer outside the gate (the sources projection at
  *  scripts/build-commons-sources.mjs) can ask "would the gate ever publish from this container?"
- *  without re-deriving BLOCKED_PUBLIC_USE or the unassessed rule — two copies of this rule
+ *  without re-deriving what clears or the unassessed rule — two copies of this rule
  *  drifting apart is exactly how a page can tell a reader something the pipeline contradicts.
  *
  *  `unassessed` is broken out from `blocked` because it names a different situation: no public_use
- *  at all is an operator to-do (nobody has decided yet), not a deliberate boundary like
- *  `internal-only` or `raw-lead`. Both are still `blocked: true` — the gate refuses either way. */
+ *  at all is an operator to-do (nobody has decided yet), not a decision like `internal-only` or
+ *  `requires-community-consent`. Both are still `blocked: true` — the gate refuses either way. */
 export function cardPublicationVerdict(card) {
   if (isRiskFlagged(card?.high_risk)) return { blocked: true, unassessed: false };
-  const pu = normKey(card?.public_use);
-  if (BLOCKED_PUBLIC_USE_NORM.has(pu)) return { blocked: true, unassessed: false };
-  if (!pu) return { blocked: true, unassessed: true };
-  return { blocked: false, unassessed: false };
+  if (!normKey(card?.public_use)) return { blocked: true, unassessed: true };
+  return { blocked: !clears(card.public_use), unassessed: false };
 }
 
 /** Cosmetic trim only — NOT a comparison key. */
@@ -528,7 +534,8 @@ function evaluate(obj, sourceSystems, boundaries) {
   if (NEVER_RENDERED_NORM.has(type)) return { ok: false, reason: `type ${obj.type} is never rendered` };
 
   if (isRiskFlagged(obj.high_risk)) return { ok: false, reason: 'high_risk' };
-  if (BLOCKED_PUBLIC_USE_NORM.has(normKey(obj.public_use))) return { ok: false, reason: `public_use ${obj.public_use}` };
+  if (!normKey(obj.public_use)) return { ok: false, reason: 'no public_use' };
+  if (!clears(obj.public_use)) return { ok: false, reason: `public_use ${obj.public_use}` };
 
   const lineage = trimLineage(obj.source_lineage);
   if (!lineage) return { ok: false, reason: 'no source_lineage' };
@@ -545,8 +552,8 @@ function evaluate(obj, sourceSystems, boundaries) {
   }
 
   // Every lineage must be a corpus path claimed by at least one registered card, and must clear
-  // EVERY card that claims it — a card that holds the path, is high_risk, is blocked, or was never
-  // assessed refuses it, whichever card that is and however many others would have allowed it.
+  // EVERY card that claims it — a card that holds the path, is high_risk, has a public_use that does
+  // not go out, or was never assessed refuses it, whichever card that is and however many others would have allowed it.
   for (const l of allLineages(obj)) {
     const hits = claimingCards(l, sourceSystems);
     if (hits.length === 0) return { ok: false, reason: `unresolvable source_lineage: ${l}` };
@@ -564,6 +571,7 @@ function evaluate(obj, sourceSystems, boundaries) {
       // An unassessed container (no public_use at all) is not "not blocked" — it is unreviewed,
       // and unreviewed fails closed same as any other missing assessment.
       if (!sysPublicUse) return { ok: false, reason: `source-system ${name} is unassessed (no public_use)` };
+      if (!clears(hit.sys.public_use)) return { ok: false, reason: `source-system ${name} has public_use ${hit.sys.public_use}, which does not go out` };
     }
   }
 

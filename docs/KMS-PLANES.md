@@ -81,7 +81,8 @@ An entry reaches the plane only if all three stages accept it:
 | `missing type` | No `type`. |
 | `type <type> is never rendered` | `source-system` or `public-use-boundary` (also with `_` or spaces for `-`). |
 | `high_risk` | `high_risk` is set to anything but absent, `false` or the string `false`. |
-| `public_use <value>` | `public_use` is `raw-lead` or `internal-only`. |
+| `no public_use` | No `public_use`. |
+| `public_use <value>` | `public_use` is not one the floor publishes: `ok-with-caveat`, `source-linked-unreviewed`, `reviewed-for-explanation` or `reviewed-for-guidance`. |
 
 Source cards and boundary records are the gate's own control data; they never publish.
 
@@ -98,6 +99,7 @@ Source cards and boundary records are the gate's own control data; they never pu
 | `held prefix: <entry>` | The path lies under one of the claiming card's `held_prefixes`. |
 | `source-system <name> is internal-only/high_risk` | The claiming card has `high_risk`, or `public_use` of `raw-lead` or `internal-only`. |
 | `source-system <name> is unassessed (no public_use)` | The claiming card has no `public_use`. A missing decision is a refusal, not a pass. |
+| `source-system <name> has public_use <value>, which does not go out` | The claiming card has any other `public_use` the floor does not publish, such as `requires-community-consent` or `requires-domain-review`. |
 
 Every lineage must pass every check, so a held or unregistered `provenance.origin` blocks an entry whose primary lineage is clean. `url` is *not* a lineage (it is a link), except inside an `additional_provenance` entry.
 
@@ -138,7 +140,7 @@ Refusals before anything is written (the canon is left byte-identical): the targ
 
 It writes, in the plane: `data/kb/<schema>.yaml` for every schema that has at least one passing entry, sorted by slug, with no timestamps (so `git diff` in the plane is the publication change feed), and `data/kb/public-fields.json`, a generated copy of the allowlist. It **deletes every other `data/kb/*.yaml` in the plane first**, except `source-system.yaml`, which is the plane's own card and is never touched. It writes nothing else.
 
-The result lists `written`, `minted`, `skipped` (each `{ key, reason }` with the gate's reason above; cards and boundaries are not listed), `floorRejected` (passed the gate but not the floor: `public_use missing or not publishable`, or `type <schema> is not publish-eligible here (see the commons' kms.yaml publish.types_opt_in)`) and `mintedFiles`. A type that a pack adds publishes only if the plane's `kms.yaml` lists the pack under `extensions` *and* the type under `publish.types_opt_in`; declaring a pack never widens what is published.
+The result lists `written`, `minted`, `skipped` (each `{ key, reason }` with the gate's reason above; cards and boundaries are not listed), `floorRejected` (passed the gate but not the floor: `public_use missing or not publishable`, which after the gate means a value spelled another way than the list's, since the floor reads it exactly; or `type <schema> is not publish-eligible here (see the commons' kms.yaml publish.types_opt_in)`) and `mintedFiles`. A type that a pack adds publishes only if the plane's `kms.yaml` lists the pack under `extensions` *and* the type under `publish.types_opt_in`; declaring a pack never widens what is published.
 
 ### What a published entry contains
 

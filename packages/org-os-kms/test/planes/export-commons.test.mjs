@@ -34,9 +34,11 @@ const raw = {
   public_use: "ok-with-caveat",
   source_lineage: lineage,
 };
+// The gate reads a public_use aside from case and separators, the floor exactly: this one passes the gate and not the floor.
 const noFloor = {
   title: "No floor",
   maturity: "reviewed",
+  public_use: "OK with caveat",
   source_lineage: lineage,
 };
 let n = 0;
@@ -59,7 +61,8 @@ test("an empty store exports nothing and leaves the commons self card alone", ()
 });
 
 test("only gate ∧ floor passes; private fields are stripped; ids are minted in the canon", () => {
-  const root = makeCanon({ resource: { published, raw, "no-floor": noFloor } });
+  const { public_use: _none, ...unmarked } = noFloor;
+  const root = makeCanon({ resource: { published, raw, "no-floor": noFloor, unmarked } });
   const outDir = makeCommons();
   const r = exportCommons({ root, outDir, uuid });
   assert.deepEqual(r.written, [path.join("data", "kb", "resource.yaml")]);
@@ -84,8 +87,8 @@ test("only gate ∧ floor passes; private fields are stripped; ids are minted in
     o.id,
   );
   assert.deepEqual(
-    r.skipped.map((s) => s.key),
-    ["resource:raw"],
+    r.skipped.map((s) => [s.key, s.reason]),
+    [["resource:raw", "maturity is raw"], ["resource:unmarked", "no public_use"]],
   );
   assert.deepEqual(
     r.floorRejected.map((s) => s.key),

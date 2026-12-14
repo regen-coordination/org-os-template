@@ -225,12 +225,11 @@ function validateEntry(key, schema, slug, entry, kb, types, fields) {
         `${key}: canon counterpart rejected by the canon gate — ${canonVerdict.reason}`,
       );
     }
-    // The canon gate only blocks raw-lead/internal-only outright — a canon public_use that
-    // drifts to some OTHER non-floor value (e.g. 'needs-review') still passes the gate (it may
-    // still be `publish: true`-eligible) but is not something the framework floor would ever
-    // let out. Checked against the CANON value specifically: if the published copy happens to
-    // carry the same stale value (nobody has re-exported since), a diff against it would find
-    // nothing, and this is the only check left that still catches it.
+    // A canon public_use that drifts to a value outside the floor's list (e.g. 'needs-review') is
+    // refused by the canon gate above; it is named here too, against the CANON value specifically:
+    // if the published copy happens to carry the same stale value (nobody has re-exported since), a
+    // diff against it would find nothing. The floor compares exactly, the gate aside from case and
+    // separators, so this is also what catches a value spelled another way.
     if (!PUBLISHABLE_PUBLIC_USE.includes(canonObj.public_use)) {
       errors.push(
         `${key}: canon public_use ${JSON.stringify(canonObj.public_use)} is not publishable`,

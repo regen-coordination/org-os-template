@@ -7,8 +7,9 @@ import yaml from 'js-yaml';
 import {
   isPublishable, buildBoundaryIndex, isConsentBlocked, lineageKey, canonicalLineage, cardPrefixes,
   claimingCards, heldReasonFor, validateCards, validateBoundaries, boundaryFor, trimLineage, allLineages,
-  NEVER_RENDERED_TYPES, CORPUS_PREFIX_RE, CORPUS_LINEAGE_RE,
+  NEVER_RENDERED_TYPES, CORPUS_PREFIX_RE, CORPUS_LINEAGE_RE, cardPublicationVerdict,
 } from '../../src/planes/publication-gate.mjs';
+import { PUBLISHABLE_PUBLIC_USE } from '../../src/framework.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -325,6 +326,45 @@ describe('held prefixes, cards and consent', () => {
   test('a container with public_use raw-lead is refused', () => {
     const rawLead = { ...sourceSystems, 'refi-bcn-old-kb': { ...sourceSystems['refi-bcn-old-kb'], public_use: 'raw-lead' } };
     assert.match(verdict({}, withSystems(rawLead)).reason, /is internal-only\/high_risk$/);
+  });
+
+  // What clears is the floor's own list, read here from the floor: a value added to it, or taken out, changes both at once.
+  const cardWith = (public_use) => withSystems({ ...sourceSystems, 'refi-bcn-old-kb': { ...sourceSystems['refi-bcn-old-kb'], public_use } });
+  const AXIS = yaml.load(fs.readFileSync(path.join(ROOT, '../toolkit-framework/schemas/review-maturity.yaml'), 'utf8')).axes.public_use.values.map((v) => v.value ?? v);
+
+  test('a card clears what it claims only with a public_use the floor publishes; every other value of the axis, and an unknown one, refuses', () => {
+    for (const pu of PUBLISHABLE_PUBLIC_USE) {
+      assert.deepEqual(verdict({}, cardWith(pu)), { ok: true, reason: 'maturity reviewed' }, pu);
+      assert.deepEqual(cardPublicationVerdict({ public_use: pu }), { blocked: false, unassessed: false }, pu);
+    }
+    const others = [...AXIS.filter((v) => !PUBLISHABLE_PUBLIC_USE.includes(v)), 'seen-by-the-moon'];
+    assert.ok(others.includes('requires-community-consent'));
+    for (const pu of others) {
+      const v = verdict({}, cardWith(pu)); assert.equal(v.ok, false, pu);
+      const asBefore = ['raw-lead', 'internal-only'].includes(pu);
+      assert.equal(v.reason, asBefore ? 'source-system ReFi BCN Old KB is internal-only/high_risk' : `source-system ReFi BCN Old KB has public_use ${pu}, which does not go out`);
+      assert.deepEqual(cardPublicationVerdict({ public_use: pu }), { blocked: true, unassessed: false }, pu);
+    }
+    for (const none of [undefined, null, '', '  ']) {
+      assert.equal(verdict({}, cardWith(none)).reason, 'source-system ReFi BCN Old KB is unassessed (no public_use)');
+      assert.deepEqual(cardPublicationVerdict({ public_use: none }), { blocked: true, unassessed: true });
+    }
+    assert.equal(verdict({}, cardWith(['ok-with-caveat'])).ok, false, 'a list is not a value');
+  });
+
+  test('an entry clears only with a public_use the floor publishes, and the operator flag lets no other one through', () => {
+    for (const pu of PUBLISHABLE_PUBLIC_USE) assert.deepEqual(verdict({ public_use: pu }), { ok: true, reason: 'maturity reviewed' }, pu);
+    for (const pu of [...AXIS.filter((v) => !PUBLISHABLE_PUBLIC_USE.includes(v)), 'seen-by-the-moon']) {
+      assert.deepEqual(verdict({ public_use: pu }), { ok: false, reason: `public_use ${pu}` });
+      assert.deepEqual(verdict({ public_use: pu, publish: true }), { ok: false, reason: `public_use ${pu}` });
+    }
+    for (const none of [undefined, null, '', '  ']) assert.deepEqual(verdict({ public_use: none }), { ok: false, reason: 'no public_use' });
+    assert.equal(verdict({ public_use: ['ok-with-caveat'] }).ok, false, 'a list is not a value');
+  });
+
+  test('the gate keeps no copy of the floor\'s list', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'src/planes/publication-gate.mjs'), 'utf8');
+    for (const v of PUBLISHABLE_PUBLIC_USE) assert.ok(!source.includes(v), v);
   });
 
   test('a source-system card flagged high_risk blocks its objects', () => {
