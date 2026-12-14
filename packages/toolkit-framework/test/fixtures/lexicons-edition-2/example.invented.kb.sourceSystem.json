@@ -1,0 +1,339 @@
+{
+  "lexicon": 1,
+  "id": "example.invented.kb.sourceSystem",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "title",
+          "publicUse",
+          "createdAt",
+          "steward",
+          "returnPath"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 3000,
+            "maxGraphemes": 300
+          },
+          "systemType": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "wiki",
+              "map",
+              "repo",
+              "forum",
+              "knowledge-garden",
+              "directory",
+              "archive",
+              "database",
+              "library",
+              "docs-site",
+              "convening",
+              "podcast",
+              "newsletter",
+              "dataset",
+              "blog",
+              "publication",
+              "organization",
+              "movement",
+              "platform"
+            ]
+          },
+          "maturity": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "raw",
+              "held",
+              "draft",
+              "candidate",
+              "source-linked",
+              "reviewed",
+              "field-informed",
+              "pattern-generating",
+              "deprecated",
+              "archived"
+            ]
+          },
+          "publicUse": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "internal-only",
+              "raw-lead",
+              "ok-with-caveat",
+              "source-linked-unreviewed",
+              "reviewed-for-explanation",
+              "reviewed-for-guidance",
+              "requires-community-consent",
+              "requires-domain-review",
+              "not-public-yet",
+              "deprecated"
+            ]
+          },
+          "lifecycleState": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000,
+            "knownValues": [
+              "raw-lead",
+              "routed",
+              "extracted",
+              "source-linked",
+              "ai-synthesis",
+              "human-reviewed",
+              "field-informed",
+              "public-candidate",
+              "mature",
+              "compost"
+            ]
+          },
+          "aiAssisted": {
+            "type": "boolean"
+          },
+          "subjects": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "function": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "sourceLineage": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "steward": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "lastReviewed": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "grc20Id": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "source": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "via": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "caveat": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "provenance": {
+            "type": "object",
+            "required": [
+              "origin"
+            ],
+            "properties": {
+              "origin": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000
+              },
+              "adaptedFrom": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000
+              },
+              "transformation": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000,
+                "knownValues": [
+                  "quoted",
+                  "summarized",
+                  "synthesized",
+                  "translated",
+                  "remixed",
+                  "inferred"
+                ]
+              },
+              "authorship": {
+                "type": "string",
+                "maxLength": 10000,
+                "maxGraphemes": 1000,
+                "knownValues": [
+                  "human-authored",
+                  "ai-assisted",
+                  "inferred",
+                  "reviewed",
+                  "disputed",
+                  "deprecated",
+                  "candidate"
+                ]
+              }
+            }
+          },
+          "serves": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "summaryEn": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "lang": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "locator": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "unitRefs": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "tags": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "updated": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "supersededBy": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "sourceSystem": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "whatItCurates": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "whyItMatters": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "howToCredit": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "useType": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "reuseConditions": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "returnPath": {
+            "type": "string",
+            "maxLength": 100000,
+            "maxGraphemes": 10000
+          },
+          "urlAliases": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 3000,
+              "maxGraphemes": 300
+            }
+          },
+          "currentness": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "updateRhythm": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "extractionStatus": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "toolkitRoute": {
+            "type": "string",
+            "maxLength": 10000,
+            "maxGraphemes": 1000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "document": {
+            "type": "string",
+            "format": "at-uri"
+          }
+        }
+      }
+    }
+  }
+}
