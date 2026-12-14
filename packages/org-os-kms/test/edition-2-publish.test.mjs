@@ -137,11 +137,10 @@ test('P9: a claim that does not validate is withheld alone; one that does carrie
   const r = recordOf(p, 'good'); assert.equal(r.claimFor, 'https://example.org/node'); assert.equal(r.claimStatus, 'claimed'); assert.equal(r.publisher, 'Seed store'); assert.ok(!JSON.stringify(r).includes('2026-04-01'));
 });
 
-test('G13: the two opt-in types are planned like any other when a library selects them; a boundary has no moment and no header', () => {
+test('G13, A13: a source system a library selects is planned like any other; a boundary is withheld, with its reason', () => {
   const p = plan([item('card', { steward: 'The forum’s keepers' }, 'source-system'), { schema: 'public-use-boundary', ref: 'data/kb/public-use-boundary.yaml#tier', object: { id: 'id-tier', tier: 'public', title: 'What may go out', source_lineage: 'A rule' } }], { stewards: { named: ['The forum’s keepers'] } }); ok(p);
   assert.equal(recordOf(p, 'card').$type, `${AUTH}.sourceSystem`); assert.equal(recordOf(p, 'card').systemType, 'forum'); assert.equal('type' in recordOf(p, 'card'), false);
-  assert.deepEqual(recordOf(p, 'tier'), { $type: `${AUTH}.publicUseBoundary`, tier: 'public', title: 'What may go out', sourceLineage: 'A rule' });
-  assert.equal('createdAt' in p.create.find((op) => op.slug === 'tier'), false);
+  assert.deepEqual(p.create.map((op) => op.slug), ['card']); assert.deepEqual(p.withheld.map(({ id, slug, type }) => [id, slug, type]), [['id-tier', 'tier', 'public-use-boundary']]); assert.match(p.withheld[0].reason, /^withheld: the type of a public-use boundary is not published/);
 });
 
 test('one name can’t hold both editions: a library with records under these names in the other one is refused, and told what to change', async () => {
@@ -233,4 +232,21 @@ test('G13: a library that holds a boundary is judged by the canon gate, which le
     assert.equal(res.ok, true, JSON.stringify(res.report)); assert.deepEqual(puts, []);
     assert.deepEqual(res.report.canonGate.by_reason, { 'no source_lineage': 1, 'structurally a public-use-boundary record (never rendered)': 1 });
   }
+});
+
+// A13: the one library the canon gate does not judge is a public plane with its re-gate off, with a boundary put in it by hand and opted in.
+const plane = (edition) => library({ resource: { a: entry() }, 'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'A rule', review_type: 'assembly' } } },
+  { edition, planes: { role: 'public', canon: 'elsewhere', regate: false }, publish: { static: false, types_opt_in: ['public-use-boundary'] } });
+const sentFrom = async (dir) => { const puts = []; const res = await OPS.publish.run({ dir, flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
+  assert.equal(res.ok, true, JSON.stringify(res.report)); return { report: res.report, sent: Object.fromEntries(puts.map((p) => [p.collection.slice(AUTH.length + 1), p.record])) }; };
+
+test('A13: there, in the first edition, the boundary goes out as it does today', async () => {
+  const { report, sent } = await sentFrom(plane(1));
+  assert.deepEqual(Object.keys(sent).sort(), ['publicUseBoundary', 'resource']); assert.equal(sent.publicUseBoundary.review_type, 'assembly'); assert.equal(report.withheld?.entries, undefined);
+});
+
+test('A13: there, in the second edition, it is withheld and counted under its own reason, and the rest goes out', async () => {
+  const { report, sent } = await sentFrom(plane(2));
+  assert.deepEqual(Object.keys(sent), ['resource']); assert.equal(report.withheld.entries, 1);
+  assert.deepEqual(report.withheld.entry_details.map(({ slug, type }) => [slug, type]), [['tier', 'public-use-boundary']]); assert.match(report.withheld.entry_details[0].reason, /^withheld: the type of a public-use boundary is not published/);
 });
