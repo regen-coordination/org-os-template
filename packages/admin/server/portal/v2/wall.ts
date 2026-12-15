@@ -1,3 +1,4 @@
+// Composition, not a pass-through: it adds the Hub's own reader and name check to the engine's wall (ruled 15 Dec).
 /** The Hub's build of a wall (line d, step 5): the engine's (@org-os/portals/wall), handed the Hub's two parts the engine
  *  does not have: its guarded reader of a group's own server (accountReader.ts), and the name check from this instance's
  *  people file (titles.ts), made only when a board draws notes. Everything else is the engine's. */

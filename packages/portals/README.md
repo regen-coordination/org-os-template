@@ -15,6 +15,10 @@ folder's packages in the root's install, which the packages a library copies als
 `react` and `react-dom` are peers, so whoever draws with the engine brings them. npm installs peers here too, which is how
 the engine's own tests and the server find them.
 
+`npm test` runs node's own runner on `tests/*.test.ts`, then vitest on `tests/v2/` (line d, step 7): the tests that moved
+from admin with what they test, which ask for a part by its name, resolved through this package's exports
+(`vitest.config.ts`). Both refuse any request beyond this machine. Vitest is a dev dependency at admin's version.
+
 **One React in anything that renders together.** Admin's Vite and Vitest settings say `dedupe: ['react', 'react-dom']`: what
 the Hub draws of the engine's is drawn with the Hub's React, in its bundle and its tests. What is drawn to a string on
 the server must be drawn by a file here, start to end, as `src/installed.ts` does: a component of this folder passed to
@@ -44,6 +48,7 @@ step 1 sent every caller to the name and took those re-exports out.
 | `src/sources/account.ts` | `server/portal/v2/sources/account.ts` (line d, step 3): it is handed its reader (`AccountReader`); the Hub's is `server/portal/v2/accountReader.ts`, built on the shared AT Proto core's reader |
 | `src/wall.ts`, `src/leaveOff.ts` | `server/portal/v2/wall.ts` and `leaveOff.ts` (line d, step 5). The wall is handed its account reader and its **name check** (`names`, a factory, made when a board first draws notes); with none handed in, a board that draws notes is refused. The engine reads no people file. Admin's `server/portal/v2/wall.ts` is now the Hub's build of a wall: the engine's, handed the Hub's reader and its name check from `titles.ts` |
 | `src/build.ts` | the wall half of `server/portal/site.ts`'s `buildWallSite` (line d, step 5): the page and each board's own page drawn, the look, globe, discover line and arrangement. The builder hands in a `SiteWriter`: the page file from its app, the check of every drawn page for names, and what is sealed or trimmed last. The Hub's writer is in `site.ts` |
+| `tests/v2/` (12 + 1) | from admin's `tests/portal/` (line d, step 7), the 12 that need nothing of the Hub's, unchanged: editions, index, latest, leaveoff, membrane, nobodyreviewed, portals, repository, reviewrule, steward, caveat, write. Beside them a copy of admin's `made.ts` and of its no-network setup, and a test of that setup |
 | `src/config.ts` | the portal half of `server/portal/config.ts`: `PORTALS_DIR`, `PortalConfigError`, `PortalExists`, a portal's name, and `readPortalText` (line d, step 2) |
 
 Line d's step 2 moved the readers of a portal's file, so a portal file is read here, start to end. Admin's
@@ -65,8 +70,11 @@ the wall and the build of its site; step 6 the starters, the shelf renamed colle
 | `server/portal/v2/leaveOffList.ts` | the Hub's own leave-off list in its state folder, and its refusals are the Hub's HTTP answers: a door, like `hubRoutes.ts` |
 | `server/portal/v2/targets/githubPages.ts`, `publishWall.ts` | run `config.ts`, `site.ts` and admin's `middleware.ts` |
 | `server/portal/site.ts` (the Hub's writer) | the page file from the Hub's app (`assembleSite`), the instance's look, the people file's check, the members' seal and the static trim, handed to `src/build.ts` |
+| (no file) | item 7b (owed before the engine has its own repository): the engine's wall gets its own tests, handed an invented reader and an invented name check, a function in the test and never a people file |
 | `scripts/portal.ts` (its wall commands) | item 8 (owed before the engine has its own repository): the page's stylesheet becomes the engine's own, then `bin/portals.ts`; admin keeps `npm run portal` as a thin call |
-| `tests/portal/v2.*.test.ts` (55) | they test what stays; they move with it |
+| `tests/portal/v2.*.test.ts`, the Hub's build of a wall (16: cards, certified, faces, find, form, hostile, nobody, record, saidfrom, shelves, snapshot, titles, wall, instance-files, variants, accountnotes) | they build through the Hub's `wall.ts`, with its reader and its name check from the fixture's people file: the tests of the Hub's own build. The engine's wall gets its own in item 7b |
+| `tests/portal/v2.*.test.ts` that run the Hub's code (about 36: `site.ts`, `hubRoutes.ts`, `publishWall.ts`, the targets, `scripts/portal.ts`, the older `config.ts`, the Hub's account reader) | they test what stays; those of `scripts/portal.ts` go with item 8 |
+| `tests/portal/v2.place.test.ts` | needs nothing of the Hub's, but one of its tests reads every `v2.*` test in its own folder for place words not on the invented list: in the engine it would read 12 and fail |
 
 **Stays in admin for good** (the Hub's door to the package): `server/portal/v2/hubRoutes.ts`, `screen.ts`,
 `screenBuild.ts`, `server/serve.ts`'s mount, `app/src/pages/PortalScreen.tsx`, `app/src/api.ts`.
