@@ -109,7 +109,9 @@ describe('Line d, step 3: the engine reaches nothing of the Hub’s when it runs
     const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) for (const m of readFileSync(p, 'utf8').matchAll(/(\bimport\s+(type\s+)?[^'"]*?from\s*|\bimport\s*\(\s*|\bexport\s+[^'"]*?from\s*)['"]([^'"]+)['"]/g)) if (!m[2] && m[3]!.startsWith('.') && join(dirname(p), m[3]!).startsWith(ADMIN)) ran.push(`${relative(SRC, p)}: ${m[3]}`) } }
     walk(SRC)
     expect(ran).toEqual([])
-    const account = readFileSync(join(SRC, 'sources', 'account.ts'), 'utf8')
+    // its comments say what the Hub's reader does; the code is what must not reach it
+    const account = readFileSync(join(SRC, 'sources', 'account.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(account).toContain('reader.resolveDid(')
     expect(account).not.toMatch(/federation\/|guardedJson|from 'node:(https?|net|dns)'/)
   })
 })
