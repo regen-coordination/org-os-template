@@ -17,8 +17,10 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap(f => {
 const rel = (p: string) => relative(SRC, p).split('\\').join('/')
 const ALL = walk(SRC)
 const isTest = (p: string) => /\.test\.tsx?$/.test(p) || rel(p).startsWith('test/')
-/** What ships: the client's own modules, not its tests or their helpers and fixtures. */
-const SHIPPED = ALL.filter(p => /\.tsx?$/.test(p) && !isTest(p))
+/** What ships: the client's own modules, not its tests or their helpers and fixtures; and the engine's page (line d, step 4),
+ *  which moved out of the client and is still drawn with the client's sheets until it has its own (line d, item 8). */
+const ENGINE_PAGE = fileURLToPath(new URL('../../../../portals/src/page', import.meta.url))
+const SHIPPED = [...ALL, ...walk(ENGINE_PAGE)].filter(p => /\.tsx?$/.test(p) && !isTest(p))
 const SHEETS = ALL.filter(p => p.endsWith('.css'))
 
 /** The class names a stylesheet's selectors name (comments, strings, imports and declarations left out). */
@@ -91,6 +93,9 @@ const LIBRARY_DRAWN = ['react-flow__', 'ProseMirror']
  *  module. A new one is a decision made here, with its reason. */
 const HOOKS = new Set([
   'nodrag', 'nopan', 'nowheel', // React Flow: a node's control that must not start a drag, a pan or a zoom
+  // The engine's own top (line d, step 4) writes by hand what the Hub's top gets from its parts, the same HTML byte for byte:
+  'lucide', 'lucide-menu', // the icon library's own marks on the menu's svg, which the Hub's top draws with lucide-react
+  'secondary',             // the button's kind, which the Hub's top writes through its button part
   // Found by tests (C10 review: listed, so a new test-only hook is a decision): each names a part its parent draws
   'band-ro',         // the read-only band among the bands (ReadOnly.test, ClaimHandle.test, e2e claim)
   'smark-word',      // a status mark's word, beside its shape (states.test, PreparedTx.test, RuleStatus.test, Proposal.test)
