@@ -22,6 +22,15 @@ function stable(v) {
 
 export function contentHash(record) { return createHash('sha256').update(stable(record)).digest('hex'); }
 
+/** Where a published record is: the collection its manifest entry names, else the one its own address names (an older engine wrote
+ *  the address alone), else its type's under `authority`. Undefined when the entry has an address that names no collection: the plan
+ *  refuses that, and never guesses. */
+export function collectionOf(entry, authority) {
+  if (entry.collection) return entry.collection;
+  if (entry.atUri !== undefined && entry.atUri !== null) return /^at:\/\/[^/\s]+\/([A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+)\/[^/\s]+$/.exec(String(entry.atUri))?.[1];
+  return fw.nsidFor(entry.type, authority);
+}
+
 /**
  * `shared` ({ [schema]: { doc, toRecord } }, from loadSharedLexicons) puts a schema in a shared lexicon: the record is
  * toRecord(object), validated against `doc`, and the collection is doc.id, not nsidFor(schema, authority). A toRecord
@@ -37,6 +46,9 @@ export function planPublish(options) {
   // Fail closed, whoever called: a manifest of another account's records can plan nothing for this one.
   const other = otherAccountReason(manifest, did);
   if (other) return refuse(other, 'other-account-record');
+  // A record whose address names no collection: where it is can't be told, so nothing is planned (no move, no deletion on a guess).
+  const unread = Object.values(manifest.objects ?? {}).filter((m) => collectionOf(m, authority) === undefined).map((m) => m.slug ?? m.rkey);
+  if (unread.length) return refuse(`the record of what is published (data/kms-published.json) has ${unread.length === 1 ? 'an entry' : `${unread.length} entries`} whose address names no collection (${unread.join(', ')}), so where ${unread.length === 1 ? 'it is' : 'they are'} on the account can't be told. Nothing was published. Write each one's collection into its entry, or its whole at:// address.`, 'manifest');
   if (!fw.EDITIONS.includes(edition)) return refuse(`kms.yaml atproto.edition is neither ${fw.EDITIONS.join(' nor ')}. Nothing was published.`, 'edition');
   if (otherEdition(manifest, { authority, shared, edition })) return refuse(`this library's notes are already on its account under ${authority}, in the types' other edition, and one name can't hold both. Nothing was published. Give the second edition a name of its own (atproto.nsid_authority), or put atproto.edition back.`, 'edition');
   if (edition === 1) return planOnce(options).plan;
@@ -50,7 +62,7 @@ export function planPublish(options) {
 /** Whether this library has records under these names in the other edition (a manifest entry that says none is the first). */
 function otherEdition(manifest, { authority, shared, edition }) {
   const others = new Set(Object.values(shared).map((e) => e.doc.id));
-  return Object.values(manifest.objects).some((m) => { const c = m.collection ?? fw.nsidFor(m.type, authority); return c.startsWith(`${authority}.`) && !others.has(c) && (m.edition ?? 1) !== edition; });
+  return Object.values(manifest.objects).some((m) => { const c = collectionOf(m, authority); return c.startsWith(`${authority}.`) && !others.has(c) && (m.edition ?? 1) !== edition; });
 }
 
 const isDatetime = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*Z$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -145,7 +157,7 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
     }
     const hash = contentHash(record);
     const op = { id, slug, type: schema, collection, rkey: id, record, hash, ...(linked ? { edition, ...(createdAt ? { createdAt } : {}) } : {}) };
-    const prevCollection = prev ? (prev.collection ?? fw.nsidFor(prev.type, authority)) : null;
+    const prevCollection = prev ? collectionOf(prev, authority) : null;
     if (!prev) plan.create.push(op);
     else if (prevCollection !== collection) {
       // The collection changed (a namespace swap): swapRecord names a record in the OLD collection, so it cannot be an update.
@@ -159,11 +171,11 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
   // (an earlier floor may have kept the entry from the plan, so the manifest's word for its type is what is asked).
   const kept = new Map(plan.withheld.map((w) => [w.id, w.reason]));
   const whyDown = (id, prev) => (second ? kept.get(id) ?? (prev.type === NOT_IN_EDITION_2 ? BOUNDARY_REASON : undefined) : undefined);
-  for (const [id, prev] of Object.entries(manifest.objects)) if (!seen.has(id)) { const reason = whyDown(id, prev); plan.delete.push({ id, slug: prev.slug, type: prev.type, collection: prev.collection ?? fw.nsidFor(prev.type, authority), rkey: prev.rkey, ...(reason ? { reason } : {}) }); }
+  for (const [id, prev] of Object.entries(manifest.objects)) if (!seen.has(id)) { const reason = whyDown(id, prev); plan.delete.push({ id, slug: prev.slug, type: prev.type, collection: collectionOf(prev, authority), rkey: prev.rkey, ...(reason ? { reason } : {}) }); }
   // Stale copies an earlier run could not delete (manifest.orphans): retried every run, including after their object was withdrawn.
   // One whose collection+rkey now names a record this run writes or keeps is live again: it is dropped, never deleted.
   const live = new Set([...plan.create, ...plan.update].map((o) => `${o.collection}/${o.rkey}`));
-  for (const id of plan.skip) { const m = manifest.objects[id]; if (m) live.add(`${m.collection ?? fw.nsidFor(m.type, authority)}/${m.rkey}`); }
+  for (const id of plan.skip) { const m = manifest.objects[id]; if (m) live.add(`${collectionOf(m, authority)}/${m.rkey}`); }
   plan.orphans = (manifest.orphans ?? []).filter((o) => !live.has(`${o.collection}/${o.rkey}`));
   return { plan: plan.errors.length ? { ...plan, ok: false, create: [], update: [], delete: [], skip: [], orphans: [] } : plan, out: seen };
 }

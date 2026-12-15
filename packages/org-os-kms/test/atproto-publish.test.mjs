@@ -34,9 +34,9 @@ test('source-system card: NSID from schema, not from object.type', () => {
 });
 
 test('refs rewritten against the manifest; validation is all-or-nothing', () => {
-  const manifest = { version: 1, objects: { 'id-c': { slug: 'c', type: 'concept-lineage', atUri: `at://${DID}/x/id-c`, rkey: 'id-c', cid: 'x', hash: 'h', publishedAt: 't' } } };
+  const manifest = { version: 1, objects: { 'id-c': { slug: 'c', type: 'concept-lineage', atUri: `at://${DID}/${AUTH}.conceptLineage/id-c`, rkey: 'id-c', cid: 'x', hash: 'h', publishedAt: 't' } } };
   const p = planPublish({ items: [item('a', { related_concepts: ['c', 'zzz'] })], manifest, did: DID, authority: AUTH });
-  assert.deepEqual(p.create[0].record.related_concepts, [`at://${DID}/x/id-c`, 'zzz']);
+  assert.deepEqual(p.create[0].record.related_concepts, [`at://${DID}/${AUTH}.conceptLineage/id-c`, 'zzz']);
   // A float the floor lets out (inside a declared block: membership.count); one in an undeclared key never reaches the record (line c).
   const bad = planPublish({ items: [item('a', { type: 'organization', membership: { count: 0.1 } }, 'organization'), item('b')], manifest: empty, did: DID, authority: AUTH });
   assert.equal(bad.ok, false); assert.equal(bad.create.length, 0); assert.match(bad.errors[0].errors[0], /float/);
@@ -48,7 +48,7 @@ test('applyPublish: per-op calls, per-record failures, new manifest', async () =
     async putRecord(op) { calls.push(['put', op.rkey]); if (op.rkey === 'id-b') throw new XrpcError(400, 'InvalidSwap', 'modified'); return { uri: `at://${DID}/${op.collection}/${op.rkey}`, cid: `cid-${op.rkey}` }; },
     async deleteRecord(op) { calls.push(['del', op.rkey]); },
   };
-  const prev = { version: 1, objects: { 'id-z': { slug: 'z', type: 'resource', rkey: 'id-z', atUri: 'u', cid: 'c', hash: 'h', publishedAt: 't' } } };
+  const prev = { version: 1, objects: { 'id-z': { slug: 'z', type: 'resource', rkey: 'id-z', atUri: `at://${DID}/${RES}/id-z`, cid: 'c', hash: 'h', publishedAt: 't' } } };
   const plan = planPublish({ items: [item('a'), item('b')], manifest: prev, did: DID, authority: AUTH });
   const out = await applyPublish(plan, { client, did: DID, now: () => 'NOW' });
   assert.deepEqual(calls, [['put', 'id-a'], ['put', 'id-b'], ['del', 'id-z']]);

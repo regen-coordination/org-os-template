@@ -59,7 +59,7 @@ test('a need that left the selection is deleted from the shared collection', asy
 });
 
 test('a manifest entry with no collection still deletes from the core collection', () => {
-  const manifest = { version: 1, objects: { r1: { slug: 'r', type: 'resource', rkey: 'r1', atUri: 'at://x/y/r1', cid: 'c', hash: 'h' } } };
+  const manifest = { version: 1, objects: { r1: { slug: 'r', type: 'resource', rkey: 'r1', atUri: `at://did:plc:me/${AUTH}.resource/r1`, cid: 'c', hash: 'h' } } };
   const plan = planPublish({ items: [], manifest, did: 'did:plc:me', authority: AUTH });
   assert.equal(plan.delete[0].collection, `${AUTH}.resource`);
 });
