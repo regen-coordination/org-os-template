@@ -5,6 +5,10 @@ import type { OrgMark } from '../frame/sections.ts'
 
 export interface PortalNavItem { id: string; name: string }
 
+// The older portal's top. Since line d, step 4, a portal: 2 page is drawn with the engine's own copy
+// (packages/portals/src/page/PortalTop.tsx); this one goes when the older portal goes, and until then
+// tests/portal/engine.install.test.ts draws both and compares their HTML.
+
 /** The members' sign-in on the Hub at `origin` ("" is this one); null when the portal has no members' side. */
 export const membersHref = (origin: string | null | undefined): string | null =>
   origin === null || origin === undefined ? null : `${origin.replace(/\/+$/, '')}/sign-in`

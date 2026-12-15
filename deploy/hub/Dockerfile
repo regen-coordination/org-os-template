@@ -55,9 +55,10 @@ COPY --from=build /build/packages/toolkit-framework/src/floor-lists.mjs packages
 COPY --from=build /build/packages/toolkit-framework/src/record-map.mjs packages/toolkit-framework/src/record-map.mjs
 # The Hub's server reaches the engine by its name (line d). Once every file the engine reads is in place: the link in
 # admin's install came along, and every part the engine's exports list names is imported from admin's folder, as the
-# server does. The list is read from the link itself, so a part added later is checked too; there is no bare entry.
+# server does, through the Hub's own loader (tsx: the page's parts are .tsx, which plain node does not read). The list is
+# read from the link itself, so a part added later is checked too; there is no bare entry.
 RUN cd packages/admin && test -f node_modules/@org-os/portals/package.json \
- && node --experimental-strip-types --input-type=module -e "import { readFileSync } from 'node:fs'; const parts = Object.keys(JSON.parse(readFileSync('node_modules/@org-os/portals/package.json', 'utf8')).exports); if (parts.length < 8) throw new Error('the engine names ' + parts.length + ' parts'); await Promise.all(parts.map(part => import('@org-os/portals' + part.slice(1))))"
+ && node --import tsx --input-type=module -e "import { readFileSync } from 'node:fs'; const parts = Object.keys(JSON.parse(readFileSync('node_modules/@org-os/portals/package.json', 'utf8')).exports); if (parts.length < 8) throw new Error('the engine names ' + parts.length + ' parts'); await Promise.all(parts.map(part => import('@org-os/portals' + part.slice(1))))"
 # Hosted by default; the proxy in front sets the client's address (ORG_OS_TRUST_PROXY); the deploy key and the backup
 # public key are read-only files the platform provides (GIT_SSH_COMMAND names the key; override it to where yours is).
 ENV ORG_OS_HOSTED=1 \

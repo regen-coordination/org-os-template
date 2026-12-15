@@ -8,9 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context, Hono } from 'hono'
-import { createElement } from 'react'
-import { renderToString } from 'react-dom/server'
-import { BoardPage, WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
+import { drawBoard, drawWall } from '@org-os/portals/page/draw'
 import { HttpError } from '../../errors.ts'
 import { knownActorOf } from '../../request.ts'
 import { stateDir } from '../../state.ts'
@@ -150,7 +148,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     const wall = wallOf(c.req.param('name'))
     let model
     try { const of = looked(); model = await buildWall(repo, wall, of); await buildParts(repo, wall, model, of) } catch (e) { return asHttp(e) }
-    return c.html(drawn(deps, wall, renderToString(createElement(WallPage, { model }))))
+    return c.html(drawn(deps, wall, drawWall(model)))
   })
 
   app.get('/api/walls/:name/needs', c => { const wall = wallOf(c.req.param('name')); return c.json({ needs: needsOf({ repo, wall, appDist: deps.appDist, place, index: sources().index !== undefined }) }) })
@@ -184,7 +182,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     let part: WallPart | undefined
     try { const of = looked(); part = (await buildParts(repo, wall, await buildWall(repo, wall, of), of)).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
     if (!part) throw new HttpError(404, 'no such page')
-    return c.html(drawn(deps, wall, renderToString(createElement(BoardPage, { title: wall.copy.title, part, back: `preview#${part.at}` }))))
+    return c.html(drawn(deps, wall, drawBoard({ title: wall.copy.title, part, back: `preview#${part.at}` })))
   })
 
   // the globe's script, where the preview page names it from

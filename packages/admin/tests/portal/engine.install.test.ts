@@ -113,3 +113,26 @@ describe('Line d, step 3: the engine reaches nothing of the Hub’s when it runs
     expect(account).not.toMatch(/federation\/|guardedJson|from 'node:(https?|net|dns)'/)
   })
 })
+
+describe('Line d, step 4: the page is drawn by the engine’s own React', () => {
+  it('admin’s server files import no page component of the engine, only its two draw functions', async () => {
+    const asked: string[] = []
+    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (/\.[mc]?[jt]sx?$/.test(f)) for (const m of readFileSync(p, 'utf8').matchAll(/['"]@org-os\/portals\/page\/([^'"]+)['"]/g)) asked.push(`${relative(ADMIN, p)}: ${m[1]}`) } }
+    walk(join(ADMIN, 'server')); walk(join(ADMIN, 'scripts'))
+    expect(asked.filter(a => !a.endsWith(': draw'))).toEqual([])
+    expect(asked.length).toBeGreaterThanOrEqual(3)
+  })
+  it('the engine’s top and heading draw the HTML admin’s two draw, until the older portal and its two go', async () => {
+    const { createElement } = await import('react'), { renderToString } = await import('react-dom/server')
+    const ours = { top: (await import('../../app/src/portal/PortalTop.tsx')).PortalTop, heading: (await import('../../app/src/design/PageHeading.tsx')).PageHeading }
+    const engine = { top: (await import('@org-os/portals/page/PortalTop')).PortalTop, heading: (await import('@org-os/portals/page/PageHeading')).PageHeading }
+    const tops = [
+      { org: { name: 'Riverbend', mark: null }, nav: [{ id: 'board-1', name: 'The record' }, { id: 'board-2', name: 'Collections' }], members: null },
+      { org: { name: 'Riverbend', mark: '/mark.png' }, nav: [], members: 'https://hub.example.org/sign-in', links: [{ name: 'Forum', href: 'https://example.org/forum' }] },
+      { org: { name: 'Riverbend', mark: null }, nav: [], members: null },
+    ]
+    for (const props of tops) expect(renderToString(createElement(engine.top, props))).toBe(renderToString(createElement(ours.top, props)))
+    const h = { className: 'portal-h1', id: 'top', children: 'What groups know' }
+    expect(renderToString(createElement(engine.heading, h))).toBe(renderToString(createElement(ours.heading, h)))
+  })
+})

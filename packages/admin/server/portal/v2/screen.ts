@@ -5,10 +5,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { Parser } from 'yaml'
-import { createElement } from 'react'
-import { renderToString } from 'react-dom/server'
 import { LOOK_THEMES, variantsOf } from '@org-os/portals/model'
-import { WallPage } from '../../../app/src/portal/wall/WallPage.tsx'
+import { drawWall } from '@org-os/portals/page/draw'
 import { blobId } from '../../workspace/files.ts'
 import { PORTALS_DIR, PortalConfigError } from '../config.ts'
 import { peoplePath, readPeople } from '../people.ts'
@@ -115,7 +113,7 @@ export function checkDraft(repo: string, name: string, given: unknown, opts: { f
 export async function drawDraft(repo: string, wall: WallConfig, deps: WallDeps): Promise<{ html: string; said: string[] }> {
   const said: string[] = []
   const model = await buildWall(repo, { ...wall, boards: wall.boards.filter((b: BoardSpec) => b.layer !== 'member') }, { ...deps, audience: 'public', empty: h => said.push(`“${h}” has nothing to show, and would be left out of the page.`), say: x => said.push(x), amounts: (h, n) => said.push(`“${h}”: ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money would not be drawn.`) })
-  const html = renderToString(createElement(WallPage, { model }))
+  const html = drawWall(model)
   if (pageNameProblems(html, readPeople(repo, peoplePath(repo)), {}).length > 0) bad('the page would name somebody of the people file: take the name out')
   return { html, said }
 }

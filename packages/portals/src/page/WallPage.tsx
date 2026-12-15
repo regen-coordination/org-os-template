@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react'
-import type { BoardModel, Standing, WallCard, WallModel } from '@org-os/portals/model'
-import { LAND } from '@org-os/portals/page/land'
-import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from '@org-os/portals/model'
-import { layTies } from '@org-os/portals/page/ties'
-import { PageHeading } from '../../design/PageHeading.tsx'
-import { PortalTop } from '../PortalTop.tsx'
+import type { BoardModel, Standing, WallCard, WallModel } from '../model.ts'
+import { LAND } from './land.ts'
+import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from '../model.ts'
+import { layTies } from './ties.ts'
+import { PageHeading } from './PageHeading.tsx'
+import { PortalTop } from './PortalTop.tsx'
 
 const STEP: Record<Standing, string> = { idea: 'idea', built: 'built', 'in-first-use': 'in first use', open: 'open' }
 const boardId = (i: number) => `board-${i + 1}`

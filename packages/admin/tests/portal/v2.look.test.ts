@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import { WallPage } from '@org-os/portals/page/WallPage'
 import { buildPortalSite } from '../../server/portal/site.ts'
 import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig, THEMES } from '@org-os/portals/shape'
@@ -170,7 +170,7 @@ describe('L3: the record, cards and collections', () => {
   })
   it('initials are drawn from any name, and are for the eye only', async () => {
     for (const [n, i] of [['Árvore Viva', 'ÁV'], ['one', 'O'], ['  ', '·'], ['🌱 Seeds', 'S'], ['三 木', '三木'], ['A&B "Co"', 'AC']] as const) {
-      const { initials } = await import('../../app/src/portal/wall/WallPage.tsx'); expect(initials(n), n).toBe(i)
+      const { initials } = await import('@org-os/portals/page/WallPage'); expect(initials(n), n).toBe(i)
     }
     expect(pane(await page(file()), 'stream')).toMatch(/<span class="wall-av" aria-hidden="true">SL<\/span>/)
   })

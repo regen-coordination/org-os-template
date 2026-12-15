@@ -37,6 +37,9 @@ step 1 sent every caller to the name and took those re-exports out.
 | `assets/` (`wall.css`, `wall-globe.js`, `fonts/`) | `server/portal/v2/assets/` |
 | `src/shape.ts`, `src/write.ts`, `src/discover.ts`, `src/beginFrom.ts` | `server/portal/v2/` (line d, step 2) |
 | `src/sources/` (all but `account.ts`) | `server/portal/v2/sources/` (line d, step 2) |
+| `src/page/WallPage.tsx` (the page and a board's page) | `app/src/portal/wall/WallPage.tsx` (line d, step 4) |
+| `src/page/draw.ts` | new at step 4: `drawWall` and `drawBoard`, the page to HTML with this package's own React. Admin's server calls these and draws no page component itself |
+| `src/page/PortalTop.tsx`, `src/page/PageHeading.tsx` | copies, at step 4, of admin's `app/src/portal/PortalTop.tsx` and `app/src/design/PageHeading.tsx`, the same HTML with no design kit (no `wouter`, no `lucide-react`). **A copy with an end:** admin's two stay for the older portal only and go when it goes; a test draws both pairs and compares them until then |
 | `src/sources/account.ts` | `server/portal/v2/sources/account.ts` (line d, step 3): it is handed its reader (`AccountReader`); the Hub's is `server/portal/v2/accountReader.ts`, built on the shared AT Proto core's reader |
 | `src/config.ts` | the portal half of `server/portal/config.ts`: `PORTALS_DIR`, `PortalConfigError`, `PortalExists`, a portal's name, and `readPortalText` (line d, step 2) |
 
@@ -50,13 +53,11 @@ an `import type`, erased when it runs; it moves with `leaveOff.ts`. The `portals
 ## What is still in admin, and why it stayed
 
 Line d's first commit is the install above and its step 1 sent every import to the name; neither moved a file. Step 2
-moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself. This list is
-what moves next.
+moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself; step 4 the page, drawn by `src/page/draw.ts`. This
+list is what moves next.
 
 | File (in `packages/admin/`) | Why it stays |
 |---|---|
-| `app/src/portal/wall/WallPage.tsx` | imports `react` |
-| `app/src/portal/PortalTop.tsx` and `app/src/design/PageHeading.tsx` | `WallPage`'s two parts; `react`. `PortalTop` also needs `design/Button.tsx` (`wouter`, `Spinner`, `Tooltip`) and `design/Icon.tsx` (`lucide-react`): at d, the package's own button classes and two icons, or the design parts as a package of their own |
 | `server/portal/config.ts` (the older portal's reader) | admin's older portal; its portal half moved at step 2 |
 | `server/portal/v2/new.ts`, `titles.ts`, `wall.ts`, `leaveOff.ts`, `leaveOffList.ts` | no npm import of their own, but they run admin's `errors.ts` / `people.ts`, or the account's source |
 | `server/portal/v2/starters/*.yaml` (5) | read by path by `new.ts`; `shelf.yaml` becomes `collection.yaml` when they move |

@@ -32,6 +32,8 @@ _(Append changes here as they land.)_
   `PortalConfigError`; `server/portal/v2/new.ts` still passes on `PortalExists`.
 - The account source is the engine's too (`@org-os/portals/sources/account`), and is handed the reader it reads an account with (`AccountDeps.reader`): the engine reaches no network by itself.
   The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
+- The page is the engine's (`@org-os/portals/page/WallPage`) and is drawn to HTML by the engine's own React: `@org-os/portals/page/draw` gives `drawWall` and `drawBoard`, which the Hub's server
+  and the static build call. The engine has its own top and heading, the same HTML; admin's two stay for the older portal only. The Hub's image checks its parts through tsx.
 
 ### A page from one account (line e)
 

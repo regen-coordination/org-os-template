@@ -10,7 +10,7 @@ import { PortalPage } from '../../app/src/portal/PortalPage.tsx'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
-import { BoardPage, WallPage } from '../../app/src/portal/wall/WallPage.tsx'
+import { drawBoard, drawWall } from '@org-os/portals/page/draw'
 import type { WallConfig } from '@org-os/portals/shape'
 import { drawsReadGroups } from '@org-os/portals/shape'
 import { GLOBE_PATH, globeScript, loadsGlobe } from '@org-os/portals/globe'
@@ -184,7 +184,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   const people = peoplePath(repo)
   if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
   const peopleFile = readPeople(repo, people)
-  const body = renderToString(createElement(WallPage, { model }))
+  const body = drawWall(model)
   const check = (html: string) => { const problems = pageNameProblems(html, peopleFile, {}); if (problems.length) throw new SanitiseError(problems) }
   const head: SiteHead = { ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
   // the wall is the page: the app's module script would mount the first shape's portal over it
@@ -199,7 +199,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   if (audience === 'public' && !opts.preview && carriesArrangement(wall)) writeFileSync(join(opts.out, 'site', ARRANGEMENT_FILE), publishedArrangement(wall))
   // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
   for (const p of parts) {
-    const page = readFileSync(join(opts.out, 'site', 'portal.html'), 'utf8'), drawn = renderToString(createElement(BoardPage, { title: wall.copy.title, part: p, back: `portal.html#${p.at}` }))
+    const page = readFileSync(join(opts.out, 'site', 'portal.html'), 'utf8'), drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}` })
     const i = page.indexOf(body), html = `${page.slice(0, i)}${drawn}${page.slice(i + body.length)}`.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(`${p.title} · ${wall.copy.title}`)}</title>`)
     if (i < 0) throw new Error('the page was not found in what was written')
     check(html); writeFileSync(join(opts.out, 'site', p.file), html)
