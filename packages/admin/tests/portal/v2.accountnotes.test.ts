@@ -135,6 +135,17 @@ describe('a page from one account', () => {
     expect(cells.filter(c => c.split(' · ').includes(CAVEAT_MARK))).toHaveLength(2)
     expect(cells.filter(c => c.split(' · ').includes(CAVEAT_WRITTEN))).toHaveLength(1); expect(html).not.toContain('one farm')
   })
+  // the mark is kept beside each note, not in it: a note copied on its way to a table would lose it without a word (p7D, 15 Dec)
+  it('on a whole built page, the rows of each table that say the mark are as many as its notes with a caveat nobody wrote', async () => {
+    const c = { public_use: 'ok-with-caveat' }, held = { [`${KB}.resource`]: [...many(4, i => ({ ...c, domain: i % 2 ? 'soil' : 'seed' })), note('w', { ...c, domain: 'soil', caveat: 'Read from one farm only.' }), ...many(3, i => ({ domain: 'soil', id: `plain${i}` }))] }
+    const UNWRITTEN = 4, text = file(SUBJECTS(2, 1).replace('    source', '    page: true\n    source')), p = pds(held), r = repo(), deps = { fetch: p.fetch, lookup: p.lookup }
+    const m = await buildWall(r, text, deps), part = (await buildParts(r, text, m, deps))[0]!
+    const marked = (html: string, row: RegExp) => [...html.matchAll(row)].filter(x => x[1]!.includes(CAVEAT_MARK)).length
+    const page = renderToString(createElement(WallPage, { model: m })), own = renderToString(createElement(BoardPage, { title: 'Riverbend', part, back: 'portal.html' }))
+    expect([...page.matchAll(/<tr class="wall-fr[^"]*">/g)]).toHaveLength(8); expect(marked(page, /<tr class="wall-fr[^"]*">([\s\S]*?)<\/tr>/g)).toBe(UNWRITTEN)
+    expect([...own.matchAll(/<tbody>[\s\S]*?<\/tbody>/g)].join('').match(/<tr>/g)).toHaveLength(8); expect(marked(own, /<tr>([\s\S]*?)<\/tr>/g)).toBe(UNWRITTEN)
+    expect(m.boards[0]!.caveats).toBe(`${UNWRITTEN} of 8 notes here are shared with a caveat their keepers have not yet written.`)
+  })
 
   it('the account is read once, for both boards and the board\'s own page', async () => {
     const p = pds(LIBRARY), r = repo(), text = file(SUBJECTS(1, 1).replace('    source', '    page: true\n    source') + NOTES(2)), deps = { fetch: p.fetch, lookup: p.lookup, accounts: new Map() }
