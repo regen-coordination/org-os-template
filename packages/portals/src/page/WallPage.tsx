@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import type { CSSProperties, ReactNode } from 'react'
 import type { BoardModel, Standing, WallCard, WallModel } from '../model.ts'
 import { LAND } from './land.ts'

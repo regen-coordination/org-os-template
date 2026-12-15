@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 
 /** The organisation the top names: its mark, if it has one, and its name. */

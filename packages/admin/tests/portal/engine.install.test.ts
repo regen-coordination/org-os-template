@@ -136,3 +136,31 @@ describe('Line d, step 4: the page is drawn by the engine’s own React', () => 
     expect(renderToString(createElement(engine.heading, h))).toBe(renderToString(createElement(ours.heading, h)))
   })
 })
+
+describe('Line d, step 4’s cure: the engine’s pages carry their own JSX', () => {
+  it('every .tsx of the engine says, at its top, that its JSX is React’s, whatever settings compile it', () => {
+    const SRC = join(PACKAGES, 'portals', 'src'), tsx: string[] = []
+    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (f.endsWith('.tsx')) tsx.push(p) } }
+    walk(SRC)
+    expect(tsx.length).toBeGreaterThanOrEqual(3)
+    for (const p of tsx) expect(readFileSync(p, 'utf8').startsWith('/** @jsxRuntime automatic */\n/** @jsxImportSource react */\n'), relative(SRC, p)).toBe(true)
+  })
+  it('a page is built through tsx from the Hub’s folder, as the portal command and the Hub’s server run, and draws its top', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-tsx-r-')), dist = mkdtempSync(join(tmpdir(), 'portal-tsx-d-')), out = join(mkdtempSync(join(tmpdir(), 'portal-tsx-o-')), 'o')
+    mkdirSync(join(repo, 'portals'))
+    writeFileSync(join(repo, 'portals', 'c.yaml'), 'portal: 2\nstarter: network\ntheme: plain\ncopy: { title: An invented commons, headline: Nothing here exists. }\nboards:\n  - kind: cards\n    heading: Organisations\n    source: { list: [{ title: Alder Group, text: "Its own words.", href: "https://alder.example/" }] }\n')
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title><script type="module" src="/assets/i.js"></script></head><body><div id="root"></div></body></html>')
+    const script = "const { buildPortalSite } = await import('./server/portal/site.ts'); const fetch = () => { throw new Error('no fetch') }; await buildPortalSite({ repo: process.env.R, name: 'c', audience: 'public', preview: true, static: true, appDist: process.env.D, out: process.env.O, fetch })"
+    execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { cwd: ADMIN, encoding: 'utf8', env: { ...process.env, R: repo, D: dist, O: out } })
+    const page = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    expect(page).toContain('<header class="portal-top">')
+    expect(page).toContain('An invented commons')
+    expect(page).toContain('lucide lucide-menu')
+  })
+  it('the invented page the Hub’s image draws in its build is one the engine draws', async () => {
+    const { drawWall } = await import('@org-os/portals/page/draw')
+    const page = drawWall({ name: 'invented', theme: 'plain', copy: { title: 'An invented page', headline: 'Nothing here exists.' }, boards: [] })
+    expect(page).toContain('<header class="portal-top">'); expect(page).toContain('An invented page')
+    expect(readFileSync(join(PACKAGES, '..', 'deploy', 'hub', 'Dockerfile'), 'utf8')).toContain("drawWall({ name: 'invented', theme: 'plain', copy: { title: 'An invented page', headline: 'Nothing here exists.' }, boards: [] })")
+  })
+})

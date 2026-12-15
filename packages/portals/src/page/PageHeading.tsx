@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import type { ReactNode } from 'react'
 
 /** The page's heading, the engine's own (line d, step 4): a portal's page is drawn on its own, never inside a gallery,
