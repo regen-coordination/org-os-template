@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admit, cardOf } from '../../server/portal/v2/membrane.ts'
+import { admit, cardOf } from '@org-os/portals/membrane'
 
 /** A portal never shows a note's steward, a person or not (p7D, 12 Dec 2026): no rule that admits a note reads the field,
  *  whoever published the record. The knowledge pages, which do show one, are kms's (its stewards-people.test.mjs). */

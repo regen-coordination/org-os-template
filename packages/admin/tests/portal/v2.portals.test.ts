@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { whyOf } from '@org-os/portals/membrane'
 import { readPortals } from '../../server/portal/v2/sources/portals.ts'
 import { mkdtempSync } from './made.ts'
 

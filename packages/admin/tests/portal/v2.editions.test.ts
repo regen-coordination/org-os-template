@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { admit, cardOf } from '../../server/portal/v2/membrane.ts'
+import { admit, cardOf } from '@org-os/portals/membrane'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { mkdtempSync } from './made.ts'
 

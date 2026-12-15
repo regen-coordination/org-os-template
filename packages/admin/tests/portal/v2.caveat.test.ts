@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admit, cardOf, caveatUnwritten } from '../../server/portal/v2/membrane.ts'
+import { admit, cardOf, caveatUnwritten } from '@org-os/portals/membrane'
 import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN } from '../../../show-rule/src/caveat.mjs'
 
 /** A note shared with a caveat (LD-2026-081 item 14; p7D, 12 Dec 2026 05:21 UTC): in a row or on a tile, its own caveat

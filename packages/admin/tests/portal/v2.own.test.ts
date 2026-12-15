@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { whyOf } from '@org-os/portals/membrane'
 import { buildPortalSite } from '../../server/portal/site.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
 import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
@@ -101,13 +101,13 @@ describe('the Library starter', () => {
 
 describe('a date says what it is', () => {
   it('a note\'s date is when it was reviewed, or when it was first read', async () => {
-    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const { admit } = await import('@org-os/portals/membrane')
     const d = (dateKind: unknown) => (admit('published as plain files', { publicUse: 'reviewed-for-explanation', maturity: 'reviewed', review: 'reviewed', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind } }) as { dated?: string }).dated
     expect(d('reviewed')).toBe('reviewed'); expect(d('firstSeen')).toBe('first read'); expect(d('created')).toBe('posted')
     for (const k of [undefined, 'x', M, 7, '__proto__']) expect(d(k), String(k)).toBeUndefined()
   })
   it('a note marked unreviewed, or whose review is unclear, never says reviewed beside it', async () => {
-    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const { admit } = await import('@org-os/portals/membrane')
     const d = (o: object) => admit('published as plain files', { short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'reviewed' }, ...o }) as { dated?: string; meta?: string; date?: string }
     for (const o of [{ publicUse: 'source-linked-unreviewed' }, { publicUse: 'ok-with-caveat', review: 'unclear' }]) { expect(d(o).meta, JSON.stringify(o)).toMatch(/unreviewed|unclear|AI/i); expect(d(o).dated, JSON.stringify(o)).toBeUndefined(); expect(d(o).date).toBe('2026-11-20') }
     expect(d({ publicUse: 'reviewed-for-explanation', review: 'reviewed', maturity: 'reviewed' }).dated).toBe('reviewed')
@@ -115,7 +115,7 @@ describe('a date says what it is', () => {
   // The operator, 29 Nov 2026: only the answer Reviewed makes a note say reviewed. A maturity a review gives is what kms, the Hub and the
   // network's reading go by; a day in last_reviewed is not (an earlier answer may have written it).
   it('read through the network: only a note whose maturity a review gives, and which the reading calls reviewed, says reviewed', async () => {
-    const { admit } = await import('../../server/portal/v2/membrane.ts')
+    const { admit } = await import('@org-os/portals/membrane')
     const d = (o: object) => (admit('published as plain files', { publicUse: 'ok-with-caveat', short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'reviewed' }, ...o }) as { dated?: string }).dated
     for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) expect(d({ maturity, review: 'reviewed' }), maturity).toBe('reviewed')
     const first = (o: object) => (admit('published as plain files', { short: { title: 'T', link: 'https://l.example/1', group: 'L', date: NOW, dateKind: 'firstSeen' }, ...o }) as { dated?: string }).dated

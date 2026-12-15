@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { admit } from '../../server/portal/v2/membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 const place = (name: unknown) => (admit('read from Certified', { of: 'group', record: { did: A, name: 'G', place: { name }, short: { link: `https://certified.app/${A}` } } }) as { text?: string } | null)?.text

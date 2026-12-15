@@ -27,7 +27,7 @@ import { instanceMark } from '../instanceAssets.ts'
 import { COMMONS_VIEW } from '../../app/src/portal/settings.ts'
 import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
-import { hasReview, markOf } from './v2/membrane.ts'
+import { hasReview, markOf } from '@org-os/portals/membrane'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
 import {
   CONNECTION_LABEL, confirmedOnly, ended, orgConsentOnly, rcFacts, withoutPeople,

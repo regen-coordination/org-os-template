@@ -1,8 +1,8 @@
 /** The `portals` source (spec 2026-11-27 §3.3): other portals of this instance, by name. Each is itself a published
  *  portal, so its title, headline and address may be shown. Local first; by record in slice 4 (§6). */
-import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
+import type { Admitted, WallItem } from '@org-os/portals/model'
 import { PORTALS_DIR, PortalConfigError, readPortalFile } from '../../config.ts'
-import { admit } from '../membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 export function readPortals(repo: string, names: string[], self: string): Admitted<WallItem>[] {
   const seen = new Set<string>()

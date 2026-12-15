@@ -5,9 +5,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Admitted, Standing } from '../../../../../portals/src/model.ts'
+import type { Admitted, Standing } from '@org-os/portals/model'
 import { PortalConfigError } from '../../config.ts'
-import { admit } from '../membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 const FILE = 'data/development.yaml'
 

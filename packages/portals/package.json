@@ -7,6 +7,12 @@
   "engines": { "node": ">=22.13.0" },
   "exports": {
     "./model": "./src/model.ts",
+    "./membrane": "./src/membrane.ts",
+    "./place": "./src/place.ts",
+    "./look": "./src/look.ts",
+    "./globe": "./src/globe.ts",
+    "./page/ties": "./src/page/ties.ts",
+    "./page/land": "./src/page/land.ts",
     "./installed": "./src/installed.ts"
   },
   "scripts": {

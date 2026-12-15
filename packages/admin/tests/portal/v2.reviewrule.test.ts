@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admit } from '../../server/portal/v2/membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 // The review rule (product orchestrator, 29 Nov 2026, 21:31 and 21:33 UTC; LD-2026-065 item 2, LD-2026-066): the AI mark is never cleared. A
 // reader calls a note drafted with AI reviewed only where it has a review's maturity AND the day, and then says both; anything

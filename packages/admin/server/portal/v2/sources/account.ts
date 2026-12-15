@@ -7,13 +7,13 @@
  *  read goes through `guardedJson` (a host that resolves only to public addresses, no redirect, 10 s, a size cap before
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
-import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
+import type { Admitted, WallItem } from '@org-os/portals/model'
 import { inFileNames } from '../../../../../show-rule/src/edition.mjs'
 import { PortalConfigError } from '../../config.ts'
 import { guardedJson } from '../../../federation/remote.ts'
 import { resolveDid, type ResolveDeps } from '../../../federation/atproto/resolve.ts'
 import { LIST_MAX_BYTES, PAGE_LIMIT } from '../../../federation/atproto/read.ts'
-import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
+import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '@org-os/portals/membrane'
 
 export type AccountDeps = Pick<ResolveDeps, 'lookup' | 'signal'> & {
   fetch: typeof fetch

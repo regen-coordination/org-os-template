@@ -1,8 +1,8 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
-import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from '../../../../portals/src/model.ts'
+import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from '@org-os/portals/model'
 import { PortalConfigError } from '../config.ts'
-import { cardOf, admit, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from '@org-os/portals/membrane'
 import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'

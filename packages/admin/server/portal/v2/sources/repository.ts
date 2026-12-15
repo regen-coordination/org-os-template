@@ -1,9 +1,9 @@
 /** The `repository` source (spec 2026-11-27 §3.3): a public repository's address, licence and latest release, read
  *  from GitHub with no credentials at build time: never typed into the portal file. A repository that does not
  *  answer as public stops the build, so a private one can never be named on a page. */
-import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
+import type { Admitted, WallItem } from '@org-os/portals/model'
 import { PortalConfigError } from '../../config.ts'
-import { admit } from '../membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const HEADERS = { accept: 'application/vnd.github+json', 'user-agent': 'org-os-portal' }

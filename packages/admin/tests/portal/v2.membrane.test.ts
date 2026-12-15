@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Admitted, WallItem } from '../../../portals/src/model.ts'
-import { admit, project, readList, whyOf } from '../../server/portal/v2/membrane.ts'
+import type { Admitted, WallItem } from '@org-os/portals/model'
+import { admit, project, readList, whyOf } from '@org-os/portals/membrane'
 
 describe('the membrane', () => {
   it('readList admits each item of the portal file, in order, saying why', () => {

@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
-import type { BoardModel, Standing, WallCard, WallModel } from '../../../../../portals/src/model.ts'
-import { LAND } from './land.ts'
-import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from '../../../../../portals/src/model.ts'
-import { layTies } from './ties.ts'
+import type { BoardModel, Standing, WallCard, WallModel } from '@org-os/portals/model'
+import { LAND } from '@org-os/portals/page/land'
+import { FIND_KINDS, FIND_SUBJECTS, FROM_A_TEST, STANDINGS, isLook, variantsOf } from '@org-os/portals/model'
+import { layTies } from '@org-os/portals/page/ties'
 import { PageHeading } from '../../design/PageHeading.tsx'
 import { PortalTop } from '../PortalTop.tsx'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admit, cardOf, markOf } from '../../server/portal/v2/membrane.ts'
+import { admit, cardOf, markOf } from '@org-os/portals/membrane'
 
 /** Luiz, 2 Dec 2026 (spec 2026-11-29-portal-screen-design §12, 6): a note nobody reviewed says so, whether or not an AI drafted it.
  *  A reviewed note drafted with AI still says both; a reviewed note nobody's AI drafted says nothing. Every name is invented. */

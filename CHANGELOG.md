@@ -25,6 +25,8 @@ _(Append changes here as they land.)_
 
 - Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. Nothing a person sees changes.
 - The Hub's image installs both itself.
+- The Hub reaches every part of the engine by that name (`@org-os/portals/membrane`, `/model`, `/look`, `/globe`, `/place`, `/page/ties`, `/page/land`). The six files in `packages/admin` that only
+  passed the engine on are gone: code that imported `server/portal/v2/membrane.ts`, `look.ts`, `globe.ts`, `place.ts` or `app/src/portal/wall/ties.ts`, `land.ts` imports the name instead.
 
 ### A page from one account (line e)
 

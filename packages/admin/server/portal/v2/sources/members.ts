@@ -4,9 +4,9 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Admitted, WallItem } from '../../../../../portals/src/model.ts'
+import type { Admitted, WallItem } from '@org-os/portals/model'
 import { PortalConfigError } from '../../config.ts'
-import { admit } from '../membrane.ts'
+import { admit } from '@org-os/portals/membrane'
 
 export type MembersReader = (name: string) => Admitted<WallItem>[]
 

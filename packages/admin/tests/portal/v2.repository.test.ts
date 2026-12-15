@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { whyOf } from '@org-os/portals/membrane'
 import { readRepository } from '../../server/portal/v2/sources/repository.ts'
 
 type Route = Record<string, { status: number; body?: unknown }>

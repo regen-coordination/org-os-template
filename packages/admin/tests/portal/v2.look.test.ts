@@ -12,7 +12,7 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig, THEMES } from '../../server/portal/v2/shape.ts'
 import { openIndex } from '../../server/portal/v2/sources/index.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
-import { lookCss, wearLook } from '../../server/portal/v2/look.ts'
+import { lookCss, wearLook } from '@org-os/portals/look'
 import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */

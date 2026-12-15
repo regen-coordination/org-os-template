@@ -1,8 +1,9 @@
 # @org-os/portals
 
 The portals engine as its own package (line c, step c: `docs/temp/2026-12-08-portals-taskforce/STEP-C-package.md` in
-lf-work-os). What a page may show is decided by `@org-os/show-rule`, imported, never copied or passed in. Reached by
-relative paths, and since line d by its name too (`@org-os/portals`, a package beside admin: `file:../portals`).
+lf-work-os). What a page may show is decided by `@org-os/show-rule`, imported, never copied or passed in. Since line d
+the Hub reaches it only by its name (`@org-os/portals`, a package beside admin: `file:../portals`), and only the parts
+its `package.json` lists under `exports`.
 
 ## Its install
 
@@ -22,7 +23,8 @@ admin's own `renderToString` outside Vite would meet two.
 ## What has moved
 
 Step c moved only what imports no npm package (p7D's ruling, 12 Dec 2026, 06:40 UTC): a file here could not reach
-`react` or `yaml` then. Each moved file left a re-export at its old path in admin, so no caller changed.
+`react` or `yaml` then. Each moved file left a re-export at its old path in admin, so no caller changed; line d's
+step 1 sent every caller to the name and took those re-exports out.
 
 | Here | Was (in `packages/admin/`) |
 |---|---|

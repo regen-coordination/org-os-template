@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError } from '../../server/portal/config.ts'
-import { whyOf } from '../../server/portal/v2/membrane.ts'
+import { whyOf } from '@org-os/portals/membrane'
 import { readDevelopment } from '../../server/portal/v2/sources/development.ts'
 import { mkdtempSync } from './made.ts'
 
