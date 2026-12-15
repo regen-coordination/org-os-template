@@ -67,7 +67,7 @@ describe('the index source', () => {
     const dir = fixture()
     expect(all(dir, 'notes', { limit: 10, subject: 'funding-public-goods' }).map(i => i.text)).toEqual(['A seed fund', 'Pooling grants'])
     expect(all(dir, 'libraries', { limit: 10, subject: 'funding-public-goods' })).toEqual([
-      { title: 'Riverbend Seeds', text: '1 note on this shelf' }, { title: 'Valley Commons', text: '1 note on this shelf' },
+      { title: 'Riverbend Seeds', text: '1 note in this collection' }, { title: 'Valley Commons', text: '1 note in this collection' },
     ])
   })
   it('networks of one member', () => {

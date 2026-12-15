@@ -258,7 +258,7 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
       const counts = new Map<Member, number>()
       for (const n of notes(spec)) if (n.raw.member) counts.set(n.raw.member, (counts.get(n.raw.member) ?? 0) + 1)
       return [...counts].sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).slice(0, spec.limit)
-        .map(([m, n]) => synth(m, 'library', { title: m.name, text: `${plural(n, 'note')} on this shelf` })).filter(ok)
+        .map(([m, n]) => synth(m, 'library', { title: m.name, text: `${plural(n, 'note')} in this collection` })).filter(ok)
     }
     if (kind === 'networks') {
       return admitted.filter(({ raw }) => raw.collection === `${NETWORK}.link` && raw.member?.did === spec.member && raw.record.relation === 'memberOf')

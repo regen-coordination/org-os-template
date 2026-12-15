@@ -37,7 +37,7 @@ describe('the Hub\'s portals screen, its routes', () => {
       { name: 'org-os', shape: 2, title: 'org-os', starter: 'project', theme: 'plain', audience: 'public', boards: 2, publish: { target: 'github-pages', repo: 'example/org-os-portal', url: 'https://example.github.io/org-os-portal/' } },
       { name: 'river', shape: 1 },
     ])
-    expect(body.starters.map((s: { id: string }) => s.id)).toEqual(['project', 'group', 'network', 'library', 'shelf'])
+    expect(body.starters.map((s: { id: string }) => s.id)).toEqual(['project', 'group', 'network', 'library', 'collection'])
   })
   it('New: the starter\'s whole file for the tray to stage; never over a portal that is there', async () => {
     const { app } = setup()

@@ -40,6 +40,7 @@ step 1 sent every caller to the name and took those re-exports out.
 | `src/page/WallPage.tsx` (the page and a board's page) | `app/src/portal/wall/WallPage.tsx` (line d, step 4) |
 | `src/page/draw.ts` | new at step 4: `drawWall` and `drawBoard`, the page to HTML with this package's own React. Admin's server calls these and draws no page component itself |
 | `src/page/PortalTop.tsx`, `src/page/PageHeading.tsx` | copies, at step 4, of admin's `app/src/portal/PortalTop.tsx` and `app/src/design/PageHeading.tsx`, the same HTML with no design kit (no `wouter`, no `lucide-react`). **A copy with an end:** admin's two stay for the older portal only and go when it goes; a test draws both pairs and compares them until then |
+| `src/new.ts`, `starters/` | `server/portal/v2/new.ts` and `server/portal/v2/starters/` (line d, step 6). The starter called a shelf is called **collection** (`starters/collection.yaml`); `--starter shelf` and a file's `starter: shelf` are refused with a sentence naming it |
 | `src/sources/account.ts` | `server/portal/v2/sources/account.ts` (line d, step 3): it is handed its reader (`AccountReader`); the Hub's is `server/portal/v2/accountReader.ts`, built on the shared AT Proto core's reader |
 | `src/config.ts` | the portal half of `server/portal/config.ts`: `PORTALS_DIR`, `PortalConfigError`, `PortalExists`, a portal's name, and `readPortalText` (line d, step 2) |
 
@@ -53,14 +54,13 @@ an `import type`, erased when it runs; it moves with `leaveOff.ts`. The `portals
 ## What is still in admin, and why it stayed
 
 Line d's first commit is the install above and its step 1 sent every import to the name; neither moved a file. Step 2
-moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself; step 4 the page, drawn by `src/page/draw.ts`. This
-list is what moves next.
+moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself; step 4 the page, drawn by `src/page/draw.ts`; step 6
+the starters, the shelf renamed collection. This list is what moves next.
 
 | File (in `packages/admin/`) | Why it stays |
 |---|---|
 | `server/portal/config.ts` (the older portal's reader) | admin's older portal; its portal half moved at step 2 |
-| `server/portal/v2/new.ts`, `titles.ts`, `wall.ts`, `leaveOff.ts`, `leaveOffList.ts` | no npm import of their own, but they run admin's `errors.ts` / `people.ts`, or the account's source |
-| `server/portal/v2/starters/*.yaml` (5) | read by path by `new.ts`; `shelf.yaml` becomes `collection.yaml` when they move |
+| `server/portal/v2/titles.ts`, `wall.ts`, `leaveOff.ts`, `leaveOffList.ts` | no npm import of their own, but they run admin's `errors.ts` / `people.ts`, or the account's source |
 | `server/portal/v2/targets/githubPages.ts`, `publishWall.ts` | run `config.ts`, `site.ts` and admin's `middleware.ts` |
 | `server/portal/site.ts` (its wall half) | imports `react` and `react-dom/server`: becomes `src/build.ts` |
 | `scripts/portal.ts` (its wall commands) | becomes `bin/portals.ts`; admin keeps `npm run portal` as a thin call |

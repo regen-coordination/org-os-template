@@ -31,7 +31,7 @@ export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
   facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
   calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
   record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
-  libraries: 'Libraries on this shelf', notes: 'Notes', cites: 'Cited', add: 'Put notes on this shelf', pools: 'Funders and pools',
+  libraries: 'Libraries in this collection', notes: 'Notes', cites: 'Cited', add: 'Put notes in this collection', pools: 'Funders and pools',
 }
 /** The drawings a kind has in a theme, the first being the one it opens with. */
 export const variantsOf = (kind: BoardKind, theme: string): readonly string[] => (isLook(theme) && LOOK_VARIANTS[kind]) || VARIANTS_OF[kind]

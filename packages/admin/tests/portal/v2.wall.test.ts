@@ -90,7 +90,7 @@ describe('a wall', () => {
   })
 
   it('a latest board needs the index', async () => {
-    const cfg = parseWallConfig('portal: 2\nstarter: shelf\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'shelf')
+    const cfg = parseWallConfig('portal: 2\nstarter: collection\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'shelf')
     await expect(buildWall(repo(), cfg, { fetch: fetchFn })).rejects.toThrow('a latest board reads the index')
   })
 })

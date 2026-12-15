@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   const argv = process.argv.slice(2)
   if (argv[0] === 'new') {
     const n = parseNewArgs(argv.slice(1))
-    const { newPortal } = await import('../server/portal/v2/new.ts')
+    const { newPortal } = await import('@org-os/portals/new')
     const { notCommitted } = await import('../lib/workspace/editors.mjs')
     if ('from' in n) {
       const { beginFrom, beginFromPage } = await import('@org-os/portals/beginFrom')

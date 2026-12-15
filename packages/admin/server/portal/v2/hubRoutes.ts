@@ -13,7 +13,7 @@ import { HttpError } from '../../errors.ts'
 import { knownActorOf } from '../../request.ts'
 import { stateDir } from '../../state.ts'
 import { listPortals, PortalConfigError, readPortalFile } from '../config.ts'
-import { PortalExists, starterText } from './new.ts'
+import { PortalExists, starterText } from '@org-os/portals/new'
 import { dryRunWall } from './publishWall.ts'
 import type { FundingReader } from '@org-os/portals/sources/funding'
 import { GLOBE_PATH, globeScript } from '@org-os/portals/globe'
@@ -31,7 +31,7 @@ export const STARTER_WORDS = [
   { id: 'group', sentence: 'A group: at a glance, what it works on, its networks, what it needs, calls and joining. Names no person.' },
   { id: 'network', sentence: 'A network: what its groups posted lately, what they know, asks, where they are, the map, what it runs on, joining.' },
   { id: 'library', sentence: 'A library: this group’s own notes, how to read them elsewhere, what it runs on.' },
-  { id: 'shelf', sentence: 'A shelf: one subject, the libraries on it and their notes, each in its own library, and how to add.' },
+  { id: 'collection', sentence: 'A collection: one subject, the libraries in it and their notes, each in its own library, and how to add.' },
 ] as const
 
 /** Said where a board would read the network's index and this Hub can show none of it. Neither a path nor a group is said. */

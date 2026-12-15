@@ -27,7 +27,7 @@ function repo(people: string | null, kms = 'portal: { people: private/people.yam
   return r
 }
 const BOARDS: Record<string, string> = { library: 'kind: collections\n    source: { library: { name: seeds, limit: 50 } }', notes: 'kind: notes\n    source: { index: { limit: 50 } }', latest: 'kind: latest\n    source: { index: { limit: 50 } }' }
-const build = (r: string, b: string) => buildWall(r, parseWallConfig(`portal: 2\nstarter: shelf\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - ${b}\n`, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index: index() })
+const build = (r: string, b: string) => buildWall(r, parseWallConfig(`portal: 2\nstarter: collection\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - ${b}\n`, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index: index() })
 const shown = async (r: string, b: string) => (await build(r, b)).boards.flatMap(x => x.items.map(i => (b === BOARDS.library ? i.title : i.text))).sort()
 
 describe('a library note\'s title', () => {

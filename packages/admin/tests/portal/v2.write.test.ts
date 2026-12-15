@@ -10,7 +10,7 @@ import { inTheme, wallText } from '@org-os/portals/write'
 // The file a screen writes (spec 2026-11-29 §2 rule 3): the server turns what it holds into the portal's file, and the engine's
 // own reader gives back the same thing. Nothing a file can say is lost, and no text becomes anything but text, in either of
 // the two readers of YAML there are here.
-const dir = fileURLToPath(new URL('../../server/portal/v2/starters/', import.meta.url))
+const dir = fileURLToPath(new URL('../../../portals/starters/', import.meta.url))
 const js = createRequire(fileURLToPath(new URL('../../../org-os-kms/src/map.mjs', import.meta.url)))('js-yaml') as { load: (t: string) => unknown }
 const again = (c: WallConfig) => parseWallConfig(wallText(c), c.name)
 const SHELF = [{ name: 'A subject: with "words"', lead: 'a lead # of one line', notes: [{ title: 'A note', library: 'L', how: 'site' as const, read: '2026-11-28', href: 'https://l.example/a?b=1', review: 'unclear' as const }] }]

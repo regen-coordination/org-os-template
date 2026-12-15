@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseNewArgs, parsePortalArgs } from '../../scripts/portal.ts'
-import { newPortal } from '../../server/portal/v2/new.ts'
+import { newPortal } from '@org-os/portals/new'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { mkdtempSync } from './made.ts'
 
@@ -30,18 +30,18 @@ describe('portal new', () => {
   })
   it('writes each of the other starters, and each reads', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
-    const kinds = { group: ['collections', 'needs', 'networks', 'calls', 'list'], library: ['collections', 'cards', 'links', 'runs', 'list'], network: ['record', 'knows', 'asks', 'globe', 'map', 'runs', 'joining'], shelf: ['libraries', 'notes', 'cites', 'add'] }
+    const kinds = { group: ['collections', 'needs', 'networks', 'calls', 'list'], library: ['collections', 'cards', 'links', 'runs', 'list'], network: ['record', 'knows', 'asks', 'globe', 'map', 'runs', 'joining'], collection: ['libraries', 'notes', 'cites', 'add'] }
     for (const [starter, boards] of Object.entries(kinds)) {
       const name = `the-${starter}`
       const w = parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name)
       expect(w.starter).toBe(starter)
       expect(w.boards.map(b => b.kind)).toEqual(boards)
     }
-    expect(readFileSync(join(repo, 'portals', 'the-shelf.yaml'), 'utf8')).toContain('subject: "the-shelf"')
+    expect(readFileSync(join(repo, 'portals', 'the-collection.yaml'), 'utf8')).toContain('subject: "the-collection"')
   })
   it("each starter opens in wall6's look: network in Atlas, collection and library in Meadow, group and project in Linen (Luiz, 7 Dec)", () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
-    const looks = { network: 'atlas', shelf: 'meadow', library: 'meadow', group: 'linen', project: 'linen' }
+    const looks = { network: 'atlas', collection: 'meadow', library: 'meadow', group: 'linen', project: 'linen' }
     for (const [starter, look] of Object.entries(looks)) {
       const name = `look-${starter}`
       expect(parseWallConfig(readFileSync(join(repo, newPortal(repo, name, starter)), 'utf8'), name).theme, starter).toBe(look)
@@ -80,5 +80,14 @@ describe('portal new', () => {
     expect(() => parseNewArgs(['seed-bank'])).toThrow('--starter')
     // build and publish read as before: `new` is its own command, parsed before them
     expect(() => parsePortalArgs(['new', 'seed-bank'])).toThrow('unknown command "new"')
+  })
+})
+
+describe('the starter called a shelf until line d is called collection', () => {
+  it('typing shelf is refused with the new name, and so is a file that says starter: shelf', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-new-'))
+    expect(() => newPortal(repo, 'old-name', 'shelf')).toThrow('the shelf starter is called collection now: --starter collection')
+    expect(() => parseWallConfig('portal: 2\nstarter: shelf\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'old')).toThrow('starter "shelf" is called collection now: write starter: collection')
+    expect(parseWallConfig(readFileSync(join(repo, newPortal(repo, 'new-name', 'collection')), 'utf8'), 'new-name').copy.eyebrow).toBe('A collection')
   })
 })

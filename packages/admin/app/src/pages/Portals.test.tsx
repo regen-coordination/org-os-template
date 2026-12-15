@@ -9,13 +9,13 @@ import { baseRoutes, changeView } from '../test/data.ts'
 
 const LIST = {
   portals: [
-    { name: 'broken', shape: 2, error: 'portals/broken.yaml: starter "shop" must be one of project, group, network, shelf' },
+    { name: 'broken', shape: 2, error: 'portals/broken.yaml: starter "shop" must be one of project, group, network, collection' },
     { name: 'org-os', shape: 2, title: 'org-os', starter: 'project', theme: 'plain', audience: 'public', boards: 6, publish: null },
     { name: 'river', shape: 1 },
   ],
   starters: [
     { id: 'project', sentence: 'A project: what it gives a group.' }, { id: 'group', sentence: 'A group: names no person.' },
-    { id: 'network', sentence: 'A network.' }, { id: 'shelf', sentence: 'A shelf.' },
+    { id: 'network', sentence: 'A network.' }, { id: 'collection', sentence: 'A collection.' },
   ],
 }
 const PLAN = { folder: '/tmp/x/dry', manifest: { target: 'github-pages', portal: 'org-os', dryRun: true, at: '2026-11-28T05:00:00Z', named: false, repo: '<owner>/<public-repository>', branch: 'gh-pages', url: 'https://<owner>.github.io/<public-repository>/',

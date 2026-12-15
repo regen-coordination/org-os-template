@@ -22,6 +22,7 @@
     "./write": "./src/write.ts",
     "./discover": "./src/discover.ts",
     "./beginFrom": "./src/beginFrom.ts",
+    "./new": "./src/new.ts",
     "./sources/account": "./src/sources/account.ts",
     "./sources/calendar": "./src/sources/calendar.ts",
     "./sources/development": "./src/sources/development.ts",

@@ -23,7 +23,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
 }
-export const STARTERS = ['project', 'group', 'network', 'shelf', 'library'] as const
+export const STARTERS = ['project', 'group', 'network', 'collection', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
@@ -141,6 +141,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
 
   const top = mapping(doc, 'the file', TOP)
   if (top.portal !== 2) bad(`portal must be 2 (the shape of the file), not ${show(top.portal)}`)
+  if (top.starter === 'shelf') bad('starter "shelf" is called collection now: write starter: collection')
   const starter = oneOf(top.starter, STARTERS, 'starter')
   const theme = oneOf(top.theme, THEMES, 'theme')
   const mode = top.mode === undefined ? undefined : oneOf(top.mode, ['light', 'dark'] as const, 'mode')

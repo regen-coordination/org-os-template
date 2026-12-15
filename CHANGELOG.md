@@ -23,6 +23,7 @@ _(Append changes here as they land.)_
 
 **Upgrading**
 
+- A portal file that says `starter: shelf` says `starter: collection` now; nothing else in it changes.
 - Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. Nothing a person sees changes.
 - The Hub's image installs both itself.
 - The Hub reaches every part of the engine by that name (`@org-os/portals/membrane`, `/model`, `/look`, `/globe`, `/place`, `/page/ties`, `/page/land`). The six files in `packages/admin` that only
@@ -34,6 +35,9 @@ _(Append changes here as they land.)_
   The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
 - The page is the engine's (`@org-os/portals/page/WallPage`) and is drawn to HTML by the engine's own React: `@org-os/portals/page/draw` gives `drawWall` and `drawBoard`, which the Hub's server
   and the static build call. The engine has its own top and heading, the same HTML; admin's two stay for the older portal only. The Hub's image checks its parts through tsx.
+- **The shelf starter is called collection.** `npm run portal -- new <name> --starter collection` writes it; `--starter shelf`, and a portal file that says `starter: shelf`, are refused with a
+  sentence naming collection. Its page's default headings read "Libraries in this collection" and "Put notes in this collection", and the Hub's New lists it as a collection. The starters and
+  the code that writes them moved into the engine (`@org-os/portals/new`, `packages/portals/starters/`).
 
 ### A page from one account (line e)
 

@@ -115,8 +115,8 @@ describe('begin from another portal', () => {
 
 describe('begin from any starter', () => {
   it('a portal begun from each of the five starters reads', () => {
-    for (const s of ['project', 'group', 'network', 'shelf', 'library']) {
-      const starterFile = readFileSync(new URL(`../../server/portal/v2/starters/${s}.yaml`, import.meta.url), 'utf8').replaceAll('{{name}}', 'theirs')
+    for (const s of ['project', 'group', 'network', 'collection', 'library']) {
+      const starterFile = readFileSync(new URL(`../../../portals/starters/${s}.yaml`, import.meta.url), 'utf8').replaceAll('{{name}}', 'theirs')
       const { text } = arrangementText(parseWallConfig(starterFile, 'theirs'), 'mine', FROM)
       const w = parseWallConfig(text, 'mine')
       expect(w.starter, s).toBe(s)
