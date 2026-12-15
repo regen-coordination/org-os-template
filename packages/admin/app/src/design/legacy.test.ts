@@ -93,7 +93,8 @@ const LIBRARY_DRAWN = ['react-flow__', 'ProseMirror']
  *  module. A new one is a decision made here, with its reason. */
 const HOOKS = new Set([
   'nodrag', 'nopan', 'nowheel', // React Flow: a node's control that must not start a drag, a pan or a zoom
-  // The engine's own top (line d, step 4) writes by hand what the Hub's top gets from its parts, the same HTML byte for byte:
+  // The engine's own top (line d, step 4) writes by hand what the Hub's top gets from its parts, the same HTML byte for byte
+  // (engine.install.test.ts's drift test compares the two tops and holds that these three are in what it compares):
   'lucide', 'lucide-menu', // the icon library's own marks on the menu's svg, which the Hub's top draws with lucide-react
   'secondary',             // the button's kind, which the Hub's top writes through its button part
   // Found by tests (C10 review: listed, so a new test-only hook is a decision): each names a part its parent draws

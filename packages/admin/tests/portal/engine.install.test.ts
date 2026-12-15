@@ -133,7 +133,11 @@ describe('Line d, step 4: the page is drawn by the engine’s own React', () => 
       { org: { name: 'Riverbend', mark: '/mark.png' }, nav: [], members: 'https://hub.example.org/sign-in', links: [{ name: 'Forum', href: 'https://example.org/forum' }] },
       { org: { name: 'Riverbend', mark: null }, nav: [], members: null },
     ]
-    for (const props of tops) expect(renderToString(createElement(engine.top, props))).toBe(renderToString(createElement(ours.top, props)))
+    const drawn = tops.map(props => renderToString(createElement(engine.top, props)))
+    tops.forEach((props, i) => expect(drawn[i]).toBe(renderToString(createElement(ours.top, props))))
+    // the three classes the engine's top writes by hand (legacy.test.ts's hooks) are among what is compared
+    expect(drawn.join('')).toContain('class="lucide lucide-menu i i-md"')
+    expect(drawn.join('')).toContain('class="btn secondary portal-members"')
     const h = { className: 'portal-h1', id: 'top', children: 'What groups know' }
     expect(renderToString(createElement(engine.heading, h))).toBe(renderToString(createElement(ours.heading, h)))
   })
