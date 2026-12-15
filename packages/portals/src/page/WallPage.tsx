@@ -69,7 +69,7 @@ function LeaveLine({ href, words }: { href: string; words?: { text: string; link
 /** A board's own page: everything it reads, in one table, newest first; each row under every rule of the page it is part of. */
 export function BoardPage({ title, part, back }: { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }; back: string }) {
   const { board } = part, notes = board.items.every((_it, i) => board.cards?.[i])
-  const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: c.review } : { what: 'posted an update', href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
+  const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: 'posted an update', href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   return (
     <div className="portal-page">

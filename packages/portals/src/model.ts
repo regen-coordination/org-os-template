@@ -99,6 +99,8 @@ export interface BoardModel {
   caveats?: string
   /** Each item's card, in their order, where its drawing has them. */
   cards?: (WallCard | null)[]
+  /** What each item's row in a table says, in their order, where one has a caveat: its card's review and the caveat's short mark. */
+  says?: (string | undefined)[]
   /** A standing board's word and layer, from the development record. */
   standing?: Admitted<{ word: Standing; layer: string }>
   today?: string[]; next?: string[]

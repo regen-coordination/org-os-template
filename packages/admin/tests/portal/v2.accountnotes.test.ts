@@ -9,7 +9,7 @@ import { parseWallConfig } from '@org-os/portals/shape'
 import { NOTES_MAX, readAccountNotes } from '@org-os/portals/sources/account'
 import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
 import { buildParts, buildWall } from '../../server/portal/v2/wall.ts'
-import { CAVEAT_MARK } from '../../../show-rule/src/caveat.mjs'
+import { CAVEAT_MARK, CAVEAT_WRITTEN } from '../../../show-rule/src/caveat.mjs'
 import { mkdtempSync } from './made.ts'
 
 /** Line e (12 Dec 2026): a page from one account. Its notes are read whole, from the account alone, and drawn by subject.
@@ -117,12 +117,13 @@ describe('a page from one account', () => {
   })
 
   // A row keeps the short mark, a tile none (p7D, 12 Dec 2026 15:33 UTC; both tables, 15 Dec 2026 20:41 UTC): its "It says"
-  // holds the mark of a caveat nobody wrote, or the caveat's own words cut to a row; a card still quotes nothing.
+  // holds the short mark, 'caveat not yet written' or 'with a caveat', never the caveat's words: a page quotes no caveat but
+  // in its record list, plain files and a group's own library (Luiz, 3 Dec; p7D 12 Dec 05:50 UTC), and a card quotes nothing.
   const CAVEATED = () => { const c = { public_use: 'ok-with-caveat', domain: 'soil' }; return { [`${KB}.resource`]: [note('1', c), note('2', c), note('3', { ...c, caveat: 'Read from one farm only.' }), note('4', { domain: 'soil' })] } }
-  it('the page\'s table: a row with a caveat nobody wrote says the short mark, one with its own says it, and no tile does', async () => {
+  it('the page\'s table: a row with a caveat nobody wrote says the short mark, one with its own says it has one, and no tile does', async () => {
     const b = (await build(file(SUBJECTS(1, 1)), pds(CAVEATED()))).boards[0]!, says = (t: string) => b.find!.find(f => f.title === t)!.says ?? ''
     expect([says('Note 1'), says('Note 2')].map(s => s.split(' · ').includes(CAVEAT_MARK))).toEqual([true, true])
-    expect(says('Note 3').split(' · ')).toContain('Read from one farm only.'); expect(says('Note 3')).not.toContain(CAVEAT_MARK)
+    expect(says('Note 3').split(' · ')).toContain(CAVEAT_WRITTEN); expect(says('Note 3')).not.toMatch(/one farm|not yet written/)
     expect(says('Note 4')).not.toContain('caveat')
     expect(b.items.map(i => i.meta ?? '').join(' ')).not.toMatch(/caveat|one farm/)
     expect(b.cards!.map(c => c?.caveat)).not.toContain('Read from one farm only.')
@@ -132,7 +133,7 @@ describe('a page from one account', () => {
     const part = (await buildParts(r, text, await buildWall(r, text, deps), deps))[0]!
     const html = renderToString(createElement(BoardPage, { title: 'Riverbend', part, back: 'portal.html' })), cells = [...html.matchAll(/<td>([^<]*)<\/td><\/tr>/g)].map(m => m[1]!)
     expect(cells.filter(c => c.split(' · ').includes(CAVEAT_MARK))).toHaveLength(2)
-    expect(cells.filter(c => c.includes('Read from one farm only.'))).toHaveLength(1)
+    expect(cells.filter(c => c.split(' · ').includes(CAVEAT_WRITTEN))).toHaveLength(1); expect(html).not.toContain('one farm')
   })
 
   it('the account is read once, for both boards and the board\'s own page', async () => {

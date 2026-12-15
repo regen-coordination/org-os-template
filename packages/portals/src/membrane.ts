@@ -21,6 +21,8 @@ const titles = new WeakMap<object, string | undefined>()
 const cards = new WeakMap<object, WallCard>()
 /** The admitted notes shared with a caveat their keepers have not written yet. */
 const unwritten = new WeakSet<object>()
+/** What a table's row says of an admitted note's caveat: a short mark, never its words (a page quotes no note's caveat, Luiz 3 Dec). */
+const rowMarks = new WeakMap<object, string>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 export { NETWORK }
@@ -283,12 +285,18 @@ export function admit(why: Why, raw: unknown): object | null {
     const r = (why === 'this group’s own library' ? (raw as { note: unknown }).note : why === 'published as plain files' ? raw : (raw as { record?: unknown }).record) as Record<string, unknown> | undefined
     const caveat = r ? caveatOf({ ...r, public_use: publicUse(r) }) : null
     if (caveat && 'tile' in caveat && caveat.tile === '') unwritten.add(out)
+    // a row keeps the short mark: 'caveat not yet written', or 'with a caveat' where its words are not already in the row
+    const said = caveat && 'row' in caveat && ((out as WallItem).meta ?? '').split(' · ').includes(caveat.row)
+    if (caveat && 'tile' in caveat && !said) rowMarks.set(out, caveat.tile || caveat.row)
   }
   return out
 }
 
 /** Whether `admit` made it from a note shared with a caveat nobody has written: what a board counts and says once. */
 export const caveatUnwritten = (x: object): boolean => unwritten.has(x)
+
+/** The short mark a table's row says of the caveat of a note `admit` made (a row keeps the short mark, a tile none: p7D, 12 Dec 2026). */
+export const caveatRowOf = (x: object): string | undefined => rowMarks.get(x)
 
 /** Why an item was let through; undefined for anything `admit` did not make. */
 export const whyOf = (x: object): Why | undefined => reasons.get(x)

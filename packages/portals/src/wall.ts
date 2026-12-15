@@ -2,7 +2,7 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './config.ts'
-import { cardOf, admit, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
@@ -69,6 +69,9 @@ function fromOf(s: WallConfig['boards'][number]['source'], index?: IndexReader):
   if ('list' in s) return { kind: 'file', words: s.list.length > 0 && s.list.every(i => i.read !== undefined) ? 'their public pages' : 'this portal’s file' }
   return { kind: 'other', words: 'members' in s ? 'the group’s own folder' : 'calendar' in s ? 'a public calendar' : 'account' in s ? 'its own account' : 'repository' in s ? 'a public repository' : 'funding' in s ? 'parties’ public pages' : 'portals' in s ? 'other portals' : 'the project record' }
 }
+/** A row's words with a caveat's row mark after them, once: a row that says it already is left as it is. */
+const withRow = (says: string | undefined, row: string | undefined): string | undefined => !row || (says ?? '').split(' · ').includes(row) ? says : [says, row].filter(Boolean).join(' · ')
+
 const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 /** The counts of `opening: reads`: what the snapshot holds that a page may draw. A source with nothing has no count. */
 function readCounts(index: IndexReader, may: (i: Admitted<WallItem>) => boolean): WallCount[] {
@@ -246,7 +249,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     const by = 'index' in s ? s.index : 'account' in s ? s.account : undefined
     if (b.kind === 'collections' && by) { const c = collectionsOf(board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(config.shelves!, board.items) }
-    if (look) { const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards } }
+    if (look) {
+      const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
+      // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)
+      if (board.items.some(it => caveatRowOf(it))) board = { ...board, says: board.items.map((it, i) => withRow(cards[i]?.review ?? undefined, caveatRowOf(it))) }
+    }
     // the table (§12, 4): on a group's own library, or its own account, all its notes, under the same rule for names; anywhere else
     // what the board draws
     let here = board.items
@@ -254,9 +261,9 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= nameCheck())(noteTitle(i))) : 'account' in s ? every : board.items, theirs = cardsOf(listed, deps.index)
       here = listed
       board = { ...board, find: own
-        ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(i.meta ? { says: i.meta } : {}) }))
+        ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(withRow(i.meta, caveatRowOf(i)) ? { says: withRow(i.meta, caveatRowOf(i)) } : {}) }))
         : listed.map((it, n) => { const c = theirs[n], i = drawn.get(it); const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
-            const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = c ? c.review : it.meta
+            const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = withRow(c ? c.review : it.meta, caveatRowOf(it))
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
     }
     // said once for the board, of every note its table holds, else of those it draws (p7D, 12 Dec 2026, R-d)
