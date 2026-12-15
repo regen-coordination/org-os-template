@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readAccount } from '../../server/portal/v2/sources/account.ts'
+import { readAccount } from '@org-os/portals/sources/account'
+import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
 
 /** The `account` source reads one account's records from its own PDS. It goes from the DID to the PDS the way the Hub's
  *  resolver does (server/federation/atproto/resolve.ts, remote.ts), not by a reading of its own (6 Dec 2026, from the
@@ -23,7 +24,7 @@ function net(routes: Record<string, Route>, hosts: Record<string, string[]> = {}
     return r ? new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status ?? 200 }) : new Response('', { status: 404 })
   }) as unknown as typeof globalThis.fetch
   const lookup = async (host: string) => hosts[host] ?? PUBLIC
-  return { deps: { fetch, lookup }, seen }
+  return { deps: { fetch, lookup, reader: ACCOUNT_READER }, seen }
 }
 const whole = (over: Record<string, Route> = {}) => ({
   [`https://plc.directory/${DID}`]: { body: doc() },

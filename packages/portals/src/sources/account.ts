@@ -2,21 +2,35 @@
  *  with no credentials. Only the portal's own account (its file's `about`, spec §11.3), only an organisation's, and only
  *  the collections the membrane draws.
  *
- *  It goes from the DID to the PDS as the Hub does, and through the same reader (6 Dec 2026): `resolveDid` checks that
+ *  It goes from the DID to the PDS through the reader it is given (`AccountReader` below; the Hub gives its own, line d,
+ *  step 3), which is the Hub's (6 Dec 2026): `resolveDid` checks that
  *  the document is for the DID asked and that its PDS entry is one by id and type, at a public https address; every
  *  read goes through `guardedJson` (a host that resolves only to public addresses, no redirect, 10 s, a size cap before
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
-import type { Admitted, WallItem } from '@org-os/portals/model'
-import { inFileNames } from '../../../../../show-rule/src/edition.mjs'
-import { PortalConfigError } from '../../config.ts'
-import { guardedJson } from '../../../federation/remote.ts'
-import { resolveDid, type ResolveDeps } from '../../../federation/atproto/resolve.ts'
-import { LIST_MAX_BYTES, PAGE_LIMIT } from '../../../federation/atproto/read.ts'
-import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '@org-os/portals/membrane'
+import type { Admitted, WallItem } from '../model.ts'
+import { inFileNames } from '../../../show-rule/src/edition.mjs'
+import { PortalConfigError } from '../config.ts'
+import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 
-export type AccountDeps = Pick<ResolveDeps, 'lookup' | 'signal'> & {
+/** How an account is read, given by whoever runs the engine (line d, step 3): the engine reaches no network by itself. The
+ *  Hub gives its own (admin's server/portal/v2/accountReader.ts), built on the shared AT Proto core's one reader. */
+export interface AccountReader {
+  /** From the DID to the PDS, checked both ways, or the sentence that says why not. */
+  resolveDid(did: string, guard: AccountGuard): Promise<{ pds: string } | { problem: string }>
+  /** One answer read as JSON, under the guard: only public addresses, no redirect, a size cap, the time limit. */
+  json(url: string, guard: AccountGuard, opts: { maxBytes: number; signal?: AbortSignal }): Promise<{ json: unknown } | { text: string } | { problem: string }>
+  /** The records asked for in one page, and the most bytes one list's answer may hold. */
+  pageLimit: number
+  listMaxBytes: number
+}
+export interface AccountGuard { fetch: typeof fetch; lookup?: (host: string) => Promise<string[]>; signal?: AbortSignal }
+
+export type AccountDeps = {
   fetch: typeof fetch
+  lookup?: (host: string) => Promise<string[]>
+  signal?: AbortSignal
+  reader: AccountReader
   /** Set only for a build that is looked at and never published: the name the portal's file gives, for an account that has
    *  no organisation's profile yet (p7D, 12 Dec 2026, R-a). Told in a sentence; without it such an account is refused. */
   named?: { name: string; say: (sentence: string) => void }
@@ -34,18 +48,19 @@ type Listed = { uri: string; value: Record<string, unknown> }
 /** The account as it may be read: the name it goes by here, and its records, a collection and an answer at a time. */
 async function openAccount(did: string, deps: AccountDeps) {
   const bad = (why: string): never => { throw new PortalConfigError(`account ${did}: ${why}`) }
-  const guard = { fetch: deps.fetch as unknown as ResolveDeps['fetch'], ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.signal ? { signal: deps.signal } : {}) }
-  const at = await resolveDid(did, guard)
+  const { reader } = deps
+  const guard: AccountGuard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.signal ? { signal: deps.signal } : {}) }
+  const at = await reader.resolveDid(did, guard)
   if ('problem' in at) return bad(at.problem)
   const host = new URL(at.pds).hostname
   const ask = async (method: string, query: Record<string, string>, maxBytes: number): Promise<Record<string, unknown>> => {
-    const got = await guardedJson(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, { maxBytes, signal: deps.signal })
+    const got = await reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, { maxBytes, ...(deps.signal ? { signal: deps.signal } : {}) })
     if ('problem' in got) return bad(got.problem)
     const body = 'json' in got ? got.json : null
     return isObj(body) ? body : {}
   }
   const list = async (collection: string, limit: number, more: { cursor?: string; maxBytes?: number } = {}): Promise<{ records: Listed[]; cursor?: string }> => {
-    const body = await ask('com.atproto.repo.listRecords', { repo: did, collection, limit: String(Math.min(limit, PAGE_LIMIT)), ...(more.cursor ? { cursor: more.cursor } : {}) }, more.maxBytes ?? LIST_MAX_BYTES)
+    const body = await ask('com.atproto.repo.listRecords', { repo: did, collection, limit: String(Math.min(limit, reader.pageLimit)), ...(more.cursor ? { cursor: more.cursor } : {}) }, more.maxBytes ?? reader.listMaxBytes)
     if (!Array.isArray(body.records)) return bad(`Not read: ${host} did not answer a list of records.`)
     const prefix = `at://${did}/${collection}/`
     const records = body.records.map(r => {
@@ -62,7 +77,7 @@ async function openAccount(did: string, deps: AccountDeps) {
     name = deps.named.name
     deps.named.say('no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one')
   }
-  return { bad, host, ask, list, member: { name, did } }
+  return { bad, host, ask, list, reader, member: { name, did } }
 }
 
 export async function readAccount(spec: { did: string; collection: string; limit: number }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
@@ -76,15 +91,15 @@ export async function readAccount(spec: { did: string; collection: string; limit
  *  newer name of its type, is one note. Each is in the file's names, whichever edition of the types its record is; one that
  *  says both editions is no note, and takes no other's place. */
 export async function readAccountNotes(did: string, deps: AccountDeps): Promise<RawRecord[]> {
-  const { bad, host, ask, list, member } = await openAccount(did, deps)
-  const repo = await ask('com.atproto.repo.describeRepo', { repo: did }, LIST_MAX_BYTES)
+  const { bad, host, ask, list, reader, member } = await openAccount(did, deps)
+  const repo = await ask('com.atproto.repo.describeRepo', { repo: did }, reader.listMaxBytes)
   if (repo.did !== did || !Array.isArray(repo.collections)) return bad(`Not read: ${host} did not say what this account holds.`)
   const out: RawRecord[] = [], uris = new Set<string>(), ids = new Set<string>()
   let bytes = 0
   for (const collection of repo.collections.filter((c): c is string => typeof c === 'string' && isNote(c))) {
     let cursor: string | undefined
     do {
-      const page = await list(collection, PAGE_LIMIT, { ...(cursor ? { cursor } : {}), maxBytes: ANSWER_BYTES_MAX })
+      const page = await list(collection, reader.pageLimit, { ...(cursor ? { cursor } : {}), maxBytes: ANSWER_BYTES_MAX })
       const fresh = page.records.filter(r => !uris.has(r.uri))
       if (page.cursor && fresh.length === 0) return bad(`Not read: ${host} answered the same notes again, and not the next.`)
       for (const r of fresh) uris.add(r.uri)

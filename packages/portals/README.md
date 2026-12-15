@@ -37,6 +37,7 @@ step 1 sent every caller to the name and took those re-exports out.
 | `assets/` (`wall.css`, `wall-globe.js`, `fonts/`) | `server/portal/v2/assets/` |
 | `src/shape.ts`, `src/write.ts`, `src/discover.ts`, `src/beginFrom.ts` | `server/portal/v2/` (line d, step 2) |
 | `src/sources/` (all but `account.ts`) | `server/portal/v2/sources/` (line d, step 2) |
+| `src/sources/account.ts` | `server/portal/v2/sources/account.ts` (line d, step 3): it is handed its reader (`AccountReader`); the Hub's is `server/portal/v2/accountReader.ts`, built on the shared AT Proto core's reader |
 | `src/config.ts` | the portal half of `server/portal/config.ts`: `PORTALS_DIR`, `PortalConfigError`, `PortalExists`, a portal's name, and `readPortalText` (line d, step 2) |
 
 Line d's step 2 moved the readers of a portal's file, so a portal file is read here, start to end. Admin's
@@ -49,7 +50,8 @@ an `import type`, erased when it runs; it moves with `leaveOff.ts`. The `portals
 ## What is still in admin, and why it stayed
 
 Line d's first commit is the install above and its step 1 sent every import to the name; neither moved a file. Step 2
-moved the readers of a portal's file. This list is what moves next.
+moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself. This list is
+what moves next.
 
 | File (in `packages/admin/`) | Why it stays |
 |---|---|
@@ -57,7 +59,6 @@ moved the readers of a portal's file. This list is what moves next.
 | `app/src/portal/PortalTop.tsx` and `app/src/design/PageHeading.tsx` | `WallPage`'s two parts; `react`. `PortalTop` also needs `design/Button.tsx` (`wouter`, `Spinner`, `Tooltip`) and `design/Icon.tsx` (`lucide-react`): at d, the package's own button classes and two icons, or the design parts as a package of their own |
 | `server/portal/config.ts` (the older portal's reader) | admin's older portal; its portal half moved at step 2 |
 | `server/portal/v2/new.ts`, `titles.ts`, `wall.ts`, `leaveOff.ts`, `leaveOffList.ts` | no npm import of their own, but they run admin's `errors.ts` / `people.ts`, or the account's source |
-| `server/portal/v2/sources/account.ts` | reads accounts through admin's readers (`federation/remote.ts`, `atproto/*`); at d it takes the shared AT Proto core's reader by argument |
 | `server/portal/v2/starters/*.yaml` (5) | read by path by `new.ts`; `shelf.yaml` becomes `collection.yaml` when they move |
 | `server/portal/v2/targets/githubPages.ts`, `publishWall.ts` | run `config.ts`, `site.ts` and admin's `middleware.ts` |
 | `server/portal/site.ts` (its wall half) | imports `react` and `react-dom/server`: becomes `src/build.ts` |

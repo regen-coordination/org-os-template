@@ -7,7 +7,8 @@ import { drawsReadGroups, type Shelf, type WallConfig } from '@org-os/portals/sh
 import { readDevelopment } from '@org-os/portals/sources/development'
 import { readPortals } from '@org-os/portals/sources/portals'
 import { readRepository } from '@org-os/portals/sources/repository'
-import { readAccount, readAccountNotes, type AccountDeps } from './sources/account.ts'
+import { readAccount, readAccountNotes, type AccountDeps } from '@org-os/portals/sources/account'
+import { ACCOUNT_READER } from './accountReader.ts'
 import { readCalendar } from '@org-os/portals/sources/calendar'
 import { ownFacts, readOwnLibrary } from '@org-os/portals/sources/own'
 import { unwrittenOn } from '../../../../show-rule/src/index.mjs'
@@ -35,7 +36,7 @@ export interface WallDeps {
   say?: (sentence: string) => void
   /** Told how many notes of a board were kept out because their title states an amount of money. */
   amounts?: (heading: string, n: number) => void
-  /** A build that is looked at and never published: the one that may name a group from its file (sources/account.ts). */
+  /** A build that is looked at and never published: the one that may name a group from its file (the engine's sources/account.ts). */
   preview?: boolean
   /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
   accounts?: Map<string, Promise<RawRecord[]>>
@@ -159,7 +160,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
   let told = false
-  const reading: AccountDeps = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
+  const reading: AccountDeps = { fetch: deps.fetch, reader: ACCOUNT_READER, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
   const notesOf = (did: string) => { const had = accounts.get(did); if (had) return had; const now = readAccountNotes(did, reading); accounts.set(did, now); return now }
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)

@@ -30,6 +30,8 @@ _(Append changes here as they land.)_
 - A portal's file is read by the engine (`@org-os/portals/shape`, `/write`, `/discover`, `/beginFrom`, `/config`, and the sources but an account's under `/sources/`). They moved out of
   `packages/admin/server/portal/v2/`; code that imported them there imports the name. `server/portal/config.ts` keeps the older portal's reader and still passes on `PORTALS_DIR` and
   `PortalConfigError`; `server/portal/v2/new.ts` still passes on `PortalExists`.
+- The account source is the engine's too (`@org-os/portals/sources/account`), and is handed the reader it reads an account with (`AccountDeps.reader`): the engine reaches no network by itself.
+  The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
 
 ### A page from one account (line e)
 

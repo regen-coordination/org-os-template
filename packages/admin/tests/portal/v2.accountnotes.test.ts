@@ -6,7 +6,8 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { BoardPage, WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { parseWallConfig } from '@org-os/portals/shape'
-import { NOTES_MAX, readAccountNotes } from '../../server/portal/v2/sources/account.ts'
+import { NOTES_MAX, readAccountNotes } from '@org-os/portals/sources/account'
+import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
 import { buildParts, buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 
@@ -15,7 +16,7 @@ import { mkdtempSync } from './made.ts'
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx', PDS = 'https://pds.example.org', KB = 'org.example.seeds.kb'
 const note = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', ...o })
 type Held = Record<string, Record<string, unknown>[]>
-interface Pds { fetch: typeof fetch; asked: string[]; lookup: (h: string) => Promise<string[]> }
+interface Pds { fetch: typeof fetch; asked: string[]; lookup: (h: string) => Promise<string[]>; reader: typeof ACCOUNT_READER }
 /** An account's PDS that answers as one does: what the account holds, and each collection a page of `limit` at a time. */
 function pds(held: Held, o: { profile?: boolean; repeat?: boolean } = {}): Pds {
   const all: Held = { 'app.bsky.actor.profile': [{ displayName: 'PRIVATE-MARKER' }], ...(o.profile === false ? {} : { 'app.certified.actor.organization': [{ displayName: 'Riverbend Seed Library' }] }), ...held }, asked: string[] = []
@@ -27,7 +28,7 @@ function pds(held: Held, o: { profile?: boolean; repeat?: boolean } = {}): Pds {
     const c = q.get('collection')!, from = o.repeat ? 0 : Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
     return say({ records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${DID}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) })
   }) as unknown as typeof globalThis.fetch
-  return { fetch, asked, lookup: async () => ['93.184.216.34'] }
+  return { fetch, asked, lookup: async () => ['93.184.216.34'], reader: ACCOUNT_READER }
 }
 const many = (n: number, o: (i: number) => object = () => ({})) => Array.from({ length: n }, (_, i) => note(String(i), o(i)))
 

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '@org-os/portals/membrane'
-import { readAccount } from '../../server/portal/v2/sources/account.ts'
+import { readAccount } from '@org-os/portals/sources/account'
+import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
 import { parseIcs, readCalendar } from '@org-os/portals/sources/calendar'
 import { openFunding } from '@org-os/portals/sources/funding'
 import { mkdtempSync } from './made.ts'
@@ -31,14 +32,14 @@ describe('the account source', () => {
   }
   it('reads the collection from the account\'s own PDS, with no credentials, through the membrane', async () => {
     const { f, seen } = fake(routes)
-    const items = await readAccount({ did: DID, collection: 'org.orgosnetwork.need', limit: 10 }, { fetch: f, lookup: async () => ['93.184.216.34'] })
+    const items = await readAccount({ did: DID, collection: 'org.orgosnetwork.need', limit: 10 }, { fetch: f, lookup: async () => ['93.184.216.34'], reader: ACCOUNT_READER })
     expect(items).toEqual([{ title: 'need', text: 'Cold storage advice', meta: 'Riverbend Seed Library', date: '2026-11-22' }])
     expect(items.map(whyOf)).toEqual(['on the account'])
     expect(JSON.stringify(items)).not.toContain(M)
     expect(seen.every(s => s.auth === null)).toBe(true)
   })
   it('an account it cannot read stops the build', async () => {
-    await expect(readAccount({ did: 'did:plc:nobodyaaaaaaaaaaaaaaaaaa', collection: 'org.orgosnetwork.need', limit: 10 }, { fetch: fake({}).f, lookup: async () => ['93.184.216.34'] })).rejects.toThrow('plc.directory answered 404')
+    await expect(readAccount({ did: 'did:plc:nobodyaaaaaaaaaaaaaaaaaa', collection: 'org.orgosnetwork.need', limit: 10 }, { fetch: fake({}).f, lookup: async () => ['93.184.216.34'], reader: ACCOUNT_READER })).rejects.toThrow('plc.directory answered 404')
   })
 })
 

@@ -102,3 +102,14 @@ describe('Line d, step 1: every part of the engine is reached by its name', () =
     expect(asked.length).toBeGreaterThan(6)
   })
 })
+
+describe('Line d, step 3: the engine reaches nothing of the Hub’s when it runs', () => {
+  it('an import of admin’s from the engine names a type only, and the account source is handed its reader', () => {
+    const SRC = join(PACKAGES, 'portals', 'src'), ran: string[] = []
+    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) for (const m of readFileSync(p, 'utf8').matchAll(/(\bimport\s+(type\s+)?[^'"]*?from\s*|\bimport\s*\(\s*|\bexport\s+[^'"]*?from\s*)['"]([^'"]+)['"]/g)) if (!m[2] && m[3]!.startsWith('.') && join(dirname(p), m[3]!).startsWith(ADMIN)) ran.push(`${relative(SRC, p)}: ${m[3]}`) } }
+    walk(SRC)
+    expect(ran).toEqual([])
+    const account = readFileSync(join(SRC, 'sources', 'account.ts'), 'utf8')
+    expect(account).not.toMatch(/federation\/|guardedJson|from 'node:(https?|net|dns)'/)
+  })
+})
