@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, type InlineConfig, type Rollup } from 'vite'
 import { describe, expect, it } from 'vitest'
@@ -75,5 +75,30 @@ describe('C5: the check on GitHub', () => {
     expect(flow).toContain('- name: Install portals dependencies\n        working-directory: packages/portals\n        run: npm ci\n')
     expect(flow).toContain('- name: Portals tests\n        working-directory: packages/portals\n        run: npm test\n')
     expect(flow).not.toMatch(/run: npm install/)
+  })
+})
+
+describe('Line d, step 1: every part of the engine is reached by its name', () => {
+  /** Each import, re-export and dynamic import in the Hub's own files, with the file it is written in. */
+  const specifiers = () => {
+    const found: { file: string, spec: string }[] = []
+    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules' || f === 'dist') continue; if (statSync(p).isDirectory()) walk(p); else if (/\.(m?[jt]sx?|mts|cjs)$/.test(f)) for (const m of readFileSync(p, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g)) found.push({ file: p, spec: m[1]! }) } }
+    walk(ADMIN)
+    return found
+  }
+  const ENGINE = join(PACKAGES, 'portals') + sep
+  it('no file of the Hub reaches into the engine’s folder by a path', () => {
+    const byPath = specifiers().filter(({ file, spec }) => spec.startsWith('.') && join(dirname(file), spec).startsWith(ENGINE)).map(({ file, spec }) => `${relative(ADMIN, file)}: ${spec}`)
+    expect(byPath).toEqual([])
+  })
+  it('the six files that only passed the engine on are gone', () => {
+    const left = ['app/src/portal/wall/ties.ts', 'app/src/portal/wall/land.ts', 'server/portal/v2/place.ts', 'server/portal/v2/membrane.ts', 'server/portal/v2/look.ts', 'server/portal/v2/globe.ts'].filter(f => { try { return statSync(join(ADMIN, f)).isFile() } catch { return false } })
+    expect(left).toEqual([])
+  })
+  it('each part the Hub asks for by name is one the engine offers', () => {
+    const offered = Object.keys(json('portals', 'package.json').exports)
+    const asked = [...new Set(specifiers().filter(({ spec }) => spec.startsWith('@org-os/portals')).map(({ spec }) => '.' + spec.slice('@org-os/portals'.length)))]
+    expect(asked.filter(a => !offered.includes(a))).toEqual([])
+    expect(asked.length).toBeGreaterThan(6)
   })
 })
