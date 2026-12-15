@@ -12,7 +12,7 @@ import { FROM_A_TEST, type Admitted, type BoardKind, type WallItem } from '../mo
 import { PortalConfigError } from '../config.ts'
 import { leaveOffOf as judge } from '../../../show-rule/src/leave-off.mjs'
 import { inFileNames } from '../../../show-rule/src/edition.mjs'
-import type { LeaveOff } from '../../../admin/server/portal/v2/leaveOff.ts'
+import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }

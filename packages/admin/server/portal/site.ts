@@ -10,14 +10,11 @@ import { PortalPage } from '../../app/src/portal/PortalPage.tsx'
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
-import { drawBoard, drawWall } from '@org-os/portals/page/draw'
 import type { WallConfig } from '@org-os/portals/shape'
-import { drawsReadGroups } from '@org-os/portals/shape'
-import { GLOBE_PATH, globeScript, loadsGlobe } from '@org-os/portals/globe'
-import { isLook, wearLook } from '@org-os/portals/look'
-import { wearDiscover } from '@org-os/portals/discover'
-import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from '@org-os/portals/beginFrom'
-import { buildParts, buildWall, type IndexReader, type WallDeps } from './v2/wall.ts'
+import { buildSite, type SiteWriter } from '@org-os/portals/build'
+import type { IndexReader, WallDeps } from './v2/wall.ts'
+import { ACCOUNT_READER } from './v2/accountReader.ts'
+import { titleRule } from './v2/titles.ts'
 import { MEMBERS_MODULE, middlewareSource } from './middleware.ts'
 import { usedBy } from './v2/targets/githubPages.ts'
 import { namesOf, peoplePath, readPeople } from './people.ts'
@@ -175,46 +172,35 @@ export function builtSite(out: string): { page: string; model: string; sealed: b
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
 export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
-  if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
-  const bare: string[] = []
-  const once = { preview: opts.preview, accounts: new Map() }
-  const model = await buildWall(repo, wall, { fetch: opts.fetch, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
-  const parts = await buildParts(repo, wall, model, { fetch: opts.fetch, audience, ...once, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
-  const json = JSON.stringify(model, null, 2)
-  const people = peoplePath(repo)
-  if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
-  const peopleFile = readPeople(repo, people)
-  const body = drawWall(model)
-  const check = (html: string) => { const problems = pageNameProblems(html, peopleFile, {}); if (problems.length) throw new SanitiseError(problems) }
-  const head: SiteHead = { ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
-  // the wall is the page: the app's module script would mount the first shape's portal over it
-  assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm: `${wall.copy.title} portal`, head, body, check, scriptless: true, ...(opts.static ? { static: true } : {}) })
-  if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
-  if (loadsGlobe(body)) { mkdirSync(join(opts.out, 'site', 'assets'), { recursive: true }); writeFileSync(join(opts.out, 'site', GLOBE_PATH), globeScript()) }
-  if (isLook(wall.theme)) wearLook(opts.out, wall.theme, wall.mode)
-  titlePage(opts.out, wall.copy.title)
-  // Explore (LD-2026-077): a public page says it is a portal, its starter and what it began from; a preview never does
-  if (audience === 'public' && !opts.preview) { const f = join(opts.out, 'site', 'portal.html'); writeFileSync(f, wearDiscover(readFileSync(f, 'utf8'), wall)) }
-  // and carries its arrangement beside it, so another group can begin from the page (Q22): no content, nothing it does not show
-  if (audience === 'public' && !opts.preview && carriesArrangement(wall)) writeFileSync(join(opts.out, 'site', ARRANGEMENT_FILE), publishedArrangement(wall))
-  // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
-  for (const p of parts) {
-    const page = readFileSync(join(opts.out, 'site', 'portal.html'), 'utf8'), drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}` })
-    const i = page.indexOf(body), html = `${page.slice(0, i)}${drawn}${page.slice(i + body.length)}`.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(`${p.title} · ${wall.copy.title}`)}</title>`)
-    if (i < 0) throw new Error('the page was not found in what was written')
-    check(html); writeFileSync(join(opts.out, 'site', p.file), html)
+  // the name check of every page, from this instance's people file, read when the page is first written: the engine never reads it
+  let peopleFile: ReturnType<typeof readPeople> | undefined
+  const check = (html: string) => { const problems = pageNameProblems(html, peopleFile!, {}); if (problems.length) throw new SanitiseError(problems) }
+  const writer: SiteWriter = {
+    page: ({ json, head, body, realm }) => {
+      const people = peoplePath(repo)
+      if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
+      peopleFile = readPeople(repo, people)
+      // the wall is the page: the app's module script would mount the first shape's portal over it
+      assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm, head, body, check, scriptless: true, ...(opts.static ? { static: true } : {}) })
+      if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
+      titlePage(opts.out, wall.copy.title)
+    },
+    check,
+    finish: () => {
+      if (audience === 'members' && !opts.preview) sealMembers(opts.out)
+      // with no Function to send / to the page, the page is the site's index too, as it was written last
+      if (opts.static) {
+        const site = join(opts.out, 'site')
+        cpSync(join(site, 'portal.html'), join(site, 'index.html'))
+        // a link shows the page: only what it uses leaves with it, not the app's script, a font nobody names, or its model
+        const used = usedBy(site)
+        for (const rel of listFiles(site)) if (rel.startsWith('assets/') && !used.has(rel)) unlinkSync(join(site, rel))
+        unlinkSync(join(site, 'api', 'portal.json')); rmdirSync(join(site, 'api'))
+      }
+    },
   }
-  if (audience === 'members' && !opts.preview) sealMembers(opts.out)
-  // with no Function to send / to the page, the page is the site's index too, as it was written last
-  if (opts.static) {
-    const site = join(opts.out, 'site')
-    cpSync(join(site, 'portal.html'), join(site, 'index.html'))
-    // a link shows the page: only what it uses leaves with it, not the app's script, a font nobody names, or its model
-    const used = usedBy(site)
-    for (const rel of listFiles(site)) if (rel.startsWith('assets/') && !used.has(rel)) unlinkSync(join(site, rel))
-    unlinkSync(join(site, 'api', 'portal.json')); rmdirSync(join(site, 'api'))
-  }
-  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [...bare, ...(drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [])] }
+  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
 }
 
 export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; /** Plain static files, for a public wall only: no Function beside the site, the page also as index.html. */ static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {

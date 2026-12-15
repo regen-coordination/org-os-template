@@ -7,7 +7,7 @@ import { appendFileSync, chmodSync, lstatSync, mkdirSync, renameSync, statSync, 
 import { dirname, join } from 'node:path'
 import { leaveOffOf } from '../../../../show-rule/src/leave-off.mjs'
 import { HttpError } from '../../errors.ts'
-import { readLeaveOff, type LeaveOff } from './leaveOff.ts'
+import { readLeaveOff, type LeaveOff } from '@org-os/portals/leaveOff'
 
 export interface ListPlace { /** The Hub's state folder. */ state: string; /** The one named for this Hub, where one is. */ named?: string }
 export interface ListSays { where: 'named' | 'here' | 'none'; /** How many are on it; null for one that can't be read. */ count: number | null }

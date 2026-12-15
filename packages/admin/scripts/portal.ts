@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readLeaveOff, type LeaveOff } from '../server/portal/v2/leaveOff.ts'
+import { readLeaveOff, type LeaveOff } from '@org-os/portals/leaveOff'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
 const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--account did] [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]'

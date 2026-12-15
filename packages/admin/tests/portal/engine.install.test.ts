@@ -122,7 +122,9 @@ describe('Line d, step 4: the page is drawn by the engine’s own React', () => 
     const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (/\.[mc]?[jt]sx?$/.test(f)) for (const m of readFileSync(p, 'utf8').matchAll(/['"]@org-os\/portals\/page\/([^'"]+)['"]/g)) asked.push(`${relative(ADMIN, p)}: ${m[1]}`) } }
     walk(join(ADMIN, 'server')); walk(join(ADMIN, 'scripts'))
     expect(asked.filter(a => !a.endsWith(': draw'))).toEqual([])
-    expect(asked.length).toBeGreaterThanOrEqual(3)
+    // the Hub's routes and screen draw here; a built site's page is drawn inside the engine's own build since step 5
+    expect(asked.length).toBeGreaterThanOrEqual(2)
+    expect(readFileSync(join(PACKAGES, 'portals', 'src', 'build.ts'), 'utf8')).toContain("from './page/draw.ts'")
   })
   it('the engine’s top and heading draw the HTML admin’s two draw, until the older portal and its two go', async () => {
     const { createElement } = await import('react'), { renderToString } = await import('react-dom/server')

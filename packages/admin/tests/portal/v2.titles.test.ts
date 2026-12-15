@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { buildWall as engineWall } from '@org-os/portals/wall'
+import type { AccountReader } from '@org-os/portals/sources/account'
 import { mkdtempSync } from './made.ts'
 
 /** LD-2026-055 item 5: a library note's title shows, unless it matches a name in the people file. The file this build can
@@ -48,5 +51,31 @@ describe('a library note\'s title', () => {
   it('a wall that draws no note needs no people file', async () => {
     const m = await build(repo(null, ''), 'kind: links\n    source: { list: [{ title: One }] }')
     expect(m.boards).toHaveLength(1)
+  })
+})
+
+describe('the engine reads no people file: the name check is handed in (line d, step 5)', () => {
+  const noReader: AccountReader = { resolveDid: () => { throw new Error('no account is read here') }, json: () => { throw new Error('no account is read here') }, pageLimit: 1, listMaxBytes: 1 }
+  const wall = (b: string) => parseWallConfig(`portal: 2\nstarter: collection\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - ${b}\n`, 'x')
+  const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
+  for (const [name, b] of Object.entries(BOARDS)) {
+    it(`${name}: with no name check handed in, a board that draws notes is refused, even beside a people file the engine could read`, async () => {
+      const said = await engineWall(repo(PERSON), wall(b), { fetch: offline, index: index(), reader: noReader }).then(() => 'built', e => String((e as Error).message))
+      expect(said).toBe('portals/x.yaml: a board that draws notes needs a name check, and this build was given none: no note is drawn')
+    })
+    it(`${name}: the check handed in is the one used, and the people file beside it is not read`, async () => {
+      const model = await engineWall(repo(PERSON), wall(b), { fetch: offline, index: index(), reader: noReader, names: () => t => t !== 'Soil notes' })
+      const drawn = model.boards.flatMap(x => x.items.map(i => (b === BOARDS.library ? i.title : i.text)))
+      expect(drawn).not.toContain('Soil notes')
+      expect(drawn).toContain('A talk with Zed Quillon')
+    })
+  }
+  it('no engine file names a people file or opens one', () => {
+    const SRC = fileURLToPath(new URL('../../../portals/src', import.meta.url)), files: string[] = []
+    const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) files.push(p) } }
+    walk(SRC)
+    expect(files.length).toBeGreaterThan(20)
+    const code = (p: string) => readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(files.filter(p => /peoplePath|readPeople|people\.ya?ml|portal\.people|people\.ts|titles\.ts/.test(code(p))).map(p => p.slice(SRC.length + 1))).toEqual([])
   })
 })

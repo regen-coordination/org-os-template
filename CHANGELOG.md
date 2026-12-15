@@ -35,6 +35,9 @@ _(Append changes here as they land.)_
   The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
 - The page is the engine's (`@org-os/portals/page/WallPage`) and is drawn to HTML by the engine's own React: `@org-os/portals/page/draw` gives `drawWall` and `drawBoard`, which the Hub's server
   and the static build call. The engine has its own top and heading, the same HTML; admin's two stay for the older portal only. The Hub's image checks its parts through tsx.
+- **A wall and the build of its site are the engine's** (`@org-os/portals/wall`, `@org-os/portals/build`). The engine is handed the
+  two things it does not have: how to reach a group's own server, and the check that a note's title names nobody, which the Hub
+  makes from its people file. Given no check, a page that draws notes is refused. The page and each board's page are drawn as before.
 - **The shelf starter is called collection.** `npm run portal -- new <name> --starter collection` writes it; `--starter shelf`, and a portal file that says `starter: shelf`, are refused with a
   sentence naming collection. Its page's default headings read "Libraries in this collection" and "Put notes in this collection", and the Hub's New lists it as a collection. The starters and
   the code that writes them moved into the engine (`@org-os/portals/new`, `packages/portals/starters/`).

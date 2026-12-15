@@ -9,7 +9,7 @@ import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { openIndex } from '@org-os/portals/sources/index'
 import { withRequest } from '../../server/request.ts'
-import { readLeaveOff } from '../../server/portal/v2/leaveOff.ts'
+import { readLeaveOff } from '@org-os/portals/leaveOff'
 import { mkdtempSync } from './made.ts'
 
 // The keeper's list from the screen (spec 2026-11-29 §4): in the Hub's own state folder and never in the repository; how many are on

@@ -42,28 +42,30 @@ step 1 sent every caller to the name and took those re-exports out.
 | `src/page/PortalTop.tsx`, `src/page/PageHeading.tsx` | copies, at step 4, of admin's `app/src/portal/PortalTop.tsx` and `app/src/design/PageHeading.tsx`, the same HTML with no design kit (no `wouter`, no `lucide-react`). **A copy with an end:** admin's two stay for the older portal only and go when it goes; a test draws both pairs and compares them until then |
 | `src/new.ts`, `starters/` | `server/portal/v2/new.ts` and `server/portal/v2/starters/` (line d, step 6). The starter called a shelf is called **collection** (`starters/collection.yaml`); `--starter shelf` and a file's `starter: shelf` are refused with a sentence naming it |
 | `src/sources/account.ts` | `server/portal/v2/sources/account.ts` (line d, step 3): it is handed its reader (`AccountReader`); the Hub's is `server/portal/v2/accountReader.ts`, built on the shared AT Proto core's reader |
+| `src/wall.ts`, `src/leaveOff.ts` | `server/portal/v2/wall.ts` and `leaveOff.ts` (line d, step 5). The wall is handed its account reader and its **name check** (`names`, a factory, made when a board first draws notes); with none handed in, a board that draws notes is refused. The engine reads no people file. Admin's `server/portal/v2/wall.ts` is now the Hub's build of a wall: the engine's, handed the Hub's reader and its name check from `titles.ts` |
+| `src/build.ts` | the wall half of `server/portal/site.ts`'s `buildWallSite` (line d, step 5): the page and each board's own page drawn, the look, globe, discover line and arrangement. The builder hands in a `SiteWriter`: the page file from its app, the check of every drawn page for names, and what is sealed or trimmed last. The Hub's writer is in `site.ts` |
 | `src/config.ts` | the portal half of `server/portal/config.ts`: `PORTALS_DIR`, `PortalConfigError`, `PortalExists`, a portal's name, and `readPortalText` (line d, step 2) |
 
 Line d's step 2 moved the readers of a portal's file, so a portal file is read here, start to end. Admin's
 `server/portal/config.ts` keeps the older portal's reader, takes the name check and the file's text from `src/config.ts`,
 and passes `PORTALS_DIR` and `PortalConfigError` on to its older callers; `server/portal/v2/new.ts` passes `PortalExists`
-on until the starters move. `src/sources/index.ts` still names one type of admin's (`LeaveOff`, `server/portal/v2/leaveOff.ts`):
-an `import type`, erased when it runs; it moves with `leaveOff.ts`. The `portals` source reads another portal through
+on until the starters move (they did, at step 6). Since step 5 no file here imports one of admin's. The `portals` source reads another portal through
 `readPortalText` and refuses a file of the older shape before reading it, with the same sentence as before.
 
 ## What is still in admin, and why it stayed
 
 Line d's first commit is the install above and its step 1 sent every import to the name; neither moved a file. Step 2
-moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself; step 4 the page, drawn by `src/page/draw.ts`; step 6
-the starters, the shelf renamed collection. This list is what moves next.
+moved the readers of a portal's file; step 3 the account's source, which reaches no network by itself; step 4 the page, drawn by `src/page/draw.ts`; step 5
+the wall and the build of its site; step 6 the starters, the shelf renamed collection. This list is what moves next.
 
 | File (in `packages/admin/`) | Why it stays |
 |---|---|
 | `server/portal/config.ts` (the older portal's reader) | admin's older portal; its portal half moved at step 2 |
-| `server/portal/v2/titles.ts`, `wall.ts`, `leaveOff.ts`, `leaveOffList.ts` | no npm import of their own, but they run admin's `errors.ts` / `people.ts`, or the account's source |
+| `server/portal/v2/titles.ts` | the name check from the instance's people file: the engine never reads one, it is handed the check |
+| `server/portal/v2/leaveOffList.ts` | the Hub's own leave-off list in its state folder, and its refusals are the Hub's HTTP answers: a door, like `hubRoutes.ts` |
 | `server/portal/v2/targets/githubPages.ts`, `publishWall.ts` | run `config.ts`, `site.ts` and admin's `middleware.ts` |
-| `server/portal/site.ts` (its wall half) | imports `react` and `react-dom/server`: becomes `src/build.ts` |
-| `scripts/portal.ts` (its wall commands) | becomes `bin/portals.ts`; admin keeps `npm run portal` as a thin call |
+| `server/portal/site.ts` (the Hub's writer) | the page file from the Hub's app (`assembleSite`), the instance's look, the people file's check, the members' seal and the static trim, handed to `src/build.ts` |
+| `scripts/portal.ts` (its wall commands) | item 8 (owed before the engine has its own repository): the page's stylesheet becomes the engine's own, then `bin/portals.ts`; admin keeps `npm run portal` as a thin call |
 | `tests/portal/v2.*.test.ts` (55) | they test what stays; they move with it |
 
 **Stays in admin for good** (the Hub's door to the package): `server/portal/v2/hubRoutes.ts`, `screen.ts`,

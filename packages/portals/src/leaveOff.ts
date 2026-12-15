@@ -2,8 +2,8 @@
  *  Hub's walls and for a build, and the same lists are refused as in the window: what is not a file, is over a megabyte, is not
  *  JSON, or is not a list. Neither its place nor anybody in it is ever said. */
 import { readFileSync, statSync } from 'node:fs'
-import { leaveOffOf } from '../../../../show-rule/src/leave-off.mjs'
-import { PortalConfigError } from '../config.ts'
+import { leaveOffOf } from '../../show-rule/src/leave-off.mjs'
+import { PortalConfigError } from './config.ts'
 
 export interface LeaveOff { dids: string[]; sites: string[]; /** Addresses the keeper looked at: not the one meant. */ checked?: string[] }
 /** A list larger than this is not one. */
