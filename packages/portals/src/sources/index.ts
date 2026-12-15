@@ -8,12 +8,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { FROM_A_TEST, type Admitted, type BoardKind, type WallItem } from '@org-os/portals/model'
-import { PortalConfigError } from '../../config.ts'
-import { leaveOffOf as judge } from '../../../../../show-rule/src/leave-off.mjs'
-import { inFileNames } from '../../../../../show-rule/src/edition.mjs'
-import type { LeaveOff } from '../leaveOff.ts'
-import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '@org-os/portals/membrane'
+import { FROM_A_TEST, type Admitted, type BoardKind, type WallItem } from '../model.ts'
+import { PortalConfigError } from '../config.ts'
+import { leaveOffOf as judge } from '../../../show-rule/src/leave-off.mjs'
+import { inFileNames } from '../../../show-rule/src/edition.mjs'
+import type { LeaveOff } from '../../../admin/server/portal/v2/leaveOff.ts'
+import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first

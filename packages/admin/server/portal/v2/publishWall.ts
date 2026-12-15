@@ -5,9 +5,9 @@
 import { join } from 'node:path'
 import { PortalConfigError, readPortalFile } from '../config.ts'
 import { buildPortalSite } from '../site.ts'
-import type { FundingReader } from './sources/funding.ts'
-import type { IndexReader } from './sources/index.ts'
-import { drawsReadGroups } from './shape.ts'
+import type { FundingReader } from '@org-os/portals/sources/funding'
+import type { IndexReader } from '@org-os/portals/sources/index'
+import { drawsReadGroups } from '@org-os/portals/shape'
 import { stageGithubPages, type PagesManifest } from './targets/githubPages.ts'
 
 export async function dryRunWall(opts: { repo: string; name: string; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader; /** Told what the build warned of. */ warnings?: (w: string[]) => void }): Promise<PagesManifest> {

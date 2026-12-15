@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { openIndex } from '@org-os/portals/sources/index'
 import { mkdtempSync } from './made.ts'
 
 // Leaving off is by whole address or account, never by host (ruling of 29 Nov 2026; the network's docs/LEAVE-OFF.md, whose words

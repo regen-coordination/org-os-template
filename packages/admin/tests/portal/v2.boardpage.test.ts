@@ -8,10 +8,10 @@ import { LOOK_THEMES } from '@org-os/portals/model'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
 import { buildPortalSite } from '../../server/portal/site.ts'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
-import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { openIndex } from '@org-os/portals/sources/index'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
-import { wallText } from '../../server/portal/v2/write.ts'
+import { wallText } from '@org-os/portals/write'
 import { mkdtempSync } from './made.ts'
 
 // A board's own page (LD-2026-051 item 1, spec 2026-11-29 §11): everything the board draws from, in one table, under every rule the

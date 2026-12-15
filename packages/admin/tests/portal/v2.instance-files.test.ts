@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { listPortals, readPortalFile } from '../../server/portal/config.ts'
-import { openFunding } from '../../server/portal/v2/sources/funding.ts'
-import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { openFunding } from '@org-os/portals/sources/funding'
+import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 
 /** An instance's own walls, read and built from its files (PORTAL_REPO, an instance checkout; skipped without it):

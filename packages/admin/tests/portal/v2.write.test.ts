@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { BOARD_KINDS, LOOK_THEMES, variantsOf } from '@org-os/portals/model'
-import { parseWallConfig, SOURCES_OF, THEMES, type BoardSpec, type SourceSpec, type WallConfig } from '../../server/portal/v2/shape.ts'
-import { inTheme, wallText } from '../../server/portal/v2/write.ts'
+import { parseWallConfig, SOURCES_OF, THEMES, type BoardSpec, type SourceSpec, type WallConfig } from '@org-os/portals/shape'
+import { inTheme, wallText } from '@org-os/portals/write'
 
 // The file a screen writes (spec 2026-11-29 §2 rule 3): the server turns what it holds into the portal's file, and the engine's
 // own reader gives back the same thing. Nothing a file can say is lost, and no text becomes anything but text, in either of
@@ -87,8 +87,8 @@ describe('the file a screen writes', () => {
     const h = `${'word '.repeat(80)}end`; const t = wallText(wall({ copy: { title: 'T', headline: h } })); expect(t.split('\n').some(l => l.includes(`"${h}"`))).toBe(true); expect(again(wall({ copy: { title: 'T', headline: h } }))).toEqual(wall({ copy: { title: 'T', headline: h } }))
   })
   it('what the engine reads back is compared with what was given: a reader that changes it stops it', async () => {
-    vi.resetModules(); vi.doMock('../../server/portal/v2/shape.ts', async real => { const m = await real<typeof import('../../server/portal/v2/shape.ts')>(); return { ...m, parseWallConfig: (t: string, n: string) => ({ ...m.parseWallConfig(t, n), about: 'another' }) } })
-    try { const { wallText: w } = await import('../../server/portal/v2/write.ts'); expect(() => w(wall())).toThrow('would not be read back') } finally { vi.doUnmock('../../server/portal/v2/shape.ts'); vi.resetModules() }
+    vi.resetModules(); vi.doMock('@org-os/portals/shape', async real => { const m = await real<typeof import('@org-os/portals/shape')>(); return { ...m, parseWallConfig: (t: string, n: string) => ({ ...m.parseWallConfig(t, n), about: 'another' }) } })
+    try { const { wallText: w } = await import('@org-os/portals/write'); expect(() => w(wall())).toThrow('would not be read back') } finally { vi.doUnmock('@org-os/portals/shape'); vi.resetModules() }
   })
 })
 

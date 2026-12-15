@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildPortalSite } from '../../server/portal/site.ts'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { checkDraft, openDraft } from '../../server/portal/v2/screen.ts'
-import { wallText } from '../../server/portal/v2/write.ts'
+import { wallText } from '@org-os/portals/write'
 import { mkdtempSync } from './made.ts'
 
 /** A public wall shown by a link before it is published (3 Dec 2026, ship-portals Q2–Q4): never indexed, one line at its foot

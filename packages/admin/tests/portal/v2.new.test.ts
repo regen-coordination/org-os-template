@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseNewArgs, parsePortalArgs } from '../../scripts/portal.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { mkdtempSync } from './made.ts'
 
 describe('portal new', () => {

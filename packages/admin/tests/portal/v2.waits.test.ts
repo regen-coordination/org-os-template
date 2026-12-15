@@ -6,9 +6,9 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { buildPortalSite, builtSite } from '../../server/portal/site.ts'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
-import { wallText } from '../../server/portal/v2/write.ts'
+import { wallText } from '@org-os/portals/write'
 import { mkdtempSync } from './made.ts'
 
 /** The boards that were taken out (Luiz, 4 Dec 2026: "the weave integration / board(s) should be there"): a board that waits

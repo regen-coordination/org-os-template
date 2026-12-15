@@ -3,9 +3,9 @@
  *  shown as read, with the source's host and the day; the membrane's rule never lets an address, a payout route,
  *  a reviewer or a person through. */
 import { existsSync, readFileSync } from 'node:fs'
-import type { Admitted, WallItem } from '@org-os/portals/model'
-import { PortalConfigError } from '../../config.ts'
-import { admit } from '@org-os/portals/membrane'
+import type { Admitted, WallItem } from '../model.ts'
+import { PortalConfigError } from '../config.ts'
+import { admit } from '../membrane.ts'
 
 export type FundingReader = (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[]
 

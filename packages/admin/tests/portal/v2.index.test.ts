@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { openIndex } from '@org-os/portals/sources/index'
 import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'

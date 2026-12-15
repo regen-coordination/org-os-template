@@ -4,9 +4,9 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Admitted, WallItem } from '@org-os/portals/model'
-import { PortalConfigError } from '../../config.ts'
-import { admit } from '@org-os/portals/membrane'
+import type { Admitted, WallItem } from '../model.ts'
+import { PortalConfigError } from '../config.ts'
+import { admit } from '../membrane.ts'
 
 const KINDS = ['encyclopedia-entry', 'claim-evidence', 'concept-lineage', 'resource', 'signal', 'option-entry'] as const
 

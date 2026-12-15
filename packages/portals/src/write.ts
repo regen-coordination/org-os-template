@@ -3,8 +3,8 @@
  *  kms's), and a plain date or number is not the same thing to both. A file's comments are not kept. */
 import { isDeepStrictEqual } from 'node:util'
 import { stringify } from 'yaml'
-import { LOOK_THEMES, variantsOf } from '@org-os/portals/model'
-import { PortalConfigError } from '../config.ts'
+import { LOOK_THEMES, variantsOf } from './model.ts'
+import { PortalConfigError } from './config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 
 export const FIRST = '# Everything in this file is published with the portal: write nothing here that is not public.\n'

@@ -8,9 +8,9 @@ import { HttpError } from '../../errors.ts'
 import { peoplePath } from '../people.ts'
 import { listFile, type ListPlace } from './leaveOffList.ts'
 import { dryRunWall } from './publishWall.ts'
-import { drawsReadGroups, type WallConfig } from './shape.ts'
-import type { IndexReader } from './sources/index.ts'
-import type { FundingReader } from './sources/funding.ts'
+import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
+import type { IndexReader } from '@org-os/portals/sources/index'
+import type { FundingReader } from '@org-os/portals/sources/funding'
 
 const STAMP = /^\d{8}T\d{6}Z(-\d+)?$/, MARK = '.made-by-the-hub', KEEP = 3
 export const NO_PARTS = 'This Hub was started without its built parts, and a page is made from them. It is not yours to fix: whoever starts the Hub starts a built one.'

@@ -1,17 +1,20 @@
 /** The portal config, `portals/<name>.yaml`: which organisation is the centre, what the portal holds, what its page
  *  shows, who may see it and where it is published. Read strictly: any key, value or shape it does not know is an
  *  error that names the file and the bad value; nothing falls back to a guess. */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { PORTAL_SECTION_IDS, type PortalSectionId } from '../../app/src/portal/portal.ts'
 import { parseCommonsBlock } from './commons.config.ts'
 import type { CommonsInput } from './commons.ts'
-import { isWallFile, parseWallConfig, type WallConfig } from './v2/shape.ts'
+import { isWallFile, parseWallConfig, type WallConfig } from '@org-os/portals/shape'
+import { PORTALS_DIR, PORTAL_NAME as NAME, PortalConfigError, badName, readPortalText } from '@org-os/portals/config'
 import type { BarSite, PortalBarModel } from '../../app/src/portal/bar.model.ts'
 import { BOARD_TOGGLES, COMMONS_VIEW, DEFAULT_VIEWS, PORTAL_SKINS, PORTAL_VIEWS, type PortalSkin, type BoardToggle, type PortalSettings, type PortalViewId } from '../../app/src/portal/settings.ts'
 
-export const PORTALS_DIR = 'portals'
+// The portal half (the folder, a portal's name, the error) is the engine's since line d's step 2; the older portal's
+// callers still take the two names from here.
+export { PORTALS_DIR, PortalConfigError }
 
 export interface PortalScope { include?: { kinds?: string[]; ids?: string[]; depth?: number }; exclude?: { kinds?: string[]; ids?: string[] } }
 export interface PublishTarget { host: 'cloudflare-pages'; project: string; branch: string; url: string }
@@ -38,10 +41,8 @@ export interface PortalConfig {
   bar?: PortalBarModel
 }
 
-export class PortalConfigError extends Error {}
 
 export const KINDS = ['project', 'call', 'idea', 'opportunity', 'document', 'proposal', 'fund', 'tool', 'organization']
-const NAME = /^[a-z0-9][a-z0-9-]*$/
 const ORG = /^organization\/[a-z0-9][a-z0-9-]*$/
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
 const TOP = ['centre', 'include', 'exclude', 'views', 'board', 'funding', 'docs', 'audiences', 'copy', 'publish', 'skin', 'people', 'gate', 'deny', 'allow', 'links', 'mark', 'og_image', 'limits', 'commons', 'bar']
@@ -228,26 +229,16 @@ export function parsePortalConfig(text: string, name: string, file = `portals/${
   return { file, name, settings, scope, audiences, copy, ...(publish ? { publish } : {}), names, links, ...(mark !== undefined ? { mark } : {}), ...(ogImage !== undefined ? { ogImage } : {}), limits, ...(commons ? { commons } : {}), ...(bar ? { bar } : {}) }
 }
 
-/** A `portals/` file whose name a portal cannot have: reported, never skipped or taken for another. */
-const badName = (name: string) =>
-  new PortalConfigError(`${PORTALS_DIR}/${name}.yaml: a portal's name must be lowercase letters, digits and hyphens, starting with a letter or digit; rename the file`)
 
 export function readPortalConfig(repo: string, name: string): PortalConfig {
-  const rel = `${PORTALS_DIR}/${name}.yaml`
-  const path = join(repo, rel)
-  if (!NAME.test(name)) throw existsSync(path) ? badName(name) : new PortalConfigError(`${rel}: no such portal`)
-  if (!existsSync(path)) throw new PortalConfigError(`${rel}: no such portal`)
-  return parsePortalConfig(readFileSync(path, 'utf8'), name, rel)
+  const { rel, text } = readPortalText(repo, name)
+  return parsePortalConfig(text, name, rel)
 }
 
-/** A portal file in either shape: `portal: 2` (a wall of boards, v2/shape.ts) or today's (spec §3.5). A file cannot mix
+/** A portal file in either shape: `portal: 2` (a wall of boards, the engine's shape.ts) or today's (spec §3.5). A file cannot mix
  *  the two: the reader it goes to refuses the other's keys. */
 export function readPortalFile(repo: string, name: string): { shape: 1; config: PortalConfig } | { shape: 2; wall: WallConfig } {
-  const rel = `${PORTALS_DIR}/${name}.yaml`
-  const path = join(repo, rel)
-  if (!NAME.test(name)) throw existsSync(path) ? badName(name) : new PortalConfigError(`${rel}: no such portal`)
-  if (!existsSync(path)) throw new PortalConfigError(`${rel}: no such portal`)
-  const text = readFileSync(path, 'utf8')
+  const { rel, text } = readPortalText(repo, name)
   return isWallFile(text) ? { shape: 2, wall: parseWallConfig(text, name, rel) } : { shape: 1, config: parsePortalConfig(text, name, rel) }
 }
 

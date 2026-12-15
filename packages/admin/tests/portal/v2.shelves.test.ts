@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { LOOK_THEMES, variantsOf, type WallModel } from '@org-os/portals/model'
-import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { drawsReadGroups, parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 

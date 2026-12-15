@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { mkdtempSync } from './made.ts'
 

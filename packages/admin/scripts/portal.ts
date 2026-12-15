@@ -12,7 +12,7 @@ const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] 
 export type NewArgs = { command: 'new'; name: string; starter: string; account?: string; repo: string } | { command: 'new'; name: string; from: string; beganFrom?: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts).
  *  With `--account <did>` the group starter is written to be drawn from that account alone.
- *  `new <name> --from <portal file> [--began-from <address>]`: begins from another portal's arrangement (v2/beginFrom.ts). */
+ *  `new <name> --from <portal file> [--began-from <address>]`: begins from another portal's arrangement (the engine's beginFrom.ts). */
 export function parseNewArgs(rest: string[]): NewArgs {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
   let name: string | undefined, starter: string | undefined, account: string | undefined, from: string | undefined, beganFrom: string | undefined, repo = process.env.INIT_CWD ?? process.cwd()
@@ -105,8 +105,8 @@ async function publish(args: ReturnType<typeof parsePortalArgs>): Promise<void> 
 async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<void> {
   if (!args.dryRun) { console.error('a wall publishes to GitHub Pages, and only its dry run is built: run with --dry-run (nothing leaves)'); process.exit(1) }
   const { dryRunWall } = await import('../server/portal/v2/publishWall.ts')
-  const { openIndex } = await import('../server/portal/v2/sources/index.ts')
-  const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
+  const { openIndex } = await import('@org-os/portals/sources/index')
+  const { openFunding } = await import('@org-os/portals/sources/funding')
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-wall-dry-'))
   const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
   const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...(args.index ? { index: openIndex(resolve(args.index), leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     const { newPortal } = await import('../server/portal/v2/new.ts')
     const { notCommitted } = await import('../lib/workspace/editors.mjs')
     if ('from' in n) {
-      const { beginFrom, beginFromPage } = await import('../server/portal/v2/beginFrom.ts')
+      const { beginFrom, beginFromPage } = await import('@org-os/portals/beginFrom')
       // a page's address reads the arrangement it carries (Q22); anything else is a portal file on this machine
       const r = /^[a-z][a-z0-9+.-]*:\/\//i.test(n.from)
         ? await beginFromPage(resolve(n.repo), n.name, n.from, fetch, n.beganFrom)
@@ -144,8 +144,8 @@ async function main(): Promise<void> {
   const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
   const config = configFor(args)
   const index = args.index ? resolve(args.index) : undefined
-  const { openIndex } = await import('../server/portal/v2/sources/index.ts')
-  const { openFunding } = await import('../server/portal/v2/sources/funding.ts')
+  const { openIndex } = await import('@org-os/portals/sources/index')
+  const { openFunding } = await import('@org-os/portals/sources/funding')
   const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, ...(args.static ? { static: true } : {}), appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)

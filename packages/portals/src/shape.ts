@@ -2,12 +2,12 @@
  *  Read strictly, as the first shape is (config.ts): an unknown key or value, or a board given a source it does not
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
-import { mayDraw, mayDrawForMembers } from '@org-os/portals/membrane'
-import { PortalConfigError } from '../config.ts'
+import { mayDraw, mayDrawForMembers } from './membrane.ts'
+import { PortalConfigError } from './config.ts'
 import { KEPT_URI, PUBLICATION_URI } from './discover.ts'
-import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from '@org-os/portals/model'
+import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
-import { ASK_FIRST } from '../../../../show-rule/src/caveat.mjs'
+import { ASK_FIRST } from '../../show-rule/src/caveat.mjs'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 

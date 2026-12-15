@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { whyOf } from '@org-os/portals/membrane'
 import { buildPortalSite } from '../../server/portal/site.ts'
 import { newPortal } from '../../server/portal/v2/new.ts'
-import { drawsReadGroups, parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { drawsReadGroups, parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 

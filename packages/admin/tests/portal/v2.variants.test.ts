@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
 import { BOARD_KINDS } from '@org-os/portals/model'
 import { PortalConfigError } from '../../server/portal/config.ts'
-import { parseWallConfig, VARIANTS_OF } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig, VARIANTS_OF } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 

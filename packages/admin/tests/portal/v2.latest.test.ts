@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '@org-os/portals/membrane'
-import { readLatest } from '../../server/portal/v2/sources/index.ts'
+import { readLatest } from '@org-os/portals/sources/index'
 import { mkdtempSync } from './made.ts'
 
 /** An index file with the network index's two tables (org-os-network index/src/db.mjs), made in a temp dir. */

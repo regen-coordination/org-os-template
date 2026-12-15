@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '@org-os/portals/membrane'
-import { readPortals } from '../../server/portal/v2/sources/portals.ts'
+import { readPortals } from '@org-os/portals/sources/portals'
 import { mkdtempSync } from './made.ts'
 
 const wall = (title: string, headline: string, extra = '') =>

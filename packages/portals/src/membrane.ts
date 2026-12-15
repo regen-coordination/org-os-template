@@ -9,7 +9,7 @@
 import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
 import { countryOf } from './place.ts'
 // types only, erased when it runs: shape.ts reads yaml, so it stays in admin until line d (README)
-import type { ListItem, ShelfNote } from '../../admin/server/portal/v2/shape.ts'
+import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
 import { NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../show-rule/src/index.mjs'

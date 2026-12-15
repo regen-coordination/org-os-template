@@ -6,8 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { publicationOf } from './discover.ts'
 import { stringify } from 'yaml'
-import { PORTALS_DIR, PortalConfigError } from '../config.ts'
-import { PortalExists } from './new.ts'
+import { PORTALS_DIR, PortalConfigError, PortalExists } from './config.ts'
 import { parseWallConfig, type BoardSpec, type SourceSpec, type WallConfig } from './shape.ts'
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/

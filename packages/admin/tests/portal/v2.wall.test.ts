@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { WallPage } from '../../app/src/portal/wall/WallPage.tsx'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 

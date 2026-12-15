@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError, readPortalFile } from '../../server/portal/config.ts'
-import { isWallFile, parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { isWallFile, parseWallConfig } from '@org-os/portals/shape'
 import { mkdtempSync } from './made.ts'
 
 /** The org-os Project portal of the spec (§3.1), with its list items written out. */

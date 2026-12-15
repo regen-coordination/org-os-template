@@ -14,9 +14,9 @@ import { PORTALS_DIR, PortalConfigError } from '../config.ts'
 import { peoplePath, readPeople } from '../people.ts'
 import { pageNameProblems } from '../sanitise.ts'
 import { starterText } from './new.ts'
-import { BOARD_KINDS, drawsReadGroups, isWallFile, parseWallConfig, SOURCES_OF, THEMES, type BoardKind, type BoardSpec, type ListItem, type SourceSpec, type WallConfig } from './shape.ts'
+import { BOARD_KINDS, drawsReadGroups, isWallFile, parseWallConfig, SOURCES_OF, THEMES, type BoardKind, type BoardSpec, type ListItem, type SourceSpec, type WallConfig } from '@org-os/portals/shape'
 import { buildWall, type WallDeps } from './wall.ts'
-import { FIRST, inTheme, wallText } from './write.ts'
+import { FIRST, inTheme, wallText } from '@org-os/portals/write'
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 const bad = (why: string): never => { throw new PortalConfigError(why) }

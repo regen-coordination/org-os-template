@@ -3,18 +3,18 @@
 import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from '@org-os/portals/model'
 import { PortalConfigError } from '../config.ts'
 import { cardOf, admit, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from '@org-os/portals/membrane'
-import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
-import { readDevelopment } from './sources/development.ts'
-import { readPortals } from './sources/portals.ts'
-import { readRepository } from './sources/repository.ts'
+import { drawsReadGroups, type Shelf, type WallConfig } from '@org-os/portals/shape'
+import { readDevelopment } from '@org-os/portals/sources/development'
+import { readPortals } from '@org-os/portals/sources/portals'
+import { readRepository } from '@org-os/portals/sources/repository'
 import { readAccount, readAccountNotes, type AccountDeps } from './sources/account.ts'
-import { readCalendar } from './sources/calendar.ts'
-import { ownFacts, readOwnLibrary } from './sources/own.ts'
+import { readCalendar } from '@org-os/portals/sources/calendar'
+import { ownFacts, readOwnLibrary } from '@org-os/portals/sources/own'
 import { unwrittenOn } from '../../../../show-rule/src/index.mjs'
 import { statesAmount, titleRule } from './titles.ts'
-import { readMembers, type MembersReader } from './sources/members.ts'
+import { readMembers, type MembersReader } from '@org-os/portals/sources/members'
 
-import type { IndexReader } from './sources/index.ts'
+import type { IndexReader } from '@org-os/portals/sources/index'
 
 /** Explore's Begin from this: the Open yours step, the page's address filled in. */
 const beginAt = (open: string, page: string): string => `${open}${open.includes('?') ? '&' : '?'}from=${encodeURIComponent(page)}`

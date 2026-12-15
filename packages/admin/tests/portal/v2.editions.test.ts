@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { admit, cardOf } from '@org-os/portals/membrane'
-import { openIndex } from '../../server/portal/v2/sources/index.ts'
+import { openIndex } from '@org-os/portals/sources/index'
 import { mkdtempSync } from './made.ts'
 
 /** The types have two editions (AT 4a, R1 and A8): a page reads a note of either, and draws the same of both. Every name is invented. */

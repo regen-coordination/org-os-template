@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PORTALS_DIR, PortalConfigError } from '../config.ts'
-import { parseWallConfig, STARTERS } from './shape.ts'
+import { PortalExists } from '@org-os/portals/config'
+import { parseWallConfig, STARTERS } from '@org-os/portals/shape'
 
 /** The starters written so far: all four (slice 1 wrote project, slice 2 the other three). */
 export const WRITTEN = ['project', 'group', 'network', 'shelf', 'library'] as const
@@ -33,7 +34,8 @@ export function starterText(repo: string, name: string, starter: string, account
   parseWallConfig(text, name, path) // a starter that does not read is a bug here, not the group's to find
   return { path, text }
 }
-export class PortalExists extends PortalConfigError {}
+// a portal already there: the engine's since line d's step 2, where beginning from another portal throws it too
+export { PortalExists }
 
 export function newPortal(repo: string, name: string, starter: string, account?: string): string {
   if (!NAME.test(name)) throw new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)

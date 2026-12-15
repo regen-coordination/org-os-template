@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PortalConfigError } from '../../server/portal/config.ts'
 import { whyOf } from '@org-os/portals/membrane'
-import { readDevelopment } from '../../server/portal/v2/sources/development.ts'
+import { readDevelopment } from '@org-os/portals/sources/development'
 import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'

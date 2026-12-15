@@ -9,8 +9,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
-import { PUBLICATION, publicationOf, type Publication } from '../discover.ts'
-import { drawsReadGroups, type WallConfig } from '../shape.ts'
+import { PUBLICATION, publicationOf, type Publication } from '@org-os/portals/discover'
+import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
 
 export interface PagesManifest {
   target: 'github-pages'; portal: string; dryRun: true; at: string

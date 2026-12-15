@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { whyOf } from '@org-os/portals/membrane'
-import { readRepository } from '../../server/portal/v2/sources/repository.ts'
+import { readRepository } from '@org-os/portals/sources/repository'
 
 type Route = Record<string, { status: number; body?: unknown }>
 /** A fetch that answers from a table and remembers every request. */

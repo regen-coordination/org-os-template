@@ -14,7 +14,7 @@ import { scaffold } from '../../launcher/scaffold.ts'
 import { startServer, type Running } from '../../server/serve.ts'
 import { bornDraft } from '../../lib/workspace/loading.mjs'
 import { sittingOps } from '../../lib/workspace/review.mjs'
-import { parseWallConfig } from '../../server/portal/v2/shape.ts'
+import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 
 const ME = 'walk@rehearsal.example', KIND = 'claim-evidence', TRACED = 'traced-note', READ = 'read-note', DRAFT = 'draft-note', MARKED = 'marked-draft', TWICE = 'twice-answered', LATER = 'later-read'

@@ -27,6 +27,9 @@ _(Append changes here as they land.)_
 - The Hub's image installs both itself.
 - The Hub reaches every part of the engine by that name (`@org-os/portals/membrane`, `/model`, `/look`, `/globe`, `/place`, `/page/ties`, `/page/land`). The six files in `packages/admin` that only
   passed the engine on are gone: code that imported `server/portal/v2/membrane.ts`, `look.ts`, `globe.ts`, `place.ts` or `app/src/portal/wall/ties.ts`, `land.ts` imports the name instead.
+- A portal's file is read by the engine (`@org-os/portals/shape`, `/write`, `/discover`, `/beginFrom`, `/config`, and the sources but an account's under `/sources/`). They moved out of
+  `packages/admin/server/portal/v2/`; code that imported them there imports the name. `server/portal/config.ts` keeps the older portal's reader and still passes on `PORTALS_DIR` and
+  `PortalConfigError`; `server/portal/v2/new.ts` still passes on `PortalExists`.
 
 ### A page from one account (line e)
 

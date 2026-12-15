@@ -370,7 +370,7 @@ export interface WallPlan {
   files: { path: string; bytes: number; sha256: string }[]; leftOut: { path: string; why: string }[]; total: { files: number; bytes: number }; note: string
 }
 
-/** A portal as the screen holds it: the engine's own shape of the file (server/portal/v2/shape.ts). */
+/** A portal as the screen holds it: the engine's own shape of the file (packages/portals/src/shape.ts). */
 export interface WallItemEdit { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; read?: string }
 export interface WallBoardEdit { kind: string; layer?: 'member'; variant?: string; heading?: string; lead?: string; source: Record<string, unknown> }
 export interface WallEdit { name: string; starter: string; theme: string; copy: { title: string; eyebrow?: string; headline: string; description?: string; accent?: string }; leaveOff?: string; opening?: 'reads' | 'boards'; boards: WallBoardEdit[] }
