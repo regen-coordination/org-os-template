@@ -86,8 +86,9 @@ async function build(rest: string[], io: Io): Promise<void> {
   // how many names and handles the titles and pages were checked against: a count, never what the list holds
   // what is really looked for: a name of one word is not (nameRules.ts), so the line says how many were and how many were left out
   if (people) {
-    const { looked, left } = namesCountOf(people)
-    io.out(`titles and pages checked against ${looked} ${looked === 1 ? 'name' : 'names'} from --names${left > 0 ? `; ${left} left out, as a name of one word is not looked for` : ''}`)
+    const { looked, never, left } = namesCountOf(people)
+    const words = never > 0 ? ` and ${never} ${never === 1 ? 'word' : 'words'} that must never show,` : ''
+    io.out(`titles and pages checked against ${looked} ${looked === 1 ? 'name' : 'names'}${words} from --names${left > 0 ? `; ${left} left out, as a name of one word is not looked for` : ''}`)
   }
 }
 

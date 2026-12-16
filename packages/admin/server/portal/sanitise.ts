@@ -5,7 +5,7 @@
 import type { PortalModel } from '../../app/src/portal/portal.ts'
 import { handlesOf, namesOf, type PeopleFile } from './people.ts'
 // The name check is the show rule's (line c, STEP-C §3: private fields); the older portal's sanitise() stays here.
-import { nameHits, pageNameProblems, phraseRes } from '../../../show-rule/src/private-fields.mjs'
+import { nameFinder, nameHits, pageNameProblems } from '../../../show-rule/src/private-fields.mjs'
 import { PRIVATE_FIELDS } from '../../../show-rule/src/index.mjs'
 export { nameHits, pageNameProblems }
 
@@ -62,8 +62,9 @@ export interface NameCheck { phrases: string[]; deny: string[]; allow: string[] 
 export function leaks(model: unknown, stats: CleanStats, handles: readonly string[], names?: NameCheck): string[] {
   const checked = handles.filter(h => h.length >= 2)
   /** An id or url as a problem line may say it: a handle in it (a URL can hold one, a GitHub path) is `[handle]`, a name or deny entry `[name]`. */
-  const nameRes = names ? [...names.phrases, ...names.deny].map(x => x.trim()).filter(x => x !== '').flatMap(phraseRes) : []
-  const redact = (v: string) => nameRes.reduce((out, re) => out.replace(re, '[name]'), checked.reduce((out, h) => out.replace(handleRe(h), '[handle]'), v.normalize('NFC')))
+  // the one matcher says where a name or a deny word stands, so the line says the rest without it (portals 0.4.0)
+  const finder = names ? nameFinder({ names: names.phrases, never: names.deny, allow: names.allow }) : undefined
+  const redact = (v: string) => { const out = checked.reduce((o, h) => o.replace(handleRe(h), '[handle]'), v.normalize('NFC')); return finder ? finder.redact(out, '[name]') : out }
   const problems: string[] = []
   const json = JSON.stringify(model)
   for (const s of FORBIDDEN) if (json.includes(s)) problems.push(`forbidden substring ${s}`)

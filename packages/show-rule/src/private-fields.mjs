@@ -5,7 +5,8 @@
 // which hands this module what it read.
 
 /** The people file, as admin reads it (server/portal/people.ts): only what these checks look at.
- *  @typedef {{ people: { handle: string, title: string, full_name?: string, aliases?: string[] }[] }} PeopleFile */
+ *  `never` is a group's words that must never show, one word included (portals 0.4.0: `never: <word>` in its names list).
+ *  @typedef {{ people: { handle: string, title: string, full_name?: string, aliases?: string[] }[], never?: string[] }} PeopleFile */
 
 const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const isObj = (/** @type {unknown} */ v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -23,36 +24,16 @@ export const namesOf = (file) => {
 }
 
 /** @typedef {{ phrases: string[], deny: string[], allow: string[] }} NameCheck */
-/** What separates a phrase's words as a name is written in text, a URL, a slug or an id: any run of spaces (Unicode
- *  ones too: a non-breaking or thin space), underscores or hyphens. */
-const SEPARATORS = /[\s_-]+/u
-/** A phrase as the name check finds it: whole, between non-letters and non-digits (Unicode, so accents count as
- *  letters), in any case, its words joined by any `SEPARATORS`, NFC; and, for a phrase of more than one word, its words
- *  run together (`anaexample` in a URL or a handle-like id). */
-export const phraseRes = (/** @type {string} */ p) => {
-  const words = p.normalize('NFC').trim().split(SEPARATORS).filter(w => w !== '')
-  if (words.length === 0) return []
-  const whole = (/** @type {string} */ body) => new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'giu')
-  return [whole(words.map(escapeRe).join('[\\s_-]+')), ...(words.length > 1 ? [whole(escapeRe(words.join('')))] : [])]
-}
-/** A matched text as the allow list compares it: NFC, lower case, its separators gone (so an allowed text clears its
- *  separated and run-together forms alike). */
-const allowKey = (/** @type {string} */ s) => s.normalize('NFC').toLowerCase().split(SEPARATORS).join('')
 
-/** The JSON paths (`projects[0].line`) of every string that holds one of `names` as a whole phrase and is not an allowed
- *  text. Never the phrase itself. */
+/** The JSON paths (`projects[0].line`) of every string the matcher finds a name or a never-show word in (`deny`), apart
+ *  from what the allow list allows. Never the name itself. A caller of the one matcher (portals 0.4.0). */
 /** @param {unknown} model @param {NameCheck} names @returns {string[]} */
 export function nameHits(model, names) {
-  const phrases = [...names.phrases, ...names.deny].map(p => p.trim()).filter(p => p !== '')
-  const allow = new Set(names.allow.map(a => allowKey(a.trim())))
-  const res = phrases.flatMap(phraseRes)
+  const finds = nameFinder({ names: names.phrases, never: names.deny, allow: names.allow })
   /** @type {string[]} */ const out = []
   const walk = (/** @type {unknown} */ node, /** @type {string} */ path) => {
-    if (typeof node === 'string') {
-      const text = node.normalize('NFC')
-      const hit = res.some(re => [...text.matchAll(re)].some(m => !allow.has(allowKey(m[0]))))
-      if (hit) out.push(path)
-    } else if (Array.isArray(node)) node.forEach((v, i) => walk(v, `${path}[${i}]`))
+    if (typeof node === 'string') { if (finds(node)) out.push(path) }
+    else if (Array.isArray(node)) node.forEach((v, i) => walk(v, `${path}[${i}]`))
     else if (isObj(node)) for (const [k, v] of Object.entries(node)) walk(v, path ? `${path}.${k}` : k)
   }
   walk(model, '')
@@ -65,17 +46,87 @@ const readEntities = (/** @type {string} */ s) => s
   .replace(/&#(\d+);/g, (_m, d) => String.fromCodePoint(Number(d)))
   .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
 
+/** A text percent-decoded, as a reader's browser shows an address; a sequence that does not decode is kept as written. */
+const percentDecoded = (/** @type {string} */ s) => {
+  try { return decodeURIComponent(s) } catch { return s.replace(/%[0-9a-f]{2}/gi, m => { try { return decodeURIComponent(m) } catch { return m } }) }
+}
+/** A text folded as the matcher compares it (accents off, lower case), with, for each folded unit, the span of the
+ *  character of the text as written that it came from. */
+const folded = (/** @type {string} */ text) => {
+  let out = ''
+  /** @type {number[]} */ const from = [], to = []
+  let at = 0
+  for (const ch of text) {
+    const f = ch.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    for (let k = 0; k < f.length; k++) { from.push(at); to.push(at + ch.length) }
+    out += f; at += ch.length
+  }
+  return { out, from, to }
+}
+const fold = (/** @type {string} */ s) => folded(s.normalize('NFC')).out
+const WORD_GAP = '[^\\p{L}\\p{N}]+'
+const wordsOf = (/** @type {string} */ s) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(w => w !== '')
+const whole = (/** @type {string} */ body) => new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'gu')
+/** One form's two patterns: its words apart (any run of what is not a letter or a digit between them), and run together. */
+const formRes = (/** @type {string[]} */ words) => [whole(words.map(escapeRe).join(WORD_GAP)), ...(words.length > 1 ? [whole(words.map(escapeRe).join(''))] : [])]
+
+/** What the matcher is handed: names (a name of one word is not looked for: it would refuse ordinary words), handles,
+ *  words that must never show (one word included), and texts it may let through.
+ *  @typedef {{ names?: string[], handles?: string[], never?: string[], allow?: string[] }} FinderList */
+/** @typedef {((text: string | undefined) => boolean) & { spans: (text: string) => [number, number][], redact: (text: string, mark: string) => string }} NameFinder */
+
+/** THE matcher (portals 0.4.0, GATE.md part 1): whether a text names somebody on the list or holds a word that must never
+ *  show. It reads the text as written, with its entities read and percent-decoded, NFC, its accents folded and in any
+ *  case. A name of two words or more is found with its words apart (joined by anything that is not a letter or a digit)
+ *  or run together, in either order; a handle with its parts apart or joined; a never-show word as a whole word. A hit
+ *  whose text the allow list allows is cleared. The title rule, the item rule and the page check only call it; `spans`
+ *  says where hits stand in the text as written, and `redact` covers them, so a message can say a text without the name.
+ *  @param {FinderList} list @returns {NameFinder} */
+export function nameFinder(list) {
+  const names = (list.names ?? []).map(wordsOf).filter(w => w.length > 1)
+  const res = [
+    ...names.flatMap(w => [...formRes(w), ...formRes([...w].reverse())]),
+    ...(list.handles ?? []).map(wordsOf).filter(w => w.length > 0).flatMap(formRes),
+    ...(list.never ?? []).map(wordsOf).filter(w => w.length > 0).flatMap(formRes),
+  ]
+  const allowed = new Set((list.allow ?? []).map(a => wordsOf(a).join('')).filter(k => k !== ''))
+  /** @param {string} text @returns {[number, number][]} */
+  const spans = (text) => {
+    const f = folded(text)
+    /** @type {[number, number][]} */ const at = []
+    for (const re of res) for (const m of f.out.matchAll(re)) {
+      const a = m.index ?? 0, b = a + m[0].length
+      if (b > a && !allowed.has(wordsOf(m[0]).join(''))) at.push([f.from[a], f.to[b - 1]])
+    }
+    at.sort((x, y) => x[0] - y[0] || y[1] - x[1])
+    /** @type {[number, number][]} */ const merged = []
+    for (const s of at) { const last = merged[merged.length - 1]; if (last && s[0] < last[1]) last[1] = Math.max(last[1], s[1]); else merged.push([s[0], s[1]]) }
+    return merged
+  }
+  const finder = /** @type {NameFinder} */ ((/** @type {string | undefined} */ text) => {
+    if (typeof text !== 'string' || text === '' || res.length === 0) return false
+    const written = text.normalize('NFC'), read = readEntities(written)
+    return [...new Set([written, read, percentDecoded(read)])].some(t => spans(t).length > 0)
+  })
+  finder.spans = (text) => (res.length === 0 ? [] : spans(text))
+  finder.redact = (text, mark) => { let out = text; for (const [a, b] of spans(text).reverse()) out = out.slice(0, a) + mark + out.slice(b); return out }
+  return finder
+}
+
 /** The name check over a prerendered page, as problem lines (`a person's name in portal.html`), never the phrase. It
  *  reads the page twice: its text, with every tag (and React's `<!-- -->`) read as a space, so a first name that ends
  *  one element and a last name that opens the next read as the phrase a reader sees; and its attribute values, each
  *  on its own, so a name in a title or an aria-label is found too. */
 /** @param {string} html @param {PeopleFile} people @param {{ deny?: string[], allow?: string[] }} [opts] @returns {string[]} */
 export function pageNameProblems(html, people, opts = {}) {
-  /** @type {NameCheck} */ const names = { phrases: namesOf(people), deny: opts.deny ?? [], allow: opts.allow ?? [] }
+  // a caller of the one matcher (portals 0.4.0): as strict as the title rule, handles and the group's never-show words too
+  const finds = nameFinder({ names: namesOf(people), handles: handlesOf(people), never: [...(people.never ?? []), ...(opts.deny ?? [])], allow: opts.allow ?? [] })
   const read = (/** @type {string} */ s) => readEntities(s).replace(/\s+/g, ' ')
   const attributes = [...html.matchAll(/="([^"]*)"/g)].map(m => read(m[1]))
-  const hits = nameHits({ 'portal.html': read(html.replace(/<[^>]*>/g, ' ')), 'portal.html (an attribute)': attributes.join(' | ') }, names)
-  return hits.map(path => `a person's name in ${path}`)
+  // each attribute on its own: the matcher crosses any gap that is not a letter or a digit, so two attributes are never
+  // read as one text
+  return [...(finds(read(html.replace(/<[^>]*>/g, ' '))) ? ['portal.html'] : []), ...(attributes.some(a => finds(a)) ? ['portal.html (an attribute)'] : [])]
+    .map(path => `a person's name in ${path}`)
 }
 
 /** Whether a title states an amount of money, where it can tell: no page shows one of another group's (LD-2026-054 item 7), and a title

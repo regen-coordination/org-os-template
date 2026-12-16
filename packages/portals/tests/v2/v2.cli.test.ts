@@ -118,12 +118,16 @@ describe('portals build', () => {
     // a name of one word is not looked for: the line says how many were, and how many were left out, never which (p7D, 16 Dec 2026)
     writeFileSync(join(r, 'four.txt'), 'Wren Halvorsen\n@quillon.example\nWren\nHalvorsen\n')
     expect(await run(['build', 'tidepool', '--out', 'd', '--names', 'four.txt'], o)).toBe(0)
+    // 0.4.0: never-show words are their own number, counts only (GATE.md part 2)
+    writeFileSync(join(r, 'never.txt'), 'Wren Halvorsen\n@quillon.example\nnever: Tidewater\nnever: Saltmarsh Commons\n')
+    expect(await run(['build', 'tidepool', '--out', 'e', '--names', 'never.txt'], o)).toBe(0)
     expect(said.out.filter(l => l.startsWith('titles and pages checked'))).toEqual([
       'titles and pages checked against 0 names from --names',
       'titles and pages checked against 2 names from --names',
       'titles and pages checked against 2 names from --names; 2 left out, as a name of one word is not looked for',
+      'titles and pages checked against 2 names and 2 words that must never show, from --names',
     ])
-    expect(said.out.join('\n')).not.toMatch(/Wren|Halvorsen|quillon/)
+    expect(said.out.join('\n')).not.toMatch(/Wren|Halvorsen|quillon|Tidewater|Saltmarsh/)
   })
   it('a names list that cannot be read stops the build', async () => {
     const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)

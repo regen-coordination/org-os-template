@@ -26,8 +26,9 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const VERSION = '0.3.2';
-// show-rule and atproto-core are not rebuilt for 0.1.1 (p7D, 16 Dec): the engine asks for them as published
-const OURS_VERSION = '0.1.0';
+// each companion at the version the engine asks for it by: the show rule at 0.2.0 since the engine's 0.4.0 (the one
+// matcher), the core still at its published 0.1.0
+const OURS_VERSIONS = { '@org-os/show-rule': '0.2.0', '@org-os/atproto-core': '0.1.0' };
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const PACKAGES = join(HERE, '..');
 const ROOT = join(PACKAGES, '..');
@@ -100,7 +101,7 @@ for (const f of built.filter((f) => f.endsWith('.d.ts'))) {
 // 4. What the built package imports, and the package file's names for it.
 const peers = source.peerDependencies ?? {};
 const deps = { ...(source.dependencies ?? {}) };
-for (const name of ours) deps[name] = `^${OURS_VERSION}`;
+for (const name of ours) { if (!OURS_VERSIONS[name]) fail(`${name}: no version for it in OURS_VERSIONS`); deps[name] = `^${OURS_VERSIONS[name]}`; }
 const used = new Set();
 for (const f of built) {
   if (!/\.(js|d\.ts)$/.test(f)) fail(`${f}: only JavaScript and declarations are built`);

@@ -108,7 +108,8 @@ test('dist: the published package file', () => {
   assert.equal(pkg.publishConfig, undefined)
   assert.deepEqual(pkg.engines, { node: '>=22.13.0' })
   assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'WORDS.md'])
-  assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, '^0.1.0'])), yaml: source.dependencies.yaml })
+  // 0.4.0: the show rule at 0.2.0 (the one matcher), the core still at 0.1.0
+  assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, n === '@org-os/show-rule' ? '^0.2.0' : '^0.1.0'])), yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
   assert.deepEqual(Object.keys(pkg.exports), Object.keys(source.exports))
   for (const [part, file] of code) {
@@ -150,11 +151,14 @@ test('dist: the README installs the versions this build writes: the engine at it
   const readme = readFileSync(join(out, 'README.md'), 'utf8')
   const want: Record<string, string> = { '@org-os/portals': pkg.version }
   for (const [n, range] of Object.entries(pkg.dependencies)) if (n.startsWith('@org-os/')) want[n] = range.replace(/^\^/, '')
-  const installed = [...readme.matchAll(/portals-v(\d+\.\d+\.\d+)\/org-os-([a-z-]+)-(\d+\.\d+\.\d+)\.tgz/g)]
-  assert.deepEqual([...new Set(installed.map(m => `@org-os/${m[2]}`))].sort(), Object.keys(want).sort(), 'each of the three is installed')
-  for (const [, release, name, version] of installed) {
+  // a file is read from the release of its version: '<package>-v<version>' (the show rule's 0.2.0: show-rule-v0.2.0, p7D
+  // 16 Dec 2026), or 'portals-v<version>', where the engine's own files and the companions' 0.1.0 files live
+  const installed = [...readme.matchAll(/([a-z-]+)-v(\d+\.\d+\.\d+)\/org-os-([a-z-]+)-(\d+\.\d+\.\d+)\.tgz/g)]
+  assert.deepEqual([...new Set(installed.map(m => `@org-os/${m[3]}`))].sort(), Object.keys(want).sort(), 'each of the three is installed')
+  for (const [, tag, release, name, version] of installed) {
     assert.equal(version, want[`@org-os/${name}`], `org-os-${name}-${version}.tgz is the version this build names`)
     assert.equal(release, version, `org-os-${name}-${version}.tgz is read from its own release`)
+    assert.ok(tag === 'portals' || tag === name, `org-os-${name}-${version}.tgz is read from ${tag}-v${release}, a release of the portals repository or its own`)
   }
   assert.ok(readme.includes(`this package from ${pkg.version}`), 'the quickstart says which release this package is read from')
   const said = [...new Set(readme.match(/\b\d+\.\d+\.\d+\b/g) ?? [])]

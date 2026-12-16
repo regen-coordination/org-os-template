@@ -159,9 +159,11 @@ describe('a people-free portal refuses any person\'s name', () => {
     expect(run(planted('ANA EXAMPLE.'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
   })
 
-  it('an accented name is matched as a whole phrase', () => {
+  it('an accented name is matched as a whole phrase, its accents folded on either side (portals 0.4.0: as strict as the title rule, ruled 16 Dec 2026)', () => {
     expect(run(planted('by zoë ünsample'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
-    expect(run(planted('by zoë ünsamplé'), { peopleNone: true })).toBeNull()
+    expect(run(planted('by zoe unsample'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
+    expect(run(planted('by zoë ünsamplé'), { peopleNone: true })).toBeInstanceOf(SanitiseError)
+    expect(run(planted('by zoë ünsamples'), { peopleNone: true })).toBeNull()
   })
 
   it('finds a name across separators: a hyphen in a URL, an underscore in an id, a double or non-breaking space, joined (I3)', () => {
