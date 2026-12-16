@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run, type Io } from '@org-os/portals/cli'
-import { publicationOf, wellKnownPlace } from '@org-os/portals/discover'
+import { keptAddress, publicationOf, wellKnownPlace } from '@org-os/portals/discover'
 import { parseWallConfig, type WallConfig } from '@org-os/portals/shape'
 import { WORDS } from '@org-os/portals/words'
 import { engineWriter, HEADERS } from '@org-os/portals/site'
@@ -60,14 +60,14 @@ describe('portals publish with the address alone', () => {
   it('a dry run says the page is the group\'s to host at that address and that nothing is sent, then the record; exit 0', async () => {
     const r = repo(file(ALONE, `publication: "${MINE}"\n`)), { o, said } = io(r), before = walk(r)
     expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
-    expect(said.out[0]).toBe(WORDS.en.addressOnly('https://riverbend.example/'))
+    expect(said.out[0]).toBe(WORDS.en.addressOnly('https://riverbend.example'))
     expect(JSON.parse(said.out.slice(2).join('\n')).url).toBe('https://riverbend.example')
     expect(walk(r)).toEqual(before)
   })
   it('a publish refuses with the sentence that it has nowhere to send the page', async () => {
     const r = repo(file(ALONE)), { o, said } = io(r), before = walk(r)
     expect(await run(['publish', 'riverbend'], o)).toBe(1)
-    expect(said.err.at(-1)).toBe(WORDS.en.addressOnlyNotPublished('https://riverbend.example/'))
+    expect(said.err.at(-1)).toBe(WORDS.en.addressOnlyNotPublished('https://riverbend.example'))
     expect(walk(r)).toEqual(before)
   })
   it('a publish of a file it cannot read, missing or broken, gets the refusal it always got, not a read error', async () => {
@@ -182,5 +182,51 @@ describe('where standard.site looks for the well-known file: the domain\'s root,
       const got = await buildInMemory({ wall: parse(at(url)), preview: false, fetch: offline, reader: nobody, asset })
       expect(got.files.has(WELL)).toBe(root)
     }
+  })
+})
+
+describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'s second read of the root rule)', () => {
+  const at = (url: string) => file(`publish: { url: "${url}" }\n`, `publication: "${MINE}"\n`)
+  it('refuses an address with a query, a fragment, a login, a dot segment, an empty segment or a file name, each in its own sentence', () => {
+    const REFUSED: [string, RegExp][] = [
+      ['https://riverbend.example/commons?x=1', /must have no query/],
+      ['https://riverbend.example/commons/?x=1', /must have no query/],
+      ['https://riverbend.example/?', /must have no query/],
+      ['https://riverbend.example/commons#top', /must have no fragment/],
+      ['https://riverbend.example/#', /must have no fragment/],
+      ['https://wren@riverbend.example/commons', /must carry no login/],
+      ['https://wren:secret@riverbend.example/', /must carry no login/],
+      ['https://riverbend.example/./commons', /must have no \. or \.\. segment/],
+      ['https://riverbend.example/groups/../commons', /must have no \. or \.\. segment/],
+      ['https://riverbend.example/groups/%2e%2e/commons', /must have no \. or \.\. segment/],
+      ['https://riverbend.example//commons', /must have no empty segment/],
+      ['https://riverbend.example/groups//commons/', /must have no empty segment/],
+      ['https://riverbend.example/commons/index.html', /ends in a file name \(index\.html\): give the folder's address/],
+      ['https://riverbend.example/page.htm', /ends in a file name \(page\.htm\)/],
+    ]
+    for (const [url, said] of REFUSED) refused(at(url), said)
+  })
+  it('keeps one form, made by one function: lowercase host, no default port, no trailing slash; the record and the place both from it', () => {
+    const KEPT: [string, string, string][] = [
+      ['https://RiverBend.Example/', 'https://riverbend.example', 'https://riverbend.example/.well-known/site.standard.publication'],
+      ['https://RiverBend.Example/Commons/', 'https://riverbend.example/Commons', 'https://riverbend.example/.well-known/site.standard.publication/Commons'],
+      ['https://riverbend.example:443/groups/commons/', 'https://riverbend.example/groups/commons', 'https://riverbend.example/.well-known/site.standard.publication/groups/commons'],
+      ['https://riverbend.example:8443/commons', 'https://riverbend.example:8443/commons', 'https://riverbend.example:8443/.well-known/site.standard.publication/commons'],
+    ]
+    for (const [url, kept, place] of KEPT) {
+      expect(keptAddress(url)).toBe(kept)
+      expect(publicationOf(parse(at(url)))?.url).toBe(kept)
+      expect(wellKnownPlace(url).at).toBe(place)
+      expect(wellKnownPlace(kept).at).toBe(place)
+    }
+  })
+  it('the command says the kept form wherever it says the address', async () => {
+    const r = repo(file('publish: { url: "https://RiverBend.Example/Commons/" }\n', `publication: "${MINE}"\n`)), { o, said } = io(r)
+    expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
+    expect(said.out[0]).toBe(WORDS.en.addressOnly('https://riverbend.example/Commons'))
+    expect(said.out.at(-1)).toBe(WORDS.en.wellKnownElsewhere('https://riverbend.example/.well-known/site.standard.publication/Commons', MINE))
+  })
+  it('a page does not begin from its own address, in any of its forms', () => {
+    refused(file('publish: { url: "https://riverbend.example/commons/" }\n', 'began_from: "https://RiverBend.Example/commons"\n'), /began_from is this portal's own address/)
   })
 })

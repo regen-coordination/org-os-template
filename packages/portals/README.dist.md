@@ -95,6 +95,8 @@ It says why, writes nothing and exits 1 (2 for a command it does not understand)
 - an `--out` folder that is not empty;
 - `publish` without `--dry-run`: this version publishes nothing.
 - `publish` of a file that names an address only: the page is the group's to host there.
+- a `publish` address with a query, a fragment, a login, a `.` or `..` segment, a doubled slash, or a file name such as
+  `index.html` at its end: give the folder's address the page is reached at.
 
 ## Node, licence, code
 

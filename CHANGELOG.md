@@ -13,7 +13,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   `target: github-pages` the repository is required as before, and a repository with no target is refused.
 - `portals publish --dry-run` of such a file says that the page is the group's to host there and that nothing is sent
   anywhere, then the record; `portals publish` refuses it with that sentence. Both sentences are entries of the words list.
-- The publication record keeps the page's address with no trailing slash, as standard.site asks.
+- A page's address is kept in one form, the host in lowercase, no default port and no trailing slash, as standard.site
+  asks; the publication record, the well-known place, the command's sentences and the Hub's GitHub Pages manifest all
+  use it. `publish.url` is refused, in a sentence each, with a query, a fragment, a login, a `.` or `..` segment, an empty
+  segment (a doubled slash), or a file name at its end such as `index.html`: the folder's address is what is given.
 - standard.site looks for a publication's address at its domain's root, with the page's path appended when the page has
   one. So a public static build of a file that keeps its `publication` writes `/.well-known/site.standard.publication`,
   holding that address, with one `_headers` block that has it said as plain text, only when the page's address is its

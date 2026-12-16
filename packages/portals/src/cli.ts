@@ -20,7 +20,7 @@ import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
-import { PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
+import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
@@ -130,7 +130,7 @@ function publish(rest: string[], io: Io): void {
   // a publish reads the file only to say whose to host a page with an address alone is: a file it cannot read gets the refusal it always got
   let wall: WallConfig
   try { wall = wallOf(resolve(io.cwd, f.v.repo ?? '.'), f.name!) } catch (e) { if (!f.on.has('dry-run')) refuse(notYet); throw e }
-  const alone = wall.audience === 'public' && wall.publish !== undefined && wall.publish.target === undefined ? wall.publish.url : undefined
+  const alone = wall.audience === 'public' && wall.publish !== undefined && wall.publish.target === undefined ? keptAddress(wall.publish.url) : undefined
   if (alone !== undefined && !f.on.has('dry-run')) throw new Error(wordsOf(wall.lang).addressOnlyNotPublished(alone))
   if (!f.on.has('dry-run')) refuse(notYet)
   if (alone !== undefined) io.out(wordsOf(wall.lang).addressOnly(alone))

@@ -4,7 +4,10 @@
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from './errors.ts'
-import { KEPT_URI, PUBLICATION_URI } from './discover.ts'
+import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
+
+/** Two addresses that are one page: compared in the kept form; one that cannot be read as an address is no match. */
+const sameAddress = (a: string, b: string): boolean => { try { return keptAddress(a) === keptAddress(b) } catch { return false } }
 import { LANGS } from './words.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
@@ -360,6 +363,16 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (p.target !== undefined) oneOf(p.target, ['github-pages'] as const, 'publish.target')
     const repo = p.target === undefined ? undefined : text1(p.repo, 'publish.repo'); if (repo !== undefined && !SLUG.test(repo)) bad(`publish.repo ${show(repo)} must be owner/name`)
     const url = text1(p.url, 'publish.url'); if (!HTTPS.test(url)) bad(`publish.url ${show(url)} must be an https:// address`)
+    // one address, one form (p7D, 16 Dec 2026): what could make two strings of it, or name a file, is refused here
+    const raw = url.slice('https://'.length), cut = raw.search(/[/?#]/), authority = cut < 0 ? raw : raw.slice(0, cut), rest = cut < 0 ? '' : raw.slice(cut)
+    if (authority.includes('@')) bad(`publish.url ${show(url)} must carry no login (a name or password before @): give the page's public address`)
+    if (rest.includes('?')) bad(`publish.url ${show(url)} must have no query (?…): give the page's own address`)
+    if (rest.includes('#')) bad(`publish.url ${show(url)} must have no fragment (#…): give the page's own address`)
+    const segments = rest.split('/').slice(1)
+    if (segments.some(x => /^(\.|%2e){1,2}$/i.test(x))) bad(`publish.url ${show(url)} must have no . or .. segment: give the address the page is reached at`)
+    if (rest.includes('//')) bad(`publish.url ${show(url)} must have no empty segment (a doubled slash): give the address the page is reached at`)
+    const last = rest.endsWith('/') ? '' : segments.at(-1) ?? ''
+    if (/\.[a-z0-9]{1,8}$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page`)
     publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }
   }
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
@@ -389,7 +402,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const b = text1(top.began_from, 'began_from')
     if (audience === 'members') bad('began_from: a members\' portal names nothing it began from (it has no publication)')
     if (!PUBLICATION_URI.test(b) && !HTTPS.test(b)) bad(`began_from ${show(b)} must be a standard.site publication (at://<did>/site.standard.publication/<key>) or an https:// page`)
-    if (publish && b.replace(/\/+$/, '') === publish.url.replace(/\/+$/, '')) bad('began_from is this portal\'s own address: a portal does not begin from itself')
+    if (publish && HTTPS.test(b) && sameAddress(b, publish.url)) bad('began_from is this portal\'s own address: a portal does not begin from itself')
     beganFrom = b
   }
   let publication: string | undefined

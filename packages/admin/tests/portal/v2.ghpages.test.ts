@@ -30,7 +30,8 @@ describe('the github-pages target, a dry run', () => {
   it('stages what would leave, and a manifest of it, in a temp folder only', () => {
     const o = out()
     const m = stageGithubPages({ wall: wall('publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n'), site: site(), out: o, now: '2026-11-28T05:00:00Z' })
-    expect(m).toMatchObject({ target: 'github-pages', portal: 'org-os', repo: 'example/org-os-portal', branch: 'gh-pages', url: 'https://example.github.io/org-os-portal/', named: true, dryRun: true, at: '2026-11-28T05:00:00Z' })
+    // the manifest names the address in its one kept form, as the record does (p7D, 16 Dec 2026)
+    expect(m).toMatchObject({ target: 'github-pages', portal: 'org-os', repo: 'example/org-os-portal', branch: 'gh-pages', url: 'https://example.github.io/org-os-portal', named: true, dryRun: true, at: '2026-11-28T05:00:00Z' })
     expect(m.files.map(f => f.path)).toEqual(['.nojekyll', 'assets/g.woff2', 'assets/index-abc.css', 'index.html', 'robots.txt'])
     expect(m.leftOut).toEqual([
       { path: '_headers', why: 'GitHub Pages does not read it' }, { path: 'api/portal.json', why: 'the page already holds what it says' },
@@ -55,7 +56,7 @@ describe('the github-pages target, a dry run', () => {
   })
   it('refuses a wall whose publish is an address alone, in the engine\'s own sentence: the page is the group\'s to host there (portals 0.3.0)', () => {
     const w = wall('publish: { url: "https://example.org/org-os/" }\n')
-    expect(() => stageGithubPages({ wall: w, site: site(), out: out() })).toThrow(`portals/org-os.yaml: ${WORDS.en.addressOnly('https://example.org/org-os/')}`)
+    expect(() => stageGithubPages({ wall: w, site: site(), out: out() })).toThrow(`portals/org-os.yaml: ${WORDS.en.addressOnly('https://example.org/org-os')}`)
   })
   it('the well-known file leaves only for an address that is its domain\'s root; a project page gets the exact address instead (p7D, 16 Dec 2026)', () => {
     const MINE = 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/site.standard.publication/3mabcdefghijk'

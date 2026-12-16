@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
-import { PUBLICATION, publicationOf, wellKnownPlace, type Publication } from '@org-os/portals/discover'
+import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace, type Publication } from '@org-os/portals/discover'
 import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
 import { wordsOf } from '@org-os/portals/words'
 
@@ -45,7 +45,7 @@ import { usedBy, WELL_KNOWN } from '@org-os/portals/site'
 export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
   const { wall, site, out } = opts
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
-  if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file}: ${wordsOf(wall.lang).addressOnly(wall.publish.url)}`)
+  if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file}: ${wordsOf(wall.lang).addressOnly(keptAddress(wall.publish.url))}`)
   if (drawsReadGroups(wall) && !wall.leaveOff) throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it: it is published only with a leave_off, the page where a group asks not to be shown`)
   if (existsSync(join(dirname(site), MEMBERS_MODULE))) throw new PortalConfigError(`${site} is a members build: GitHub Pages cannot gate, so it is never published there`)
   if (!existsSync(join(site, 'portal.html'))) throw new PortalConfigError(`${site} holds no portal.html: build the wall first`)
@@ -59,7 +59,8 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   if (drawsReadGroups(wall) && (model.leaveOff !== wall.leaveOff || !readFileSync(join(site, 'portal.html'), 'utf8').includes(`<a href="${wall.leaveOff}">`))) throw new PortalConfigError(`${site} was built without ${wall.file}'s leave_off line: build it again`)
   const named = wall.publish !== undefined
   const repo = wall.publish?.repo ?? '<owner>/<public-repository>'
-  const url = wall.publish?.url ?? 'https://<owner>.github.io/<public-repository>/'
+  // the address in its one kept form (p7D, 16 Dec 2026); a placeholder while the file names none
+  const url = wall.publish ? keptAddress(wall.publish.url) : 'https://<owner>.github.io/<public-repository>/'
   const pages = join(out, 'pages')
   mkdirSync(pages, { recursive: true })
   const leftOut: PagesManifest['leftOut'] = []
