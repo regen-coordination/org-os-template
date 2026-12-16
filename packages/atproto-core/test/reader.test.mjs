@@ -146,3 +146,52 @@ test('fetchAt: a host that is not there is an error, not a hang', async () => {
   let port; await served((_q, res) => res.end(), async (p) => { port = p; });
   await assert.rejects(fetchAt(['127.0.0.1'], { request: overHttp })(`https://pds.example:${port}/x`));
 });
+
+// as: 'bytes' (line e, phase B, p7D 16 Dec 2026, 03:03Z): a picture is read under the same guards, its bytes as they came,
+// the cap held while reading, with the type its answer says. Every read of JSON or text answers as before (the tests above).
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xfe, 0x00, 0xc3, 0x28]);
+const streamed = (bytes, headers = {}) => ({ ...answer(''), headers: { get: (k) => headers[k.toLowerCase()] ?? null }, body: new Response(bytes).body });
+const buffered = (bytes, headers = {}) => ({ ...answer(''), headers: { get: (k) => headers[k.toLowerCase()] ?? null }, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+
+test('as bytes: a public https answer is its bytes as they came, not decoded, with its type; redirect off, any type accepted', async () => {
+  for (const make of [streamed, buffered]) {
+    const f = fakeFetch(() => make(PNG, { 'content-type': 'image/png' }));
+    const r = await guardedRead('https://img.example/p.png', { fetchImpl: f, lookup: PUBLIC, maxBytes: 1024, as: 'bytes' });
+    assert.ok(r.bytes instanceof Uint8Array, make.name); assert.deepEqual([...r.bytes], [...PNG], make.name); assert.equal(r.type, 'image/png', make.name);
+    assert.equal(f.calls[0].init.redirect, 'error'); assert.equal(f.calls[0].init.headers.accept, '*/*');
+  }
+  const typeless = await guardedRead('https://img.example/p', { fetchImpl: fakeFetch(() => streamed(PNG)), lookup: PUBLIC, maxBytes: 1024, as: 'bytes' });
+  assert.equal(typeless.type, null);
+  const f = fakeFetch(() => streamed(PNG)); await guardedRead('https://img.example/p', { fetchImpl: f, lookup: PUBLIC, maxBytes: 1024, as: 'bytes', accept: 'image/png' });
+  assert.equal(f.calls[0].init.headers.accept, 'image/png');
+});
+
+test('as bytes: a body over the cap is refused, said by its length, found while reading, or as one buffer', async () => {
+  const big = new Uint8Array(2048).fill(0xff);
+  for (const [name, res] of [['said', streamed(big, { 'content-length': '2048' })], ['streamed', streamed(big)], ['buffered', buffered(big)]]) {
+    const r = await guardedRead('https://img.example/p.png', { fetchImpl: fakeFetch(() => res), lookup: PUBLIC, maxBytes: 1024, as: 'bytes' });
+    assert.equal(r.reason, 'too-big', name); assert.equal(r.bytes, undefined, name);
+  }
+  const exact = await guardedRead('https://img.example/p.png', { fetchImpl: fakeFetch(() => streamed(new Uint8Array(1024))), lookup: PUBLIC, maxBytes: 1024, as: 'bytes' });
+  assert.equal(exact.bytes.length, 1024);
+});
+
+test('as bytes: a redirect, a private address, a host by number, not https: refused as any read is', async () => {
+  const moved = fakeFetch(() => answer('', { status: 302, headers: { location: 'https://169.254.169.254/' } }));
+  assert.equal((await guardedRead('https://img.example/p.png', { fetchImpl: moved, lookup: PUBLIC, maxBytes: 1024, as: 'bytes' })).reason, 'redirect');
+  for (const [url, lookup, reason] of [['https://img.example/p.png', async () => ['10.0.0.5'], 'not-public'], ['https://127.0.0.1/p.png', PUBLIC, 'refused'], ['http://img.example/p.png', PUBLIC, 'refused']]) {
+    const f = fakeFetch(() => streamed(PNG));
+    const r = await guardedRead(url, { fetchImpl: f, lookup, maxBytes: 1024, as: 'bytes' });
+    assert.equal(r.reason, reason, url); assert.equal(f.calls.length, 0, url);
+  }
+  const wrong = await guardedRead('https://img.example/p.png', { fetchImpl: fakeFetch(() => streamed(PNG, { 'content-type': 'image/png' }) && answer('', { status: 404 })), lookup: PUBLIC, maxBytes: 1024, as: 'bytes' });
+  assert.equal(wrong.reason, 'status');
+});
+
+test('json and text read as before beside bytes: the same body decoded, the same refusals', async () => {
+  const body = new TextEncoder().encode('{"ok":true}');
+  assert.deepEqual(await guardedRead('https://pds.example/x', { fetchImpl: fakeFetch(() => streamed(body)), lookup: PUBLIC, maxBytes: 1024 }), { json: { ok: true } });
+  assert.deepEqual(await guardedRead('https://pds.example/x', { fetchImpl: fakeFetch(() => streamed(body)), lookup: PUBLIC, maxBytes: 1024, as: 'text' }), { text: '{"ok":true}' });
+  const f = fakeFetch(() => streamed(body)); await guardedRead('https://pds.example/x', { fetchImpl: f, lookup: PUBLIC, maxBytes: 1024 });
+  assert.equal(f.calls[0].init.headers.accept, 'application/json');
+});
