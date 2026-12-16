@@ -219,7 +219,8 @@ test('dist: the README says which look each starter begins in, as the starters i
   // the command opens its own --index and --leave-off files first, and says the left-out count only when any were left
   // out (cli.ts): the README says both as they are (0.3.1, p7D)
   const flat = readme.replace(/\s+/g, ' ')
-  assert.ok(flat.includes('without `--names`, before any account or record is read; an empty list is a list.'), 'the command refuses before any account or record is read')
+  assert.ok(flat.includes('without `--names`: refused before any account is read and before any board reads a record; the `--index` and `--leave-off` files given are opened first. An empty list is a list.'), 'what the refusal comes before, and what is opened first, in that order (p7D)')
+  assert.ok(!flat.includes('before any account or record is read'), 'the older wording is gone')
   assert.ok(flat.includes('The build says how many names it looked for and, when it left any out (a name of one word is not looked for), how many, never which;'), 'the count line as the command says it')
   assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
   // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out

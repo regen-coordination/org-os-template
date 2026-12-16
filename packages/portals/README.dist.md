@@ -116,7 +116,8 @@ partly written `<out>/site/`: empty that folder before you build again. It refus
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), a page with
   `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
-  without `--names`, before any account or record is read; an empty list is a list. The build says how many names it
+  without `--names`: refused before any account is read and before any board reads a record; the `--index` and
+  `--leave-off` files given are opened first. An empty list is a list. The build says how many names it
   looked for and, when it left any out (a name of one word is not looked for), how many, never which;
 - a names list given with `--names` that cannot be read: write it first;
 - a page that would name somebody on the names list. A note is not what refuses it: a note whose title, the words and

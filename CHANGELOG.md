@@ -61,7 +61,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   notes fills (whose, when). The page names its stylesheet by version, so a page with a look names a new version.
 - A preview without an index leaves its index boards out only where the command or the in-memory build ask for it; the
   Hub keeps its refusal, so nothing the Hub answers changes.
-- The published README: a refused build is refused before any account or record is read; the build's count line says
+- The published README: a build without names is refused before any account is read and before any board reads a
+  record, the `--index` and `--leave-off` files given being opened first; the build's count line says
   how many names were left out only when any were; the refusal without a names list also covers `opening: reads` and a
   file whose own shelves hold notes; an @handle is looked for in what a note shows, not yet in the rest of the page; a
   browser builds no members' portal and leaves out the boards that read an instance's own files. Where the network's
