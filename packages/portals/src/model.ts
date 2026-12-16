@@ -37,6 +37,7 @@ export type Standing = typeof STANDINGS[number]
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
   | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
+  | 'a reading list on the account' | 'a dataset on the account'
 /** Said after the name of an account the portal's file says is a test, wherever the name is, in English (words.ts). */
 export const FROM_A_TEST = WORDS.en.fromATest
 declare const ADMITTED: unique symbol
@@ -60,7 +61,10 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
   test?: true
   /** A note's kind, where its file or its record says it: its tile's face. */
-  noteKind?: NoteKind }
+  noteKind?: NoteKind
+  /** A dataset's picture: a file the static build copied in (previews/<sha256>.<ext>), drawn on its card with no alt, its
+   *  title beside it. Never an outside address (the page's policy is img-src 'self' data:), and never a portal file's own. */
+  preview?: string }
 /** What a note's card says (spec 2026-11-29 §11): facts about the note, and nothing of what it says. */
 export interface WallCard { title: string; library?: string; subject?: string; kind?: string; how: string; read?: string; review?: string; reviewed?: string; /** A note shared with a caveat: its own in full, or the standard sentence (show rule, LD-2026-081 item 14). */ caveat?: string; href?: string; /** What it was made from: its host, and the address. */ from?: { host: string; href: string } }
 export interface WallCopy { title: string; eyebrow?: string; headline: string; description?: string; /** Words of the headline set apart. */ accent?: string }
@@ -91,6 +95,9 @@ export interface BoardModel {
   items: Admitted<WallItem>[]
   /** How many of its notes are shared with a caveat nobody has written, in one sentence; their tiles say nothing of it. */
   caveats?: string
+  /** A Datasets board that read as many of the account's records as a page reads, and was told there are more: the one
+   *  sentence that says it draws the newest of what was read. Never all, never a total. */
+  partial?: string
   /** Each item's card, in their order, where its drawing has them. */
   cards?: (WallCard | null)[]
   /** What each item's row in a table says, in their order, where one has a caveat: its card's review and the caveat's short mark. */
