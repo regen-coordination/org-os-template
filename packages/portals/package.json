@@ -29,6 +29,7 @@
     "./wall": "./src/wall.ts",
     "./leaveOff": "./src/leaveOff.ts",
     "./build": "./src/build.ts",
+    "./tile/snapshot": "./src/tile/snapshot.ts",
     "./sources/account": "./src/sources/account.ts",
     "./sources/calendar": "./src/sources/calendar.ts",
     "./sources/development": "./src/sources/development.ts",
