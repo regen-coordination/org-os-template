@@ -27,7 +27,7 @@ export interface Datasets { datasets: Dataset[]; stopped: boolean }
 
 export const DATASETS_COLLECTION = 'cx.vmx.matadisco'
 /** The kinds of picture a preview may be. */
-export const PREVIEW_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'] as const
+export const PREVIEW_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml'] as const
 const TAGS_MAX = 20, TAG_LENGTH_MAX = 200
 
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
