@@ -20,6 +20,14 @@ boards:
     heading: Lately reviewed
     lead: "The group's newest notes, by the day each was last reviewed."
     source: { account: { did: "did:plc:yourgroupsdid", limit: 8 } }
+  - kind: links
+    heading: What it reads
+    lead: "Pages the group gathered in its reading lists, the newest first, each with the list it is in."
+    source: { account: { did: "did:plc:yourgroupsdid", reads: reading-lists, limit: 8 } }
+  - kind: cards
+    heading: Datasets
+    lead: "Data the group points to, the newest published first. Each link leads to the dataset's own description."
+    source: { account: { did: "did:plc:yourgroupsdid", reads: datasets, limit: 6 } }
   - kind: needs
     heading: What it needs
     lead: "What the group asked for, from its own account. No amounts."
