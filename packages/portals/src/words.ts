@@ -11,7 +11,7 @@
  *  The membrane writes some of these words into an item when it admits it (a note's marks, how it was read), and the page
  *  and the wall split and compare them later: both always use the one entry the item was admitted with (p7D, condition 1).
  *  The show rule's sentences are its own: the English entry imports them, it never copies them (condition 2). */
-import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, UNCLEAR, markOf, unwrittenOn } from '../../show-rule/src/index.mjs'
+import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, UNCLEAR, markOf, unwrittenOn } from './showRule.ts'
 import type { BoardKind, Standing } from './model.ts'
 
 /** A sentence with a link or an element inside it: its pieces in the page's order. `N` is what the page puts there. */
