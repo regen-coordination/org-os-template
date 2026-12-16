@@ -183,6 +183,23 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     out.push({ file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
   }
+  // a subject drawn as a tile opens its own page: all of that subject's notes, under every rule of the page (item J)
+  for (const b of config.boards) {
+    const heading = b.heading ?? W.headings[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading && x.subjectTiles)
+    if (i < 0 || !('library' in b.source)) continue
+    const { opening: _o, ...rest } = config, { page: _p, ...board } = b, { amounts: _a, empty: _e, say: _s, ...quiet } = deps
+    const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { library: { ...b.source.library, limit: Infinity, subjects: 50 } } as typeof b.source }] }, quiet)).boards[0]
+    if (!whole) continue
+    const shelves = model.boards[i]!.shelves ?? []
+    shelves.forEach((s, n) => {
+      const at = whole.items.flatMap((it, k) => (it.subjects ?? (it.shelf ? [it.shelf] : [])).includes(s.name) ? [k] : [])
+      if (at.length === 0) return
+      const file = `board-${i + 1}-${n + 1}.html`
+      s.href = file
+      const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
+      out.push({ file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+    })
+  }
   return out
 }
 
@@ -337,6 +354,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     const by = 'index' in s ? s.index : 'account' in s ? s.account : 'library' in s && 'own' in s.library && s.library.subjects !== undefined ? s.library : undefined
     if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
+    // a library's own subjects, in a look: each a tile that opens its own page (item J); the switch offers them and the table
+    if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: 'tiles' }
     if (look) {
       const cards = cardsOf(W, board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
       // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)

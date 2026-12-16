@@ -224,7 +224,7 @@ const From = ({ from }: { from: NonNullable<BoardModel['from']> }) => { const W 
  *  than one drawing a switch of radio inputs shows one pane at a time by CSS (`:has`). Each pane draws the same admitted
  *  items. Without `:has` every pane shows. */
 function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string; board: BoardModel; theme: string; shelvesAt?: string | undefined }) {
-  const W = useWords(), look = isLook(theme), kinds = variantsOf(board.kind, theme)
+  const W = useWords(), look = isLook(theme), kinds = board.variants ?? variantsOf(board.kind, theme)
   // each note's card is drawn once, after the drawings that lead to it
   const cardId = (i: number) => `${id}-note-${i + 1}`, at = new Map<Item, number>(board.items.map((it, i) => [it, i])), of: OpenOf | undefined = board.cards ? it => { const i = at.get(it); return i !== undefined && board.cards![i] ? cardId(i) : undefined } : undefined
   // in the form, the drawing a board opens with is the first in its switch
@@ -313,6 +313,10 @@ const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'not
 function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board: BoardModel; variant: string; look: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
   const W = useWords(), { kind, items } = board
   if (variant === 'table') return <FindTable id={id} board={board} of={of} />
+  // a library's own subjects as tiles, each opening its own page (item J): its name, and how many notes
+  if (board.shelves && board.subjectTiles) return <ul className="wall-tiles wall-tiles-grid">{board.shelves.map(s => (
+    <li className="wall-tile" key={s.name}><div className="wall-face"><span className="wall-face-k">{W.card.subject}</span><span className="wall-face-t">{s.href ? <a className="wall-link" href={s.href}>{s.name}</a> : s.name}</span></div><p className="wall-cap">{s.count}</p></li>
+  ))}</ul>
   // each subject of a commons beside its own notes; a phone reads the subject first
   if (board.shelves) return <>{board.shelves.map(s => (
     <section className="wall-shelf" key={s.name}>
