@@ -55,12 +55,14 @@ rm -rf "$W/library/site"
 : > "$W/library/names.txt"
 build_as_printed "$W/library" "$line" || fail "library's printed line exited $?"; page "$W/library" "$line"
 
-# collection: --index <the index folder>
+# collection: a preview without an index leaves its index boards out and says so (0.3.1, Catalunya 13)
 starter "$W/collection" tidepool --starter collection
-line=$(printed "$W/collection"); [ "$line" = 'portals build tidepool --out site --names names.txt --index <the index folder> --preview' ] || fail "collection's line: $line"
+line=$(printed "$W/collection"); [ "$line" = 'portals build tidepool --out site --names names.txt --preview' ] || fail "collection's line: $line"
 grep -qF 'Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.' "$W/collection.new.out" || fail "collection: no sentence on leave_off (0.2.0)"
+grep -qF "Its boards that read the network's index are drawn with --index <the index folder>, which a public build needs." "$W/collection.new.out" || fail "collection: no sentence on the index (Catalunya 13)"
 : > "$W/collection/names.txt"
-build_as_printed "$W/collection" "$(filled "$line")" || fail "collection's printed line exited $?"; page "$W/collection" "$line"
+build_as_printed "$W/collection" "$line" || fail "collection's printed line exited $?"; page "$W/collection" "$line"
+cat "$W/collection.build.out" "$W/collection.build.err" | grep -q "the network's index, which this preview was not given (--index), and .* left out" || fail "collection: its preview did not say what it left out (Catalunya 13)"
 
 # network: --index and --leave-off, and the sentence on what publishing still needs.
 starter "$W/network" tidepool --starter network
@@ -114,6 +116,8 @@ for s in library collection network group-account project; do
 done
 for s in library collection; do
   line=$(printed "$W/$s"); pub="${line% --preview}"; pub="${pub/--out site/--out public}"
+  # a collection's public build reads its index boards, so it is given the index, as new says it must be (Catalunya 13)
+  if [ "$s" = collection ]; then pub="$pub --index <the index folder>"; fi
   build_as_printed "$W/$s" "$(filled "$pub")" || fail "$s: the public build (the line without --preview) exited $?"; page "$W/$s" "$pub"
   if grep -rqF 'wall-preview-mark' "$W/$s/public/site"; then fail "$s: a public build carries the preview's mark"; fi
   echo "== $s: its public build carries no mark"
