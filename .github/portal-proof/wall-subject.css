@@ -1,0 +1,5 @@
+/* a subject's tile (0.3.1, Catalunya 19): its name whole and largest, its own first notes under it, and the tile square at
+   least, growing to hold them; nothing in it shrinks away or is cut */
+[data-wall] .wall-face-subject { overflow: visible; }
+[data-wall] .wall-face-subject .wall-face-t { flex: none; display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
+[data-wall] .wall-face-subject .wall-shelf-libs { flex: none; overflow-wrap: anywhere; }
