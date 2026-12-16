@@ -166,7 +166,9 @@ function cardsOf(W: Words, items: BoardModel['items'], index?: IndexReader): (Wa
 
 /** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
  *  limit. Only a public build in one of the six themes has one, and only where there is more than the board draws. */
-export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }
+export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }
+  /** A page of a preview: it carries the preview's mark as the page does (0.3.1, item F). */
+  preview?: true }
 export async function buildParts(repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> {
   if (deps.audience === 'members' || !isLook(config.theme)) return []
   const out: WallPart[] = [], W = deps.words ?? wordsOf(config.lang)
@@ -180,7 +182,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     const { amounts: _a, empty: _e, say: _s, ...quiet } = deps
     const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { [k]: all } as typeof b.source }] }, quiet)).boards[0]
     if (!whole || whole.items.length <= model.boards[i]!.items.length) continue
-    out.push({ file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+    out.push({ ...(model.preview ? { preview: true as const } : {}), file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
   }
   // a subject drawn as a tile opens its own page: all of that subject's notes, under every rule of the page (item J)
@@ -197,7 +199,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
       const file = `board-${i + 1}-${n + 1}.html`
       s.href = file
       const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
-      out.push({ file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     })
   }
   return out

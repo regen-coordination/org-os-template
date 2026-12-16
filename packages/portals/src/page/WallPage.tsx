@@ -29,7 +29,7 @@ function Wall({ model }: { model: WallModel }) {
       <div className="portal">
         <PortalTop org={{ name: copy.title, mark: null }} nav={boards.map((b, i) => ({ id: boardId(i), name: b.heading }))} members={null} />
         <main id="portal-main">
-          {model.preview && <div className="wall-waits wall-preview-mark" role="note"><b>{W.preview.mark}</b><p>{W.preview.note}</p></div>}
+          {model.preview && <PreviewMark />}
           <div className="portal-hero">
             <div>
               {copy.eyebrow && <p className="portal-eyebrow">{copy.eyebrow}</p>}
@@ -65,6 +65,12 @@ function Wall({ model }: { model: WallModel }) {
   )
 }
 
+/** A preview's mark, first in its main on every page of a preview (0.3.1, item F); a public page never has one. */
+function PreviewMark() {
+  const W = useWords()
+  return <div className="wall-waits wall-preview-mark" role="note"><b>{W.preview.mark}</b><p>{W.preview.note}</p></div>
+}
+
 /** Where a group asks to be left off: in the file's own words when it gives them, the link on the words it names. */
 function LeaveLine({ href, words: own }: { href: string; words?: { text: string; link: string } }) {
   const W = useWords(), words = own ?? W.leaveOff
@@ -76,7 +82,7 @@ function LeaveLine({ href, words: own }: { href: string; words?: { text: string;
 export function BoardPage({ lang, words, ...props }: { lang?: string; words?: Words } & BoardProps) {
   return <WordsOf.Provider value={words ?? wordsOf(lang)}><Board1 {...props} /></WordsOf.Provider>
 }
-type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }; back: string }
+type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }; preview?: true }; back: string }
 function Board1({ title, part, back }: BoardProps) {
   const W = useWords(), { board } = part, notes = board.items.every((_it, i) => board.cards?.[i])
   const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
@@ -85,6 +91,7 @@ function Board1({ title, part, back }: BoardProps) {
     <div className="portal-page">
       <a className="skip" href="#portal-main">{W.skipTable}</a>
       <div className="portal"><main id="portal-main">
+        {part.preview && <PreviewMark />}
         <p className="wall-back"><a href={back}>{W.back(title)}</a></p>
         <h1 className="portal-h1">{part.title}</h1>
         {part.lead && <p className="portal-desc">{part.lead}</p>}

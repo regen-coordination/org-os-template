@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { buildParts, buildWall, type WallDeps } from '@org-os/portals/wall'
-import { drawWall } from '../../src/page/draw.ts'
+import { drawBoard, drawWall } from '../../src/page/draw.ts'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { DISK } from '../../src/disk.ts'
 import { mkdtempSync } from './made.ts'
@@ -100,5 +100,17 @@ describe('a board drawn only in a preview, and the collection starter reading th
     const b = parseWallConfig(text, 'riverbend').boards.find(x => 'library' in x.source)!
     expect(b.preview).toBe(true)
     expect(b.source).toEqual({ library: { own: true, limit: 6, subjects: 12 } })
+  })
+  it('a preview\'s subject pages carry the preview\'s mark; a public build\'s do not (0.3.1, item F)', async () => {
+    const cfg = wall('{ own: true, subjects: 3, limit: 2 }'), r = library()
+    for (const preview of [true, false]) {
+      const d = deps({ preview }), model = await buildWall(r, cfg, d), parts = await buildParts(r, cfg, model, d)
+      expect(parts.length, String(preview)).toBeGreaterThan(0)
+      for (const part of parts) {
+        const html = drawBoard({ title: 'Riverbend Library', part, back: 'portal.html' })
+        if (preview) expect(html, part.file).toContain('<div class="wall-waits wall-preview-mark" role="note"><b>A preview</b>')
+        else expect(html, part.file).not.toContain('wall-preview-mark')
+      }
+    }
   })
 })
