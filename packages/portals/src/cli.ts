@@ -66,7 +66,7 @@ async function build(rest: string[], io: Io): Promise<void> {
   if (wall.audience === 'members') refuse(`${wall.file} is a members portal: this command builds the public view only`)
   // the group's own list, when it gives one: every title is checked against it, and every page before it is written
   const people: PeopleFile | undefined = f.v.names !== undefined ? readNames(resolve(io.cwd, f.v.names)) : undefined
-  const check = (html: string) => { if (people && pageProblemsOf(people, html).length > 0) refuse('a page would name somebody on the names list: nothing is written. Change the title or the words that hold the name') }
+  const check = (html: string) => { if (people && pageProblemsOf(people, html).length > 0) refuse('a page would name somebody on the names list: the build stops there, and a board\'s own page found after the page was written leaves it in the out folder: empty that folder before you build again. Change the title or the words that hold the name') }
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined
   const index = f.v.index !== undefined ? openIndex(resolve(io.cwd, f.v.index), leaveOff ? { leaveOff } : {}) : undefined
   const preview = f.on.has('preview')

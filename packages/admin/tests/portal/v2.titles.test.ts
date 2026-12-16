@@ -61,7 +61,8 @@ describe('the engine reads no people file: the name check is handed in (line d, 
   for (const [name, b] of Object.entries(BOARDS)) {
     it(`${name}: with no name check handed in, a board that draws notes is refused, even beside a people file the engine could read`, async () => {
       const said = await engineWall(repo(PERSON), wall(b), { fetch: offline, index: index(), reader: noReader }).then(() => 'built', e => String((e as Error).message))
-      expect(said).toBe('portals/x.yaml: a board that draws notes needs a name check, and this build was given none: no note is drawn')
+      // asked first, before anything is read (p7D, 16 Dec 2026: the README's promise kept in the shared core)
+      expect(said).toMatch(/^portals\/x\.yaml: a board here draws notes or records people wrote \([a-z, ]+\), and this build was given no names list to check them against: nothing is read\./)
     })
     it(`${name}: the check handed in is the one used, and the people file beside it is not read`, async () => {
       const model = await engineWall(repo(PERSON), wall(b), { fetch: offline, index: index(), reader: noReader, names: () => t => t !== 'Soil notes' })

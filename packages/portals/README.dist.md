@@ -31,7 +31,8 @@ copied into the build; an empty file checks against none. `new` does not write i
 Each starter's `new` prints its own line: `library` builds as it is; `collection` adds `--index <the index folder>`;
 `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
-instance (`--repo <folder>`). The index snapshot is made by the index in the portals repository, not yet packaged.
+instance (`--repo <folder>`). An index snapshot is made by the index in the portals repository (`npm run index:snapshot`
+in its `index/` folder), which is not part of this package.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
@@ -64,8 +65,9 @@ address at the page's domain, at a place that depends on where the page lives:
 
 The file ties the page at that address to the record on the group's account, so a reader that finds the page can check
 whose it is: your host must serve it at exactly that path. The record keeps the page's address with no trailing slash.
-On GitHub Pages, put an empty `.nojekyll` file in `<out>/site/` before uploading: without it, GitHub leaves out folders
-whose names begin with a dot. Other hosts may too; after uploading, open the address and see that it answers.
+On GitHub Pages published from a branch, put an empty `.nojekyll` file at the top of the published folder (`<out>/site/`)
+before uploading: without it, GitHub leaves out folders whose names begin with a dot. A GitHub Pages site on its own
+domain is served at that domain's root. Other hosts may too; after uploading, open the address and see that it answers.
 
 ## In a browser
 
@@ -82,10 +84,13 @@ starter has its own.
 
 ## What the command refuses
 
-It says why, writes nothing and exits 1 (2 for a command it does not understand):
+It says why and exits 1 (2 for a command it does not understand). A refusal found before the build begins to write leaves
+nothing; one found while it writes, such as a board's own page that would name somebody on the names list, can leave a
+partly written `<out>/site/`: empty that folder before you build again. It refuses:
 
-- a page that shows notes, built without `--names`; an empty list is a list, and the build says how many names the page
-  was checked against;
+- a page with a board that draws notes or records people wrote (an account's, the index's, a library's, the certified
+  record's or the shelves'), built without `--names`, before anything is read; an empty list is a list, and the build
+  says how many names the page was checked against;
 - a names list given with `--names` that cannot be read: write it first;
 - a page that would name somebody on the names list;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;

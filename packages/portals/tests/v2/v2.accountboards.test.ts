@@ -93,7 +93,7 @@ describe('a links board of the account\'s reading lists', () => {
 
   it('a build given no name check refuses the board: a missing check is never no check', async () => {
     const { deps: d } = deps(READING, { names: undefined })
-    await expect(buildWall('/nowhere', LINKS, d)).rejects.toThrow(/needs a name check/)
+    await expect(buildWall('/nowhere', LINKS, d)).rejects.toThrow(/given no names list to check them against/)
   })
 })
 

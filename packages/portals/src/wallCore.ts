@@ -184,6 +184,19 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
   return out
 }
 
+/** The board sources whose items are notes or records people wrote: an account's, the index's, a library's, the certified
+ *  record's and the shelves'. A page that draws any of them is built only with a names list to check them against
+ *  (p7D, 16 Dec 2026: the README's promise kept); a page of the file's own lists, the instance's portals and the like
+ *  needs none. `opening: reads` counts what the index holds, so it is the index's. */
+export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves'] as const
+export function writtenSourcesOf(config: WallConfig): string[] {
+  const kinds = new Set<string>()
+  for (const b of config.boards) for (const k of Object.keys(b.source)) if ((WRITTEN_SOURCES as readonly string[]).includes(k)) kinds.add(k)
+  if (config.opening === 'reads') kinds.add('index')
+  if ((config.shelves ?? []).some(x => x.notes.length > 0)) kinds.add('shelves')
+  return [...kinds]
+}
+
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
   const disk = deps.disk
@@ -196,6 +209,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   const notesOf = (did: string) => { const had = accounts.get(did); if (had) return had; const now = readAccountNotes(did, reading); accounts.set(did, now); return now }
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
+  // asked first, before anything is read: a public page of notes or records people wrote is built only against a names list
+  if (!forMembers && !deps.names) { const written = writtenSourcesOf(config); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
   if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: NameCheck | undefined
   // the check is asked for only when a board draws notes, as it always was: a page with none needs no people file

@@ -44,7 +44,8 @@ const deps = (o: Partial<WallDeps> = {}): WallDeps => ({ fetch: offline, reader:
 describe('the engine\'s wall and its name check', () => {
   it('with no name check handed in, a board that draws notes is refused, and the refusal repeats no title', async () => {
     const said = await buildWall(repo(), file(NOTES), deps()).then(() => 'built', e => String((e as Error).message))
-    expect(said).toContain('a board that draws notes needs a name check, and this build was given none: no note is drawn')
+    // asked first, before anything is read (p7D, 16 Dec 2026: the README's promise kept)
+    expect(said).toContain('and this build was given no names list to check them against: nothing is read')
     expect(said).not.toMatch(/Note [abc]|Quillfeather/)
   })
 

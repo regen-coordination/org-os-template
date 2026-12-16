@@ -75,6 +75,16 @@ describe('the github-pages target, a dry run', () => {
     expect(own.record?.value.url).toBe('https://portal.example.org')
     expect(readFileSync(join(o, 'manifest.md'), 'utf8')).toContain('https://portal.example.org/.well-known/site.standard.publication')
   })
+  it('refuses an own domain with a path, and a github.io address that is no owner\'s site nor a project\'s (GitHub serves an own domain at its root; p7D, 16 Dec 2026)', () => {
+    const at = (url: string) => wall(`publish: { target: github-pages, repo: example/org-os-portal, url: "${url}" }\n`)
+    for (const url of ['https://portal.example.org/commons', 'https://portal.example.org/groups/commons/']) {
+      const o = out()
+      expect(() => stageGithubPages({ wall: at(url), site: site(), out: o })).toThrow(/is served at that domain's root: give https:\/\/portal\.example\.org/)
+      expect(existsSync(o)).toBe(false)
+    }
+    expect(() => stageGithubPages({ wall: at('https://example.github.io/org-os-portal/more'), site: site(), out: out() })).toThrow(/a github\.io address is <owner>\.github\.io itself or <owner>\.github\.io\/<repository>/)
+    for (const url of ['https://portal.example.org/', 'https://example.github.io/', 'https://example.github.io/org-os-portal']) expect(() => stageGithubPages({ wall: at(url), site: site(), out: out() })).not.toThrow()
+  })
   it('refuses a members wall: GitHub Pages cannot gate', () => {
     const o = out()
     expect(() => stageGithubPages({ wall: wall('audience: members\n'), site: site(), out: o })).toThrow('members portal')

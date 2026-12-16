@@ -61,6 +61,14 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const repo = wall.publish?.repo ?? '<owner>/<public-repository>'
   // the address in its one kept form (p7D, 16 Dec 2026); a placeholder while the file names none
   const url = wall.publish ? keptAddress(wall.publish.url) : 'https://<owner>.github.io/<public-repository>/'
+  // GitHub serves a site with its own domain at that domain's root, and a github.io site at <owner>.github.io or at
+  // <owner>.github.io/<repository> (GitHub's documentation, read 16 Dec 2026; p7D's ruling): any other address would put
+  // a CNAME for the whole host beside a record that names a path
+  if (named) {
+    const u = new URL(url), path = u.pathname.replace(/^\/+/, '')
+    if (u.host.endsWith('.github.io')) { if (path.includes('/')) throw new PortalConfigError(`${wall.file}: ${url} is no GitHub Pages address: a github.io address is <owner>.github.io itself or <owner>.github.io/<repository>`) }
+    else if (path !== '') throw new PortalConfigError(`${wall.file}: a GitHub Pages site on its own domain is served at that domain's root: give https://${u.host}, not ${url}`)
+  }
   const pages = join(out, 'pages')
   mkdirSync(pages, { recursive: true })
   const leftOut: PagesManifest['leftOut'] = []

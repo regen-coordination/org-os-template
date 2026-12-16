@@ -25,9 +25,18 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   --dry-run` says it too. `portals build`, the page made in memory and the Hub's static public build of a page in one of
   the six looks follow the same rule. A preview, a members' build or a build that is not static never carries the file.
   No page built before has a `publication`, so none changes.
+- A public build of a page with a board that draws notes or records people wrote (an account's, the index's, a library's,
+  the certified record's or the shelves', and `opening: reads`) is refused without a names list, before anything is
+  read, as the README said; an empty list is a list. The check is in the shared core, so `portals build`, the page made
+  in memory and the browser agree. Until now a page whose board read no note that day was built without one.
+- A refused build is said truly: one refused before it writes leaves nothing, one refused on a board's own page, after
+  the page is written, can leave a partly written `<out>/site/`, to be emptied before building again.
 - The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence, and follows the
   same rule: the file leaves with the pages only for an address that is its domain's root, and the manifest says where
   it must be served otherwise.
+- The Hub's GitHub Pages step refuses an address on an own domain with a path (GitHub serves an own domain at its root:
+  the domain's address is given), and a github.io address that is neither `<owner>.github.io` nor
+  `<owner>.github.io/<repository>`.
 
 ### The portals engine in a browser
 
