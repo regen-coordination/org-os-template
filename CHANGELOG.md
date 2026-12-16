@@ -48,6 +48,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   board drawn only in a preview is no written source of a public build. A subject board takes `variant: table`, or
   refuses another variant in a sentence. A portal file that names no subjects builds the page and json 0.3.0 built
   (held by a test with 0.3.0's sha256).
+- Fixed: a library's own board page (`board-N.html`, a board with `page: true` reading `library: { own: true }`) drew
+  every note as an update ("posted an update", its title in a second column); it draws them as the library's table
+  does, title, subject, kind, when. The one byte difference from 0.3.0 for a file that names no subjects.
 - In the Hub: a subject's page staged for GitHub Pages leads back to `index.html` (its link went to `portal.html`, a
   404 there), and every page's way back lands on its board's anchor; the Hub's preview opens a subject's page; a page the
   Hub refuses for a name says which file and which kind of place, as the command does.
