@@ -6,12 +6,13 @@ export interface ReadAnswer {
   type?: string
   headers?: { get(name: string): string | null } | null
   text?: () => Promise<string>
+  arrayBuffer?: () => Promise<ArrayBuffer>
   body?: unknown
 }
 export type ReadFetch = (url: string, init: ReadInit) => Promise<ReadAnswer>
 export type ReadReason = 'refused' | 'cancelled' | 'not-found' | 'not-public' | 'timeout' | 'unreachable' | 'redirect'
   | 'status' | 'too-big' | 'unreadable' | 'not-json'
-export type Read = { json: unknown } | { text: string } | { problem: string; reason: ReadReason; status?: number }
+export type Read = { json: unknown } | { text: string } | { bytes: Uint8Array; type: string | null } | { problem: string; reason: ReadReason; status?: number }
 /** What node:https's `request` is asked with; a test gives its own. */
 export type ReadRequest = (options: Record<string, unknown>, cb: (res: unknown) => void) => unknown
 export interface ReadOptions {
@@ -23,7 +24,7 @@ export interface ReadOptions {
   timeoutMs?: number
   signal?: AbortSignal
   accept?: string
-  as?: 'json' | 'text'
+  as?: 'json' | 'text' | 'bytes'
 }
 export const TIMEOUT_MS: number
 export function hostRefusal(host: string): string | null
