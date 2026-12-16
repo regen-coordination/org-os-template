@@ -1,0 +1,71 @@
+/** 0.4.0, GATE.md part 4: one gate where files are written. Every built set is read whole before anything is written: each
+ *  file it can decode as text (not a list of endings, condition A), but the package's own shipped assets proven by sha256;
+ *  a refused set writes nothing, and a written one lands in one move. Invented names only. */
+import { describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mkdtempSync } from './made.ts'
+import { gateSet, GateRefusal } from '../../src/gate.ts'
+import { writeThroughGate } from '../../src/gateWrite.ts'
+import { pageProblemsOf, peopleOfNames } from '../../src/nameRules.ts'
+
+const utf8 = new TextEncoder()
+const people = peopleOfNames('Wren Halvorsen\n@quillon.example\nnever: Tidewater\n')
+const check = (text: string, file: string) => { if (pageProblemsOf(people, text).length > 0) throw new Error(`a person's name in ${file}`) }
+const sha256 = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+const set = (o: Record<string, string | Uint8Array>) => new Map(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? utf8.encode(v) : v]))
+const clean = () => set({ 'portal.html': '<p>Seed banks</p>', 'index.html': '<p>Seed banks</p>', 'api/portal.json': '{"name":"Seed banks"}', 'assets/a.woff2': new Uint8Array([0, 1, 2, 255]) })
+const said = async (p: Promise<unknown>) => { try { await p; return undefined } catch (e) { return (e as Error).message } }
+
+describe('the gate reads every file it can decode as text', () => {
+  it('a name in a file that is not html is refused: json, a .txt, a file with no ending, the well-known file', async () => {
+    for (const [file, body] of [['api/portal.json', '{"by":"Wren Halvorsen"}'], ['notes.txt', 'wren-halvorsen'], ['_headers', '/x\n  X-By: halvorsen wren'], ['.well-known/site.standard.publication', 'at://quillon.example/x'], ['data.weird', 'the Tidewater group']]) {
+      const m = await said(gateSet(set({ ...Object.fromEntries(clean()), [file]: body }), { check, sha256 }))
+      expect(m, file).toMatch(new RegExp(`a person's name in ${file.replace(/\./g, '\\.')}`))
+      expect(m).not.toMatch(/Wren|Halvorsen|quillon|Tidewater/i)
+    }
+  })
+  it('a file it cannot decode as text (a font, a picture) is not read', async () => {
+    const binary = new Uint8Array([...utf8.encode('Wren Halvorsen'), 0, 0xff, 0xfe])
+    await expect(gateSet(set({ ...Object.fromEntries(clean()), 'assets/x.woff2': binary }), { check, sha256 })).resolves.toBeUndefined()
+  })
+  it('the package\'s own shipped asset is skipped only when its sha256 is the one shipped; a byte more and it is read', async () => {
+    const sheet = utf8.encode('.tidewater { color: red }')
+    const shipped = new Set([await sha256(sheet)])
+    await expect(gateSet(set({ 'assets/wall.css': sheet }), { check, sha256, shipped })).resolves.toBeUndefined()
+    expect(await said(gateSet(set({ 'assets/wall.css': utf8.encode('.tidewater { color: red } ') }), { check, sha256, shipped }))).toMatch(/assets\/wall\.css/)
+  })
+  it('a refusal is a GateRefusal, saying the file and never the name', async () => {
+    const e = await gateSet(set({ 'portal.html': '<p>by Wren Halvorsen</p>' }), { check, sha256 }).catch(x => x)
+    expect(e).toBeInstanceOf(GateRefusal)
+    expect((e as Error).message).toBe("a person's name in portal.html")
+  })
+})
+
+describe('the gate writes in one move, or not at all', () => {
+  const listing = (d: string): string[] => existsSync(d) ? readdirSync(d, { recursive: true }).map(String).sort() : []
+  it('a clean set lands in <out>/site whole, byte for byte, and nothing else is left in <out>', async () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'gate-')), 'out')
+    await writeThroughGate(out, clean(), { check, sha256 })
+    expect(listing(join(out, 'site'))).toEqual(['api', 'api/portal.json', 'assets', 'assets/a.woff2', 'index.html', 'portal.html'])
+    expect(readFileSync(join(out, 'site', 'api/portal.json'), 'utf8')).toBe('{"name":"Seed banks"}')
+    expect(readdirSync(out)).toEqual(['site'])
+  })
+  it('a refused set writes nothing: <out> is as it was, made or not', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'gate-'))
+    const fresh = join(base, 'fresh')
+    expect(await said(writeThroughGate(fresh, set({ 'portal.html': '<p>ok</p>', 'api/portal.json': '{"by":"Wren Halvorsen"}' }), { check, sha256 }))).toMatch(/api\/portal\.json/)
+    expect(existsSync(fresh)).toBe(false)
+    const held = join(base, 'held'); mkdirSync(held); writeFileSync(join(held, 'mine.txt'), 'kept')
+    await said(writeThroughGate(held, set({ 'portal.html': '<p>by Wren Halvorsen</p>' }), { check, sha256 }))
+    expect(listing(held)).toEqual(['mine.txt'])
+  })
+  it('an <out>/site already there is refused, never replaced', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'gate-'))
+    mkdirSync(join(out, 'site')); writeFileSync(join(out, 'site', 'old.html'), 'old')
+    expect(await said(writeThroughGate(out, clean(), { check, sha256 }))).toMatch(/site.*already there/)
+    expect(listing(out)).toEqual(['site', 'site/old.html'])
+  })
+})
