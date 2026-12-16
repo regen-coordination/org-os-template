@@ -1,0 +1,2 @@
+# The invented instance's library settings: where its notes are published.
+publish: { base_url: "https://library.riverbend.example" }
