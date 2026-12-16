@@ -8,7 +8,7 @@ const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xf
 const PUBLIC = async () => ['93.184.216.34']
 function fake(bytes: Uint8Array, headers: Record<string, string> = { 'content-type': 'image/png' }, status = 200) {
   const calls: string[] = []
-  const fetch = (async (url: string) => { calls.push(url); return { ok: status >= 200 && status < 300, status, type: 'basic', headers: { get: (k: string) => headers[k.toLowerCase()] ?? null }, body: new Response(bytes).body } }) as unknown as typeof globalThis.fetch
+  const fetch = (async (url: string) => { calls.push(url); return { ok: status >= 200 && status < 300, status, type: 'basic', headers: { get: (k: string) => headers[k.toLowerCase()] ?? null }, body: new Response(bytes as Uint8Array<ArrayBuffer>).body } }) as unknown as typeof globalThis.fetch
   return { fetch, calls }
 }
 
