@@ -117,6 +117,24 @@ const tested = (err) => /no network in tests/.test(String(err?.message ?? err));
 // What node's fetch throws when redirect: 'error' meets a redirect: a TypeError whose cause says so.
 const redirected = (err) => /redirect/i.test(String(err?.cause?.message ?? '')) || /redirect/i.test(String(err?.message ?? ''));
 
+/** Read at most `maxBytes` of an answer's body, as it came; null where it holds more. */
+async function bytesWithin(res, maxBytes, run) {
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader(); const parts = []; let n = 0;
+    for (;;) {
+      const { done, value } = await run(reader.read());
+      if (done) break;
+      n += value.byteLength;
+      if (n > maxBytes) { reader.cancel().catch(() => {}); return null; }
+      parts.push(Buffer.from(value));
+    }
+    return new Uint8Array(Buffer.concat(parts));
+  }
+  if (typeof res.arrayBuffer !== 'function') throw new Error('no body to read');
+  const all = new Uint8Array(await run(res.arrayBuffer()));
+  return all.byteLength > maxBytes ? null : all;
+}
+
 /** Read at most `maxBytes` of an answer's body; null where it holds more. */
 async function bodyWithin(res, maxBytes, run) {
   if (res.body && typeof res.body.getReader === 'function') {
@@ -135,8 +153,9 @@ async function bodyWithin(res, maxBytes, run) {
 }
 
 /**
- * Read `url` under every guard. `maxBytes` is required (a caller states its cap). `as`: 'json' (default) or 'text'.
- * Answers { json } | { text } | { problem, reason[, status] }; reason is one of refused, cancelled, not-found, not-public,
+ * Read `url` under every guard. `maxBytes` is required (a caller states its cap). `as`: 'json' (default), 'text', or
+ * 'bytes' (the body as it came, never decoded, with the type its answer says: a picture; line e, phase B).
+ * Answers { json } | { text } | { bytes, type } | { problem, reason[, status] }; reason is one of refused, cancelled, not-found, not-public,
  * timeout, unreachable, redirect, status, too-big, unreadable, not-json. The problem names the host, never the path.
  * With no `fetchImpl` the reader connects by itself, to the addresses it checked (`fetchAt`). A caller that gives one
  * answers for where it connects: the Hub's checks the address again as it connects (packages/admin/server/net.ts).
@@ -173,7 +192,7 @@ export async function guardedRead(url, { fetchImpl, request, lookup = networkLoo
 
     let res;
     const ask = fetchImpl ?? fetchAt(addresses, request ? { request } : {});
-    const headers = { accept: accept ?? (as === 'text' ? 'text/plain, */*' : 'application/json') };
+    const headers = { accept: accept ?? (as === 'bytes' ? '*/*' : as === 'text' ? 'text/plain, */*' : 'application/json') };
     try { res = await run(ask(u.href, { method: 'GET', headers, redirect: 'error', signal: ac.signal })); } catch (err) {
       if (tested(err)) throw err;
       if (ac.signal.aborted) return interrupted();
@@ -187,6 +206,11 @@ export async function guardedRead(url, { fetchImpl, request, lookup = networkLoo
     const said = Number(res.headers?.get?.('content-length'));
     const tooBig = { problem: `${label} sent more than ${maxBytes} bytes`, reason: 'too-big' };
     if (Number.isFinite(said) && said > maxBytes) { letGo(); return tooBig; }
+    if (as === 'bytes') {
+      let bytes;
+      try { bytes = await bytesWithin(res, maxBytes, run); } catch { return ac.signal.aborted ? interrupted() : { problem: `${label} could not be read`, reason: 'unreadable' }; }
+      return bytes === null ? tooBig : { bytes, type: res.headers?.get?.('content-type') ?? null };
+    }
     let text;
     try { text = await bodyWithin(res, maxBytes, run); } catch { return ac.signal.aborted ? interrupted() : { problem: `${label} could not be read`, reason: 'unreadable' }; }
     if (text === null) return tooBig;
