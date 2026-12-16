@@ -11,7 +11,7 @@ Every instance today is run by the maintainer; the federation graph is real file
 The manifest lives at the repository root. This repository's own is the working example. Its first lines:
 
 ```yaml
-version: "0.7"
+version: "0.8"
 spec: "organizational-os/0.5"
 identity:
   name: "org-os"
@@ -309,7 +309,7 @@ An idea in `data/ideas.yaml` moves through `surfaced → proposed → approved �
 This is the federation.yaml part of what `clone:framework` produces (the clone also writes `metadata.bootstrap_date` and `bootstrap_operator`, and a real `genesis_commit`; both are optional). It satisfies the federation checks of both validators; `validate:structure` also needs the rest of the instance tree:
 
 ```yaml
-version: "0.7"
+version: "0.8"
 spec: "organizational-os/0.7"
 identity:
   name: "My Organization"
@@ -327,7 +327,7 @@ agent:
 packages:
   knowledge_base: true
 metadata:
-  framework_version: "0.7"
+  framework_version: "0.8"
   genesis_commit: null
   last_sync_commit: null
 ```

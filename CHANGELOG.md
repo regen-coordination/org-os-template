@@ -8,6 +8,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+## [0.8.0] — 2026-12-16
+
 ### Upgrading from 0.7.x
 
 For a group that runs a library today. 0.8.0 also carries 0.7.7, which was never tagged on its own.
@@ -1297,7 +1299,8 @@ Incubation. See git history for granular changes. Notable milestones:
 - `a2feec4` — egregore, koi, opal integrations landed.
 - `12ef2f9` — 4 Regen agents + knowledge initiation plan.
 
-[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.8.0
 [0.7.6]: https://github.com/regen-coordination/org-os-template/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/regen-coordination/org-os-template/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/regen-coordination/org-os-template/compare/v0.7.3...v0.7.4
