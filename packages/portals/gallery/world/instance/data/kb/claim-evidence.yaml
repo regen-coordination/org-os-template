@@ -1,0 +1,23 @@
+# The invented instance's own notes of this kind (its home records).
+{
+ "entries": {
+  "rb-4": {
+   "id": "rb-4",
+   "title": "Raised beds drain better on the bend",
+   "domain": "soil",
+   "public_use": "ok-with-caveat",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-16"
+  },
+  "rb-5": {
+   "id": "rb-5",
+   "title": "Rain barrels carry the garden through August",
+   "domain": "river-water",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-11"
+  }
+ }
+}
