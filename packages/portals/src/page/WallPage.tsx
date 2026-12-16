@@ -88,6 +88,7 @@ function Board1({ title, part, back }: BoardProps) {
         <h1 className="portal-h1">{part.title}</h1>
         {part.lead && <p className="portal-desc">{part.lead}</p>}
         {board.caveats && <p className="wall-shelf-n">{board.caveats}</p>}
+        {board.partial && <p className="wall-shelf-n">{board.partial}</p>}
         <p className="wall-shelf-n">{notes ? W.notesCount(rows.length) : W.linesCount(rows.length)}</p>
         <div className="wall-table-f" tabIndex={0} role="region" aria-label={W.wholeTable(part.title)}>
           <table className="wall-table"><thead><tr>{W.boardHeads.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
@@ -249,6 +250,7 @@ function WallBoard({ id, no, board, theme, shelvesAt }: { id: string; no: string
       </div> : <div className="wall-board-b">
         {!look && board.lead && <p className="portal-lead">{board.lead}</p>}
         {board.caveats && <p className={look ? 'wall-shelf-n' : 'portal-lead'}>{board.caveats}</p>}
+        {board.partial && <p className={look ? 'wall-shelf-n' : 'portal-lead'}>{board.partial}</p>}
         {!look && control}
         {look && control && <div className="wall-tools">{control}</div>}
         {look && mixed(board) && <fieldset className="wall-filter"><legend>{W.show}</legend>{FILTERS.map(k => <label key={k}><input type="radio" className={`wall-f-${k}`} name={`show-${id}`} value={k} defaultChecked={k === 'all'} />{W.filters[k]}</label>)}</fieldset>}
@@ -388,6 +390,7 @@ function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) 
           {it.caption && <p className="portal-age">{it.caption}</p>}
           {it.begin && <p className="wall-begin-p"><a className="wall-begin" href={it.begin}>{W.beginFrom}</a></p>}
         </li> : <li key={i} className="portal-card">
+          {it.preview && <img className="wall-card-pic" src={it.preview} alt="" loading="lazy" />}
           <p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>
           {it.text && <p className="portal-card-p">{it.text}</p>}
           {it.caption && <p className="portal-card-p">{it.caption}</p>}
