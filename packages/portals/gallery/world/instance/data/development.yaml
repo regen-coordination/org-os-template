@@ -1,0 +1,3 @@
+# The invented instance's project record: a standing board reads only the standing and the layer.
+projects:
+  - { id: tidepool, standing: in-first-use, layer: "a tool groups keep their gardens' records with", next: "never drawn" }

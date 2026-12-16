@@ -1,0 +1,4 @@
+# The names list the gallery is built with: one name or @handle a line, none of which is in this world.
+# A build checks every title and page against it; an empty list would check against none.
+Nobody Listed Here
+@nobody-listed.example
