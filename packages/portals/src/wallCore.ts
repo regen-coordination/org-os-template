@@ -280,6 +280,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= nameCheck())(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   for (const b of config.boards) {
+    // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
+    if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
     // a members' board on a public page: dropped before its source is read, or, where its file says so, a lock and a sentence
     if (b.layer === 'member' && !forMembers) {
       if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? H[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })

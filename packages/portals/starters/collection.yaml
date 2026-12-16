@@ -17,6 +17,11 @@ boards:
     source: { index: { subject: "{{name}}", limit: 20 } }
   - kind: cites
     source: { index: { subject: "{{name}}" } }
+  - kind: collections
+    heading: "What this library holds, by subject"
+    lead: "Only in a preview: this instance's own notes, each subject a tile, before they are published from its account."
+    preview: true                      # a public build leaves this board out; it reads the instance's own library (--repo)
+    source: { library: { own: true, subjects: 12, limit: 6 } }
   - kind: add
     heading: Put notes on this shelf
     source:
