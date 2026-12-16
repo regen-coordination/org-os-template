@@ -36,7 +36,7 @@ describe('building', () => {
   it.each(['linen', 'plain'])('%s: every address inside it is relative, and is there: it works from a folder of a site, from its root and at a group’s own domain', async theme => {
     const h = hub({ x: WALL({ theme }) }), { json } = await h.build()
     for (const f of h.walk(json.folder).filter(f => /\.(html|css)$/.test(f))) {
-      const t = readFileSync(join(json.folder, f), 'utf8'); const refs = [...t.matchAll(/(?:href|src)="([^"#][^"]*)"/g), ...t.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(m => m[2] ?? m[1]!).filter(u => !/^(https:|data:|mailto:)/.test(u)); if (f.endsWith('.html')) expect(refs.length).toBeGreaterThan(0)
+      const t = readFileSync(join(json.folder, f), 'utf8'); const refs = [...t.matchAll(/(?:href|src)="([^"#][^"]*)"/g), ...t.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(m => m[2] ?? m[1]!).filter(u => !/^(https:|data:|mailto:)/.test(u)); if (f.endsWith('portal.css')) expect(refs, 'the portal sheet names no file').toEqual([]); else expect(refs.length, f).toBeGreaterThan(0)
       for (const u of refs) { expect(u.startsWith('/'), `${f}: ${u}`).toBe(false); expect(existsSync(join(json.folder, f, '..', u.split(/[?#]/)[0]!)), `${f}: ${u}`).toBe(true) }
     }
   })

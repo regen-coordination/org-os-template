@@ -74,8 +74,10 @@ describe('L1: the six themes', () => {
     for (const f of files) expect(readFileSync(join(assets, 'fonts', f)).subarray(0, 4).toString(), f).toBe('wOF2')
     for (const l of ['OFL-Allo.txt', 'OFL-PlexMono.txt', 'OFL-Fraunces.txt', 'OFL-Geist.txt']) expect(readFileSync(join(assets, 'fonts', l), 'utf8')).toContain('SIL Open Font License')
     expect(s).not.toMatch(/https?:|@import|url\((?!"\/assets\/)/)
-    // the fonts folder holds the looks' fonts and the page's own sheet's (page.css, P2), and nothing else
+    // the fonts folder holds the looks' fonts and the page's own sheet's (page.css, P2), and nothing else; each is a woff2
     const page = [...readFileSync(join(assets, 'page.css'), 'utf8').matchAll(/url\("\/assets\/([^"]+)"\)/g)].map(m => m[1]!)
+    expect(page.length).toBeGreaterThan(0)
+    for (const f of page) expect(readFileSync(join(assets, 'fonts', f)).subarray(0, 4).toString(), f).toBe('wOF2')
     expect(readdirSync(join(assets, 'fonts')).filter(f => f.endsWith('.woff2')).sort()).toEqual([...new Set([...files, ...page])].sort())
   })
   it('a built page names its theme and loads the one sheet; a page in another theme loads none of it', async () => {
