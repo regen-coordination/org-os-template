@@ -28,7 +28,8 @@ test('every token the three sheets read is defined by one of them, or set on the
 
 test('the frame links the page\'s own sheet first, then the portal\'s, each by the hash of what it holds', () => {
   assert.deepEqual([...SHEETS], ['page.css', 'portal.css'])
-  const links = [...pageShell().matchAll(/<link rel="stylesheet" href="\/assets\/([a-z.]+)\?v=([0-9a-f]{10})" \/>/g)].map(m => m[1])
+  // 0.3.2: from the page's own folder, so a page is drawn at a domain's root and below one alike
+  const links = [...pageShell().matchAll(/<link rel="stylesheet" href="assets\/([a-z.]+)\?v=([0-9a-f]{10})" \/>/g)].map(m => m[1])
   assert.deepEqual(links, ['page.css', 'portal.css'])
   assert.ok(!/<script\b/.test(pageShell()), 'the frame carries no script')
 })
