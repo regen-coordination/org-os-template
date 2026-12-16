@@ -61,3 +61,19 @@ describe('a public wall built as plain static files', () => {
     expect(() => parsePortalArgs(['publish', 'c', '--audience', 'public', '--static'])).toThrow('--static is a build of the public view only')
   })
 })
+
+describe('the well-known file in the Hub\'s static public build (portals 0.3.0, p7D\'s ruling A(i) as amended)', () => {
+  const MINE = 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/site.standard.publication/3mabcdefghijk'
+  const LOOK = `portal: 2\nstarter: library\ntheme: linen\npublish: { url: "https://riverbend.example/" }\npublication: "${MINE}"\ncopy: { title: Riverbend Commons, headline: What the river keeps. }\nboards:\n  - { kind: joining, source: { list: [{ title: Bring a net }] } }\n`
+  it('writes the record\'s address there, as the portals command does, with the same _headers', async () => {
+    const out = await build(LOOK, { static: true, preview: false })
+    expect(readFileSync(join(out, 'site', '.well-known', 'site.standard.publication'), 'utf8')).toBe(MINE)
+    expect(readFileSync(join(out, 'site', '_headers'), 'utf8')).toBe('/*\n  Referrer-Policy: no-referrer\n/.well-known/site.standard.publication\n  Content-Type: text/plain; charset=utf-8\n')
+  })
+  it('never in a preview, nor in a build that is not static', async () => {
+    for (const o of [{ static: true, preview: true }, { static: false, preview: false }]) {
+      const out = await build(LOOK, o)
+      expect(existsSync(join(out, 'site', '.well-known'))).toBe(false)
+    }
+  })
+})

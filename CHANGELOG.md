@@ -13,9 +13,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   `target: github-pages` the repository is required as before, and a repository with no target is refused.
 - `portals publish --dry-run` of such a file says that the page is the group's to host there and that nothing is sent
   anywhere, then the record; `portals publish` refuses it with that sentence. Both sentences are entries of the words list.
-- A public static build, `portals build` and the page made in memory, writes `/.well-known/site.standard.publication`
-  holding the file's `publication` when it gives one, and one `_headers` block that has it said as plain text. A preview
-  or a members' build never carries it. The Hub's own builds are unchanged.
+- A public static build writes `/.well-known/site.standard.publication` holding the file's `publication` when it gives
+  one, and one `_headers` block that has it said as plain text: `portals build`, the page made in memory, and the Hub's
+  static public build of a page in one of the six looks, alike. A preview, a members' build or a build that is not static
+  never carries it. No page built before has a `publication`, so none changes.
 - The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence.
 
 ### The portals engine in a browser

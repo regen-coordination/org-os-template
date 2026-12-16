@@ -12,7 +12,7 @@ import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
 import type { WallConfig } from '@org-os/portals/shape'
 import { buildSite, type SiteWriter } from '@org-os/portals/build'
-import { engineWriter, HEADERS, listFiles, ROBOTS, writeHead, type SiteHead } from '@org-os/portals/site'
+import { engineWriter, HEADERS, listFiles, ROBOTS, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
 import { ACCOUNT_READER } from './v2/accountReader.ts'
@@ -152,7 +152,9 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       }
       check(html)
     }
-    const engine = engineWriter({ out: opts.out, audience, preview: opts.preview, ...(opts.static ? { static: true } : {}), check: look, more: {
+    // a static public build carries the publication's address in its well-known file, as the command's does (0.3.0)
+    const wellKnown = opts.static && audience === 'public' ? wellKnownOf(wall, opts.preview) : undefined
+    const engine = engineWriter({ out: opts.out, audience, preview: opts.preview, ...(opts.static ? { static: true } : {}), ...(wellKnown !== undefined ? { wellKnown } : {}), check: look, more: {
       page: realm => { if (!opts.static) { mkdirSync(join(opts.out, 'functions'), { recursive: true }); writeFileSync(join(opts.out, 'functions', '_middleware.js'), middlewareSource({ audience, realm })) } },
       finish: () => { if (audience === 'members' && !opts.preview) sealMembers(opts.out) },
     } })

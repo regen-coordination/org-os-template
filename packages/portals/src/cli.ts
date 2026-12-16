@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { readPortalText } from './config.ts'
-import { parseWallConfig } from './shape.ts'
+import { parseWallConfig, type WallConfig } from './shape.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
 import { buildSite } from './build.ts'
@@ -124,10 +124,13 @@ function tile(rest: string[], io: Io): void {
 function publish(rest: string[], io: Io): void {
   const f = flags(rest, { 'dry-run': 'switch', repo: 'value' })
   if (f.name === undefined) refuse('publish needs a portal name')
-  const wall = wallOf(resolve(io.cwd, f.v.repo ?? '.'), f.name!)
+  const notYet = 'this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record'
+  // a publish reads the file only to say whose to host a page with an address alone is: a file it cannot read gets the refusal it always got
+  let wall: WallConfig
+  try { wall = wallOf(resolve(io.cwd, f.v.repo ?? '.'), f.name!) } catch (e) { if (!f.on.has('dry-run')) refuse(notYet); throw e }
   const alone = wall.audience === 'public' && wall.publish !== undefined && wall.publish.target === undefined ? wall.publish.url : undefined
   if (alone !== undefined && !f.on.has('dry-run')) throw new Error(wordsOf(wall.lang).addressOnlyNotPublished(alone))
-  if (!f.on.has('dry-run')) refuse('this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record')
+  if (!f.on.has('dry-run')) refuse(notYet)
   if (alone !== undefined) io.out(wordsOf(wall.lang).addressOnly(alone))
   const record = publicationOf(wall)
   if (record === null) refuse(wall.audience !== 'public' ? `${wall.file} is a members portal: it is not published` : `${wall.file} names no address to publish at: add publish: { url: https://… }`)
