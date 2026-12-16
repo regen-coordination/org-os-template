@@ -8,6 +8,16 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### Upgrading from 0.7.x
+
+For a group that runs a library today. 0.8.0 also carries 0.7.7, which was never tagged on its own.
+
+- **Two installs after pulling.** Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. The Hub's image does both itself.
+- **A library now publishes only the fields its schemas declare.** Before the next publish, run `org-os-kms publish --dry` and read `dropped`, `withheld` and `canonGate`: they are counts and reasons, never values. A field of your own that no schema declares stops going out; to keep it, declare it in your pack's schema.
+- **A source card that blocks now blocks for certain.** A card marked internal-only, or high risk, or with any `public_use` that does not go out, keeps its entries home. Where the framework cannot tell which entries sit under such a card, the whole selection is refused, and the refusal names the card. Decide the card's `public_use` and run the dry run again.
+- **"OK with caveat" needs its caveat written.** Without one the note still goes out and is counted, and a portal's page says "caveat not yet written"; with `publish.require_caveat: true` it stays home.
+- **Not in this release:** publishing the new record types to an account, and the portals engine as a package of its own. The engine ships inside org-os, at `packages/portals`, unpublished.
+
 ### What a library publishes
 
 **Changed. This changes what is published**
@@ -25,6 +35,8 @@ _(Append changes here as they land.)_
 - The rule for what a page may show is one package, `packages/show-rule`; what a portal is made of begins to move to `packages/portals`. No page changes by it.
 - **A source card, or an entry, whose `public_use` is not one that goes out now keeps its entries home, whatever the value.** Until now a library with source cards refused two values by name, `raw-lead` and
   `internal-only`, so a card marked `requires-community-consent`, `requires-domain-review` or `not-public-yet` cleared everything it claims. `publish: true` on an entry does not go past this.
+- **A source card that blocks by its own mark (internal-only, high risk) is control data even when it names only a web address.** Where the framework cannot tell which entries sit under it, the
+  whole selection is refused and the card is named. A card with no `public_use`, a peer's or a garden's own, decides nothing, as before.
 - **A library with no account follows the same two rules as one with an account.** A source system whose steward cannot go out, and, with `publish.require_caveat: true`, a note with no caveat written, are left
   out of the public files too. The publish report names them with the reason, and gives the fields left out and the caveats not written as counts.
 - **A person is never published as a steward**, even when listed under `publish.stewards`: where `kms.yaml` names a people file (`portal.people`), stewards are compared with the people in it. When that file
