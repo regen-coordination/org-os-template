@@ -18,7 +18,9 @@ the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields`
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,
 `src/record-map.mjs`); both import nothing. The published show rule carries them in `floor/`: the build copies them at the
 commit it names, in their first line and at the end of the published README, and its seam (`floor.mjs`) leads there
-instead of to toolkit-framework. They are generated, never edited there. The build refuses if either file imports
+instead of to toolkit-framework. They are generated, never edited there. The commit named is HEAD's, or `DIST_COMMIT`
+when it is set: a proof that runs on a never-merge commit above the one it proves names the proved commit, the one a
+reader can find, and the build refuses unless that commit holds this source and the floor's two files as they are. The build refuses if either file imports
 anything, if either differs from that commit, or if any other source file leaves this folder. `test/dist.test.mjs` builds
 into a temporary folder and holds the copy to its source, the floor's values to toolkit-framework's, and the types to a
 strict check.

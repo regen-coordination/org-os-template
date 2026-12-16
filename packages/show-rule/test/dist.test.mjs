@@ -21,7 +21,8 @@ let base, out;
 before(() => {
   base = mkdtempSync(join(tmpdir(), 'show-rule-dist-'));
   out = join(base, 'dist');
-  execFileSync(process.execPath, [join(HERE, 'scripts/build-dist.mjs'), out], { stdio: 'pipe' });
+  // HEAD's build: DIST_COMMIT, if the environment has one, is cleared (its own tests are below).
+  execFileSync(process.execPath, [join(HERE, 'scripts/build-dist.mjs'), out], { stdio: 'pipe', env: { ...process.env, DIST_COMMIT: '' } });
 });
 after(() => rmSync(base, { recursive: true, force: true }));
 
@@ -105,4 +106,27 @@ test('dist: the type files check, strictly, with nothing skipped', () => {
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
   const types = readdirSync(out).filter((f) => f.endsWith('.d.mts')).map((f) => join(out, f));
   execFileSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'nodenext', '--moduleResolution', 'nodenext', '--target', 'es2022', ...types], { stdio: 'pipe' });
+});
+
+// DIST_COMMIT: a proof on a never-merge commit above the dist tip builds with the tip's id, the commit a reader can find.
+const HELD = ['packages/show-rule/src', 'packages/toolkit-framework/src/floor-lists.mjs', 'packages/toolkit-framework/src/record-map.mjs'];
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const lastTouching = () => execFileSync('git', ['log', '-1', '--format=%H', '--', ...HELD], { cwd: ROOT, encoding: 'utf8' }).trim();
+const buildWith = (commit, into) => execFileSync(process.execPath, [join(HERE, 'scripts/build-dist.mjs'), into], { stdio: 'pipe', env: { ...process.env, DIST_COMMIT: commit } });
+
+test('dist: DIST_COMMIT names the commit, in the README and both floor copies, when it holds this source and the floor as they are', (t) => {
+  const commit = lastTouching();
+  assert.match(commit, /^[0-9a-f]{40}$/);
+  const into = join(base, 'dist-given');
+  buildWith(commit, into);
+  assert.match(read(into, 'README.md'), new RegExp(`built from org-os commit \`${commit}\``));
+  for (const f of FLOOR) assert.match(read(into, 'floor', f).split('\n')[0], new RegExp(`org-os commit ${commit};`));
+  assert.match(read(into, 'floor.mjs').split('\n')[0], new RegExp(`org-os commit ${commit}\\.$`));
+  for (const f of readdirSync(into).filter((f) => f.endsWith('.mjs') && f !== 'floor.mjs')) assert.equal(read(into, f), read(out, f), f);
+});
+
+test('dist: DIST_COMMIT is refused when it is not a whole commit id, or when the source or the floor differ there', () => {
+  assert.throws(() => buildWith('f718e242', join(base, 'dist-short')), /whole commit id/);
+  const before = execFileSync('git', ['rev-parse', `${lastTouching()}~1`], { cwd: ROOT, encoding: 'utf8' }).trim();
+  assert.throws(() => buildWith(before, join(base, 'dist-before')), /differ from DIST_COMMIT/);
 });

@@ -12,7 +12,7 @@
 //
 // The source package file stays private with its exports on src/, so the Hub never sees built files. `npm pack ./dist`
 // or `npm publish ./dist`, never this folder. Run: `npm run build:dist` here (a folder as the one argument builds there
-// instead; it must be new or empty).
+// instead; it must be new or empty). DIST_COMMIT in the environment names the commit (see below); else it is HEAD.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -47,9 +47,23 @@ for (const path of Object.keys(FLOOR)) {
 
 // 2. The commit the floor's files are copied at, and nothing changed in them since it.
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
-const COMMIT = git('rev-parse', 'HEAD');
+// DIST_COMMIT, when set, names the commit instead of HEAD: a proof that runs on a commit of its own above the one it proves
+// (a never-merge branch) builds with the commit it proves, which is the one a reader can find. That commit must hold the
+// show rule's source and the floor's two files exactly as this tree has them.
 const floorPaths = Object.keys(FLOOR).map((p) => `packages/${p.slice('../../'.length)}`);
-if (git('status', '--porcelain', '--', ...floorPaths) !== '') fail(`${floorPaths.join(' and ')} differ from ${COMMIT}: commit them first, so the commit named is what is carried`);
+const given = process.env.DIST_COMMIT;
+let COMMIT;
+if (given) {
+  if (!/^[0-9a-f]{40}$/.test(given)) fail(`DIST_COMMIT must be a whole commit id (40 hex characters), not ${JSON.stringify(given)}`);
+  try { git('cat-file', '-e', `${given}^{commit}`); } catch { fail(`DIST_COMMIT ${given} is not a commit here`); }
+  const held = ['packages/show-rule/src', ...floorPaths];
+  try { git('diff', '--quiet', given, '--', ...held); } catch { fail(`the show rule's source or the floor's files differ from DIST_COMMIT ${given}: it is not the commit this build carries`); }
+  if (git('status', '--porcelain', '--', ...held) !== '') fail(`files under ${held.join(', ')} are not committed: DIST_COMMIT ${given} cannot name them`);
+  COMMIT = given;
+} else {
+  COMMIT = git('rev-parse', 'HEAD');
+  if (git('status', '--porcelain', '--', ...floorPaths) !== '') fail(`${floorPaths.join(' and ')} differ from ${COMMIT}: commit them first, so the commit named is what is carried`);
+}
 
 // 3. The folder.
 if (process.argv[2]) { if (existsSync(DIST) && readdirSync(DIST).length > 0) fail(`${DIST} is not empty`); }
