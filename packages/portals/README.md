@@ -144,7 +144,9 @@ source and never a built file. The published package is written by `npm run buil
   not compiled or checked as it is. The engine's second seam, `src/core.ts` (the command's reader, on the shared AT Proto
   core), is written the same way from `src/core.dist.ts.in`, by the name `@org-os/atproto-core`.
 - **What it carries**: `assets/` (the stylesheet, the globe's script, the fonts with their OFL licences), `starters/`,
-  `WORDS.md`, this README and the repository's MIT LICENSE.
+  `WORDS.md`, the repository's MIT LICENSE, and as its README `README.dist.md`, written for whoever installed the
+  package (what a portal is, the quickstart, the six looks, what the command refuses), never this one. It names no
+  commit, so the tarball is the same from the same content on any machine.
 - **Its package file**: version 0.1.0, MIT, `files`, exports to the built JavaScript and its types, `bin` from this
   package file's when it has one, `@org-os/show-rule`, `@org-os/atproto-core` and `yaml` as dependencies by name, react and react-dom as peers,
   Node 22.13 or later. No `publishConfig`.

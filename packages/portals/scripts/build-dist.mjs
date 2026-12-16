@@ -13,7 +13,8 @@
 //      declarations' own './x.ts' paths are written as './x.js' too;
 //   4. refuses, and says why, if anything built still imports a path leaving the package, a '.ts' file, or a package the
 //      published package file does not name;
-//   5. copies assets/ (the fonts with their licences), starters/, WORDS.md, the README and the repository's LICENSE (npm
+//   5. copies assets/ (the fonts with their licences), starters/, WORDS.md, README.dist.md as the published README (the
+//      one written for whoever installed it; this folder's README is for people working inside org-os), the repository's LICENSE (npm
 //      does not take it from the root), and writes the published package file: 0.1.0, MIT, files, exports to built
 //      JavaScript and types (a carried file, such as a stylesheet, as it is), bin (the source's, when it has one), dependencies by name, engines >=22.13, no publishConfig.
 // `npm pack ./dist` or `npm publish ./dist`, never this folder. Run: `npm run build:dist` here (a folder as the one
@@ -117,7 +118,10 @@ for (const name of Object.keys(deps)) if (!used.has(name)) delete deps[name];
 
 // 5. Assets, starters, words, README, LICENSE, and the published package file.
 for (const d of ['assets', 'starters']) cpSync(join(HERE, d), join(DIST, d), { recursive: true });
-for (const f of ['WORDS.md', 'README.md']) cpSync(join(HERE, f), join(DIST, f));
+cpSync(join(HERE, 'WORDS.md'), join(DIST, 'WORDS.md'));
+// The published README is the one written for whoever installed the package (README.dist.md), not this folder's, which is
+// for people working on the engine inside org-os. It names no commit, so the tarball stays the same from the same content.
+cpSync(join(HERE, 'README.dist.md'), join(DIST, 'README.md'));
 cpSync(join(ROOT, 'LICENSE'), join(DIST, 'LICENSE'));
 
 /** A source path (`./src/x.ts`, `./src/page/X.tsx`, `./bin/portals.ts`) as the built JavaScript and its declarations. */

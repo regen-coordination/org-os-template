@@ -145,6 +145,19 @@ test('dist: assets (the fonts with their licences), starters and WORDS.md are th
   assert.match(readFileSync(join(out, 'LICENSE'), 'utf8'), /^MIT License/)
 })
 
+test('dist: the published README is the reader\'s (README.dist.md): no line of this folder\'s tables, no commit, the six looks and the quickstart', async () => {
+  const published = readFileSync(join(out, 'README.md'), 'utf8')
+  assert.equal(published, readFileSync(join(HERE, 'README.dist.md'), 'utf8'))
+  const rows = readFileSync(join(HERE, 'README.md'), 'utf8').split('\n').filter(l => l.startsWith('|'))
+  assert.ok(rows.length > 10, 'the source README has its move table')
+  for (const row of rows) assert.ok(!published.includes(row), `the published README carries a table line: ${row.slice(0, 80)}`)
+  assert.doesNotMatch(published, /\b[0-9a-f]{7,40}\b/, 'it names no commit')
+  assert.doesNotMatch(published, /\{\{|\bcommit\b/i)
+  const { LOOK_THEMES } = await import('../src/model.ts') as { LOOK_THEMES: readonly string[] }
+  for (const look of LOOK_THEMES) assert.ok(published.includes(`\`${look}\``), look)
+  for (const line of ['npx portals new our-page --starter group', 'npx portals build our-page --names names.txt --out site', 'Node 22.13 or later', 'MIT']) assert.ok(published.includes(line), line)
+})
+
 test('dist: the source package file stays private, its exports on .ts sources (and carried files), so the Hub never sees built files', () => {
   assert.equal(source.private, true)
   for (const [, file] of code) assert.match(file, /^\.\/src\/.+\.tsx?$/)
