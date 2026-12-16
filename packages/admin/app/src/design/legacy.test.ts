@@ -110,6 +110,8 @@ const HOOKS = new Set([
   'ptx-total-w',     // the words of the prepared card's total (PreparedTx.test)
   'prow-restricted', // a proposal row that changes a restricted collection (gov.test)
   'need-ctx',        // a need's context line (needs.view.test)
+  'wall-preview-mark', // a preview's mark, which wears wall-waits' look; found by the engine's tests (v2.previewmark, v2.cli,
+                       // v2.ownsubjects) and by the byte proof's one allowance for a preview (0.3.1, item F)
   'kcard-fact',      // a board card's fact (board.test)
   'thread-panel',    // the comment thread drawn as a panel, not a sheet (workspace.test)
   'lib-card-src',    // a library card's source (EntryCard.test)
