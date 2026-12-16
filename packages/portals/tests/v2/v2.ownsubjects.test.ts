@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -78,5 +78,27 @@ describe('a subject as a tile, opened as its own page (item J)', () => {
     const none = wall('{ own: true, limit: 3 }'), m2 = await buildWall(library(), none, d)
     expect(m2.boards[0]!.subjectTiles).toBeUndefined()
     expect(await buildParts(library(), none, m2, d)).toEqual([])
+  })
+})
+
+describe('a board drawn only in a preview, and the collection starter reading the library in one (item J)', () => {
+  const only = (preview: string) => parseWallConfig(`portal: 2\nstarter: collection\ntheme: meadow\ncopy: { title: Riverbend, headline: H. }\nboards:\n  - kind: collections\n    heading: Its library\n    preview: ${preview}\n    source: { library: { own: true, subjects: 3, limit: 2 } }\n`, 'x')
+  it('preview: true is read, and anything else refused', () => {
+    expect(only('true').boards[0]!.preview).toBe(true)
+    expect(() => only('yes')).toThrow(/preview must be true, or not there/)
+  })
+  it('a public build leaves it out, before it is read, and says so; a preview draws it', async () => {
+    const said: string[] = []
+    const pub = await buildWall(library(), only('true'), deps({ say: s => said.push(s) }))
+    expect(pub.boards).toEqual([])
+    expect(said).toContain('“Its library” is drawn only in a preview: a public build leaves it out')
+    const pre = await buildWall(library(), only('true'), deps({ preview: true }))
+    expect(pre.boards[0]!.shelves?.map(s => s.name)).toEqual(['lower valley', 'upper valley', 'estuary'])
+  })
+  it('the collection starter carries such a board: an instance\'s own library by subject, in a preview only', () => {
+    const text = readFileSync(new URL('../../starters/collection.yaml', import.meta.url), 'utf8').replaceAll('{{name}}', 'riverbend')
+    const b = parseWallConfig(text, 'riverbend').boards.find(x => 'library' in x.source)!
+    expect(b.preview).toBe(true)
+    expect(b.source).toEqual({ library: { own: true, limit: 6, subjects: 12 } })
   })
 })

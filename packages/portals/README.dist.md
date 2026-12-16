@@ -69,6 +69,17 @@ On GitHub Pages published from a branch, put an empty `.nojekyll` file at the to
 before uploading: without it, GitHub leaves out folders whose names begin with a dot. A GitHub Pages site on its own
 domain is served at that domain's root. Other hosts may too; after uploading, open the address and see that it answers.
 
+## A library's own notes
+
+A board with `library: { own: true }` reads an org-os instance's own library, built with `--repo <the instance>`: a note
+is drawn when it is both in `data/kb/` (its own record) and in `public/api/<kind>.json` (what the library published).
+kms writes `public/api/` when it publishes, `org-os-kms publish --apply` in the instance, unless its `kms.yaml` says
+`publish: { static: false }`; a note that is not there is not drawn. With `subjects: N` on a collections board, the
+notes are grouped by subject, a note's `domain` being one subject or a list of them, and in one of the six looks each
+subject is a tile that opens its own page. A public build reads a subject from the published copy only; a preview
+may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
+the instance's own library by subject, and a public build leaves it out and says so.
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and

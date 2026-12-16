@@ -21,6 +21,11 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - In one of the six looks, such a board draws each subject as one tile, its name and how many notes, that opens the
   subject's own page (`board-N-M.html`): all of its notes, under every rule of the page. Its switch offers the tiles and
   the table. Other boards that group by subject are drawn as they were.
+- A board may say `preview: true`: it is drawn only in a preview, and a public build leaves it out before reading it,
+  and says so. The collection starter carries one: the instance's own library by subject (`--repo`), so a collection
+  can be seen before its notes are published from an account; its public build still reads what is published.
+- The published README says where a library's own notes are read from (`data/kb/` and `public/api/`) and which command
+  writes `public/api/` (`org-os-kms publish --apply`).
 
 ### The portals engine: a publish with the address alone
 

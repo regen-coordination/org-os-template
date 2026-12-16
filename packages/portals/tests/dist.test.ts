@@ -217,3 +217,10 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(readme.includes('a calendar\'s events, co-fund\'s calls and pools, a repository\'s releases'), 'the sources that need a names list')
   assert.ok(readme.includes('handed in; without either it is refused, before anything is read'), 'a page in a browser needs a names list and a page check')
 })
+
+test('dist: the README says where a library\'s own notes are read from, and which command writes public/api (item J)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(readme.includes('`org-os-kms publish --apply` in the instance'), 'the command that writes public/api')
+  assert.ok(readme.includes('in `data/kb/` (its own record) and in `public/api/<kind>.json`'), 'both places a note must be')
+  assert.ok(readme.includes('A board with `preview: true` is drawn only in a preview'), 'the preview-only board')
+})
