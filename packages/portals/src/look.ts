@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isLook } from './model.ts'
+import { fontsNamedIn, lookFontsIn, wearLookOn } from './siteCore.ts'
 
 export { isLook }
 
@@ -12,11 +13,8 @@ const dir = fileURLToPath(new URL('../assets/', import.meta.url))
 export const lookCss = (): string => readFileSync(join(dir, 'wall.css'), 'utf8')
 
 /** The font files one theme draws with: those of the families its block names. */
-export function lookFonts(theme: string, css = lookCss()): string[] {
-  const block = new RegExp(`\\[data-wall="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
-  return [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; src: url\("\/assets\/([^"]+)"\)/g)].filter(m => block.includes(`"${m[1]}"`)).map(m => m[2]!)
-}
-export const lookFontNames = (): string[] => [...lookCss().matchAll(/url\("\/assets\/([^"]+)"\)/g)].map(m => m[1]!)
+export const lookFonts = (theme: string, css = lookCss()): string[] => lookFontsIn(theme, css)
+export const lookFontNames = (): string[] => fontsNamedIn(lookCss())
 export const fontFile = (name: string): Buffer => readFileSync(join(dir, 'fonts', name))
 
 /** Put the sheet and the theme's fonts into a built site, and name both in its page, with the half the file names. */
@@ -27,5 +25,5 @@ export function wearLook(out: string, theme: string, mode?: 'light' | 'dark'): v
   put('assets/wall.css', css)
   for (const f of lookFonts(theme, css)) put(`assets/${f}`, fontFile(f))
   const page = join(out, 'site', 'portal.html')
-  put('portal.html', readFileSync(page, 'utf8').replace(/<html\b([^>]*)>/, (_m, a: string) => `<html${a} data-wall="${theme}"${mode ? ` data-mode="${mode}"` : ''}>`).replace('</head>', () => `<link rel="stylesheet" href="/assets/wall.css?v=${v}" />\n  </head>`))
+  put('portal.html', wearLookOn(readFileSync(page, 'utf8'), theme, mode, v))
 }

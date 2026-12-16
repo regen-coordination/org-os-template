@@ -1,0 +1,181 @@
+/** The steps of a wall's site that are text in, text out (0.2.0, item 7): the page's frame and head, the look worn on it,
+ *  a board's own page, what a static page uses, the files a server is told, a picture's kind, and the wall read with its
+ *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
+ *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
+import { drawsReadGroups, type WallConfig } from './shape.ts'
+import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
+import { isLook, type WallModel } from './model.ts'
+
+/** What a server is asked to say of a build's files: never cached nor indexed for members and previews. */
+export const HEADERS = {
+  members: '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n',
+  public: '/*\n  Referrer-Policy: no-referrer\n',
+}
+export const ROBOTS = { members: 'User-agent: *\nDisallow: /\n', public: 'User-agent: *\nAllow: /\n' }
+
+/** The page's head: its skin, its title and its description. */
+export interface PageHead { /** The page's language, where its file names one (words.ts). */ lang?: string; skin?: string; title?: string; description?: string }
+
+/** A page's head as a builder writes it. `mark` and `ogImage` are files copied to `assets/mark.svg` and
+ *  `assets/og.<ext>`; `noindex`: a preview's `<meta name="robots" content="noindex, nofollow">`, for a static server that
+ *  ignores `_headers`. */
+export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
+
+const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** A page's html with its head written: string replacement, values escaped. */
+export function writeHead(html: string, head: SiteHead, ogName?: string): string {
+  let out = html
+  if (head.lang) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\slang="[^"]*"/g, '')} lang="${esc(head.lang!)}">`)
+  if (head.skin) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\sdata-skin(-lock)?="[^"]*"/g, '')} data-skin="${esc(head.skin!)}" data-skin-lock="">`)
+  const tags: string[] = []
+  if (head.noindex) tags.push('<meta name="robots" content="noindex, nofollow" />')
+  if (head.description) tags.push(`<meta name="description" content="${esc(head.description)}" />`)
+  if (head.title) tags.push(`<meta property="og:title" content="${esc(head.title)}" />`)
+  if (head.description) tags.push(`<meta property="og:description" content="${esc(head.description)}" />`)
+  if (head.title || head.description) tags.push('<meta property="og:type" content="website" />')
+  if (ogName) tags.push(`<meta property="og:image" content="/assets/${esc(ogName)}" />`)
+  if (head.mark) tags.push('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
+  if (head.title) out = /<title>[\s\S]*?<\/title>/.test(out) ? out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escText(head.title!)}</title>`) : out.replace('</head>', () => `<title>${escText(head.title!)}</title></head>`)
+  if (tags.length > 0) out = out.replace('</head>', () => `${tags.join('\n    ')}\n  </head>`)
+  return out
+}
+
+/** The page's two sheets, in this order: the page's own (fonts, tokens, reset), then the portal's. */
+export const SHEETS = ['page.css', 'portal.css'] as const
+
+/** The frame every page of a wall in a look is drawn into, given each sheet's version (the first ten hex digits of the
+ *  sha256 of its text), in the order of SHEETS. */
+export function shellOf(versions: readonly string[]): string {
+  const links = SHEETS.map((n, i) => `<link rel="stylesheet" href="/assets/${n}?v=${versions[i]}" />`).join('\n    ')
+  return `<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>portal</title>
+    ${links}
+  <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+`
+}
+
+/** The font files a sheet names, served beside it under /assets/. */
+export const fontsNamedIn = (css: string): string[] => [...css.matchAll(/url\("\/assets\/([^"]+)"\)/g)].map(m => m[1]!)
+
+/** The font files one theme of the look's sheet draws with: those of the families its block names. */
+export function lookFontsIn(theme: string, css: string): string[] {
+  const block = new RegExp(`\\[data-wall="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+  return [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; src: url\("\/assets\/([^"]+)"\)/g)].filter(m => block.includes(`"${m[1]}"`)).map(m => m[2]!)
+}
+
+/** The page with the look worn: its theme and half on the html element, the look's sheet named by its version. */
+export const wearLookOn = (html: string, theme: string, mode: 'light' | 'dark' | undefined, version: string): string =>
+  html.replace(/<html\b([^>]*)>/, (_m, a: string) => `<html${a} data-wall="${theme}"${mode ? ` data-mode="${mode}"` : ''}>`).replace('</head>', () => `<link rel="stylesheet" href="/assets/wall.css?v=${version}" />\n  </head>`)
+
+/** Where a page names the globe's script, the one script a wall may load (globe.ts). */
+export const GLOBE_PATH = 'assets/wall-globe.js'
+/** Whether a drawn page loads it. */
+export const loadsGlobe = (html: string): boolean => html.includes(`<script src="${GLOBE_PATH}"`)
+
+/** The licence each font the engine ships is under, by the font's file: every one is OFL, and its text goes beside it. */
+export const LICENCE_OF = (font: string): string =>
+  font.startsWith('fraunces-') ? 'OFL-Fraunces.txt' : font.startsWith('geist-mono-') ? 'OFL-Geist.txt' : font.startsWith('wall-allo') ? 'OFL-Allo.txt' : font.startsWith('wall-plex-') ? 'OFL-PlexMono.txt' : `no licence is known for ${font}`
+
+/** What a page uses under assets/: its stylesheets, what they and the page name (fonts, images) and its script, followed
+ *  until nothing new is found. `text` answers a file's text, or undefined where the site has none. */
+export function usedIn(page: string, text: (rel: string) => string | undefined): Set<string> {
+  const used = new Set<string>()
+  const todo = [page]
+  const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
+  while (todo.length) {
+    const t = todo.pop()!
+    const refs = [...t.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...t.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...t.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...t.matchAll(/<script\b[^>]*src="([^"]+)"/g), ...t.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
+    for (const ref of refs) {
+      const rel = asset(ref)
+      if (!rel || used.has(rel)) continue
+      const body = text(rel)
+      if (body === undefined) continue
+      used.add(rel)
+      if (rel.endsWith('.css')) todo.push(body)
+    }
+  }
+  return used
+}
+
+/** A board's own page: the page's own file with another body, the same head and sheets, and its own title. */
+export function boardPageOf(page: string, body: string, drawn: string, title: string): string {
+  const i = page.indexOf(body)
+  if (i < 0) throw new Error('the page was not found in what was written')
+  return `${page.slice(0, i)}${drawn}${page.slice(i + body.length)}`.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
+}
+
+/** A page's head from its wall: its language, its skin (a look's page wears the plain one), its title and its line. */
+export const headOf = (wall: WallConfig): PageHead => ({ ...(wall.lang !== undefined ? { lang: wall.lang } : {}), ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline })
+/** The site head a page head becomes. */
+export const siteHeadOf = (h: PageHead): SiteHead => ({ ...(h.lang !== undefined ? { lang: h.lang } : {}), ...(h.skin !== undefined ? { skin: h.skin } : {}), ...(h.title !== undefined ? { title: h.title } : {}), ...(h.description !== undefined ? { description: h.description } : {}) })
+
+/** A dataset's picture, at most this many bytes (line e, phase B). */
+export const PREVIEW_BYTES_MAX = 512 * 1024
+export const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }
+const ascii = (b: Uint8Array, at: number, s: string) => s.split('').every((c, i) => b[at + i] === c.charCodeAt(0))
+/** What a picture's first bytes say it is, of the five a page draws; nothing else, svg never. */
+export function pictureKind(b: Uint8Array): string | undefined {
+  if ([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((x, i) => b[i] === x)) return 'image/png'
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (ascii(b, 0, 'GIF87a') || ascii(b, 0, 'GIF89a')) return 'image/gif'
+  if (ascii(b, 0, 'RIFF') && ascii(b, 8, 'WEBP')) return 'image/webp'
+  if (ascii(b, 4, 'ftyp') && (ascii(b, 8, 'avif') || ascii(b, 8, 'avis'))) return 'image/avif'
+  return undefined
+}
+
+/** The static build's pictures: each asked once, through the account reader's guard, kept only where the answer's type
+ *  and its first bytes say the same one of the five, named by the hash of its bytes (`hash`: sha256, as hex). */
+export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof fetch }, hash: (bytes: Uint8Array) => Promise<string>) {
+  const asked = new Map<string, Promise<string | undefined>>(), files = new Map<string, Uint8Array>()
+  let left = 0
+  const keep = async (url: string): Promise<string | undefined> => {
+    const got = await reader.bytes!(url, guard, { maxBytes: PREVIEW_BYTES_MAX })
+    const said = 'bytes' in got ? got.type?.split(';')[0]!.trim().toLowerCase() : undefined
+    if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { left++; return undefined }
+    const path = `previews/${await hash(got.bytes)}.${EXT[said]}`
+    files.set(path, got.bytes)
+    return path
+  }
+  return {
+    picture: reader.bytes ? (p: { url: string }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url); asked.set(p.url, at) } return at } : undefined,
+    files,
+    get left() { return left },
+  }
+}
+/** The line said where pictures were not kept. */
+export const picturesLeft = (file: string, n: number): string => `${file}: ${n === 1 ? '1 dataset\'s picture was' : `${n} datasets' pictures were`} not kept (not read, too big, or not a png, jpeg, webp, gif or avif by both its answer and its bytes): drawn without one`
+
+/** What a site is read with: what the wall reads through, and what it is built for. */
+export interface Reading {
+  repo: string; wall: WallConfig; audience: 'public' | 'members'; preview: boolean
+  fetch: typeof fetch; reader: WallDeps['reader']; names?: WallDeps['names']; index?: WallDeps['index']; funding?: WallDeps['funding']
+  disk?: DiskSources; picture?: WallDeps['picture']
+}
+
+/** The wall read, with each board's own page, and what was said along the way. */
+export async function readSite(r: Reading): Promise<{ model: WallModel; parts: WallPart[]; bare: string[] }> {
+  const { repo, wall, audience } = r
+  if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
+  const bare: string[] = []
+  const once = { preview: r.preview, accounts: new Map() }
+  const reading = { fetch: r.fetch, reader: r.reader, ...(r.names ? { names: r.names } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
+  const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
+  const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
+  return { model, parts, bare }
+}
+
+/** What a build says last, after what was said along the way. */
+export const warningsOf = (wall: WallConfig, bare: string[]): string[] =>
+  [...bare, ...(drawsReadGroups(wall) && !wall.leaveOff ? [`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, and it cannot be published`] : [])]

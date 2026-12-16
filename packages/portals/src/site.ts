@@ -6,68 +6,20 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { PageHead, SiteWriter } from './build.ts'
+import type { SiteWriter } from './build.ts'
+import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, writeHead, type SiteHead } from './siteCore.ts'
+
+export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, writeHead, type SiteHead } from './siteCore.ts'
 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 
-/** What a server is asked to say of a build's files: never cached nor indexed for members and previews. */
-export const HEADERS = {
-  members: '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n',
-  public: '/*\n  Referrer-Policy: no-referrer\n',
-}
-export const ROBOTS = { members: 'User-agent: *\nDisallow: /\n', public: 'User-agent: *\nAllow: /\n' }
-
-/** A page's head as a builder writes it. `mark` and `ogImage` are files copied to `assets/mark.svg` and
- *  `assets/og.<ext>`; `noindex`: a preview's `<meta name="robots" content="noindex, nofollow">`, for a static server that
- *  ignores `_headers`. */
-export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
-
-const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/** A page's html with its head written: string replacement, values escaped. */
-export function writeHead(html: string, head: SiteHead, ogName?: string): string {
-  let out = html
-  if (head.lang) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\slang="[^"]*"/g, '')} lang="${esc(head.lang!)}">`)
-  if (head.skin) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\sdata-skin(-lock)?="[^"]*"/g, '')} data-skin="${esc(head.skin!)}" data-skin-lock="">`)
-  const tags: string[] = []
-  if (head.noindex) tags.push('<meta name="robots" content="noindex, nofollow" />')
-  if (head.description) tags.push(`<meta name="description" content="${esc(head.description)}" />`)
-  if (head.title) tags.push(`<meta property="og:title" content="${esc(head.title)}" />`)
-  if (head.description) tags.push(`<meta property="og:description" content="${esc(head.description)}" />`)
-  if (head.title || head.description) tags.push('<meta property="og:type" content="website" />')
-  if (ogName) tags.push(`<meta property="og:image" content="/assets/${esc(ogName)}" />`)
-  if (head.mark) tags.push('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
-  if (head.title) out = /<title>[\s\S]*?<\/title>/.test(out) ? out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escText(head.title!)}</title>`) : out.replace('</head>', () => `<title>${escText(head.title!)}</title></head>`)
-  if (tags.length > 0) out = out.replace('</head>', () => `${tags.join('\n    ')}\n  </head>`)
-  return out
-}
-
-/** The page's two sheets, in this order: the page's own (fonts, tokens, reset), then the portal's. */
-export const SHEETS = ['page.css', 'portal.css'] as const
 const sheet = (name: string): string => readFileSync(join(ASSETS, name), 'utf8')
 const version = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 10)
 /** The font files the page's own sheet names, served beside it under /assets/. */
-export const pageFontNames = (): string[] => [...sheet('page.css').matchAll(/url\("\/assets\/([^"]+)"\)/g)].map(m => m[1]!)
+export const pageFontNames = (): string[] => fontsNamedIn(sheet('page.css'))
 
 /** The frame every page of a wall in a look is drawn into: the head the Hub's app gave it, without the app. */
-export function pageShell(): string {
-  const links = SHEETS.map(n => `<link rel="stylesheet" href="/assets/${n}?v=${version(sheet(n))}" />`).join('\n    ')
-  return `<!doctype html>
-<html lang="en" dir="ltr">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>portal</title>
-    ${links}
-  <link rel="icon" href="data:," />
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
-</html>
-`
-}
+export const pageShell = (): string => shellOf(SHEETS.map(n => version(sheet(n))))
 
 /** Every file under a folder, as paths from it. */
 export function listFiles(dir: string, rel = ''): string[] {
@@ -77,27 +29,10 @@ export function listFiles(dir: string, rel = ''): string[] {
   })
 }
 
-/** The licence each font the engine ships is under, by the font's file: every one is OFL, and its text goes beside it. */
-export const LICENCE_OF = (font: string): string =>
-  font.startsWith('fraunces-') ? 'OFL-Fraunces.txt' : font.startsWith('geist-mono-') ? 'OFL-Geist.txt' : font.startsWith('wall-allo') ? 'OFL-Allo.txt' : font.startsWith('wall-plex-') ? 'OFL-PlexMono.txt' : `no licence is known for ${font}`
-
 /** What a page uses under assets/: its stylesheets, what they and the page name (fonts, images) and its script,
  *  followed until nothing new is found. */
 export function usedBy(site: string): Set<string> {
-  const used = new Set<string>()
-  const todo = [readFileSync(join(site, 'portal.html'), 'utf8')]
-  const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
-  while (todo.length) {
-    const text = todo.pop()!
-    const refs = [...text.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...text.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...text.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...text.matchAll(/<script\b[^>]*src="([^"]+)"/g), ...text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
-    for (const ref of refs) {
-      const rel = asset(ref)
-      if (!rel || used.has(rel) || !existsSync(join(site, rel))) continue
-      used.add(rel)
-      if (rel.endsWith('.css')) todo.push(readFileSync(join(site, rel), 'utf8'))
-    }
-  }
-  return used
+  return usedIn(readFileSync(join(site, 'portal.html'), 'utf8'), rel => { const f = join(site, rel); return !existsSync(f) ? undefined : rel.endsWith('.css') ? readFileSync(f, 'utf8') : '' })
 }
 
 /** The engine's writer of a wall's site: the page in its frame, the model beside it, the server's headers and robots, the
@@ -110,7 +45,7 @@ export function engineWriter(o: { out: string; audience: 'public' | 'members'; p
   return {
     page: ({ json, head, body, realm }) => {
       if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`the out dir is not empty: ${o.out}`)
-      const h: SiteHead = { ...pageHead(head), ...(o.preview ? { noindex: true } : {}) }
+      const h: SiteHead = { ...siteHeadOf(head), ...(o.preview ? { noindex: true } : {}) }
       const html = writeHead(pageShell(), h).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
       o.check(html)
       const put = (rel: string, data: string | Buffer) => { mkdirSync(dirname(join(site, rel)), { recursive: true }); writeFileSync(join(site, rel), data) }
@@ -139,4 +74,3 @@ export function engineWriter(o: { out: string; audience: 'public' | 'members'; p
   }
 }
 
-const pageHead = (h: PageHead): SiteHead => ({ ...(h.lang !== undefined ? { lang: h.lang } : {}), ...(h.skin !== undefined ? { skin: h.skin } : {}), ...(h.title !== undefined ? { title: h.title } : {}), ...(h.description !== undefined ? { description: h.description } : {}) })

@@ -3,8 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+export { GLOBE_PATH, loadsGlobe } from './siteCore.ts'
+
 export const GLOBE_SCRIPT = fileURLToPath(new URL('../assets/wall-globe.js', import.meta.url))
-export const GLOBE_PATH = 'assets/wall-globe.js'
 export const globeScript = (): string => readFileSync(GLOBE_SCRIPT, 'utf8')
-/** Whether a drawn page loads it. */
-export const loadsGlobe = (html: string): boolean => html.includes(`<script src="${GLOBE_PATH}"`)
