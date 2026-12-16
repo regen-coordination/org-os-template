@@ -8,81 +8,23 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
-### A portal's page says which language it is in
-
-**Added**
-
-- **A portal file can say `lang: en` at its top.** The page's `lang` is then the file's, and its words are that language's. Only
-  English has words yet: another language is refused by name, never drawn half in English. A file without `lang` draws the
-  same page, byte for byte. The words a translation fills in, and where each shows, are listed in `packages/portals/WORDS.md`.
-
-**Upgrading**
-
-- Nothing to do for a portal file. Code that calls the engine directly: `admit`, `openIndex`, the readers and the page take
-  the words a page is built in as a last, optional argument (`words`), English when it is left out; an index reader has
-  `withWords`. What they gave without it is what they gave before.
-
-### A source card clears its entries only by a list of what may go out
+### What a library publishes
 
 **Changed. This changes what is published**
 
+- **A field is published only when its schema declares it.** It used to be the other way round: a short list of private fields stayed home and every other field went out. The rule is one, for records on an
+  account, the static files, the pages and the Standard.site documents, and for what is read from a peer. The private fields stay home whatever a schema or a setting says. A block goes out cut to its
+  declared fields; a list of blocks never does.
+- **About 30 optional fields are declared** so that what libraries publish today keeps going out, `caveat`, `provenance`, `tags`, `updated`, `description` and an organisation's `links`, `place` (as written, never
+  coordinates) and `membership` (a count and the criteria, never who) among them. The lexicons only gain optional fields. A field a library names in its own Standard.site settings passes too.
+- **A steward is published only when it names an organisation that goes out too, or a role listed under `publish.stewards`.** A source system whose steward cannot go out is withheld, with the reason.
+- **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. How a portal shows it is under *A page from one account*.
+- **The publish report names each field left out, with a count**, and never a value.
+- **Each peer is read from the host its own account names.** A pull therefore tells the PLC directory, or the peer's own web host, which accounts this library follows; `resolve: false` on the connector reads every
+  peer from its `pds`, as before. Requests have a deadline, a listing that repeats itself ends, and only records of the account asked for are taken.
+- The rule for what a page may show is one package, `packages/show-rule`; what a portal is made of begins to move to `packages/portals`. No page changes by it.
 - **A source card, or an entry, whose `public_use` is not one that goes out now keeps its entries home, whatever the value.** Until now a library with source cards refused two values by name, `raw-lead` and
   `internal-only`, so a card marked `requires-community-consent`, `requires-domain-review` or `not-public-yet` cleared everything it claims. `publish: true` on an entry does not go past this.
-
-**Upgrading**
-
-- Run `org-os-kms publish --dry` and read `canonGate` before the next publish. If entries are now kept home by a card, decide the card's `public_use`; if they were published before, the next publish takes them down.
-
-### The portals engine has an install of its own
-
-**Upgrading**
-
-- A portal file that says `starter: shelf` says `starter: collection` now; nothing else in it changes.
-- Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. Nothing a person sees changes.
-- The Hub's image installs both itself.
-- The Hub reaches every part of the engine by that name (`@org-os/portals/membrane`, `/model`, `/look`, `/globe`, `/place`, `/page/ties`, `/page/land`). The six files in `packages/admin` that only
-  passed the engine on are gone: code that imported `server/portal/v2/membrane.ts`, `look.ts`, `globe.ts`, `place.ts` or `app/src/portal/wall/ties.ts`, `land.ts` imports the name instead.
-- A portal's file is read by the engine (`@org-os/portals/shape`, `/write`, `/discover`, `/beginFrom`, `/config`, and the sources but an account's under `/sources/`). They moved out of
-  `packages/admin/server/portal/v2/`; code that imported them there imports the name. `server/portal/config.ts` keeps the older portal's reader and still passes on `PORTALS_DIR` and
-  `PortalConfigError`; `server/portal/v2/new.ts` still passes on `PortalExists`.
-- The account source is the engine's too (`@org-os/portals/sources/account`), and is handed the reader it reads an account with (`AccountDeps.reader`): the engine reaches no network by itself.
-  The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
-- The page is the engine's (`@org-os/portals/page/WallPage`) and is drawn to HTML by the engine's own React: `@org-os/portals/page/draw` gives `drawWall` and `drawBoard`, which the Hub's server
-  and the static build call. The engine has its own top and heading, the same HTML; admin's two stay for the older portal only. The Hub's image checks its parts through tsx.
-- **The engine runs the tests of what it holds.** Twelve of the Hub's portal tests moved to `packages/portals/tests/v2/`; the engine's
-  `npm test` runs them with vitest after its own, and neither reaches beyond the machine.
-- **A wall and the build of its site are the engine's** (`@org-os/portals/wall`, `@org-os/portals/build`). The engine is handed the
-  two things it does not have: how to reach a group's own server, and the check that a note's title names nobody, which the Hub
-  makes from its people file. Given no check, a page that draws notes is refused. The page and each board's page are drawn as before.
-- **The shelf starter is called collection.** `npm run portal -- new <name> --starter collection` writes it; `--starter shelf`, and a portal file that says `starter: shelf`, are refused with a
-  sentence naming collection. Its page's default headings read "Libraries in this collection" and "Put notes in this collection", and the Hub's New lists it as a collection. The starters and
-  the code that writes them moved into the engine (`@org-os/portals/new`, `packages/portals/starters/`).
-
-### A page from one account (line e)
-
-**Added**
-
-- **A portal draws a group's knowledge from its own account, with no library on the machine that builds it.** A collections board may read `account: { did, subjects, limit }`: the largest subjects, the newest
-  notes of each, and a table of every note it may show. A notes board may leave out `collection`, and is then the newest notes of every kind. At most 5,000 notes or 16 MB are read from one account; past that
-  nothing is drawn and the build says so.
-- `npm run portal -- new <name> --starter group --account <did>` writes such a page: what the group knows, what it reviewed lately and what it needs. A board the account has nothing for is left out.
-- `portal publish <name> --dry-run` shows the record readers would find the portal by (`site.standard.publication`), as the group would write it to its own account. Nothing sends it.
-  A portal's file may keep the record's address (`publication`), so that publishing again updates the same record.
-- A note read from the group's own account leads to its page where its record names one (`commons_page`), and a resource to its address. The build says how many notes have no link.
-- **A preview of a group whose account has no organisation's profile yet** takes the name from the portal's file, and says "no profile on the account yet". A public build still refuses it.
-
-**Changed**
-
-- A note whose caveat nobody has written has no mark on its tile. Its board says it once, with the count, and the note says it where it is opened.
-
-**Fixed**
-
-- The Hub saves a portal that began from another page. It refused to, because it wrote the page's address under a word the reader does not know.
-
-### Hardening after round two
-
-**Changed. This changes what is published**
-
 - **A library with no account follows the same two rules as one with an account.** A source system whose steward cannot go out, and, with `publish.require_caveat: true`, a note with no caveat written, are left
   out of the public files too. The publish report names them with the reason, and gives the fields left out and the caveats not written as counts.
 - **A person is never published as a steward**, even when listed under `publish.stewards`: where `kms.yaml` names a people file (`portal.people`), stewards are compared with the people in it. When that file
@@ -96,10 +38,22 @@ _(Append changes here as they land.)_
 
 **Upgrading**
 
-- Run `org-os-kms publish --dry` and read `withheld` and `dropped` before the next publish.
+- **Run `org-os-kms publish --dry` before the next publish and read `dropped`, `withheld` and `canonGate`.** A field of your own that no schema declares stops going out, and the next publish
+  with `--apply` updates the records that held it: to keep one, declare it in your pack's schema. If entries are now kept home by a source card, decide the card's `public_use`; if they were
+  published before, the next publish takes them down.
+- A steward that is a role has to be listed: `publish: { stewards: ["Field steward"] }`.
 - A machine that publishes a library whose `kms.yaml` names a people file needs that file. A build server that has never had it stops until it does, or until the line is taken out.
 
-### The library with no terminal, a group's agent, and finished articles (round two)
+### A library vendors the shared AT Proto core with kms
+
+kms now reads other accounts through `packages/atproto-core`, the one guarded reader kms and the Hub share (every
+address a host resolves to must be public, a deadline, a size cap, no redirect). What a library vendors is one list,
+`packages/admin/lib/library-packages.mjs`: `toolkit-framework`, `org-os-kms`, `atproto-core`, `org-os-federation-map`.
+A new library gets all four. **A library made before this needs `packages/atproto-core` at its next kms update**;
+until then the Hub reads it with its own kms and says "packages/atproto-core is missing: update the vendored
+packages" instead of failing to load.
+
+### The library with no terminal, a group's agent, and finished articles
 
 **Added**
 
@@ -138,47 +92,6 @@ _(Append changes here as they land.)_
 - An agent or a script that calls `ingest accept` must leave the record of what it left out.
 - A repository whose hooks are slow or have side effects runs them when its Hub starts, once for each open proposal.
 
-### What a library publishes: only what its schemas declare (line c)
-
-**Changed. This changes what is published**
-
-- **A field is published only when its schema declares it.** It used to be the other way round: a short list of private fields stayed home and every other field went out. The rule is one, for records on an
-  account, the static files, the pages and the Standard.site documents, and for what is read from a peer. The private fields stay home whatever a schema or a setting says. A block goes out cut to its
-  declared fields; a list of blocks never does.
-- **About 30 optional fields are declared** so that what libraries publish today keeps going out, `caveat`, `provenance`, `tags`, `updated`, `description` and an organisation's `links`, `place` (as written, never
-  coordinates) and `membership` (a count and the criteria, never who) among them. The lexicons only gain optional fields. A field a library names in its own Standard.site settings passes too.
-- **A steward is published only when it names an organisation that goes out too, or a role listed under `publish.stewards`.** A source system whose steward cannot go out is withheld, with the reason.
-- **"OK with caveat" with no caveat written is published and counted.** `publish.require_caveat: true` withholds such an entry instead. On a portal a note in a list says "caveat not yet written"; one whose caveat is written says
-  "with a caveat" on a card, a board says once how many of its notes have no caveat written, and the caveat itself is read in the record list. A caveat that says to ask first keeps the note off the page.
-- **The publish report names each field left out, with a count**, and never a value.
-- **Each peer is read from the host its own account names.** A pull therefore tells the PLC directory, or the peer's own web host, which accounts this library follows; `resolve: false` on the connector reads every
-  peer from its `pds`, as before. Requests have a deadline, a listing that repeats itself ends, and only records of the account asked for are taken.
-- The rule for what a page may show is one package, `packages/show-rule`; what a portal is made of begins to move to `packages/portals`. No page changes by it.
-
-**Upgrading**
-
-- **Run `org-os-kms publish --dry` before the next publish and read `dropped`**. A field of your own that no schema declares stops going out, and the next publish with `--apply` updates the records that held it.
-  To keep one, declare it in your pack's schema.
-- A steward that is a role has to be listed: `publish: { stewards: ["Field steward"] }`.
-
-### A library vendors the shared AT Proto core with kms (line c)
-
-kms now reads other accounts through `packages/atproto-core`, the one guarded reader kms and the Hub share (every
-address a host resolves to must be public, a deadline, a size cap, no redirect). What a library vendors is one list,
-`packages/admin/lib/library-packages.mjs`: `toolkit-framework`, `org-os-kms`, `atproto-core`, `org-os-federation-map`.
-A new library gets all four. **A library made before this needs `packages/atproto-core` at its next kms update**;
-until then the Hub reads it with its own kms and says "packages/atproto-core is missing: update the vendored
-packages" instead of failing to load.
-
-### Changed
-
-- **The repository carries less of the maintainer's machine and person.** `USER.md` keeps the working
-  preferences and drops the personal details. `graphify-out/cache/` is no longer committed (its stat index
-  recorded absolute local paths); the graph itself still is. `sync-core.mjs` in the Cloudflare adapter
-  takes the framework's path from `ORG_OS_REPO` only and says so when it is unset. The site's list of
-  private repositories (`site/scripts/map-addresses.mjs`) holds hashes of their names, not the names.
-  All of these stay in the repository's earlier history.
-
 ### Opening a library from the launcher
 
 **Added**
@@ -196,20 +109,6 @@ packages" instead of failing to load.
 **Upgrading**
 
 - A library whose `publish.base_url` is plain http or loopback can no longer write its public files. Set the address they are served at.
-
-### The window on the network
-
-**Added**
-
-- **The network as one organisation sees it**, read from a network index, for members, read-only: the Network page, Across groups, a subject's collection with the lines between the group's notes and
-  others', and an entry's. The page says how old the reading is.
-- **Putting a note forward** asks the group to publish it, through the Hub's own proposals.
-- **Another group's note can be connected** into the group's own view, in the group's own files.
-
-**Changed**
-
-- The tray refuses an edit that adds a breach of the review rules: an agent's draft marked reviewed, or a raw note put to a reviewed use. A note already in breach can be put right.
-- A "collection" is one subject read across libraries. Files and code still say shelf.
 
 ### The library: closing that only plans, the review sitting, and loading from the Hub
 
@@ -253,6 +152,20 @@ packages" instead of failing to load.
 - The framework's own `review promote`, and a hand edit of `data/kb` in a clone, ask nobody.
 - A note without the AI mark is as before: an agent may say reviewed of it, and its words leave a person's review on it.
 
+### The window on the network
+
+**Added**
+
+- **The network as one organisation sees it**, read from a network index, for members, read-only: the Network page, Across groups, a subject's collection with the lines between the group's notes and
+  others', and an entry's. The page says how old the reading is.
+- **Putting a note forward** asks the group to publish it, through the Hub's own proposals.
+- **Another group's note can be connected** into the group's own view, in the group's own files.
+
+**Changed**
+
+- The tray refuses an edit that adds a breach of the review rules: an agent's draft marked reviewed, or a raw note put to a reviewed use. A note already in breach can be put right.
+- A "collection" is one subject read across libraries. The window's files and code still say shelf.
+
 ### Portals
 
 **Added**
@@ -281,7 +194,7 @@ packages" instead of failing to load.
 - **Beginning from another portal**: `npm run portal -- new <name> --from <portal file | page address>` takes its arrangement and none of its content. A public page says it is a portal and carries its arrangement.
 - **A board can wait, or be shown locked** on a public page where it is the members'. A members' board may name the AT Proto space it will read; nothing reads it yet.
 - **`--static`** builds a public wall as plain files, with no Function beside them.
-- Starters (project, group, network, shelf, library), the Hub's Portals page (it lists, previews and shows the dry run), six themes with their fonts and licences.
+- Starters (project, group, network, collection, library), the Hub's Portals page (it lists, previews and shows the dry run), six themes with their fonts and licences.
 
 **Changed**
 
@@ -296,24 +209,71 @@ packages" instead of failing to load.
 - `npm run portal -- new` writes the file and does not commit it; the Hub's screen changes it once it is committed, and says so.
 - A board of an account says "its own account" unless the portal's file lists that account under `test_accounts`.
 
-### Giving up a merge
+### A page from one account
+
+**Added**
+
+- **A portal draws a group's knowledge from its own account, with no library on the machine that builds it.** A collections board may read `account: { did, subjects, limit }`: the largest subjects, the newest
+  notes of each, and a table of every note it may show. A notes board may leave out `collection`, and is then the newest notes of every kind. At most 5,000 notes or 16 MB are read from one account; past that
+  nothing is drawn and the build says so.
+- `npm run portal -- new <name> --starter group --account <did>` writes such a page: what the group knows, what it reviewed lately and what it needs. A board the account has nothing for is left out.
+- `portal publish <name> --dry-run` shows the record readers would find the portal by (`site.standard.publication`), as the group would write it to its own account. Nothing sends it.
+  A portal's file may keep the record's address (`publication`), so that publishing again updates the same record.
+- A note read from the group's own account leads to its page where its record names one (`commons_page`), and a resource to its address. The build says how many notes have no link.
+- **A preview of a group whose account has no organisation's profile yet** takes the name from the portal's file, and says "no profile on the account yet". A public build still refuses it.
+
+**Changed**
+
+- **How a page shows a caveat.** A note whose caveat nobody has written has no mark on its tile; in a list, and in a table's row, it says "caveat not yet written", its board says once
+  how many of its notes have none, and the note says it where it is opened. One whose caveat is written says "with a caveat" on a card, and the caveat itself is read in the record list. A caveat
+  that says to ask first keeps the note off the page.
+
+**Fixed**
+
+- The Hub saves a portal that began from another page. It refused to, because it wrote the page's address under a word the reader does not know.
+
+### The portals engine: an install of its own, and a page's language
+
+**Added**
+
+- **A portal file can say `lang: en` at its top.** The page's `lang` is then the file's, and its words are that language's. Only
+  English has words yet: another language is refused by name, never drawn half in English. A file without `lang` draws the
+  same page, byte for byte. The words a translation fills in, and where each shows, are listed in `packages/portals/WORDS.md`.
+
+**Upgrading**
+
+- A portal file that says `starter: shelf` says `starter: collection` now; nothing else in it changes.
+- Run `npm ci --prefix packages/portals && npm ci --prefix packages/admin` once. Until then the Hub does not build, and it says which of the two is missing. Nothing a person sees changes.
+- The Hub's image installs both itself.
+- The Hub reaches every part of the engine by that name (`@org-os/portals/membrane`, `/model`, `/look`, `/globe`, `/place`, `/page/ties`, `/page/land`). The six files in `packages/admin` that only
+  passed the engine on are gone: code that imported `server/portal/v2/membrane.ts`, `look.ts`, `globe.ts`, `place.ts` or `app/src/portal/wall/ties.ts`, `land.ts` imports the name instead.
+- A portal's file is read by the engine (`@org-os/portals/shape`, `/write`, `/discover`, `/beginFrom`, `/config`, and the sources but an account's under `/sources/`). They moved out of
+  `packages/admin/server/portal/v2/`; code that imported them there imports the name. `server/portal/config.ts` keeps the older portal's reader and still passes on `PORTALS_DIR` and
+  `PortalConfigError`; `server/portal/v2/new.ts` still passes on `PortalExists`.
+- The account source is the engine's too (`@org-os/portals/sources/account`), and is handed the reader it reads an account with (`AccountDeps.reader`): the engine reaches no network by itself.
+  The Hub gives its own, `server/portal/v2/accountReader.ts`, the same `resolveDid` and `guardedJson` as before. Code that calls `readAccount` or `readAccountNotes` passes `reader`.
+- The page is the engine's (`@org-os/portals/page/WallPage`) and is drawn to HTML by the engine's own React: `@org-os/portals/page/draw` gives `drawWall` and `drawBoard`, which the Hub's server
+  and the static build call. The engine has its own top and heading, the same HTML; admin's two stay for the older portal only. The Hub's image checks its parts through tsx.
+- **The engine runs the tests of what it holds.** Twelve of the Hub's portal tests moved to `packages/portals/tests/v2/`; the engine's
+  `npm test` runs them with vitest after its own, and neither reaches beyond the machine.
+- **A wall and the build of its site are the engine's** (`@org-os/portals/wall`, `@org-os/portals/build`). The engine is handed the
+  two things it does not have: how to reach a group's own server, and the check that a note's title names nobody, which the Hub
+  makes from its people file. Given no check, a page that draws notes is refused. The page and each board's page are drawn as before.
+- **The shelf starter is called collection.** `npm run portal -- new <name> --starter collection` writes it; `--starter shelf`, and a portal file that says `starter: shelf`, are refused with a
+  sentence naming collection. Its page's default headings read "Libraries in this collection" and "Put notes in this collection", and the Hub's New lists it as a collection. The starters and
+  the code that writes them moved into the engine (`@org-os/portals/new`, `packages/portals/starters/`).
+- Nothing to do for a portal file. Code that calls the engine directly: `admit`, `openIndex`, the readers and the page take
+  the words a page is built in as a last, optional argument (`words`), English when it is left out; an index reader has
+  `withWords`. What they gave without it is what they gave before.
+
+### Merges, ratify and the consent page
 
 **Fixed**
 
 - **Giving up a merge no longer refuses a file nobody edited.** A file put back byte for byte, or only touched, in a later second was refused and the merge was left pending. Only a real edit is refused now.
 - **A ratify that fails on a new file no longer stays stuck.** Each file is staged on its own.
 - The Hub's list of git commands gains `update-index`, in one shape: it refreshes the index and changes no file.
-
-### The consent page
-
-**Fixed**
-
-- The consent page names the Hub it is for: the instance's own name, or its address where it has none. Every Hub's said "ReFi DAO Hub".
-
-### Ratify, and a title that states a sum
-
-**Fixed**
-
+- The consent page names the Hub it is for: the instance's own name, or its address where it has none. Every Hub's named one group's Hub.
 - **Ratify always rebuilds what it merges from what was approved**, and, on a Hub that writes, an open proposal's page draws its diff from the same.
 - **A title that states a sum is known by more of the ways a sum is written**: every sign and code of money, before or after a number, and the words about a large one. A title of more than 300 characters is not read, and is kept off other groups' pages.
 
@@ -321,8 +281,17 @@ packages" instead of failing to load.
 
 - Where a Hub's writes are off, an open proposal's page draws its branch.
 - An open proposal's page says "being built" until the Hub has built it. One that can't be built is shown without a diff, with the reason.
-- Not told of a title: a sum in words ("half a million", "40 bucks"), and a token that is in no list.
+- Not told of a title: a sum written out in words, and a token that is in no list.
 - The build says of every title it keeps out that it "states an amount of money"; of one over 300 characters it cannot know that.
+
+### The repository itself
+
+- **The repository carries less of the maintainer's machine and person.** `USER.md` keeps the working
+  preferences and drops the personal details. `graphify-out/cache/` is no longer committed (its stat index
+  recorded absolute local paths); the graph itself still is. `sync-core.mjs` in the Cloudflare adapter
+  takes the framework's path from `ORG_OS_REPO` only and says so when it is unset. The site's list of
+  private repositories (`site/scripts/map-addresses.mjs`) holds hashes of their names, not the names.
+  All of these stay in the repository's earlier history.
 
 ## [0.7.7] — 2026-11-26
 
