@@ -1,5 +1,6 @@
 /** A wall: what a `portal: 2` page draws (spec 2026-11-27 §3; LD-2026-051). Built on the server from admitted items
  *  only (server/portal/v2/membrane.ts) and drawn by WallPage.tsx. Types and constants only. */
+import { WORDS } from './words.ts'
 
 export const BOARD_KINDS = [
   'picture', 'offer', 'standing', 'with', 'build', 'fund', 'cards', 'list', 'links', 'latest', // Project, and any
@@ -24,15 +25,8 @@ export const isLook = (theme: string): boolean => (LOOK_THEMES as readonly strin
 const LOOK_VARIANTS: Partial<Record<BoardKind, readonly string[]>> = { record: ['stream', 'ledger'], collections: ['tiles', 'grid', 'rows', 'table'], runs: ['cards'], joining: ['cards'] }
 /** How many subjects and kinds a Collections board's table has a radio for: what the stylesheet narrows (portal.css). */
 export const FIND_SUBJECTS = 16, FIND_KINDS = 8
-/** What a board is called where its file gives it no heading. */
-export const DEFAULT_HEADINGS: Record<BoardKind, string> = {
-  picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
-  build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
-  facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
-  calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-  record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
-  libraries: 'Libraries in this collection', notes: 'Notes', cites: 'Cited', add: 'Put notes in this collection', pools: 'Funders and pools',
-}
+/** What a board is called where its file gives it no heading: the English words' (words.ts), kept here for its importers. */
+export const DEFAULT_HEADINGS: Record<BoardKind, string> = WORDS.en.headings
 /** The drawings a kind has in a theme, the first being the one it opens with. */
 export const variantsOf = (kind: BoardKind, theme: string): readonly string[] => (isLook(theme) && LOOK_VARIANTS[kind]) || VARIANTS_OF[kind]
 /** The four-word scale of a project's standing (CONTEXT.md: Standing). */
@@ -43,8 +37,8 @@ export type Standing = typeof STANDINGS[number]
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
   | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
-/** Said after the name of an account the portal's file says is a test, wherever the name is. */
-export const FROM_A_TEST = ', from a test account'
+/** Said after the name of an account the portal's file says is a test, wherever the name is, in English (words.ts). */
+export const FROM_A_TEST = WORDS.en.fromATest
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
@@ -109,6 +103,8 @@ export interface BoardModel {
 }
 export interface WallModel {
   name: string; theme: string; copy: WallCopy; boards: BoardModel[]
+  /** The page's language, where its file names one (words.ts); English where it does not. */
+  lang?: string
   /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
   leaveOff?: string
   /** The line in the file's own words, and the words in it that carry the link (shape.ts `leave_off_words`). */

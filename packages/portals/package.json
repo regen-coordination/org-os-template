@@ -9,6 +9,7 @@
   },
   "exports": {
     "./model": "./src/model.ts",
+    "./words": "./src/words.ts",
     "./membrane": "./src/membrane.ts",
     "./place": "./src/place.ts",
     "./look": "./src/look.ts",

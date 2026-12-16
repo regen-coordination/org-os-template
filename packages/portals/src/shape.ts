@@ -5,6 +5,7 @@ import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from './config.ts'
 import { KEPT_URI, PUBLICATION_URI } from './discover.ts'
+import { LANGS } from './words.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
 import { ASK_FIRST } from '../../show-rule/src/caveat.mjs'
@@ -60,6 +61,9 @@ export interface WallConfig {
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
   /** the half of a look theme it is drawn in, where not the theme's own (wall6, 8 Dec 2026) */
   mode?: 'light' | 'dark'
+  /** The language the engine's own words are drawn in (words.ts), and the page's lang; English where it names none. A
+   *  group's own text is drawn as written, in any language. */
+  lang?: string
   copy: WallCopy
   boards: BoardSpec[]
   publish?: { target: 'github-pages'; repo: string; url: string }
@@ -92,7 +96,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -146,6 +150,9 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const theme = oneOf(top.theme, THEMES, 'theme')
   const mode = top.mode === undefined ? undefined : oneOf(top.mode, ['light', 'dark'] as const, 'mode')
   if (mode && !(LOOK_THEMES as readonly string[]).includes(theme)) bad(`mode is for the six themes (${LOOK_THEMES.join(', ')}), not ${theme}`)
+  // a language the engine has no words in is refused by name, never drawn half in English (p7D, 15 Dec 2026)
+  const lang = top.lang === undefined ? undefined : text1(top.lang, 'lang')
+  if (lang !== undefined && !(LANGS as readonly string[]).includes(lang)) bad(`lang ${show(lang)}: the engine has no words in it yet; it has ${LANGS.join(', ')}`)
   const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description', 'accent'])
   const copy: WallConfig['copy'] = { title: text1(c.title, 'copy.title'), headline: text1(c.headline, 'copy.headline') }
   if (c.eyebrow !== undefined) copy.eyebrow = text1(c.eyebrow, 'copy.eyebrow')
@@ -378,5 +385,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     publication = p
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(lang !== undefined ? { lang } : {}), ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}) }
 }

@@ -6,8 +6,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import type { Admitted, WallItem } from '../model.ts'
 import { PortalConfigError } from '../config.ts'
 import { admit } from '../membrane.ts'
+import { WORDS, type Words } from '../words.ts'
 
-export type FundingReader = (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[]
+export type FundingReader = (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }, W?: Words) => Admitted<WallItem>[]
 
 export function openFunding(path: string): FundingReader {
   if (!existsSync(path)) throw new PortalConfigError(`no co-fund dataset at ${path}: a funding board reads co-fund's built dataset.json`)
@@ -16,8 +17,8 @@ export function openFunding(path: string): FundingReader {
   const list = (v: unknown) => (Array.isArray(v) ? v as Record<string, unknown>[] : [])
   const of = { funders: list(d?.funders), pools: list(d?.pools), calls: list(d?.calls?.open) }
   const kind = { funders: 'funder', pools: 'pool', calls: 'call' } as const
-  return spec => of[spec.show]
-    .map(entry => admit('read from public pages', { kind: kind[spec.show], entry }))
+  return (spec, W) => of[spec.show]
+    .map(entry => admit('read from public pages', { kind: kind[spec.show], entry }, W ?? WORDS.en))
     .filter((x): x is Admitted<WallItem> => x !== null)
     .slice(0, spec.limit)
 }

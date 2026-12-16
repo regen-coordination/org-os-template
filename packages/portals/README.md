@@ -24,6 +24,15 @@ the Hub draws of the engine's is drawn with the Hub's React, in its bundle and i
 the server must be drawn by a file here, start to end, as `src/installed.ts` does: a component of this folder passed to
 admin's own `renderToString` outside Vite would meet two.
 
+## Its words
+
+Every word a page draws is in `src/words.ts` (line d's language step, 16 Dec 2026): one entry per language, each sentence one
+function of its values, dates and numbers the language's. A portal file's `lang:` picks the entry and sets the page's `lang`;
+without it a page is in English, as before. A language the engine has no words in is refused by name. A group's own text is
+never translated. The membrane writes some of the words into what it admits (a note's marks, how it was read), so `admit`,
+the readers and `openIndex` take the words the page is built in (English by default), and the wall and the page read them back
+in the same. The list a translation fills in, with where each word shows, is `docs/PORTAL-WORDS.md`; a test keeps it whole.
+
 ## What has moved
 
 Step c moved only what imports no npm package (p7D's ruling, 12 Dec 2026, 06:40 UTC): a file here could not reach

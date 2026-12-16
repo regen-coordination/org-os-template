@@ -12,6 +12,7 @@ import type { Admitted, WallItem } from '../model.ts'
 import { inFileNames } from '../../../show-rule/src/edition.mjs'
 import { PortalConfigError } from '../config.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
+import type { Words } from '../words.ts'
 
 /** How an account is read, given by whoever runs the engine (line d, step 3): the engine reaches no network by itself. The
  *  Hub gives its own (admin's server/portal/v2/accountReader.ts), built on the shared AT Proto core's one reader. */
@@ -34,6 +35,8 @@ export type AccountDeps = {
   /** Set only for a build that is looked at and never published: the name the portal's file gives, for an account that has
    *  no organisation's profile yet (p7D, 12 Dec 2026, R-a). Told in a sentence; without it such an account is refused. */
   named?: { name: string; say: (sentence: string) => void }
+  /** The words of the page it is read for (words.ts), written into what is admitted. English where none are given. */
+  words?: Words
 }
 
 /** The most notes a page reads from one account, the most it reads of them in all, and in one answer of a hundred. Past any
@@ -83,7 +86,7 @@ async function openAccount(did: string, deps: AccountDeps) {
 export async function readAccount(spec: { did: string; collection: string; limit: number }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
   const { list, member } = await openAccount(spec.did, deps)
   const { records } = await list(spec.collection, spec.limit)
-  return records.map(r => admit('on the account', { member, collection: spec.collection, uri: r.uri, record: r.value, own: true })).filter((x): x is Admitted<WallItem> => x !== null)
+  return records.map(r => admit('on the account', { member, collection: spec.collection, uri: r.uri, record: r.value, own: true }, deps.words)).filter((x): x is Admitted<WallItem> => x !== null)
 }
 
 /** Every note the account holds, of every kind the membrane draws, the newest first: which kinds it has is asked of its own

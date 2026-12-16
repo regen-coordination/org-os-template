@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import type { Admitted, WallItem } from '../model.ts'
 import { PortalConfigError } from '../config.ts'
 import { admit } from '../membrane.ts'
+import { WORDS, type Words } from '../words.ts'
 
 const KINDS = ['encyclopedia-entry', 'claim-evidence', 'concept-lineage', 'resource', 'signal', 'option-entry'] as const
 
@@ -26,7 +27,7 @@ const notesOf = (v: unknown): Record<string, unknown>[] => { const l = Array.isA
 const facts = new WeakMap<object, { kind: string; subject?: string }>()
 export const ownFacts = (it: object): { kind?: string; subject?: string } => facts.get(it) ?? {}
 
-export function readOwnLibrary(repo: string, limit: number): Admitted<WallItem>[] {
+export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en): Admitted<WallItem>[] {
   const kms = ownFile(repo, 'kms.yaml'), conf = kms === undefined ? {} : read('kms.yaml', kms, parse) as { publish?: { base_url?: unknown } } | null
   const base = typeof conf?.publish?.base_url === 'string' ? conf.publish.base_url.replace(/\/+$/, '') : undefined
   const notes = KINDS.flatMap(kind => {
@@ -38,6 +39,6 @@ export function readOwnLibrary(repo: string, limit: number): Admitted<WallItem>[
       .map(o => ({ kind, note: o, home: home.get(o.id as string)!, ...(base ? { href: `${base}/api/${kind}/${encodeURIComponent(o.id as string)}.json` } : {}) }))
   })
   return notes.sort((a, b) => String(b.note.last_reviewed ?? '').localeCompare(String(a.note.last_reviewed ?? '')))
-    .map(raw => { const it = admit('this group’s own library', raw); if (it) { const d = typeof raw.note.domain === 'string' && raw.note.domain.trim() ? raw.note.domain.replace(/[-_]+/g, ' ').trim() : undefined; facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(d ? { subject: d } : {}) }) } return it })
+    .map(raw => { const it = admit('this group’s own library', raw, W); if (it) { const d = typeof raw.note.domain === 'string' && raw.note.domain.trim() ? raw.note.domain.replace(/[-_]+/g, ' ').trim() : undefined; facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(d ? { subject: d } : {}) }) } return it })
     .filter((x): x is Admitted<WallItem> => x !== null).slice(0, limit)
 }

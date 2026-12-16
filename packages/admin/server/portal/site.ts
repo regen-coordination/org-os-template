@@ -40,7 +40,7 @@ function listFiles(dir: string, rel = ''): string[] {
  *  the title, description and Open Graph tags, and the favicon. `mark` and `ogImage` are files in the repo, copied to
  *  `assets/mark.svg` and `assets/og.<ext>`. `noindex`: a preview's `<meta name="robots" content="noindex, nofollow">`,
  *  for a static server that ignores `_headers`. */
-export interface SiteHead { skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
+export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -49,6 +49,7 @@ const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&
  *  app's own (`/assets/index-….js`). */
 export function writeHead(html: string, head: SiteHead, ogName?: string): string {
   let out = html
+  if (head.lang) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\slang="[^"]*"/g, '')} lang="${esc(head.lang!)}">`)
   if (head.skin) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\sdata-skin(-lock)?="[^"]*"/g, '')} data-skin="${esc(head.skin!)}" data-skin-lock="">`)
   const tags: string[] = []
   if (head.noindex) tags.push('<meta name="robots" content="noindex, nofollow" />')

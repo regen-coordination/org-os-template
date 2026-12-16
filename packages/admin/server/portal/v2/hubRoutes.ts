@@ -63,7 +63,7 @@ function drawn(deps: WallRoutesDeps, wall: WallConfig, html: string, still = fal
   const skin = look ? ` data-skin="plain" data-wall="${esc(wall.theme)}"` : wall.theme === 'instance' ? '' : ` data-skin="${esc(wall.theme)}"`
   const sheet = look ? `<style>${lookCss().replaceAll('/assets/', '/api/wall-look/')}</style>` : ''
   const instance = wall.theme === 'instance' ? '<link rel="stylesheet" href="/instance-skin.css">' : ''
-  return `<!doctype html><html lang="en"${skin}><head><meta charset="utf-8">${still ? `<meta http-equiv="Content-Security-Policy" content="${STILL}">` : ''}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}${sheet}</head><body><div id="root">${html}</div></body></html>`
+  return `<!doctype html><html lang="${esc(wall.lang ?? 'en')}"${skin}><head><meta charset="utf-8">${still ? `<meta http-equiv="Content-Security-Policy" content="${STILL}">` : ''}<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(wall.copy.title)} · preview</title>${sheets}${instance}${sheet}</head><body><div id="root">${html}</div></body></html>`
 }
 
 /** A body, sent as JSON and nothing else (so no page of another site can send one); it is never repeated. */
@@ -182,7 +182,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     let part: WallPart | undefined
     try { const of = looked(); part = (await buildParts(repo, wall, await buildWall(repo, wall, of), of)).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
     if (!part) throw new HttpError(404, 'no such page')
-    return c.html(drawn(deps, wall, drawBoard({ title: wall.copy.title, part, back: `preview#${part.at}` })))
+    return c.html(drawn(deps, wall, drawBoard({ title: wall.copy.title, part, back: `preview#${part.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })))
   })
 
   // the globe's script, where the preview page names it from

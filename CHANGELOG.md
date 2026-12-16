@@ -8,6 +8,20 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+### A portal's page says which language it is in
+
+**Added**
+
+- **A portal file can say `lang: en` at its top.** The page's `lang` is then the file's, and its words are that language's. Only
+  English has words yet: another language is refused by name, never drawn half in English. A file without `lang` draws the
+  same page, byte for byte. The words a translation fills in, and where each shows, are listed in `docs/PORTAL-WORDS.md`.
+
+**Upgrading**
+
+- Nothing to do for a portal file. Code that calls the engine directly: `admit`, `openIndex`, the readers and the page take
+  the words a page is built in as a last, optional argument (`words`), English when it is left out; an index reader has
+  `withWords`. What they gave without it is what they gave before.
+
 ### A source card clears its entries only by a list of what may go out
 
 **Changed. This changes what is published**

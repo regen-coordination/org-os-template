@@ -1,6 +1,6 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
-import { DEFAULT_HEADINGS, isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from './model.ts'
+import { isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './config.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
@@ -10,7 +10,7 @@ import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountNotes, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
-import { unwrittenOn } from '../../show-rule/src/index.mjs'
+import { wordsOf, type Words } from './words.ts'
 import { statesAmount } from '../../show-rule/src/private-fields.mjs'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
@@ -47,100 +47,102 @@ export interface WallDeps {
   preview?: boolean
   /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
   accounts?: Map<string, Promise<RawRecord[]>>
-  members?: MembersReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }) => Admitted<WallItem>[] }
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** "28 Nov 2026, 04:22 UTC" from an ISO time. */
-const readDay = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? 'date unknown' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC` }
+  /** The words to draw in, handed in whole by whoever builds (a test of the words, p7D 16 Dec 2026): otherwise the file's
+   *  `lang`, else English. A file's language is only ever one the engine has words in (shape.ts). */
+  words?: Words
+  members?: MembersReader; funding?: (spec: { show: 'funders' | 'pools' | 'calls'; limit: number }, words?: Words) => Admitted<WallItem>[] }
 
 /** Where a board's content was read, in a reader's words. */
-function fromOf(s: WallConfig['boards'][number]['source'], index?: IndexReader): WallFrom {
+function fromOf(W: Words, s: WallConfig['boards'][number]['source'], index?: IndexReader): WallFrom {
+  const F = W.from
   const dated = (f: WallFrom, what: 'certified' | 'library' | 'index', name?: string): WallFrom => { const at = index?.at?.(what, name); return at ? { ...f, at } : f }
   if ('certified' in s) {
-    const one = dated({ kind: 'certified', words: 'Certified' }, 'certified')
+    const one = dated({ kind: 'certified', words: F.certified }, 'certified')
     if (!s.certified.notes) return one
     // two readings: the board is as old as the older of them
     const other = index?.at?.('index'), at = one.at && other ? (one.at < other ? one.at : other) : undefined
-    return { kind: 'certified', words: 'Certified and libraries', ...(at ? { at } : {}) }
+    return { kind: 'certified', words: F.certifiedAndLibraries, ...(at ? { at } : {}) }
   }
-  if ('library' in s) return 'own' in s.library ? { kind: 'library', words: 'this group’s own library' } : dated({ kind: 'library', words: 'a library’s own files' }, 'library', s.library.name)
-  if ('index' in s) return dated({ kind: 'index', words: 'the network index' }, 'index')
-  if ('shelves' in s) return { kind: 'other', words: 'libraries, each read in its own place' }
-  if ('list' in s) return { kind: 'file', words: s.list.length > 0 && s.list.every(i => i.read !== undefined) ? 'their public pages' : 'this portal’s file' }
-  return { kind: 'other', words: 'members' in s ? 'the group’s own folder' : 'calendar' in s ? 'a public calendar' : 'account' in s ? 'its own account' : 'repository' in s ? 'a public repository' : 'funding' in s ? 'parties’ public pages' : 'portals' in s ? 'other portals' : 'the project record' }
+  if ('library' in s) return 'own' in s.library ? { kind: 'library', words: F.own } : dated({ kind: 'library', words: F.library }, 'library', s.library.name)
+  if ('index' in s) return dated({ kind: 'index', words: F.index }, 'index')
+  if ('shelves' in s) return { kind: 'other', words: F.shelves }
+  if ('list' in s) return { kind: 'file', words: s.list.length > 0 && s.list.every(i => i.read !== undefined) ? F.pages : F.file }
+  return { kind: 'other', words: 'members' in s ? F.folder : 'calendar' in s ? F.calendar : 'account' in s ? F.account : 'repository' in s ? F.repository : 'funding' in s ? F.funding : 'portals' in s ? F.portals : F.project }
 }
+/** A count in the builder's own sentences, which are told to whoever builds and are not the page's words (they stay in English). */
+const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 /** A row's words with a caveat's row mark after them, once: a row that says it already is left as it is. */
 const withRow = (says: string | undefined, row: string | undefined): string | undefined => !row || (says ?? '').split(' · ').includes(row) ? says : [says, row].filter(Boolean).join(' · ')
 
-const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 /** The counts of `opening: reads`: what the snapshot holds that a page may draw. A source with nothing has no count. */
-function readCounts(index: IndexReader, may: (i: Admitted<WallItem>) => boolean): WallCount[] {
-  const c = index.counts!(may), when = (at?: string) => (at ? { when: `read ${readDay(at)}` } : {}), indexed = when(index.at?.('index'))
+function readCounts(W: Words, index: IndexReader, may: (i: Admitted<WallItem>) => boolean): WallCount[] {
+  const C = W.counts, c = index.counts!(may), when = (at?: string) => (at ? { when: C.readWhen(W.readTime(at)) } : {}), indexed = when(index.at?.('index'))
   return [
-    ...(c.groups ? [{ from: 'certified' as const, label: 'Certified accounts', n: c.groups, unit: c.groups === 1 ? 'account read' : 'accounts read', text: `${some(c.updates, 'update')} on their work. ${c.places} ${c.places === 1 ? 'names' : 'name'} a country.`, ...when(index.at?.('certified')) }] : []),
+    ...(c.groups ? [{ from: 'certified' as const, label: C.certifiedLabel, n: c.groups, unit: C.accountsRead(c.groups), text: C.certifiedText(c.updates, c.places), ...when(index.at?.('certified')) }] : []),
     // a library's files have a reading of their own, so only a count of the index alone has its time
-    ...(c.notes ? [{ from: 'library' as const, label: 'Libraries', n: c.notes, unit: c.notes === 1 ? 'note' : 'notes', text: `From ${some(c.publishers + c.libraries, 'library', 'libraries')}, each note in its own place.`, ...(c.libraries ? {} : indexed) }] : []),
-    ...(c.accounts ? [{ from: 'index' as const, label: 'The network index', n: c.accounts, unit: c.accounts === 1 ? 'account read' : 'accounts read', text: 'Their profiles, links and notes.', ...indexed }] : []),
+    ...(c.notes ? [{ from: 'library' as const, label: C.librariesLabel, n: c.notes, unit: C.notes(c.notes), text: C.librariesText(c.publishers + c.libraries), ...(c.libraries ? {} : indexed) }] : []),
+    ...(c.accounts ? [{ from: 'index' as const, label: C.indexLabel, n: c.accounts, unit: C.accountsRead(c.accounts), text: C.indexText, ...indexed }] : []),
   ]
 }
 /** The foot says only what is true of the sources this page has. */
-function footOf(config: WallConfig, boards: BoardModel[], deps: WallDeps): { read: string[]; leftOut: string[] } {
+function footOf(W: Words, config: WallConfig, boards: BoardModel[], deps: WallDeps): { read: string[]; leftOut: string[] } {
   const words = new Map<string, string>()
-  for (const b of boards) if (b.from) words.set(b.from.words, b.from.kind === 'certified' || b.from.kind === 'index' || (b.from.kind === 'library' && b.from.words !== 'this group’s own library') ? `${b.from.words}, through the network’s reading${b.from.at ? `, ${readDay(b.from.at)}` : ''}` : b.from.words)
-  if (config.opening === 'reads' && !boards.some(b => b.from?.kind === 'index')) words.set('counts', `the network’s reading${deps.index?.reading ? `, ${readDay(deps.index.reading.readAt)}` : ''}`)
+  for (const b of boards) if (b.from) words.set(b.from.words, b.from.kind === 'certified' || b.from.kind === 'index' || (b.from.kind === 'library' && b.from.words !== W.from.own) ? W.through(b.from.words, b.from.at ? W.readTime(b.from.at) : undefined) : b.from.words)
+  if (config.opening === 'reads' && !boards.some(b => b.from?.kind === 'index')) words.set('counts', W.theReading(deps.index?.reading ? W.readTime(deps.index.reading.readAt) : undefined))
   const kinds = new Set(boards.map(b => b.from?.kind))
   return { read: [...words.values()], leftOut: [
-    ...(drawsReadGroups(config) && deps.index?.leftOff ? ['Groups that asked to be left off'] : []),
-    ...(kinds.has('certified') ? ['Accounts Certified marks as tests', 'What a group wrote in an update'] : []),
-    ...(boards.some(b => b.kind === 'globe') ? ['Where a group is, closer than about 10 km'] : []),
-    ...(kinds.has('library') || kinds.has('index') || config.boards.some(b => 'certified' in b.source && b.source.certified.notes) ? ['Notes not marked for public use'] : []),
+    ...(drawsReadGroups(config) && deps.index?.leftOff ? [W.leftOut.asked] : []),
+    ...(kinds.has('certified') ? [W.leftOut.tests, W.leftOut.updates] : []),
+    ...(boards.some(b => b.kind === 'globe') ? [W.leftOut.closer] : []),
+    ...(kinds.has('library') || kinds.has('index') || config.boards.some(b => 'certified' in b.source && b.source.certified.notes) ? [W.leftOut.notPublic] : []),
   ] }
 }
 
 /** A board's count at the top, worded as the wall's own drawing words it. */
-function countOf(b: BoardModel): WallCount {
+function countOf(W: Words, b: BoardModel): WallCount {
+  const C = W.counts
   if (!b.shelves) {
     const n = b.items.length, one = n === 1
-    if (n === 0 || !b.items.every(i => i.dated === 'read')) return { label: b.heading, n, unit: 'on this page' }
+    if (n === 0 || !b.items.every(i => i.dated === 'read')) return { label: b.heading, n, unit: C.onPage }
     const quoted = b.items.every(i => /^“[^”]+”$/.test(i.text ?? ''))
-    return { label: b.heading, n, unit: quoted ? `in ${one ? 'its' : 'their'} own words` : 'read', text: `Read from ${one ? 'its' : 'each one’s'} public page.` }
+    return { label: b.heading, n, unit: quoted ? C.inOwnWords(one) : C.read, text: C.readFromPage(one) }
   }
   const libraries = new Set(b.items.map(i => i.library)).size
-  return { label: b.heading, n: b.shelves.length, unit: b.shelves.length === 1 ? 'collection' : 'collections', text: `${some(b.items.length, 'note')} from ${some(libraries, 'library', 'libraries')}, each in its own place.` }
+  return { label: b.heading, n: b.shelves.length, unit: C.collections(b.shelves.length), text: C.notesFrom(b.items.length, libraries) }
 }
 /** The notes of a commons' subjects, for its Collections (the file's order) or its Record (newest reading first, the same day
  *  in the file's order). A note at an address the leave-off list names is not drawn; where it can't be told, it stops. */
-function readShelves(shelves: Shelf[], as: 'collections' | 'record', index?: IndexReader): Admitted<WallItem>[] {
+function readShelves(W: Words, shelves: Shelf[], as: 'collections' | 'record', index?: IndexReader): Admitted<WallItem>[] {
   const notes = shelves.flatMap(s => s.notes.map(note => ({ shelf: s.name, note })))
   if (as === 'record') notes.sort((a, b) => b.note.read.localeCompare(a.note.read))
-  return notes.filter(n => !(n.note.href && index?.off?.(n.note.href)) && !(n.note.account && index?.offAccount?.(n.note.account))).map(n => admit('read for a collection', { as, ...n })).filter((x): x is Admitted<WallItem> => x !== null)
+  return notes.filter(n => !(n.note.href && index?.off?.(n.note.href)) && !(n.note.account && index?.offAccount?.(n.note.account))).map(n => admit('read for a collection', { as, ...n }, W)).filter((x): x is Admitted<WallItem> => x !== null)
 }
 /** What stands beside each subject: its name, lead, how many notes, and the libraries they were read from. */
-function shelvesOf(shelves: Shelf[], items: BoardModel['items']): NonNullable<BoardModel['shelves']> {
+function shelvesOf(W: Words, shelves: Shelf[], items: BoardModel['items']): NonNullable<BoardModel['shelves']> {
   return shelves.flatMap(s => {
     const mine = items.filter(i => i.shelf === s.name)
     const libraries = [...new Set(mine.map(i => i.library).filter((x): x is string => x !== undefined))].map(l => ({ name: l, notes: mine.filter(i => i.library === l).length }))
-    return mine.length === 0 ? [] : [{ name: s.name, ...(s.lead ? { lead: s.lead } : {}), count: `${some(mine.length, 'note')} from ${some(libraries.length, 'library', 'libraries')}`, libraries }]
+    return mine.length === 0 ? [] : [{ name: s.name, ...(s.lead ? { lead: s.lead } : {}), count: W.notesFromLibraries(mine.length, libraries.length), libraries }]
   })
 }
 
 /** The subjects with most notes, each with its count and its libraries, and its newest notes; what is counted is what may be drawn. */
-function collectionsOf(items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']> } {
+function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']> } {
   const by = new Map<string, BoardModel['items']>()
   for (const i of items) if (i.shelf) by.set(i.shelf, [...(by.get(i.shelf) ?? []), i])
   const most = [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, subjects)
   return { items: most.flatMap(([, its]) => its.slice(0, limit)), shelves: most.map(([name, its]) => {
     const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => i.library === l).length })).sort((a, b) => b.notes - a.notes || a.name.localeCompare(b.name))
-    return { name, count: `${some(its.length, 'note')} from ${some(libraries.length, 'library', 'libraries')}`, libraries }
+    return { name, count: W.notesFromLibraries(its.length, libraries.length), libraries }
   }) }
 }
 /** Each note's card, once the page knows it draws it. An address of another's in it is asked of the leave-off list as any is: off,
  *  the line goes; where it can't be told, the build stops. */
-function cardsOf(items: BoardModel['items'], index?: IndexReader): (WallCard | null)[] {
+function cardsOf(W: Words, items: BoardModel['items'], index?: IndexReader): (WallCard | null)[] {
   return items.map(i => {
     const c = cardOf(i)
     if (!c) return null
-    const { href, from, ...rest } = c, read = rest.read ?? (isNoteItem(i) && rest.how === 'read from the network index' ? index?.at?.('index')?.slice(0, 10) : undefined)
+    const { href, from, ...rest } = c, read = rest.read ?? (isNoteItem(i) && rest.how === W.howIndex ? index?.at?.('index')?.slice(0, 10) : undefined)
     return { ...rest, ...(read ? { read } : {}), ...(href && !index?.off?.(href) ? { href } : {}), ...(from && !index?.off?.(from.href) ? { from } : {}) }
   })
 }
@@ -150,10 +152,10 @@ function cardsOf(items: BoardModel['items'], index?: IndexReader): (WallCard | n
 export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string } }
 export async function buildParts(repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> {
   if (deps.audience === 'members' || !isLook(config.theme)) return []
-  const out: WallPart[] = []
+  const out: WallPart[] = [], W = deps.words ?? wordsOf(config.lang)
   for (const b of config.boards) {
     if (!b.page) continue
-    const heading = b.heading ?? DEFAULT_HEADINGS[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading)
+    const heading = b.heading ?? W.headings[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading)
     if (i < 0) continue
     const [k, v] = Object.entries(b.source)[0] as [string, Record<string, unknown>]
     const all = { ...v, limit: Infinity, ...('subjects' in v ? { subjects: Infinity } : {}), ...('notes' in v ? { notes: Infinity } : {}) }
@@ -169,8 +171,12 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
 
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
+  // the page's words (words.ts): what is admitted is written in them, and read back in them; a reader of the index made in
+  // English is made again in them where the file names a language
+  const W = deps.words ?? wordsOf(config.lang), H = W.headings
+  if ((deps.words !== undefined || config.lang !== undefined) && deps.index?.withWords) deps = { ...deps, index: deps.index.withWords(W) }
   let told = false
-  const reading: AccountDeps = { fetch: deps.fetch, reader: deps.reader, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
+  const reading: AccountDeps = { words: W, fetch: deps.fetch, reader: deps.reader, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
   const notesOf = (did: string) => { const had = accounts.get(did); if (had) return had; const now = readAccountNotes(did, reading); accounts.set(did, now); return now }
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
@@ -189,18 +195,18 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   for (const b of config.boards) {
     // a members' board on a public page: dropped before its source is read, or, where its file says so, a lock and a sentence
     if (b.layer === 'member' && !forMembers) {
-      if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
+      if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? H[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
       continue
     }
     // a space is read only in a signed-in member's own session, never by a build, the members' one too (8 Dec 2026): its board is
     // the lock, or nothing, and nothing of the space (not its address) is in what the build makes
     if ('space' in b.source) {
-      const heading = b.heading ?? DEFAULT_HEADINGS[b.kind]
+      const heading = b.heading ?? H[b.kind]
       deps.say?.(`“${heading}” reads a space: it is read only in a member's own session, never in a build${b.locked ? ', so the page shows its lock' : ', and it has no locked sentence, so it is left out'}`)
       if (b.locked) boards.push({ kind: b.kind, heading, variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
       continue
     }
-    const base = { kind: b.kind, heading: b.heading ?? DEFAULT_HEADINGS[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
+    const base = { kind: b.kind, heading: b.heading ?? H[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(W, b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
     // no page shows an amount but the note's own group's (a holding default, 29 Nov 2026): what states one is kept out before
@@ -209,9 +215,9 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     let paid = 0
     const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
     if ('development' in s) board = { ...base, items: [], standing: readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }), ...(b.alongside ? { alongside: readList({ list: b.alongside }) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch) }
-    else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
+    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
+    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch, W) }
+    else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
       if (!deps.index) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
@@ -220,10 +226,10 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
       const r = deps.index.reading
-      if (b.kind === 'latest' && r?.firstReading) board.lead = [`This is the first reading of the network (${readDay(r.readAt)}): nothing has an order of publishing yet. Until the next reading, these are the notes by the date each gives itself.`, b.lead].filter(Boolean).join(' ')
+      if (b.kind === 'latest' && r?.firstReading) board.lead = [W.firstReading(W.readTime(r.readAt)), b.lead].filter(Boolean).join(' ')
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => readMembers(repo, n)))(s.members) }
-    else if ('library' in s && 'own' in s.library) board = { ...base, items: readOwnLibrary(repo, s.library.limit) }
+    else if ('library' in s && 'own' in s.library) board = { ...base, items: readOwnLibrary(repo, s.library.limit, W) }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
       if (!r) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
@@ -231,12 +237,12 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     }
     else if ('funding' in s) {
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
-      board = { ...base, items: deps.funding(s.funding) }
+      board = { ...base, items: deps.funding(s.funding, W) }
     }
     else if ('account' in s) {
       const { did, collection, limit } = s.account
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
-        : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r)).filter((x): x is Admitted<WallItem> => x !== null) }
+        : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null) }
     }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
@@ -247,10 +253,10 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if ('account' in s && s.account.collection === undefined && b.kind === 'notes') board.items = every.slice(0, s.account.limit)
     // a network's collections, or an account's own: the subjects with most notes of those this page may draw, and the newest of each
     const by = 'index' in s ? s.index : 'account' in s ? s.account : undefined
-    if (b.kind === 'collections' && by) { const c = collectionsOf(board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
-    if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(config.shelves!, board.items) }
+    if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
+    if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
     if (look) {
-      const cards = cardsOf(board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
+      const cards = cardsOf(W, board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
       // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)
       if (board.items.some(it => caveatRowOf(it))) board = { ...board, says: board.items.map((it, i) => withRow(cards[i]?.review ?? undefined, caveatRowOf(it))) }
     }
@@ -258,7 +264,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? readOwnLibrary(repo, Infinity).filter(i => !isNoteItem(i) || (may ??= nameCheck())(noteTitle(i))) : 'account' in s ? every : board.items, theirs = cardsOf(listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? readOwnLibrary(repo, Infinity, W).filter(i => !isNoteItem(i) || (may ??= nameCheck())(noteTitle(i))) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...ownFacts(i), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(withRow(i.meta, caveatRowOf(i)) ? { says: withRow(i.meta, caveatRowOf(i)) } : {}) }))
@@ -267,7 +273,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
     }
     // said once for the board, of every note its table holds, else of those it draws (p7D, 12 Dec 2026, R-d)
-    const caveats = unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
+    const caveats = W.unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
     if (caveats) board = { ...board, caveats }
     // what whoever builds a page from an account should know of its notes: counts, never a title
     if ('account' in s && s.account.collection === undefined) {
@@ -281,6 +287,6 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
-  const opening = config.opening === 'reads' ? readCounts(deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= nameCheck())(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(b)) : undefined
-  return { name: config.name, theme: config.theme, copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
+  const opening = config.opening === 'reads' ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= nameCheck())(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
+  return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

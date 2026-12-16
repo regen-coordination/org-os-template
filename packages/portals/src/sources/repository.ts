@@ -4,11 +4,12 @@
 import type { Admitted, WallItem } from '../model.ts'
 import { PortalConfigError } from '../config.ts'
 import { admit } from '../membrane.ts'
+import { WORDS, type Words } from '../words.ts'
 
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const HEADERS = { accept: 'application/vnd.github+json', 'user-agent': 'org-os-portal' }
 
-export async function readRepository(slug: string, fetchFn: typeof fetch): Promise<Admitted<WallItem>[]> {
+export async function readRepository(slug: string, fetchFn: typeof fetch, W: Words = WORDS.en): Promise<Admitted<WallItem>[]> {
   const bad = (why: string): never => { throw new PortalConfigError(`repository ${slug}: ${why}`) }
   if (!SLUG.test(slug)) bad('must be owner/name')
   const api = `https://api.github.com/repos/${slug}`
@@ -23,5 +24,5 @@ export async function readRepository(slug: string, fetchFn: typeof fetch): Promi
   const rel = await get(`${api}/releases/latest`)
   const release = rel.status === 200 ? await rel.json() as Record<string, unknown> : undefined
   const why = 'a public repository' as const
-  return (['address', 'licence', 'release'] as const).map(field => admit(why, { field, repo, ...(release ? { release } : {}) })).filter((x): x is Admitted<WallItem> => x !== null)
+  return (['address', 'licence', 'release'] as const).map(field => admit(why, { field, repo, ...(release ? { release } : {}) }, W)).filter((x): x is Admitted<WallItem> => x !== null)
 }

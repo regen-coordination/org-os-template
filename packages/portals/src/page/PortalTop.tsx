@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useWords } from './words.tsx'
 
 /** The organisation the top names: its mark, if it has one, and its name. */
 export interface OrgMark { name: string; mark: string | null }
@@ -32,7 +33,7 @@ const MenuLines = () => (
  *  until then. What it does is admin's comment's: the wordmark, the sections as links, Members to the Hub's sign-in,
  *  and under 900px a native Menu disclosure that Esc and a followed link close. */
 export function PortalTop({ org, nav, members, links = [] }: { org: OrgMark; nav: PortalNavItem[]; members: string | null; links?: { name: string; href: string }[] }) {
-  const [open, setOpen] = useState(false)
+  const W = useWords(), [open, setOpen] = useState(false)
   const summary = useRef<HTMLElement>(null)
   const close = (refocus: boolean) => { setOpen(false); if (refocus) summary.current?.focus() }
   const navLinks = nav.map(n => <a key={n.id} className="portal-nav-a" href={`#${n.id}`}>{n.name}</a>)
@@ -42,14 +43,14 @@ export function PortalTop({ org, nav, members, links = [] }: { org: OrgMark; nav
         <span className="portal-seal" aria-hidden="true">{org.mark ? <img src={org.mark} alt="" /> : <Seal />}</span>
         <span className="portal-name">{org.name}</span>
       </span>
-      <nav className="portal-nav" aria-label="The portal">
+      <nav className="portal-nav" aria-label={W.portalNav}>
         {navLinks}
         {links.map(l => <a key={l.href} className="portal-link" href={l.href}>{l.name} →</a>)}
-        {members !== null && <a className="btn secondary portal-members" href={members}>Members</a>}
+        {members !== null && <a className="btn secondary portal-members" href={members}>{W.members}</a>}
         {(nav.length > 0 || links.length > 0) && (
           <details className="portal-menu" open={open} onToggle={e => setOpen(e.currentTarget.open)}
             onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.preventDefault(); close(true) } }}>
-            <summary ref={summary} className="btn ghost icon" aria-label="Menu"
+            <summary ref={summary} className="btn ghost icon" aria-label={W.menu}
               onClick={e => { e.preventDefault(); setOpen(o => !o) }}>
               <MenuLines />
             </summary>

@@ -14,7 +14,7 @@ import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './beginFrom.ts'
 
 /** The page's head: its skin, its title and its description. */
-export interface PageHead { skin?: string; title?: string; description?: string }
+export interface PageHead { /** The page's language, where its file names one (words.ts). */ lang?: string; skin?: string; title?: string; description?: string }
 
 /** What the builder hands in: the parts of a site the engine does not make. */
 export interface SiteWriter {
@@ -45,7 +45,7 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}) })
   const json = JSON.stringify(model, null, 2)
   const body = drawWall(model)
-  const head: PageHead = { ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
+  const head: PageHead = { ...(wall.lang !== undefined ? { lang: wall.lang } : {}), ...(isLook(wall.theme) ? { skin: 'plain' } : wall.theme !== 'instance' ? { skin: wall.theme } : {}), title: wall.copy.title, description: wall.copy.headline }
   writer.page({ json, head, body, realm: `${wall.copy.title} portal` })
   const site = join(b.out, 'site')
   if (loadsGlobe(body)) { mkdirSync(join(site, 'assets'), { recursive: true }); writeFileSync(join(site, GLOBE_PATH), globeScript()) }
@@ -56,7 +56,7 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   if (audience === 'public' && !b.preview && carriesArrangement(wall)) writeFileSync(join(site, ARRANGEMENT_FILE), publishedArrangement(wall))
   // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
   for (const p of parts) {
-    const page = readFileSync(join(site, 'portal.html'), 'utf8'), drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}` })
+    const page = readFileSync(join(site, 'portal.html'), 'utf8'), drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
     const i = page.indexOf(body), html = `${page.slice(0, i)}${drawn}${page.slice(i + body.length)}`.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(`${p.title} · ${wall.copy.title}`)}</title>`)
     if (i < 0) throw new Error('the page was not found in what was written')
     writer.check(html); writeFileSync(join(site, p.file), html)
