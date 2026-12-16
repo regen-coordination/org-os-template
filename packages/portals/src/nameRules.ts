@@ -32,6 +32,19 @@ export function namesCountOf(file: PeopleFile): { looked: number; left: number }
   return { looked: namesOf(file).length + handlesOf(file).length, left: file.people.filter(p => p.handle === '' && !/\s/.test((p.full_name ?? '').trim())).length }
 }
 
+/** Where on a drawn page a name from the list stands, by kind of place and how many: its words (each run of text between
+ *  tags), links (an href, src, srcset, action or poster) and other attributes. Each piece is read by the page check itself,
+ *  so what is counted is what it refuses; a name it finds only across pieces is counted once in the words. Counts only,
+ *  never the name (0.3.1, item B). */
+export function pagePlacesOf(file: PeopleFile, html: string): { words: number; links: number; other: number } {
+  const hit = (piece: string) => pageNameProblems(piece, file, {}).length > 0
+  const out = { words: 0, links: 0, other: 0 }
+  for (const t of html.split(/<[^>]*>/)) if (t.trim() !== '' && hit(t)) out.words++
+  for (const m of html.matchAll(/([A-Za-z_:][-A-Za-z0-9_:.]*)="([^"]*)"/g)) if (hit(`<x a="${m[2]}">`)) out[/^(href|src|srcset|action|poster)$/i.test(m[1]!) ? 'links' : 'other']++
+  if (out.words + out.links + out.other === 0 && pageNameProblems(html, file, {}).length > 0) out.words = 1
+  return out
+}
+
 /** What is wrong with a drawn page: a name from the file in its text or an attribute. Says where, never who. */
 export function pageProblemsOf(file: PeopleFile, html: string): string[] {
   return pageNameProblems(html, file, {})

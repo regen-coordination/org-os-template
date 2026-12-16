@@ -25,7 +25,7 @@ export interface SiteWriter {
    *  and the instance's own look where the wall wears it. */
   page(page: { json: string; head: PageHead; body: string; realm: string }): void
   /** Refuses a drawn page that names somebody; every board's own page goes through it before it is written. */
-  check(html: string): void
+  check(html: string, file?: string): void
   /** Last: what a members' build seals and a static one trims. */
   finish(): void
 }
@@ -72,7 +72,7 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   for (const p of parts) {
     const drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
     const html = boardPageOf(readFileSync(join(site, 'portal.html'), 'utf8'), body, drawn, `${p.title} · ${wall.copy.title}`)
-    writer.check(html); writeFileSync(join(site, p.file), html)
+    writer.check(html, p.file); writeFileSync(join(site, p.file), html)
   }
   writer.finish()
   return { warnings: warningsOf(wall, bare) }

@@ -16,7 +16,7 @@ export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'rep
   /** A file of the package's assets/, by its path there: 'page.css', 'wall.css', 'wall-globe.js', 'fonts/<file>'. */
   asset: (path: string) => Promise<Uint8Array>
   /** Refuses a drawn page that names somebody, by throwing: every page goes through it before it is kept. */
-  check?: (html: string) => void
+  check?: (html: string, file?: string) => void
 }
 
 const utf8 = new TextEncoder(), text = new TextDecoder()
@@ -44,7 +44,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   // the page in its frame, its head written, checked before anything of it is kept
   const sheets = await Promise.all(SHEETS.map(async n => text.decode(await b.asset(n))))
   const html = writeHead(shellOf(await Promise.all(sheets.map(versionOf))), { ...siteHeadOf(headOf(wall)), ...(b.preview ? { noindex: true } : {}) }).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
-  check(html)
+  check(html, 'portal.html')
   const kept = b.preview ? 'members' : 'public'
   SHEETS.forEach((n, i) => put(`assets/${n}`, sheets[i]!))
   for (const f of fontsNamedIn(sheets[0]!)) put(`assets/${f}`, await b.asset(`fonts/${f}`))
@@ -67,7 +67,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   for (const p of parts) {
     const drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
     const one = boardPageOf(page, body, drawn, `${p.title} · ${wall.copy.title}`)
-    check(one); put(p.file, one)
+    check(one, p.file); put(p.file, one)
   }
   // static: the page is the index too, only what it uses stays under assets/, and each kept font's licence goes beside it
   put('index.html', page)

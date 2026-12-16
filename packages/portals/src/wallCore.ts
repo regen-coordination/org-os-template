@@ -184,6 +184,15 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
   return out
 }
 
+/** Whether a note may be drawn: ONE rule over all of it a page shows of another's words, its title, the words beside it,
+ *  and its links (its own, its card's and its card's source), each as the page check reads them (0.3.1, item A, from the
+ *  first real use: a link holding a listed name refused the whole page, where the title rule read the title alone). */
+export function noteMayShow(may: NameCheck, i: WallItem): boolean {
+  if (!may(noteTitle(i))) return false
+  const card = cardOf(i)
+  return [i.meta, i.href, card?.href, card?.from?.href, card?.from?.host].every(w => w === undefined || w === '' || may(w))
+}
+
 /** The board sources whose items are words somebody wrote: an account's, the index's, a library's, the certified record's
  *  and the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases. A page
  *  that draws any of them is built only with a names list to check them against (p7D, 16 Dec 2026: the README's promise
@@ -311,8 +320,14 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-    // a note's title is the one thing on a page another group wrote: it is checked against the people file (LD-2026-055 item 5)
-    if (board.items.some(i => isNoteItem(i))) { may ??= nameCheck(); board = { ...board, items: board.items.filter(i => !isNoteItem(i) || may!(noteTitle(i))) } }
+    // a note is another group's words: its title, the words beside it and its links are checked against the names list, by
+    // one rule (LD-2026-055 item 5; 0.3.1, item A), and what it leaves out is counted, never named
+    if (board.items.some(i => isNoteItem(i))) {
+      may ??= nameCheck()
+      const notes = board.items.filter(i => isNoteItem(i)).length, kept = board.items.filter(i => !isNoteItem(i) || noteMayShow(may!, i)), out = board.items.length - kept.length
+      if (out > 0) deps.say?.(`“${base.heading}”: ${out} of its ${notes.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words beside it or a link`)
+      board = { ...board, items: kept }
+    }
     // the account's notes, once those a page may not show are out: a limit counts only what it draws
     const every = board.items
     if ('account' in s && s.account.collection === undefined && b.kind === 'notes') board.items = every.slice(0, s.account.limit)
@@ -329,7 +344,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W).filter(i => !isNoteItem(i) || (may ??= nameCheck())(noteTitle(i))) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...(disk?.ownFacts(i) ?? {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(withRow(i.meta, caveatRowOf(i)) ? { says: withRow(i.meta, caveatRowOf(i)) } : {}) }))
@@ -352,6 +367,6 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
-  const opening = config.opening === 'reads' ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && (may ??= nameCheck())(noteTitle(i)))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
+  const opening = config.opening === 'reads' ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
   return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }
