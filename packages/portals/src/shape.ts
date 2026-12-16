@@ -70,7 +70,9 @@ export interface WallConfig {
   lang?: string
   copy: WallCopy
   boards: BoardSpec[]
-  publish?: { target: 'github-pages'; repo: string; url: string }
+  /** Where the page is published: on GitHub Pages from a repository, or at an address alone, the group's to host there
+   *  (portals 0.3.0: a page taken away from the website goes on any static host). */
+  publish?: { target: 'github-pages'; repo: string; url: string } | { target?: undefined; repo?: undefined; url: string }
   audience: 'public' | 'members'
   /** An https page where a group asks not to be shown. Never an address or a number (LD-2026-054 item 5). */
   leaveOff?: string
@@ -354,10 +356,11 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   let publish: WallConfig['publish']
   if (top.publish !== undefined) {
     const p = mapping(top.publish, 'publish', ['target', 'repo', 'url'])
-    oneOf(p.target, ['github-pages'] as const, 'publish.target')
-    const repo = text1(p.repo, 'publish.repo'); if (!SLUG.test(repo)) bad(`publish.repo ${show(repo)} must be owner/name`)
+    if (p.target === undefined && p.repo !== undefined) bad('publish.repo needs target: github-pages, the only place a repository is published to')
+    if (p.target !== undefined) oneOf(p.target, ['github-pages'] as const, 'publish.target')
+    const repo = p.target === undefined ? undefined : text1(p.repo, 'publish.repo'); if (repo !== undefined && !SLUG.test(repo)) bad(`publish.repo ${show(repo)} must be owner/name`)
     const url = text1(p.url, 'publish.url'); if (!HTTPS.test(url)) bad(`publish.url ${show(url)} must be an https:// address`)
-    publish = { target: 'github-pages', repo, url }
+    publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }
   }
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
   const about = top.about === undefined ? undefined : text1(top.about, 'about')

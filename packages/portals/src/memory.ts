@@ -6,7 +6,7 @@ import { drawBoard, drawWall } from './page/draw.ts'
 import { isLook } from './model.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
-import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
+import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
 export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo'> {
   /** The folder the wall's own files are read from, where `disk` is handed in; none in a browser. */
@@ -42,7 +42,9 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   const kept = b.preview ? 'members' : 'public'
   SHEETS.forEach((n, i) => put(`assets/${n}`, sheets[i]!))
   for (const f of fontsNamedIn(sheets[0]!)) put(`assets/${f}`, await b.asset(`fonts/${f}`))
-  put('_headers', HEADERS[kept])
+  const wellKnown = wellKnownOf(wall, b.preview)
+  put('_headers', wellKnown !== undefined ? `${HEADERS[kept]}${WELL_KNOWN_HEADERS}` : HEADERS[kept])
+  if (wellKnown !== undefined) put(WELL_KNOWN, wellKnown)
   put('robots.txt', ROBOTS[kept])
   for (const [path, bytes] of pictures.files) put(path, bytes)
   if (pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))

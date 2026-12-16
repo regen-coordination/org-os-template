@@ -133,6 +133,10 @@ export interface Words {
   newestOfRead: (read: number) => string
   /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
   previewNoProfile: string
+  /** Said by a publish dry run of a file whose publish is an address alone (0.3.0). */
+  addressOnly: (url: string) => string
+  /** Said by a publish of such a file, which it refuses: there is nowhere for it to send the page. */
+  addressOnlyNotPublished: (url: string) => string
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -260,6 +264,8 @@ const en: Words = {
   toMetadata: 'The link leads to this dataset\'s metadata.',
   newestOfRead: read => `The newest of the first ${number(read)} datasets read from the account: it holds more than were read.`,
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
+  addressOnly: url => `this portal gives an address only: the page is the group's to host at ${url}, and nothing is sent anywhere`,
+  addressOnlyNotPublished: url => `this portal gives an address only, so a publish has nowhere to send it: the page is the group's to host at ${url}, and nothing is sent anywhere`,
 }
 
 /** The languages the engine has words for. A portal file's `lang` must be one of them. */

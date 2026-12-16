@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
+import { WORDS } from '@org-os/portals/words'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { mkdtempSync } from './made.ts'
 
@@ -51,6 +52,10 @@ describe('the github-pages target, a dry run', () => {
     const m = stageGithubPages({ wall: wall(), site: site(), out: out() })
     expect(m).toMatchObject({ named: false, repo: '<owner>/<public-repository>', url: 'https://<owner>.github.io/<public-repository>/' })
     expect(m.note).toContain('names no public repository yet')
+  })
+  it('refuses a wall whose publish is an address alone, in the engine\'s own sentence: the page is the group\'s to host there (portals 0.3.0)', () => {
+    const w = wall('publish: { url: "https://example.org/org-os/" }\n')
+    expect(() => stageGithubPages({ wall: w, site: site(), out: out() })).toThrow(`portals/org-os.yaml: ${WORDS.en.addressOnly('https://example.org/org-os/')}`)
   })
   it('refuses a members wall: GitHub Pages cannot gate', () => {
     const o = out()

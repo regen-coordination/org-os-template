@@ -14,13 +14,14 @@ import { parseWallConfig } from './shape.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
 import { buildSite } from './build.ts'
-import { engineWriter, listFiles } from './site.ts'
+import { engineWriter, listFiles, wellKnownOf } from './site.ts'
 import { pageProblemsOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
 import { PUBLICATION, publicationOf } from './discover.ts'
+import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
        portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>]
@@ -69,7 +70,8 @@ async function build(rest: string[], io: Io): Promise<void> {
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined
   const index = f.v.index !== undefined ? openIndex(resolve(io.cwd, f.v.index), leaveOff ? { leaveOff } : {}) : undefined
   const preview = f.on.has('preview')
-  const writer = engineWriter({ out, audience: 'public', preview, static: true, check })
+  const wellKnown = wellKnownOf(wall, preview)
+  const writer = engineWriter({ out, audience: 'public', preview, static: true, check, ...(wellKnown !== undefined ? { wellKnown } : {}) })
   const { warnings } = await buildSite({ repo, wall, audience: 'public', preview, out, writer, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), static: true, ...(people ? { names: () => titleRuleOf(people) } : {}), ...(index ? { index } : {}) })
   for (const w of warnings) io.err(`note: ${w}`)
   const files = listFiles(out)
@@ -122,8 +124,11 @@ function tile(rest: string[], io: Io): void {
 function publish(rest: string[], io: Io): void {
   const f = flags(rest, { 'dry-run': 'switch', repo: 'value' })
   if (f.name === undefined) refuse('publish needs a portal name')
-  if (!f.on.has('dry-run')) refuse('this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record')
   const wall = wallOf(resolve(io.cwd, f.v.repo ?? '.'), f.name!)
+  const alone = wall.audience === 'public' && wall.publish !== undefined && wall.publish.target === undefined ? wall.publish.url : undefined
+  if (alone !== undefined && !f.on.has('dry-run')) throw new Error(wordsOf(wall.lang).addressOnlyNotPublished(alone))
+  if (!f.on.has('dry-run')) refuse('this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record')
+  if (alone !== undefined) io.out(wordsOf(wall.lang).addressOnly(alone))
   const record = publicationOf(wall)
   if (record === null) refuse(wall.audience !== 'public' ? `${wall.file} is a members portal: it is not published` : `${wall.file} names no address to publish at: add publish: { url: https://… }`)
   io.out(`the ${PUBLICATION} record a publish would write to the group's account (nothing is written):`)

@@ -3,6 +3,7 @@
  *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
 import { drawsReadGroups, type WallConfig } from './shape.ts'
+import { wellKnownPublication } from './discover.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
 import { isLook, type WallModel } from './model.ts'
 
@@ -12,6 +13,15 @@ export const HEADERS = {
   public: '/*\n  Referrer-Policy: no-referrer\n',
 }
 export const ROBOTS = { members: 'User-agent: *\nDisallow: /\n', public: 'User-agent: *\nAllow: /\n' }
+
+/** Where a public static build keeps its publication's address, when its file keeps one (0.3.0, p7D 16 Dec 2026): what ties
+ *  the page to its account's record. Never in a preview or a members' build. */
+export const WELL_KNOWN = '.well-known/site.standard.publication'
+/** The one `_headers` block that has a server say it as plain text. */
+export const WELL_KNOWN_HEADERS = `/${WELL_KNOWN}\n  Content-Type: text/plain; charset=utf-8\n`
+/** What a build of this wall writes there, or undefined when it writes nothing: a public file with a publication, no preview. */
+export const wellKnownOf = (wall: WallConfig, preview: boolean): string | undefined =>
+  wall.audience === 'public' && !preview && wall.publication !== undefined ? wellKnownPublication(wall.publication) : undefined
 
 /** The page's head: its skin, its title and its description. */
 export interface PageHead { /** The page's language, where its file names one (words.ts). */ lang?: string; skin?: string; title?: string; description?: string }

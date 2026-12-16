@@ -3,13 +3,13 @@
  *  alike, which is why the two write the same files. The Hub's own skins (house, bare, rc, plain, instance) stay with the
  *  Hub's app, and the command refuses them. */
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { SiteWriter } from './build.ts'
-import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, writeHead, type SiteHead } from './siteCore.ts'
+import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, WELL_KNOWN, WELL_KNOWN_HEADERS, writeHead, type SiteHead } from './siteCore.ts'
 
-export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, writeHead, type SiteHead } from './siteCore.ts'
+export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 
@@ -39,7 +39,8 @@ export function usedBy(site: string): Set<string> {
  *  sheets and their fonts. `check` reads the finished page before anything is written, and throws to refuse it. With
  *  `static` the page is also the site's index, only what it uses stays under assets/, and the model is not left beside it.
  *  `more` lets a builder add what is its own (the Hub's Function, its members' seal) before the static trim. */
-export function engineWriter(o: { out: string; audience: 'public' | 'members'; preview: boolean; static?: boolean; check: (html: string) => void; more?: { page?: (realm: string) => void; finish?: () => void } }): SiteWriter {
+export function engineWriter(o: { out: string; audience: 'public' | 'members'; preview: boolean; static?: boolean; check: (html: string) => void; wellKnown?: string; more?: { page?: (realm: string) => void; finish?: () => void } }): SiteWriter {
+  if (o.wellKnown !== undefined && (o.audience !== 'public' || o.preview || !o.static)) throw new Error(`${WELL_KNOWN} is written by a static build only, and only a public build that is no preview`)
   const site = join(o.out, 'site')
   const kept = o.preview ? 'members' : o.audience
   return {
@@ -70,6 +71,8 @@ export function engineWriter(o: { out: string; audience: 'public' | 'members'; p
       const kept = listFiles(site).filter(rel => rel.startsWith('assets/') && rel.endsWith('.woff2'))
       for (const l of new Set(kept.map(rel => LICENCE_OF(rel.slice('assets/'.length))))) cpSync(join(ASSETS, 'fonts', l), join(site, 'assets', l))
       unlinkSync(join(site, 'api', 'portal.json')); rmdirSync(join(site, 'api'))
+      // the publication's address, where the file keeps one (0.3.0): the page tied to its account's record
+      if (o.wellKnown !== undefined) { mkdirSync(join(site, '.well-known'), { recursive: true }); writeFileSync(join(site, WELL_KNOWN), o.wellKnown); appendFileSync(join(site, '_headers'), WELL_KNOWN_HEADERS) }
     },
   }
 }
