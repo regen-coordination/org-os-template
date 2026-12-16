@@ -24,6 +24,14 @@ from admin with what they test, which ask for a part by its name, resolved throu
 `npm run typecheck` is `tsc` on this folder's `tsconfig.json` (sources and tests), with TypeScript pinned at admin's exact
 version; Validate runs it before the tests. No script here reaches a path outside this folder (`tests/own.test.ts`).
 
+**When a dependency changes here** (a checklist, so it is not missed a third time):
+
+- A dependency, devDependency or peer added to or changed in this `package.json` means **the Hub's lock is written again
+  in the same commit**: `npm install --package-lock-only --prefix packages/admin`. The Hub's lock keeps a copy of this
+  package's entry, and `packages/admin/tests/portal/engine.install.test.ts` (C1) fails until the two agree. The diff
+  must show only this package's entry changing.
+- This folder's own lock is written the same way (`--package-lock-only`); nothing is installed to write either.
+
 **One React in anything that renders together.** Admin's Vite and Vitest settings say `dedupe: ['react', 'react-dom']`: what
 the Hub draws of the engine's is drawn with the Hub's React, in its bundle and its tests. What is drawn to a string on
 the server must be drawn by a file here, start to end, as `src/installed.ts` does: a component of this folder passed to
