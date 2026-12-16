@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "description": "What a page may show, from records that are already public. Leans on the floor (toolkit-framework) and never copies it.",
-  "exports": { ".": "./src/index.mjs", "./namespace": "./src/namespace.mjs" },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./namespace": "./src/namespace.mjs",
+    "./caveat": "./src/caveat.mjs",
+    "./edition": "./src/edition.mjs",
+    "./leave-off": "./src/leave-off.mjs",
+    "./private-fields": "./src/private-fields.mjs"
+  },
   "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test" }
 }
