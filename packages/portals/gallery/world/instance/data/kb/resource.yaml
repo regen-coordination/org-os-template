@@ -1,0 +1,32 @@
+# The invented instance's own notes of this kind (its home records).
+{
+ "entries": {
+  "rb-8": {
+   "id": "rb-8",
+   "title": "Planting plan for the north beds",
+   "domain": "seed-keeping",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-08"
+  },
+  "rb-9": {
+   "id": "rb-9",
+   "title": "Seed swap sign-up sheet",
+   "domain": "seed-keeping",
+   "public_use": "reviewed-for-guidance",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-05"
+  },
+  "rb-10": {
+   "id": "rb-10",
+   "title": "A held note, never drawn",
+   "domain": "soil",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "held",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-04"
+  }
+ }
+}
