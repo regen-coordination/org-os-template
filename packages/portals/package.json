@@ -52,7 +52,8 @@
   },
   "scripts": {
     "test": "node --experimental-strip-types --import ./scripts/no-network-setup.mjs --test \"tests/*.test.ts\" && vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "build:dist": "node scripts/build-dist.mjs"
   },
   "dependencies": {
     "yaml": "^2.6.0"

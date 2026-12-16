@@ -127,3 +127,29 @@ the wall and the build of its site; step 6 the starters, the shelf renamed colle
 
 **Stays in admin for good** (the Hub's door to the package): `server/portal/v2/hubRoutes.ts`, `screen.ts`,
 `screenBuild.ts`, `server/serve.ts`'s mount, `app/src/pages/PortalScreen.tsx`, `app/src/api.ts`.
+
+## Published as `@org-os/portals`
+
+This folder's package file stays private, version 0.0.0, with its exports on the `.ts` sources, so the Hub reads the
+source and never a built file. The published package is written by `npm run build:dist` (after `npm ci` here) into
+`dist/`, ignored by git, and packed from there (`npm pack ./dist`), never from this folder:
+
+- **JavaScript and declarations** in `dist/src/` (and `dist/bin/`, once the engine's command lives in `bin/`), compiled
+  by the engine's pinned TypeScript with its own tsconfig and `rewriteRelativeImportExtensions`. The declarations'
+  `./x.ts` paths are written as `./x.js` too.
+- **The seam by name.** `src/showRule.ts` reaches the show rule by path; its template beside it,
+  `src/showRule.dist.ts.in`, has the same lines with each path turned into the name the show rule exports it by
+  (`@org-os/show-rule`, `/caveat`, `/edition`, `/leave-off`, `/private-fields`). The build compiles a staging copy of the
+  source with the template in the seam's place, type-checked against the show rule's own dist build. The template is
+  not compiled or checked as it is.
+- **What it carries**: `assets/` (the stylesheet, the globe's script, the fonts with their OFL licences), `starters/`,
+  `WORDS.md`, this README and the repository's MIT LICENSE.
+- **Its package file**: version 0.1.0, MIT, `files`, exports to the built JavaScript and its types, `bin` from this
+  package file's when it has one, `@org-os/show-rule` and `yaml` as dependencies by name, react and react-dom as peers,
+  Node 22.13 or later. No `publishConfig`.
+
+The build refuses, and says why, if anything built still names a `.ts` file, a path leaving the package (a seam with no
+template) or a package its package file does not name. `tests/dist.test.ts` builds it into a group's layout in a
+temporary folder, beside the show rule's dist, and holds: the template to the seam line for line, the published seam to
+the source's names and values, every exported path loading by name, a strict type check of all of them with nothing
+skipped, and the carried files to the source's bytes.
