@@ -107,6 +107,12 @@ jobs:
         working-directory: packages/org-os-kms
         run: npm test
 
+      # The needs and offers pack: its cut keeps contact_route and intro_wanted out of every public record. No install
+      # of its own; js-yaml comes from the root's.
+      - name: Needs-offers pack tests
+        working-directory: packages/org-os-needs-offers
+        run: npm test
+
       # The shared AT Proto core's one guarded reader (line c): kms and the Hub read public addresses through it.
       - name: AT Proto core tests
         working-directory: packages/atproto-core

@@ -87,6 +87,9 @@ test('a public need record has no contact_route and no intro_wanted, and still v
   // asked with the schema: since the floor's 11 Dec rule, a field the schema does not declare never leaves at all)
   const probe = fw.toRecord({ visibility: 'public', contact_route: 'X', intro_wanted: true }, 'x.need', { schema: 'need' });
   assert.equal(probe.contact_route, 'X'); assert.equal(probe.intro_wanted, true);
+  // and asked with no schema, the floor alone keeps both out: neither is a field the default schema declares
+  const bare = fw.toRecord({ visibility: 'public', contact_route: 'X', intro_wanted: true }, 'x.need');
+  assert.equal(bare.contact_route, undefined); assert.equal(bare.intro_wanted, undefined);
 });
 
 test('an offer is cut the same way', () => {
