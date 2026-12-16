@@ -1,7 +1,8 @@
-# The engine's 0.4.0: one matcher, one gate (design note, for the product architect's read before code)
+# The engine's 0.4.0: one matcher, one gate (design note)
 
-LD-2026-084 point 1. Branch `release/portals-04-1`, on 0.3.2's tip (not 0.3.1's, so the page-under-a-path fix stays).
-This note is the first commit; nothing else is written until it is read.
+LD-2026-084 point 1. Branch `release/portals-04-1`, on 0.3.2's tip. Read whole and accepted by the product architect
+(16 Dec 2026, 23:45Z), with three answers and five conditions (A–E), written in below. 0.4.0 is the matcher and the
+gate only (D): what was "beside the gate" is 0.4.1, on its own branch.
 
 ## 1. One matcher, in the show rule
 
@@ -20,20 +21,17 @@ Three callers, none keeping any matching of its own:
 - the file gate.
 
 `pageNameProblems` and `nameHits` become thin callers that only say where. The show rule goes to 0.2.0 and the engine
-needs it at that version; publishing it is Luiz's act, and it comes before the engine's.
+needs it at that version (E): it is released first, by Luiz, and the engine's install proof installs it from its
+release file.
 
-One change of behaviour, named: the page check becomes as strict as the title rule is today (accents folded, either
-order, handles).
+One change of behaviour, named and ruled yes: the page check becomes as strict as the title rule is today (accents
+folded, either order, handles).
 
 ## 2. One list handed in
 
-Names and handles, as today, plus never-show words. The page check already takes a `deny` list; nothing gives it one
-yet. Options for how a group writes it:
-- **(a)** a second file, `--never <file>`;
-- **(b)** marked lines in the one names file, where a line starting with `!` is a word that must never show.
-
-**I recommend (b):** one file, one flag, and an empty list is still a list. The Hub's people file gains the same thing
-as a `never:` list.
+Names and handles, as today, plus never-show words, in the one names file (ruled): a line `never: <word>` is a word
+that must never show, one word included. One file, one flag, and an empty list is still a list. In the Hub, the never-
+show words are the portal file's `deny` list, which the page check already reads.
 
 A one-word name stays not looked for unless it is written as a never-show word. The count line says three numbers:
 names and handles looked for, words that never show, and one-word names not looked for.
@@ -58,8 +56,8 @@ fails is left out and counted, never named.
 a first name, drawn just before one opening with the last name, makes the name though each passed (a). Then:
 - The builder keeps, for each page, the strings it drew in order: board titles, subjects, labels and items.
 - When the gate refuses a page, it asks the matcher over each adjacent pair of those strings, joined by a space.
-- The later string of the first pair that hits is left out and counted. If that string is a board's title, the earlier
-  item goes instead. The page is then drawn again.
+- Each round leaves out the later string of EVERY pair that hits (B). If that string is a board's title, the earlier
+  item goes instead. The page is then drawn again. What this leaves out has its own number in the build line.
 - After three rounds, or when no pair hits, a refusal is a bug, and the refusal says so.
 - The gate names a pair by position, never by the name.
 - Test: two invented notes, one ending in an invented first name and the next opening with the last. The page is
@@ -73,10 +71,13 @@ every file that holds words before anything is written:
 - the well-known file;
 - a tile's files before they are packed.
 
+Which files it reads (A): every file it can decode as text (UTF-8, no NUL), not a list of endings; it skips only the
+package's own shipped assets, proven byte-equal to the package's copy by hash.
+
 Only then does it write, in one move:
 - **To disk** (the command and the Hub): into a fresh sibling folder, then renamed into `<out>/site`. A refused build
-  leaves nothing, and `<out>` holds only what it held before. The open question is an `<out>/site` that is already
-  there: refuse it, as now, or replace it whole in the same move. I recommend refusing.
+  leaves nothing, and `<out>` holds only what it held before. An `<out>/site` that is already there is refused, never
+  replaced (ruled).
 - **To a tile** (`portals tile`): the gated set is what gets packed.
 - **To memory** (the browser and the Hub's preview): the set is handed back only after the gate.
 
@@ -113,7 +114,7 @@ answer.
   `renameSync`, `mkdirSync` or `unlinkSync` outside the gate, `new` and `beginFrom`, naming the module. That way a new
   writer has to be a decision.
 
-## Beside the gate (from the brief, not designed here)
+## 0.4.1, on its own branch (D): what was beside the gate
 
 - Calendar and repository boards read through the guarded reader.
 - The browser reader's body read races the abort.
@@ -122,10 +123,6 @@ answer.
 - `publish` keeps the kept form of the address.
 - An encoded dot at an address's end.
 
-At READY, the brief's checklist (1–10, A–K, and the U, V and Q leads) is answered item by item.
-
-## Before code, three calls
-
-1. The names-list form: (b) marked `!` lines, as recommended, or (a) a second file.
-2. The page check made as strict as the title rule (accents, either order, handles): yes or no.
-3. An `<out>/site` that is already there: refused (recommended) or replaced whole.
+Before any release question, every pilot rebuilds its page and reports the drawn and left-out counts before and
+after, counts only (C). At READY, the brief's checklist (1–10, A–K, and the U, V and Q leads) is answered item by
+item: closed by the gate, moved to 0.4.1, or not done and why.
