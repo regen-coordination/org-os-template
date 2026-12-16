@@ -47,8 +47,48 @@ describe('a note whose link holds a listed name is left out, as one whose title 
     const shown = JSON.stringify(model)
     for (const t of ['Note a', 'Note d']) expect(shown).toContain(t)
     for (const t of ['Note b', 'Note c']) expect(shown).not.toContain(t)
-    expect(said).toContain('“Its notes”: 2 of its 4 notes are not drawn: the name check refused a title, the words beside it or a link')
+    expect(said).toContain('“Its notes”: 2 of its 4 notes are not drawn: the name check refused a title, the words or names beside it, or an address')
     expect(said.join('\n')).not.toMatch(/quillfeather/i)
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
+  })
+})
+
+/** Swarm U, F1 and F6 (p7D, 16 Dec 2026): ONE matcher. The note rule asks the page check's own matcher of each part of a note,
+ *  so a name the page check finds (words apart, joined by a hyphen or an underscore, or run together as a slug writes it)
+ *  is found by the rule first; a link is read percent-decoded as well; the reversed order and a handle the rule looks for
+ *  besides. Every name and address is invented. */
+describe('the note rule finds every form the page check finds (swarm U, F1 and F6)', () => {
+  const may = titleRuleOf(peopleOfNames('Ada Quillfeather\n@wren.example\n'))
+  it('refuses each form of the name a page check would refuse, in a title or an address', () => {
+    for (const t of [
+      'Notes by Ada Quillfeather', 'ada-quillfeather', 'ADA_QUILLFEATHER', 'https://kb.example/notes/adaquillfeather',
+      'https://kb.example/notes/quillfeatherada', 'https://kb.example/notes/quillfeather-ada',
+      'https://kb.example/notes/ada%20quillfeather', 'https://kb.example/notes/ada%2Dquillfeather', 'https://kb.example/%61da-quillfeather',
+      'https://kb.example/@wren.example', 'Ádá Quillfeather',
+    ]) expect(may(t), t).toBe(false)
+    for (const t of ['Notes on soil', 'https://kb.example/notes/ada', 'https://kb.example/notes/quillfeathering', 'https://kb.example/%ZZbad']) expect(may(t), t).toBe(true)
+  })
+  it('whatever the rule lets through, the page check lets through: every form above drawn alone passes or both refuse', () => {
+    const people = peopleOfNames('Ada Quillfeather\n')
+    for (const t of ['https://kb.example/notes/adaquillfeather', 'Ada-Quillfeather', 'soil', 'https://kb.example/notes/ada']) {
+      const page = `<p>${t}</p><a href="${t}">x</a>`
+      if (titleRuleOf(people)(t)) expect(pageProblemsOf(people, page), t).toEqual([])
+    }
+  })
+  it('on a notes board and on a collections board alike, a note whose address runs the name together is left out and counted, and the page passes', async () => {
+    const run = (kind: string, url: string) => {
+      const held = { [`${KB}.resource`]: [note('a', { url: 'https://kb.example/notes/soil' }), note('e', { url })] }
+      const r = reader(); const json = r.json.bind(r)
+      r.json = async (u, g, o) => { const q = new URL(u).searchParams; return q.get('collection') === `${KB}.resource` ? { json: { records: held[`${KB}.resource`].map((value, i) => ({ uri: `at://${DID}/${KB}.resource/${i}`, value })) } } : json(u, g, o) }
+      const w = parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n  - kind: ${kind}\n    heading: Its notes\n    source: { account: { did: "${DID}", limit: 10${kind === 'collections' ? ', subjects: 3' : ''} } }\n`, 'x')
+      const said: string[] = []
+      return buildWall(mkdtempSync(join(tmpdir(), 'portals-links-')), w, { fetch: offline, reader: r, names: () => titleRuleOf(people), say: s => said.push(s) }).then(m => ({ m, said }))
+    }
+    for (const kind of ['notes', 'collections']) for (const url of ['https://kb.example/notes/adaquillfeather', 'https://ada_quillfeather.kb.example/seed', 'https://kb.example/notes/ada%2Dquillfeather']) {
+      const { m, said } = await run(kind, url)
+      expect(JSON.stringify(m), `${kind} ${url}`).not.toContain('Note e')
+      expect(said.some(l => /1 of its 2 notes is not drawn/.test(l)), `${kind} ${url}: ${said.join(' | ')}`).toBe(true)
+      expect(pageProblemsOf(people, drawWall(m)), `${kind} ${url}`).toEqual([])
+    }
   })
 })

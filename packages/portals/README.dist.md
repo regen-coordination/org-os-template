@@ -81,8 +81,10 @@ subject is a tile, its first notes on its face, that opens its own page, the sub
 table draws them. A subject is drawn by its label where the portal file gives one, on the board's source:
 `library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`, each label checked as every word
 the page draws; else by its slug, hyphens as spaces and its first letter raised. A label no note carries is said by the
-build, never refused. A public build reads a subject from the published copy only; a preview
-may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
+build, never refused. A subject or label that holds a name on the names list, or is nothing but hyphens and spaces,
+is left out, its notes kept under their other subjects, and the build counts it. A subject board opens on its tiles,
+or on its table with `variant: table`; no other variant is taken. A public build reads a subject from the published
+copy only; a preview may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
 the instance's own library by subject, and a public build leaves it out and says so.
 
 ## In a browser
@@ -112,7 +114,9 @@ partly written `<out>/site/`: empty that folder before you build again. It refus
   without `--names`, before anything is read; an empty list is a list. The build says how many names it looked for and,
   as a name of one word is not looked for, how many it left out, never which;
 - a names list given with `--names` that cannot be read: write it first;
-- a page that would name somebody on the names list;
+- a page that would name somebody on the names list. A note is not what refuses it: a note whose title, the words and
+  names drawn beside it, or any address it carries holds a listed name (words apart, joined by hyphens or
+  underscores, run together as an address writes them, in either order, or percent-encoded) is left out and counted;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
 - a members' portal: this command builds the public view only;

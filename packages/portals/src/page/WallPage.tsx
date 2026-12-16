@@ -291,7 +291,7 @@ const FILTERS = ['all', 'updates', 'notes'] as const
  *  the board's order) and FIND_KINDS kinds (by name), where there are two or more; the browser's own find finds a word. */
 function FindTable({ id, board, of }: { id: string; board: BoardModel; of?: OpenOf | undefined }) {
   const W = useWords(), rows = board.find ?? []
-  const subjects = [...new Set(rows.map(r => r.subject).filter((v): v is string => !!v))].slice(0, FIND_SUBJECTS)
+  const subjectsOf = (r: (typeof rows)[number]) => r.subjects ?? (r.subject ? [r.subject] : []), subjects = [...new Set(rows.flatMap(subjectsOf))].slice(0, FIND_SUBJECTS)
   const kinds = [...new Set(rows.map(r => r.kind).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b)).slice(0, FIND_KINDS)
   const radios = (legend: string, all: string, k: 's' | 'k', values: string[]) => values.length > 1 && (
     <fieldset className="wall-find-f"><legend>{legend}</legend>
@@ -306,8 +306,8 @@ function FindTable({ id, board, of }: { id: string; board: BoardModel; of?: Open
       <div className="wall-table-f" tabIndex={0} role="region" aria-label={W.find.label(board.heading)}>
         <table className="wall-table"><thead><tr>{W.find.heads.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => {
-            const s = r.subject ? subjects.indexOf(r.subject) : -1, k = r.kind ? kinds.indexOf(r.kind) : -1, it = r.card !== undefined ? board.items[r.card] : undefined
-            return <tr key={i} className={['wall-fr', s >= 0 ? `wall-fs-${s}` : '', k >= 0 ? `wall-fk-${k}` : ''].filter(Boolean).join(' ')}>
+            const s = subjectsOf(r).map(x => subjects.indexOf(x)).filter(x => x >= 0), k = r.kind ? kinds.indexOf(r.kind) : -1, it = r.card !== undefined ? board.items[r.card] : undefined
+            return <tr key={i} className={['wall-fr', ...s.map(x => `wall-fs-${x}`), k >= 0 ? `wall-fk-${k}` : ''].filter(Boolean).join(' ')}>
               <td>{r.href ? <a href={r.href}>{r.title}</a> : r.title}{it && <Open it={it} of={of} />}</td><td>{r.kind}</td><td>{r.subject}</td><td>{r.library}</td><td>{r.date && W.when(r.dated && datedIn(W, r.dated), W.day(r.date.slice(0, 10)))}</td><td>{r.says}</td></tr>
           })}</tbody></table>
       </div>

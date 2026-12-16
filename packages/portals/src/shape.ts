@@ -118,7 +118,9 @@ const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', '
 
 /** Whether a wall draws groups or notes the page read for itself, from groups who never asked to be on it: any board that
  *  reads the network's snapshot or index, whatever of it, and any list that says a group's page was read. */
-export const drawsReadGroups = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => 'certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('list' in b.source && b.source.list.some(i => i.read !== undefined)) || ('library' in b.source && !('own' in b.source.library)))
+/** Whether a page draws groups that did not ask to be on it. A board drawn only in a preview counts only for a preview: a
+ *  public build leaves it out before it is read (swarm V 9). */
+export const drawsReadGroups = (w: WallConfig, o: { preview?: boolean } = {}): boolean => w.opening === 'reads' || w.boards.some(b => (o.preview === true || b.preview !== true) && ('certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('list' in b.source && b.source.list.some(i => i.read !== undefined)) || ('library' in b.source && !('own' in b.source.library))))
 
 const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/
 /** The page where a group asks to be left off: a plain https page, with nothing in its address that is a person's: no
@@ -336,6 +338,8 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
     if (!layer && 'space' in out.source) bad(`${at}: only a board with layer: member reads a space`)
     if (b.variant !== undefined) out.variant = oneOf(b.variant, variantsOf(kind, theme), `${at}.variant`)
+    // a library's own subjects in a look are drawn as tiles or as a table; any other variant would be silently overridden (swarm V 8)
+    if (out.variant !== undefined && out.variant !== 'tiles' && out.variant !== 'table' && (LOOK_THEMES as readonly string[]).includes(theme) && 'library' in out.source && 'own' in out.source.library && out.source.library.subjects !== undefined) bad(`${at}.variant: a library's own subjects are drawn as tiles or as a table; ${out.variant} is neither`)
     if (b.heading !== undefined) out.heading = text1(b.heading, `${at}.heading`)
     if (b.lead !== undefined) out.lead = text1(b.lead, `${at}.lead`)
     if (b.page !== undefined) {

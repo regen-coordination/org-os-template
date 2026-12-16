@@ -176,8 +176,8 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     return c.body(new Uint8Array(fontFile(f)), 200, { 'content-type': 'font/woff2' })
   })
 
-  // a board's own page, beside the preview that names it
-  app.get('/api/walls/:name/:file{board-[0-9]+\\.html}', async c => {
+  // a board's own page and a subject's (swarm V 10), beside the preview that names them
+  app.get('/api/walls/:name/:file{board-[0-9]+(?:-[0-9]+)?\\.html}', async c => {
     const wall = wallOf(c.req.param('name'))
     let part: WallPart | undefined
     try { const of = looked(); part = (await buildParts(repo, wall, await buildWall(repo, wall, of), of)).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }

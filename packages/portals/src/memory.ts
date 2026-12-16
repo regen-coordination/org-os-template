@@ -32,7 +32,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   const { wall } = b
   if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
   // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
-  const written = writtenSourcesOf(wall)
+  const written = writtenSourcesOf(wall, { preview: b.preview === true })
   // without a names list the core refuses first, in its own sentence, before anything is read
   if (b.check === undefined && b.names !== undefined && written.length > 0) throw new PortalConfigError(`${wall.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no page check to read the page against the names list: nothing is read`)
   const check = b.check ?? (() => {})

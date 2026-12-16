@@ -2,7 +2,7 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
-import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
@@ -29,7 +29,7 @@ export interface DiskSources {
   hasDevelopment(repo: string): boolean
   readDevelopment(repo: string, id: string): Admitted<{ word: Standing; layer: string }>
   readPortals(repo: string, names: string[], self: string): Admitted<WallItem>[]
-  readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean; labels?: Record<string, string> }): Admitted<WallItem>[]
+  readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean; labels?: Record<string, string>; subjects?: boolean }): Admitted<WallItem>[]
   /** What the library read told of each item it gave: its kind and subject. */
   ownFacts(it: object): { kind?: string; subject?: string }
   readMembers(repo: string, name: string): Admitted<WallItem>[]
@@ -106,7 +106,7 @@ function footOf(W: Words, config: WallConfig, boards: BoardModel[], deps: WallDe
   if (config.opening === 'reads' && !boards.some(b => b.from?.kind === 'index')) words.set('counts', W.theReading(deps.index?.reading ? W.readTime(deps.index.reading.readAt) : undefined))
   const kinds = new Set(boards.map(b => b.from?.kind))
   return { read: [...words.values()], leftOut: [
-    ...(drawsReadGroups(config) && deps.index?.leftOff ? [W.leftOut.asked] : []),
+    ...(drawsReadGroups(config, { preview: deps.preview === true }) && deps.index?.leftOff ? [W.leftOut.asked] : []),
     ...(kinds.has('certified') ? [W.leftOut.tests, W.leftOut.updates] : []),
     ...(boards.some(b => b.kind === 'globe') ? [W.leftOut.closer] : []),
     ...(kinds.has('library') || kinds.has('index') || config.boards.some(b => 'certified' in b.source && b.source.certified.notes) ? [W.leftOut.notPublic] : []),
@@ -142,14 +142,16 @@ function shelvesOf(W: Words, shelves: Shelf[], items: BoardModel['items']): NonN
 }
 
 /** The subjects with most notes, each with its count and its libraries, and its newest notes; what is counted is what may be drawn. */
+const fixedOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']> } {
   // a note sits in each of its subjects (a library's own may have several, item J); in one, its shelf
   const by = new Map<string, BoardModel['items']>()
   for (const i of items) for (const s of i.subjects ?? (i.shelf ? [i.shelf] : [])) by.set(s, [...(by.get(s) ?? []), i])
-  const most = [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, subjects)
+  // ties by a fixed comparison (code points), never the machine's locale: two machines build the same bytes (swarm V 7)
+  const most = [...by].sort((a, b) => b[1].length - a[1].length || fixedOrder(a[0], b[0])).slice(0, subjects)
   return { items: [...new Set(most.flatMap(([, its]) => its.slice(0, limit)))], shelves: most.map(([name, its]) => {
     // a library's own notes name no library: they are the group's own, one library, listed by no name
-    const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => (i.library ?? '') === l).length })).sort((a, b) => b.notes - a.notes || a.name.localeCompare(b.name))
+    const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => (i.library ?? '') === l).length })).sort((a, b) => b.notes - a.notes || fixedOrder(a.name, b.name))
     return { name, count: W.notesFromLibraries(its.length, libraries.length), libraries: libraries.filter(l => l.name !== '') }
   }) }
 }
@@ -164,10 +166,29 @@ function cardsOf(W: Words, items: BoardModel['items'], index?: IndexReader): (Wa
   })
 }
 
-/** A row of a library's own table: a note as the table draws it, its kind and subject the library's (item J). */
+/** A library's own subjects under the one rule (swarm U F2, V 1 and 4): a subject (its label, where the file gives one)
+ *  holding a listed name, or of nothing but separators, is taken out of each note's subjects; the note stays under its
+ *  others. Counts only, never which: distinct subjects refused, notes with an empty one. */
+function keepSubjects(items: WallItem[], may: () => NameCheck, disk: DiskSources | undefined): { names: number; empty: number } {
+  const refused = new Set<string>()
+  let empty = 0
+  for (const it of items) {
+    // the subject a row of the table says (its first, or 0.3.0's one where the board names none) follows what is kept
+    const f = disk?.ownFacts(it) as { subject?: string } | undefined
+    if (!it.subjects) { if (f?.subject !== undefined && !may()(f.subject)) { refused.add(f.subject); delete f.subject } continue }
+    const kept = it.subjects.filter(s => { if (s.trim() === '') { empty++; return false } if (!may()(s)) { refused.add(s); return false } return true })
+    if (kept.length > 0) { it.subjects = kept; if (f) f.subject = kept[0]! }
+    else { delete it.subjects; if (f) delete f.subject }
+  }
+  return { names: refused.size, empty }
+}
+const keptOwn = <T extends WallItem>(items: T[], may: () => NameCheck, disk: DiskSources | undefined): T[] => { keepSubjects(items, may, disk); return items }
+
+/** A row of a library's own table: a note as the table draws it, its kind the library's and ALL its subjects, as the tiles
+ *  count them (item J; swarm V 6). */
 function ownRowOf(i: WallItem, disk: DiskSources | undefined): WallFind {
-  const says = withRow(i.meta, caveatRowOf(i))
-  return { title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...(disk?.ownFacts(i) ?? {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(says ? { says } : {}) }
+  const says = withRow(i.meta, caveatRowOf(i)), facts = disk?.ownFacts(i) ?? {}
+  return { title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...facts, ...(i.subjects?.length ? { subject: i.subjects.join(' · '), subjects: i.subjects } : {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(says ? { says } : {}) }
 }
 
 /** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
@@ -191,7 +212,8 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     out.push({ ...(model.preview ? { preview: true as const } : {}), file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
   }
-  // a subject drawn as a tile opens its own page: all of that subject's notes, under every rule of the page (item J)
+  // a subject drawn as a tile opens its own page: all of that subject's notes, under every rule of the page (item J); its
+  // way back leads to its board, the anchor the page has (swarm V 10)
   for (const b of config.boards) {
     const heading = b.heading ?? W.headings[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading && x.subjectTiles)
     if (i < 0 || !('library' in b.source)) continue
@@ -205,7 +227,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
       const file = `board-${i + 1}-${n + 1}.html`
       s.href = file
       const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
-      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     })
   }
   return out
@@ -217,7 +239,10 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
 export function noteMayShow(may: NameCheck, i: WallItem): boolean {
   if (!may(noteTitle(i))) return false
   const card = cardOf(i)
-  return [i.meta, i.href, card?.href, card?.from?.href, card?.from?.host].every(w => w === undefined || w === '' || may(w))
+  // every part of it a page may draw (its title as drawn, the words beside it, the names it is drawn under, its links) and
+  // its record's own addresses, drawn or not, so a note gets one answer on every board (swarm U, F2 and F4)
+  return [i.title, i.text, i.meta, i.library, i.shelf, i.href, card?.title, card?.library, card?.subject, card?.href, card?.from?.href, card?.from?.host, ...noteLinks(i)]
+    .every(w => w === undefined || w === '' || may(w))
 }
 
 /** The board sources whose items are words somebody wrote: an account's, the index's, a library's, the certified record's
@@ -226,9 +251,10 @@ export function noteMayShow(may: NameCheck, i: WallItem): boolean {
  *  kept); the instance's own words (list, development, portals) need none, and members and space are never read by a
  *  public build. `opening: reads` counts what the index holds, so it is the index's. */
 export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository'] as const
-export function writtenSourcesOf(config: WallConfig): string[] {
+export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = {}): string[] {
   const kinds = new Set<string>()
-  for (const b of config.boards) for (const k of Object.keys(b.source)) if ((WRITTEN_SOURCES as readonly string[]).includes(k)) kinds.add(k)
+  // a board drawn only in a preview is left out of a public build before it is read: it is none of that build's (swarm V 9)
+  for (const b of config.boards) if (o.preview === true || b.preview !== true) for (const k of Object.keys(b.source)) if ((WRITTEN_SOURCES as readonly string[]).includes(k)) kinds.add(k)
   if (config.opening === 'reads') kinds.add('index')
   if ((config.shelves ?? []).some(x => x.notes.length > 0)) kinds.add('shelves')
   return [...kinds]
@@ -247,7 +273,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
   // asked first, before anything is read: a public page of notes or records people wrote is built only against a names list
-  if (!forMembers && !deps.names) { const written = writtenSourcesOf(config); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
+  if (!forMembers && !deps.names) { const written = writtenSourcesOf(config, { preview: deps.preview === true }); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
   // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
   // the Hub names its own sentence for a missing index (noIndex) and keeps it a refusal; this rule is the command's and the memory build's
   const unindexed = deps.preview === true && !deps.index && deps.noIndex === undefined, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
@@ -337,7 +363,10 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => disk!.readMembers(repo, n)))(s.members) }
     else if ('library' in s && 'own' in s.library) {
-      const labels = s.library.labels, items = disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true, ...(labels ? { labels } : {}) })
+      const labels = s.library.labels, items = disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true, subjects: s.library.subjects !== undefined, ...(labels ? { labels } : {}) })
+      const out = keepSubjects(items, () => (may ??= nameCheck()), disk)
+      if (out.names > 0) deps.say?.(`“${base.heading}”: ${out.names} subject${out.names === 1 ? ' is' : 's are'} not drawn: the name check refused ${out.names === 1 ? 'its name' : 'their names'}`)
+      if (out.empty > 0) deps.say?.(`“${base.heading}”: ${out.empty} note${out.empty === 1 ? ' carries' : 's carry'} a subject of nothing but separators, which is no subject`)
       // a label no note carries is said, never refused (p7D, 16 Dec 2026): the file may be written before its notes
       for (const [slug, label] of Object.entries(labels ?? {})) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`“${base.heading}”: the label for “${slug}”: no note carries that subject`)
       board = { ...base, items }
@@ -365,7 +394,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (board.items.some(i => isNoteItem(i))) {
       may ??= nameCheck()
       const notes = board.items.filter(i => isNoteItem(i)).length, kept = board.items.filter(i => !isNoteItem(i) || noteMayShow(may!, i)), out = board.items.length - kept.length
-      if (out > 0) deps.say?.(`“${base.heading}”: ${out} of its ${notes.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words beside it or a link`)
+      if (out > 0) deps.say?.(`“${base.heading}”: ${out} of its ${notes.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`)
       board = { ...board, items: kept }
     }
     // the account's notes, once those a page may not show are out: a limit counts only what it draws
@@ -376,7 +405,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
     // a library's own subjects, in a look: each a tile that opens its own page (item J); the switch offers them and the table
-    if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: 'tiles' }
+    if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: b.variant === 'table' ? 'table' : 'tiles' }
     if (look) {
       const cards = cardsOf(W, board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
       // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)
@@ -386,7 +415,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ownRowOf(i, disk))

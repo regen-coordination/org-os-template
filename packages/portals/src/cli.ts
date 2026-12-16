@@ -15,7 +15,7 @@ import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
 import { buildSite } from './build.ts'
 import { engineWriter, listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
-import { namesCountOf, pagePlacesOf, pageProblemsOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
+import { namesCountOf, pagePlacesOf, pageProblemsOf, placesSaid, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
@@ -69,7 +69,7 @@ async function build(rest: string[], io: Io): Promise<void> {
   // which file and which kind of place, and how many; never the name (0.3.1, item B)
   const check = (html: string, file = 'portal.html') => {
     if (!people || pageProblemsOf(people, html).length === 0) return
-    const at = pagePlacesOf(people, html), where = [at.words && `in its words (${at.words})`, at.links && `in links (${at.links})`, at.other && `in other attributes (${at.other})`].filter(Boolean).join(', ')
+    const where = placesSaid(pagePlacesOf(people, html))
     refuse(`a page would name somebody on the names list: site/${file}, ${where}. The build stops there, and a board's own page found after the page was written leaves it in the out folder: empty that folder before you build again. Change the words or the link that hold the name`)
   }
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined

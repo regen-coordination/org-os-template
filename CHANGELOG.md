@@ -39,6 +39,18 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   refuses), so the collection starter's printed line no longer needs `--index`.
 - The published README says where a library's own notes are read from (`data/kb/` and `public/api/`) and which command
   writes `public/api/` (`org-os-kms publish --apply`).
+- From two second reads of 0.3.1 (swarm U and V): one name matcher. The note rule asks the page check's own matcher of
+  each part of a note, so every form the page check finds (words apart, hyphenated, run together as an address slug
+  writes them) is found first, and a link is read percent-decoded as well; it reads the names a note is drawn under and
+  its record's own addresses, drawn or not, so a note gets one answer on every board. A subject or label holding a listed
+  name, or made only of separators, is left out and counted. The library's table shows every subject of a note, as
+  its tiles count them; subjects with as many notes are ordered by a fixed comparison, never the machine's locale. A
+  board drawn only in a preview is no written source of a public build. A subject board takes `variant: table`, or
+  refuses another variant in a sentence. A portal file that names no subjects builds the page and json 0.3.0 built
+  (held by a test with 0.3.0's sha256).
+- In the Hub: a subject's page staged for GitHub Pages leads back to `index.html` (its link went to `portal.html`, a
+  404 there), and every page's way back lands on its board's anchor; the Hub's preview opens a subject's page; a page the
+  Hub refuses for a name says which file and which kind of place, as the command does.
 
 ### The portals engine: a publish with the address alone
 

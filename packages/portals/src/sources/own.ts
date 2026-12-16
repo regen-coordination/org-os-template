@@ -37,7 +37,9 @@ const subjectsOf = (d: unknown, labels: Map<string, string>): string[] => [...ne
 
 /** `preview`: a subject the published copy does not carry may be read from the note's own record (data/kb), as a page
  *  looked at and never published may show it; a public build reads the published copy only. */
-export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en, o: { preview?: boolean; labels?: Record<string, string> } = {}): Admitted<WallItem>[] {
+/** `subjects`: the board names subjects (item J); without it a note's subject is read as 0.3.0 read it, so a page that names
+ *  none builds the same bytes (swarm V 5). */
+export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en, o: { preview?: boolean; labels?: Record<string, string>; subjects?: boolean } = {}): Admitted<WallItem>[] {
   const labels = new Map(Object.entries(o.labels ?? {}).map(([k, v]) => [subjectKey(k), v]))
   const kms = ownFile(repo, 'kms.yaml'), conf = kms === undefined ? {} : read('kms.yaml', kms, parse) as { publish?: { base_url?: unknown } } | null
   const base = typeof conf?.publish?.base_url === 'string' ? conf.publish.base_url.replace(/\/+$/, '') : undefined
@@ -52,7 +54,11 @@ export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en,
   return notes.sort((a, b) => String(b.note.last_reviewed ?? '').localeCompare(String(a.note.last_reviewed ?? '')))
     .map(raw => {
       const it = admit('this group’s own library', raw, W)
-      if (it) {
+      if (it && !o.subjects) {
+        const d = typeof raw.note.domain === 'string' && raw.note.domain.trim() ? raw.note.domain.replace(/[-_]+/g, ' ').trim() : undefined
+        facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(d ? { subject: d } : {}) })
+      }
+      else if (it) {
         const subjects = subjectsOf(raw.note.domain, labels).length > 0 || !o.preview ? subjectsOf(raw.note.domain, labels) : subjectsOf(raw.home.domain, labels)
         facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(subjects[0] ? { subject: subjects[0] } : {}) })
         if (subjects.length > 0) it.subjects = subjects

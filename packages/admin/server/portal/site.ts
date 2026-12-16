@@ -14,6 +14,7 @@ import type { WallConfig } from '@org-os/portals/shape'
 import { buildSite, type SiteWriter } from '@org-os/portals/build'
 import { engineWriter, HEADERS, listFiles, ROBOTS, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
+import { pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
 import { ACCOUNT_READER } from './v2/accountReader.ts'
 import { titleRule } from './v2/titles.ts'
@@ -132,6 +133,15 @@ export function builtSite(out: string): { page: string; model: string; sealed: b
   return { page: part('PAGE'), model: part('MODEL'), sealed: true }
 }
 
+/** The Hub's check of a drawn page, as the command's: a name from the people file refuses it, saying which file and which
+ *  kind of place, how many, never the name (swarm U, F5). */
+export function pageCheckOf(people: PeopleFile): (html: string, file?: string) => void {
+  return (html, file = 'portal.html') => {
+    if (pageNameProblems(html, people, {}).length === 0) return
+    throw new SanitiseError([`a person's name in ${file}: ${placesSaid(pagePlacesOf(people, html))}`])
+  }
+}
+
 /** A wall (`portal: 2`) as a site: its model read through the membrane (v2/wall.ts), drawn on the server and served
  *  as plain HTML with the app's stylesheet and none of its script (the client would draw the first shape's page
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
@@ -139,18 +149,18 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   const { repo, wall, audience } = opts
   // the name check of every page, from this instance's people file, read when the page is first written: the engine never reads it
   let peopleFile: ReturnType<typeof readPeople> | undefined
-  const check = (html: string) => { const problems = pageNameProblems(html, peopleFile!, {}); if (problems.length) throw new SanitiseError(problems) }
+  const check = (html: string, file?: string) => pageCheckOf(peopleFile!)(html, file)
   // a wall in one of the six looks is written by the engine, with nothing of the app: the same files the portals command
   // writes (P2, portals 0.1.0). The Hub adds only what is its own: the Function beside a site that is not static, and
   // the seal of a members' build. The Hub's own skins keep the app's page below.
   if (isLook(wall.theme)) {
     const people = peoplePath(repo)
-    const look = (html: string) => {
+    const look = (html: string, file?: string) => {
       if (peopleFile === undefined) {
         if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
         peopleFile = readPeople(repo, people)
       }
-      check(html)
+      check(html, file)
     }
     // a static public build carries the publication's address in its well-known file, as the command's does (0.3.0)
     const wellKnown = opts.static && audience === 'public' ? wellKnownOf(wall, opts.preview) : undefined

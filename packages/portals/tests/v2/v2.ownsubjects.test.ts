@@ -7,6 +7,8 @@ import { buildParts, buildWall, type WallDeps } from '@org-os/portals/wall'
 import { drawBoard, drawWall } from '../../src/page/draw.ts'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { DISK } from '../../src/disk.ts'
+import { pageProblemsOf, peopleOfNames, titleRuleOf } from '../../src/nameRules.ts'
+import { drawsReadGroups } from '../../src/shape.ts'
 import { mkdtempSync } from './made.ts'
 
 /** Item J (p7D, 16 Dec 2026, from the Catalunya and practice pilots): a library's own notes grouped by subject, where a note
@@ -135,4 +137,69 @@ describe('a board drawn only in a preview, and the collection starter reading th
     expect(() => wall('{ own: true, limit: 2, labels: { a: B } }')).toThrow(/labels.*only with subjects/)
     expect(() => wall('{ own: true, subjects: 2, limit: 2, labels: { a: "" } }')).toThrow(/labels/)
   })
+  it('a subject or a label holding a listed name is left out, with its notes\' place in it, and counted; one of separators only is none (swarm U F2, V 1 and 4)', async () => {
+    const people = peopleOfNames('Ada Quillfeather\n'), said: string[] = []
+    const notes = [n('a', ['lower-valley', 'ada-quillfeather'], '2026-12-05'), n('b', 'adaquillfeather', '2026-12-04'), n('c', '---', '2026-12-03'), n('d', 'estuary', '2026-12-02')]
+    const cfg = wall('{ own: true, subjects: 5, limit: 3, labels: { estuary: "Ada Quillfeather\'s estuary" } }')
+    const d = deps({ names: () => titleRuleOf(people), say: l => { said.push(l) } }), r = library(notes), model = await buildWall(r, cfg, d), b = model.boards[0]!
+    expect(b.shelves?.map(s => s.name)).toEqual(['Lower valley'])
+    expect(b.items.map(i => i.title).sort()).toEqual(['Note a'])
+    expect(said.some(l => /“Its subjects”: 3 subjects are not drawn: the name check refused their names/.test(l)), said.join(' | ')).toBe(true)
+    expect(said.some(l => /“Its subjects”: 1 note carries a subject of nothing but separators, which is no subject/.test(l)), said.join(' | ')).toBe(true)
+    const parts = await buildParts(r, cfg, model, d)
+    expect(pageProblemsOf(people, drawWall(model))).toEqual([])
+    for (const p of parts) expect(pageProblemsOf(people, drawBoard({ title: 'Riverbend Library', part: p, back: 'portal.html' })), p.file).toEqual([])
+  })
+  it('the table shows every subject of a note, as the tiles count it (swarm V 6)', async () => {
+    const b = (await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2 }'), deps())).boards[0]!
+    expect(b.find?.find(r => r.title === 'Note a')?.subject).toBe('Lower valley · Upper valley')
+    expect(b.find?.find(r => r.title === 'Note a')?.subjects).toEqual(['Lower valley', 'Upper valley'])
+  })
 })
+
+/** Swarm V 3, 5, 7, 8 and 9, and U F7 (p7D, 16 Dec 2026): what the subjects change promised, held by tests that fail without
+ *  the lines they guard. Every library, subject and note is invented. */
+describe('what item J promised, held (swarm V and U)', () => {
+  const file = (board: string, theme = 'meadow') => `portal: 2\nstarter: library\ntheme: ${theme}\ncopy: { title: Riverbend Library, headline: H. }\nboards:\n${board}`
+  it.each([
+    ['subjects of none', '  - { kind: collections, source: { library: { own: true, subjects: 0 } } }\n', /subjects/],
+    ['subjects past fifty', '  - { kind: collections, source: { library: { own: true, subjects: 51 } } }\n', /subjects/],
+    ['subjects not whole', '  - { kind: collections, source: { library: { own: true, subjects: 2.5 } } }\n', /subjects/],
+    ['subjects of a named library', '  - { kind: collections, source: { library: { name: alder, subjects: 3 } } }\n', /subjects/],
+    ['a subject tile board drawn as a grid', '  - { kind: collections, variant: grid, source: { library: { own: true, subjects: 3 } } }\n', /tiles or as a table/],
+  ])('refuses %s', (_n, board, why) => { expect(() => parseWallConfig(file(board), 'x')).toThrow(why) })
+  it('a subject tile board asked to open on its table opens there; tiles are the default (V 8)', async () => {
+    const t = parseWallConfig(file('  - { kind: collections, heading: Its subjects, variant: table, source: { library: { own: true, subjects: 3, limit: 2 } } }\n'), 'x')
+    expect((await buildWall(library(), t, deps())).boards[0]!.variant).toBe('table')
+    expect((await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2 }'), deps())).boards[0]!.variant).toBe('tiles')
+  })
+  it('subjects with as many notes each are ordered by a fixed comparison, never the machine\'s locale (V 7)', async () => {
+    const tie = [n('a', 'fen', '2026-12-05'), n('b', 'éstuary', '2026-12-04'), n('c', 'zebra-reach', '2026-12-03'), n('d', 'alder-bend', '2026-12-02')]
+    const b = (await buildWall(library(tie), wall('{ own: true, subjects: 4, limit: 2 }'), deps())).boards[0]!
+    expect(b.shelves?.map(s => s.name)).toEqual(['Alder bend', 'Fen', 'Zebra reach', 'Éstuary'])
+  })
+  it('a shelf of the library\'s own notes lists no library by an empty name (V 3)', async () => {
+    const b = (await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2 }', 'atlas'), deps())).boards[0]!
+    for (const s of b.shelves ?? []) expect(s.libraries, s.name).toEqual([])
+  })
+  it('a preview\'s table reads a subject from the note\'s own record, as its tiles do; a public one does not (V 3)', async () => {
+    const hidden = [n('a', undefined, '2026-12-05', { domain: 'estuary' }), n('b', 'estuary', '2026-12-04')]
+    const pre = (await buildWall(library(hidden), wall('{ own: true, subjects: 3, limit: 3 }'), deps({ preview: true }))).boards[0]!
+    expect(pre.find?.find(r => r.title === 'Note a')?.subject).toBe('Estuary')
+    const pub = (await buildWall(library(hidden), wall('{ own: true, subjects: 3, limit: 3 }'), deps())).boards[0]!
+    expect(pub.find?.find(r => r.title === 'Note a')?.subject).toBeUndefined()
+  })
+  it('a board drawn only in a preview is no written source of a public build, which reads nothing for it (V 9)', async () => {
+    const only = parseWallConfig(file('  - { kind: collections, heading: Its library, preview: true, source: { library: { own: true, subjects: 3 } } }\n  - { kind: list, heading: Join, source: { list: [{ title: Bring a bucket }] } }\n').replace('starter: library', 'starter: collection'), 'x')
+    const { names: _n, ...none } = deps()
+    expect((await buildWall(library(), only, none)).boards.map(b => b.heading)).toEqual(['Join'])
+    await expect(buildWall(library(), only, { ...none, preview: true })).rejects.toThrow(/names list/)
+  })
+})
+
+it('a file whose only board that reads other groups is drawn in a preview does not read them publicly (V 9)', () => {
+  const w = parseWallConfig(`portal: 2\nstarter: collection\ntheme: meadow\ncopy: { title: Riverbend, headline: H. }\nboards:\n  - kind: collections\n    heading: Across the network\n    preview: true\n    source: { index: { subjects: 3, limit: 2 } }\n`, 'x')
+  expect(drawsReadGroups(w)).toBe(false)
+  expect(drawsReadGroups(w, { preview: true })).toBe(true)
+})
+

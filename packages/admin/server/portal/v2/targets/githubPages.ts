@@ -87,8 +87,8 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     const to = rel === 'portal.html' ? 'index.html' : rel
     mkdirSync(join(pages, to, '..'), { recursive: true })
     cpSync(join(site, rel), join(pages, to))
-    // the page is index.html there, and a board's own page leads back to it
-    if (/^board-\d+\.html$/.test(rel)) writeFileSync(join(pages, to), readFileSync(join(site, rel), 'utf8').replace(/href="portal\.html#/g, 'href="index.html#'))
+    // the page is index.html there, and a board's own page and a subject's lead back to it (swarm V 2)
+    if (/^board-\d+(?:-\d+)?\.html$/.test(rel)) writeFileSync(join(pages, to), readFileSync(join(site, rel), 'utf8').replace(/href="portal\.html#/g, 'href="index.html#'))
   }
   writeFileSync(join(pages, '.nojekyll'), '') // serve the files as they are, underscores and all
   if (named) { const host = new URL(url).hostname; if (!host.endsWith('.github.io')) writeFileSync(join(pages, 'CNAME'), `${host}\n`) }

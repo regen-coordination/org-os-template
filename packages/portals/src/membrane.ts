@@ -21,6 +21,9 @@ const reasons = new WeakMap<object, Why>()
 /** The title each admitted note shows. */
 const titles = new WeakMap<object, string | undefined>()
 const cards = new WeakMap<object, WallCard>()
+/** A note's addresses as its record writes them, drawn or not: the note rule reads them, so a note is left out by the same
+ *  answer on every board that draws it (swarm U, F4). */
+const links = new WeakMap<object, string[]>()
 /** The admitted notes shared with a caveat their keepers have not written yet. */
 const unwritten = new WeakSet<object>()
 /** What a table's row says of an admitted note's caveat: a short mark, never its words (a page quotes no note's caveat, Luiz 3 Dec). */
@@ -313,6 +316,9 @@ export function admit(why: Why, raw: unknown, W: Words = WORDS.en): object | nul
   if (why === 'a note of a collection' || (why === 'published to the index' && (raw as RawRecord).made !== MADE && isNote(String((raw as RawRecord).collection)))) { const c = cardOfRecord(raw as RawRecord, W); if (c) cards.set(out, c) }
   if (titles.has(out)) {
     const r = (why === 'this group’s own library' ? (raw as { note: unknown }).note : why === 'published as plain files' ? raw : (raw as { record?: unknown }).record) as Record<string, unknown> | undefined
+    const n = why === 'read for a collection' ? (raw as { note: { href?: unknown } }).note : undefined
+    const at = [r?.url, r?.commons_page, r?.href, n?.href].filter((v): v is string => typeof v === 'string' && v !== '')
+    if (at.length > 0) links.set(out, at)
     const caveat = r ? caveatIn(W, { ...r, public_use: publicUse(r) }) : null
     if (caveat && 'tile' in caveat && caveat.tile === '') unwritten.add(out)
     // a row keeps the short mark: 'caveat not yet written', or 'with a caveat' where its words are not already in the row
@@ -337,6 +343,7 @@ export const cardOf = (x: object): WallCard | undefined => cards.get(x)
 /** Which admitted items are notes, and the title each shows: what titles.ts looks for names in. */
 export const isNoteItem = (x: object): boolean => titles.has(x)
 export const noteTitle = (x: object): string | undefined => titles.get(x)
+export const noteLinks = (x: object): readonly string[] => links.get(x) ?? []
 
 /** The `list` source: items written in the portal file itself. */
 export function readList(spec: { list: ListItem[] }, W: Words = WORDS.en): Admitted<WallItem>[] {

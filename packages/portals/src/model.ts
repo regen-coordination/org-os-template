@@ -75,7 +75,7 @@ export interface WallFrom { kind: 'certified' | 'library' | 'index' | 'file' | '
 /** A count at the top of a wall: how many, of what, read from where and when. */
 export interface WallCount { from?: WallFrom['kind']; label: string; n: number; unit: string; text?: string; when?: string }
 /** A row of a Collections board's table (spec 2026-11-29 §12, 4): facts of a note, nothing it says. `card`: the item whose card it opens. */
-export interface WallFind { title: string; href?: string; subject?: string; kind?: string; library?: string; /** Its day, and what the day is of. */ date?: string; dated?: string
+export interface WallFind { title: string; href?: string; subject?: string; /** Every subject of a library's own note, which the table filters by (swarm V 6). */ subjects?: string[]; kind?: string; library?: string; /** Its day, and what the day is of. */ date?: string; dated?: string
   /** What every drawing says of it: its mark, and the caveat its line gives. */ says?: string; card?: number }
 export interface BoardModel {
   kind: BoardKind; heading: string; lead?: string
