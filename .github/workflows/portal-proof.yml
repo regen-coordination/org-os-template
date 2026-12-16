@@ -1,0 +1,77 @@
+# NEVER MERGE (proof two of line e phase B): line d's byte-for-byte proof (product architect's ruling, 15 Dec 2026). A file move may change no byte of a
+# built page. The two invented pages in .github/portal-proof are built at the base named in BASE and at the commit under
+# this one, each from its own fresh install, and every file of the two builds is compared; the tip is built twice as a
+# control. Build only: no secret, no registry, nothing published, no address outside GitHub and npm.
+name: Portal proof
+
+on:
+  push:
+    branches: ["release/proof-**"]
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Which two commits
+        run: |
+          base=$(tr -d '[:space:]' < .github/portal-proof/BASE)
+          tip=$(git rev-parse HEAD~1)
+          git merge-base --is-ancestor "$base" "$tip"
+          echo "base $base"; echo "tip  $tip"
+          echo "BASE=$base" >> "$GITHUB_ENV"; echo "TIP=$tip" >> "$GITHUB_ENV"
+
+      - name: Build the two pages at each commit
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          pages() {
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net" --audience public --preview --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          for c in "$BASE" "$TIP"; do
+            git worktree add --detach "/tmp/w-$c" "$c"
+            cd "/tmp/w-$c"
+            npm ci --no-audit --no-fund
+            [ -f packages/portals/package-lock.json ] && npm ci --prefix packages/portals --no-audit --no-fund
+            npm ci --prefix packages/admin --no-audit --no-fund
+            cd packages/admin
+            npm run build
+            pages "$c"
+          done
+          pages again
+
+      # Proof two (product architect, 16 Dec 2026, 03:15Z): the stylesheet commit alone. Its red is EXPECTED; it is accepted
+      # only if what differs is the built css (the added rule, and its hashed name) and, in each page, the one line that
+      # links it. Each side is first written out readably (a css rule, an html tag, a line each; a hashed name without its
+      # hash), then every differing file is printed with its changed lines.
+      - name: Compare every file, and print what differs
+        run: |
+          cd /tmp/out
+          readable() {
+            ( cd "$1" && find . -type f | sort ) | while read -r f; do
+              g=$(printf '%s' "$f" | sed -E 's/-[A-Za-z0-9_-]{8}\.(css|js)$/.\1/'); mkdir -p "$2/$(dirname "$g")"
+              case "$f" in *.css) tr '}' '\n' < "$1/$f" ;; *.html) sed 's/></>\n</g' "$1/$f" ;; *) cat "$1/$f" ;; esac > "$2/$g"
+            done
+          }
+          bad=0
+          for p in rkc net; do
+            echo "== $p: $(find "$BASE-$p" -type f | wc -l) files at the base, $(find "$TIP-$p" -type f | wc -l) at the tip"
+            diff -r "$TIP-$p" "again-$p" > /dev/null || { echo "CONTROL FAILED: the tip's $p page differs from itself"; exit 1; }
+            echo "-- files by name, as built:"; diff -rq "$BASE-$p" "$TIP-$p" || true
+            readable "$BASE-$p" "/tmp/read/base-$p"; readable "$TIP-$p" "/tmp/read/tip-$p"
+            echo "-- each differing file and its changed lines:"
+            if diff -ru "/tmp/read/base-$p" "/tmp/read/tip-$p"; then echo "identical, every file"; else echo "DIFFERENT: the $p page (expected: only the css rule and each page's link line)"; bad=1; fi
+          done
+          exit $bad
+          sha256sum "$TIP-rkc/portal.html" "$TIP-net/portal.html" 2>/dev/null || true
