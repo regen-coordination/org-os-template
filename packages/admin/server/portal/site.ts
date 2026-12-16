@@ -200,7 +200,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       }
     },
   }
-  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
 }
 
