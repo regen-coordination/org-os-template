@@ -157,7 +157,7 @@ const en: Words = {
     build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
     facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
     calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-    record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
+    record: 'The records', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
     libraries: 'Libraries in this collection', notes: 'Notes', cites: 'Cited', add: 'Put notes in this collection', pools: 'Funders and pools',
   },
   skipPortal: 'Skip to the portal', skipTable: 'Skip to the table',
