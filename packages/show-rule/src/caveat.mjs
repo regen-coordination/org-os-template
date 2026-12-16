@@ -2,7 +2,7 @@
 // 2026, the note at the top of the line c brief). A record marked ok-with-caveat is drawn with its own caveat, one line
 // of at most 280 characters (a stranger's text); with none written, with the one standard line below, which no page
 // writes in its own words; and a caveat that says to ask first, or not to show it, means the note is not drawn.
-import { WITH_CAVEAT } from '../../toolkit-framework/src/floor-lists.mjs';
+import { WITH_CAVEAT } from './floor.mjs';
 
 /** The one line a page draws for a note shared with a caveat its keepers have not written yet. */
 export const CAVEAT_UNWRITTEN = 'Shared with a caveat its keepers have not yet written.';

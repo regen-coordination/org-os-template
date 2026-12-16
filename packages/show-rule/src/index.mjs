@@ -3,9 +3,9 @@
 // it records, and the reader that fetched them is the shared AT Proto core's.
 //
 // It leans on the floor and keeps no list of its own (S1): the public uses a page accepts and the fields it never draws
-// are the floor's, imported from toolkit-framework's floor-lists.mjs, the one module that holds them. A record's field names
-// are the toolkit's too: record-map.mjs, through edition.mjs.
-import { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS } from '../../toolkit-framework/src/floor-lists.mjs';
+// are the floor's, from toolkit-framework's floor-lists.mjs, the one module that holds them, reached through ./floor.mjs, the
+// show rule's one seam to the floor (9a). A record's field names are the toolkit's too: record-map.mjs, through the same seam.
+import { PUBLISHABLE_PUBLIC_USE, PRIVATE_FIELDS } from './floor.mjs';
 
 /** The public uses a page may draw: exactly the floor's (`PUBLISHABLE_PUBLIC_USE`). */
 export const PUBLIC_USE = PUBLISHABLE_PUBLIC_USE;

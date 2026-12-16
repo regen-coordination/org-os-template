@@ -1,7 +1,7 @@
 // packages/show-rule/src/drafts.mjs — drafts: what a page says of a note's review (STEP-C §3, the first of the show
 // rule's four parts; moved from packages/admin/server/portal/v2/membrane.ts with line c, unchanged). Orders of 29 Nov
 // 2026, 21:31 and 21:33 UTC; LD-2026-066; spec 2026-11-29-portal-screen-design §12, 6.
-import { UNREVIEWED } from '../../toolkit-framework/src/floor-lists.mjs';
+import { UNREVIEWED } from './floor.mjs';
 
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/;
 const word = (/** @type {unknown} */ v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

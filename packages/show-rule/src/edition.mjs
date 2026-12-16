@@ -2,7 +2,7 @@
 // editions, and until AT 4b a page meets both: whoever takes a record in asks here once, and reads a note's fields in the
 // file's own names from then on. Which edition it is, and what each field is called, is the toolkit's one map
 // (record-map.mjs), which imports nothing.
-import { readRecord, schemaOfName } from '../../toolkit-framework/src/record-map.mjs';
+import { readRecord, schemaOfName } from './floor.mjs';
 
 /** A record of a library's type, whoever's: its type's last name (members.mjs draws six of them). */
 const OF_A_LIBRARY = /\.kb\.([a-z][A-Za-z0-9]*)$/;
