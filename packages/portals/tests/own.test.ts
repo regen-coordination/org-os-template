@@ -38,6 +38,12 @@ test('no script of the package reaches a path outside its folder', () => {
   assert.ok(existsSync(SETUP), 'the package has its own copy of the no-network setup')
 })
 
+test('the setup is the framework\'s, line for line but its head comment, while the engine lives in org-os', () => {
+  const code = (f: string) => readFileSync(f, 'utf8').split('\n').filter((l) => !l.startsWith('//')).join('\n')
+  const framework = join(root, '..', 'toolkit-framework', 'scripts', 'no-network-setup.mjs')
+  assert.equal(code(SETUP), code(framework), 'the engine\'s copy and the framework\'s setup differ in code: change both, or neither')
+})
+
 test('a fetch beyond this machine is refused, the address named', async () => {
   guarded()
   await onPurpose(async () => {
