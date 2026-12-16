@@ -9,7 +9,7 @@
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../model.ts'
-import { inFileNames } from '../../../show-rule/src/edition.mjs'
+import { inFileNames } from '../showRule.ts'
 import { PortalConfigError } from '../config.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 import type { Words } from '../words.ts'
