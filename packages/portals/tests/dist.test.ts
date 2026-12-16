@@ -161,6 +161,18 @@ test('dist: the README installs the versions this build writes: the engine at it
   assert.deepEqual(said.filter(v => !Object.values(want).includes(v)), [], 'no other version is named anywhere in it')
 })
 
+test('dist: the README says what 0.3.0 adds: a publish with the address alone, and the well-known file a host must serve', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  const part = readme.slice(readme.indexOf('## Publishing at your own address'))
+  assert.ok(readme.includes('## Publishing at your own address'), 'a section of its own')
+  assert.ok(part.includes('publish: { url: https://'), 'an example of the address alone')
+  assert.ok(part.includes('nothing is sent anywhere'), 'that a publish of it sends nothing')
+  assert.ok(part.includes('/.well-known/site.standard.publication'), 'the well-known file, by its path')
+  assert.ok(/when the file keeps its `publication`/i.test(part) && part.includes('never in a preview'), 'when it is written, and when not')
+  assert.ok(part.includes('ties the page at that address to the record on the group\'s account'), 'what it is for')
+  assert.ok(part.includes('your host must serve it'), 'that the host must serve it')
+})
+
 test('dist: the published README is the reader\'s (README.dist.md): no line of this folder\'s tables, no commit, the six looks and the quickstart', async () => {
   const published = readFileSync(join(out, 'README.md'), 'utf8')
   assert.equal(published, readFileSync(join(HERE, 'README.dist.md'), 'utf8'))

@@ -34,6 +34,26 @@ instance (`--repo <folder>`). The index snapshot is made by the index in the por
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
 
+## Publishing at your own address
+
+A page needs no particular host. A portal file can name only the address the page will live at:
+
+```yaml
+publish: { url: https://our-group.example/ }
+```
+
+Put the built folder on any static host at that address. `portals publish our-page --dry-run` shows the record readers
+would find the page by and says the page is the group's to host there; nothing is sent anywhere. `portals publish`
+without `--dry-run` refuses it: there is nowhere for it to send the page. A file can name a GitHub Pages repository
+instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
+
+When the file keeps its `publication`, the address of its record on the group's account
+(`at://<your organisation's DID>/site.standard.publication/<key>`), a public build also writes that address to
+`/.well-known/site.standard.publication`, as plain text, and one block in `_headers` asks the host to send it as text.
+It is never in a preview. The file ties the page at that address to the record on the group's account, so a reader
+that finds the page can check whose it is: your host must serve it at exactly that path. Some static hosts leave out
+folders whose names begin with a dot; after uploading, open the address and see that it answers.
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
@@ -61,6 +81,7 @@ It says why, writes nothing and exits 1 (2 for a command it does not understand)
 - a network's page without `--index`;
 - an `--out` folder that is not empty;
 - `publish` without `--dry-run`: this version publishes nothing.
+- `publish` of a file that names an address only: the page is the group's to host there.
 
 ## Node, licence, code
 
