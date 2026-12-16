@@ -269,3 +269,5 @@ are a later step.
 | `inCollection` | `inCollection(1)` → “1 note in this collection”<br>`inCollection(5)` → “5 notes in this collection” | a library of a collection |
 | `memberOf` | “member of” | a network a group is a member of |
 | `theIndex` | “the index” | not drawn: the name the index goes by |
+| `toMetadata` | “The link leads to this dataset's metadata.” | a dataset's card on a Datasets board: where its link goes, since a dataset's record gives no page for people |
+| `newestOfRead` | `newestOfRead(1000)` → “The newest of the first 1,000 datasets read from the account: it holds more than were read.” | once on a Datasets board, where the account holds more datasets than a page reads: never all, never a total |

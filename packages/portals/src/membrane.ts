@@ -246,7 +246,27 @@ const RULES_IN: Rules = {
     const d = day(raw.start)
     return d ? item({ title: raw.summary, date: d, href: raw.url }) : null
   },
+  // a link the group gathered in a reading list (line e, phase B): the page's title, else its host; the list's name as the
+  // group wrote it. Both are checked for names on the board; nothing else of the list or the page is read
+  'a reading list on the account': (raw: { list: unknown; link?: { url?: unknown; title?: unknown; added?: unknown } }) => {
+    const at = site(raw.link?.url)
+    return at ? item({ title: word(raw.link!.title) ?? at.host, href: at.href, date: raw.link!.added, meta: raw.list }) : null
+  },
+  // a dataset the group points to (line e, phase B): no record gives it a title, so its metadata's address is its name, and
+  // its link says where it leads. Its picture is one the static build copied in and named by its hash, or none
+  'a dataset on the account': (raw: { dataset?: { metadata?: unknown; published?: unknown; tags?: unknown }; preview?: unknown }, W: Words) => {
+    const at = site(raw.dataset?.metadata)
+    if (!at) return null
+    const u = new URL(at.href), named = `${at.host}${u.pathname === '/' ? '' : u.pathname}`
+    const tags = (Array.isArray(raw.dataset!.tags) ? raw.dataset!.tags : []).map(word).filter((t): t is string => t !== undefined).slice(0, 3)
+    const out = item({ title: named.length > TITLE_MAX ? `${named.slice(0, TITLE_MAX - 1)}…` : named, href: at.href, date: raw.dataset!.published, caption: W.toMetadata, meta: tags.join(' · ') })
+    const preview = word(raw.preview)
+    if (preview && PREVIEW.test(preview)) out.preview = preview
+    return out
+  },
 }
+/** How long a dataset's name may be, its address cut to it; and the one shape of its picture's path in the build. */
+const TITLE_MAX = 60, PREVIEW = /^previews\/[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/
 
 /** An address of another's as a link: https, a name and not a number, nothing before it or after its host. */
 const site = (v: unknown): { host: string; href: string } | undefined => {
