@@ -1,4 +1,4 @@
-# NEVER MERGE: the install proof for portals 0.3.1 (P8 as amended for 0.1.1, product architect 16 Dec 2026 14:43Z and
+# NEVER MERGE: the install proof for portals 0.3.2 (for 0.3.2: the same, plus nothing named from the root; P8 as amended for 0.1.1, product architect 16 Dec 2026 14:43Z and
 # 14:47Z; for 0.2.0, 15:46Z; for 0.3.0, 16 Dec 2026, p7Y's steps unchanged plus the address-only step; for 0.3.1, the same, the printed
 # lines a preview by ruling, plus 0.3.1's checks in starters.sh). Only the engine is new: the show rule and atproto-core are NOT rebuilt, their 0.1.0 files as
 # published are the files. What a group installs is built from a dist/ folder, not from the sources the Hub runs, so this job is the gate
@@ -97,17 +97,17 @@ jobs:
             6b55fb31be398ee15c34ab3ebd73a7bd7ce3be387ef0c6872d164841fc6686c5 org-os-show-rule-0.1.0.tgz | sha256sum -c
           sha256sum *.tgz | tee SHA256SUMS
           for t in *.tgz; do echo "== $t"; tar -tzf "$t" | sort; done
-          # The engine is 0.3.1 and asks for the two at ^0.1.0, the files above.
-          tar -xzOf org-os-portals-0.3.1.tgz package/package.json | node -e "
+          # The engine is 0.3.2 and asks for the two at ^0.1.0, the files above.
+          tar -xzOf org-os-portals-0.3.2.tgz package/package.json | node -e "
             const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-            if (p.version !== '0.3.1') throw new Error('the engine is ' + p.version);
+            if (p.version !== '0.3.2') throw new Error('the engine is ' + p.version);
             for (const n of ['@org-os/show-rule', '@org-os/atproto-core']) if (p.dependencies[n] !== '^0.1.0') throw new Error(n + ' ' + p.dependencies[n]);
             console.log(p.name, p.version, JSON.stringify(p.dependencies));"
 
       - name: Keep the three tarballs as this run's artefact
         uses: actions/upload-artifact@v4
         with:
-          name: portals-0.3.1-tarballs
+          name: portals-0.3.2-tarballs
           path: ${{ runner.temp }}/tarballs/
           if-no-files-found: error
 
@@ -133,7 +133,7 @@ jobs:
           node --version; npm --version
           G="$RUNNER_TEMP/group"; T="$RUNNER_TEMP/tarballs"; mkdir "$G"; cd "$G"
           printf '{ "name": "a-group", "private": true }\n' > package.json
-          npm install --no-audit --no-fund "$T/org-os-atproto-core-0.1.0.tgz" "$T/org-os-show-rule-0.1.0.tgz" "$T/org-os-portals-0.3.1.tgz"
+          npm install --no-audit --no-fund "$T/org-os-atproto-core-0.1.0.tgz" "$T/org-os-show-rule-0.1.0.tgz" "$T/org-os-portals-0.3.2.tgz"
           npm ls --all
           # One copy of each, the tarball's, at the top: nothing fetched under our names from anywhere else.
           for p in atproto-core show-rule portals; do

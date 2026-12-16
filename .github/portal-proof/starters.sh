@@ -128,5 +128,12 @@ grep -q 'reads: needs' "$W/group-account/portals/tidepool.yaml" || fail "group -
 if grep -rq 'orgosnetwork' "$W"/*/portals/*.yaml; then fail "a starter's file names a working type (0.3.1, C)"; fi
 echo "== 0.3.1: printed lines are previews, every preview page marked, public builds unmarked, the preview-only board left out and said, needs read by a word"
 
+# 0.3.2 (p7D, 16 Dec 2026): a page hosted below a domain's root is drawn: nothing a built page or sheet names begins at
+# the domain's root, in any starter's build (the installed command's), preview or public
+for d in $(find "$W" -type d -name site -path '*/site/site' | sort); do
+  if grep -rlP '="/(?!/)|url\(\s*["'"'"']?/(?!/)' --include='*.html' --include='*.css' "$d" > /dev/null; then fail "${d#$W/}: a page or sheet names a file from the domain's root (0.3.2)"; fi
+done
+echo "== 0.3.2: nothing any built page or sheet names begins at the domain's root ($(find "$W" -type d -name site -path '*/site/site' | wc -l | tr -d ' ') builds)"
+
 echo "== the stand-in's answers (nothing else was reached):"; sort "$STAND_IN_LOG" | uniq -c
 echo "every starter: new, then the printed line, ran as printed"
