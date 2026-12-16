@@ -317,7 +317,7 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
   if (board.shelves) return <>{board.shelves.map(s => (
     <section className="wall-shelf" key={s.name}>
       <div className="wall-shelf-l"><h3>{s.name}</h3>{s.lead && <p className="wall-shelf-p">{s.lead}</p>}<p className="wall-shelf-n">{s.count}</p><ul className="wall-shelf-libs">{s.libraries.map(l => <li key={l.name}>{`${l.name} · ${l.notes}`}</li>)}</ul></div>
-      <div className="wall-shelf-m"><Board id={id} board={{ ...board, shelves: undefined, items: items.filter(i => i.shelf === s.name) }} variant={variant} look={look} of={of} /></div>
+      <div className="wall-shelf-m"><Board id={id} board={{ ...board, shelves: undefined, items: items.filter(i => i.shelf === s.name || i.subjects?.includes(s.name)) }} variant={variant} look={look} of={of} /></div>
     </section>
   ))}</>
   if (kind === 'picture') {

@@ -26,8 +26,12 @@ const notesOf = (v: unknown): Record<string, unknown>[] => { const l = Array.isA
 /** What a table says of an own note beside its title: its kind, and its subject (the record's domain). */
 const facts = new WeakMap<object, { kind: string; subject?: string }>()
 export const ownFacts = (it: object): { kind?: string; subject?: string } => facts.get(it) ?? {}
+/** A note's subjects: its `domain`, a list or a string read as a list of one, each as a page says it (LD-2026-080, item J). */
+const subjectsOf = (d: unknown): string[] => [...new Set((Array.isArray(d) ? d : [d]).filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => x.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()))]
 
-export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en): Admitted<WallItem>[] {
+/** `preview`: a subject the published copy does not carry may be read from the note's own record (data/kb), as a page
+ *  looked at and never published may show it; a public build reads the published copy only. */
+export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en, o: { preview?: boolean } = {}): Admitted<WallItem>[] {
   const kms = ownFile(repo, 'kms.yaml'), conf = kms === undefined ? {} : read('kms.yaml', kms, parse) as { publish?: { base_url?: unknown } } | null
   const base = typeof conf?.publish?.base_url === 'string' ? conf.publish.base_url.replace(/\/+$/, '') : undefined
   const notes = KINDS.flatMap(kind => {
@@ -39,6 +43,14 @@ export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en)
       .map(o => ({ kind, note: o, home: home.get(o.id as string)!, ...(base ? { href: `${base}/api/${kind}/${encodeURIComponent(o.id as string)}.json` } : {}) }))
   })
   return notes.sort((a, b) => String(b.note.last_reviewed ?? '').localeCompare(String(a.note.last_reviewed ?? '')))
-    .map(raw => { const it = admit('this group’s own library', raw, W); if (it) { const d = typeof raw.note.domain === 'string' && raw.note.domain.trim() ? raw.note.domain.replace(/[-_]+/g, ' ').trim() : undefined; facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(d ? { subject: d } : {}) }) } return it })
+    .map(raw => {
+      const it = admit('this group’s own library', raw, W)
+      if (it) {
+        const subjects = subjectsOf(raw.note.domain).length > 0 || !o.preview ? subjectsOf(raw.note.domain) : subjectsOf(raw.home.domain)
+        facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(subjects[0] ? { subject: subjects[0] } : {}) })
+        if (subjects.length > 0) it.subjects = subjects
+      }
+      return it
+    })
     .filter((x): x is Admitted<WallItem> => x !== null).slice(0, limit)
 }
