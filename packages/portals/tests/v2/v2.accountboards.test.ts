@@ -126,3 +126,18 @@ describe('a cards board of the account\'s datasets', () => {
     expect(b!.partial).toBe(WORDS.en.newestOfRead(1000)); expect(b!.items.length).toBe(2)
   })
 })
+
+describe('the build\'s line of what the name check left out (p7D, 16 Dec 2026)', () => {
+  it('is a count: it never repeats a refused title, list name or address', async () => {
+    const REFUSED = ['Soil in winter', 'Seed saving', 'data.example.org/soil.json', 'Ana Example']
+    const names = () => (t: string | undefined) => !REFUSED.some(r => (t ?? '').includes(r))
+    const links = deps(READING, { names }), cards = deps(DATASETS, { names })
+    await buildWall('/nowhere', LINKS, links.deps); await buildWall('/nowhere', file(`  - kind: cards\n    heading: Datasets\n    source: { account: { did: "${DID}", reads: datasets, limit: 3 } }\n`), cards.deps)
+    const said = [...links.said, ...cards.said]
+    expect(said).toEqual([
+      '“Reading”: 2 of the account\'s 3 links are not drawn: the name check refused their title or their list\'s name',
+      '“Datasets”: 1 of the account\'s 3 datasets is not drawn: the name check refused its address',
+    ])
+    for (const r of REFUSED) expect(said.join('\n'), r).not.toContain(r)
+  })
+})
