@@ -12,6 +12,8 @@ import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
 import type { WallConfig } from '@org-os/portals/shape'
 import { buildSite, type SiteWriter } from '@org-os/portals/build'
+import { engineWriter, HEADERS, listFiles, ROBOTS, writeHead, type SiteHead } from '@org-os/portals/site'
+import { isLook } from '@org-os/portals/look'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
 import { ACCOUNT_READER } from './v2/accountReader.ts'
 import { titleRule } from './v2/titles.ts'
@@ -23,46 +25,8 @@ import { nameHits, pageNameProblems, sanitise, SanitiseError, type CleanStats } 
 import { INSTANCE_SKIN_FILE, INSTANCE_SKIN_PATH, readInstanceSkin } from '../instanceSkin.ts'
 import { ASSET_NAME, INSTANCE_ASSETS_DIR, INSTANCE_ASSETS_PREFIX, readInstanceAsset } from '../instanceAssets.ts'
 
-const HEADERS = {
-  members: '/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n',
-  public: '/*\n  Referrer-Policy: no-referrer\n',
-}
-const ROBOTS = { members: 'User-agent: *\nDisallow: /\n', public: 'User-agent: *\nAllow: /\n' }
-
-function listFiles(dir: string, rel = ''): string[] {
-  return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => {
-    const next = rel ? `${rel}/${e.name}` : e.name
-    return e.isDirectory() ? listFiles(dir, next) : [next]
-  })
-}
-
-/** What `assembleSite` writes into `portal.html` for a portal that names a skin or its own title: the skin on `<html>`,
- *  the title, description and Open Graph tags, and the favicon. `mark` and `ogImage` are files in the repo, copied to
- *  `assets/mark.svg` and `assets/og.<ext>`. `noindex`: a preview's `<meta name="robots" content="noindex, nofollow">`,
- *  for a static server that ignores `_headers`. */
-export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
-
-const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/** The copied `index.html` with the head written: string replacement, values escaped. Absolute asset paths, as the
- *  app's own (`/assets/index-….js`). */
-export function writeHead(html: string, head: SiteHead, ogName?: string): string {
-  let out = html
-  if (head.lang) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\slang="[^"]*"/g, '')} lang="${esc(head.lang!)}">`)
-  if (head.skin) out = out.replace(/<html\b([^>]*)>/, (_m, attrs: string) => `<html${attrs.replace(/\sdata-skin(-lock)?="[^"]*"/g, '')} data-skin="${esc(head.skin!)}" data-skin-lock="">`)
-  const tags: string[] = []
-  if (head.noindex) tags.push('<meta name="robots" content="noindex, nofollow" />')
-  if (head.description) tags.push(`<meta name="description" content="${esc(head.description)}" />`)
-  if (head.title) tags.push(`<meta property="og:title" content="${esc(head.title)}" />`)
-  if (head.description) tags.push(`<meta property="og:description" content="${esc(head.description)}" />`)
-  if (head.title || head.description) tags.push('<meta property="og:type" content="website" />')
-  if (ogName) tags.push(`<meta property="og:image" content="/assets/${esc(ogName)}" />`)
-  if (head.mark) tags.push('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
-  if (head.title) out = /<title>[\s\S]*?<\/title>/.test(out) ? out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escText(head.title!)}</title>`) : out.replace('</head>', () => `<title>${escText(head.title!)}</title></head>`)
-  if (tags.length > 0) out = out.replace('</head>', () => `${tags.join('\n    ')}\n  </head>`)
-  return out
-}
+// The head, the headers, robots and listing are the engine's (packages/portals/src/site.ts): one writer for both.
+export { writeHead, type SiteHead } from '@org-os/portals/site'
 
 /** The root `index.html` leaves empty for the client to fill. */
 const ROOT = '<div id="root"></div>'
@@ -176,6 +140,25 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   // the name check of every page, from this instance's people file, read when the page is first written: the engine never reads it
   let peopleFile: ReturnType<typeof readPeople> | undefined
   const check = (html: string) => { const problems = pageNameProblems(html, peopleFile!, {}); if (problems.length) throw new SanitiseError(problems) }
+  // a wall in one of the six looks is written by the engine, with nothing of the app: the same files the portals command
+  // writes (P2, portals 0.1.0). The Hub adds only what is its own: the Function beside a site that is not static, and
+  // the seal of a members' build. The Hub's own skins keep the app's page below.
+  if (isLook(wall.theme)) {
+    const people = peoplePath(repo)
+    const look = (html: string) => {
+      if (peopleFile === undefined) {
+        if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
+        peopleFile = readPeople(repo, people)
+      }
+      check(html)
+    }
+    const engine = engineWriter({ out: opts.out, audience, preview: opts.preview, ...(opts.static ? { static: true } : {}), check: look, more: {
+      page: realm => { if (!opts.static) { mkdirSync(join(opts.out, 'functions'), { recursive: true }); writeFileSync(join(opts.out, 'functions', '_middleware.js'), middlewareSource({ audience, realm })) } },
+      finish: () => { if (audience === 'members' && !opts.preview) sealMembers(opts.out) },
+    } })
+    const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer: engine, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+    return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
+  }
   const writer: SiteWriter = {
     page: ({ json, head, body, realm }) => {
       const people = peoplePath(repo)

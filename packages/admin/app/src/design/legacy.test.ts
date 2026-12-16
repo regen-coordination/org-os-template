@@ -21,7 +21,10 @@ const isTest = (p: string) => /\.test\.tsx?$/.test(p) || rel(p).startsWith('test
  *  which moved out of the client and is still drawn with the client's sheets until it has its own (line d, item 8). */
 const ENGINE_PAGE = fileURLToPath(new URL('../../../../portals/src/page', import.meta.url))
 const SHIPPED = [...ALL, ...walk(ENGINE_PAGE)].filter(p => /\.tsx?$/.test(p) && !isTest(p))
-const SHEETS = ALL.filter(p => p.endsWith('.css'))
+/** The portal's sheet moved into the engine (P2, portals 0.1.0) and design.css imports it from there: it is still one of
+ *  the client's sheets, read here from its new home. */
+const PORTAL_SHEET = fileURLToPath(new URL('../../../../portals/assets/portal.css', import.meta.url))
+const SHEETS = [...ALL.filter(p => p.endsWith('.css')), PORTAL_SHEET]
 
 /** The class names a stylesheet's selectors name (comments, strings, imports and declarations left out). */
 function selectorClasses(css: string): Set<string> {
@@ -125,14 +128,14 @@ describe('nothing is left on 0.6’s look (C10)', () => {
   it('design.css holds only @import lines: every rule lives in its group’s sheet', () => {
     const lines = read(join(DESIGN, 'design.css')).split('\n').filter(l => l.trim() !== '')
     expect(lines.length).toBeGreaterThan(0)
-    expect(lines.filter(l => !/^@import '\.\/css\/[a-z-]+\.css';$/.test(l))).toEqual([])
+    expect(lines.filter(l => !/^@import '\.\/css\/[a-z-]+\.css';$/.test(l) && l !== "@import '@org-os/portals/assets/portal.css';")).toEqual([])
   })
 
   it('every class a group sheet draws is named by some module that ships (a dead rule fails)', () => {
     const strings = SHIPPED.map(stringsOf)
     const used = new Set(strings.flatMap(s => [...s.words]))
     const prefixes = [...new Set(strings.flatMap(s => [...s.prefixes]))]
-    const sheets = [...walk(join(DESIGN, 'css')), join(DESIGN, 'base.css'), join(DESIGN, 'design.css')]
+    const sheets = [...walk(join(DESIGN, 'css')), PORTAL_SHEET, join(DESIGN, 'base.css'), join(DESIGN, 'design.css')]
     const dead = sheets.flatMap(f => [...selectorClasses(read(f))]
       .filter(c => !used.has(c) && !prefixes.some(p => c.startsWith(p)) && !LIBRARY_DRAWN.some(p => c.startsWith(p)))
       .map(c => `${rel(f)} .${c}`))
