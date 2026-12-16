@@ -12,7 +12,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven } from '../../show-rule/src/index.mjs'
+import { NETWORK, PUBLIC_USE, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven } from './showRule.ts'
 
 import { WORDS, markIn, type Words } from './words.ts'
 

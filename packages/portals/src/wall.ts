@@ -11,7 +11,7 @@ import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingL
 import { readCalendar } from './sources/calendar.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
 import { wordsOf, type Words } from './words.ts'
-import { statesAmount } from '../../show-rule/src/private-fields.mjs'
+import { statesAmount } from './showRule.ts'
 import { readMembers, type MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
