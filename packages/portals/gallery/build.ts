@@ -57,8 +57,8 @@ export function engineVersion(): string {
 }
 
 /** The library's data, held to the model: every kind once, in one family, with an entry of its own kind. */
-export function readLibrary(): LibraryData {
-  const lib = parse(readFileSync(join(HERE, 'boards.yaml'), 'utf8')) as LibraryData
+export function readLibrary(text = readFileSync(join(HERE, 'boards.yaml'), 'utf8')): LibraryData {
+  const lib = parse(text) as LibraryData
   const listed = lib.families.flatMap(f => f.kinds)
   const missing = BOARD_KINDS.filter(k => !listed.includes(k)), extra = listed.filter(k => !(BOARD_KINDS as readonly string[]).includes(k))
   const twice = listed.filter((k, i) => listed.indexOf(k) !== i)
@@ -114,6 +114,29 @@ async function drawOne(world: World, out: string, text: string, name: string, di
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** What the library says of each kind, in its families' order, with what the engine knows of it: everything gallery.json
+ *  and docs/BOARDS.md say of a kind but its drawn pages. */
+export function libraryOf(lib: LibraryData, looks: readonly string[]): GalleryKind[] {
+  const W = WORDS.en, usedBy = new Map<string, string[]>()
+  // which starters use each kind, read from the starters themselves (any account stands in for the group's here)
+  for (const s of lib.starters) for (const b of parseWallConfig(starterTextOf(s.starter, s.page, ANY_DID), s.page).boards) usedBy.set(b.kind, [...new Set([...(usedBy.get(b.kind) ?? []), s.starter])])
+  return lib.families.flatMap(family => (family.kinds as BoardKind[]).map((kind): GalleryKind => {
+    const b = lib.boards[kind]!, source = Object.keys(b.entry.source)[0]!
+    return {
+      kind, family: family.id, heading: W.headings[kind], lead: b.lead,
+      variants: Object.fromEntries(looks.map(l => [l, [...variantsOf(kind, l)]])),
+      reads: b.reads.map(r => ({ ...r, written: (WRITTEN_SOURCES as readonly string[]).includes(r.source) })),
+      written: (WRITTEN_SOURCES as readonly string[]).includes(source),
+      page: mayHavePage(kind, b.entry.source, ANY_DID),
+      starters: (usedBy.get(kind) ?? []).sort(), pairedWith: b.pairedWith ?? null,
+      lines: linesOf(b.entry), never: b.never.map(n => (typeof n === 'string' ? n : W.leftOut[n.engine])),
+      mark: b.mark, markLine: b.markLine ?? null,
+    }
+  }))
+}
+/** An account that stands in for the group's where only the shape of a file is asked. */
+export const ANY_DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
+
 export async function buildGallery(o: { out: string; looks?: string[] }): Promise<{ pages: number }> {
   const looks = o.looks ?? [...LOOK_THEMES]
   for (const l of looks) if (!(LOOK_THEMES as readonly string[]).includes(l)) throw new Error(`gallery: ${l} is not one of the six looks (${LOOK_THEMES.join(', ')})`)
@@ -122,24 +145,10 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
   const lib = readLibrary(), world = openWorld(), W = WORDS.en
   let pages = 0
   try {
-    // which starters use each kind, read from the starters themselves
-    const starterTexts = lib.starters.map(s => ({ ...s, text: starterTextOf(s.starter, s.page, world) }))
-    const usedBy = new Map<string, string[]>()
-    for (const s of starterTexts) for (const b of parseWallConfig(s.text, s.page).boards) usedBy.set(b.kind, [...new Set([...(usedBy.get(b.kind) ?? []), s.starter])])
-
-    const kinds: GalleryKind[] = []
-    for (const family of lib.families) for (const kind of family.kinds as BoardKind[]) {
-      const b = lib.boards[kind]!, heading = W.headings[kind], source = Object.keys(b.entry.source)[0]!
-      const k: GalleryKind = {
-        kind, family: family.id, heading, lead: b.lead,
-        variants: Object.fromEntries(looks.map(l => [l, [...variantsOf(kind, l)]])),
-        reads: b.reads.map(r => ({ ...r, written: (WRITTEN_SOURCES as readonly string[]).includes(r.source) })),
-        written: (WRITTEN_SOURCES as readonly string[]).includes(source),
-        page: mayHavePage(kind, (SOURCES_OF[kind] as readonly string[]).includes(source) ? b.entry.source : { [SOURCES_OF[kind][0]!]: {} }, world.group.did),
-        starters: (usedBy.get(kind) ?? []).sort(), pairedWith: b.pairedWith ?? null,
-        lines: linesOf(b.entry), never: b.never.map(n => (typeof n === 'string' ? n : W.leftOut[n.engine])),
-        mark: b.mark, markLine: b.markLine ?? null,
-      }
+    const starterTexts = lib.starters.map(s => ({ ...s, text: starterTextOf(s.starter, s.page, world.group.did) }))
+    const kinds = libraryOf(lib, looks)
+    for (const k of kinds) {
+      const b = lib.boards[k.kind]!, family = lib.families.find(f => f.id === k.family)!, kind = k.kind as BoardKind, heading = k.heading
       if (b.drawn !== false) {
         const drawn: NonNullable<GalleryKind['drawn']> = { anchor: 'board-1', pages: {} }
         for (const look of looks) {
@@ -157,7 +166,6 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
         }
         k.drawn = drawn
       }
-      kinds.push(k)
     }
 
     const starters: GalleryStarter[] = []
@@ -195,11 +203,11 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
 }
 
 /** A starter's file as `portals new` writes it for the world: the group starter's account filled in as its keeper would. */
-function starterTextOf(starter: string, page: string, world: World): string {
-  const account = starter === 'group-account' ? world.group.did : undefined
+export function starterTextOf(starter: string, page: string, did: string): string {
+  const account = starter === 'group-account' ? did : undefined
   const file = starterFileOf(starter === 'group-account' ? 'group' : starter, account)
   const text = fillStarter(readFileSync(join(PACKAGE, 'starters', file), 'utf8'), page, account)
-  return starter === 'group' ? text.replaceAll('did:plc:yourgroupsdid', world.group.did) : text
+  return starter === 'group' ? text.replaceAll('did:plc:yourgroupsdid', did) : text
 }
 
 /** The gallery's own plain pages: an index by family and starter, and a page for each kind and starter that frames its
