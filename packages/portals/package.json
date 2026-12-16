@@ -78,7 +78,8 @@
   "scripts": {
     "test": "node --experimental-strip-types --import ./scripts/no-network-setup.mjs --test \"tests/*.test.ts\" && vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "build:dist": "node scripts/build-dist.mjs"
+    "build:dist": "node scripts/build-dist.mjs",
+    "gallery": "vite-node gallery/gallery.ts --"
   },
   "dependencies": {
     "yaml": "^2.6.0"
