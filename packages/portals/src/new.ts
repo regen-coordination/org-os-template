@@ -5,20 +5,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PORTALS_DIR, PortalConfigError, PortalExists } from './config.ts'
 import { parseWallConfig, STARTERS } from './shape.ts'
+import { fillStarter, starterFileOf, WRITTEN } from './starter.ts'
 
-/** The starters written so far: all four (slice 1 wrote project, slice 2 the other three). */
-export const WRITTEN = ['project', 'group', 'network', 'collection', 'library'] as const
+export { WRITTEN } from './starter.ts'
 const NAME = /^[a-z0-9][a-z0-9-]*$/
-const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
-/** The account a starter's file stands in for, where it needs one. */
-const YOURS = 'did:plc:yourgroupsdid'
 
-/** A starter's file for `name`. The group's, given an account, is drawn from that account alone: one starter, two files. */
+/** A starter's file for `name`: read from the package's starters/, filled as a browser fills it (starter.ts). */
 function textOf(starter: string, name: string, account?: string): string {
-  if (account !== undefined && starter !== 'group') throw new PortalConfigError(`only the group starter is drawn from an account, not ${starter}`)
-  if (account !== undefined && !DID.test(account)) throw new PortalConfigError(`an account is a DID (did:plc:… or did:web:…), not ${JSON.stringify(account)}`)
-  const text = readFileSync(fileURLToPath(new URL(`../starters/${account === undefined ? starter : 'group-account'}.yaml`, import.meta.url)), 'utf8').replaceAll('{{name}}', name)
-  return account === undefined ? text : text.replaceAll(YOURS, account)
+  const file = starterFileOf(starter, account)
+  return fillStarter(readFileSync(fileURLToPath(new URL(`../starters/${file}`, import.meta.url)), 'utf8'), name, account)
 }
 
 /** The whole file a starter writes for `name`, checked to read; refuses a name a portal cannot have, a starter there

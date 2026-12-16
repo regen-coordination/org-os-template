@@ -161,5 +161,5 @@ test('dist: the published README is the reader\'s (README.dist.md): no line of t
 test('dist: the source package file stays private, its exports on .ts sources (and carried files), so the Hub never sees built files', () => {
   assert.equal(source.private, true)
   for (const [, file] of code) assert.match(file, /^\.\/src\/.+\.tsx?$/)
-  for (const [, file] of carried) assert.match(file, /^\.\/assets\//)
+  for (const [, file] of carried) assert.match(file, /^\.\/(assets|starters)\//)
 })
