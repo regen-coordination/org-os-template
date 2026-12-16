@@ -15,7 +15,7 @@
 //      published package file does not name;
 //   5. copies assets/ (the fonts with their licences), starters/, WORDS.md, the README and the repository's LICENSE (npm
 //      does not take it from the root), and writes the published package file: 0.1.0, MIT, files, exports to built
-//      JavaScript and types, bin (the source's, when it has one), dependencies by name, engines >=22.13, no publishConfig.
+//      JavaScript and types (a carried file, such as a stylesheet, as it is), bin (the source's, when it has one), dependencies by name, engines >=22.13, no publishConfig.
 // `npm pack ./dist` or `npm publish ./dist`, never this folder. Run: `npm run build:dist` here (a folder as the one
 // argument builds there instead; it must be new or empty).
 import { execFileSync } from 'node:child_process';
@@ -126,6 +126,14 @@ const builtOf = (p) => {
   const js = p.replace(/\.tsx?$/, '.js');
   return { js, types: js.replace(/\.js$/, '.d.ts') };
 };
+/** What the package file exports for a source path: built JavaScript and its types for code; a carried file (a stylesheet
+ *  under assets/) as it is, by the same path. */
+const CARRIED = ['assets/', 'starters/'];
+const exported = (p) => {
+  if (/\.tsx?$/.test(p)) { const b = builtOf(p); return { types: b.types, default: b.js }; }
+  if (!CARRIED.some((d) => p.startsWith(`./${d}`))) fail(`${p}: an export that is not code must be a file under ${CARRIED.join(' or ')}`);
+  return p;
+};
 const bin = typeof source.bin === 'string' ? { portals: source.bin } : source.bin;
 const pkg = {
   name: source.name,
@@ -135,13 +143,13 @@ const pkg = {
   type: 'module',
   engines: source.engines,
   ...(bin ? { bin: Object.fromEntries(Object.entries(bin).map(([k, p]) => [k, builtOf(p).js])) } : {}),
-  exports: Object.fromEntries(Object.entries(source.exports).map(([k, p]) => { const b = builtOf(p); return [k, { types: b.types, default: b.js }]; })),
+  exports: Object.fromEntries(Object.entries(source.exports).map(([k, p]) => [k, exported(p)])),
   files: [...CODE.map((d) => `${d}/`), 'assets/', 'starters/', 'WORDS.md'],
   dependencies: Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b))),
   peerDependencies: peers,
   repository: { type: 'git', url: 'git+https://github.com/regen-coordination/org-os-template.git', directory: 'packages/portals' },
 };
-for (const p of [...Object.values(pkg.exports).flatMap((e) => [e.types, e.default]), ...Object.values(pkg.bin ?? {})]) {
+for (const p of [...Object.values(pkg.exports).flatMap((e) => (typeof e === 'string' ? [e] : [e.types, e.default])), ...Object.values(pkg.bin ?? {})]) {
   if (!existsSync(join(DIST, p))) fail(`the package file names ${p}, which the build did not write`);
 }
 writeFileSync(join(DIST, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);

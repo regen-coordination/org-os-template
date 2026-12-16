@@ -22,6 +22,9 @@ const ts = createRequire(join(HERE, 'package.json'))('typescript') as { preProce
 const specifiers = (text: string) => ts.preProcessFile(text, true, true).importedFiles.map(f => f.fileName)
 const filesOf = (dir: string) => readdirSync(dir, { recursive: true }).map(String).filter(f => statSync(join(dir, f)).isFile()).sort()
 /** What a module gives, with functions by name only: two loads of one file give equal values but not the same functions. */
+/** The source's exports that are code (built), and those that are carried files (a stylesheet), exported as they are. */
+const code = Object.entries(source.exports).filter(([, f]) => /\.tsx?$/.test(f))
+const carried = Object.entries(source.exports).filter(([, f]) => !/\.tsx?$/.test(f))
 const values = (mod: Record<string, unknown>) => Object.fromEntries(Object.entries(mod).map(([k, v]) => [k, typeof v === 'function' ? `function ${v.name}` : v]))
 
 let base = '', nm = '', out = ''
@@ -89,23 +92,25 @@ test('dist: the published package file', () => {
   assert.deepEqual(pkg.dependencies, { '@org-os/show-rule': '^0.1.0', yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
   assert.deepEqual(Object.keys(pkg.exports), Object.keys(source.exports))
-  for (const [part, file] of Object.entries(source.exports)) {
+  for (const [part, file] of code) {
     const js = file.replace(/\.tsx?$/, '.js')
     assert.deepEqual(pkg.exports[part], { types: js.replace(/\.js$/, '.d.ts'), default: js }, part)
+  }
+  for (const [part, file] of carried) {
+    assert.equal(pkg.exports[part], file, part)
+    assert.ok(readFileSync(join(out, file)).equals(readFileSync(join(HERE, file))), `${part} is the source's bytes`)
   }
   if (source.bin === undefined) assert.equal(pkg.bin, undefined)
   else for (const p of Object.values(pkg.bin as Record<string, string>)) assert.ok(existsSync(join(out, p)), p)
 })
 
-test('dist: every exported path loads, by the package\'s name, from a group\'s install', () => {
-  const pkg = json(join(out, 'package.json')) as { exports: Record<string, unknown> }
-  const script = `for (const k of ${JSON.stringify(Object.keys(pkg.exports))}) { const m = await import('@org-os/portals' + k.slice(1)); if (Object.keys(m).length === 0) throw new Error(k + ' gives nothing') }`
+test('dist: every exported path of code loads, by the package\'s name, from a group\'s install', () => {
+  const script = `for (const k of ${JSON.stringify(code.map(([k]) => k))}) { const m = await import('@org-os/portals' + k.slice(1)); if (Object.keys(m).length === 0) throw new Error(k + ' gives nothing') }`
   execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: base, stdio: 'pipe' })
 })
 
-test('dist: a strict type check of every exported path, by the package\'s name, with nothing skipped', () => {
-  const pkg = json(join(out, 'package.json')) as { exports: Record<string, unknown> }
-  writeFileSync(join(base, 'consumer.ts'), Object.keys(pkg.exports).map((k, i) => `import * as m${i} from '@org-os/portals${k.slice(1)}'\nvoid m${i}\n`).join(''))
+test('dist: a strict type check of every exported path of code, by the package\'s name, with nothing skipped', () => {
+  writeFileSync(join(base, 'consumer.ts'), code.map(([k], i) => `import * as m${i} from '@org-os/portals${k.slice(1)}'\nvoid m${i}\n`).join(''))
   const tsc = createRequire(join(HERE, 'package.json')).resolve('typescript/bin/tsc')
   try { execFileSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'nodenext', '--moduleResolution', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom,dom.iterable', 'consumer.ts'], { cwd: base, stdio: 'pipe', encoding: 'utf8' }) }
   catch (e) { assert.fail(String((e as { stdout?: string }).stdout)) }
@@ -121,7 +126,8 @@ test('dist: assets (the fonts with their licences), starters and WORDS.md are th
   assert.match(readFileSync(join(out, 'LICENSE'), 'utf8'), /^MIT License/)
 })
 
-test('dist: the source package file stays private, its exports on .ts sources, so the Hub never sees built files', () => {
+test('dist: the source package file stays private, its exports on .ts sources (and carried files), so the Hub never sees built files', () => {
   assert.equal(source.private, true)
-  for (const file of Object.values(source.exports)) assert.match(file, /^\.\/src\/.+\.tsx?$/)
+  for (const [, file] of code) assert.match(file, /^\.\/src\/.+\.tsx?$/)
+  for (const [, file] of carried) assert.match(file, /^\.\/assets\//)
 })
