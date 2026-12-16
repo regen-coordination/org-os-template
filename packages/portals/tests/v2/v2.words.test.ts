@@ -51,8 +51,8 @@ describe('every word a page draws is in words.ts', () => {
   })
 })
 
-describe('the list of the words (docs/PORTAL-WORDS.md)', () => {
-  const list = readFileSync(new URL('../../../../docs/PORTAL-WORDS.md', import.meta.url), 'utf8')
+describe('the list of the words (WORDS.md)', () => {
+  const list = readFileSync(new URL('../../WORDS.md', import.meta.url), 'utf8')
   const names = (v: unknown, path: string): string[] => typeof v === 'string' || typeof v === 'function' ? [path] : Array.isArray(v) ? v.flatMap((x, i) => names(x, `${path}.${i}`)) : Object.entries(v as object).flatMap(([k, x]) => names(x, path ? `${path}.${k}` : k))
   it('names every one of the English entry\'s, each on a line of its own', () => {
     const missing = names(WORDS.en, '').filter(n => !list.includes(`| \`${n}\` |`))

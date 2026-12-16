@@ -31,7 +31,7 @@ function of its values, dates and numbers the language's. A portal file's `lang:
 without it a page is in English, as before. A language the engine has no words in is refused by name. A group's own text is
 never translated. The membrane writes some of the words into what it admits (a note's marks, how it was read), so `admit`,
 the readers and `openIndex` take the words the page is built in (English by default), and the wall and the page read them back
-in the same. The list a translation fills in, with where each word shows, is `docs/PORTAL-WORDS.md`; a test keeps it whole.
+in the same. The list a translation fills in, with where each word shows, is `WORDS.md`, beside this README; a test keeps it whole.
 
 ## What has moved
 

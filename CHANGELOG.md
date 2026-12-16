@@ -14,7 +14,7 @@ _(Append changes here as they land.)_
 
 - **A portal file can say `lang: en` at its top.** The page's `lang` is then the file's, and its words are that language's. Only
   English has words yet: another language is refused by name, never drawn half in English. A file without `lang` draws the
-  same page, byte for byte. The words a translation fills in, and where each shows, are listed in `docs/PORTAL-WORDS.md`.
+  same page, byte for byte. The words a translation fills in, and where each shows, are listed in `packages/portals/WORDS.md`.
 
 **Upgrading**
 
