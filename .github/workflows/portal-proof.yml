@@ -1,0 +1,89 @@
+# NEVER MERGE: line d's byte-for-byte proof (product architect's ruling, 15 Dec 2026). A file move may change no byte of a
+# built page. The two invented pages in .github/portal-proof are built at the base named in BASE and at the commit under
+# this one, each from its own fresh install, and every file of the two builds is compared; the tip is built twice as a
+# control. Build only: no secret, no registry, nothing published, no address outside GitHub and npm.
+name: Portal proof
+
+on:
+  push:
+    branches: ["release/proof-**"]
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Which two commits
+        run: |
+          base=$(tr -d '[:space:]' < .github/portal-proof/BASE)
+          tip=$(git rev-parse HEAD~1)
+          git merge-base --is-ancestor "$base" "$tip"
+          echo "base $base"; echo "tip  $tip"
+          echo "BASE=$base" >> "$GITHUB_ENV"; echo "TIP=$tip" >> "$GITHUB_ENV"
+
+      - name: Build the two pages at each commit
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          pages() {
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net" --audience public --preview --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+            # 0.3.1 (p7D, 16 Dec 2026): the public pair, the gate, with no allowance at all
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc-pub" --audience public --static
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net-pub" --audience public --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          for c in "$BASE" "$TIP"; do
+            git worktree add --detach "/tmp/w-$c" "$c"
+            cd "/tmp/w-$c"
+            # the made-to-fail twin only (PROOF_FAULT set on its branch): one more word on the tip's pages, before the build
+            if [ -n "${PROOF_FAULT:-}" ] && [ "$c" = "$TIP" ]; then
+              sed -i "s/    record: 'The record', collections:/    record: 'The records', collections:/" packages/portals/src/words.ts
+              grep -q "record: 'The records'" packages/portals/src/words.ts || { echo "the fault was not made"; exit 1; }
+              echo "PROOF_FAULT: the tip's pages say 'The records'"
+            fi
+            npm ci --no-audit --no-fund
+            [ -f packages/portals/package-lock.json ] && npm ci --prefix packages/portals --no-audit --no-fund
+            npm ci --prefix packages/admin --no-audit --no-fund
+            cd packages/admin
+            npm run build
+            pages "$c"
+          done
+          pages again
+
+      - name: Compare every file's bytes
+        run: |
+          cd /tmp/out
+          bad=0
+          # THE GATE: the public pair, every file byte for byte, NO allowance at all (p7D, 16 Dec 2026, condition 1).
+          for p in rkc net; do
+            echo "== $p, public: $(find "$BASE-$p-pub" -type f | wc -l) files at the base, $(find "$TIP-$p-pub" -type f | wc -l) at the tip"
+            diff -r "$TIP-$p-pub" "again-$p-pub" > /dev/null || { echo "CONTROL FAILED: the tip's public $p page differs from itself"; exit 1; }
+            if diff -r "$BASE-$p-pub" "$TIP-$p-pub"; then echo "identical, every file, no allowance"; else echo "PUBLIC DIFFERENT: the $p page"; bad=1; fi
+          done
+          # THE PREVIEW PAIR (0.3.1, item F): the one difference allowed is that exact mark, once on every HTML page at the tip
+          # and on none at the base. Taken out, every file must be byte-identical to the base's; nothing else may differ.
+          MARK='<div class="wall-waits wall-preview-mark" role="note"><b>A preview</b><p>Not published: this page is looked at before it is, and may show what a public page leaves out.</p></div>'
+          for p in rkc net; do
+            echo "== $p, preview: $(find "$BASE-$p" -type f | wc -l) files at the base, $(find "$TIP-$p" -type f | wc -l) at the tip"
+            diff -r "$TIP-$p" "again-$p" > /dev/null || { echo "CONTROL FAILED: the tip's $p page differs from itself"; exit 1; }
+            if grep -rqF 'wall-preview-mark' "$BASE-$p"; then echo "PREVIEW DIFFERENT: the base's $p page already carries a mark"; bad=1; continue; fi
+            n=0; marked=1
+            while IFS= read -r f; do
+              c=$(grep -oF "$MARK" "$f" | wc -l | tr -d ' ')
+              [ "$c" = 1 ] || { echo "PREVIEW DIFFERENT: ${f#$TIP-$p/} carries the mark $c times, not once"; marked=0; }
+              MARK="$MARK" perl -0pi -e 's/\Q$ENV{MARK}\E//g' "$f"; n=$((n+1))
+            done < <(find "$TIP-$p" -name '*.html' | sort)
+            if [ "$marked" = 1 ] && diff -r "$BASE-$p" "$TIP-$p"; then echo "identical, every file, once the mark is taken out of its $n HTML pages"; else echo "PREVIEW DIFFERENT: the $p page, beyond the preview's mark"; bad=1; fi
+          done
+          [ "$bad" = 0 ] || { echo "DIFFERENT: see above"; exit 1; }
+          sha256sum "$TIP-rkc/portal.html" "$TIP-net/portal.html" 2>/dev/null || true
