@@ -37,6 +37,7 @@
     "./tile/snapshot": "./src/tile/snapshot.ts",
     "./tile/command": "./src/tile/command.ts",
     "./reader": "./src/reader.ts",
+    "./browser": "./src/browser.ts",
     "./cli": "./src/cli.ts",
     "./sources/account": "./src/sources/account.ts",
     "./sources/calendar": "./src/sources/calendar.ts",

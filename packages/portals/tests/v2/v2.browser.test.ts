@@ -12,4 +12,16 @@ describe('the draw path reaches nothing of Node (items 1–4)', () => {
     expect(tainted).toEqual([])
     expect(reached).toEqual(expect.arrayContaining(['src/wallCore.ts', 'src/sources/account.ts', 'src/membrane.ts']))
   })
+
+  it('the browser entry, whole: everything it reaches, the reader too (item 5)', () => {
+    const { reached, tainted } = nodeReached(ROOT, ['src/browser.ts'])
+    expect(tainted).toEqual([])
+    expect(reached).toEqual(expect.arrayContaining(['src/browserReader.ts', 'src/readerOf.ts', 'src/wallCore.ts', 'src/page/draw.ts']))
+    expect(reached).not.toContain('src/reader.ts')
+    expect(reached).not.toContain('src/disk.ts')
+  })
+
+  it('the walk is not blind: the Node entry is caught', () => {
+    expect(nodeReached(ROOT, ['src/wall.ts']).tainted.join('\n')).toMatch(/node:fs.*src\/disk\.ts/)
+  })
 })
