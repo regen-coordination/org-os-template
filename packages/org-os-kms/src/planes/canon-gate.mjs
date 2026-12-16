@@ -9,20 +9,27 @@
 // validateBoundaries), as export-commons.mjs does.
 //
 // Canon control data is a source-system card that claims or holds corpus paths (origin_prefixes,
-// held_prefixes, container_role, or a GitHub url, which claims its checkout), or any
-// public-use-boundary record. A card that claims nothing — a federated peer's card brought in by
-// ingest, a garden's own self card — is not: those instances are not canons, and the gate would
-// refuse every entry they hold.
+// held_prefixes, container_role, or a GitHub url, which claims its checkout), a card whose own mark
+// is a decision that blocks (high_risk, or a public_use that does not go out: cardPublicationVerdict),
+// or any public-use-boundary record. A card that claims nothing and decides nothing — a federated peer's
+// card brought in by ingest, a garden's own self card, with no public_use — is not: those instances are
+// not canons, and the gate would refuse every entry they hold. A card that says internal-only has drawn
+// a line even when it names only a web address (p7D, 16 Dec 2026): its control data is linted, and where
+// the framework cannot tell which entries sit under it, the selection is refused, never made on the
+// floors alone.
 //
 // The control data is read from the same listing the selection judges (the adapter's `list`), not
 // from a second read of data/kb: whatever adapter the instance uses, the gate sees the cards and
 // boundaries publish sees, shaped the way loadKb shapes them (type = the schema stored under, slug =
 // the entry key).
-import { isPublishable, validateCards, validateBoundaries, cardPrefixes, buildBoundaryIndex } from './publication-gate.mjs';
+import { isPublishable, validateCards, validateBoundaries, cardPrefixes, buildBoundaryIndex, cardPublicationVerdict } from './publication-gate.mjs';
 import { slugFromRef } from '../manifest.mjs';
 
 const CONTROL_FIELDS = ['origin_prefixes', 'held_prefixes', 'container_role'];
 const claimsCorpus = (card) => CONTROL_FIELDS.some((k) => card?.[k] !== undefined) || cardPrefixes(card).length > 0;
+/** A card whose own mark blocks, by the gate's own rule: a decision (not an unassessed card, which decides nothing). */
+const blocksByMark = (card) => { const v = cardPublicationVerdict(card); return v.blocked && !v.unassessed; };
+const isControl = (card) => claimsCorpus(card) || blocksByMark(card);
 
 /** Thrown by selectPublic when the control data is malformed: nothing can be called public until it is fixed. */
 export class CanonControlError extends Error {
@@ -52,7 +59,7 @@ export function canonControl(all) {
   }
   const cards = Object.values(sourceSystems);
   if (cards.length === 0 && boundaryRecords.length === 0 && unsafe.length === 0) return { status: 'not-applied', reason: 'no source-system cards' };
-  if (!cards.some(claimsCorpus) && boundaryRecords.length === 0 && unsafe.length === 0) {
+  if (!cards.some(isControl) && boundaryRecords.length === 0 && unsafe.length === 0) {
     return { status: 'not-applied', reason: 'no source-system card claims or holds a corpus path' };
   }
   const errors = [...unsafe, ...validateCards(sourceSystems), ...validateBoundaries(boundaryRecords)];
