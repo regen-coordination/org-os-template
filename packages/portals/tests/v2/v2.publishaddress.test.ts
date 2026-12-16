@@ -214,7 +214,7 @@ describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'
       ['https://riverbend.example:/commons', /is not written in its one form: write https:\/\/riverbend\.example\/commons/],
       ['https://rivèrbend.example/', /is not written in its one form: write https:\/\/xn--/],
       ['https://riverbend.example/commons/index.html/', /ends in a file name \(index\.html\)/],
-      // a file is named by what a page or a file of words ends in, and only that (p7D, 16 Dec 2026): any other dotted
+      // a file name is one of twelve endings, and only those (p7D, 16 Dec 2026): any other dotted
       // segment is a folder, a repository named after a domain among them
       ...['html', 'htm', 'xhtml', 'php', 'asp', 'aspx', 'jsp', 'json', 'xml', 'txt', 'md', 'pdf'].flatMap(x => [
         [`https://riverbend.example/commons/page.${x}`, new RegExp(`ends in a file name \\(page\\.${x}\\)`)] as [string, RegExp],

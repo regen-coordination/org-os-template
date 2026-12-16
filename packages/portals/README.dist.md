@@ -121,10 +121,11 @@ partly written `<out>/site/`: empty that folder before you build again. It refus
 - `publish` of a file that names an address only: the page is the group's to host there.
 - `publish --dry-run` of a members' portal, or of a file that names no address (add `publish: { url: https://… }`).
 - a `publish` address with a query, a fragment, a login, a backslash, a `.` or `..` segment, a doubled slash, a host
-  ending in a dot, a port that is not one, or a file name at its end (`.html`, `.htm`, `.xhtml`, `.php`, `.asp`, `.aspx`,
-  `.jsp`, `.json`, `.xml`, `.txt`, `.md`, `.pdf`; any other dotted name, `my.site` or `v2.0`, is a folder): give the
-  folder's address the page is reached at. An address not written in its one form
-  (host in lowercase, no `:443`, no trailing slash) is refused with that form to write instead.
+  ending in a dot, a port that is not one, or a file name at its end, one of twelve endings (`.html`, `.htm`, `.xhtml`,
+  `.php`, `.asp`, `.aspx`, `.jsp`, `.json`, `.xml`, `.txt`, `.md`, `.pdf`; any other dotted name, `my.site` or `v2.0`, is
+  read as a folder): give the folder's address the page is reached at. A host in capitals, `:443` and trailing slashes
+  are accepted, and the record keeps the one form (host in lowercase, no `:443`, no trailing slash); an address a
+  browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write.
 
 A page that draws groups that did not ask to be on it, with no `leave_off`, still builds: the build warns that it says no
 way to be left off and cannot be published.

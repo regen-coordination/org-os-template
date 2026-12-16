@@ -386,7 +386,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const kept = keptAddress(url), typed = `https://${authority.toLowerCase().replace(/:443$/, '')}${rest.replace(/\/+$/, '')}`
     if (typed !== kept) bad(`publish.url ${show(url)} is not written in its one form: write ${kept}`)
     const last = kept.slice('https://'.length).split('/').slice(1).at(-1) ?? ''
-    // a file is named by what a page or a file of words ends in, and only that: any other dotted segment is a folder (a
+    // a file name is one of twelve endings, and only those: any other dotted last segment is read as a folder (a
     // repository named after a domain, a version), p7D, 16 Dec 2026
     if (/\.(html?|xhtml|php|aspx?|jsp|json|xml|txt|md|pdf)$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page`)
     publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }

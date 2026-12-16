@@ -230,3 +230,10 @@ test('dist: the README says every starter\'s line builds a marked preview, and h
   assert.ok(readme.includes('For every starter that line builds a **preview**: its page carries a mark on screen'), 'every starter, a marked preview')
   assert.ok(readme.includes('The public build is the same line without `--preview`.'), 'how the public build is asked for')
 })
+
+test('dist: the README says truly what the one form accepts and what it refuses (swarm Q, p7D 16 Dec 2026)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(!readme.includes('(host in lowercase, no `:443`, no trailing slash) is refused'), 'the untrue sentence is gone')
+  assert.ok(readme.includes('A host in capitals, `:443` and trailing slashes are accepted, and the record keeps the one form'), 'what is accepted')
+  assert.ok(readme.includes('an address a browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write'), 'what is refused')
+})
