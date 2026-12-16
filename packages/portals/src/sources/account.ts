@@ -12,7 +12,7 @@ import type { Admitted, WallItem } from '../model.ts'
 import { inFileNames } from '../showRule.ts'
 import { PortalConfigError } from '../errors.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
-import type { Words } from '../words.ts'
+import { WORDS, type Words } from '../words.ts'
 import { readReadingLists, type ReadingList } from './readingLists.ts'
 import { readDatasets, type Datasets } from './datasets.ts'
 
@@ -91,7 +91,7 @@ async function openAccount(did: string, deps: AccountDeps) {
   if (!name) {
     if (!deps.named) return bad('it is not an organisation\'s account: it has no profile record that names one. A public page needs the organisation\'s profile record on the account, which org-os publishes; --preview builds the page without it')
     name = deps.named.name
-    deps.named.say('no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one')
+    deps.named.say((deps.words ?? WORDS.en).previewNoProfile)
   }
   // every page of one kind, up to `max` records: what was read, and whether the account holds more
   const upTo = async (collection: string, max: number): Promise<{ records: Listed[]; more: boolean }> => {

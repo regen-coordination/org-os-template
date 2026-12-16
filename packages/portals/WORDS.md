@@ -271,3 +271,4 @@ are a later step.
 | `theIndex` | “the index” | not drawn: the name the index goes by |
 | `toMetadata` | “The link leads to this dataset's metadata.” | a dataset's card on a Datasets board: where its link goes, since a dataset's record gives no page for people |
 | `newestOfRead` | `newestOfRead(1000)` → “The newest of the first 1,000 datasets read from the account: it holds more than were read.” | once on a Datasets board, where the account holds more datasets than a page reads: never all, never a total |
+| `previewNoProfile` | “no profile on the account yet: this preview takes the group's name from the portal file, and a public page cannot be built until the account has one” | not drawn: said to whoever builds a preview of an account that has no organisation's profile (the command's output, the Hub's build message, a website's note beside its preview) |

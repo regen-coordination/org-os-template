@@ -131,6 +131,8 @@ export interface Words {
   toMetadata: string
   /** A Datasets board that read as many of the account's records as a page reads, and was told there are more. */
   newestOfRead: (read: number) => string
+  /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
+  previewNoProfile: string
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -257,6 +259,7 @@ const en: Words = {
   notesN: n => counted(n, 'note'), inCollection: n => `${counted(n, 'note')} in this collection`, memberOf: 'member of', theIndex: 'the index',
   toMetadata: 'The link leads to this dataset\'s metadata.',
   newestOfRead: read => `The newest of the first ${number(read)} datasets read from the account: it holds more than were read.`,
+  previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
 }
 
 /** The languages the engine has words for. A portal file's `lang` must be one of them. */

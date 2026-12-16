@@ -77,6 +77,10 @@ export function listFiles(dir: string, rel = ''): string[] {
   })
 }
 
+/** The licence each font the engine ships is under, by the font's file: every one is OFL, and its text goes beside it. */
+export const LICENCE_OF = (font: string): string =>
+  font.startsWith('fraunces-') ? 'OFL-Fraunces.txt' : font.startsWith('geist-mono-') ? 'OFL-Geist.txt' : font.startsWith('wall-allo') ? 'OFL-Allo.txt' : font.startsWith('wall-plex-') ? 'OFL-PlexMono.txt' : `no licence is known for ${font}`
+
 /** What a page uses under assets/: its stylesheets, what they and the page name (fonts, images) and its script,
  *  followed until nothing new is found. */
 export function usedBy(site: string): Set<string> {
@@ -127,6 +131,9 @@ export function engineWriter(o: { out: string; audience: 'public' | 'members'; p
       // a link shows the page: only what it uses leaves with it, and not its model
       const used = usedBy(site)
       for (const rel of listFiles(site)) if (rel.startsWith('assets/') && !used.has(rel)) unlinkSync(join(site, rel))
+      // each font kept leaves with its licence's text beside it (0.2.0, item 10): an OFL font is shipped with its licence
+      const kept = listFiles(site).filter(rel => rel.startsWith('assets/') && rel.endsWith('.woff2'))
+      for (const l of new Set(kept.map(rel => LICENCE_OF(rel.slice('assets/'.length))))) cpSync(join(ASSETS, 'fonts', l), join(site, 'assets', l))
       unlinkSync(join(site, 'api', 'portal.json')); rmdirSync(join(site, 'api'))
     },
   }

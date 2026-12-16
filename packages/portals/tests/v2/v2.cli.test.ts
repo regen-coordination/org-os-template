@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
 import { accountReader } from '@org-os/portals/reader'
+import { LICENCE_OF } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
 
 /** The portals command (P1, portals 0.1.0), called as a function: a group's page without the Hub. Every group, page,
@@ -51,6 +52,19 @@ describe('portals build', () => {
     expect(readFileSync(join(r, 'out', 'site', 'robots.txt'), 'utf8')).toContain('Allow: /')
     for (const f of files.filter(f => f.endsWith('.woff2'))) expect(readFileSync(join(r, 'out', f)).subarray(0, 4).toString(), f).toBe('wOF2')
     expect(said.out).toEqual([`built portals/tidepool.yaml: ${files.length} files in out`])
+  })
+  it('a static build carries each font\'s licence beside its fonts, and only those of the fonts it keeps (0.2.0, item 10)', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out'], o)).toBe(0)
+    const files = walk(join(r, 'out')), fonts = files.filter(f => f.endsWith('.woff2')), licences = files.filter(f => /\/OFL-[A-Za-z]+\.txt$/.test(f))
+    expect(fonts.length).toBeGreaterThan(0)
+    const wanted = [...new Set(fonts.map(f => `site/assets/${LICENCE_OF(f.slice('site/assets/'.length))}`))].sort()
+    expect(licences.sort()).toEqual(wanted)
+    for (const l of licences) expect(readFileSync(join(r, 'out', l)).equals(readFileSync(new URL(`../../assets/fonts/${l.slice('site/assets/'.length)}`, import.meta.url))), l).toBe(true)
+  })
+  it('every font the engine ships has its licence, shipped beside it', () => {
+    const dir = new URL('../../assets/fonts/', import.meta.url), all = readdirSync(dir)
+    for (const f of all.filter(f => f.endsWith('.woff2'))) expect(all, f).toContain(LICENCE_OF(f))
   })
   it('a preview says so to robots and in its head', async () => {
     const r = repo({ tidepool: WALL() }), { io: o } = io(r)
@@ -194,6 +208,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'collection'], { '<the index folder>': index() })
     expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder>')
     expect(code, said.err.join('\n')).toBe(0)
+    expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
   it('network: the line names --index and --leave-off, builds with both, and says what publishing still needs', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'network'], { '<the index folder>': index(), '<the leave-off list>': leaveOff() })

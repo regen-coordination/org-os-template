@@ -1,3 +1,4 @@
+import { WORDS } from '../../src/words.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -94,6 +95,17 @@ describe('the engine\'s wall and its account reader', () => {
     const said: string[] = []
     await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ reader: bare(), names: () => noAda, preview: true, say: s => { said.push(s) } }))
     expect(said.filter(s => s.startsWith('no profile on the account yet'))).toHaveLength(1)
+  })
+
+  it('the preview\'s sentence is the words module\'s (0.2.0, item 9): English by default, and the words handed in where they are', async () => {
+    const bare = () => account(HELD, { profile: false }).reader
+    const said: string[] = []
+    await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ reader: bare(), names: () => noAda, preview: true, say: s => { said.push(s) } }))
+    expect(said).toContain(WORDS.en.previewNoProfile)
+    const told: string[] = [], invented = { ...WORDS.en, previewNoProfile: 'sem perfil ainda: só uma prévia' }
+    await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ reader: bare(), names: () => noAda, preview: true, words: invented, say: s => { told.push(s) } }))
+    expect(told).toContain('sem perfil ainda: só uma prévia')
+    expect(told).not.toContain(WORDS.en.previewNoProfile)
   })
 
   it('an account is read once, for the page\'s boards and a board\'s own page', async () => {
