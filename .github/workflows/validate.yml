@@ -151,3 +151,25 @@ jobs:
 
       - name: Check version triplet consistency
         run: npm run version:check
+
+  # NEVER MERGE: one look at whether the Hub's image builds at portals 0.2.0's tip, whose Dockerfile skips starters/ (16 Dec 2026). Build only: no registry login, no push, no secret.
+  hub-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The Dockerfile takes the base's digest as an argument and has no default: the one the public tag points at today.
+      - name: The base image's digest
+        run: |
+          docker pull --quiet node:22-bookworm-slim
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' node:22-bookworm-slim)
+          echo "base: $ref"
+          echo "DIGEST=${ref#*@sha256:}" >> "$GITHUB_ENV"
+
+      - name: Build the Hub's image
+        run: docker build --progress=plain -f deploy/hub/Dockerfile --build-arg NODE_BASE_DIGEST="$DIGEST" -t org-os-hub:check .
