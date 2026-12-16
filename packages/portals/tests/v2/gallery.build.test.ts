@@ -3,11 +3,12 @@
  *  check and page check, as any portal is built. Its bytes do not move with the day it is built on, and it says which
  *  engine drew it. A stub has no picture; nothing a page must never show is in any file. */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { parse } from 'yaml'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync } from './made.ts'
 import { buildGallery, engineVersion, type GalleryJson } from '../../gallery/build.ts'
 import { BOARD_KINDS, variantsOf } from '../../src/model.ts'
 import { STARTERS } from '../../src/shape.ts'
@@ -15,9 +16,8 @@ import { pageProblemsOf } from '../../src/nameRules.ts'
 import { openWorld } from '../../gallery/world.ts'
 
 const LOOKS = ['linen', 'atlas'] as const
-const made: string[] = []
-const fresh = () => { const d = mkdtempSync(join(tmpdir(), 'portals-gallery-')); made.push(d); return d }
-afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
+// its folders are made through ./made.ts, which takes them away when this file ends
+const fresh = () => mkdtempSync(join(tmpdir(), 'portals-gallery-'))
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f: string) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : [p] })
 const sums = (dir: string) => Object.fromEntries(files(dir).map(f => [relative(dir, f), createHash('sha256').update(readFileSync(f)).digest('hex')]))
 
