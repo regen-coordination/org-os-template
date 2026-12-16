@@ -1,13 +1,14 @@
 /** `npm run portal -- build [name] [--audience members|public] [--preview] [--repo dir] [--out dir]`: assemble a portal's static
  *  site. `publish` builds, deploys and checks (see server/portal/publish.ts). Prints counts only, never a person or a credential. */
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readLeaveOff, type LeaveOff } from '@org-os/portals/leaveOff'
+import { writeSnapshot } from '@org-os/portals/tile/snapshot'
 import { parsePortalConfig, type Audience, type PortalConfig } from '../server/portal/config.ts'
 
-const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--account did] [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]'
+const USAGE = 'usage: portal <build|publish> [name] [--audience members|public] [--preview] [--static] [--repo dir] [--config file] [--out dir] [--dry-run] [--index <index folder>] [--leave-off <list.json>] [--funding dataset.json]\n       portal new <name> --starter project [--account did] [--repo dir]\n       portal new <name> --from <portal file | page address> [--began-from <address>] [--repo dir]\n       portal tile <build folder> --out <empty folder> --name <name> [--description text] [--entry portal.html]'
 
 export type NewArgs = { command: 'new'; name: string; starter: string; account?: string; repo: string } | { command: 'new'; name: string; from: string; beganFrom?: string; repo: string }
 /** `new <name> --starter <kind> [--repo dir]`: writes a portal file from a starter (server/portal/v2/new.ts).
@@ -35,6 +36,42 @@ export function parseNewArgs(rest: string[]): NewArgs {
   if (from !== undefined) return { command: 'new', name, from, ...(beganFrom !== undefined ? { beganFrom } : {}), repo }
   if (starter === undefined) return fail('new needs --starter <project|group|network|shelf|library>')
   return { command: 'new', name, starter, ...(account !== undefined ? { account } : {}), repo }
+}
+
+/** Said each time a tile is written (p7D, 16 Dec 2026): where its sealing holds, and where it does not. */
+export const CONTAINMENT = 'A tile\'s containment is complete only in Chromium: in Firefox and Safari, what a tile is handed can reach its author.'
+export type TileArgs = { command: 'tile'; build: string; out: string; name: string; description?: string; entry: string }
+/** `tile <build> --out <folder> --name <name>`: a finished build's tile, written into an empty folder (line e, phase B; the
+ *  engine's tile/snapshot.ts). It publishes nothing and writes no record to any account: that is a later act. */
+export function parseTileArgs(rest: string[]): TileArgs {
+  const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
+  let build: string | undefined, out: string | undefined, name: string | undefined, description: string | undefined, entry = 'portal.html'
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!
+    const value = (): string => { const v = rest[++i]; return v === undefined || v.startsWith('--') ? fail(`${a} needs a value`) : v }
+    if (a === '--out') out = value()
+    else if (a === '--name') name = value()
+    else if (a === '--description') description = value()
+    else if (a === '--entry') entry = value()
+    else if (a.startsWith('--')) fail(`unknown flag ${a}`)
+    else if (build === undefined) build = a
+    else fail(`unexpected argument ${JSON.stringify(a)}`)
+  }
+  if (build === undefined) return fail('tile needs a build folder: a build is made with portal build')
+  if (out === undefined) return fail('tile needs --out <an empty folder>')
+  if (name === undefined) return fail('tile needs --name <the tile\'s name>')
+  return { command: 'tile', build, out, name, ...(description !== undefined ? { description } : {}), entry }
+}
+/** Writes the tile and answers what to say of it, the containment sentence last. */
+export function writeTile(t: TileArgs, now = new Date().toISOString()): string[] {
+  const site = existsSync(join(t.build, 'site')) ? join(t.build, 'site') : t.build
+  const { record, left } = writeSnapshot(resolve(site), resolve(t.out), { entry: t.entry, about: { name: t.name, ...(t.description !== undefined ? { description: t.description } : {}) }, createdAt: now })
+  return [
+    `wrote a tile of ${Object.keys(record.tile.resources).length - 1} files to ${t.out}: ${record.cid}`,
+    ...(left.length ? [`left out: ${left.join(', ')}`] : []),
+    'nothing is published, and no record is written to any account',
+    CONTAINMENT,
+  ]
 }
 
 export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; static: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
@@ -117,6 +154,7 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
+  if (argv[0] === 'tile') { for (const l of writeTile(parseTileArgs(argv.slice(1)))) console.log(l); return }
   if (argv[0] === 'new') {
     const n = parseNewArgs(argv.slice(1))
     const { newPortal } = await import('@org-os/portals/new')
