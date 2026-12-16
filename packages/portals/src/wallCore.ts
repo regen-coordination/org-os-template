@@ -1,6 +1,6 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
-import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from './model.ts'
+import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
@@ -29,7 +29,7 @@ export interface DiskSources {
   hasDevelopment(repo: string): boolean
   readDevelopment(repo: string, id: string): Admitted<{ word: Standing; layer: string }>
   readPortals(repo: string, names: string[], self: string): Admitted<WallItem>[]
-  readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean }): Admitted<WallItem>[]
+  readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean; labels?: Record<string, string> }): Admitted<WallItem>[]
   /** What the library read told of each item it gave: its kind and subject. */
   ownFacts(it: object): { kind?: string; subject?: string }
   readMembers(repo: string, name: string): Admitted<WallItem>[]
@@ -164,6 +164,12 @@ function cardsOf(W: Words, items: BoardModel['items'], index?: IndexReader): (Wa
   })
 }
 
+/** A row of a library's own table: a note as the table draws it, its kind and subject the library's (item J). */
+function ownRowOf(i: WallItem, disk: DiskSources | undefined): WallFind {
+  const says = withRow(i.meta, caveatRowOf(i))
+  return { title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...(disk?.ownFacts(i) ?? {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(says ? { says } : {}) }
+}
+
 /** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
  *  limit. Only a public build in one of the six themes has one, and only where there is more than the board draws. */
 export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }
@@ -199,7 +205,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
       const file = `board-${i + 1}-${n + 1}.html`
       s.href = file
       const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
-      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}-${n + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     })
   }
   return out
@@ -242,7 +248,11 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
   // asked first, before anything is read: a public page of notes or records people wrote is built only against a names list
   if (!forMembers && !deps.names) { const written = writtenSourcesOf(config); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
-  if (config.opening === 'reads' && !deps.index?.counts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
+  // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
+  // the Hub names its own sentence for a missing index (noIndex) and keeps it a refusal; this rule is the command's and the memory build's
+  const unindexed = deps.preview === true && !deps.index && deps.noIndex === undefined, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
+  if (noCounts) deps.say?.(`${config.file}: opening: reads counts what the network's snapshot holds, which this preview was not given (--index): the page opens without it`)
+  if (config.opening === 'reads' && !deps.index?.counts && !noCounts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: NameCheck | undefined
   // the check is asked for only when a board draws notes, as it always was: a page with none needs no people file
   const nameCheck = (): NameCheck => { if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws notes needs a name check, and this build was given none: no note is drawn`); return deps.names() }
@@ -281,6 +291,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   }
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= nameCheck())(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
+  const leftUnindexed: string[] = []
   for (const b of config.boards) {
     // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
     if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
@@ -316,7 +327,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
-      if (!deps.index) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`)
+      if (!deps.index) { if (unindexed) { leftUnindexed.push(base.heading); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`) }
       board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? deps.index(b.kind, s.index) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
@@ -325,10 +336,15 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (b.kind === 'latest' && r?.firstReading) board.lead = [W.firstReading(W.readTime(r.readAt)), b.lead].filter(Boolean).join(' ')
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => disk!.readMembers(repo, n)))(s.members) }
-    else if ('library' in s && 'own' in s.library) board = { ...base, items: disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true }) }
+    else if ('library' in s && 'own' in s.library) {
+      const labels = s.library.labels, items = disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true, ...(labels ? { labels } : {}) })
+      // a label no note carries is said, never refused (p7D, 16 Dec 2026): the file may be written before its notes
+      for (const [slug, label] of Object.entries(labels ?? {})) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`“${base.heading}”: the label for “${slug}”: no note carries that subject`)
+      board = { ...base, items }
+    }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
-      if (!r) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
+      if (!r) { if (unindexed) { leftUnindexed.push(base.heading); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`) }
       board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : noAmounts(r.library?.((s.library as { name: string }).name, Infinity) ?? [], s.library.limit) }
     }
     else if ('funding' in s) {
@@ -370,10 +386,10 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true }).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
-        ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...(disk?.ownFacts(i) ?? {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(withRow(i.meta, caveatRowOf(i)) ? { says: withRow(i.meta, caveatRowOf(i)) } : {}) }))
+        ? listed.map(i => ownRowOf(i, disk))
         : listed.map((it, n) => { const c = theirs[n], i = drawn.get(it); const title = c?.title ?? it.title ?? it.text ?? '', href = c ? c.href : it.href, subject = c?.subject ?? it.shelf, library = c?.library ?? it.library
             const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = withRow(c ? c.review : it.meta, caveatRowOf(it))
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
@@ -393,6 +409,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
-  const opening = config.opening === 'reads' ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
+  if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${config.file}: ${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.map(h => `“${h}”`).join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it`) }
+  const opening = config.opening === 'reads' && !noCounts ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
   return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

@@ -31,6 +31,12 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   (its words are in the word list). A public build's page has no mark, and its other files are unchanged.
 - The line `portals new` prints builds a preview for every starter, and says that the public build is the same line
   without `--preview`.
+- From the Catalunya pilot on 0.3.1 (four faults in its own new code): a subject's own page draws its notes as the
+  library's table does, never as updates; a subject's tile shows its first notes, up to the board's limit; a subject is
+  drawn by its label where the portal file gives one (`labels: { slug: Label }` on the own-library source, a label no
+  note carries said, not refused), else its slug tidied, hyphens as spaces and its first letter raised; in a preview, a
+  board that needs an index the build was not given is left out and said, with how many and why (a public build still
+  refuses), so the collection starter's printed line no longer needs `--index`.
 - The published README says where a library's own notes are read from (`data/kb/` and `public/api/`) and which command
   writes `public/api/` (`org-os-kms publish --apply`).
 

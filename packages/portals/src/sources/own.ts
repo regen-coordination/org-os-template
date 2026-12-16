@@ -26,12 +26,19 @@ const notesOf = (v: unknown): Record<string, unknown>[] => { const l = Array.isA
 /** What a table says of an own note beside its title: its kind, and its subject (the record's domain). */
 const facts = new WeakMap<object, { kind: string; subject?: string }>()
 export const ownFacts = (it: object): { kind?: string; subject?: string } => facts.get(it) ?? {}
-/** A note's subjects: its `domain`, a list or a string read as a list of one, each as a page says it (LD-2026-080, item J). */
-const subjectsOf = (d: unknown): string[] => [...new Set((Array.isArray(d) ? d : [d]).filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => x.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()))]
+/** A slug as a key: lowercase, hyphens, underscores and spaces as one space. */
+export const subjectKey = (x: string): string => x.toLowerCase().replace(/[-_\s]+/g, ' ').trim()
+/** A note's subjects: its `domain`, a list or a string read as a list of one, each as a page says it (LD-2026-080, item J):
+ *  its label where the portal file gives one, else the slug tidied, hyphens as spaces and its first letter raised (Catalunya 16). */
+const subjectsOf = (d: unknown, labels: Map<string, string>): string[] => [...new Set((Array.isArray(d) ? d : [d]).filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => {
+  const tidy = x.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return labels.get(subjectKey(x)) ?? tidy.charAt(0).toUpperCase() + tidy.slice(1)
+}))]
 
 /** `preview`: a subject the published copy does not carry may be read from the note's own record (data/kb), as a page
  *  looked at and never published may show it; a public build reads the published copy only. */
-export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en, o: { preview?: boolean } = {}): Admitted<WallItem>[] {
+export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en, o: { preview?: boolean; labels?: Record<string, string> } = {}): Admitted<WallItem>[] {
+  const labels = new Map(Object.entries(o.labels ?? {}).map(([k, v]) => [subjectKey(k), v]))
   const kms = ownFile(repo, 'kms.yaml'), conf = kms === undefined ? {} : read('kms.yaml', kms, parse) as { publish?: { base_url?: unknown } } | null
   const base = typeof conf?.publish?.base_url === 'string' ? conf.publish.base_url.replace(/\/+$/, '') : undefined
   const notes = KINDS.flatMap(kind => {
@@ -46,7 +53,7 @@ export function readOwnLibrary(repo: string, limit: number, W: Words = WORDS.en,
     .map(raw => {
       const it = admit('this group’s own library', raw, W)
       if (it) {
-        const subjects = subjectsOf(raw.note.domain).length > 0 || !o.preview ? subjectsOf(raw.note.domain) : subjectsOf(raw.home.domain)
+        const subjects = subjectsOf(raw.note.domain, labels).length > 0 || !o.preview ? subjectsOf(raw.note.domain, labels) : subjectsOf(raw.home.domain, labels)
         facts.set(it, { kind: raw.kind.replace(/-/g, ' '), ...(subjects[0] ? { subject: subjects[0] } : {}) })
         if (subjects.length > 0) it.subjects = subjects
       }

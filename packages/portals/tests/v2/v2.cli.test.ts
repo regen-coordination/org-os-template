@@ -223,10 +223,15 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(existsSync(join(d, 'site', 'site', 'index.html'))).toBe(true)
     expect(said.err.some(l => /had nothing to show, and is left out/.test(l))).toBe(true)
   })
-  it('collection: the line names --index, and builds with an index folder', async () => {
-    const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'collection'], { '<the index folder>': index() })
-    expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder> --preview')
+  it('collection: the line is a preview with no index, and builds; the boards that read the index are left out and said (Catalunya 13)', async () => {
+    const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'collection'])
+    expect(line).toBe('portals build tidepool --out site --names names.txt --preview')
     expect(code, said.err.join('\n')).toBe(0)
+    expect(said.err.some(l => /3 boards read the network's index, which this preview was not given \(--index\), and are left out: “Libraries in this collection”, “Notes”, “Cited”; a public build refuses them without it/.test(l)), said.err.join('\n')).toBe(true)
+    expect(said.out).toContain('Its boards that read the network\'s index are drawn with --index <the index folder>, which a public build needs.')
+    const { io: o, said: s2 } = io(d)
+    expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt'], o)).toBe(1)
+    expect(s2.err[0]).toMatch(/reads the index; build with --index/)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
   it('network: the line names --index and --leave-off, builds with both, and says what publishing still needs', async () => {
@@ -244,8 +249,18 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt'], o)).toBe(1)
     expect(s2.err[0]).toMatch(/no profile record that names one\. A public page needs the organisation's profile record on the account, which org-os publishes; --preview builds the page without it/)
   })
+  it('network: a preview without --index is built, its index boards and its opening left out and said; a public build refuses (Catalunya 13)', async () => {
+    const d = empty(), { io: o, said } = io(d)
+    expect(await run(['new', 'tidepool', '--starter', 'network'], o)).toBe(0)
+    writeFileSync(join(d, 'names.txt'), '')
+    expect(await run(['build', 'tidepool', '--out', 'site', '--names', 'names.txt', '--leave-off', leaveOff(), '--preview'], o), said.err.join('\n')).toBe(0)
+    expect(said.err.some(l => /boards? reads? the network's index, which this preview was not given \(--index\), and (is|are) left out: /.test(l)), said.err.join('\n')).toBe(true)
+    const { io: o2, said: s2 } = io(d)
+    expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt', '--leave-off', leaveOff()], o2)).toBe(1)
+    expect(s2.err[0]).toMatch(/--index/)
+  })
   it('every starter\'s line builds a preview, and new says how the public build is asked for (0.3.1, item G)', async () => {
-    for (const [starter, give] of [['library', {}], ['collection', { '<the index folder>': index() }], ['network', { '<the index folder>': index(), '<the leave-off list>': leaveOff() }]] as const) {
+    for (const [starter, give] of [['library', {}], ['collection', {}], ['network', { '<the index folder>': index(), '<the leave-off list>': leaveOff() }]] as const) {
       const d = empty(), { said, line } = await quick(d, ['new', 'tidepool', '--starter', starter], give)
       expect(line.endsWith(' --preview'), starter).toBe(true)
       expect(said.out, starter).toContain('This builds a preview, marked on its page and never published; the public build is the same line without --preview.')

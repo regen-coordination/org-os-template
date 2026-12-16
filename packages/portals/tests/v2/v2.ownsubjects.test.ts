@@ -35,9 +35,9 @@ const wall = (src: string, theme = 'meadow') => parseWallConfig(`portal: 2\nstar
 describe('a library\'s own notes grouped by subject (item J)', () => {
   it('reads a note\'s subjects as a list: a note sits in each, a string is a list of one; the subjects with most notes first', async () => {
     const b = (await buildWall(library(), wall('{ own: true, subjects: 2, limit: 2 }'), deps())).boards[0]!
-    expect(b.shelves?.map(s => [s.name, s.count])).toEqual([['lower valley', '3 notes from 1 library'], ['upper valley', '2 notes from 1 library']])
+    expect(b.shelves?.map(s => [s.name, s.count])).toEqual([['Lower valley', '3 notes from 1 library'], ['Upper valley', '2 notes from 1 library']])
     expect(b.items.map(i => i.title)).toEqual(['Note a', 'Note b', 'Note d'])
-    expect(b.items.find(i => i.title === 'Note a')!.subjects).toEqual(['lower valley', 'upper valley'])
+    expect(b.items.find(i => i.title === 'Note a')!.subjects).toEqual(['Lower valley', 'Upper valley'])
   })
   it('without subjects named, the board is what it was: the newest notes, no subjects drawn', async () => {
     const b = (await buildWall(library(), wall('{ own: true, limit: 3 }'), deps())).boards[0]!
@@ -47,9 +47,9 @@ describe('a library\'s own notes grouped by subject (item J)', () => {
   it('a public build reads a subject from the published copy only; a preview may read it from the note\'s own record', async () => {
     const hidden = [n('a', undefined, '2026-12-05', { domain: 'estuary' }), n('b', 'estuary', '2026-12-04')]
     const pub = (await buildWall(library(hidden), wall('{ own: true, subjects: 3, limit: 3 }'), deps())).boards[0]!
-    expect(pub.shelves?.map(s => [s.name, s.count])).toEqual([['estuary', '1 note from 1 library']])
+    expect(pub.shelves?.map(s => [s.name, s.count])).toEqual([['Estuary', '1 note from 1 library']])
     const pre = (await buildWall(library(hidden), wall('{ own: true, subjects: 3, limit: 3 }'), deps({ preview: true }))).boards[0]!
-    expect(pre.shelves?.map(s => [s.name, s.count])).toEqual([['estuary', '2 notes from 1 library']])
+    expect(pre.shelves?.map(s => [s.name, s.count])).toEqual([['Estuary', '2 notes from 1 library']])
   })
 })
 
@@ -60,14 +60,14 @@ describe('a subject as a tile, opened as its own page (item J)', () => {
     const b = model.boards[0]!
     expect(b.subjectTiles).toBe(true)
     expect(b.variants).toEqual(['tiles', 'table'])
-    expect(b.shelves?.map(s => [s.name, s.href])).toEqual([['lower valley', 'board-1-1.html'], ['upper valley', 'board-1-2.html'], ['estuary', 'board-1-3.html']])
+    expect(b.shelves?.map(s => [s.name, s.href])).toEqual([['Lower valley', 'board-1-1.html'], ['Upper valley', 'board-1-2.html'], ['Estuary', 'board-1-3.html']])
     expect(parts.map(p => [p.file, p.title, p.board.items.map(i => i.title)])).toEqual([
-      ['board-1-1.html', 'lower valley', ['Note a', 'Note b', 'Note c']],
-      ['board-1-2.html', 'upper valley', ['Note a', 'Note d']],
-      ['board-1-3.html', 'estuary', ['Note e']],
+      ['board-1-1.html', 'Lower valley', ['Note a', 'Note b', 'Note c']],
+      ['board-1-2.html', 'Upper valley', ['Note a', 'Note d']],
+      ['board-1-3.html', 'Estuary', ['Note e']],
     ])
     const html = drawWall(model)
-    for (const s of ['lower valley', 'upper valley', 'estuary']) expect(html).toContain(s)
+    for (const s of ['Lower valley', 'Upper valley', 'Estuary']) expect(html).toContain(s)
     expect(html).toContain('href="board-1-2.html"')
     expect(html).toContain('2 notes from 1 library')
   })
@@ -93,7 +93,7 @@ describe('a board drawn only in a preview, and the collection starter reading th
     expect(pub.boards).toEqual([])
     expect(said).toContain('“Its library” is drawn only in a preview: a public build leaves it out')
     const pre = await buildWall(library(), only('true'), deps({ preview: true }))
-    expect(pre.boards[0]!.shelves?.map(s => s.name)).toEqual(['lower valley', 'upper valley', 'estuary'])
+    expect(pre.boards[0]!.shelves?.map(s => s.name)).toEqual(['Lower valley', 'Upper valley', 'Estuary'])
   })
   it('the collection starter carries such a board: an instance\'s own library by subject, in a preview only', () => {
     const text = readFileSync(new URL('../../starters/collection.yaml', import.meta.url), 'utf8').replaceAll('{{name}}', 'riverbend')
@@ -112,5 +112,27 @@ describe('a board drawn only in a preview, and the collection starter reading th
         else expect(html, part.file).not.toContain('wall-preview-mark')
       }
     }
+  })
+  it('a subject\'s own page draws its notes as the library\'s table does, never as updates (0.3.1, Catalunya 14)', async () => {
+    const cfg = wall('{ own: true, subjects: 3, limit: 2 }'), r = library(), d = deps(), model = await buildWall(r, cfg, d), parts = await buildParts(r, cfg, model, d)
+    const html = drawBoard({ title: 'Riverbend Library', part: parts.find(p => p.title === 'Lower valley')!, back: 'portal.html' })
+    expect(html).not.toContain('posted an update')
+    expect(html).not.toMatch(/<td>update<\/td>/)
+    for (const t of ['Note a', 'Note b', 'Note c']) expect(html).toMatch(new RegExp(`<tr><td>(<a [^>]*>)?${t}(</a>)?</td>`))
+    expect(html).toMatch(/<td>Lower valley<\/td>/)
+  })
+  it('a subject\'s tile shows its first notes, up to the limit (0.3.1, Catalunya 15)', async () => {
+    const html = drawWall(await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2 }'), deps()))
+    const tile = (name: string) => { const at = html.indexOf(`<span class="wall-face-t">${name}</span>`); expect(at, name).toBeGreaterThan(-1); return html.slice(at, html.indexOf('</div>', at)) }
+    expect(tile('Lower valley')).toContain('Note a'); expect(tile('Lower valley')).toContain('Note b'); expect(tile('Lower valley')).not.toContain('Note c')
+    expect(tile('Estuary')).toContain('Note e')
+  })
+  it('a subject is drawn by its label where the file gives one, else tidied; a label no note carries is said, not refused (Catalunya 16)', async () => {
+    const said: string[] = []
+    const b = (await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2, labels: { lower-valley: "The Lower Valley", delta: "The Delta" } }'), deps({ say: l => { said.push(l) } }))).boards[0]!
+    expect(b.shelves?.map(s => s.name)).toEqual(['The Lower Valley', 'Upper valley', 'Estuary'])
+    expect(said.some(l => /the label for “delta”: no note carries that subject/.test(l))).toBe(true)
+    expect(() => wall('{ own: true, limit: 2, labels: { a: B } }')).toThrow(/labels.*only with subjects/)
+    expect(() => wall('{ own: true, subjects: 2, limit: 2, labels: { a: "" } }')).toThrow(/labels/)
   })
 })

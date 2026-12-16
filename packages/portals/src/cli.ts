@@ -101,7 +101,9 @@ const INSTANCE: Record<string, string> = {
 export function buildLine(name: string, starter: string, o: { account?: string; repo?: string }): { line: string; then: string[] } {
   const parts = ['portals build', name, '--out site', '--names names.txt', ...(o.repo !== undefined ? [`--repo ${o.repo}`] : [])]
   const then: string[] = []
-  if (starter === 'collection' || starter === 'network') parts.push('--index <the index folder>')
+  // a collection's preview leaves out the boards that read the network's index when it has none (Catalunya 13); a network is its index
+  if (starter === 'network') parts.push('--index <the index folder>')
+  if (starter === 'collection') then.push('Its boards that read the network\'s index are drawn with --index <the index folder>, which a public build needs.')
   if (starter === 'network') parts.push('--leave-off <the leave-off list>')
   // a collection draws other groups' notes from the index as a network does, so it is published under the same ask (p7D, 16 Dec 2026)
   if (starter === 'collection' || starter === 'network') then.push('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')

@@ -84,8 +84,9 @@ export function BoardPage({ lang, words, ...props }: { lang?: string; words?: Wo
 }
 type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }; preview?: true }; back: string }
 function Board1({ title, part, back }: BoardProps) {
-  const W = useWords(), { board } = part, notes = board.items.every((_it, i) => board.cards?.[i])
-  const rows = board.items.map((it, i) => { const c = board.cards?.[i]; return c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
+  const W = useWords(), { board } = part, own = !board.cards && board.find?.length === board.items.length ? board.find : undefined, notes = own !== undefined || board.items.every((_it, i) => board.cards?.[i])
+  // a library's own notes (a subject's page, item J) are drawn as the library's table draws them, never as updates (Catalunya 14)
+  const rows = board.items.map((it, i) => { const c = board.cards?.[i], r = own?.[i]; return r ? { what: r.title, href: r.href, whose: r.library, subject: r.subject, kind: r.kind, date: r.date, says: r.says } : c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   return (
     <div className="portal-page">
@@ -323,7 +324,9 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
   if (variant === 'table') return <FindTable id={id} board={board} of={of} />
   // a library's own subjects as tiles, each opening its own page (item J): its name, and how many notes
   if (board.shelves && board.subjectTiles) return <ul className="wall-tiles wall-tiles-grid">{board.shelves.map(s => (
-    <li className="wall-tile" key={s.name}><div className="wall-face"><span className="wall-face-k">{W.card.subject}</span><span className="wall-face-t">{s.href ? <a className="wall-link" href={s.href}>{s.name}</a> : s.name}</span></div><p className="wall-cap">{s.count}</p></li>
+    <li className="wall-tile" key={s.name}><div className="wall-face"><span className="wall-face-k">{W.card.subject}</span><span className="wall-face-t">{s.href ? <a className="wall-link" href={s.href}>{s.name}</a> : s.name}</span>
+      {/* its first notes, up to the board's limit (Catalunya 15) */}
+      <ul className="wall-shelf-libs">{items.filter(i => i.subjects?.includes(s.name)).map((i, k) => <li key={k}>{i.title}</li>)}</ul></div><p className="wall-cap">{s.count}</p></li>
   ))}</ul>
   // each subject of a commons beside its own notes; a phone reads the subject first
   if (board.shelves) return <>{board.shelves.map(s => (

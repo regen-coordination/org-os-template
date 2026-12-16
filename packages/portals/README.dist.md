@@ -29,8 +29,8 @@ account, which org-os publishes.
 `names.txt` holds one name or @handle a line that no title on the page may show. It stays on this machine and is never
 copied into the build; an empty file checks against none. `new` does not write it.
 
-Each starter's `new` prints its own line, a preview: `library` builds as it is; `collection` adds `--index <the index folder>`;
-`network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
+Each starter's `new` prints its own line, a preview: `library` and `collection` build as they are (a preview with no
+`--index` leaves out, and says, the boards that read the network's index; a public build needs it); `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
 instance (`--repo <folder>`). An index snapshot is made by the index in the portals repository (`npm run index:snapshot`
 in its `index/` folder), which is not part of this package.
@@ -77,7 +77,11 @@ is drawn when it is both in `data/kb/` (its own record) and in `public/api/<kind
 kms writes `public/api/` when it publishes, `org-os-kms publish --apply` in the instance, unless its `kms.yaml` says
 `publish: { static: false }`; a note that is not there is not drawn. With `subjects: N` on a collections board, the
 notes are grouped by subject, a note's `domain` being one subject or a list of them, and in one of the six looks each
-subject is a tile that opens its own page. A public build reads a subject from the published copy only; a preview
+subject is a tile, its first notes on its face, that opens its own page, the subject's notes drawn as the library's
+table draws them. A subject is drawn by its label where the portal file gives one, on the board's source:
+`library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`, each label checked as every word
+the page draws; else by its slug, hyphens as spaces and its first letter raised. A label no note carries is said by the
+build, never refused. A public build reads a subject from the published copy only; a preview
 may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
 the instance's own library by subject, and a public build leaves it out and says so.
 
@@ -112,7 +116,8 @@ partly written `<out>/site/`: empty that folder before you build again. It refus
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
 - a members' portal: this command builds the public view only;
-- a network's page, `opening: reads`, or a board that reads the index or the network's snapshot, without `--index`;
+- in a public build, a network's page, `opening: reads`, or a board that reads the index or the network's snapshot,
+  without `--index` (a preview leaves them out and says how many, and why);
 - an index folder or a leave-off list that cannot be read, or an index of every group with no leave-off list named;
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
 - a note's caveat that names somebody or states an amount: the whole build stops;

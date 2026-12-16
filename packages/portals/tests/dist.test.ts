@@ -237,3 +237,10 @@ test('dist: the README says truly what the one form accepts and what it refuses 
   assert.ok(readme.includes('A host in capitals, `:443` and trailing slashes are accepted, and the record keeps the one form'), 'what is accepted')
   assert.ok(readme.includes('an address a browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write'), 'what is refused')
 })
+
+test('dist: the README says where a subject\'s label is written, and what a preview does without an index (Catalunya 13 and 16)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(readme.includes('A subject is drawn by its label where the portal file gives one, on the board\'s source: `library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`'), 'where a label is written')
+  assert.ok(readme.includes('A label no note carries is said by the build, never refused.'), 'an unused label')
+  assert.ok(readme.includes('a preview with no `--index` leaves out, and says, the boards that read the network\'s index'), 'a preview without an index')
+})
