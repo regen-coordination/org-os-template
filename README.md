@@ -2,7 +2,7 @@
 
 > Framework + standards + orchestration hub.
 
-**Type:** Framework + orchestration hub · **Version:** 0.7.7 · **Status:** active
+**Type:** Framework + orchestration hub · **Version:** 0.8.0 · **Status:** active
 
 **Site:** <https://regen-coordination.github.io/org-os-template/>
 
