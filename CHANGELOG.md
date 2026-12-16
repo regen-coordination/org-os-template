@@ -29,6 +29,15 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   the certified record's or the shelves', and `opening: reads`) is refused without a names list, before anything is
   read, as the README said; an empty list is a list. The check is in the shared core, so `portals build`, the page made
   in memory and the browser agree. Until now a page whose board read no note that day was built without one.
+- The words somebody else wrote are checked as notes are: a calendar's events, co-fund's calls and pools and a
+  repository's releases join the sources a page draws only with a names list. A page made in memory or in a browser
+  that draws any of them is refused without a page check too, as it is without names: no silent empty check.
+- The names count line says how many names were looked for and, as a name of one word is not, how many were left out.
+- A page's address is read as a browser reads it: a backslash, an address that does not parse (a port that is not one),
+  a host ending in a dot, or an address not written in its one form is refused, the last with the form to write; a
+  file name at its end is found in that form, so `…/index.html/` and `…/v2.0/` are refused too.
+- The Hub's GitHub Pages step reads a host by its name: a port is refused, an owner's site is one label before
+  `github.io` (`a.b.github.io` and `github.io` itself are refused), and a doubled slash is never read as one.
 - A refused build is said truly: one refused before it writes leaves nothing, one refused on a board's own page, after
   the page is written, can leave a partly written `<out>/site/`, to be emptied before building again.
 - The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence, and follows the

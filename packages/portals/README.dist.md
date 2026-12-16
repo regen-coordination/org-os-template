@@ -76,11 +76,14 @@ with nothing of Node; the stylesheets, fonts and starters come through the packa
 through the page's own fetch, with the command's limits: https, a host name and never an address, no redirect, no
 credentials, ten seconds, a size cap. What a browser cannot guard: it cannot ask what a name resolves to, so a public
 name whose address is a private one is asked all the same, where the command refuses it.
+A page with a board that draws words somebody wrote is made only with a names list (`names`) and a page check (`check`)
+handed in; without either it is refused, before anything is read.
 
 ## The six looks
 
-A page wears one of six looks, named in its file: `linen`, `atlas`, `meadow`, `commons`, `evening`, `refi`. Every
-starter has its own.
+A page wears one of six looks, named in its file: `linen`, `atlas`, `meadow`, `commons`, `evening`, `refi`. A starter's
+file begins in one of three: `linen` for a group or a project, `meadow` for a library or a collection, `atlas` for a
+network. Change its `theme:` line to wear another.
 
 ## What the command refuses
 
@@ -88,20 +91,30 @@ It says why and exits 1 (2 for a command it does not understand). A refusal foun
 nothing; one found while it writes, such as a board's own page that would name somebody on the names list, can leave a
 partly written `<out>/site/`: empty that folder before you build again. It refuses:
 
-- a page with a board that draws notes or records people wrote (an account's, the index's, a library's, the certified
-  record's or the shelves'), built without `--names`, before anything is read; an empty list is a list, and the build
-  says how many names the page was checked against;
+- a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
+  the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), built
+  without `--names`, before anything is read; an empty list is a list. The build says how many names it looked for and,
+  as a name of one word is not looked for, how many it left out, never which;
 - a names list given with `--names` that cannot be read: write it first;
 - a page that would name somebody on the names list;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
 - a members' portal: this command builds the public view only;
-- a network's page without `--index`;
+- a network's page, `opening: reads`, or a board that reads the index or the network's snapshot, without `--index`;
+- an index folder or a leave-off list that cannot be read, or an index of every group with no leave-off list named;
+- a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
+- a note's caveat that names somebody or states an amount: the whole build stops;
 - an `--out` folder that is not empty;
 - `publish` without `--dry-run`: this version publishes nothing.
 - `publish` of a file that names an address only: the page is the group's to host there.
-- a `publish` address with a query, a fragment, a login, a `.` or `..` segment, a doubled slash, or a file name such as
-  `index.html` at its end: give the folder's address the page is reached at.
+- `publish --dry-run` of a members' portal, or of a file that names no address (add `publish: { url: https://… }`).
+- a `publish` address with a query, a fragment, a login, a backslash, a `.` or `..` segment, a doubled slash, a host
+  ending in a dot, a port that is not one, or a file name such as `index.html` at its end (a folder named like a file,
+  `v2.0`, is read as one too): give the folder's address the page is reached at. An address not written in its one form
+  (host in lowercase, no `:443`, no trailing slash) is refused with that form to write instead.
+
+A page that draws groups that did not ask to be on it, with no `leave_off`, still builds: the build warns that it says no
+way to be left off and cannot be published.
 
 ## Node, licence, code
 

@@ -363,16 +363,24 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (p.target !== undefined) oneOf(p.target, ['github-pages'] as const, 'publish.target')
     const repo = p.target === undefined ? undefined : text1(p.repo, 'publish.repo'); if (repo !== undefined && !SLUG.test(repo)) bad(`publish.repo ${show(repo)} must be owner/name`)
     const url = text1(p.url, 'publish.url'); if (!HTTPS.test(url)) bad(`publish.url ${show(url)} must be an https:// address`)
-    // one address, one form (p7D, 16 Dec 2026): what could make two strings of it, or name a file, is refused here
+    // one address, one form (p7D, 16 Dec 2026): what could make two strings of it, or name a file, is refused here; it is
+    // read as a browser reads it (new URL), and what is typed must already be its one kept form, so no reader meets a raw error
+    if (url.includes('\\')) bad(`publish.url ${show(url)} must have no backslash: a browser reads it as a slash, so write the address with /`)
+    let parsed: URL | undefined
+    try { parsed = new URL(url) } catch { bad(`publish.url ${show(url)} is not an address a browser can open: check its host and port`) }
+    if (parsed!.hostname.endsWith('.')) bad(`publish.url ${show(url)} : its host must not end in a dot: write ${parsed!.hostname.slice(0, -1)}`)
     const raw = url.slice('https://'.length), cut = raw.search(/[/?#]/), authority = cut < 0 ? raw : raw.slice(0, cut), rest = cut < 0 ? '' : raw.slice(cut)
     if (authority.includes('@')) bad(`publish.url ${show(url)} must carry no login (a name or password before @): give the page's public address`)
     if (rest.includes('?')) bad(`publish.url ${show(url)} must have no query (?…): give the page's own address`)
     if (rest.includes('#')) bad(`publish.url ${show(url)} must have no fragment (#…): give the page's own address`)
     const segments = rest.split('/').slice(1)
     if (segments.some(x => /^(\.|%2e){1,2}$/i.test(x))) bad(`publish.url ${show(url)} must have no . or .. segment: give the address the page is reached at`)
-    if (rest.includes('//')) bad(`publish.url ${show(url)} must have no empty segment (a doubled slash): give the address the page is reached at`)
-    const last = rest.endsWith('/') ? '' : segments.at(-1) ?? ''
-    if (/\.[a-z0-9]{1,8}$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page`)
+    if (rest.replace(/\/+$/, '').includes('//')) bad(`publish.url ${show(url)} must have no empty segment (a doubled slash): give the address the page is reached at`)
+    // what is typed, with its host in lowercase, a default port dropped and its trailing slashes trimmed, is the kept form
+    const kept = keptAddress(url), typed = `https://${authority.toLowerCase().replace(/:443$/, '')}${rest.replace(/\/+$/, '')}`
+    if (typed !== kept) bad(`publish.url ${show(url)} is not written in its one form: write ${kept}`)
+    const last = kept.slice('https://'.length).split('/').slice(1).at(-1) ?? ''
+    if (/\.[a-z0-9]{1,8}$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page; a folder whose name looks like one is read as one too`)
     publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }
   }
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')

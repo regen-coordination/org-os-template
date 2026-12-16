@@ -206,3 +206,14 @@ test('dist: the source package file stays private, its exports on .ts sources (a
   for (const [, file] of code) assert.match(file, /^\.\/src\/.+\.tsx?$/)
   for (const [, file] of carried) assert.match(file, /^\.\/(assets|starters)\//)
 })
+
+test('dist: the README says which look each starter begins in, as the starters it ships say (the swarm\'s read O)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(!readme.includes('Every starter has its own'), 'six starters wear three looks: no starter has its own')
+  const look = (starter: string) => /^theme:\s*([a-z]+)/m.exec(readFileSync(join(out, 'starters', `${starter}.yaml`), 'utf8'))?.[1]
+  assert.equal(look('group'), 'linen'); assert.equal(look('project'), 'linen'); assert.equal(look('group-account'), 'linen')
+  assert.equal(look('library'), 'meadow'); assert.equal(look('collection'), 'meadow'); assert.equal(look('network'), 'atlas')
+  assert.ok(readme.includes('`linen` for a group or a project, `meadow` for a library or a collection, `atlas` for a network'), 'the README names them as they are')
+  assert.ok(readme.includes('a calendar\'s events, co-fund\'s calls and pools, a repository\'s releases'), 'the sources that need a names list')
+  assert.ok(readme.includes('handed in; without either it is refused, before anything is read'), 'a page in a browser needs a names list and a page check')
+})

@@ -24,6 +24,16 @@ const COVERED: [string, BoardSpec][] = [
   ['library', { kind: 'collections', source: { library: { name: 'seeds', limit: 1 } } } as unknown as BoardSpec],
   ['certified', { kind: 'record', source: { certified: { show: 'updates', limit: 1 } } } as unknown as BoardSpec],
   ['shelves', { kind: 'record', source: { shelves: true } } as unknown as BoardSpec],
+  // words somebody else wrote: an event's summary, a call's name, a release's tag (p7D, 16 Dec 2026)
+  ['calendar', { kind: 'calendar', source: { calendar: 'https://cal.example/days.ics' } } as unknown as BoardSpec],
+  ['funding', { kind: 'pools', source: { funding: { show: 'pools', limit: 1 } } } as unknown as BoardSpec],
+  ['repository', { kind: 'build', source: { repository: 'example-org/tidepool' } } as unknown as BoardSpec],
+]
+/** Not covered: the instance's own words (list, development, portals) and what a public build never reads (members, space). */
+const NOT_COVERED: BoardSpec[] = [
+  { kind: 'standing', source: { development: 'tidepool' } } as unknown as BoardSpec,
+  { kind: 'with', source: { portals: ['other'] } } as unknown as BoardSpec,
+  { kind: 'list', source: { members: 3 } } as unknown as BoardSpec,
 ]
 const asset = (path: string) => readFile(join(new URL('../..', import.meta.url).pathname, 'assets', path)).then(b => new Uint8Array(b))
 const untouched = (() => { throw new Error('read before the names list was asked for') }) as unknown as typeof fetch
@@ -34,6 +44,7 @@ describe('a page with notes or records people wrote is built only with a names l
   it('knows which sources those are, and that a page with none needs no list', () => {
     for (const [source, board] of COVERED) expect(writtenSourcesOf(wallWith(board))).toEqual([source])
     expect(writtenSourcesOf(base)).toEqual([])
+    for (const board of NOT_COVERED) expect(writtenSourcesOf(wallWith(board))).toEqual([])
     expect(writtenSourcesOf({ ...base, opening: 'reads' } as WallConfig)).toEqual(['index'])
   })
   it('the page made in memory, as a browser makes it, is refused for each, before anything is read', async () => {
@@ -41,6 +52,11 @@ describe('a page with notes or records people wrote is built only with a names l
       const got = buildInMemory({ wall: wallWith(board), preview: false, fetch: untouched, reader: unread, asset })
       await expect(got).rejects.toThrow(SAID)
       await expect(buildInMemory({ wall: wallWith(board), preview: false, fetch: untouched, reader: unread, asset })).rejects.toThrow(`(${source})`)
+    }
+  })
+  it('the page made in memory with a names list but no page check is refused too: no silent empty check (p7D, 16 Dec 2026)', async () => {
+    for (const [, board] of COVERED) {
+      await expect(buildInMemory({ wall: wallWith(board), preview: false, fetch: untouched, reader: unread, names: () => () => true, asset })).rejects.toThrow(/draws notes or records people wrote .* and this build was given no page check/)
     }
   })
   it('the command refuses it without --names, and builds it with an empty names file', async () => {

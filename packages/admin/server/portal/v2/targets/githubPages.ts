@@ -65,9 +65,12 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   // <owner>.github.io/<repository> (GitHub's documentation, read 16 Dec 2026; p7D's ruling): any other address would put
   // a CNAME for the whole host beside a record that names a path
   if (named) {
-    const u = new URL(url), path = u.pathname.replace(/^\/+/, '')
-    if (u.host.endsWith('.github.io')) { if (path.includes('/')) throw new PortalConfigError(`${wall.file}: ${url} is no GitHub Pages address: a github.io address is <owner>.github.io itself or <owner>.github.io/<repository>`) }
-    else if (path !== '') throw new PortalConfigError(`${wall.file}: a GitHub Pages site on its own domain is served at that domain's root: give https://${u.host}, not ${url}`)
+    // the host by its name (hostname, never host with a port); an owner's site is one label before github.io (the swarm's
+    // read N, F8); the path is read as it stands, an empty segment never collapsed into one
+    const u = new URL(url), path = u.pathname.slice(1), owner = /^[a-z0-9-]+\.github\.io$/
+    if (u.port !== '') throw new PortalConfigError(`${wall.file}: GitHub Pages serves no port: give the address without :${u.port}`)
+    if (u.hostname === 'github.io' || u.hostname.endsWith('.github.io')) { if (!owner.test(u.hostname) || path.split('/').length > 1) throw new PortalConfigError(`${wall.file}: ${url} is no GitHub Pages address: a github.io address is <owner>.github.io itself or <owner>.github.io/<repository>`) }
+    else if (path !== '') throw new PortalConfigError(`${wall.file}: a GitHub Pages site on its own domain is served at that domain's root: give https://${u.hostname}, not ${url}`)
   }
   const pages = join(out, 'pages')
   mkdirSync(pages, { recursive: true })
@@ -88,7 +91,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     if (/^board-\d+\.html$/.test(rel)) writeFileSync(join(pages, to), readFileSync(join(site, rel), 'utf8').replace(/href="portal\.html#/g, 'href="index.html#'))
   }
   writeFileSync(join(pages, '.nojekyll'), '') // serve the files as they are, underscores and all
-  if (named) { const host = new URL(url).host; if (!host.endsWith('.github.io')) writeFileSync(join(pages, 'CNAME'), `${host}\n`) }
+  if (named) { const host = new URL(url).hostname; if (!host.endsWith('.github.io')) writeFileSync(join(pages, 'CNAME'), `${host}\n`) }
   const files = walk(pages).sort().map(rel => { const body = readFileSync(join(pages, rel)); return { path: rel, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') } })
   const bytes = files.reduce((n, f) => n + f.bytes, 0)
   if (bytes > LIMIT) throw new PortalConfigError(`${wall.file}: ${bytes} bytes would leave; a GitHub Pages site holds at most 1 GB`)

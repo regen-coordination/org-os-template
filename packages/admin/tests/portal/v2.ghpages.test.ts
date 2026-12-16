@@ -83,6 +83,9 @@ describe('the github-pages target, a dry run', () => {
       expect(existsSync(o)).toBe(false)
     }
     expect(() => stageGithubPages({ wall: at('https://example.github.io/org-os-portal/more'), site: site(), out: out() })).toThrow(/a github\.io address is <owner>\.github\.io itself or <owner>\.github\.io\/<repository>/)
+    // the swarm's read N, F8 (p7D, 16 Dec 2026): the host by its name, never with its port; one owner label before github.io
+    for (const url of ['https://a.b.github.io/', 'https://a.b.github.io/org-os-portal', 'https://github.io/']) expect(() => stageGithubPages({ wall: at(url), site: site(), out: out() })).toThrow(/a github\.io address is <owner>\.github\.io itself or <owner>\.github\.io\/<repository>/)
+    for (const url of ['https://example.github.io:8443/', 'https://portal.example.org:8443/']) expect(() => stageGithubPages({ wall: at(url), site: site(), out: out() })).toThrow(/GitHub Pages serves no port: give the address without :8443/)
     for (const url of ['https://portal.example.org/', 'https://example.github.io/', 'https://example.github.io/org-os-portal']) expect(() => stageGithubPages({ wall: at(url), site: site(), out: out() })).not.toThrow()
   })
   it('refuses a members wall: GitHub Pages cannot gate', () => {

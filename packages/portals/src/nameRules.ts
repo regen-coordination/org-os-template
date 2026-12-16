@@ -26,6 +26,12 @@ export function titleRuleOf(file: PeopleFile): TitleRule {
   return title => title !== undefined && !names.some(n => plain(title).includes(n))
 }
 
+/** How many of a list's entries are looked for (a name of more than one word, or a handle) and how many are left out (a name
+ *  of one word): counts only, never what they are. */
+export function namesCountOf(file: PeopleFile): { looked: number; left: number } {
+  return { looked: namesOf(file).length + handlesOf(file).length, left: file.people.filter(p => p.handle === '' && !/\s/.test((p.full_name ?? '').trim())).length }
+}
+
 /** What is wrong with a drawn page: a name from the file in its text or an attribute. Says where, never who. */
 export function pageProblemsOf(file: PeopleFile, html: string): string[] {
   return pageNameProblems(html, file, {})

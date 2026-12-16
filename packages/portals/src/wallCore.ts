@@ -184,11 +184,12 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
   return out
 }
 
-/** The board sources whose items are notes or records people wrote: an account's, the index's, a library's, the certified
- *  record's and the shelves'. A page that draws any of them is built only with a names list to check them against
- *  (p7D, 16 Dec 2026: the README's promise kept); a page of the file's own lists, the instance's portals and the like
- *  needs none. `opening: reads` counts what the index holds, so it is the index's. */
-export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves'] as const
+/** The board sources whose items are words somebody wrote: an account's, the index's, a library's, the certified record's
+ *  and the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases. A page
+ *  that draws any of them is built only with a names list to check them against (p7D, 16 Dec 2026: the README's promise
+ *  kept); the instance's own words (list, development, portals) need none, and members and space are never read by a
+ *  public build. `opening: reads` counts what the index holds, so it is the index's. */
+export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository'] as const
 export function writtenSourcesOf(config: WallConfig): string[] {
   const kinds = new Set<string>()
   for (const b of config.boards) for (const k of Object.keys(b.source)) if ((WRITTEN_SOURCES as readonly string[]).includes(k)) kinds.add(k)

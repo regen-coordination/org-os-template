@@ -186,7 +186,8 @@ describe('where standard.site looks for the well-known file: the domain\'s root,
 })
 
 describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'s second read of the root rule)', () => {
-  const at = (url: string) => file(`publish: { url: "${url}" }\n`, `publication: "${MINE}"\n`)
+  // single quotes: YAML takes a backslash in them as it is typed
+  const at = (url: string) => file(`publish: { url: '${url}' }\n`, `publication: "${MINE}"\n`)
   it('refuses an address with a query, a fragment, a login, a dot segment, an empty segment or a file name, each in its own sentence', () => {
     const REFUSED: [string, RegExp][] = [
       ['https://riverbend.example/commons?x=1', /must have no query/],
@@ -203,6 +204,18 @@ describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'
       ['https://riverbend.example/groups//commons/', /must have no empty segment/],
       ['https://riverbend.example/commons/index.html', /ends in a file name \(index\.html\): give the folder's address/],
       ['https://riverbend.example/page.htm', /ends in a file name \(page\.htm\)/],
+      // parsed with new URL, and the typed form must be the kept form (p7D, 16 Dec 2026, on the swarm's read N, F1)
+      ['https://riverbend.example\\index.html', /must have no backslash/],
+      ['https://riverbend.example\\groups\\..\\secret', /must have no backslash/],
+      ['https://riverbend.example:99999/', /is not an address a browser can open/],
+      ['https://riverbend.example:abc/', /is not an address a browser can open/],
+      ['https://[bad]/', /is not an address a browser can open/],
+      ['https://riverbend.example./commons', /host must not end in a dot/],
+      ['https://riverbend.example:/commons', /is not written in its one form: write https:\/\/riverbend\.example\/commons/],
+      ['https://rivèrbend.example/', /is not written in its one form: write https:\/\/xn--/],
+      ['https://riverbend.example/commons/index.html/', /ends in a file name \(index\.html\)/],
+      ['https://riverbend.example/v2.0', /ends in a file name \(v2\.0\)/],
+      ['https://riverbend.example/v2.0/', /ends in a file name \(v2\.0\)/],
     ]
     for (const [url, said] of REFUSED) refused(at(url), said)
   })

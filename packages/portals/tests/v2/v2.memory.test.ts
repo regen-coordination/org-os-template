@@ -82,7 +82,8 @@ boards:
 async function both(wall: WallConfig, preview: boolean) {
   const repo = mkdtempSync(join(tmpdir(), 'memory-')), out = join(repo, 'out')
   const disk = await buildSite({ repo, wall, audience: 'public', preview, out, writer: engineWriter({ out, audience: 'public', preview, static: true, check: () => {} }), fetch: offline, reader, static: true, names: noAda })
-  const mem = await buildInMemory({ repo, wall, preview, fetch: offline, reader, names: noAda, disk: DISK, asset })
+  // the same check the disk build is handed above, which refuses nothing: a page of notes is never built in memory with none
+  const mem = await buildInMemory({ repo, wall, preview, fetch: offline, reader, names: noAda, disk: DISK, asset, check: () => {} })
   return { disk: await onDisk(out), mem: await inMemory(mem.files), said: [disk.warnings, mem.warnings] }
 }
 

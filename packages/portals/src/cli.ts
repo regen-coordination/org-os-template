@@ -15,7 +15,7 @@ import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
 import { buildSite } from './build.ts'
 import { engineWriter, listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
-import { pageProblemsOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
+import { namesCountOf, pageProblemsOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
@@ -79,7 +79,11 @@ async function build(rest: string[], io: Io): Promise<void> {
   const elsewhere = wellKnownElsewhereOf(wall, preview)
   if (elsewhere) io.out(wordsOf(wall.lang).wellKnownElsewhere(elsewhere.at, elsewhere.holds))
   // how many names and handles the titles and pages were checked against: a count, never what the list holds
-  if (people) io.out(`titles and pages checked against ${people.people.length} ${people.people.length === 1 ? 'name' : 'names'} from --names`)
+  // what is really looked for: a name of one word is not (nameRules.ts), so the line says how many were and how many were left out
+  if (people) {
+    const { looked, left } = namesCountOf(people)
+    io.out(`titles and pages checked against ${looked} ${looked === 1 ? 'name' : 'names'} from --names${left > 0 ? `; ${left} left out, as a name of one word is not looked for` : ''}`)
+  }
 }
 
 /** What `new` asks before it writes, and the build line it prints after (0.1.1, ruled 16 Dec): the line, run as printed in
