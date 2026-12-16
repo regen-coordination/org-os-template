@@ -17,7 +17,7 @@ group:                                 # the group whose page most boards are dr
 project: tidepool                      # the project in the instance's data/development.yaml
 library: millrace-archive              # a library the network's snapshot holds, read as plain files
 siblings: [tidepool, riverbend-library] # the instance's other portal files (a with board)
-repository: estuary/tidepool           # what a build board asks GitHub for; the answer is below, nothing leaves
+repository: owner/tidepool             # what a build board asks GitHub for (the project starter writes owner/<name>); the answer is below, nothing leaves
 calendar: https://calendar.riverbend.example/open-days.ics
 calendarFile: calendar.ics
 
@@ -135,7 +135,7 @@ account:
 
 # What GitHub's API answers for the repository a build board names (the request goes to api.github.com; the answer is this).
 github:
-  repo: { private: false, html_url: "https://code.estuary.example/tidepool", full_name: estuary/tidepool, license: { spdx_id: MIT } }
+  repo: { private: false, html_url: "https://code.estuary.example/tidepool", full_name: owner/tidepool, license: { spdx_id: MIT } }
   release: { tag_name: v0.4.0, published_at: "2026-11-20T12:00:00Z", html_url: "https://code.estuary.example/tidepool/releases/v0.4.0" }
 
 # co-fund's built dataset: funders, pools and open calls, each as read from its own public pages. No amount, no person.

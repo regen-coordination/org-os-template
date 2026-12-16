@@ -1,0 +1,352 @@
+# The boards library (w5:p89, 16 Dec 2026): every kind of board the engine draws, in the five families the library shows
+# them in (ruled 16 Dec, from the website's design round), each with the lines of a portal file that make it and what a
+# reader is told of it. Written once: the gallery draws each entry through the engine from the invented world
+# (world/world.yaml), writes gallery.json for the website, and docs/BOARDS.md is made from the same data.
+#
+# What is NOT written here, because the engine knows it: a kind's heading (words.ts), its variants in each look
+# (model.ts), its sources (shape.ts), whether a source is written (wallCore.ts), whether it has a page of its own, and
+# which starters use it (starters/). A test holds this file to the model: every kind once, no other.
+#
+# `never`: a plain line, or `{ engine: <word> }` quoting the engine's own sentence of what a page leaves out (words.ts
+# leftOut). `mark` and `markLine` are the inventory's, as ruled (INVENTORY.md, 16 Dec 2026). `drawn: false`: the engine
+# draws nothing of it yet, so the gallery draws no picture of it.
+
+families:
+  - id: who
+    name: Who it is
+    lead: "What the group is, in its own words: written in the portal file."
+    kinds: [picture, facts, standing, work, offer, with]
+  - id: published
+    name: What it published
+    lead: "Notes, lists and updates, read from where the group published them."
+    kinds: [collections, notes, latest, record, links, cards, list, cites, libraries, add]
+  - id: asks
+    name: What it asks and gives
+    lead: "Needs, calls and ways in, named by their kind. No amounts."
+    kinds: [needs, asks, calls, calendar, joining, build, fund, pools]
+  - id: with
+    name: Who it is with
+    lead: "The networks and places around a group, and whether each names it back."
+    kinds: [networks, members, knows, map, globe]
+  - id: runs
+    name: What it runs on
+    lead: "The tools under the page."
+    kinds: [runs]
+
+boards:
+  # ── Who it is ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  picture:
+    lead: "A picture of the group or its work, with a caption."
+    reads: [{ source: list, says: "a picture the portal file names, inside the group's folder" }]
+    never: ["A picture from another address: a page loads none from outside."]
+    mark: thin
+    markLine: "Draws one way only, and the build does not carry the picture into the page's folder: it has to be put there by hand."
+    entry:
+      kind: picture
+      source: { list: [{ image: pictures/garden.png, caption: "The north beds in spring." }] }
+  facts:
+    lead: "A few facts about the group at a glance: since when, where, how many."
+    reads: [{ source: list, says: "facts written in the portal file" }, { source: account, says: "one kind of record on the group's own account" }]
+    never: ["A person's name or contact."]
+    mark: ready
+    entry:
+      kind: facts
+      source:
+        list:
+          - { title: "Since 2019", text: "Gardening on the river bend." }
+          - { title: "Forty beds", text: "Shared by the neighbours who tend them." }
+          - { title: "Open on Saturdays", text: "Anyone may come and dig." }
+  standing:
+    lead: "Where a project stands: an idea, built, in first use, or open to all, with what is now and what is next."
+    reads: [{ source: development, says: "the project record in the group's folder: its standing and layer only" }, { source: list, says: "lines written in the portal file" }]
+    never: ["Who holds the work, its dates or its notes: only the standing and the layer leave the record."]
+    mark: ready
+    entry:
+      kind: standing
+      source: { development: tidepool }
+      today: ["Two gardens keep their records with it."]
+      next: ["A way to share a planting plan."]
+  work:
+    lead: "What the group works on, one card each."
+    reads: [{ source: list, says: "lines written in the portal file" }, { source: portals, says: "the group's other portal pages" }]
+    never: ["Anything the file does not say."]
+    mark: ready
+    entry:
+      kind: work
+      source:
+        list:
+          - { title: "Growing food", text: "Forty beds, shared." }
+          - { title: "Keeping seed", text: "Local varieties, swapped each spring." }
+          - { title: "Cooking together", text: "With the kitchen next door." }
+  offer:
+    lead: "What changes for a group that uses this, in a few cards."
+    reads: [{ source: list, says: "lines written in the portal file" }]
+    never: ["Anything the file does not say."]
+    mark: ready
+    entry:
+      kind: offer
+      heading: What it gives a group
+      source:
+        list:
+          - { title: "Records the group owns", text: "Plain files, kept where the group keeps them." }
+          - { title: "A page from them", text: "Drawn from what the group already keeps." }
+  with:
+    lead: "The group's other portal pages, side by side."
+    reads: [{ source: portals, says: "the other portal files in the group's own folder: title, headline and address" }]
+    never: ["A members' portal: a public page cannot point to one."]
+    mark: thin
+    markLine: "Its heading, if the file gives none, is still \"With the other two\", from when it pointed to two other projects."
+    entry:
+      kind: with
+      source: { portals: [tidepool, riverbend-library] }
+
+  # ── What it published ──────────────────────────────────────────────────────────────────────────────────────────────
+  collections:
+    lead: "The subjects a group keeps notes on, the largest first, and a table of every note."
+    reads:
+      - { source: account, says: "the group's notes on its own account" }
+      - { source: library, says: "its own library, or a library the network read" }
+      - { source: index, says: "the network's notes" }
+      - { source: shelves, says: "notes the portal file points to" }
+    never: [{ engine: notPublic }, "What a note says: only its title, kind, subject, day and review.", "A note whose title or links hold a name on the names list: it is left out and counted."]
+    mark: ready
+    entry:
+      kind: collections
+      heading: What it knows
+      page: true
+      source: { account: { did: did:plc:riverbendgardens22222222, subjects: 4, limit: 3 } }
+  notes:
+    lead: "The newest notes, each with its kind, its publisher and its review."
+    reads: [{ source: index, says: "the network's notes, newest first" }, { source: account, says: "the group's own notes" }]
+    never: [{ engine: notPublic }, "What a note says: only its title."]
+    mark: ready
+    entry:
+      kind: notes
+      source: { index: { limit: 6 } }
+  latest:
+    lead: "What the groups of a network published lately."
+    reads: [{ source: index, says: "the network's notes, newest first" }]
+    never: [{ engine: notPublic }, "A title that states an amount of money, unless it is the group's own."]
+    mark: ready
+    entry:
+      kind: latest
+      source: { index: { limit: 6 } }
+  record:
+    lead: "What the groups posted lately, newest first, with where it was posted."
+    reads: [{ source: certified, says: "the groups' updates on their own accounts, and the newest notes" }, { source: shelves, says: "notes the portal file points to, newest reading first" }]
+    never: [{ engine: updates }, { engine: tests }]
+    mark: ready
+    entry:
+      kind: record
+      source: { certified: { show: updates, limit: 8, notes: 3 } }
+  links:
+    lead: "Pages the group gathered in its reading lists, each with its list."
+    reads: [{ source: account, says: "the reading lists on the group's own account" }, { source: list, says: "links written in the portal file" }]
+    never: ["A list's description or who added a link: only the page's title, its address and the list's name."]
+    mark: ready
+    entry:
+      kind: links
+      heading: What it reads
+      source: { account: { did: did:plc:riverbendgardens22222222, reads: reading-lists, limit: 6 } }
+  cards:
+    lead: "Cards: the group's datasets, its projects, or what the file lists."
+    reads: [{ source: account, says: "the datasets the group points to on its own account" }, { source: list, says: "cards written in the portal file" }, { source: portals, says: "the group's other portal pages" }]
+    never: ["A dataset's picture from another address: only one the build copied in."]
+    mark: ready
+    entry:
+      kind: cards
+      heading: Datasets
+      source: { account: { did: did:plc:riverbendgardens22222222, reads: datasets, limit: 6 } }
+  list:
+    lead: "A plain list of what the file names; for members, a lock and one sentence."
+    reads: [{ source: list, says: "lines written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build" }]
+    never: ["Anything of a members' board on a public page: only its lock and sentence."]
+    mark: ready
+    entry:
+      kind: list
+      heading: More
+      source:
+        list:
+          - { title: "The garden's rules", text: "Agreed each spring.", href: "https://riverbend.example/rules" }
+          - { title: "How a bed is shared", text: "One season at a time." }
+  cites:
+    lead: "Which groups' notes cite another's."
+    reads: [{ source: index, says: "the network's citation records" }]
+    never: ["Anything yet."]
+    mark: stub
+    markLine: "Draws nothing yet: the network's citation records are not read, so the board is always left out of the page."
+    drawn: false
+    entry:
+      kind: cites
+      source: { index: { subject: soil } }
+  libraries:
+    lead: "The libraries a collection draws from, the most notes first."
+    reads: [{ source: index, says: "the network's notes, counted by who published them" }]
+    never: [{ engine: notPublic }, "What any note says: counts only."]
+    mark: ready
+    entry:
+      kind: libraries
+      source: { index: { limit: 6 } }
+  add:
+    lead: "How to put notes in this collection, step by step."
+    reads: [{ source: list, says: "steps written in the portal file" }]
+    never: ["Anything the file does not say."]
+    mark: ready
+    entry:
+      kind: add
+      source:
+        list:
+          - { title: "Keep the note in your own library", text: "Reviewed, with its source." }
+          - { title: "Give it this collection's subject", text: "As the network's vocabulary spells it." }
+          - { title: "Publish it from your group's account", text: "The collection reads it from there." }
+
+  # ── What it asks and gives ─────────────────────────────────────────────────────────────────────────────────────────
+  needs:
+    lead: "What the group asked for, each named by its kind of support."
+    reads: [{ source: account, says: "the open needs on the group's own account" }, { source: index, says: "a group's open needs as the network read them" }, { source: list, says: "needs written in the portal file" }]
+    never: ["A need that is met or closed.", "An amount."]
+    mark: ready
+    entry:
+      kind: needs
+      source: { account: { did: did:plc:riverbendgardens22222222, reads: needs, limit: 6 } }
+  asks:
+    lead: "What the groups of a network asked for and offer, beside the kinds of support."
+    reads: [{ source: index, says: "the network's open needs and offers" }, { source: list, says: "lines written in the portal file" }]
+    never: ["A need or an offer that is closed.", "An amount."]
+    mark: ready
+    entry:
+      kind: asks
+      source: { index: { limit: 8 } }
+  calls:
+    lead: "Open days and ways to take part."
+    reads: [{ source: list, says: "ways in written in the portal file" }, { source: calendar, says: "a public calendar" }]
+    never: ["Anything that needs an account to see."]
+    mark: thin
+    markLine: "Drawn as rows, a line written in the portal file shows its text first and its title under it."
+    pairedWith: calendar
+    entry:
+      kind: calls
+      heading: Come by
+      source:
+        list:
+          - { title: "Saturday digging", text: "Every Saturday morning, all welcome." }
+          - { title: "Seed swap", text: "Bring seed, take seed." }
+  calendar:
+    lead: "What is coming up, soonest first."
+    reads: [{ source: calendar, says: "a public calendar's address (.ics): each event's title, day and link" }, { source: list, says: "events written in the portal file" }]
+    never: ["An event that has passed.", "Anything of a calendar that needs signing in."]
+    mark: thin
+    markLine: "Shows at most ten events whatever the file says, and counts from the day the page is built."
+    pairedWith: calls
+    entry:
+      kind: calendar
+      source: { calendar: "https://calendar.riverbend.example/open-days.ics" }
+  joining:
+    lead: "Who can join and how, in a few steps."
+    reads: [{ source: list, says: "steps written in the portal file" }]
+    never: ["Anything the file does not say."]
+    mark: ready
+    entry:
+      kind: joining
+      source:
+        list:
+          - { title: "Who can join", text: "A group, not a person." }
+          - { title: "How", text: "Publish a link to the network from your group's account." }
+  build:
+    lead: "Where the code is, its licence and its latest release."
+    reads: [{ source: repository, says: "a public repository: its address, licence and latest release" }, { source: list, says: "lines written in the portal file" }]
+    never: ["A private repository: the build stops rather than show one."]
+    mark: ready
+    entry:
+      kind: build
+      source: { repository: owner/tidepool }
+  fund:
+    lead: "What the project needs, each named by its kind of support."
+    reads: [{ source: list, says: "lines written in the portal file" }, { source: funding, says: "funders, pools and calls as read from their own pages" }]
+    never: ["An amount.", "A payout route, a reviewer or a person."]
+    mark: ready
+    pairedWith: pools
+    entry:
+      kind: fund
+      heading: If you fund
+      source:
+        list:
+          - { title: "Tools and equipment", text: "Seed trays and a cold frame." }
+          - { title: "Skills and know-how", text: "A day of grafting each winter." }
+  pools:
+    lead: "Funders, pools and open calls a group could apply to, as read from their own pages."
+    reads: [{ source: funding, says: "co-fund's dataset: each entry as read, with where and when" }]
+    never: ["An amount.", "A payout route, a reviewer or a person.", "An entry withdrawn or not yet reviewed."]
+    mark: stub
+    markLine: "Drawn here through the engine, but the portals command cannot build it yet: it has no way to be handed co-fund's records."
+    pairedWith: fund
+    entry:
+      kind: pools
+      source: { funding: { show: pools, limit: 6 } }
+
+  # ── Who it is with ─────────────────────────────────────────────────────────────────────────────────────────────────
+  networks:
+    lead: "The networks a group names, and what it says it is to each."
+    reads: [{ source: index, says: "the group's links to networks, as the network read them" }, { source: list, says: "networks written in the portal file" }]
+    never: [{ engine: asked }]
+    mark: ready
+    entry:
+      kind: networks
+      source: { index: { member: did:plc:riverbendgardens22222222, limit: 6 } }
+  members:
+    lead: "The groups in a network, each in its own words."
+    reads: [{ source: index, says: "the network's members and each one's profile" }]
+    never: [{ engine: asked }, "A person: members are groups."]
+    mark: ready
+    entry:
+      kind: members
+      source: { index: { limit: 20 } }
+  knows:
+    lead: "What the groups of a network know, by subject, with who keeps notes on each."
+    reads: [{ source: index, says: "the network's notes, counted by subject" }]
+    never: [{ engine: notPublic }, "What any note says: counts only."]
+    mark: ready
+    entry:
+      kind: knows
+      source: { index: { limit: 8 } }
+  map:
+    lead: "Which groups name each other, and whether both do."
+    reads: [{ source: index, says: "the links groups published to each other" }]
+    never: [{ engine: asked }, "A group no tie touches, in the six looks."]
+    mark: ready
+    entry:
+      kind: map
+      source: { index: { limit: 50 } }
+  globe:
+    lead: "Where the groups are, as they publish it."
+    reads: [{ source: certified, says: "the groups' Certified profiles: name, country, kind and a point" }]
+    never: [{ engine: closer }, { engine: asked }, { engine: tests }]
+    mark: ready
+    entry:
+      kind: globe
+      source: { certified: { show: groups, limit: 50 } }
+
+  # ── What it runs on ────────────────────────────────────────────────────────────────────────────────────────────────
+  runs:
+    lead: "The tools the page and the group run on, and others that work with the same accounts."
+    reads: [{ source: list, says: "tools written in the portal file" }]
+    never: ["Anything the page does not read: the second row only names apps."]
+    mark: ready
+    entry:
+      kind: runs
+      source:
+        list:
+          - { title: "Tidepool", text: "Keeps the garden's records as files.", href: "https://tidepool.example" }
+          - { title: "A shared calendar", text: "Open days, published as a public calendar." }
+      alongside:
+        - { title: "A reading-list app", text: "Works with the same account." }
+
+# The six starters, in the order the library shows them: what a reader is told of each. Which boards each draws, and
+# the line that writes it, are the engine's (starters/, and the command's own line).
+starters:
+  - { starter: group, name: "A group", page: riverbend-gardens, lead: "What a group works on, what it needs, its networks and how to come by, from its own folder and the network." }
+  - { starter: group-account, name: "A group, from its account", page: riverbend-gardens, lead: "A group's page drawn from what its own account published. A board the account has nothing for is left out." }
+  - { starter: project, name: "A project", page: tidepool, lead: "What a project gives a group, where it stands, how it works, and how to build or fund it." }
+  - { starter: library, name: "A library", page: riverbend-library, lead: "A library's collections, who keeps it, where else to read it and what it runs on." }
+  - { starter: collection, name: "A collection", page: soil, lead: "One subject across a network's libraries: who keeps notes on it, the newest, and how to add yours." }
+  - { starter: network, name: "A network", page: estuary-network, lead: "What a network's groups posted and know, where they are, who names whom, and how to join." }

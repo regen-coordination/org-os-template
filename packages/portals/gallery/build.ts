@@ -1,0 +1,239 @@
+/** The gallery, built by the engine (boards library, step 3). Every board kind of boards.yaml is drawn from the invented
+ *  world (world.ts) in each of its variants and each look asked for, and the six starters as whole pages: each one a
+ *  portal file built by `buildSite` with the same names check and page check as the portals command, so a gallery page
+ *  is a portal. Beside them, gallery.json (what the website's Boards and Starters sections are made from, and what
+ *  docs/BOARDS.md is written from) and the gallery's own plain pages to look at them with.
+ *
+ *  The drawn pages are the engine's bytes: each names its sheets and fonts at /assets/, which the gallery keeps in one
+ *  folder at its root (a name drawn twice is the same file, or the build stops). Its bytes do not move with the day it is
+ *  built on: the world has its own day, and its calendar is far ahead. */
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parse, stringify } from 'yaml'
+import { BOARD_KINDS, LOOK_THEMES, variantsOf, type BoardKind, type WallModel } from '../src/model.ts'
+import { parseWallConfig, SOURCES_OF, STARTERS, type BoardSpec } from '../src/shape.ts'
+import { WRITTEN_SOURCES } from '../src/wallCore.ts'
+import { buildSite } from '../src/build.ts'
+import { engineWriter } from '../src/site.ts'
+import { pageProblemsOf, titleRuleOf } from '../src/nameRules.ts'
+import { fillStarter, starterFileOf } from '../src/starter.ts'
+import { buildLine } from '../src/cli.ts'
+import { WORDS } from '../src/words.ts'
+import { openWorld, type World } from './world.ts'
+
+const HERE = fileURLToPath(new URL('./', import.meta.url))
+const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
+/** Where a group asks to be left off, on every page of the gallery that draws groups it read: the foot says so. */
+const LEAVE_OFF = 'https://estuary.example/leave-off'
+
+type Never = string | { engine: keyof typeof WORDS.en.leftOut }
+interface BoardData { lead: string; reads: { source: string; says: string }[]; never: Never[]; mark: 'ready' | 'thin' | 'stub'; markLine?: string; pairedWith?: string; drawn?: false; entry: BoardSpec & Record<string, unknown> }
+interface LibraryData { families: { id: string; name: string; lead: string; kinds: string[] }[]; boards: Record<string, BoardData>; starters: { starter: string; name: string; page: string; lead: string }[] }
+
+export interface GalleryKind {
+  kind: string; family: string; heading: string; lead: string
+  variants: Record<string, string[]>
+  reads: { source: string; says: string; written: boolean }[]
+  written: boolean; page: boolean; starters: string[]; pairedWith: string | null
+  lines: string; never: string[]; mark: 'ready' | 'thin' | 'stub'; markLine: string | null
+  drawn?: { anchor: string; pages: Record<string, Record<string, string>> }
+}
+export interface GalleryStarter {
+  starter: string; name: string; look: string; lead: string; command: string; build: string
+  boards: { heading: string; kind: string; drawn: boolean; why?: string }[]
+  drawn: Record<string, string>
+}
+export interface GalleryJson { engine: string; looks: string[]; assets: string; families: { id: string; name: string; lead: string; kinds: string[] }[]; kinds: GalleryKind[]; starters: GalleryStarter[] }
+
+/** The engine's version: the package's, or, in the repository (where the package says 0.0.0), the one its release build stamps. */
+export function engineVersion(): string {
+  const own = (JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8')) as { version?: string }).version
+  if (own && own !== '0.0.0') return own
+  const stamped = /^const VERSION = '(\d+\.\d+\.\d+)'/m.exec(readFileSync(join(PACKAGE, 'scripts', 'build-dist.mjs'), 'utf8'))?.[1]
+  if (!stamped) throw new Error('the gallery cannot tell which engine it is: no version in package.json or scripts/build-dist.mjs')
+  return stamped
+}
+
+/** The library's data, held to the model: every kind once, in one family, with an entry of its own kind. */
+export function readLibrary(): LibraryData {
+  const lib = parse(readFileSync(join(HERE, 'boards.yaml'), 'utf8')) as LibraryData
+  const listed = lib.families.flatMap(f => f.kinds)
+  const missing = BOARD_KINDS.filter(k => !listed.includes(k)), extra = listed.filter(k => !(BOARD_KINDS as readonly string[]).includes(k))
+  const twice = listed.filter((k, i) => listed.indexOf(k) !== i)
+  if (missing.length || extra.length || twice.length) throw new Error(`gallery/boards.yaml: families must hold every board kind once (missing: ${missing.join(', ') || 'none'}; not a kind: ${extra.join(', ') || 'none'}; twice: ${twice.join(', ') || 'none'})`)
+  for (const k of listed) { const b = lib.boards[k]; if (!b) throw new Error(`gallery/boards.yaml: no board entry for ${k}`); if (b.entry.kind !== k) throw new Error(`gallery/boards.yaml: ${k}'s entry is of kind ${b.entry.kind}`) }
+  const named = Object.keys(lib.boards).filter(k => !listed.includes(k))
+  if (named.length) throw new Error(`gallery/boards.yaml: boards in no family: ${named.join(', ')}`)
+  return lib
+}
+
+/** A board's lines in a portal file, as a group copies them: under `boards:`, folded near 60 characters. */
+export const linesOf = (entry: object): string => stringify([entry], { lineWidth: 60, minContentWidth: 20 }).trimEnd().split('\n').map(l => `  ${l}`).join('\n')
+
+const files = (dir: string): string[] => readdirSync(dir).flatMap((f: string) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : [p] })
+
+/** Whether a kind may have a page of its own: asked of the engine's reader of a file, never written here. */
+function mayHavePage(kind: string, source: object, about: string): boolean {
+  try { parseWallConfig(stringify({ portal: 2, starter: 'group', about, theme: 'linen', copy: { title: 'x', headline: 'x' }, boards: [{ kind, source, page: true }], audience: 'public' }), 'gallery-page-check'); return true } catch { return false }
+}
+
+interface Drawn { model: WallModel; warnings: string[]; files: string[] }
+
+/** One portal, built as the command builds one: its pages moved into `dir`, its assets into the gallery's one folder. */
+async function drawOne(world: World, out: string, text: string, name: string, dir: string, theme?: string): Promise<Drawn> {
+  const wall = parseWallConfig(text, name)
+  if (theme) { wall.theme = theme as typeof wall.theme; delete wall.mode }
+  const tmp = mkdtempSync(join(tmpdir(), 'portals-gallery-page-'))
+  try {
+    let model: WallModel | undefined
+    const check = (html: string, file = 'portal.html') => { if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${dir}/${file} would name somebody on the names list`) }
+    const writer = engineWriter({ out: tmp, audience: 'public', preview: false, static: true, check })
+    const { warnings } = await buildSite({ repo: world.repo, wall, audience: 'public', preview: false, out: tmp, static: true,
+      writer: { ...writer, page(p) { model = JSON.parse(p.json) as WallModel; writer.page(p) } },
+      fetch: world.fetch, reader: world.reader, names: () => titleRuleOf(world.names), index: world.index, funding: world.funding })
+    const site = join(tmp, 'site'), moved: string[] = []
+    mkdirSync(join(out, dir), { recursive: true })
+    // a file a page names by a relative address (the globe's script, 0.3.1) goes beside the page, where it is named
+    const near = new Set<string>()
+    for (const f of files(site)) if (f.endsWith('.html')) for (const [, ref] of readFileSync(f, 'utf8').matchAll(/(?:href|src)="(assets\/[^"?#]+)/g)) near.add(ref!)
+    for (const f of files(site)) {
+      const rel = relative(site, f)
+      if (near.has(rel)) { mkdirSync(join(out, dir, 'assets'), { recursive: true }); copyFileSync(f, join(out, dir, rel)) }
+      if (rel.startsWith('assets/')) {
+        const to = join(out, rel)
+        if (existsSync(to)) { if (!readFileSync(to).equals(readFileSync(f))) throw new Error(`gallery: two pages drew ${rel} differently`) }
+        else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(f, to) }
+      }
+      else if (rel.endsWith('.html') && rel !== 'index.html') { copyFileSync(f, join(out, dir, rel)); moved.push(`${dir}/${rel}`) }
+    }
+    return { model: model!, warnings: warnings.map(w => w.replace(/^portals\/[a-z0-9-]+\.yaml: /, '')), files: moved }
+  } finally { rmSync(tmp, { recursive: true, force: true }) }
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+export async function buildGallery(o: { out: string; looks?: string[] }): Promise<{ pages: number }> {
+  const looks = o.looks ?? [...LOOK_THEMES]
+  for (const l of looks) if (!(LOOK_THEMES as readonly string[]).includes(l)) throw new Error(`gallery: ${l} is not one of the six looks (${LOOK_THEMES.join(', ')})`)
+  if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`gallery: the out folder is not empty: ${o.out}`)
+  mkdirSync(o.out, { recursive: true })
+  const lib = readLibrary(), world = openWorld(), W = WORDS.en
+  let pages = 0
+  try {
+    // which starters use each kind, read from the starters themselves
+    const starterTexts = lib.starters.map(s => ({ ...s, text: starterTextOf(s.starter, s.page, world) }))
+    const usedBy = new Map<string, string[]>()
+    for (const s of starterTexts) for (const b of parseWallConfig(s.text, s.page).boards) usedBy.set(b.kind, [...new Set([...(usedBy.get(b.kind) ?? []), s.starter])])
+
+    const kinds: GalleryKind[] = []
+    for (const family of lib.families) for (const kind of family.kinds as BoardKind[]) {
+      const b = lib.boards[kind]!, heading = W.headings[kind], source = Object.keys(b.entry.source)[0]!
+      const k: GalleryKind = {
+        kind, family: family.id, heading, lead: b.lead,
+        variants: Object.fromEntries(looks.map(l => [l, [...variantsOf(kind, l)]])),
+        reads: b.reads.map(r => ({ ...r, written: (WRITTEN_SOURCES as readonly string[]).includes(r.source) })),
+        written: (WRITTEN_SOURCES as readonly string[]).includes(source),
+        page: mayHavePage(kind, (SOURCES_OF[kind] as readonly string[]).includes(source) ? b.entry.source : { [SOURCES_OF[kind][0]!]: {} }, world.group.did),
+        starters: (usedBy.get(kind) ?? []).sort(), pairedWith: b.pairedWith ?? null,
+        lines: linesOf(b.entry), never: b.never.map(n => (typeof n === 'string' ? n : W.leftOut[n.engine])),
+        mark: b.mark, markLine: b.markLine ?? null,
+      }
+      if (b.drawn !== false) {
+        const drawn: NonNullable<GalleryKind['drawn']> = { anchor: 'board-1', pages: {} }
+        for (const look of looks) {
+          drawn.pages[look] = {}
+          for (const variant of variantsOf(kind, look)) {
+            const dir = `boards/${kind}/${look}/${variant}`
+            const text = stringify({ portal: 2, starter: 'group', about: world.group.did, theme: look, copy: { title: heading, eyebrow: family.name, headline: b.lead }, boards: [{ ...b.entry, variant }], leave_off: LEAVE_OFF, audience: 'public' })
+            const d = await drawOne(world, o.out, text, `gallery-${kind}`, dir)
+            const at = d.model.boards.findIndex(x => x.kind === kind)
+            if (at < 0) throw new Error(`gallery: the ${kind} board drew nothing in ${look} (${variant}): ${d.warnings.join('; ')}`)
+            drawn.anchor = `board-${at + 1}`
+            drawn.pages[look]![variant] = `${dir}/portal.html`
+            pages += d.files.length
+          }
+        }
+        k.drawn = drawn
+      }
+      kinds.push(k)
+    }
+
+    const starters: GalleryStarter[] = []
+    for (const s of starterTexts) {
+      const wall = parseWallConfig(s.text, s.page), drawnAt: Record<string, string> = {}
+      let first: Drawn | undefined
+      for (const look of looks) {
+        const d = await drawOne(world, o.out, s.text, s.page, `starters/${s.starter}/${look}`, look)
+        first ??= d
+        drawnAt[look] = `starters/${s.starter}/${look}/portal.html`
+        pages += d.files.length
+      }
+      const boards = wall.boards.map(b => {
+        const heading = b.heading ?? W.headings[b.kind], on = first!.model.boards.some(x => x.kind === b.kind && x.heading === heading)
+        const why = on ? undefined : first!.warnings.find(w => w.includes(`“${heading}”`) || w.includes(`"${heading}"`)) ?? (b.kind === 'cites' ? lib.boards.cites!.markLine : undefined)
+        return { heading, kind: b.kind, drawn: on, ...(why ? { why } : {}) }
+      })
+      const account = s.starter === 'group-account' ? world.group.did : undefined
+      const starter = s.starter === 'group-account' ? 'group' : s.starter
+      const repo = ['project', 'group', 'library'].includes(s.starter) ? '.' : undefined
+      starters.push({ starter: s.starter, name: s.name, look: wall.theme, lead: s.lead,
+        command: ['portals new', s.page, `--starter ${starter}`, ...(account ? [`--account ${account}`] : []), ...(repo ? [`--repo ${repo}`] : [])].join(' '),
+        build: buildLine(s.page, starter, { ...(account ? { account } : {}), ...(repo ? { repo } : {}) }).line,
+        boards, drawn: drawnAt })
+    }
+
+    const json: GalleryJson = { engine: engineVersion(), looks, assets: '/assets/', families: lib.families.map(f => ({ id: f.id, name: f.name, lead: f.lead, kinds: f.kinds })), kinds, starters }
+    writeFileSync(join(o.out, 'gallery.json'), `${JSON.stringify(json, null, 2)}\n`)
+    for (const [file, html] of framePages(json)) {
+      if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${file} would name somebody on the names list`)
+      mkdirSync(dirname(join(o.out, file)), { recursive: true }); writeFileSync(join(o.out, file), html); pages++
+    }
+  } finally { world.close() }
+  return { pages }
+}
+
+/** A starter's file as `portals new` writes it for the world: the group starter's account filled in as its keeper would. */
+function starterTextOf(starter: string, page: string, world: World): string {
+  const account = starter === 'group-account' ? world.group.did : undefined
+  const file = starterFileOf(starter === 'group-account' ? 'group' : starter, account)
+  const text = fillStarter(readFileSync(join(PACKAGE, 'starters', file), 'utf8'), page, account)
+  return starter === 'group' ? text.replaceAll('did:plc:yourgroupsdid', world.group.did) : text
+}
+
+/** The gallery's own plain pages: an index by family and starter, and a page for each kind and starter that frames its
+ *  drawings. No script: a look or a drawing is a link into the frame. */
+function framePages(g: GalleryJson): [string, string][] {
+  const page = (title: string, body: string, up = '') => `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>${esc(title)}</title><style>${CSS}</style></head>\n<body><header><a href="${up}index.html">The boards library</a> · drawn by the portals engine ${esc(g.engine)}</header>\n<main>${body}</main></body></html>\n`
+  const out: [string, string][] = []
+  const index = [`<h1>The boards library</h1><p>Every board the portals engine ${esc(g.engine)} draws, drawn by the engine itself from an invented world: no group, person, funder or amount on these pages is real.</p>`,
+    ...g.families.map(f => `<section><h2>${esc(f.name)}</h2><p>${esc(f.lead)}</p><ul>${f.kinds.map(k => { const d = g.kinds.find(x => x.kind === k)!; return `<li><a href="boards/${k}.html">${esc(d.heading)}</a> <code>${k}</code>${d.mark === 'ready' ? '' : ` <em>${d.mark === 'thin' ? 'thin' : d.drawn ? 'not built by the command yet' : 'draws nothing yet'}</em>`}</li>` }).join('')}</ul></section>`),
+    `<section><h2>Starters</h2><ul>${g.starters.map(s => `<li><a href="starters/${s.starter}.html">${esc(s.name)}</a> <code>${s.starter}</code></li>`).join('')}</ul></section>`].join('\n')
+  out.push(['index.html', page('The boards library', index)])
+  for (const k of g.kinds) {
+    const looks = k.drawn ? g.looks.map(l => `<li>${esc(l)}: ${Object.entries(k.drawn!.pages[l]!).map(([v, p]) => `<a target="drawn" href="../${p}#${k.drawn!.anchor}">${esc(v)}</a>`).join(' · ')}</li>`).join('') : ''
+    const first = k.drawn ? Object.values(k.drawn.pages[g.looks[0]!]!)[0] : undefined
+    out.push([`boards/${k.kind}.html`, page(`${k.heading} · the boards library`, [
+      `<p class="eyebrow">${esc(g.families.find(f => f.id === k.family)!.name)}</p><h1>${esc(k.heading)} <code>${k.kind}</code></h1><p>${esc(k.lead)}</p>`,
+      k.markLine ? `<p class="mark mark-${k.mark}"><strong>${k.mark === 'stub' ? 'A stub' : 'Thin'}</strong>: ${esc(k.markLine)}</p>` : '',
+      k.pairedWith ? `<p>Its pair: <a href="${k.pairedWith}.html">${esc(g.kinds.find(x => x.kind === k.pairedWith)!.heading)}</a>.</p>` : '',
+      `<h2>What it reads</h2><ul>${k.reads.map(r => `<li><code>${esc(r.source)}</code>: ${esc(r.says)}${r.written ? ' (words somebody wrote: built only with a names list)' : ''}</li>`).join('')}</ul>`,
+      `<h2>The lines that make it</h2><pre>${esc(`boards:\n${k.lines}`)}</pre>`,
+      `<h2>What it never shows</h2><ul>${k.never.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`,
+      k.starters.length ? `<p>In the starters: ${k.starters.map(s => `<a href="../starters/${s}.html">${esc(s)}</a>`).join(', ')}.</p>` : '<p>In no starter.</p>',
+      first ? `<h2>Drawn</h2><ul class="looks">${looks}</ul><iframe name="drawn" title="${esc(k.heading)}, drawn" src="../${first}#${k.drawn!.anchor}"></iframe>` : '',
+    ].join('\n'), '../')])
+  }
+  for (const s of g.starters) {
+    out.push([`starters/${s.starter}.html`, page(`${s.name} · the boards library`, [
+      `<p class="eyebrow">Starter <code>${s.starter}</code>, in ${esc(s.look)}</p><h1>${esc(s.name)}</h1><p>${esc(s.lead)}</p>`,
+      `<pre>${esc(s.command)}\n${esc(s.build)}</pre>`,
+      `<h2>Its boards</h2><ol>${s.boards.map(b => `<li><a href="../boards/${b.kind}.html">${esc(b.heading)}</a> <code>${b.kind}</code>${b.drawn ? '' : ` — not on the page: ${esc(b.why ?? '')}`}</li>`).join('')}</ol>`,
+      `<h2>Drawn</h2><ul class="looks"><li>${g.looks.map(l => `<a target="drawn" href="../${s.drawn[l]}">${esc(l)}</a>`).join(' · ')}</li></ul><iframe name="drawn" title="${esc(s.name)}, drawn" src="../${s.drawn[s.look] ?? s.drawn[g.looks[0]!]}"></iframe>`,
+    ].join('\n'), '../')])
+  }
+  return out
+}
+
+const CSS = 'body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#1d1d1b;background:#fbfaf7}header{padding:.6rem 1.2rem;border-bottom:1px solid #ddd;font-size:.9rem}main{max-width:62rem;margin:0 auto;padding:1rem 1.2rem 3rem}h1{font-size:1.7rem;margin:.2rem 0 .6rem}h2{font-size:1.1rem;margin-top:1.6rem}.eyebrow{margin:1rem 0 0;color:#666;font-size:.9rem}pre{background:#f0eee8;padding:.8rem;overflow:auto;font-size:.85rem}.mark{border-left:3px solid #b07a1f;padding-left:.7rem}.looks{padding-left:1.1rem}iframe{width:100%;height:44rem;border:1px solid #ccc;background:#fff}code{font-size:.85em}'
