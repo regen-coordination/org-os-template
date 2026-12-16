@@ -4,7 +4,7 @@
  *  a reviewer or a person through. */
 import { existsSync, readFileSync } from 'node:fs'
 import type { Admitted, WallItem } from '../model.ts'
-import { PortalConfigError } from '../config.ts'
+import { PortalConfigError } from '../errors.ts'
 import { admit } from '../membrane.ts'
 import { WORDS, type Words } from '../words.ts'
 

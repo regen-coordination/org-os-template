@@ -3,7 +3,7 @@
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
-import { PortalConfigError } from './config.ts'
+import { PortalConfigError } from './errors.ts'
 import { KEPT_URI, PUBLICATION_URI } from './discover.ts'
 import { LANGS } from './words.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'

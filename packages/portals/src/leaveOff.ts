@@ -3,7 +3,7 @@
  *  JSON, or is not a list. Neither its place nor anybody in it is ever said. */
 import { readFileSync, statSync } from 'node:fs'
 import { leaveOffOf } from './showRule.ts'
-import { PortalConfigError } from './config.ts'
+import { PortalConfigError } from './errors.ts'
 
 export interface LeaveOff { dids: string[]; sites: string[]; /** Addresses the keeper looked at: not the one meant. */ checked?: string[] }
 /** A list larger than this is not one. */

@@ -1,7 +1,7 @@
 /** The `calendar` source (spec 2026-11-27 §3.3): a public calendar's address (.ics), read with no credentials at
  *  build time. Only what is coming (from the build's day), soonest first: each event's title, day and https link. */
 import type { Admitted, WallItem } from '../model.ts'
-import { PortalConfigError } from '../config.ts'
+import { PortalConfigError } from '../errors.ts'
 import { admit } from '../membrane.ts'
 
 /** The VEVENTs of an iCalendar text: SUMMARY, DTSTART (a day or a UTC time) and URL; folded lines unfolded. */

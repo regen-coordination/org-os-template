@@ -2,7 +2,7 @@
  *  from GitHub with no credentials at build time: never typed into the portal file. A repository that does not
  *  answer as public stops the build, so a private one can never be named on a page. */
 import type { Admitted, WallItem } from '../model.ts'
-import { PortalConfigError } from '../config.ts'
+import { PortalConfigError } from '../errors.ts'
 import { admit } from '../membrane.ts'
 import { WORDS, type Words } from '../words.ts'
 

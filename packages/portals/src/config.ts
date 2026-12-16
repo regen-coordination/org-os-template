@@ -6,10 +6,9 @@ import { join } from 'node:path'
 
 export const PORTALS_DIR = 'portals'
 
-export class PortalConfigError extends Error {}
-
-/** A new portal would be written where one already is. */
-export class PortalExists extends PortalConfigError {}
+// the classes are errors.ts's, which reaches nothing of Node: the same two, for every reader that imports them from here
+import { PortalConfigError } from './errors.ts'
+export { PortalConfigError, PortalExists } from './errors.ts'
 
 export const PORTAL_NAME = /^[a-z0-9][a-z0-9-]*$/
 

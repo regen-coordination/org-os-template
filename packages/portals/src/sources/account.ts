@@ -10,11 +10,15 @@
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../model.ts'
 import { inFileNames } from '../showRule.ts'
-import { PortalConfigError } from '../config.ts'
+import { PortalConfigError } from '../errors.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 import type { Words } from '../words.ts'
 import { readReadingLists, type ReadingList } from './readingLists.ts'
 import { readDatasets, type Datasets } from './datasets.ts'
+
+/** A text's length in UTF-8 bytes, as Buffer.byteLength counts it, with what a browser has too (0.2.0, item 3). */
+const encoder = new TextEncoder()
+export const utf8Bytes = (text: string): number => encoder.encode(text).length
 
 /** How an account is read, given by whoever runs the engine (line d, step 3): the engine reaches no network by itself. The
  *  Hub gives its own (admin's server/portal/v2/accountReader.ts), built on the shared AT Proto core's one reader. */
@@ -144,7 +148,7 @@ export async function readAccountNotes(did: string, deps: AccountDeps): Promise<
       const fresh = page.records.filter(r => !uris.has(r.uri))
       if (page.cursor && fresh.length === 0) return bad(`Not read: ${host} answered the same notes again, and not the next.`)
       for (const r of fresh) uris.add(r.uri)
-      bytes += Buffer.byteLength(JSON.stringify(fresh))
+      bytes += utf8Bytes(JSON.stringify(fresh))
       if (uris.size > NOTES_MAX) return bad(`it holds more than ${NOTES_MAX} notes, the most a page reads from one account: nothing of it is drawn.`)
       if (bytes > NOTES_BYTES_MAX) return bad(`its notes are more than ${NOTES_BYTES_MAX / 1024 / 1024} MB, the most a page reads from one account: nothing of it is drawn.`)
       for (const r of fresh) {

@@ -4,7 +4,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { stringify } from 'yaml'
 import { LOOK_THEMES, variantsOf } from './model.ts'
-import { PortalConfigError } from './config.ts'
+import { PortalConfigError } from './errors.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 
 export const FIRST = '# Everything in this file is published with the portal: write nothing here that is not public.\n'

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import type { Admitted, WallItem } from '../model.ts'
-import { PortalConfigError } from '../config.ts'
+import { PortalConfigError } from '../errors.ts'
 import { admit } from '../membrane.ts'
 import { WORDS, type Words } from '../words.ts'
 
