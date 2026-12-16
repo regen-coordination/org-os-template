@@ -16,14 +16,17 @@ export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'in
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
-  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members', 'space'], links: ['list', 'members', 'space'],
-  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members', 'space'], latest: ['index'],
+  picture: ['list'], offer: ['list'], fund: ['list', 'funding'], list: ['list', 'members', 'space'], links: ['list', 'members', 'space', 'account'],
+  standing: ['development', 'list'], with: ['portals'], build: ['repository', 'list'], cards: ['portals', 'list', 'members', 'space', 'account'], latest: ['index'],
   facts: ['list', 'account'], work: ['portals', 'list'], networks: ['index', 'list'], needs: ['account', 'index', 'list'],
   calls: ['calendar', 'list', 'members'], calendar: ['calendar', 'list', 'members'], joining: ['list'],
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
 }
+/** What else a links or cards board reads of the portal's own account: the words a file writes, never another app's own names. */
+export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards' } as const satisfies Record<string, BoardKind>
+export type AccountReads = keyof typeof ACCOUNT_READS
 export const STARTERS = ['project', 'group', 'network', 'collection', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
@@ -39,8 +42,9 @@ export type SourceSpec =
   /** `subjects`: how many subjects a collections board draws, `limit` notes of each. */
   | { index: { limit: number; subject?: string; member?: string; subjects?: number } }
   /** The portal's own account. `collection`: one kind of its records; with none, its notes of every kind (a notes or a
-   *  collections board). `subjects`: as the index's, on a collections board. */
-  | { account: { did: string; collection?: string; limit: number; subjects?: number } }
+   *  collections board). `subjects`: as the index's, on a collections board. `reads`: its reading lists (a links board) or
+   *  its datasets (a cards board), and nothing else of it (line e, phase B). */
+  | { account: { did: string; collection?: string; limit: number; subjects?: number; reads?: AccountReads } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
   | { calendar: string }
   /** `notes`: how many of the libraries' notes a record draws among the updates. */
@@ -206,8 +210,19 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     }
     const didOf = (v: unknown, where: string) => { const d = text1(v, where); if (!DID.test(d)) bad(`${where} ${show(d)} must be a DID (did:plc:… or did:web:…)`); return d }
     if (k === 'account') {
-      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit', 'subjects'])
+      const a = mapping(val, `${at}.account`, ['did', 'collection', 'limit', 'subjects', 'reads'])
       if (a.subjects !== undefined && kind !== 'collections') bad(`${at}.account.subjects: only a collections board has subjects`)
+      // a links or a cards board reads the account only for what `reads` names, and only that (line e, phase B)
+      const wants = (Object.keys(ACCOUNT_READS) as AccountReads[]).find(r => ACCOUNT_READS[r] === kind)
+      if (a.reads === undefined && wants) bad(`${at}.account: a ${kind} board reads the portal's own account only with reads: ${wants}`)
+      if (a.reads !== undefined) {
+        const reads = oneOf(a.reads, Object.keys(ACCOUNT_READS) as AccountReads[], `${at}.account.reads`)
+        if (ACCOUNT_READS[reads] !== kind) bad(`${at}.account: reads: ${reads} is read only on a ${ACCOUNT_READS[reads]} board`)
+        if (a.collection !== undefined) bad(`${at}.account: reads: ${reads} takes no collection`)
+        const did = didOf(a.did, `${at}.account.did`)
+        if (top.about !== did) bad(`${at}.account reads only the portal's own account: the file's about must be ${show(did)}`)
+        return { account: { did, reads, limit: limitOf(a, `${at}.account`) } }
+      }
       if (kind === 'collections') {
         if (a.collection !== undefined) bad(`${at}.account: a collections board is of every note of the account, not of one collection`)
         if (!Number.isInteger(a.subjects) || a.subjects < 1 || a.subjects > 50) bad(`${at}.account.subjects ${show(a.subjects)} must be a whole number from 1 to 50: how many subjects the board draws`)
