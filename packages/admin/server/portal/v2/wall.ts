@@ -10,10 +10,12 @@ import { ACCOUNT_READER } from './accountReader.ts'
 import { titleRule } from './titles.ts'
 
 export type { IndexReader, WallPart }
-/** What a build of the Hub's is told; the reader and the name check are the Hub's own. */
-export type WallDeps = Omit<EngineDeps, 'reader' | 'names'>
+/** What a build of the Hub's is told; the reader and the name check are the Hub's own. It draws no picture: only the
+ *  static build (the engine's build.ts) copies a dataset's preview in (line e, phase B). */
+export type WallDeps = Omit<EngineDeps, 'reader' | 'names' | 'picture'>
 
-const hub = (repo: string, deps: WallDeps): EngineDeps => ({ ...deps, reader: ACCOUNT_READER, names: () => titleRule(repo) })
+// whatever it is handed, a picture is not passed on: the live draw fetches none
+const hub = (repo: string, deps: WallDeps): EngineDeps => { const { picture: _never, ...rest } = deps as EngineDeps; return { ...rest, reader: ACCOUNT_READER, names: () => titleRule(repo) } }
 
 export const buildWall = (repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> => wallOf(repo, config, hub(repo, deps))
 export const buildParts = (repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> => partsOf(repo, config, model, hub(repo, deps))
