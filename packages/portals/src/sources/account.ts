@@ -13,6 +13,8 @@ import { inFileNames } from '../../../show-rule/src/edition.mjs'
 import { PortalConfigError } from '../config.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 import type { Words } from '../words.ts'
+import { readReadingLists, type ReadingList } from './readingLists.ts'
+import { readDatasets, type Datasets } from './datasets.ts'
 
 /** How an account is read, given by whoever runs the engine (line d, step 3): the engine reaches no network by itself. The
  *  Hub gives its own (admin's server/portal/v2/accountReader.ts), built on the shared AT Proto core's one reader. */
@@ -47,6 +49,10 @@ export type AccountDeps = {
 export const NOTES_MAX = 5_000
 export const NOTES_BYTES_MAX = 16 * 1024 * 1024
 export const ANSWER_BYTES_MAX = 1024 * 1024
+/** The most records of one kind a page reads for its reading lists or its datasets (line e, phase B): ten pages. Past it a
+ *  reading list could be read without the link that is in it, so nothing of them is drawn; datasets are the newest of what
+ *  was read, and their board says so. */
+export const READS_MAX = 1_000
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -83,7 +89,36 @@ async function openAccount(did: string, deps: AccountDeps) {
     name = deps.named.name
     deps.named.say('no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one')
   }
-  return { bad, host, ask, list, reader, member: { name, did } }
+  // every page of one kind, up to `max` records: what was read, and whether the account holds more
+  const upTo = async (collection: string, max: number): Promise<{ records: Listed[]; more: boolean }> => {
+    const out: Listed[] = [], uris = new Set<string>()
+    let cursor: string | undefined
+    do {
+      const page = await list(collection, Math.min(reader.pageLimit, max - out.length), { ...(cursor ? { cursor } : {}), maxBytes: ANSWER_BYTES_MAX })
+      const fresh = page.records.filter(r => !uris.has(r.uri))
+      if (page.cursor && fresh.length === 0) return bad(`Not read: ${host} answered the same records again, and not the next.`)
+      for (const r of fresh) { uris.add(r.uri); out.push(r) }
+      cursor = page.cursor
+    } while (cursor && out.length < max)
+    return { records: out.slice(0, max), more: cursor !== undefined }
+  }
+  return { bad, host, ask, list, upTo, reader, member: { name, did } }
+}
+
+/** The account's reading lists (sources/readingLists.ts), every record of each kind read through the one list. Past
+ *  READS_MAX of a kind nothing is drawn, and the build is told why. */
+export async function readAccountReadingLists(did: string, deps: AccountDeps): Promise<ReadingList[]> {
+  const { bad, upTo } = await openAccount(did, deps)
+  return readReadingLists(did, async collection => {
+    const got = await upTo(collection, READS_MAX)
+    return got.more ? bad(`it holds more than ${READS_MAX.toLocaleString('en-GB')} records of ${collection}, the most a page reads of one kind for its reading lists: nothing of it is drawn.`) : got.records
+  })
+}
+
+/** The account's datasets (sources/datasets.ts): at most READS_MAX records read; past them, the newest of those, `stopped`. */
+export async function readAccountDatasets(did: string, deps: AccountDeps): Promise<Datasets> {
+  const { upTo } = await openAccount(did, deps)
+  return readDatasets(did, (collection, limit) => upTo(collection, limit), READS_MAX)
 }
 
 export async function readAccount(spec: { did: string; collection: string; limit: number }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
