@@ -7,7 +7,7 @@
 # `href="assets/mark.svg"` to `href="/assets/mark.svg"`. Nothing else is touched: whatever else differs is left for the
 # diff that follows, and fails it.
 #   python3 address-allowance.py <base dir> <tip dir>
-import hashlib, pathlib, re, sys
+import hashlib, os, pathlib, re, sys
 
 base, tip = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 fail = lambda why: sys.exit(f'ADDRESSES DIFFERENT: {why}')
@@ -29,10 +29,13 @@ for t in sorted(tip.rglob('*.css')):
         fail(f'{rel}: the tip\'s sheet is not the base\'s with its fonts named beside it')
     back[rel.as_posix()] = (ver(tb), ver(b.read_bytes()))
     t.write_bytes(b.read_bytes())
+# a page names a sheet from its own folder (`assets/page.css`), so a sheet is matched by its path from that page's folder;
+# the build may sit one folder down in the pair (`site/`), as it does in this proof
 for h in sorted(tip.rglob('*.html')):
     s = h.read_text('utf8')
     for rel, (vt, vb) in back.items():
-        s = s.replace(f'href="{rel}?v={vt}"', f'href="/{rel}?v={vb}"')
+        at = os.path.relpath(tip / rel, h.parent).replace(os.sep, '/')
+        s = s.replace(f'href="{at}?v={vt}"', f'href="/{at}?v={vb}"')
     s = s.replace('href="assets/mark.svg"', 'href="/assets/mark.svg"')
     h.write_text(s, 'utf8')
 print(f'{len(back)} sheets: each the base\'s with its fonts beside it; every page\'s sheet and icon addresses set back to the root form')
