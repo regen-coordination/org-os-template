@@ -145,8 +145,20 @@ function shared(rules = DIRECT, more = {}) {
   commit(a, { 'data/members.yaml': MEMBERS, 'data/governance.yaml': rules, 'data/projects.yaml': PROJECTS, [LEDGER]: ledger(), ...more }, 'start', { date: START })
   vcs(a, ['push', '-q', 'origin', 'main'])
   vcs(dir, ['clone', '-q', path.join(dir, 'remote.git'), 'b'])
+  // No background work: git's auto maintenance and gc write under .git on their own time, and remoteRatify copies ana's
+  // clone with cpSync, which met .git/objects changing under it (H3, ENOENT, release/0.8.0's Validate, 16 Dec 2026).
+  for (const root of [path.join(dir, 'remote.git'), a, path.join(dir, 'b')]) {
+    vcs(root, ['config', 'maintenance.auto', 'false'])
+    vcs(root, ['config', 'gc.auto', '0'])
+  }
   return { dir, a, b: path.join(dir, 'b') }
 }
+test('the repositories it makes and copies run no background maintenance, so nothing comes or goes under .git on its own', () => {
+  const { dir, a, b } = shared()
+  for (const root of [path.join(dir, 'remote.git'), a, b]) {
+    assert.deepEqual([vcs(root, ['config', '--get', 'maintenance.auto']), vcs(root, ['config', '--get', 'gc.auto'])], ['false', '0'], root)
+  }
+})
 /** bruno shares his trunk; ana writes a local note (so the two have diverged) and fetches. */
 function shareAndFetch({ a, b }, { note = true } = {}) {
   vcs(b, ['push', '-q', 'origin', 'main'], { who: 'bruno' })
