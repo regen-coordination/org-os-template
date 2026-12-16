@@ -29,7 +29,7 @@ export interface DiskSources {
   hasDevelopment(repo: string): boolean
   readDevelopment(repo: string, id: string): Admitted<{ word: Standing; layer: string }>
   readPortals(repo: string, names: string[], self: string): Admitted<WallItem>[]
-  readOwnLibrary(repo: string, limit: number, W: Words): Admitted<WallItem>[]
+  readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean }): Admitted<WallItem>[]
   /** What the library read told of each item it gave: its kind and subject. */
   ownFacts(it: object): { kind?: string; subject?: string }
   readMembers(repo: string, name: string): Admitted<WallItem>[]
@@ -143,12 +143,14 @@ function shelvesOf(W: Words, shelves: Shelf[], items: BoardModel['items']): NonN
 
 /** The subjects with most notes, each with its count and its libraries, and its newest notes; what is counted is what may be drawn. */
 function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']> } {
+  // a note sits in each of its subjects (a library's own may have several, item J); in one, its shelf
   const by = new Map<string, BoardModel['items']>()
-  for (const i of items) if (i.shelf) by.set(i.shelf, [...(by.get(i.shelf) ?? []), i])
+  for (const i of items) for (const s of i.subjects ?? (i.shelf ? [i.shelf] : [])) by.set(s, [...(by.get(s) ?? []), i])
   const most = [...by].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, subjects)
-  return { items: most.flatMap(([, its]) => its.slice(0, limit)), shelves: most.map(([name, its]) => {
-    const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => i.library === l).length })).sort((a, b) => b.notes - a.notes || a.name.localeCompare(b.name))
-    return { name, count: W.notesFromLibraries(its.length, libraries.length), libraries }
+  return { items: [...new Set(most.flatMap(([, its]) => its.slice(0, limit)))], shelves: most.map(([name, its]) => {
+    // a library's own notes name no library: they are the group's own, one library, listed by no name
+    const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => (i.library ?? '') === l).length })).sort((a, b) => b.notes - a.notes || a.name.localeCompare(b.name))
+    return { name, count: W.notesFromLibraries(its.length, libraries.length), libraries: libraries.filter(l => l.name !== '') }
   }) }
 }
 /** Each note's card, once the page knows it draws it. An address of another's in it is asked of the leave-off list as any is: off,
@@ -302,7 +304,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (b.kind === 'latest' && r?.firstReading) board.lead = [W.firstReading(W.readTime(r.readAt)), b.lead].filter(Boolean).join(' ')
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => disk!.readMembers(repo, n)))(s.members) }
-    else if ('library' in s && 'own' in s.library) board = { ...base, items: disk!.readOwnLibrary(repo, s.library.limit, W) }
+    else if ('library' in s && 'own' in s.library) board = { ...base, items: disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true }) }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
       if (!r) throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder>`)
@@ -332,7 +334,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     const every = board.items
     if ('account' in s && s.account.collection === undefined && b.kind === 'notes') board.items = every.slice(0, s.account.limit)
     // a network's collections, or an account's own: the subjects with most notes of those this page may draw, and the newest of each
-    const by = 'index' in s ? s.index : 'account' in s ? s.account : undefined
+    const by = 'index' in s ? s.index : 'account' in s ? s.account : 'library' in s && 'own' in s.library && s.library.subjects !== undefined ? s.library : undefined
     if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
     if (look) {
@@ -344,7 +346,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true }).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ({ title: i.title ?? '', ...(i.href ? { href: i.href } : {}), ...(disk?.ownFacts(i) ?? {}), ...(i.date ? { date: i.date, ...(i.dated ? { dated: i.dated } : {}) } : {}), ...(withRow(i.meta, caveatRowOf(i)) ? { says: withRow(i.meta, caveatRowOf(i)) } : {}) }))

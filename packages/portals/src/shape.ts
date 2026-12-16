@@ -53,7 +53,8 @@ export type SourceSpec =
   /** `notes`: how many of the libraries' notes a record draws among the updates. */
   | { certified: { show: 'groups' | 'updates'; limit: number; notes?: number } }
   | { library: { name: string; limit: number } }
-  | { library: { own: true; limit: number } }
+  /** `subjects`: on a collections board, the library's own notes grouped by subject, the most notes first (item J). */
+  | { library: { own: true; limit: number; subjects?: number } }
   /** The file's own `shelves`. */
   | { shelves: true }
   | { members: string }
@@ -253,11 +254,14 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       return { certified: { show: what, limit: limitOf(f, `${at}.certified`, what === 'groups' ? 500 : 50), ...(f.notes !== undefined ? { notes: f.notes as number } : {}) } }
     }
     if (k === 'library') {
-      const f = mapping(val, `${at}.library`, ['name', 'own', 'limit'])
+      const f = mapping(val, `${at}.library`, ['name', 'own', 'limit', 'subjects'])
       if (f.own !== undefined) {
         if (f.own !== true || f.name !== undefined) bad(`${at}.library is own: true, or a name; not both, and own is nothing else`)
-        return { library: { own: true, limit: limitOf(f, `${at}.library`) } }
+        if (f.subjects !== undefined && kind !== 'collections') bad(`${at}.library.subjects: only a collections board has subjects`)
+        if (f.subjects !== undefined && (!Number.isInteger(f.subjects) || (f.subjects as number) < 1 || (f.subjects as number) > 50)) bad(`${at}.library.subjects ${show(f.subjects)} must be a whole number from 1 to 50: how many subjects the board draws`)
+        return { library: { own: true, limit: limitOf(f, `${at}.library`), ...(f.subjects !== undefined ? { subjects: f.subjects as number } : {}) } }
       }
+      if (f.subjects !== undefined) bad(`${at}.library.subjects: only a library's own notes are grouped by subject here`)
       const n = text1(f.name, `${at}.library.name`); if (!NAME.test(n)) bad(`${at}.library.name ${show(n)} must be a library's name (lowercase letters, digits and hyphens)`)
       return { library: { name: n, limit: limitOf(f, `${at}.library`) } }
     }

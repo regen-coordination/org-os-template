@@ -58,6 +58,8 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   dated?: 'reviewed' | 'first read' | 'posted' | 'read'
   /** The subject of a commons it is under, and the library it was read from (spec 2026-11-29 §9). */
   shelf?: string; library?: string
+  /** A note's subjects, where it has several (a library's own, item J): it sits in each of them. */
+  subjects?: string[]
   /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
   test?: true
   /** A note's kind, where its file or its record says it: its tile's face. */

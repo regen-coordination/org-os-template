@@ -14,6 +14,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   refused the whole page, and a group cannot change the addresses of its notes.
 - A page refused for a name on the list says which file (`site/portal.html`, `site/board-2.html`), in which kind of place
   (its words, links, other attributes) and how many of each; never the name. The page check is handed the file's name.
+- A library's own notes can be grouped by subject: `library: { own: true, subjects: N, limit: M }` on a collections board
+  draws the N subjects with most notes, M of each. A note's subjects are its `domain`, a list or a string read as a list
+  of one, so a note sits in each of them. A public build reads a subject from the published copy only; a preview may
+  read it from the note's own record. Without `subjects` the board is what it was.
 
 ### The portals engine: a publish with the address alone
 
