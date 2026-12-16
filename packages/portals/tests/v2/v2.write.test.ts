@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { BOARD_KINDS, LOOK_THEMES, variantsOf } from '@org-os/portals/model'
-import { parseWallConfig, SOURCES_OF, THEMES, type BoardSpec, type SourceSpec, type WallConfig } from '@org-os/portals/shape'
+import { ACCOUNT_READS, parseWallConfig, SOURCES_OF, THEMES, type BoardSpec, type SourceSpec, type WallConfig } from '@org-os/portals/shape'
 import { inTheme, wallText } from '@org-os/portals/write'
 
 // The file a screen writes (spec 2026-11-29 §2 rule 3): the server turns what it holds into the portal's file, and the engine's
@@ -19,7 +19,7 @@ const wall = (o: Partial<WallConfig> = {}): WallConfig => ({ shape: 2, file: 'po
 const SOURCE: Record<string, SourceSpec[]> = {
   list: [{ list: [{ title: 'A', text: 'B', href: 'https://example.org/a?b=1#c', caption: 'C', date: '2026-11-20' }, { image: 'data/a.png' }] }], development: [{ development: 'p-1' }], repository: [{ repository: 'o/r.x' }], portals: [{ portals: ['a', 'b-2'] }],
   // a collections board says how many subjects, and no other board does
-  index: [{ index: { limit: 10 } }, { index: { limit: 3, subject: 'soil: and #water' } }, { index: { limit: 50, member: DID } }, { index: { limit: 4, subjects: 6 } }], account: [{ account: { did: DID, collection: 'xyz.a.kb.resource', limit: 4 } }, { account: { did: DID, limit: 4 } }, { account: { did: DID, limit: 4, subjects: 6 } }],
+  index: [{ index: { limit: 10 } }, { index: { limit: 3, subject: 'soil: and #water' } }, { index: { limit: 50, member: DID } }, { index: { limit: 4, subjects: 6 } }], account: [{ account: { did: DID, collection: 'xyz.a.kb.resource', limit: 4 } }, { account: { did: DID, limit: 4 } }, { account: { did: DID, limit: 4, subjects: 6 } }, { account: { did: DID, reads: 'reading-lists', limit: 4 } }, { account: { did: DID, reads: 'datasets', limit: 4 } }],
   funding: [{ funding: { show: 'pools', limit: 1 } }], calendar: [{ calendar: 'https://example.org/c.ics' }], certified: [{ certified: { show: 'groups', limit: 300 } }, { certified: { show: 'updates', limit: 50 } }],
   shelves: [{ shelves: true }],
   library: [{ library: { name: 'seeds', limit: 9 } }, { library: { own: true, limit: 50 } }], members: [{ members: 'decisions' }],
@@ -35,8 +35,10 @@ describe('the file a screen writes', () => {
     let n = 0
     for (const theme of THEMES) for (const kind of BOARD_KINDS) for (const k of SOURCES_OF[kind]) for (const source of SOURCE[k]!) for (const variant of [undefined, ...variantsOf(kind, theme)]) {
       if ('index' in source && ('subjects' in source.index) !== (kind === 'collections')) continue
-      // of an account: one collection of it, its notes of every kind (a notes board), or their subjects (a collections board)
-      if ('account' in source && ('subjects' in source.account !== (kind === 'collections') || (!('collection' in source.account) && !['notes', 'collections'].includes(kind)))) continue
+      // of an account: one collection of it, its notes of every kind (a notes board), or their subjects (a collections board);
+      // its reading lists only on a links board and its datasets only on a cards board, which read it for nothing else (line e)
+      if ('account' in source && ('reads' in source.account ? ACCOUNT_READS[source.account.reads!] !== kind
+        : kind === 'links' || kind === 'cards' || 'subjects' in source.account !== (kind === 'collections') || (!('collection' in source.account) && !['notes', 'collections'].includes(kind)))) continue
       if (kind === 'globe' && 'certified' in source && source.certified.show !== 'groups') continue
       const b: BoardSpec = { kind, source, ...(k === 'members' || k === 'space' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
       if (b.layer && !['list', 'links', 'cards', 'calls', 'calendar'].includes(kind)) continue
