@@ -6,6 +6,15 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.3.1: what the first real use found
+
+- A note is left out by one rule over all of it a page shows of another's words: its title, the words beside it and its
+  links (its own, its card's and its card's source), each read as the page check reads them, and the build counts what
+  it leaves out, never naming it. Before, the title rule read the title alone, so a note whose link held a listed name
+  refused the whole page, and a group cannot change the addresses of its notes.
+- A page refused for a name on the list says which file (`site/portal.html`, `site/board-2.html`), in which kind of place
+  (its words, links, other attributes) and how many of each; never the name. The page check is handed the file's name.
+
 ### The portals engine: a publish with the address alone
 
 - A portal's file may give `publish: { url: https://… }` with no target: the page is the group's to host at that address,

@@ -39,7 +39,7 @@ export function usedBy(site: string): Set<string> {
  *  sheets and their fonts. `check` reads the finished page before anything is written, and throws to refuse it. With
  *  `static` the page is also the site's index, only what it uses stays under assets/, and the model is not left beside it.
  *  `more` lets a builder add what is its own (the Hub's Function, its members' seal) before the static trim. */
-export function engineWriter(o: { out: string; audience: 'public' | 'members'; preview: boolean; static?: boolean; check: (html: string) => void; wellKnown?: string; more?: { page?: (realm: string) => void; finish?: () => void } }): SiteWriter {
+export function engineWriter(o: { out: string; audience: 'public' | 'members'; preview: boolean; static?: boolean; check: (html: string, file?: string) => void; wellKnown?: string; more?: { page?: (realm: string) => void; finish?: () => void } }): SiteWriter {
   if (o.wellKnown !== undefined && (o.audience !== 'public' || o.preview || !o.static)) throw new Error(`${WELL_KNOWN} is written by a static build only, and only a public build that is no preview`)
   const site = join(o.out, 'site')
   const kept = o.preview ? 'members' : o.audience
@@ -48,7 +48,7 @@ export function engineWriter(o: { out: string; audience: 'public' | 'members'; p
       if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`the out dir is not empty: ${o.out}`)
       const h: SiteHead = { ...siteHeadOf(head), ...(o.preview ? { noindex: true } : {}) }
       const html = writeHead(pageShell(), h).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
-      o.check(html)
+      o.check(html, 'portal.html')
       const put = (rel: string, data: string | Buffer) => { mkdirSync(dirname(join(site, rel)), { recursive: true }); writeFileSync(join(site, rel), data) }
       for (const n of SHEETS) put(`assets/${n}`, sheet(n))
       for (const f of pageFontNames()) put(`assets/${f}`, readFileSync(join(ASSETS, 'fonts', f)))

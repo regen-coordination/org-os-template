@@ -94,6 +94,17 @@ describe('portals build', () => {
     expect(existsSync(join(r, 'out', 'site', 'portal.html'))).toBe(false)
     expect([...said.out, ...said.err].join('\n')).not.toMatch(/Wren|Halvorsen|quillon|names\.txt/)
     expect(said.err[0]).toMatch(/would name somebody on the names list/)
+    // which file and which kind of place, and how many; never the name (0.3.1, item B)
+    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in its words \(1\)/)
+  })
+  it('says a name in a link apart from one in the words, and counts each (0.3.1, item B)', async () => {
+    const linked = WALL().replace('[{ title: Bring a bucket }]', '[{ title: Bring a bucket, href: "https://tidepool.example/wren-halvorsen" }, { title: Mend a net, href: "https://wren-halvorsen.example/" }]')
+    const r = repo({ tidepool: linked }), { io: o, said } = io(r)
+    writeFileSync(join(r, 'names.txt'), 'Wren Halvorsen\n')
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], o)).toBe(1)
+    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in links \(2\)/)
+    expect(said.err[0]).not.toMatch(/in its words/)
+    expect([...said.out, ...said.err].join('\n')).not.toMatch(/Wren|Halvorsen/)
   })
   it('says how many names the titles were checked against, a count only: an empty list is accepted and checks against none', async () => {
     const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
