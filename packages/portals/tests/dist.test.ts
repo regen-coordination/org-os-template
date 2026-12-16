@@ -155,7 +155,7 @@ test('dist: the published README is the reader\'s (README.dist.md): no line of t
   assert.doesNotMatch(published, /\{\{|\bcommit\b/i)
   const { LOOK_THEMES } = await import('../src/model.ts') as { LOOK_THEMES: readonly string[] }
   for (const look of LOOK_THEMES) assert.ok(published.includes(`\`${look}\``), look)
-  for (const line of ['npx portals new our-page --starter group', 'npx portals build our-page --names names.txt --out site', 'Node 22.13 or later', 'MIT']) assert.ok(published.includes(line), line)
+  for (const line of ['npx portals new our-page --starter group', 'npx portals build our-page --out site --names names.txt --preview', 'Node 22.13 or later', 'MIT']) assert.ok(published.includes(line), line)
 })
 
 test('dist: the source package file stays private, its exports on .ts sources (and carried files), so the Hub never sees built files', () => {
