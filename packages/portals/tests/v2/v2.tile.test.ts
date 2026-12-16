@@ -43,6 +43,38 @@ describe('DASL CIDs and DRISL, by known answers', () => {
   })
 })
 
+/** The DASL test suite's vectors (github.com/hyphacoop/dasl-testing, fixtures/cbor/, at b8c5d6b6, MIT licence), those an
+ *  encoder that writes no byte string but a link's can be held to: each value is made here, written, and must be the
+ *  vector's bytes; each "invalid_out" is refused. Left: the empty byte string (no byte string is written), integers past
+ *  2^53 and bignums (no number past exact is written), and the "Big DASL CID" (its hash is not SHA-256, which the CID spec
+ *  read on 16 Dec asks for). */
+describe('DRISL, by the DASL test suite\'s vectors', () => {
+  const COMPLEX = '7873d8a7d984d986d8b561f09f94a5f09f918bf09f8fbc5acda7cc91cc93cca4cd9461cc88cc88cc87cd96ccad6ccdaecc92cdab67cc8ccc9acc97cd9a6fcc94cdaecc87cd90cc87cc99f09fa79fe2808de29980efb88fe2808d20f09f8fb3efb88fe2808de29aa7efb88fe794b0e2808b20e2808b'
+  const text = (vector: string, head: number) => new TextDecoder().decode(Buffer.from(vector.slice(head * 2), 'hex'))
+  it.each([
+    ['map_keys: map with string key', { a: 0 }, 'a1616100'],
+    ['map_keys: map keys in correct order', { aa: 3, b: 2, a: 1 }, 'a361610161620262616103'],
+    ['short_form: small unsigned integer', 1, '01'],
+    ['short_form: small negative integer', -1, '20'],
+    ['short_form: empty string', '', '60'],
+    ['short_form: empty array', [], '80'],
+    ['simple: null', null, 'f6'],
+    ['integer_range: max safe JS integer, 2^53-1', Number.MAX_SAFE_INTEGER, '1b001fffffffffffff'],
+    ['integer_range: min safe JS integer, -(2^53-1)', Number.MIN_SAFE_INTEGER, '3b001ffffffffffffe'],
+    ['utf8: complex UTF-8 string', text(COMPLEX, 2), COMPLEX],
+    ['utf8: commonly escaped characters', '\r\n\t', '630d0a09'],
+    ['utf8: text not in Unicode Normalization Form C', 'e\u0301', '6365cc81'],
+    ['cid: valid CID with short tag', new Link('bafkreicysg23kiwv34eg2d7qweipxwosdo2py4ldv42nbauguluen5v6am'), 'd82a582500015512205891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03'],
+  ] as const)('%s', (_, value, vector) => expect(hex(drisl(value))).toBe(vector))
+
+  it.each([
+    ['simple: undefined', undefined],
+    ['tags: tagged object (datetime)', new Date('2025-05-26T16:18:17-04:00')],
+    ['integer_range: bignum', 2n ** 64n],
+    ['map_keys: map with int key', new Map([[0, 0]])],
+  ] as const)('refuses %s', (_, value) => expect(() => drisl(value)).toThrow(TypeError))
+})
+
 /** An invented static build: the page, one board's page, its sheet, its globe, a font, and a file a host wants. */
 function build(o: { extra?: Record<string, string> } = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'tile-build-'))
