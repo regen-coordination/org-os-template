@@ -317,8 +317,11 @@ describe('Ask to join a network', () => {
     const ask = await region('Ask to join a network')
     fireEvent.change(within(ask).getByLabelText("The hub's address"), { target: { value: HUB } })
     fireEvent.click(await within(ask).findByRole('button', { name: 'Look it up' }))
-    expect(await screen.findByText(`read ${HUB}: a download, it changes no file`)).toBeTruthy()
-    expect(screen.getByRole('dialog').textContent).not.toMatch(/This writes|This posts|reaches the network and changes/)
+    // Wait for the dialog itself, then read inside it: its summary can be on the page a moment before the dialog is
+    // open to assistive technology, and a dialog asked for at once was not found there (Validate, 16 Dec 2026, twice).
+    const dialog = await screen.findByRole('dialog', { name: 'Look it up' })
+    expect(await within(dialog).findByText(`read ${HUB}: a download, it changes no file`)).toBeTruthy()
+    expect(dialog.textContent).not.toMatch(/This writes|This posts|reaches the network and changes/)
     expect(calls.filter(c => c.method === 'POST').map(c => c.body)).toEqual([{ resource: 'instance:fixture-org', params: { address: HUB } }])
   })
 
