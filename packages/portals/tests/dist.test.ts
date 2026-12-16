@@ -171,6 +171,10 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(/when the file keeps its `publication`/i.test(part) && part.includes('never in a preview'), 'when it is written, and when not')
   assert.ok(part.includes('ties the page at that address to the record on the group\'s account'), 'what it is for')
   assert.ok(part.includes('your host must serve it'), 'that the host must serve it')
+  assert.ok(part.includes('**At a domain\'s root**') && part.includes('**At an address with a path**'), 'both cases (p7D, 16 Dec 2026)')
+  assert.ok(part.includes('https://our-group.example/.well-known/site.standard.publication/commons'), 'the path appended at the domain\'s root')
+  assert.ok(part.includes('`.nojekyll`'), 'what GitHub Pages needs to serve a folder that begins with a dot')
+  assert.ok(!part.includes('https://our-group.example/ }'), 'the example has no trailing slash')
 })
 
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {

@@ -57,6 +57,23 @@ describe('the github-pages target, a dry run', () => {
     const w = wall('publish: { url: "https://example.org/org-os/" }\n')
     expect(() => stageGithubPages({ wall: w, site: site(), out: out() })).toThrow(`portals/org-os.yaml: ${WORDS.en.addressOnly('https://example.org/org-os/')}`)
   })
+  it('the well-known file leaves only for an address that is its domain\'s root; a project page gets the exact address instead (p7D, 16 Dec 2026)', () => {
+    const MINE = 'at://did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/site.standard.publication/3mabcdefghijk'
+    const withFile = () => { const d = site(); mkdirSync(join(d, '.well-known')); writeFileSync(join(d, '.well-known', 'site.standard.publication'), MINE); return d }
+    const project = stageGithubPages({ wall: wall(`publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\npublication: "${MINE}"\n`), site: withFile(), out: out() })
+    const at = 'https://example.github.io/.well-known/site.standard.publication/org-os-portal'
+    expect(project.files.map(f => f.path)).not.toContain('.well-known/site.standard.publication')
+    expect(project.leftOut).toContainEqual({ path: '.well-known/site.standard.publication', why: WORDS.en.wellKnownElsewhere(at, MINE) })
+    expect(project.wellKnown).toEqual({ at, inPages: false, holds: MINE })
+    expect(project.record?.value.url).toBe('https://example.github.io/org-os-portal')
+    const o = out()
+    const own = stageGithubPages({ wall: wall(`publish: { target: github-pages, repo: example/org-os-portal, url: "https://portal.example.org/" }\npublication: "${MINE}"\n`), site: withFile(), out: o })
+    expect(own.files.map(f => f.path)).toContain('.well-known/site.standard.publication')
+    expect(readFileSync(join(o, 'pages', '.well-known', 'site.standard.publication'), 'utf8')).toBe(MINE)
+    expect(own.wellKnown).toEqual({ at: 'https://portal.example.org/.well-known/site.standard.publication', inPages: true, holds: MINE })
+    expect(own.record?.value.url).toBe('https://portal.example.org')
+    expect(readFileSync(join(o, 'manifest.md'), 'utf8')).toContain('https://portal.example.org/.well-known/site.standard.publication')
+  })
   it('refuses a members wall: GitHub Pages cannot gate', () => {
     const o = out()
     expect(() => stageGithubPages({ wall: wall('audience: members\n'), site: site(), out: o })).toThrow('members portal')

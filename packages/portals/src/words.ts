@@ -137,6 +137,8 @@ export interface Words {
   addressOnly: (url: string) => string
   /** Said by a publish of such a file, which it refuses: there is nowhere for it to send the page. */
   addressOnlyNotPublished: (url: string) => string
+  /** Said by a build and a publish dry run of a page whose address has a path: where its well-known file goes instead. */
+  wellKnownElsewhere: (at: string, record: string | undefined) => string
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -266,6 +268,7 @@ const en: Words = {
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
   addressOnly: url => `this portal gives an address only: the page is the group's to host at ${url}, and nothing is sent anywhere`,
   addressOnlyNotPublished: url => `this portal gives an address only, so a publish has nowhere to send it: the page is the group's to host at ${url}, and nothing is sent anywhere`,
+  wellKnownElsewhere: (at, record) => `this page is not at its domain's root, so the file that ties it to its record is not in this folder: it must be served at ${at}, outside this folder, by whoever holds the domain's root, as plain text holding ${record ?? 'the record\'s at:// address, once a publish has written it'}`,
 }
 
 /** The languages the engine has words for. A portal file's `lang` must be one of them. */

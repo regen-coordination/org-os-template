@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import type { SiteWriter } from './build.ts'
 import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, WELL_KNOWN, WELL_KNOWN_HEADERS, writeHead, type SiteHead } from './siteCore.ts'
 
-export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
+export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownElsewhereOf, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 

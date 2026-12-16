@@ -14,13 +14,13 @@ import { parseWallConfig, type WallConfig } from './shape.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
 import { buildSite } from './build.ts'
-import { engineWriter, listFiles, wellKnownOf } from './site.ts'
+import { engineWriter, listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
 import { pageProblemsOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
-import { PUBLICATION, publicationOf } from './discover.ts'
+import { PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
@@ -76,6 +76,8 @@ async function build(rest: string[], io: Io): Promise<void> {
   for (const w of warnings) io.err(`note: ${w}`)
   const files = listFiles(out)
   io.out(`built ${preview ? 'a preview of ' : ''}${wall.file}: ${files.length} files in ${f.v.out}${preview ? ' (a preview: not to be indexed)' : ''}`)
+  const elsewhere = wellKnownElsewhereOf(wall, preview)
+  if (elsewhere) io.out(wordsOf(wall.lang).wellKnownElsewhere(elsewhere.at, elsewhere.holds))
   // how many names and handles the titles and pages were checked against: a count, never what the list holds
   if (people) io.out(`titles and pages checked against ${people.people.length} ${people.people.length === 1 ? 'name' : 'names'} from --names`)
 }
@@ -136,6 +138,7 @@ function publish(rest: string[], io: Io): void {
   if (record === null) refuse(wall.audience !== 'public' ? `${wall.file} is a members portal: it is not published` : `${wall.file} names no address to publish at: add publish: { url: https://… }`)
   io.out(`the ${PUBLICATION} record a publish would write to the group's account (nothing is written):`)
   io.out(JSON.stringify(record, null, 2))
+  if (wall.audience === 'public' && wall.publish !== undefined) { const place = wellKnownPlace(wall.publish.url); if (!place.root) io.out(wordsOf(wall.lang).wellKnownElsewhere(place.at, wall.publication)) }
 }
 
 /** Runs one command line and answers its exit code: 0 done, 1 refused, 2 not understood. */

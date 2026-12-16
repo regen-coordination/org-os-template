@@ -32,7 +32,8 @@ describe('portal publish --dry-run, for a wall', () => {
     const did = 'did:plc:abcdefghijklmnopqrstuvwx', asked: string[] = []
     const { repo, appDist, out } = setup(`about: "${did}"\npublish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n`)
     const m = await dryRunWall({ repo, name: 'org-os', appDist, out, fetch: (async (u: string | URL, init?: RequestInit) => { asked.push(`${init?.method ?? 'GET'} ${String(u)}`); throw new TypeError('offline') }) as unknown as typeof fetch })
-    const value = { $type: 'site.standard.publication', url: 'https://example.github.io/org-os-portal/', name: 'org-os', description: 'A group runs from its files.', preferences: { showInDiscover: true } }
+    // the record keeps the address with no trailing slash (standard.site; p7D, 16 Dec 2026)
+    const value = { $type: 'site.standard.publication', url: 'https://example.github.io/org-os-portal', name: 'org-os', description: 'A group runs from its files.', preferences: { showInDiscover: true } }
     expect(m.record).toEqual({ collection: 'site.standard.publication', account: did, address: null, value, sent: false })
     const md = readFileSync(join(out, 'dry', 'manifest.md'), 'utf8'); expect(md).toContain('Not sent.'); expect(md).toContain('Key: minted at first publish'); expect(md).toContain(JSON.stringify(value, null, 2))
     expect(asked.filter(a => !a.startsWith('GET '))).toEqual([]) // nothing is written anywhere

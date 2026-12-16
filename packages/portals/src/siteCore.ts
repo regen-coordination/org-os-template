@@ -3,7 +3,7 @@
  *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
 import { drawsReadGroups, type WallConfig } from './shape.ts'
-import { wellKnownPublication } from './discover.ts'
+import { wellKnownPlace, wellKnownPublication } from './discover.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
 import { isLook, type WallModel } from './model.ts'
 
@@ -19,9 +19,17 @@ export const ROBOTS = { members: 'User-agent: *\nDisallow: /\n', public: 'User-a
 export const WELL_KNOWN = '.well-known/site.standard.publication'
 /** The one `_headers` block that has a server say it as plain text. */
 export const WELL_KNOWN_HEADERS = `/${WELL_KNOWN}\n  Content-Type: text/plain; charset=utf-8\n`
-/** What a build of this wall writes there, or undefined when it writes nothing: a public file with a publication, no preview. */
+/** What a build of this wall writes there, or undefined when it writes nothing: a public file with a publication, no
+ *  preview, at an address that is its domain's root (p7D, 16 Dec 2026: standard.site looks at the domain's root). */
 export const wellKnownOf = (wall: WallConfig, preview: boolean): string | undefined =>
-  wall.audience === 'public' && !preview && wall.publication !== undefined ? wellKnownPublication(wall.publication) : undefined
+  wall.audience === 'public' && !preview && wall.publication !== undefined && wall.publish !== undefined && wellKnownPlace(wall.publish.url).root ? wellKnownPublication(wall.publication) : undefined
+/** For the same wall at an address with a path: the exact address the record's address must be served at instead, outside
+ *  the build, and what it holds; undefined where the file is in the build or there is none to serve. */
+export const wellKnownElsewhereOf = (wall: WallConfig, preview: boolean): { at: string; holds: string } | undefined => {
+  if (wall.audience !== 'public' || preview || wall.publication === undefined || wall.publish === undefined) return undefined
+  const place = wellKnownPlace(wall.publish.url)
+  return place.root ? undefined : { at: place.at, holds: wellKnownPublication(wall.publication) }
+}
 
 /** The page's head: its skin, its title and its description. */
 export interface PageHead { /** The page's language, where its file names one (words.ts). */ lang?: string; skin?: string; title?: string; description?: string }

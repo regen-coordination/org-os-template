@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { run, type Io } from '@org-os/portals/cli'
-import { publicationOf } from '@org-os/portals/discover'
+import { publicationOf, wellKnownPlace } from '@org-os/portals/discover'
 import { parseWallConfig, type WallConfig } from '@org-os/portals/shape'
 import { WORDS } from '@org-os/portals/words'
 import { engineWriter, HEADERS } from '@org-os/portals/site'
@@ -35,7 +35,7 @@ describe('the portal file: publish with the address alone', () => {
     const w = parse(file(ALONE, `publication: "${MINE}"\n`))
     expect(w.publish).toEqual({ url: 'https://riverbend.example/' })
     expect(w.publication).toBe(MINE)
-    expect(publicationOf(w)?.url).toBe('https://riverbend.example/')
+    expect(publicationOf(w)?.url).toBe('https://riverbend.example')
   })
   it('keeps the github-pages form as it was', () => {
     expect(parse(file(PAGES, `publication: "${MINE}"\n`)).publish).toEqual({ target: 'github-pages', repo: 'riverbend/site', url: 'https://riverbend.example/' })
@@ -61,7 +61,7 @@ describe('portals publish with the address alone', () => {
     const r = repo(file(ALONE, `publication: "${MINE}"\n`)), { o, said } = io(r), before = walk(r)
     expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
     expect(said.out[0]).toBe(WORDS.en.addressOnly('https://riverbend.example/'))
-    expect(JSON.parse(said.out.slice(2).join('\n')).url).toBe('https://riverbend.example/')
+    expect(JSON.parse(said.out.slice(2).join('\n')).url).toBe('https://riverbend.example')
     expect(walk(r)).toEqual(before)
   })
   it('a publish refuses with the sentence that it has nowhere to send the page', async () => {
@@ -132,5 +132,55 @@ describe('the well-known file a public static build carries (0.3.0, item 4)', ()
     const pre = await buildInMemory({ wall, preview: true, fetch: offline, reader: nobody, asset })
     expect(pre.files.has(WELL)).toBe(false)
     expect(new TextDecoder().decode(pre.files.get('_headers'))).toBe(HEADERS.members)
+  })
+})
+
+describe('where standard.site looks for the well-known file: the domain\'s root, the page\'s path appended (p7D, 16 Dec 2026)', () => {
+  const AT = 'https://riverbend.example/.well-known/site.standard.publication'
+  const CASES: [string, string, string, boolean][] = [
+    ['https://riverbend.example', 'https://riverbend.example', AT, true],
+    ['https://riverbend.example/', 'https://riverbend.example', AT, true],
+    ['https://riverbend.example/commons', 'https://riverbend.example/commons', `${AT}/commons`, false],
+    ['https://riverbend.example/commons/', 'https://riverbend.example/commons', `${AT}/commons`, false],
+    ['https://riverbend.example/groups/commons', 'https://riverbend.example/groups/commons', `${AT}/groups/commons`, false],
+    ['https://riverbend.example/groups/commons/', 'https://riverbend.example/groups/commons', `${AT}/groups/commons`, false],
+  ]
+  const at = (url: string) => file(`publish: { url: "${url}" }\n`, `publication: "${MINE}"\n`)
+  it('the record\'s url has no trailing slash, and the place is the root, or the root with the path appended', () => {
+    for (const [url, record, place, root] of CASES) {
+      expect(publicationOf(parse(at(url)))?.url).toBe(record)
+      expect(wellKnownPlace(url)).toEqual({ root, at: place })
+      expect(wellKnownOf(parse(at(url)), false)).toBe(root ? MINE : undefined)
+    }
+  })
+  it('portals build writes the file into the site only for a root; for a path it writes none and says the exact address and what it holds', async () => {
+    for (const [url, , place, root] of CASES) {
+      const r = repo(at(url)), { o, said } = io(r)
+      expect(await run(['build', 'riverbend', '--out', 'out'], o)).toBe(0)
+      expect(existsSync(join(r, 'out', 'site', WELL))).toBe(root)
+      const line = WORDS.en.wellKnownElsewhere(place, MINE)
+      if (root) expect(said.out.join('\n')).not.toContain('not at its domain\'s root')
+      else { expect(said.out).toContain(line); expect(readFileSync(join(r, 'out', 'site', '_headers'), 'utf8')).toBe(HEADERS.public) }
+    }
+  })
+  it('the sentence names the address, that it is outside this folder and whose it is, and what it holds', () => {
+    const s = WORDS.en.wellKnownElsewhere(`${AT}/commons`, MINE)
+    for (const part of [`${AT}/commons`, 'outside this folder', 'whoever holds the domain\'s root', MINE, 'plain text']) expect(s).toContain(part)
+    expect(WORDS.en.wellKnownElsewhere(`${AT}/commons`, undefined)).toContain('once a publish has written it')
+  })
+  it('publish --dry-run says it for a page with a path, and not for a root', async () => {
+    const r = repo(at('https://riverbend.example/commons/')), { o, said } = io(r)
+    expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
+    expect(said.out).toContain(WORDS.en.wellKnownElsewhere(`${AT}/commons`, MINE))
+    expect(JSON.parse(said.out.slice(2, -1).join('\n')).url).toBe('https://riverbend.example/commons')
+    const root = repo(at('https://riverbend.example/')), b = io(root)
+    expect(await run(['publish', 'riverbend', '--dry-run'], b.o)).toBe(0)
+    expect(b.said.out.join('\n')).not.toContain('not at its domain\'s root')
+  })
+  it('the in-memory build follows the same rule', async () => {
+    for (const [url, , , root] of CASES) {
+      const got = await buildInMemory({ wall: parse(at(url)), preview: false, fetch: offline, reader: nobody, asset })
+      expect(got.files.has(WELL)).toBe(root)
+    }
   })
 })

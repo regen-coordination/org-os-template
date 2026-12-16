@@ -73,7 +73,8 @@ describe('the publication a public portal is', () => {
   it('is made from the file: its address, title and line, listed by default', () => {
     expect(publicationOf(parse(file()))).toEqual({
       $type: 'site.standard.publication',
-      url: 'https://example.org/seed-circle/',
+      // the record keeps no trailing slash (standard.site; p7D, 16 Dec 2026)
+      url: 'https://example.org/seed-circle',
       name: 'Lower Valley Seed Circle',
       description: 'A seed library kept by its neighbours.',
       preferences: { showInDiscover: true },

@@ -24,10 +24,22 @@ export interface Publication {
   preferences: { showInDiscover: boolean }
 }
 
+/** A publication's url as its record keeps it: no trailing slash (standard.site, "Avoid trailing slashes"; read at source,
+ *  16 Dec 2026). */
+export const recordUrl = (url: string): string => url.replace(/\/+$/, '')
+
+/** Where standard.site verifies the publication at an address: at its domain's root, with the publication's path appended
+ *  when it has one (read at source, 16 Dec 2026). `root` says the page is its domain's root, so the file can be in the
+ *  page's own folder; otherwise it is served from the domain's root, outside it. */
+export function wellKnownPlace(url: string): { root: boolean; at: string } {
+  const u = new URL(url), path = u.pathname.replace(/^\/+|\/+$/g, '')
+  return { root: path === '', at: `${u.origin}/.well-known/${PUBLICATION}${path === '' ? '' : `/${path}`}` }
+}
+
 /** The publication a portal is, or null when it has none: a members' portal, or one with no address to publish at. */
 export function publicationOf(w: WallConfig): Publication | null {
   if (w.audience !== 'public' || !w.publish) return null
-  return { $type: PUBLICATION, url: w.publish.url, name: w.copy.title, description: w.copy.headline, preferences: { showInDiscover: w.listed !== false } }
+  return { $type: PUBLICATION, url: recordUrl(w.publish.url), name: w.copy.title, description: w.copy.headline, preferences: { showInDiscover: w.listed !== false } }
 }
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
-import { PUBLICATION, publicationOf, type Publication } from '@org-os/portals/discover'
+import { PUBLICATION, publicationOf, wellKnownPlace, type Publication } from '@org-os/portals/discover'
 import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
 import { wordsOf } from '@org-os/portals/words'
 
@@ -24,6 +24,9 @@ export interface PagesManifest {
    *  signing in: prepared here to be read, and sent by nothing here. Null while the file names no address. */
   record: { collection: typeof PUBLICATION; /** The account the page is about, when the file names it. */ account?: string; /** The record's address, kept in the portal's file since its first publish; null before it. */ address: string | null; value: Publication; sent: false } | null
   note: string
+  /** Where standard.site looks for the record's address (the domain's root, the page's path appended), whether that file
+   *  leaves with these pages, and what it holds: none while the file keeps no publication (p7D, 16 Dec 2026). */
+  wellKnown?: { at: string; inPages: boolean; holds: string }
 }
 const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
 const LEAVE_OUT: Record<string, string> = { _headers: 'GitHub Pages does not read it', 'api/portal.json': 'the page already holds what it says' }
@@ -37,7 +40,7 @@ function walk(dir: string, rel = ''): string[] {
 
 // What a page uses under assets/ is the engine's (site.ts), read by the static build and by this stage alike.
 export { usedBy } from '@org-os/portals/site'
-import { usedBy } from '@org-os/portals/site'
+import { usedBy, WELL_KNOWN } from '@org-os/portals/site'
 
 export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
   const { wall, site, out } = opts
@@ -60,9 +63,14 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const pages = join(out, 'pages')
   mkdirSync(pages, { recursive: true })
   const leftOut: PagesManifest['leftOut'] = []
+  // standard.site looks at the domain's root: the file leaves with the pages only when the page is that root (a project
+  // page on github.io, or any address with a path, is not); otherwise it is said where it must be served instead
+  const place = wall.publication !== undefined ? wellKnownPlace(url) : undefined
+  const elsewhere = place && !place.root ? wordsOf(wall.lang).wellKnownElsewhere(place.at, wall.publication!) : undefined
   const used = usedBy(site)
   for (const rel of walk(site).sort()) {
     if (LEAVE_OUT[rel]) { leftOut.push({ path: rel, why: LEAVE_OUT[rel]! }); continue }
+    if (rel === WELL_KNOWN && !place?.root) { leftOut.push({ path: rel, why: elsewhere ?? 'the portal file keeps no publication: nothing for it to hold' }); continue }
     if (rel.startsWith('assets/') && !used.has(rel)) { leftOut.push({ path: rel, why: 'the page does not use it' }); continue }
     const to = rel === 'portal.html' ? 'index.html' : rel
     mkdirSync(join(pages, to, '..'), { recursive: true })
@@ -79,6 +87,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
   const manifest: PagesManifest = {
     target: 'github-pages', portal: wall.name, dryRun: true, at: opts.now ?? new Date().toISOString(), named, repo, branch: 'gh-pages', url,
     files, leftOut, total: { files: files.length, bytes },
+    ...(place ? { wellKnown: { at: place.at, inPages: files.some(f => f.path === WELL_KNOWN), holds: wall.publication! } } : {}),
     record: value && { collection: PUBLICATION, ...(wall.about?.startsWith('did:') ? { account: wall.about } : {}), address: wall.publication ?? null, value, sent: false },
     note: named
       ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
@@ -90,6 +99,7 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
     `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
     '## The record readers would find it by', '',
+    ...(manifest.wellKnown ? [manifest.wellKnown.inPages ? `The record's address leaves with the pages at ${manifest.wellKnown.at}.` : elsewhere!, ''] : []),
     ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', manifest.record.address ? `Key: kept, ${manifest.record.address} (the same record is updated)` : 'Key: minted at first publish, and then kept in the portal\'s file', '', '```json', JSON.stringify(value, null, 2), '```', '']
       : [`None yet: ${wall.file} names no address to publish at.`, '']),
   ].join('\n'))

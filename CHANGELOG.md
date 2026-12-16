@@ -13,11 +13,18 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   `target: github-pages` the repository is required as before, and a repository with no target is refused.
 - `portals publish --dry-run` of such a file says that the page is the group's to host there and that nothing is sent
   anywhere, then the record; `portals publish` refuses it with that sentence. Both sentences are entries of the words list.
-- A public static build writes `/.well-known/site.standard.publication` holding the file's `publication` when it gives
-  one, and one `_headers` block that has it said as plain text: `portals build`, the page made in memory, and the Hub's
-  static public build of a page in one of the six looks, alike. A preview, a members' build or a build that is not static
-  never carries it. No page built before has a `publication`, so none changes.
-- The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence.
+- The publication record keeps the page's address with no trailing slash, as standard.site asks.
+- standard.site looks for a publication's address at its domain's root, with the page's path appended when the page has
+  one. So a public static build of a file that keeps its `publication` writes `/.well-known/site.standard.publication`,
+  holding that address, with one `_headers` block that has it said as plain text, only when the page's address is its
+  domain's root. For an address with a path, such as a GitHub project page, the build writes none and says the exact
+  address it must be served at instead, outside the build, by whoever holds the domain's root; `portals publish
+  --dry-run` says it too. `portals build`, the page made in memory and the Hub's static public build of a page in one of
+  the six looks follow the same rule. A preview, a members' build or a build that is not static never carries the file.
+  No page built before has a `publication`, so none changes.
+- The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence, and follows the
+  same rule: the file leaves with the pages only for an address that is its domain's root, and the manifest says where
+  it must be served otherwise.
 
 ### The portals engine in a browser
 

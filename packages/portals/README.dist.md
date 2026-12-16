@@ -41,7 +41,7 @@ publishes it nowhere, and `portals publish <name> --dry-run`, which shows the re
 A page needs no particular host. A portal file can name only the address the page will live at:
 
 ```yaml
-publish: { url: https://our-group.example/ }
+publish: { url: https://our-group.example }
 ```
 
 Put `<out>/site/` on any static host at that address. `portals publish our-page --dry-run` shows the record readers
@@ -50,11 +50,22 @@ without `--dry-run` refuses it: there is nowhere for it to send the page. A file
 instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
 
 When the file keeps its `publication`, the address of its record on the group's account
-(`at://<your organisation's DID>/site.standard.publication/<key>`), a public build also writes that address to
-`<out>/site/.well-known/site.standard.publication`, served as `/.well-known/site.standard.publication`, as plain text, and one block in `_headers` asks the host to send it as text.
-It is never in a preview. The file ties the page at that address to the record on the group's account, so a reader
-that finds the page can check whose it is: your host must serve it at exactly that path. Some static hosts leave out
-folders whose names begin with a dot; after uploading, open the address and see that it answers.
+(`at://<your organisation's DID>/site.standard.publication/<key>`), readers check whose the page is by asking for that
+address at the page's domain, at a place that depends on where the page lives:
+
+- **At a domain's root**, such as `https://our-group.example`: a public build writes it to
+  `<out>/site/.well-known/site.standard.publication`, as plain text, and one block in `_headers` asks the host to send it
+  as text. It is never in a preview.
+- **At an address with a path**, such as `https://our-group.example/commons`, or a GitHub project page,
+  `https://<owner>.github.io/<repository>`: readers ask at the domain's root with the path appended,
+  `https://our-group.example/.well-known/site.standard.publication/commons`. That is outside this folder, so the build
+  writes no file there; it says the exact address instead, and `portals publish --dry-run` says it too. Whoever holds
+  the domain's root serves the record's address there, as plain text.
+
+The file ties the page at that address to the record on the group's account, so a reader that finds the page can check
+whose it is: your host must serve it at exactly that path. The record keeps the page's address with no trailing slash.
+On GitHub Pages, put an empty `.nojekyll` file in `<out>/site/` before uploading: without it, GitHub leaves out folders
+whose names begin with a dot. Other hosts may too; after uploading, open the address and see that it answers.
 
 ## In a browser
 
