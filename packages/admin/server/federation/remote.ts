@@ -18,7 +18,7 @@ import { isPublicUrl } from '../../lib/federation/peers.mjs'
 import { readFederation } from '../../lib/federation/read.mjs'
 import { stateDir } from '../state.ts'
 import { networkLookup, isPublicAddress } from '../net.ts'
-import { guardedRead, type ReadFetch } from '../../../atproto-core/src/reader.mjs'
+import { guardedRead, type Read, type ReadFetch } from '../../../atproto-core/src/reader.mjs'
 
 export { isPublicAddress }
 import { readYamlObject } from '../resources/util.ts'
@@ -63,12 +63,35 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
   const host = u.hostname.toLowerCase().replace(/\.$/, '')
   const label = host === '' ? 'that address' : host
   if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.` }
+  // it asks for JSON or text, never bytes: what it is answered is one of those, or a refusal
   const r = await guardedRead(u.href, {
     fetchImpl: deps.fetch as unknown as ReadFetch, lookup: deps.lookup ?? networkLookup, maxBytes: opts.maxBytes,
     timeoutMs: TIMEOUT_MS, signal: opts.signal, accept: opts.accept, as: opts.as ?? 'json',
-  })
+  }) as Exclude<Read, { bytes: Uint8Array }>
   if ('json' in r) return { json: r.json }
   if ('text' in r) return { text: r.text }
+  return { problem: refusal(r, label, opts.maxBytes) }
+}
+
+/** GET `url` as bytes under the same guards: a picture (line e, phase B), its bytes as they came and the type its answer
+ *  says. Never throws: a refusal is `{ problem }`, in the same sentences as `guardedJson`'s. */
+export async function guardedBytes(url: string, deps: GuardDeps, opts: { maxBytes: number; signal?: AbortSignal; accept?: string }): Promise<{ bytes: Uint8Array; type: string | null } | { problem: string }> {
+  let u: URL
+  try { u = new URL(url) } catch { return { problem: 'Not read: that is not an address.' } }
+  const host = u.hostname.toLowerCase().replace(/\.$/, '')
+  const label = host === '' ? 'that address' : host
+  if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.` }
+  const r = await guardedRead(u.href, {
+    fetchImpl: deps.fetch as unknown as ReadFetch, lookup: deps.lookup ?? networkLookup, maxBytes: opts.maxBytes,
+    timeoutMs: TIMEOUT_MS, signal: opts.signal, accept: opts.accept, as: 'bytes',
+  })
+  if ('bytes' in r) return { bytes: r.bytes, type: r.type }
+  if ('json' in r || 'text' in r) return { problem: `Not read: ${label} could not be read.` }
+  return { problem: refusal(r, label, opts.maxBytes) }
+}
+
+/** A refusal of the core's reader in the Hub's sentence. */
+function refusal(r: Extract<Read, { reason: string }>, label: string, maxBytes: number): string {
   const said: Record<string, string> = {
     refused: `${label} is not a public https address.`,
     'not-found': `${label} could not be found.`,
@@ -78,11 +101,11 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
     // The Hub's own fetch hands a redirect back as an answer (said by its status); node's throws (said as unreachable).
     redirect: r.status ? `${label} answered ${r.status}.` : `${label} could not be reached.`,
     status: `${label} answered ${r.status}.`,
-    'too-big': `${label} sent more than ${kb(opts.maxBytes)} KB.`,
+    'too-big': `${label} sent more than ${kb(maxBytes)} KB.`,
     unreadable: `${label} could not be read.`,
     'not-json': `${label} did not answer JSON.`,
   }
-  return { problem: r.reason === 'cancelled' ? 'Not read: it was cancelled.' : `Not read: ${said[r.reason] ?? `${label} could not be read.`}` }
+  return r.reason === 'cancelled' ? 'Not read: it was cancelled.' : `Not read: ${said[r.reason] ?? `${label} could not be read.`}`
 }
 
 /** The address a federation.json is read from, or null. `https://host` and a `/.well-known/federation.json` url map to
