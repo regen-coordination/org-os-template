@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { browserReader, hostRefusal } from '../../src/browserReader.ts'
 import { accountReader } from '../../src/reader.ts'
+import { hostRefusal as coreRefusal } from '../../src/core.ts'
 import { nodeReached } from './graph.ts'
 import { fileURLToPath } from 'node:url'
 
@@ -55,6 +56,14 @@ describe('the browser reader', () => {
     expect(await one(async () => new Response('not json', { status: 200 })).json(at, guard, { maxBytes: 64 })).toEqual({ problem: 'Not read: pds.tidepool.org did not answer JSON.' })
     const never = (_u: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
     expect(await one(never as never, { timeoutMs: 20 }).json(at, guard, { maxBytes: 64 })).toEqual({ problem: 'Not read: pds.tidepool.org took longer than 20 ms.' })
+  })
+
+  it('refuses the hosts the core refuses, in its words: the suffix list is a second copy, held equal here', () => {
+    const hosts = ['', 'pds.tidepool.org', 'PDS.Tidepool.Org', 'pds.tidepool.org.', 'tidepool', 'localhost', 'LOCALHOST', 'localhost.', 'a.localhost',
+      'printer.local', 'x.internal', 'router.home.arpa', 'home.arpa', 'nas.lan', 'lan', 'arpa.example.org', 'local.tidepool.org', 'tidepool.localx',
+      '127.0.0.1', '10.0.0.1', '93.184.216.34', '1.2.3', '0', '[::1]', '[2001:db8::1]', '[::ffff:127.0.0.1]', '::1', 'fe80::1', 'abc:def',
+      'xn--bcher-kva.example', 'a-b.c-d.org', 'deadbeef.cafe']
+    for (const h of hosts) expect(hostRefusal(h), JSON.stringify(h)).toBe(coreRefusal(h))
   })
 
   it('a picture\'s bytes, with the type its answer says, under the same cap', async () => {

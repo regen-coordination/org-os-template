@@ -2,7 +2,9 @@
  *  resolves to, as the core's reader does, so it guards by the address alone: https, no login, a host name (never an
  *  address, nor a name no public host has), no redirect followed, no credentials sent, a deadline over the whole read, and
  *  the size cap read off the stream before anything is parsed. Its limits and sentences are the core's; what it does with
- *  an answer is readerOf.ts's, as for the Node reader. It reaches nothing of Node. */
+ *  an answer is readerOf.ts's, as for the Node reader. It reaches nothing of Node.
+ *  What a browser cannot guard: a public name whose address is a private one (a name that resolves to 127.0.0.1, or to a
+ *  machine on the reader's own network) is asked all the same, where the core asks DNS first and refuses it. */
 import type { AccountReader } from './sources/account.ts'
 import { readerOver, TIMEOUT_MS, type Read } from './readerOf.ts'
 
