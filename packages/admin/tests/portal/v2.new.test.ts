@@ -62,7 +62,9 @@ describe('portal new', () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-new-')), did = 'did:plc:abcdefghijklmnopqrstuvwx'
     const text = readFileSync(join(repo, newPortal(repo, 'river', 'group', did)), 'utf8'), w = parseWallConfig(text, 'river')
     expect(w).toMatchObject({ starter: 'group', theme: 'linen', about: did }); expect(text).not.toMatch(/yourgroupsdid|\{\{/)
-    expect(w.boards.map(b => [b.kind, Object.keys(b.source)[0]])).toEqual([['collections', 'account'], ['notes', 'account'], ['needs', 'account']])
+    expect(w.boards.map(b => [b.kind, Object.keys(b.source)[0]])).toEqual([['collections', 'account'], ['notes', 'account'], ['links', 'account'], ['cards', 'account'], ['needs', 'account']])
+    // its reading lists and its datasets, after its notes (line e, phase B)
+    expect(w.boards.slice(2, 4).map(b => b.source)).toEqual([{ account: { did, reads: 'reading-lists', limit: 8 } }, { account: { did, reads: 'datasets', limit: 6 } }])
     expect(() => newPortal(repo, 'other', 'library', did)).toThrow('only the group starter'); expect(() => newPortal(repo, 'other', 'group', 'river.example')).toThrow('is a DID')
     expect(existsSync(join(repo, 'portals', 'other.yaml'))).toBe(false)
     expect(parseNewArgs(['river', '--starter', 'group', '--account', did, '--repo', '/r'])).toEqual({ command: 'new', name: 'river', starter: 'group', account: did, repo: '/r' })
