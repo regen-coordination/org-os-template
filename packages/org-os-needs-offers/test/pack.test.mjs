@@ -83,8 +83,10 @@ test('a public need record has no contact_route and no intro_wanted, and still v
   const rec = r.create[0].record;
   assert.equal(rec.contact_route, undefined); assert.equal(rec.intro_wanted, undefined); assert.equal(rec.notes, undefined);
   assert.equal(rec.visibility, 'public'); assert.equal(rec.text, 'x');
-  // the probe that found the leak: without the cut, toRecord keeps both
-  assert.equal(fw.toRecord({ visibility: 'public', contact_route: 'X', intro_wanted: true }, 'x.need').contact_route, 'X');
+  // the probe that found the leak: the need schema declares both, so without the pack's cut toRecord keeps them (it is
+  // asked with the schema: since the floor's 11 Dec rule, a field the schema does not declare never leaves at all)
+  const probe = fw.toRecord({ visibility: 'public', contact_route: 'X', intro_wanted: true }, 'x.need', { schema: 'need' });
+  assert.equal(probe.contact_route, 'X'); assert.equal(probe.intro_wanted, true);
 });
 
 test('an offer is cut the same way', () => {
