@@ -85,7 +85,7 @@ describe('a table narrowed by subject and kind, with no script', () => {
   })
 
   it('the stylesheet narrows every subject and kind a table can have a radio for, and no more radios are drawn than it covers', async () => {
-    const css = readFileSync(fileURLToPath(new URL('../../app/src/design/css/portal.css', import.meta.url)), 'utf8')
+    const css = readFileSync(fileURLToPath(new URL('../../../portals/assets/portal.css', import.meta.url)), 'utf8')
     for (let i = 0; i < FIND_SUBJECTS; i++) expect(css, `subject ${i}`).toContain(`.wall-find:has(.wall-fq-s${i}:checked) .wall-fr:not(.wall-fs-${i})`)
     for (let i = 0; i < FIND_KINDS; i++) expect(css, `kind ${i}`).toContain(`.wall-find:has(.wall-fq-k${i}:checked) .wall-fr:not(.wall-fk-${i})`)
     expect(css).toContain('.wall-board:has(.wall-v-table:checked) .wall-pane:not(.wall-pane-table)')

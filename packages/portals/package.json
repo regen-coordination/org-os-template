@@ -30,6 +30,7 @@
     "./wall": "./src/wall.ts",
     "./leaveOff": "./src/leaveOff.ts",
     "./build": "./src/build.ts",
+    "./site": "./src/site.ts",
     "./tile/snapshot": "./src/tile/snapshot.ts",
     "./sources/account": "./src/sources/account.ts",
     "./sources/calendar": "./src/sources/calendar.ts",
@@ -40,7 +41,8 @@
     "./sources/own": "./src/sources/own.ts",
     "./sources/portals": "./src/sources/portals.ts",
     "./sources/repository": "./src/sources/repository.ts",
-    "./installed": "./src/installed.ts"
+    "./installed": "./src/installed.ts",
+    "./assets/portal.css": "./assets/portal.css"
   },
   "scripts": {
     "test": "node --experimental-strip-types --import ./scripts/no-network-setup.mjs --test \"tests/*.test.ts\" && vitest run",

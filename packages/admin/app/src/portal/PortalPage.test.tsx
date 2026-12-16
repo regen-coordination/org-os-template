@@ -23,7 +23,7 @@ import { FIXED_NOW } from '../test/fixtures/parts.ts'
 import { SAFE } from '../test/fixtures/house/org.ts'
 import { TREASURY_SIGNERS } from '../test/fixtures/house/systems.ts'
 
-const css = readFileSync(join(process.cwd(), 'app/src/design/css/portal.css'), 'utf8') // vitest runs from packages/admin
+const css = readFileSync(join(process.cwd(), '../portals/assets/portal.css'), 'utf8') // vitest runs from packages/admin
 const house = readFileSync(join(process.cwd(), 'app/src/design/skins/house.css'), 'utf8')
 const rule = (sel: string, from = css) => {
   const at = from.indexOf(`${sel} {`)

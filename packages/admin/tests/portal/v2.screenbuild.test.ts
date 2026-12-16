@@ -36,11 +36,11 @@ describe('building', () => {
   it.each(['linen', 'plain'])('%s: every address inside it is relative, and is there: it works from a folder of a site, from its root and at a group’s own domain', async theme => {
     const h = hub({ x: WALL({ theme }) }), { json } = await h.build()
     for (const f of h.walk(json.folder).filter(f => /\.(html|css)$/.test(f))) {
-      const t = readFileSync(join(json.folder, f), 'utf8'); const refs = [...t.matchAll(/(?:href|src)="([^"#][^"]*)"/g), ...t.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(m => m[2] ?? m[1]!).filter(u => !/^(https:|data:|mailto:)/.test(u)); expect(refs.length).toBeGreaterThan(0)
+      const t = readFileSync(join(json.folder, f), 'utf8'); const refs = [...t.matchAll(/(?:href|src)="([^"#][^"]*)"/g), ...t.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)].map(m => m[2] ?? m[1]!).filter(u => !/^(https:|data:|mailto:)/.test(u)); if (f.endsWith('.html')) expect(refs.length).toBeGreaterThan(0)
       for (const u of refs) { expect(u.startsWith('/'), `${f}: ${u}`).toBe(false); expect(existsSync(join(json.folder, f, '..', u.split(/[?#]/)[0]!)), `${f}: ${u}`).toBe(true) }
     }
   })
-  it.each(['linen', 'plain'])('%s: nothing in the page asks to be loaded across origins, which a browser refuses to a page opened from a folder', async theme => { const { json } = await hub({ x: WALL({ theme }) }).build(); const t = readFileSync(join(json.folder, 'index.html'), 'utf8'); expect(t).toContain('assets/index-a.css'); expect(t).not.toMatch(/crossorigin/i) })
+  it.each(['linen', 'plain'])('%s: nothing in the page asks to be loaded across origins, which a browser refuses to a page opened from a folder', async theme => { const { json } = await hub({ x: WALL({ theme }) }).build(); const t = readFileSync(join(json.folder, 'index.html'), 'utf8'); expect(t).toContain(theme === 'plain' ? 'assets/index-a.css' : 'assets/page.css'); expect(t).not.toMatch(/crossorigin/i) })
   it('the zip holds the same files, byte for byte, .nojekyll with them', async () => {
     const h = hub(), { json } = await h.build(), r = await h.app.request(json.zip); expect(r.status).toBe(200); expect(r.headers.get('content-type')).toBe('application/zip'); expect(r.headers.get('content-disposition')).toMatch(/attachment; filename="x-\d/)
     const out = unzip(new Uint8Array(await r.arrayBuffer())); expect(h.walk(out)).toEqual(h.walk(json.folder)); for (const f of h.walk(out)) expect(readFileSync(join(out, f)).equals(readFileSync(join(json.folder, f))), f).toBe(true)
