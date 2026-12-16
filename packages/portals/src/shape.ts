@@ -380,7 +380,9 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const kept = keptAddress(url), typed = `https://${authority.toLowerCase().replace(/:443$/, '')}${rest.replace(/\/+$/, '')}`
     if (typed !== kept) bad(`publish.url ${show(url)} is not written in its one form: write ${kept}`)
     const last = kept.slice('https://'.length).split('/').slice(1).at(-1) ?? ''
-    if (/\.[a-z0-9]{1,8}$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page; a folder whose name looks like one is read as one too`)
+    // a file is named by what a page or a file of words ends in, and only that: any other dotted segment is a folder (a
+    // repository named after a domain, a version), p7D, 16 Dec 2026
+    if (/\.(html?|xhtml|php|aspx?|jsp|json|xml|txt|md|pdf)$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page`)
     publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }
   }
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')

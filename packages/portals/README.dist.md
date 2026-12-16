@@ -109,8 +109,9 @@ partly written `<out>/site/`: empty that folder before you build again. It refus
 - `publish` of a file that names an address only: the page is the group's to host there.
 - `publish --dry-run` of a members' portal, or of a file that names no address (add `publish: { url: https://… }`).
 - a `publish` address with a query, a fragment, a login, a backslash, a `.` or `..` segment, a doubled slash, a host
-  ending in a dot, a port that is not one, or a file name such as `index.html` at its end (a folder named like a file,
-  `v2.0`, is read as one too): give the folder's address the page is reached at. An address not written in its one form
+  ending in a dot, a port that is not one, or a file name at its end (`.html`, `.htm`, `.xhtml`, `.php`, `.asp`, `.aspx`,
+  `.jsp`, `.json`, `.xml`, `.txt`, `.md`, `.pdf`; any other dotted name, `my.site` or `v2.0`, is a folder): give the
+  folder's address the page is reached at. An address not written in its one form
   (host in lowercase, no `:443`, no trailing slash) is refused with that form to write instead.
 
 A page that draws groups that did not ask to be on it, with no `leave_off`, still builds: the build warns that it says no

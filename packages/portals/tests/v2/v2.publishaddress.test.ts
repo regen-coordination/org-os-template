@@ -214,10 +214,19 @@ describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'
       ['https://riverbend.example:/commons', /is not written in its one form: write https:\/\/riverbend\.example\/commons/],
       ['https://rivèrbend.example/', /is not written in its one form: write https:\/\/xn--/],
       ['https://riverbend.example/commons/index.html/', /ends in a file name \(index\.html\)/],
-      ['https://riverbend.example/v2.0', /ends in a file name \(v2\.0\)/],
-      ['https://riverbend.example/v2.0/', /ends in a file name \(v2\.0\)/],
+      // a file is named by what a page or a file of words ends in, and only that (p7D, 16 Dec 2026): any other dotted
+      // segment is a folder, a repository named after a domain among them
+      ...['html', 'htm', 'xhtml', 'php', 'asp', 'aspx', 'jsp', 'json', 'xml', 'txt', 'md', 'pdf'].flatMap(x => [
+        [`https://riverbend.example/commons/page.${x}`, new RegExp(`ends in a file name \\(page\\.${x}\\)`)] as [string, RegExp],
+        [`https://riverbend.example/commons/PAGE.${x.toUpperCase()}/`, new RegExp(`ends in a file name \\(PAGE\\.${x.toUpperCase()}\\)`)] as [string, RegExp],
+      ]),
     ]
     for (const [url, said] of REFUSED) refused(at(url), said)
+  })
+  it('a dotted last segment that is no page nor file of words is a folder: a repository named after a domain, a version', () => {
+    for (const url of ['https://riverbend.github.io/my.site', 'https://riverbend.example/v2.0', 'https://riverbend.example/riverbend.example', 'https://riverbend.example/notes.archive']) {
+      expect(publicationOf(parse(at(url)))?.url).toBe(url)
+    }
   })
   it('keeps one form, made by one function: lowercase host, no default port, no trailing slash; the record and the place both from it', () => {
     const KEPT: [string, string, string][] = [

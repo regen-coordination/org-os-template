@@ -35,7 +35,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - The names count line says how many names were looked for and, as a name of one word is not, how many were left out.
 - A page's address is read as a browser reads it: a backslash, an address that does not parse (a port that is not one),
   a host ending in a dot, or an address not written in its one form is refused, the last with the form to write; a
-  file name at its end is found in that form, so `…/index.html/` and `…/v2.0/` are refused too.
+  file name at its end is found in that form, so `…/index.html/` is refused too. A file name is what a page or a file of
+  words ends in (`.html`, `.htm`, `.xhtml`, `.php`, `.asp`, `.aspx`, `.jsp`, `.json`, `.xml`, `.txt`, `.md`, `.pdf`); any
+  other dotted last segment is a folder, so a repository named after a domain (`owner.github.io/my.site`) is taken.
 - The Hub's GitHub Pages step reads a host by its name: a port is refused, an owner's site is one label before
   `github.io` (`a.b.github.io` and `github.io` itself are refused), and a doubled slash is never read as one.
 - A refused build is said truly: one refused before it writes leaves nothing, one refused on a board's own page, after
