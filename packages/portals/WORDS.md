@@ -146,6 +146,8 @@ are a later step.
 | `kindsOfSupport.7.1` | “Care and spirit” | the eight kinds of support, on an Asked and offered board: a two-letter mark and its words |
 | `kindsLabel` | “The eight kinds of support” | read out for that list |
 | `waiting` | “Waiting” | a board that has nothing to show yet, before its file's sentence |
+| `preview.mark` | “A preview” | a preview's mark, first on its page; never on a public page |
+| `preview.note` | “Not published: this page is looked at before it is, and may show what a public page leaves out.” | under the preview's mark |
 | `show` | “Show” | the filter of a record that mixes notes and updates |
 | `filters.all` | “All” | the filter's choices |
 | `filters.updates` | “Updates” | the filter's choices |

@@ -70,6 +70,8 @@ export interface Words {
   readFromLine: <N>(words: N, at: N | false | undefined) => Pieces<N>
   kindsOfSupport: readonly (readonly [string, string])[]; kindsLabel: string
   waiting: string
+  /** A preview's mark on screen (0.3.1, item F): drawn only in a preview, never on a public page. */
+  preview: { mark: string; note: string }
   show: string; filters: { all: string; updates: string; notes: string }
   find: { subject: string; allSubjects: string; kind: string; allKinds: string; label: (heading: string) => string; heads: readonly string[] }
   allInTable: (n: number) => string
@@ -203,6 +205,7 @@ const en: Words = {
   kindsOfSupport: [['Li', 'Land and living things'], ['Ma', 'Tools and equipment'], ['In', 'Knowledge'], ['Ex', 'Skills and know-how'], ['So', 'Relationships'], ['Fi', 'Money'], ['Cu', 'Culture and story'], ['Sp', 'Care and spirit']],
   kindsLabel: 'The eight kinds of support',
   waiting: 'Waiting',
+  preview: { mark: 'A preview', note: 'Not published: this page is looked at before it is, and may show what a public page leaves out.' },
   show: 'Show', filters: { all: 'All', updates: 'Updates', notes: 'Notes' },
   find: { subject: 'Subject', allSubjects: 'All subjects', kind: 'Kind', allKinds: 'All kinds', label: h => `${h}, a table`, heads: ['Note', 'Kind', 'Subject', 'Library', 'When', 'It says'] },
   allInTable: n => `All ${number(n)}, in one table`,

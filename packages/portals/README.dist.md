@@ -19,16 +19,17 @@ touch names.txt
 npx portals build our-page --out site --names names.txt --preview
 ```
 
-`new` writes the portal file, `portals/our-page.yaml`, in this folder, and prints the line that builds it. For a group,
-that line builds a **preview**. The folder `--out` names must be empty or not there yet. The page lands in a `site/`
+`new` writes the portal file, `portals/our-page.yaml`, in this folder, and prints the line that builds it. For every
+starter that line builds a **preview**: its page carries a mark on screen, first on the page, saying it is not
+published, and a preview is never indexed. The public build is the same line without `--preview`. The folder `--out` names must be empty or not there yet. The page lands in a `site/`
 folder inside it, as plain static files: `<out>/site/` is the folder to host, here `site/site/`, with `index.html` at
-its top; nothing else is written into `<out>/`. A public build (the same line without `--preview`) needs the
-organisation's profile record on the account, which org-os publishes.
+its top; nothing else is written into `<out>/`. A group's public build needs the organisation's profile record on the
+account, which org-os publishes.
 
 `names.txt` holds one name or @handle a line that no title on the page may show. It stays on this machine and is never
 copied into the build; an empty file checks against none. `new` does not write it.
 
-Each starter's `new` prints its own line: `library` builds as it is; `collection` adds `--index <the index folder>`;
+Each starter's `new` prints its own line, a preview: `library` builds as it is; `collection` adds `--index <the index folder>`;
 `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
 instance (`--repo <folder>`). An index snapshot is made by the index in the portals repository (`npm run index:snapshot`

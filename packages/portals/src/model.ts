@@ -118,6 +118,8 @@ export interface WallModel {
   name: string; theme: string; copy: WallCopy; boards: BoardModel[]
   /** The page's language, where its file names one (words.ts); English where it does not. */
   lang?: string
+  /** A preview build: its page carries a mark on screen, before its boards (0.3.1, item F). A public build never sets it. */
+  preview?: true
   /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
   leaveOff?: string
   /** The line in the file's own words, and the words in it that carry the link (shape.ts `leave_off_words`). */

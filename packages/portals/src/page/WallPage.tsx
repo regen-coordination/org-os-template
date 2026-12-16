@@ -29,6 +29,7 @@ function Wall({ model }: { model: WallModel }) {
       <div className="portal">
         <PortalTop org={{ name: copy.title, mark: null }} nav={boards.map((b, i) => ({ id: boardId(i), name: b.heading }))} members={null} />
         <main id="portal-main">
+          {model.preview && <div className="wall-waits wall-preview-mark" role="note"><b>{W.preview.mark}</b><p>{W.preview.note}</p></div>}
           <div className="portal-hero">
             <div>
               {copy.eyebrow && <p className="portal-eyebrow">{copy.eyebrow}</p>}

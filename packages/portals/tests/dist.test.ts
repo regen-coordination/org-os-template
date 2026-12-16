@@ -224,3 +224,9 @@ test('dist: the README says where a library\'s own notes are read from, and whic
   assert.ok(readme.includes('in `data/kb/` (its own record) and in `public/api/<kind>.json`'), 'both places a note must be')
   assert.ok(readme.includes('A board with `preview: true` is drawn only in a preview'), 'the preview-only board')
 })
+
+test('dist: the README says every starter\'s line builds a marked preview, and how the public build is asked for (0.3.1, F and G)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(readme.includes('For every starter that line builds a **preview**: its page carries a mark on screen'), 'every starter, a marked preview')
+  assert.ok(readme.includes('The public build is the same line without `--preview`.'), 'how the public build is asked for')
+})

@@ -27,6 +27,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - A needs board reads the account's needs by a word, `reads: needs`; the engine knows the type it names, so a group's
   public file never holds a working type name. A file that already says `collection:` still reads. The group starter
   writes the word.
+- A preview is marked on screen: the first thing on its page is a short note, "A preview", saying it is not published
+  (its words are in the word list). A public build's page has no mark, and its other files are unchanged.
+- The line `portals new` prints builds a preview for every starter, and says that the public build is the same line
+  without `--preview`.
 - The published README says where a library's own notes are read from (`data/kb/` and `public/api/`) and which command
   writes `public/api/` (`org-os-kms publish --apply`).
 

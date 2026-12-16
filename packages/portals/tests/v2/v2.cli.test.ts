@@ -217,20 +217,21 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
 
   it('library: the line builds a page with nothing else, its empty boards left out and said', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'library'])
-    expect(line).toBe('portals build tidepool --out site --names names.txt')
+    expect(line).toBe('portals build tidepool --out site --names names.txt --preview')
+    expect(readFileSync(join(d, 'site', 'site', 'portal.html'), 'utf8')).toContain('wall-preview-mark')
     expect(code, said.err.join('\n')).toBe(0)
     expect(existsSync(join(d, 'site', 'site', 'index.html'))).toBe(true)
     expect(said.err.some(l => /had nothing to show, and is left out/.test(l))).toBe(true)
   })
   it('collection: the line names --index, and builds with an index folder', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'collection'], { '<the index folder>': index() })
-    expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder>')
+    expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder> --preview')
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
   it('network: the line names --index and --leave-off, builds with both, and says what publishing still needs', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'network'], { '<the index folder>': index(), '<the leave-off list>': leaveOff() })
-    expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder> --leave-off <the leave-off list>')
+    expect(line).toBe('portals build tidepool --out site --names names.txt --index <the index folder> --leave-off <the leave-off list> --preview')
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
@@ -242,6 +243,13 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const { io: o, said: s2 } = io(d); o.reader = account
     expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt'], o)).toBe(1)
     expect(s2.err[0]).toMatch(/no profile record that names one\. A public page needs the organisation's profile record on the account, which org-os publishes; --preview builds the page without it/)
+  })
+  it('every starter\'s line builds a preview, and new says how the public build is asked for (0.3.1, item G)', async () => {
+    for (const [starter, give] of [['library', {}], ['collection', { '<the index folder>': index() }], ['network', { '<the index folder>': index(), '<the leave-off list>': leaveOff() }]] as const) {
+      const d = empty(), { said, line } = await quick(d, ['new', 'tidepool', '--starter', starter], give)
+      expect(line.endsWith(' --preview'), starter).toBe(true)
+      expect(said.out, starter).toContain('This builds a preview, marked on its page and never published; the public build is the same line without --preview.')
+    }
   })
   it('project, and group without --account: new refuses them in a folder that is not named an org-os instance', async () => {
     for (const argvNew of [['new', 'tidepool', '--starter', 'project'], ['new', 'tidepool', '--starter', 'group']]) {
@@ -255,7 +263,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const inst = empty(), d = empty()
     const github = (async (url: string) => { const u = new URL(url); return u.pathname === '/repos/owner/tidepool' ? new Response(JSON.stringify({ private: false, html_url: 'https://github.com/owner/tidepool', full_name: 'owner/tidepool', license: { spdx_id: 'MIT' } }), { status: 200 }) : new Response('{}', { status: 404 }) }) as unknown as typeof fetch
     const { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'project', '--repo', inst], {}, { fetch: github })
-    expect(line).toBe(`portals build tidepool --out site --names names.txt --repo ${inst}`)
+    expect(line).toBe(`portals build tidepool --out site --names names.txt --repo ${inst} --preview`)
     expect(said.out).toContain('Name the project\'s public repository in the file\'s repository board before you build.')
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.err.some(l => /reads data\/development\.yaml, which this folder does not hold, and is left out/.test(l))).toBe(true)
