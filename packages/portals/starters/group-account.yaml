@@ -31,5 +31,5 @@ boards:
   - kind: needs
     heading: What it needs
     lead: "What the group asked for, from its own account. No amounts."
-    source: { account: { did: "did:plc:yourgroupsdid", collection: org.orgosnetwork.need } }
+    source: { account: { did: "did:plc:yourgroupsdid", reads: needs } }
 audience: public

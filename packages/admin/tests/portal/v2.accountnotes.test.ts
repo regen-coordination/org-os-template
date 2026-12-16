@@ -203,7 +203,8 @@ describe('the file', () => {
     bad(`  - { kind: collections, source: { account: { did: "${DID}", limit: 3 } } }`, 'how many subjects')
     bad(`  - { kind: collections, source: { account: { did: "${DID}", limit: 3, subjects: 2, collection: ${KB}.resource } } }`, 'not of one collection')
     bad(`  - { kind: notes, source: { account: { did: "${DID}", limit: 3, subjects: 2 } } }`, 'only a collections board')
-    bad(`  - { kind: needs, source: { account: { did: "${DID}", limit: 3 } } }`, 'collection')
+    // a needs board names its records by a word now, reads: needs (0.3.1, item C); a file with a collection still reads
+    bad(`  - { kind: needs, source: { account: { did: "${DID}", limit: 3 } } }`, 'reads: needs')
     bad(`  - { kind: collections, source: { account: { did: "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz", limit: 3, subjects: 2 } } }`, 'own account')
   })
 })

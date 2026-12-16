@@ -8,7 +8,7 @@ import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { wordsOf, type Words } from './words.ts'
-import { statesAmount } from './showRule.ts'
+import { NETWORK, statesAmount } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -333,9 +333,10 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding, W) }
     }
-    else if ('account' in s && s.account.reads) board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, base.heading)) }
+    else if ('account' in s && s.account.reads && s.account.reads !== 'needs') board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, base.heading)) }
     else if ('account' in s) {
-      const { did, collection, limit } = s.account
+      // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)
+      const { did, limit } = s.account, collection = s.account.reads === 'needs' ? `${NETWORK}.need` : s.account.collection
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
         : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null) }
     }

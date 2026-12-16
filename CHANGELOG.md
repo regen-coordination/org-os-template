@@ -24,6 +24,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - A board may say `preview: true`: it is drawn only in a preview, and a public build leaves it out before reading it,
   and says so. The collection starter carries one: the instance's own library by subject (`--repo`), so a collection
   can be seen before its notes are published from an account; its public build still reads what is published.
+- A needs board reads the account's needs by a word, `reads: needs`; the engine knows the type it names, so a group's
+  public file never holds a working type name. A file that already says `collection:` still reads. The group starter
+  writes the word.
 - The published README says where a library's own notes are read from (`data/kb/` and `public/api/`) and which command
   writes `public/api/` (`org-os-kms publish --apply`).
 

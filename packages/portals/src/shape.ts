@@ -28,7 +28,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
 }
 /** What else a links or cards board reads of the portal's own account: the words a file writes, never another app's own names. */
-export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards' } as const satisfies Record<string, BoardKind>
+export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards', needs: 'needs' } as const satisfies Record<string, BoardKind>
 export type AccountReads = keyof typeof ACCOUNT_READS
 export const STARTERS = ['project', 'group', 'network', 'collection', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
@@ -220,7 +220,8 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       if (a.subjects !== undefined && kind !== 'collections') bad(`${at}.account.subjects: only a collections board has subjects`)
       // a links or a cards board reads the account only for what `reads` names, and only that (line e, phase B)
       const wants = (Object.keys(ACCOUNT_READS) as AccountReads[]).find(r => ACCOUNT_READS[r] === kind)
-      if (a.reads === undefined && wants) bad(`${at}.account: a ${kind} board reads the portal's own account only with reads: ${wants}`)
+      // a needs board may still name its type, as files written before 0.3.1 do (item C)
+      if (a.reads === undefined && wants && !(wants === 'needs' && a.collection !== undefined)) bad(`${at}.account: a ${kind} board reads the portal's own account only with reads: ${wants}`)
       if (a.reads !== undefined) {
         const reads = oneOf(a.reads, Object.keys(ACCOUNT_READS) as AccountReads[], `${at}.account.reads`)
         if (ACCOUNT_READS[reads] !== kind) bad(`${at}.account: reads: ${reads} is read only on a ${ACCOUNT_READS[reads]} board`)
