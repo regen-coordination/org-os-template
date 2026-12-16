@@ -141,7 +141,7 @@ boards:
       source: { certified: { show: updates, limit: 8, notes: 3 } }
   links:
     lead: "Pages the group gathered in its reading lists, each with its list."
-    reads: [{ source: account, says: "the reading lists on the group's own account" }, { source: list, says: "links written in the portal file" }]
+    reads: [{ source: account, says: "the reading lists on the group's own account" }, { source: list, says: "links written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }, { source: space, says: "a space under the group's account, read only in a signed-in member's own session: a build shows its lock" }]
     never: ["A list's description or who added a link: only the page's title, its address and the list's name."]
     mark: ready
     entry:
@@ -150,7 +150,7 @@ boards:
       source: { account: { did: did:plc:riverbendgardens22222222, reads: reading-lists, limit: 6 } }
   cards:
     lead: "Cards: the group's datasets, its projects, or what the file lists."
-    reads: [{ source: account, says: "the datasets the group points to on its own account" }, { source: list, says: "cards written in the portal file" }, { source: portals, says: "the group's other portal pages" }]
+    reads: [{ source: account, says: "the datasets the group points to on its own account" }, { source: list, says: "cards written in the portal file" }, { source: portals, says: "the group's other portal pages" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }, { source: space, says: "a space under the group's account, read only in a signed-in member's own session: a build shows its lock" }]
     never: ["A dataset's picture from another address: only one the build copied in."]
     mark: ready
     entry:
@@ -159,7 +159,7 @@ boards:
       source: { account: { did: did:plc:riverbendgardens22222222, reads: datasets, limit: 6 } }
   list:
     lead: "A plain list of what the file names; for members, a lock and one sentence."
-    reads: [{ source: list, says: "lines written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build" }]
+    reads: [{ source: list, says: "lines written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build" }, { source: space, says: "a space under the group's account, read only in a signed-in member's own session: a build shows its lock" }]
     never: ["Anything of a members' board on a public page: only its lock and sentence."]
     mark: ready
     entry:
@@ -219,7 +219,7 @@ boards:
       source: { index: { limit: 8 } }
   calls:
     lead: "Open days and ways to take part."
-    reads: [{ source: list, says: "ways in written in the portal file" }, { source: calendar, says: "a public calendar" }]
+    reads: [{ source: list, says: "ways in written in the portal file" }, { source: calendar, says: "a public calendar" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }]
     never: ["Anything that needs an account to see."]
     mark: thin
     markLine: "Drawn as rows, a line written in the portal file shows its text first and its title under it."
@@ -233,7 +233,7 @@ boards:
           - { title: "Seed swap", text: "Bring seed, take seed." }
   calendar:
     lead: "What is coming up, soonest first."
-    reads: [{ source: calendar, says: "a public calendar's address (.ics): each event's title, day and link" }, { source: list, says: "events written in the portal file" }]
+    reads: [{ source: calendar, says: "a public calendar's address (.ics): each event's title, day and link" }, { source: list, says: "events written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }]
     never: ["An event that has passed.", "Anything of a calendar that needs signing in."]
     mark: thin
     markLine: "Shows at most ten events whatever the file says, and counts from the day the page is built."
