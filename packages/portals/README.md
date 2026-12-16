@@ -9,6 +9,7 @@ its `package.json` lists under `exports`.
 
     npm ci --prefix packages/portals
     npm test --prefix packages/portals
+    npm run typecheck --prefix packages/portals
 
 It has its own `package.json`, lock file and `node_modules`, and is not an npm workspace: a workspace would put this
 folder's packages in the root's install, which the packages a library copies also read from. `yaml` is a dependency;
@@ -17,7 +18,11 @@ the engine's own tests and the server find them.
 
 `npm test` runs node's own runner on `tests/*.test.ts`, then vitest on `tests/v2/` (line d, step 7): the tests that moved
 from admin with what they test, which ask for a part by its name, resolved through this package's exports
-(`vitest.config.ts`). Both refuse any request beyond this machine. Vitest is a dev dependency at admin's version.
+(`vitest.config.ts`). Both refuse any request beyond this machine, each with a setup of its own
+(`scripts/no-network-setup.mjs`, `tests/v2/no-network.setup.ts`). Vitest is a dev dependency at admin's version.
+
+`npm run typecheck` is `tsc` on this folder's `tsconfig.json` (sources and tests), with TypeScript pinned at admin's exact
+version; Validate runs it before the tests. No script here reaches a path outside this folder (`tests/own.test.ts`).
 
 **One React in anything that renders together.** Admin's Vite and Vitest settings say `dedupe: ['react', 'react-dom']`: what
 the Hub draws of the engine's is drawn with the Hub's React, in its bundle and its tests. What is drawn to a string on

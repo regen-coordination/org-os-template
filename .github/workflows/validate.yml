@@ -117,6 +117,11 @@ jobs:
         working-directory: packages/show-rule
         run: npm test
 
+      # The portals engine's own type check (portals issue #6): its tsconfig, its pinned TypeScript, nothing outside it.
+      - name: Portals type check
+        working-directory: packages/portals
+        run: npm run typecheck
+
       # The portals engine, from its own folder and its own install (line d).
       - name: Portals tests
         working-directory: packages/portals
