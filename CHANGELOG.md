@@ -6,6 +6,25 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.3.2: a page hosted below a domain's root is drawn
+
+- Fixed, in every version of the engine until now (0.1.0, 0.1.1, 0.2.0, 0.3.0, 0.3.1): a page hosted below a domain's
+  root (an address with a path, such as `https://group.example/commons` or a GitHub project page) was drawn with no
+  styles, since it asked for its sheets from the domain's root (`/assets/…`) and its sheets asked for their fonts the
+  same way. A page now names its sheets, its icon and its script from its own folder (`assets/…`), and the sheet a build
+  writes names its fonts beside it; the look's sheet keeps only the rules of the fonts the page ships. The package's own
+  sheets are unchanged (the Hub's app and its live preview read them). A page's bytes change here, every one of them:
+  each address, each sheet, and so each sheet's version.
+- The one absolute address a page names is its share picture: `og:image` (with `og:url`) from the address the file
+  says it is published at, kept, and left out where it names none (a root-relative one was wrong everywhere). Only the
+  Hub writes a share picture.
+- In the Hub: the GitHub Pages stage makes every address of what it would push work from any folder, as the Hub's
+  Build did alone before (moved there from the screen build), so a page in one of the Hub's own skins is drawn at a
+  project page too; over a page the engine wrote it changes nothing (a test holds it byte for byte).
+- Checks: every starter, built with an address that has a path, names nothing from the root and every address it names
+  is a file beside it; drawn in Chrome at `/commons/` and at a root, every file it asks for is there and it is drawn in
+  its look's font (red on 0.3.1: three sheets not found, the page in Times).
+
 ### The portals engine 0.3.1: what the first real use found
 
 - A note is left out by one rule over all of it a page shows of another's words: its title, the words beside it and its

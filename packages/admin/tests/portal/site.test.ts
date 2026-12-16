@@ -279,6 +279,15 @@ describe('the rc head', () => {
   const build = (inst: PortalInstance, config: ReturnType<typeof parsePortalConfig>, out = join(tmp(), 'site')) =>
     buildPortalSite({ repo: inst.dir, config, audience: 'public', appDist: app(), out, now: '2026-11-20T10:00:00Z' }).then(() => out)
 
+  it('names its share picture by the address it is published at, kept, below a root as at one (0.3.2)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const out = await build(inst, withFiles(inst, 'publish: { host: cloudflare-pages, project: commons, branch: main, url: "https://commons.example/rc/" }\n'))
+    const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
+    expect(html).toContain('<meta property="og:url" content="https://commons.example/rc" />')
+    expect(html).toContain('<meta property="og:image" content="https://commons.example/rc/assets/og.jpg" />')
+    // the head's own addresses; the rest of a page in one of the Hub's own skins is the app's (ruled out of 0.3.2)
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="assets/mark.svg" />')
+  })
   it('writes the skin on <html>, the title, description, og:image and favicon', async () => {
     const inst = (instance = makeRcInstance(vendor.dir))
     const out = await build(inst, withFiles(inst))
@@ -286,8 +295,10 @@ describe('the rc head', () => {
     expect(html.startsWith('<!doctype html><html lang="en" dir="ltr" data-skin="rc" data-skin-lock="">')).toBe(true)
     expect(html).toContain('<title>Test Commons</title>')
     expect(html).toContain('<meta name="description" content="A commons of test projects.')
-    expect(html).toContain('<meta property="og:image" content="/assets/og.jpg" />')
-    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
+    // 0.3.2: the icon is named from the page's folder; the share picture is absolute or not at all, and this file names no
+    // address it is published at, so it is left out (a root-relative one is wrong everywhere)
+    expect(html).not.toContain('og:image')
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="assets/mark.svg" />')
     expect(readFileSync(join(out, 'site', 'assets', 'mark.svg'), 'utf8')).toContain('<svg')
     expect(readFileSync(join(out, 'site', 'assets', 'og.jpg'), 'utf8')).toBe('jpg')
     expect(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')).org.mark).toBe('/assets/mark.svg')

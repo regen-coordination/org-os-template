@@ -1,3 +1,4 @@
+import { sheetAsWritten } from '@org-os/portals/site'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
@@ -12,7 +13,7 @@ import { dryRunWall } from '../../server/portal/v2/publishWall.ts'
 import { parseWallConfig, THEMES } from '@org-os/portals/shape'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
-import { lookCss, wearLook } from '@org-os/portals/look'
+import { lookCss, lookFonts, wearLook } from '@org-os/portals/look'
 import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */
@@ -84,8 +85,9 @@ describe('L1: the six themes', () => {
     const o = site(file()); await buildPortalSite({ ...o, audience: 'public' })
     const h = readFileSync(join(o.out, 'site', 'portal.html'), 'utf8')
     expect(h).toMatch(/<html[^>]*data-skin="plain"[^>]*data-wall="atlas"/)
-    expect(h.match(/href="\/assets\/wall\.css\?v=[0-9a-f]{10}"/g)).toHaveLength(1)
-    expect(readFileSync(join(o.out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(css())
+    // 0.3.2: named from the page's folder, its fonts beside it
+    expect(h.match(/href="assets\/wall\.css\?v=[0-9a-f]{10}"/g)).toHaveLength(1)
+    expect(readFileSync(join(o.out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(sheetAsWritten(css(), f => lookFonts('atlas').includes(f)))
     const p = site(file({ theme: 'plain' })); await buildPortalSite({ ...p, audience: 'public' })
     expect(readFileSync(join(p.out, 'site', 'portal.html'), 'utf8')).not.toMatch(/data-wall|wall\.css/)
     expect(existsSync(join(p.out, 'site', 'assets', 'wall.css'))).toBe(false)
@@ -322,9 +324,9 @@ describe('a page names its sheet by what the sheet holds', () => {
     const out = mkdtempSync(join(tmpdir(), 'look-')); mkdirSync(join(out, 'site'), { recursive: true })
     writeFileSync(join(out, 'site', 'portal.html'), '<!doctype html><html lang="en"><head></head><body></body></html>')
     wearLook(out, 'linen')
-    const v = createHash('sha256').update(lookCss()).digest('hex').slice(0, 10)
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toContain(`<link rel="stylesheet" href="/assets/wall.css?v=${v}" />`)
-    expect(readFileSync(join(out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(lookCss())
+    const written = sheetAsWritten(lookCss(), f => lookFonts('linen').includes(f)), v = createHash('sha256').update(written).digest('hex').slice(0, 10)
+    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toContain(`<link rel="stylesheet" href="assets/wall.css?v=${v}" />`)
+    expect(readFileSync(join(out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(written)
   })
 })
 

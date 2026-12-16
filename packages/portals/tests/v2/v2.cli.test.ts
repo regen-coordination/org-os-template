@@ -47,7 +47,9 @@ describe('portals build', () => {
     expect(files.filter(f => /\.js$|api\/|functions\//.test(f))).toEqual([])
     const page = readFileSync(join(r, 'out', 'site', 'index.html'), 'utf8')
     expect(page).toContain('Bring a bucket')
-    expect([...page.matchAll(/<link rel="stylesheet" href="\/assets\/([a-z.]+)\?v=/g)].map(m => m[1])).toEqual(['page.css', 'portal.css', 'wall.css'])
+    // 0.3.2: named from the page's own folder, so it is drawn at a domain's root and below one alike
+    expect([...page.matchAll(/<link rel="stylesheet" href="assets\/([a-z.]+)\?v=/g)].map(m => m[1])).toEqual(['page.css', 'portal.css', 'wall.css'])
+    expect(page).not.toMatch(/="\/(?!\/)/)
     expect(page).not.toMatch(/<script\b/)
     expect(readFileSync(join(r, 'out', 'site', 'robots.txt'), 'utf8')).toContain('Allow: /')
     for (const f of files.filter(f => f.endsWith('.woff2'))) expect(readFileSync(join(r, 'out', f)).subarray(0, 4).toString(), f).toBe('wOF2')

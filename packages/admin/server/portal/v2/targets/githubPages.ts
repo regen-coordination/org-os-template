@@ -42,6 +42,19 @@ function walk(dir: string, rel = ''): string[] {
 export { usedBy } from '@org-os/portals/site'
 import { usedBy, WELL_KNOWN } from '@org-os/portals/site'
 
+/** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. Moved here
+ *  from the screen build (0.3.2, p7D): what --publish would push is what the screen build proves, a look and a Hub skin alike.
+ *  Over a page the engine wrote it changes nothing: the engine names a look's files from the page's folder and ships every
+ *  font its sheet names (a byte-equal test holds it); it rewrites the Hub's own skins, the app's html and css. */
+export function relativeAddresses(rel: string, text: string, there: (rel: string) => boolean): string {
+  // a page opened from a folder is refused what it asks for across origins, its own sheet among it
+  if (rel.endsWith('.html')) return text.replace(/(\s(?:href|src)=")\/(?!\/)/g, '$1').replace(/<(?:link|script)\b[^>]*>/g, t => t.replace(/\scrossorigin(?:="[^"]*")?/i, ''))
+  const up = '../'.repeat(rel.split('/').length - 1), dir = rel.slice(0, rel.lastIndexOf('/') + 1)
+  // a stylesheet names every theme's fonts, and a page carries its own theme's: the rules of the others lead nowhere, and go;
+  // a font named from the root (the Hub's app), or beside its sheet (0.3.2, the engine's written sheet)
+  return text.replace(/@font-face\s*\{[^}]*\}/g, rule => ([...rule.matchAll(/url\((['"]?)(\/?)([^)'"?#:]+)/g)].some(m => !there(m[2] ? m[3]! : `${dir}${m[3]!}`)) ? '' : rule)).replace(/url\((['"]?)\/(?!\/)/g, `url($1${up}`)
+}
+
 export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
   const { wall, site, out } = opts
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
@@ -90,6 +103,9 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     // the page is index.html there, and a board's own page and a subject's lead back to it (swarm V 2)
     if (/^board-\d+(?:-\d+)?\.html$/.test(rel)) writeFileSync(join(pages, to), readFileSync(join(site, rel), 'utf8').replace(/href="portal\.html#/g, 'href="index.html#'))
   }
+  // every address works from any folder: a page at a domain's root and below one alike (0.3.2)
+  const staged = walk(pages)
+  for (const rel of staged) if (/\.(html|css)$/.test(rel)) writeFileSync(join(pages, rel), relativeAddresses(rel, readFileSync(join(pages, rel), 'utf8'), f => staged.includes(f)))
   writeFileSync(join(pages, '.nojekyll'), '') // serve the files as they are, underscores and all
   if (named) { const host = new URL(url).hostname; if (!host.endsWith('.github.io')) writeFileSync(join(pages, 'CNAME'), `${host}\n`) }
   const files = walk(pages).sort().map(rel => { const body = readFileSync(join(pages, rel)); return { path: rel, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex') } })

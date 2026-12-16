@@ -7,13 +7,14 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { SiteWriter } from './build.ts'
-import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, shellOf, siteHeadOf, usedIn, WELL_KNOWN, WELL_KNOWN_HEADERS, writeHead, type SiteHead } from './siteCore.ts'
+import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, shellOf, siteHeadOf, usedIn, WELL_KNOWN, WELL_KNOWN_HEADERS, writeHead, type SiteHead } from './siteCore.ts'
 
-export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownElsewhereOf, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
+export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownElsewhereOf, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 
-const sheet = (name: string): string => readFileSync(join(ASSETS, name), 'utf8')
+/** A sheet as a build writes it: its fonts named beside it (0.3.2). */
+const sheet = (name: string): string => sheetAsWritten(readFileSync(join(ASSETS, name), 'utf8'))
 const version = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 10)
 /** The font files the page's own sheet names, served beside it under /assets/. */
 export const pageFontNames = (): string[] => fontsNamedIn(sheet('page.css'))

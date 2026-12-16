@@ -20,15 +20,6 @@ const home = (state: string, name: string) => join(state, 'portals', name)
 const made = (state: string, name: string): string[] => (existsSync(home(state, name)) ? readdirSync(home(state, name)) : []).filter(d => STAMP.test(d) && lstatSync(join(home(state, name), d)).isDirectory() && existsSync(join(home(state, name), d, MARK))).sort((a, b) => (order(a) < order(b) ? -1 : 1))
 const order = (d: string) => { const [at, n = '1'] = d.split('-') as [string, string?]; return `${at} ${n.padStart(6, '0')}` }
 
-/** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. */
-function relative(rel: string, text: string, there: (rel: string) => boolean): string {
-  // a page opened from a folder is refused what it asks for across origins, its own sheet among it
-  if (rel.endsWith('.html')) return text.replace(/(\s(?:href|src)=")\/(?!\/)/g, '$1').replace(/<(?:link|script)\b[^>]*>/g, t => t.replace(/\scrossorigin(?:="[^"]*")?/i, ''))
-  const up = '../'.repeat(rel.split('/').length - 1)
-  // a stylesheet names every theme's fonts, and a page carries its own theme's: the rules of the others lead nowhere, and go
-  return text.replace(/@font-face\s*\{[^}]*\}/g, rule => ([...rule.matchAll(/url\((['"]?)\/([^)'"?#]+)/g)].some(m => !there(m[2]!)) ? '' : rule)).replace(/url\((['"]?)\/(?!\/)/g, `url($1${up}`)
-}
-
 /** A zip of a folder's files, in order, with no time of its own: the same folder gives the same bytes. */
 export function zipOf(dir: string, files: string[]): Buffer {
   const parts: Buffer[] = [], central: Buffer[] = []; let at = 0
@@ -51,7 +42,7 @@ export async function buildHere(o: { repo: string; state: string; name: string; 
   try {
     const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
     const pages = join(work, 'dry', 'pages'), files = walk(pages).sort()
-    for (const rel of files) if (/\.(html|css)$/.test(rel)) writeFileSync(join(pages, rel), relative(rel, readFileSync(join(pages, rel), 'utf8'), f => files.includes(f)))
+    // the stage already gave every file addresses that work from any folder (relativeAddresses, githubPages.ts)
     const now = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), at = home(o.state, o.name)
     mkdirSync(at, { recursive: true, mode: 0o700 })
     // a name is never given twice, not even one that was taken away in the same second: their order is the order they were made in

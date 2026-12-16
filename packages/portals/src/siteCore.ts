@@ -37,7 +37,7 @@ export interface PageHead { /** The page's language, where its file names one (w
 /** A page's head as a builder writes it. `mark` and `ogImage` are files copied to `assets/mark.svg` and
  *  `assets/og.<ext>`; `noindex`: a preview's `<meta name="robots" content="noindex, nofollow">`, for a static server that
  *  ignores `_headers`. */
-export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
+export interface SiteHead { /** The page's language, where its file names one: the html element's lang. */ lang?: string; /** The address the page is published at, kept (keptAddress): the one absolute address a page names, for its share picture and og:url (0.3.2). */ url?: string; skin?: string; title?: string; description?: string; mark?: string; ogImage?: string; noindex?: boolean }
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escText = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -54,8 +54,10 @@ export function writeHead(html: string, head: SiteHead, ogName?: string): string
   if (head.title) tags.push(`<meta property="og:title" content="${esc(head.title)}" />`)
   if (head.description) tags.push(`<meta property="og:description" content="${esc(head.description)}" />`)
   if (head.title || head.description) tags.push('<meta property="og:type" content="website" />')
-  if (ogName) tags.push(`<meta property="og:image" content="/assets/${esc(ogName)}" />`)
-  if (head.mark) tags.push('<link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />')
+  // 0.3.2: a page names its own files from its own folder, so it is drawn at a domain's root and below one alike; the
+  // share picture is the one absolute address, from the address it is published at, and left out where none is named
+  if (ogName && head.url) tags.push(`<meta property="og:url" content="${esc(head.url)}" />`, `<meta property="og:image" content="${esc(`${head.url}/assets/${ogName}`)}" />`)
+  if (head.mark) tags.push('<link rel="icon" type="image/svg+xml" href="assets/mark.svg" />')
   if (head.title) out = /<title>[\s\S]*?<\/title>/.test(out) ? out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escText(head.title!)}</title>`) : out.replace('</head>', () => `<title>${escText(head.title!)}</title></head>`)
   if (tags.length > 0) out = out.replace('</head>', () => `${tags.join('\n    ')}\n  </head>`)
   return out
@@ -67,7 +69,7 @@ export const SHEETS = ['page.css', 'portal.css'] as const
 /** The frame every page of a wall in a look is drawn into, given each sheet's version (the first ten hex digits of the
  *  sha256 of its text), in the order of SHEETS. */
 export function shellOf(versions: readonly string[]): string {
-  const links = SHEETS.map((n, i) => `<link rel="stylesheet" href="/assets/${n}?v=${versions[i]}" />`).join('\n    ')
+  const links = SHEETS.map((n, i) => `<link rel="stylesheet" href="assets/${n}?v=${versions[i]}" />`).join('\n    ')
   return `<!doctype html>
 <html lang="en" dir="ltr">
   <head>
@@ -84,18 +86,28 @@ export function shellOf(versions: readonly string[]): string {
 `
 }
 
-/** The font files a sheet names, served beside it under /assets/. */
-export const fontsNamedIn = (css: string): string[] => [...css.matchAll(/url\("\/assets\/([^"]+)"\)/g)].map(m => m[1]!)
+/** A sheet as a build writes it beside its fonts (0.3.2): the package's sheets name each font from the root
+ *  (`url("/assets/<file>")`, as the Hub's app and its live preview read them); the written sheet names it beside itself
+ *  (`url("<file>")`), so a page is drawn at a domain's root and below one alike. Its version is that of these bytes.
+ *  `ships`, for the look's sheet: only the @font-face rules of the fonts the page ships are kept (the sheet names every
+ *  theme's), so every address a written sheet names is a file beside it, and nothing after the engine changes it. */
+export const sheetAsWritten = (css: string, ships?: (font: string) => boolean): string => {
+  const out = css.replaceAll('url("/assets/', 'url("')
+  return ships ? out.replace(/@font-face\s*\{[^}]*\}\n?/g, rule => [...rule.matchAll(/url\("([^"/:]+)"\)/g)].every(m => ships(m[1]!)) ? rule : '') : out
+}
+
+/** The font files a sheet names, served beside it in assets/: from the package's sheet or from a written one. */
+export const fontsNamedIn = (css: string): string[] => [...css.matchAll(/url\("(?:\/assets\/)?([^"/:]+)"\)/g)].map(m => m[1]!)
 
 /** The font files one theme of the look's sheet draws with: those of the families its block names. */
 export function lookFontsIn(theme: string, css: string): string[] {
   const block = new RegExp(`\\[data-wall="${theme}"\\]\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
-  return [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; src: url\("\/assets\/([^"]+)"\)/g)].filter(m => block.includes(`"${m[1]}"`)).map(m => m[2]!)
+  return [...css.matchAll(/@font-face \{ font-family: "([^"]+)"; src: url\("(?:\/assets\/)?([^"/:]+)"\)/g)].filter(m => block.includes(`"${m[1]}"`)).map(m => m[2]!)
 }
 
 /** The page with the look worn: its theme and half on the html element, the look's sheet named by its version. */
 export const wearLookOn = (html: string, theme: string, mode: 'light' | 'dark' | undefined, version: string): string =>
-  html.replace(/<html\b([^>]*)>/, (_m, a: string) => `<html${a} data-wall="${theme}"${mode ? ` data-mode="${mode}"` : ''}>`).replace('</head>', () => `<link rel="stylesheet" href="/assets/wall.css?v=${version}" />\n  </head>`)
+  html.replace(/<html\b([^>]*)>/, (_m, a: string) => `<html${a} data-wall="${theme}"${mode ? ` data-mode="${mode}"` : ''}>`).replace('</head>', () => `<link rel="stylesheet" href="assets/wall.css?v=${version}" />\n  </head>`)
 
 /** Where a page names the globe's script, the one script a wall may load (globe.ts). */
 export const GLOBE_PATH = 'assets/wall-globe.js'
@@ -110,18 +122,23 @@ export const LICENCE_OF = (font: string): string =>
  *  until nothing new is found. `text` answers a file's text, or undefined where the site has none. */
 export function usedIn(page: string, text: (rel: string) => string | undefined): Set<string> {
   const used = new Set<string>()
-  const todo = [page]
-  const asset = (ref: string) => { const m = /^\/?(assets\/[^?#"')\s]+)/.exec(ref.trim()); return m ? m[1]! : null }
+  // a page's refs are from the site's top; a sheet's from its own folder, assets/ (0.3.2: its fonts beside it)
+  const todo: { t: string; at: string }[] = [{ t: page, at: '' }]
+  const asset = (ref: string, at: string) => {
+    const r = ref.trim(), m = /^\/?(assets\/[^?#"')\s]+)/.exec(r)
+    if (m) return m[1]!
+    return at !== '' && /^[^/?#"')\s:]+$/.test(r) ? `${at}${r}` : null
+  }
   while (todo.length) {
-    const t = todo.pop()!
+    const { t, at } = todo.pop()!
     const refs = [...t.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g), ...t.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*rel="stylesheet"/g), ...t.matchAll(/<img\b[^>]*src="([^"]+)"/g), ...t.matchAll(/<script\b[^>]*src="([^"]+)"/g), ...t.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(m => m[1]!)
     for (const ref of refs) {
-      const rel = asset(ref)
+      const rel = asset(ref, at)
       if (!rel || used.has(rel)) continue
       const body = text(rel)
       if (body === undefined) continue
       used.add(rel)
-      if (rel.endsWith('.css')) todo.push(body)
+      if (rel.endsWith('.css')) todo.push({ t: body, at: rel.slice(0, rel.lastIndexOf('/') + 1) })
     }
   }
   return used

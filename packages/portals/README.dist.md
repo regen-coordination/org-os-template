@@ -7,13 +7,13 @@ every boundary the group drew around its members, and is built as plain static f
 ## Quickstart
 
 In an empty folder, with Node 22.13 or later. Until the packages are on npm, they install from the portals repository's
-release pages: this package from 0.3.1, the show rule and the core from 0.1.0, which they are still at.
+release pages: this package from 0.3.2, the show rule and the core from 0.1.0, which they are still at.
 
 ```bash
 R=https://github.com/luizfernandosg/portals/releases/download
 npm init -y
 npm install $R/portals-v0.1.0/org-os-atproto-core-0.1.0.tgz $R/portals-v0.1.0/org-os-show-rule-0.1.0.tgz \
-  $R/portals-v0.3.1/org-os-portals-0.3.1.tgz
+  $R/portals-v0.3.2/org-os-portals-0.3.2.tgz
 npx portals new our-page --starter group --account <your organisation's DID>
 touch names.txt
 npx portals build our-page --out site --names names.txt --preview
@@ -51,6 +51,9 @@ Put `<out>/site/` on any static host at that address. `portals publish our-page 
 would find the page by and says the page is the group's to host there; nothing is sent anywhere. `portals publish`
 without `--dry-run` refuses it: there is nowhere for it to send the page. A file can name a GitHub Pages repository
 instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
+
+Since 0.3.2 a page is drawn at a domain's root and below one alike (`https://our-group.example/commons`, a GitHub
+project page): it names its sheets, their fonts and its script from its own folder, never from the domain's root.
 
 When the file keeps its `publication`, the address of its record on the group's account
 (`at://<your organisation's DID>/site.standard.publication/<key>`), readers check whose the page is by asking for that

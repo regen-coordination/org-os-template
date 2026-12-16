@@ -12,6 +12,7 @@ import { buildPortalModel, portalWarnings } from './build.ts'
 import { listPortals, readPortalConfig, readPortalFile, type Audience, type PortalConfig } from './config.ts'
 import type { WallConfig } from '@org-os/portals/shape'
 import { buildSite, type SiteWriter } from '@org-os/portals/build'
+import { keptAddress } from '@org-os/portals/discover'
 import { engineWriter, HEADERS, listFiles, ROBOTS, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
 import { pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
@@ -241,7 +242,10 @@ export async function buildPortalSite(opts: { repo: string; name?: string; confi
     const mark = file('mark', resolved.mark, /\.svg$/i, 'an svg')
     const ogImage = file('og_image', resolved.ogImage, /\.(jpe?g|png)$/i, 'a jpg or png')
     const org = (JSON.parse(json) as { org?: { name?: string; description?: string } }).org
-    head = { ...(resolved.settings.skin ? { skin: resolved.settings.skin } : {}), ...(org?.name ? { title: org.name } : {}), ...(org?.description ? { description: org.description } : {}), ...(mark ? { mark } : {}), ...(ogImage ? { ogImage } : {}) }
+    // the address it is published at, kept: the share picture's one absolute address (0.3.2); none, and it is left out
+    let url: string | undefined
+    try { url = resolved.publish ? keptAddress(resolved.publish.url) : undefined } catch { url = undefined }
+    head = { ...(resolved.settings.skin ? { skin: resolved.settings.skin } : {}), ...(org?.name ? { title: org.name } : {}), ...(org?.description ? { description: org.description } : {}), ...(mark ? { mark } : {}), ...(ogImage ? { ogImage } : {}), ...(url ? { url } : {}) }
   }
   // the page's text in its HTML: only for a portal that writes its own head (RKC's portal.html stays the app's), drawn
   // from the cleaned model that is api/portal.json; a people-free build runs the name check over that page too

@@ -19,12 +19,13 @@ import { V5_FILE, v5Library } from './v5-fixture.ts'
  *  library's table draws it, never as an update), ruled for every own-library board page.
  *  The page names each stylesheet by its version (`wall.css?v=<sha>`), and 0.3.1's tile fix (Catalunya 19) changes the
  *  sheet, so the page is held with those versions blanked: every other byte is 0.3.0's (its whole sha256 was
- *  3d189e640e9b5104186998f976df81782797d5d0193963c452742dc883033459). */
+ *  3d189e640e9b5104186998f976df81782797d5d0193963c452742dc883033459). 0.3.2 names the sheets from the page's own folder
+ *  (`assets/…`, where 0.3.0 named them from the root, `/assets/…`): set back to the root form, every other byte is 0.3.0's. */
 const AT_030 = {
   'portal.html': '533bcafd9c887ffbbad90d719acaabff0b7a168f7b6bb4821a310c1cef24d822',
   'api/portal.json': '2e419047e119bcdd3c1d0e330cb6abc31b5caa54e278a48b475afd76015631d4',
 }
-const blanked = (file: string, bytes: Buffer): Buffer => file.endsWith('.html') ? Buffer.from(bytes.toString('utf8').replace(/(\.css)\?v=[0-9a-f]+/g, '$1?v=')) : bytes
+const blanked = (file: string, bytes: Buffer): Buffer => file.endsWith('.html') ? Buffer.from(bytes.toString('utf8').replace(/(\.css)\?v=[0-9a-f]+/g, '$1?v=').replace(/ href="assets\//g, ' href="/assets/')) : bytes
 describe('a file that names no subjects builds what 0.3.0 built (swarm V 5)', () => {
   it('the same page and the same json, byte for byte', async () => {
     const repo = v5Library(), out = join(mkdtempSync(join(tmpdir(), 'portals-v5-o-')), 'o')

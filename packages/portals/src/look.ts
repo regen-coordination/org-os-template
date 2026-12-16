@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isLook } from './model.ts'
-import { fontsNamedIn, lookFontsIn, wearLookOn } from './siteCore.ts'
+import { fontsNamedIn, lookFontsIn, sheetAsWritten, wearLookOn } from './siteCore.ts'
 
 export { isLook }
 
@@ -21,7 +21,7 @@ export const fontFile = (name: string): Buffer => readFileSync(join(dir, 'fonts'
 export function wearLook(out: string, theme: string, mode?: 'light' | 'dark'): void {
   const put = (rel: string, body: string | Buffer) => { const f = join(out, 'site', rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, body) }
   // the page names the sheet by its own hash, so a browser that read an earlier sheet reads the new one (10 Dec 2026)
-  const css = lookCss(), v = createHash('sha256').update(css).digest('hex').slice(0, 10)
+  const ships = new Set(lookFonts(theme)), css = sheetAsWritten(lookCss(), f => ships.has(f)), v = createHash('sha256').update(css).digest('hex').slice(0, 10)
   put('assets/wall.css', css)
   for (const f of lookFonts(theme, css)) put(`assets/${f}`, fontFile(f))
   const page = join(out, 'site', 'portal.html')

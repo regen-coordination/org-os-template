@@ -8,7 +8,7 @@ import { PortalConfigError } from './errors.ts'
 import { writtenSourcesOf } from './wallCore.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
-import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
+import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
 export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo'> {
   /** The folder the wall's own files are read from, where `disk` is handed in; none in a browser. */
@@ -42,7 +42,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(pictures.picture ? { picture: pictures.picture } : {}) })
   const body = drawWall(model)
   // the page in its frame, its head written, checked before anything of it is kept
-  const sheets = await Promise.all(SHEETS.map(async n => text.decode(await b.asset(n))))
+  const sheets = await Promise.all(SHEETS.map(async n => sheetAsWritten(text.decode(await b.asset(n)))))
   const html = writeHead(shellOf(await Promise.all(sheets.map(versionOf))), { ...siteHeadOf(headOf(wall)), ...(b.preview ? { noindex: true } : {}) }).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
   check(html, 'portal.html')
   const kept = b.preview ? 'members' : 'public'
@@ -56,7 +56,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   if (pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
   if (loadsGlobe(body)) put(GLOBE_PATH, await b.asset('wall-globe.js'))
   // the look: its sheet, the theme's fonts, and the page named with both
-  const css = text.decode(await b.asset('wall.css'))
+  const raw = text.decode(await b.asset('wall.css')), ships = new Set(lookFontsIn(wall.theme, raw)), css = sheetAsWritten(raw, f => ships.has(f))
   put('assets/wall.css', css)
   for (const f of lookFontsIn(wall.theme, css)) put(`assets/${f}`, await b.asset(`fonts/${f}`))
   let page = wearLookOn(html, wall.theme, wall.mode, await versionOf(css))

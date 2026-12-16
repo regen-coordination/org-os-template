@@ -101,7 +101,7 @@ test('dist: nothing built names a \'.ts\' file or a path leaving the package; ev
 test('dist: the published package file', () => {
   const pkg = json(join(out, 'package.json')) as Record<string, any>
   assert.equal(pkg.name, '@org-os/portals')
-  assert.equal(pkg.version, '0.3.1')
+  assert.equal(pkg.version, '0.3.2')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.private, undefined)
@@ -221,6 +221,8 @@ test('dist: the README says which look each starter begins in, as the starters i
   const flat = readme.replace(/\s+/g, ' ')
   assert.ok(flat.includes('without `--names`: refused before any account is read and before any board reads a record; the `--index` and `--leave-off` files given are opened first. An empty list is a list.'), 'what the refusal comes before, and what is opened first, in that order (p7D)')
   assert.ok(!flat.includes('before any account or record is read'), 'the older wording is gone')
+  // 0.3.2 (p7D): a page under a path
+  assert.ok(flat.includes('Since 0.3.2 a page is drawn at a domain\'s root and below one alike'), 'the README says a page works below a root')
   assert.ok(flat.includes('The build says how many names it looked for and, when it left any out (a name of one word is not looked for), how many, never which;'), 'the count line as the command says it')
   assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
   // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out
