@@ -58,7 +58,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   shows its name, first and largest, whole, and lists its own first notes, at most the board's limit (it listed every
   note carrying the subject); the tile is square at least and grows to hold them, nothing cut, in every look at a narrow
   and a wide width (a check in Chrome looks at the drawn page). A subject's own page leaves out a column none of its
-  notes fills (whose, when). The page names its stylesheet by version, so a page with a look names a new version.
+  notes fills (whose, when).
+- Every page with a look ships a `wall.css` changed by one block, three rules that only a subject's tile wears, and so
+  names a new version of it: no page that exists today is drawn differently.
 - A preview without an index leaves its index boards out only where the command or the in-memory build ask for it; the
   Hub keeps its refusal, so nothing the Hub answers changes.
 - The published README: a build without names is refused before any account is read and before any board reads a
