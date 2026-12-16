@@ -1,0 +1,39 @@
+/** The command's name check (P3, portals 0.1.0). A page draws no note whose title names somebody who has not said yes, and
+ *  no page is written that names one. The Hub reads its instance's people file for that; a group with no Hub hands the
+ *  command a list of its own (`--names <file>`): one name a line, a line beginning with `@` a handle, `#` a comment. The
+ *  list is the group's and never leaves its machine: nothing of it is written into a page or repeated in a message. Both
+ *  checks are the Hub's, with the same rules: the title rule (here, the Hub's titles.ts calls it) and the show rule's page
+ *  check. A name of one word is not looked for, as in the Hub: it would refuse ordinary words. */
+import { readFileSync } from 'node:fs'
+import { handlesOf, namesOf, pageNameProblems } from './showRule.ts'
+
+/** What the checks read of a people file: the Hub's file, or a list read into its shape. */
+export interface PeopleFile { people: { handle: string; title: string; full_name?: string; aliases?: string[] }[] }
+/** Whether a note's title may be drawn. */
+export type TitleRule = (title: string | undefined) => boolean
+
+/** A list of names, as a people file: each line a name, or a handle where it begins with `@`. */
+export function peopleOfNames(text: string): PeopleFile {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'))
+  return { people: lines.map(l => (l.startsWith('@') ? { handle: l, title: '' } : { handle: '', title: '', full_name: l })) }
+}
+
+/** Reads `--names <file>`. A list that cannot be read is no check at all, so the build stops. */
+export function readNames(path: string): PeopleFile {
+  let text: string
+  try { text = readFileSync(path, 'utf8') } catch { throw new Error('the list given with --names cannot be read: no title can be checked against it') }
+  return peopleOfNames(text)
+}
+
+const plain = (s: string) => ` ${s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+
+/** A note's title may be drawn unless it holds a name (in either order) or a handle from the file (LD-2026-055 item 5). */
+export function titleRuleOf(file: PeopleFile): TitleRule {
+  const names = [...namesOf(file).flatMap(n => [n, n.trim().split(/\s+/).reverse().join(' ')]), ...handlesOf(file)].map(plain).filter(n => n.trim() !== '')
+  return title => title !== undefined && !names.some(n => plain(title).includes(n))
+}
+
+/** What is wrong with a drawn page: a name from the file in its text or an attribute. Says where, never who. */
+export function pageProblemsOf(file: PeopleFile, html: string): string[] {
+  return pageNameProblems(html, file, {})
+}

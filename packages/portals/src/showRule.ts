@@ -5,4 +5,4 @@ export { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, PUBLIC_USE, UNC
 export { ASK_FIRST } from '../../show-rule/src/caveat.mjs'
 export { inFileNames } from '../../show-rule/src/edition.mjs'
 export { leaveOffOf } from '../../show-rule/src/leave-off.mjs'
-export { statesAmount } from '../../show-rule/src/private-fields.mjs'
+export { handlesOf, namesOf, pageNameProblems, statesAmount } from '../../show-rule/src/private-fields.mjs'
