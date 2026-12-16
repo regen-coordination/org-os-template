@@ -1,0 +1,152 @@
+# The gallery's invented world (boards library, step 2). Every group, network, library, note, funder and place name here
+# is invented; every address is under .example; no amount is stated. The engine reads it through its own readers
+# (gallery/world.ts), so every board of the gallery is drawn from it the way any portal is drawn from what it reads.
+#
+# `network:<type>` stands for the network's own record types: world.ts writes the engine's name for them when it reads
+# this file, so that no working type name is written here.
+#
+# Things a page must never show are here on purpose, each titled "… never drawn": the gallery's tests look for them.
+
+day: "2026-12-01T12:00:00.000Z"        # the world's today: the snapshot is fresh on it, and every build reads it
+names: names.txt                       # the names list a build checks every title and page against
+
+group:                                 # the group whose page most boards are drawn for
+  name: Riverbend Gardens
+  did: did:plc:riverbendgardens22222222
+  pds: https://pds.riverbend.example
+project: tidepool                      # the project in the instance's data/development.yaml
+library: millrace-archive              # a library the network's snapshot holds, read as plain files
+siblings: [tidepool, riverbend-library] # the instance's other portal files (a with board)
+repository: estuary/tidepool           # what a build board asks GitHub for; the answer is below, nothing leaves
+calendar: https://calendar.riverbend.example/open-days.ics
+calendarFile: calendar.ics
+
+# The network's snapshot, as the network's tab writes one (snapshot.json, records/, certified/, libraries/).
+snapshot:
+  readAt: "2026-12-01T09:00:00.000Z"
+  accounts:
+    - { name: Riverbend Gardens, did: did:plc:riverbendgardens22222222 }
+    - { name: Fenmoor Seed Bank, did: did:plc:fenmoorseedbank222222222 }
+    - { name: Saltmarsh Kitchen, did: did:plc:saltmarshkitchen22222222 }
+    - { name: Upper Valley Orchard, did: did:plc:uppervalleyorchard222222 }
+    - { name: Heron Lane Workshop, did: did:plc:heronlaneworkshop2222222 }
+    - { name: Millrace Archive, did: did:plc:millracearchive222222222 }
+    - { name: Kestrel Hill Group }   # a member with no account yet
+  records:
+    "network:profile":
+      - { did: did:plc:riverbendgardens22222222, rkey: self, value: { name: Riverbend Gardens, description: "A community garden on a river bend, growing food and keeping seed.", homepage: "https://riverbend.example" } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: self, value: { name: Fenmoor Seed Bank, description: "Keeps and shares seed of local varieties.", homepage: "https://fenmoor.example" } }
+      - { did: did:plc:saltmarshkitchen22222222, rkey: self, value: { name: Saltmarsh Kitchen, description: "A shared kitchen that cooks what the gardens grow.", homepage: "https://saltmarsh.example" } }
+    "app.certified.actor.organization":
+      - { did: did:plc:uppervalleyorchard222222, rkey: self, value: { displayName: Upper Valley Orchard, urls: ["https://uppervalley.example"] } }
+    "network:link":
+      - { did: did:plc:riverbendgardens22222222, rkey: l1, value: { subject: did:plc:fenmoorseedbank222222222, relation: peerOf } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: l1, value: { subject: did:plc:riverbendgardens22222222, relation: peerOf } }
+      - { did: did:plc:saltmarshkitchen22222222, rkey: l1, value: { subject: did:plc:riverbendgardens22222222, relation: peerOf } }
+      - { did: did:plc:heronlaneworkshop2222222, rkey: l1, value: { subject: did:plc:uppervalleyorchard222222, relation: peerOf } }
+      - { did: did:plc:millracearchive222222222, rkey: l1, value: { subject: did:plc:fenmoorseedbank222222222, relation: peerOf } }
+      - { did: did:plc:riverbendgardens22222222, rkey: l2, value: { network: Estuary Network, relation: memberOf } }
+      - { did: did:plc:riverbendgardens22222222, rkey: l3, value: { network: Lowland Food Circle, relation: memberOf } }
+    "network:need":
+      - { did: did:plc:riverbendgardens22222222, rkey: n1, value: { title: "Hands for the spring planting", status: open, createdAt: "2026-11-20T10:00:00Z" } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: n1, value: { title: "Dry storage for the winter seed", status: open, createdAt: "2026-11-18T10:00:00Z" } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: n2, value: { title: "A closed need, never drawn", status: closed, createdAt: "2026-11-01T10:00:00Z" } }
+    "network:offer":
+      - { did: did:plc:saltmarshkitchen22222222, rkey: o1, value: { title: "Kitchen space on Sunday mornings", status: open, createdAt: "2026-11-22T10:00:00Z" } }
+    "example.estuary.kb.encyclopediaEntry":
+      - { did: did:plc:fenmoorseedbank222222222, rkey: e1, value: { title: "Seed saving for beginners", domain: seeds, public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-02", createdAt: "2026-11-02T09:00:00Z", url: "https://fenmoor.example/notes/seed-saving" } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: e2, value: { title: "Why local varieties keep", domain: seeds, public_use: reviewed-for-guidance, maturity: reviewed, last_reviewed: "2026-11-09", createdAt: "2026-11-09T09:00:00Z" } }
+      - { did: did:plc:millracearchive222222222, rkey: e1, value: { title: "Old mill races and water rights", domain: water, public_use: ok-with-caveat, maturity: reviewed, last_reviewed: "2026-11-12", createdAt: "2026-11-12T09:00:00Z", url: "https://millrace.example/notes/mill-races" } }
+      - { did: did:plc:millracearchive222222222, rkey: e2, value: { title: "An internal draft, never drawn", domain: water, public_use: internal, createdAt: "2026-11-13T09:00:00Z" } }
+    "example.estuary.kb.claimEvidence":
+      - { did: did:plc:saltmarshkitchen22222222, rkey: c1, value: { title: "Shared kitchens waste less food", domain: kitchens, public_use: reviewed-for-explanation, maturity: reviewed, ai_assisted: true, last_reviewed: "2026-11-15", createdAt: "2026-11-15T09:00:00Z" } }
+      - { did: did:plc:uppervalleyorchard222222, rkey: c1, value: { title: "Mulch keeps orchard soil cool", domain: soil, public_use: source-linked-unreviewed, createdAt: "2026-11-17T09:00:00Z" } }
+    "example.estuary.kb.conceptLineage":
+      - { did: did:plc:millracearchive222222222, rkey: g1, value: { title: "From commons to allotments", domain: soil, public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-19", createdAt: "2026-11-19T09:00:00Z" } }
+    "example.estuary.kb.signal":
+      - { did: did:plc:saltmarshkitchen22222222, rkey: s1, value: { title: "More groups cooking together this winter", domain: kitchens, public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-24", createdAt: "2026-11-24T09:00:00Z" } }
+    "example.estuary.kb.resource":
+      - { did: did:plc:uppervalleyorchard222222, rkey: r1, value: { title: "A field guide to orchard soils", domain: soil, url: "https://uppervalley.example/guides/soils", public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-26", createdAt: "2026-11-26T09:00:00Z" } }
+      - { did: did:plc:fenmoorseedbank222222222, rkey: r1, value: { title: "Rain gauges anyone can build", domain: water, url: "https://fenmoor.example/guides/rain-gauge", public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-28", createdAt: "2026-11-28T09:00:00Z" } }
+  certified:
+    readAt: "2026-11-30T18:00:00.000Z"
+    groups:
+      - { did: did:plc:riverbendgardens22222222, name: Riverbend Gardens, types: [community-garden], place: { name: Portugal, lat: 39.6, lon: -8.0 }, short: { link: "https://groups.estuary.example/riverbend-gardens" } }
+      - { did: did:plc:fenmoorseedbank222222222, name: Fenmoor Seed Bank, types: [seed-bank], place: { name: Kenya, lat: -0.4, lon: 36.9 }, short: { link: "https://groups.estuary.example/fenmoor-seed-bank" } }
+      - { did: did:plc:saltmarshkitchen22222222, name: Saltmarsh Kitchen, types: [kitchen], place: { name: Chile, lat: -33.4, lon: -70.6 }, short: { link: "https://groups.estuary.example/saltmarsh-kitchen" } }
+      - { did: did:plc:uppervalleyorchard222222, name: Upper Valley Orchard, types: [orchard], place: { name: Japan, lat: 36.2, lon: 138.3 }, short: { link: "https://groups.estuary.example/upper-valley-orchard" } }
+      - { did: did:plc:heronlaneworkshop2222222, name: Heron Lane Workshop, types: [workshop], place: { name: Canada, lat: 49.3, lon: -123.1 }, short: { link: "https://groups.estuary.example/heron-lane-workshop" } }
+      - { did: did:plc:millracearchive222222222, name: Millrace Archive, types: [library], place: { name: Ireland, lat: 53.3, lon: -6.3 }, short: { link: "https://groups.estuary.example/millrace-archive" } }
+    updates:
+      - { did: did:plc:riverbendgardens22222222, short: { date: "2026-11-29", link: "https://groups.estuary.example/riverbend-gardens/updates/3" } }
+      - { did: did:plc:fenmoorseedbank222222222, short: { date: "2026-11-27", link: "https://groups.estuary.example/fenmoor-seed-bank/updates/8" } }
+      - { did: did:plc:saltmarshkitchen22222222, short: { date: "2026-11-25", link: "https://groups.estuary.example/saltmarsh-kitchen/updates/2" } }
+      - { did: did:plc:uppervalleyorchard222222, short: { date: "2026-11-21", link: "https://groups.estuary.example/upper-valley-orchard/updates/5" } }
+      - { did: did:plc:heronlaneworkshop2222222, short: { date: "2026-11-16", link: "https://groups.estuary.example/heron-lane-workshop/updates/1" } }
+  libraries:
+    millrace-archive:
+      name: millrace-archive
+      title: Millrace Archive
+      home: "https://millrace.example"
+      readAt: "2026-11-30T20:00:00.000Z"
+      notes:
+        - { publicUse: reviewed-for-explanation, maturity: reviewed, review: reviewed, short: { title: "Who kept the sluice gates", group: Millrace Archive, link: "https://millrace.example/notes/sluice-gates", date: "2026-11-27", dateKind: reviewed } }
+        - { publicUse: reviewed-for-explanation, maturity: reviewed, review: reviewed, short: { title: "Water meadows, then and now", group: Millrace Archive, link: "https://millrace.example/notes/water-meadows", date: "2026-11-20", dateKind: reviewed } }
+        - { publicUse: source-linked-unreviewed, short: { title: "A list of the old weirs", group: Millrace Archive, link: "https://millrace.example/notes/weirs", date: "2026-11-14", dateKind: firstSeen } }
+        - { publicUse: internal, short: { title: "A private note, never drawn", group: Millrace Archive, link: "https://millrace.example/notes/private", date: "2026-11-10" } }
+
+# The group's own account, as its PDS answers it (the DID document, what it holds, a list of each kind of record).
+account:
+  "network:profile":
+    - { rkey: self, value: { name: Riverbend Gardens, description: "A community garden on a river bend.", homepage: "https://riverbend.example" } }
+  "network:need":
+    - { rkey: n1, value: { title: "Hands for the spring planting", status: open, createdAt: "2026-11-20T10:00:00Z" } }
+    - { rkey: n2, value: { title: "Seedling trays", status: open, createdAt: "2026-11-23T10:00:00Z" } }
+    - { rkey: n3, value: { title: "A met need, never drawn", status: closed, createdAt: "2026-10-02T10:00:00Z" } }
+  "example.riverbend.kb.encyclopediaEntry":
+    - { rkey: e1, value: { id: rb-e1, title: "How the garden shares its water", domain: water, public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-25", createdAt: "2026-11-25T09:00:00Z", url: "https://library.riverbend.example/notes/sharing-water" } }
+    - { rkey: e2, value: { id: rb-e2, title: "Our seed calendar", domain: seeds, public_use: reviewed-for-guidance, maturity: reviewed, last_reviewed: "2026-11-21", createdAt: "2026-11-21T09:00:00Z", url: "https://library.riverbend.example/notes/seed-calendar" } }
+    - { rkey: e3, value: { id: rb-e3, title: "Composting with the kitchen next door", domain: soil, public_use: reviewed-for-explanation, maturity: reviewed, ai_assisted: true, last_reviewed: "2026-11-18", createdAt: "2026-11-18T09:00:00Z" } }
+  "example.riverbend.kb.claimEvidence":
+    - { rkey: c1, value: { id: rb-c1, title: "Raised beds drain better on the bend", domain: soil, public_use: ok-with-caveat, maturity: reviewed, last_reviewed: "2026-11-16", createdAt: "2026-11-16T09:00:00Z" } }
+    - { rkey: c2, value: { id: rb-c2, title: "Rain barrels carry the garden through August", domain: water, public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-11", createdAt: "2026-11-11T09:00:00Z" } }
+  "example.riverbend.kb.signal":
+    - { rkey: s1, value: { id: rb-s1, title: "More neighbours asking for plots", domain: kitchens, public_use: source-linked-unreviewed, createdAt: "2026-11-27T09:00:00Z" } }
+  "example.riverbend.kb.resource":
+    - { rkey: r1, value: { id: rb-r1, title: "Planting plan for the north beds", domain: seeds, url: "https://library.riverbend.example/files/planting-plan", public_use: reviewed-for-explanation, maturity: reviewed, last_reviewed: "2026-11-08", createdAt: "2026-11-08T09:00:00Z" } }
+    - { rkey: r2, value: { id: rb-r2, title: "A held note, never drawn", domain: water, public_use: reviewed-for-explanation, maturity: held, createdAt: "2026-11-07T09:00:00Z" } }
+  "network.cosmik.collection":
+    - { rkey: rl1, value: { name: "On water" } }
+    - { rkey: rl2, value: { name: "Soil reading" } }
+  "network.cosmik.card":
+    - { rkey: k1, value: { type: URL, content: { url: "https://wetlands.example/guide", metadata: { title: "A guide to small wetlands" } } } }
+    - { rkey: k2, value: { type: URL, content: { url: "https://rainwater.example/storing", metadata: { title: "Storing rainwater safely" } } } }
+    - { rkey: k3, value: { type: URL, content: { url: "https://soilclub.example/living-soil", metadata: { title: "What lives in soil" } } } }
+    - { rkey: k4, value: { type: URL, content: { url: "https://compost.example/hot-and-cold" } } }
+  "network.cosmik.collectionLink":
+    - { rkey: cl1, value: { collection: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.collection/rl1" }, card: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.card/k1" }, addedBy: did:plc:riverbendgardens22222222, addedAt: "2026-11-26T10:00:00Z" } }
+    - { rkey: cl2, value: { collection: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.collection/rl1" }, card: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.card/k2" }, addedBy: did:plc:riverbendgardens22222222, addedAt: "2026-11-19T10:00:00Z" } }
+    - { rkey: cl3, value: { collection: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.collection/rl2" }, card: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.card/k3" }, addedBy: did:plc:riverbendgardens22222222, addedAt: "2026-11-24T10:00:00Z" } }
+    - { rkey: cl4, value: { collection: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.collection/rl2" }, card: { uri: "at://did:plc:riverbendgardens22222222/network.cosmik.card/k4" }, addedBy: did:plc:riverbendgardens22222222, addedAt: "2026-11-12T10:00:00Z" } }
+  "cx.vmx.matadisco":
+    - { rkey: d1, value: { resource: "https://data.riverbend.example/rainfall/metadata.json", publishedAt: "2026-11-28T10:00:00Z", tags: [rainfall, river] } }
+    - { rkey: d2, value: { resource: "https://data.riverbend.example/harvest-log/metadata.json", publishedAt: "2026-11-14T10:00:00Z", tags: [harvest] } }
+    - { rkey: d3, value: { resource: "https://data.riverbend.example/soil-tests/metadata.json", publishedAt: "2026-10-30T10:00:00Z", tags: [soil, beds] } }
+
+# What GitHub's API answers for the repository a build board names (the request goes to api.github.com; the answer is this).
+github:
+  repo: { private: false, html_url: "https://code.estuary.example/tidepool", full_name: estuary/tidepool, license: { spdx_id: MIT } }
+  release: { tag_name: v0.4.0, published_at: "2026-11-20T12:00:00Z", html_url: "https://code.estuary.example/tidepool/releases/v0.4.0" }
+
+# co-fund's built dataset: funders, pools and open calls, each as read from its own public pages. No amount, no person.
+funding:
+  funders:
+    - { name: Lowland Seed Fund, status: reviewed, homepage: "https://lowlandseed.example", source: "https://lowlandseed.example/about", retrieved_at: "2026-11-25" }
+    - { name: Tidewater Trust, status: reviewed, homepage: "https://tidewater.example", source: "https://tidewater.example", retrieved_at: "2026-11-25" }
+  pools:
+    - { name: Shared Soil Pool, status: reviewed, homepage: "https://sharedsoil.example", source: "https://sharedsoil.example/pool", retrieved_at: "2026-11-26" }
+    - { name: Gardens Round, status: reviewed, homepage: "https://gardensround.example", source: "https://gardensround.example", retrieved_at: "2026-11-26" }
+    - { name: "A withdrawn pool, never drawn", status: reviewed, withdrawn_at: "2026-11-20", source: "https://withdrawn.example" }
+  calls:
+    open:
+      - { title: Spring call for seed libraries, status: reviewed, url: "https://lowlandseed.example/calls/spring", closes: "2096-03-01", source: "https://lowlandseed.example/calls", retrieved_at: "2026-11-27" }
