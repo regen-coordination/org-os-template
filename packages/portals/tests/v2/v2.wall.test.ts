@@ -1,0 +1,120 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { buildParts, buildWall, type NameCheck, type WallDeps } from '@org-os/portals/wall'
+import type { AccountReader } from '@org-os/portals/sources/account'
+import { mkdtempSync } from './made.ts'
+
+/** The engine's wall, tested on its own (item 7b, 16 Dec 2026): handed an invented account reader and an invented name check, a
+ *  function here and never a people file. The Hub's own tests of a wall stay where they are, through the Hub's reader and check.
+ *  Every account, host, note and name is invented; no fetch is made: the reader answers, and a fetch would throw. */
+const DID = `did:plc:${'exampleengine'.padEnd(24, 'a')}`, PDS = 'https://pds.example.org', KB = 'org.example.seeds.kb'
+const note = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', ...o })
+type Held = Record<string, Record<string, unknown>[]>
+const HELD: Held = { [`${KB}.resource`]: [note('a', { domain: 'soil' }), note('b', { domain: 'soil', last_reviewed: '2026-12-01' }), note('q', { domain: 'soil', title: 'Ada Quillfeather speaks' }), note('c', { domain: 'seed' })] }
+
+/** An invented reader of a group's own server: what the account holds, a collection a page at a time, and what it was asked. */
+function account(held: Held = HELD, o: { profile?: boolean; problem?: string } = {}) {
+  const all: Held = { ...(o.profile === false ? {} : { 'app.certified.actor.organization': [{ displayName: 'Example Seed Library' }] }), ...held }, asked: string[] = []
+  const reader: AccountReader = {
+    async resolveDid(did) { asked.push(`resolve ${did}`); return o.problem ? { problem: o.problem } : did === DID ? { pds: PDS } : { problem: 'Not read: no such account.' } },
+    async json(url) {
+      asked.push(url)
+      const u = new URL(url), q = u.searchParams
+      if (u.pathname.endsWith('describeRepo')) return { json: { did: DID, collections: Object.keys(all) } }
+      const c = q.get('collection')!, from = Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
+      return { json: { records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${DID}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) } }
+    },
+    pageLimit: 100, listMaxBytes: 1024 * 1024,
+  }
+  return { reader, asked }
+}
+/** The invented name check: a title or a caveat that names the invented person is not drawn. */
+const noAda: NameCheck = t => !/quillfeather/i.test(t ?? '')
+const offline = (() => { throw new Error('the engine fetched: it reads only through the reader it is handed') }) as unknown as typeof fetch
+const repo = () => mkdtempSync(join(tmpdir(), 'portals-wall-'))
+const file = (boards: string) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'x')
+const SUBJECTS = (page = false) => `  - kind: collections\n    heading: What it knows\n${page ? '    page: true\n' : ''}    source: { account: { did: "${DID}", subjects: 1, limit: 1 } }\n`
+const NOTES = `  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${DID}", limit: 10 } }\n`
+const NO_NOTES = parseWallConfig('portal: 2\nstarter: collection\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: links\n    source: { list: [{ title: One }] }\n', 'x')
+const deps = (o: Partial<WallDeps> = {}): WallDeps => ({ fetch: offline, reader: account().reader, ...o })
+
+describe('the engine\'s wall and its name check', () => {
+  it('with no name check handed in, a board that draws notes is refused, and the refusal repeats no title', async () => {
+    const said = await buildWall(repo(), file(NOTES), deps()).then(() => 'built', e => String((e as Error).message))
+    expect(said).toContain('a board that draws notes needs a name check, and this build was given none: no note is drawn')
+    expect(said).not.toMatch(/Note [abc]|Quillfeather/)
+  })
+
+  it('the check handed in is the one used: what it refuses is not drawn, and what it lets through is', async () => {
+    const kept = JSON.stringify(await buildWall(repo(), file(NOTES), deps({ names: () => noAda })))
+    expect(kept).not.toContain('Quillfeather')
+    for (const t of ['Note a', 'Note b', 'Note c']) expect(kept).toContain(t)
+    const other = JSON.stringify(await buildWall(repo(), file(NOTES), deps({ names: () => t => t !== 'Note a' })))
+    expect(other).not.toContain('Note a'); expect(other).toContain('Ada Quillfeather speaks')
+  })
+
+  it('is made once for the whole page, and only when a board draws notes', async () => {
+    let made = 0
+    const names = () => { made += 1; return noAda }
+    await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ names }))
+    expect(made).toBe(1)
+    made = 0
+    const m = await buildWall(repo(), NO_NOTES, deps({ names }))
+    expect(made).toBe(0); expect(m.boards).toHaveLength(1)
+    expect((await buildWall(repo(), NO_NOTES, deps())).boards, 'a page that draws no note needs no check at all').toHaveLength(1)
+  })
+
+  it('a caveat in the file that the check refuses stops the build; one it lets through does not', async () => {
+    const shelves = (caveat: string) => parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nshelves: ${JSON.stringify([{ name: 'Soil', notes: [{ title: 'Soil notes', library: 'Example Library', how: 'site', read: '2026-11-28', href: 'https://library.example.org/soil', caveat }] }])}\nboards:\n  - { kind: collections, source: { shelves: true } }\n`, 'x')
+    await expect(buildWall(repo(), shelves('Read with Ada Quillfeather.'), deps({ names: () => noAda }))).rejects.toThrow('a note\'s caveat names somebody, or states an amount: it is not shown')
+    await expect(buildWall(repo(), shelves('Read from one farm only.'), deps({ names: () => noAda }))).resolves.toBeDefined()
+  })
+})
+
+describe('the engine\'s wall and its account reader', () => {
+  it('reads an account only through the reader it is handed: the account is resolved, then asked what it holds', async () => {
+    const a = account()
+    const m = await buildWall(repo(), file(NOTES), deps({ reader: a.reader, names: () => noAda }))
+    expect(m.boards).toHaveLength(1)
+    expect(a.asked[0]).toBe(`resolve ${DID}`)
+    expect(a.asked.some(u => u.startsWith(`${PDS}/xrpc/com.atproto.repo.describeRepo?`))).toBe(true)
+    expect(a.asked.filter(u => !u.startsWith('resolve ')).every(u => u.startsWith(`${PDS}/xrpc/`))).toBe(true)
+  })
+
+  it('what the reader says is wrong is said, and nothing of the account is drawn', async () => {
+    const a = account(HELD, { problem: 'Not read: the example directory has no such account.' })
+    await expect(buildWall(repo(), file(NOTES), deps({ reader: a.reader, names: () => noAda }))).rejects.toThrow(`account ${DID}: Not read: the example directory has no such account.`)
+  })
+
+  it('an account with no organisation\'s profile is refused; a preview takes the file\'s name, and says so once', async () => {
+    const bare = () => account(HELD, { profile: false }).reader
+    await expect(buildWall(repo(), file(NOTES), deps({ reader: bare(), names: () => noAda }))).rejects.toThrow('not an organisation\'s account')
+    const said: string[] = []
+    await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ reader: bare(), names: () => noAda, preview: true, say: s => { said.push(s) } }))
+    expect(said.filter(s => s.startsWith('no profile on the account yet'))).toHaveLength(1)
+  })
+
+  it('an account is read once, for the page\'s boards and a board\'s own page', async () => {
+    const a = account(), r = repo(), text = file(SUBJECTS(true) + NOTES), d = deps({ reader: a.reader, names: () => noAda, accounts: new Map() })
+    const parts = await buildParts(r, text, await buildWall(r, text, d), d)
+    expect(parts).toHaveLength(1)
+    expect(a.asked.filter(u => u.includes('describeRepo'))).toHaveLength(1)
+    expect(JSON.stringify(parts)).not.toContain('Quillfeather')
+  })
+})
+
+describe('the engine\'s wall and a members\' board', () => {
+  const text = parseWallConfig('portal: 2\nstarter: group\ntheme: plain\ncopy: { title: X, headline: Y }\nboards:\n  - kind: cards\n    layer: member\n    source: { members: roster }\n  - kind: links\n    source: { list: [{ title: One }] }\n', 'x')
+  it('on a public page, is dropped before its source is read', async () => {
+    let read = 0
+    const m = await buildWall(repo(), text, deps({ members: () => { read += 1; return [] } }))
+    expect(read).toBe(0); expect(m.boards.map(b => b.kind)).toEqual(['links'])
+  })
+  it('on the members\' page, is read through the reader it is handed', async () => {
+    let read = 0
+    await buildWall(repo(), text, deps({ audience: 'members', members: () => { read += 1; return [] } }))
+    expect(read).toBe(1)
+  })
+})
