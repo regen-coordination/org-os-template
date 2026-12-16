@@ -41,7 +41,8 @@
     "./installed": "./src/installed.ts"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --import ../toolkit-framework/scripts/no-network-setup.mjs --test \"tests/*.test.ts\" && vitest run"
+    "test": "node --experimental-strip-types --import ./scripts/no-network-setup.mjs --test \"tests/*.test.ts\" && vitest run",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "yaml": "^2.6.0"
@@ -53,6 +54,7 @@
   "devDependencies": {
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "typescript": "5.9.3",
     "vite": "6.4.3",
     "vitest": "3.2.7"
   }
