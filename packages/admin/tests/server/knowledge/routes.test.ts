@@ -89,6 +89,12 @@ describe('the prepared-edit routes', () => {
     expect(instance.snapshot()).toEqual(before)
   })
 
+  it('the repository it snapshots runs no background maintenance, so nothing comes or goes under .git on its own', () => {
+    instance = asGitRepo(makeKmsInstance())
+    const get = (key: string) => execFileSync('git', ['-C', instance!.dir, 'config', '--get', key], { encoding: 'utf8' }).trim()
+    expect([get('maintenance.auto'), get('gc.auto')]).toEqual(['false', '0'])
+  })
+
   it('refuses a body that is not an edit, in one sentence', async () => {
     instance = asGitRepo(makeKmsInstance())
     const res = await app(instance.dir).request('/api/knowledge/entry/encyclopedia-entry/living-mulch/prepare', {

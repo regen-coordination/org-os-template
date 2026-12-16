@@ -142,6 +142,10 @@ export function asGitRepo(i: FixtureInstance, email = 'test@local'): FixtureInst
   git('init', '-q', '-b', 'main')
   git('config', 'user.email', email)
   git('config', 'user.name', 'Test')
+  // No background work: git's auto maintenance and gc write under .git (objects/maintenance.lock) after a commit, on
+  // their own time, and a test that snapshots the repository would see a file come and go (routes.test.ts, 16 Dec 2026).
+  git('config', 'maintenance.auto', 'false')
+  git('config', 'gc.auto', '0')
   git('add', '-A')
   git('commit', '-q', '-m', 'the canon as it was')
   return i
