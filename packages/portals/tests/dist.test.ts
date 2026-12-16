@@ -145,6 +145,22 @@ test('dist: assets (the fonts with their licences), starters and WORDS.md are th
   assert.match(readFileSync(join(out, 'LICENSE'), 'utf8'), /^MIT License/)
 })
 
+test('dist: the README installs the versions this build writes: the engine at its own, the show rule and the core at theirs', () => {
+  const pkg = json(join(out, 'package.json')) as { version: string, dependencies: Record<string, string> }
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  const want: Record<string, string> = { '@org-os/portals': pkg.version }
+  for (const [n, range] of Object.entries(pkg.dependencies)) if (n.startsWith('@org-os/')) want[n] = range.replace(/^\^/, '')
+  const installed = [...readme.matchAll(/portals-v(\d+\.\d+\.\d+)\/org-os-([a-z-]+)-(\d+\.\d+\.\d+)\.tgz/g)]
+  assert.deepEqual([...new Set(installed.map(m => `@org-os/${m[2]}`))].sort(), Object.keys(want).sort(), 'each of the three is installed')
+  for (const [, release, name, version] of installed) {
+    assert.equal(version, want[`@org-os/${name}`], `org-os-${name}-${version}.tgz is the version this build names`)
+    assert.equal(release, version, `org-os-${name}-${version}.tgz is read from its own release`)
+  }
+  assert.ok(readme.includes(`this package from ${pkg.version}`), 'the quickstart says which release this package is read from')
+  const said = [...new Set(readme.match(/\b\d+\.\d+\.\d+\b/g) ?? [])]
+  assert.deepEqual(said.filter(v => !Object.values(want).includes(v)), [], 'no other version is named anywhere in it')
+})
+
 test('dist: the published README is the reader\'s (README.dist.md): no line of this folder\'s tables, no commit, the six looks and the quickstart', async () => {
   const published = readFileSync(join(out, 'README.md'), 'utf8')
   assert.equal(published, readFileSync(join(HERE, 'README.dist.md'), 'utf8'))

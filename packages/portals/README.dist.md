@@ -7,13 +7,13 @@ every boundary the group drew around its members, and is built as plain static f
 ## Quickstart
 
 In an empty folder, with Node 22.13 or later. Until the packages are on npm, they install from the portals repository's
-release pages: this package from 0.1.1, the show rule and the core from 0.1.0, which they are still at.
+release pages: this package from 0.2.0, the show rule and the core from 0.1.0, which they are still at.
 
 ```bash
 R=https://github.com/luizfernandosg/portals/releases/download
 npm init -y
 npm install $R/portals-v0.1.0/org-os-atproto-core-0.1.0.tgz $R/portals-v0.1.0/org-os-show-rule-0.1.0.tgz \
-  $R/portals-v0.1.1/org-os-portals-0.1.1.tgz
+  $R/portals-v0.2.0/org-os-portals-0.2.0.tgz
 npx portals new our-page --starter group --account <your organisation's DID>
 touch names.txt
 npx portals build our-page --out site --names names.txt --preview
@@ -27,9 +27,9 @@ same line without `--preview`) needs the organisation's profile record on the ac
 copied into the build; an empty file checks against none. `new` does not write it.
 
 Each starter's `new` prints its own line: `library` builds as it is; `collection` adds `--index <the index folder>`;
-`network` adds `--index` and `--leave-off <the leave-off list>`, and before it is published its file's `leave_off`
-needs the address of a page where a group can ask not to be shown; `project` needs an org-os instance (`--repo
-<folder>`). The index snapshot is made by the index in the portals repository, not yet packaged.
+`network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
+its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
+instance (`--repo <folder>`). The index snapshot is made by the index in the portals repository, not yet packaged.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
@@ -64,6 +64,7 @@ It says why, writes nothing and exits 1 (2 for a command it does not understand)
 
 ## Node, licence, code
 
-Node 22.13 or later. MIT (`LICENSE`). The code, its issues and its roadmap are in the portals repository,
-https://github.com/luizfernandosg/portals; the engine is built and tested inside org-os, where it lives for now, and
-published from there.
+Node 22.13 or later. MIT (`LICENSE`). The fonts are under the SIL Open Font License; their licence texts ship in
+`assets/fonts/`, and a static build carries each kept font's licence beside it. The code, its issues and its roadmap are
+in the portals repository, https://github.com/luizfernandosg/portals; the engine is built and tested inside org-os,
+where it lives for now, and published from there.
