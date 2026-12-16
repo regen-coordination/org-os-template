@@ -21,6 +21,9 @@ export interface AccountReader {
   resolveDid(did: string, guard: AccountGuard): Promise<{ pds: string } | { problem: string }>
   /** One answer read as JSON, under the guard: only public addresses, no redirect, a size cap, the time limit. */
   json(url: string, guard: AccountGuard, opts: { maxBytes: number; signal?: AbortSignal }): Promise<{ json: unknown } | { text: string } | { problem: string }>
+  /** One answer read as its bytes, under the same guard, with the type it says: a dataset's preview (line e, phase B).
+   *  Optional: a reader without it gives a page no previews. */
+  bytes?(url: string, guard: AccountGuard, opts: { maxBytes: number; signal?: AbortSignal }): Promise<{ bytes: Uint8Array; type: string | null } | { problem: string }>
   /** The records asked for in one page, and the most bytes one list's answer may hold. */
   pageLimit: number
   listMaxBytes: number
