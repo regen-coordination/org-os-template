@@ -27,6 +27,23 @@ const code = Object.entries(source.exports).filter(([, f]) => /\.tsx?$/.test(f))
 const carried = Object.entries(source.exports).filter(([, f]) => !/\.tsx?$/.test(f))
 const values = (mod: Record<string, unknown>) => Object.fromEntries(Object.entries(mod).map(([k, v]) => [k, typeof v === 'function' ? `function ${v.name}` : v]))
 
+/** Each seam that leaves the engine's folder, with its template beside it: `src/<seam>.ts` and `src/<seam>.dist.ts.in`. */
+const SEAMS = readdirSync(join(HERE, 'src')).filter(f => f.endsWith('.dist.ts.in')).map(f => f.replace(/\.dist\.ts\.in$/, '')).sort()
+/** A seam's lines: the names each exports, and where from. */
+const lines = (text: string) => [...text.matchAll(/^export \{([^}]*)\} from '([^']+)'$/gm)].map(m => ({ names: m[1]!.split(',').map(s => s.trim()).filter(Boolean), from: m[2]! }))
+/** The @org-os packages the templates name, as the published package depends on them. */
+const OURS = [...new Set(SEAMS.flatMap(s => lines(readFileSync(join(HERE, 'src', `${s}.dist.ts.in`), 'utf8')).map(l => l.from.split('/').slice(0, 2).join('/'))))].sort()
+/** A source seam's path into a sibling package (`../../show-rule/src/caveat.mjs`) as the name that package exports it by. */
+const named = (path: string) => {
+  const m = /^\.\.\/\.\.\/([\w-]+)\/src\/([\w-]+\.mjs)$/.exec(path)
+  assert.ok(m, `${path} is a path into a sibling package's src/`)
+  const exports = (json(join(HERE, '..', m[1]!, 'package.json')) as { exports: Record<string, string> }).exports
+  const part = Object.entries(exports).find(([, f]) => f === `./src/${m[2]}`)?.[0]
+  assert.ok(part !== undefined, `${m[1]} exports ${m[2]}`)
+  return `@org-os/${m[1]}${part.slice(1)}`
+}
+const CODE = ['src', 'bin'].filter(d => existsSync(join(HERE, d)))
+
 let base = '', nm = '', out = ''
 before(() => {
   base = mkdtempSync(join(tmpdir(), 'portals-dist-'))
@@ -35,44 +52,46 @@ before(() => {
   mkdirSync(join(nm, '@types'), { recursive: true })
   writeFileSync(join(base, 'package.json'), '{ "type": "module", "private": true }\n')
   execFileSync(process.execPath, [join(HERE, 'scripts/build-dist.mjs'), out], { stdio: 'pipe' })
-  execFileSync(process.execPath, [join(HERE, '../show-rule/scripts/build-dist.mjs'), join(nm, '@org-os', 'show-rule')], { stdio: 'pipe' })
+  for (const name of OURS) execFileSync(process.execPath, [join(HERE, '..', name.slice('@org-os/'.length), 'scripts/build-dist.mjs'), join(nm, name)], { stdio: 'pipe' })
   for (const p of ['react', 'react-dom', 'yaml']) symlinkSync(join(HERE, 'node_modules', p), join(nm, p), 'dir')
   for (const p of ['react', 'react-dom']) symlinkSync(join(HERE, 'node_modules/@types', p), join(nm, '@types', p), 'dir')
   symlinkSync(join(ROOT, 'node_modules/@types/node'), join(nm, '@types', 'node'), 'dir')
 })
 after(() => rmSync(base, { recursive: true, force: true }))
 
-test('dist seam: the template\'s lines are the source seam\'s, one for one, each path turned into the show rule\'s name for it', () => {
-  const lines = (text: string) => [...text.matchAll(/^export \{([^}]*)\} from '([^']+)'$/gm)].map(m => ({ names: m[1]!.split(',').map(s => s.trim()).filter(Boolean), from: m[2]! }))
-  const src = lines(readFileSync(join(HERE, 'src/showRule.ts'), 'utf8'))
-  const tpl = lines(readFileSync(join(HERE, 'src/showRule.dist.ts.in'), 'utf8'))
-  assert.ok(src.length >= 5, 'the source seam has its lines')
-  assert.deepEqual(tpl.map(l => l.names), src.map(l => l.names))
-  const named = (path: string) => { const f = /^\.\.\/\.\.\/show-rule\/src\/([\w-]+)\.mjs$/.exec(path)?.[1]; return f === 'index' ? '@org-os/show-rule' : `@org-os/show-rule/${f}` }
-  assert.deepEqual(tpl.map(l => l.from), src.map(l => named(l.from)))
-  const exported = Object.keys((json(join(HERE, '../show-rule/package.json')) as { exports: Record<string, string> }).exports).map(k => `@org-os/show-rule${k.slice(1)}`)
-  for (const l of tpl) assert.ok(exported.includes(l.from), `${l.from} is a path the show rule exports`)
+test('dist seams: there is the show rule\'s, and each template\'s lines are its seam\'s, one for one, each path turned into the name it is exported by', () => {
+  assert.ok(SEAMS.includes('showRule'), 'the show rule\'s seam has its template')
+  for (const seam of SEAMS) {
+    const src = lines(readFileSync(join(HERE, 'src', `${seam}.ts`), 'utf8'))
+    const tpl = lines(readFileSync(join(HERE, 'src', `${seam}.dist.ts.in`), 'utf8'))
+    assert.ok(src.length >= 1, `${seam}: the source seam has its lines`)
+    assert.deepEqual(tpl.map(l => l.names), src.map(l => l.names), seam)
+    assert.deepEqual(tpl.map(l => l.from), src.map(l => named(l.from)), seam)
+  }
 })
 
-test('dist seam: the published seam exports exactly the names the source seam does, with the same values', async () => {
-  const built = await import(pathToFileURL(join(out, 'src/showRule.js')).href) as Record<string, unknown>
-  const src = await import('../src/showRule.ts') as Record<string, unknown>
-  assert.deepEqual(Object.keys(built).sort(), Object.keys(src).sort())
-  assert.deepEqual(values(built), values(src))
-  assert.doesNotMatch(readFileSync(join(out, 'src/showRule.js'), 'utf8'), /\.\.\/\.\.\/show-rule/)
+test('dist seams: each published seam exports exactly the names its source seam does, with the same values', async () => {
+  for (const seam of SEAMS) {
+    const built = await import(pathToFileURL(join(out, 'src', `${seam}.js`)).href) as Record<string, unknown>
+    const src = await import(pathToFileURL(join(HERE, 'src', `${seam}.ts`)).href) as Record<string, unknown>
+    assert.ok(Object.keys(src).length > 0, seam)
+    assert.deepEqual(Object.keys(built).sort(), Object.keys(src).sort(), seam)
+    assert.deepEqual(values(built), values(src), seam)
+    assert.doesNotMatch(readFileSync(join(out, 'src', `${seam}.js`), 'utf8'), /\.\.\/\.\.\//, seam)
+  }
 })
 
 test('dist: nothing built names a \'.ts\' file or a path leaving the package; every package it names is in the package file', () => {
   const pkg = json(join(out, 'package.json')) as { dependencies: Record<string, string>, peerDependencies: Record<string, string> }
   const named = new Set<string>()
-  for (const f of filesOf(join(out, 'src'))) {
+  for (const f of CODE.flatMap(d => filesOf(join(out, d)).map(f => join(d, f)))) {
     assert.match(f, /\.(js|d\.ts)$/, f)
-    for (const s of specifiers(readFileSync(join(out, 'src', f), 'utf8'))) {
+    for (const s of specifiers(readFileSync(join(out, f), 'utf8'))) {
       if (s.startsWith('node:')) continue
       if (s.startsWith('.')) {
         assert.doesNotMatch(s, /\.tsx?$/, `${f}: ${s}`)
-        assert.ok(!relative(join(out, 'src'), join(out, 'src', dirname(f), s)).startsWith('..'), `${f}: ${s}`)
-        assert.ok(existsSync(join(out, 'src', dirname(f), s)), `${f}: ${s} was written`)
+        assert.ok(!relative(out, join(out, dirname(f), s)).startsWith('..'), `${f}: ${s}`)
+        assert.ok(existsSync(join(out, dirname(f), s)), `${f}: ${s} was written`)
       } else named.add(s.startsWith('@') ? s.split('/').slice(0, 2).join('/') : s.split('/')[0]!)
     }
   }
@@ -89,7 +108,7 @@ test('dist: the published package file', () => {
   assert.equal(pkg.publishConfig, undefined)
   assert.deepEqual(pkg.engines, { node: '>=22.13.0' })
   assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'WORDS.md'])
-  assert.deepEqual(pkg.dependencies, { '@org-os/show-rule': '^0.1.0', yaml: source.dependencies.yaml })
+  assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, '^0.1.0'])), yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
   assert.deepEqual(Object.keys(pkg.exports), Object.keys(source.exports))
   for (const [part, file] of code) {
