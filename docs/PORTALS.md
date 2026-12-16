@@ -2,6 +2,8 @@
 
 A portal is a web page that shows part of your organisation's records to other people. It is built from the records you already keep. It adds no new data. The config file decides which records the portal holds; the view decides how much of that is shown.
 
+This page is about the first shape of portal file. The second shape (`portal: 2`, a wall of boards), and what it can draw in this release, is described in [`packages/portals/README.md`](../packages/portals/README.md).
+
 A portal can have two views:
 
 - **public**: the open view, for anyone. It holds only what is confirmed and reviewed: a record its people have said yes to and that you have reviewed, and a person only with their own yes.

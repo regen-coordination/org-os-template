@@ -232,6 +232,11 @@ packages" instead of failing to load.
 - `portal publish <name> --dry-run` shows the record readers would find the portal by (`site.standard.publication`), as the group would write it to its own account. Nothing sends it.
   A portal's file may keep the record's address (`publication`), so that publishing again updates the same record.
 - A note read from the group's own account leads to its page where its record names one (`commons_page`), and a resource to its address. The build says how many notes have no link.
+- **Reading lists and datasets from the group's own account.** A links board with `reads: reading-lists` draws the group's Semble lists, flat, each item with its list's name; a cards board
+  with `reads: datasets` draws its Matadisco records. A static build copies in a dataset's preview picture (png, jpeg, webp, gif or avif, up to 512 KB, never svg); the Hub's live page passes none on.
+  A read stops at 1,000 records and says so. What the name check refuses is left out and counted in a build line that never repeats it.
+- **`npm run portal -- tile <build folder> --out <empty folder> --name <name>`** writes a finished build's Web Tile into a folder. It publishes nothing and writes no record, and says each time
+  that a tile's containment is complete only in Chromium.
 - **A preview of a group whose account has no organisation's profile yet** takes the name from the portal's file, and says "no profile on the account yet". A public build still refuses it.
 
 **Changed**

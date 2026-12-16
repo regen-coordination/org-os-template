@@ -1,9 +1,35 @@
 # @org-os/portals
 
-The portals engine as its own package (line c, step c: `docs/temp/2026-12-08-portals-taskforce/STEP-C-package.md` in
-lf-work-os). What a page may show is decided by `@org-os/show-rule`, imported, never copied or passed in. Since line d
-the Hub reaches it only by its name (`@org-os/portals`, a package beside admin: `file:../portals`), and only the parts
-its `package.json` lists under `exports`.
+The portals engine as its own package. What a page may show is decided by `@org-os/show-rule`, imported, never copied or
+passed in. The Hub reaches the engine only by its name (`@org-os/portals`, a package beside admin: `file:../portals`), and
+only the parts its `package.json` lists under `exports`. It ships inside org-os at `packages/portals`; it is not published
+on its own (`0.0.0`, private).
+
+## What works in org-os 0.8.0
+
+- **A portal file** (`portals/<name>.yaml`, `portal: 2`) builds a wall of boards, for the Hub's own page or as plain files
+  (`npm run portal -- build <name> --static`).
+- **A page from one account**, with no library on the machine that builds it: `npm run portal -- new <name> --starter group
+  --account <did>` writes it. It draws the group's notes by subject, the ones reviewed lately, and a table of every note it
+  may show.
+- **Reading lists and datasets** from the same account: a links board with `reads: reading-lists` draws the group's Semble
+  lists, flat, each item with its list's name; a cards board with `reads: datasets` draws its Matadisco records. A dataset's
+  preview picture is copied into a static build only (png, jpeg, webp, gif or avif, up to 512 KB; never svg); the Hub's live
+  page passes no picture on. A read stops at 1,000 records and says so.
+- **A Web Tile, written to a folder only**: `npm run portal -- tile <build folder> --out <empty folder> --name <name>` packs
+  a finished build as a tile. It publishes nothing and writes no record to any account. Each time it says: "A tile's
+  containment is complete only in Chromium: in Firefox and Safari, what a tile is handed can reach its author."
+- **English only.** A portal file may say `lang: en`; another language is refused by name. The words a translation fills in
+  are listed in `WORDS.md`.
+
+## What does not, yet
+
+- No language but English.
+- The engine publishes nothing: no tile is posted and no record is written to an account. (`portal publish` sends the older
+  first shape to Cloudflare Pages, and is described in `docs/PORTALS.md`; do not publish a members' view with this release.)
+- A public build of an account with no organisation's profile is refused; it can be previewed.
+- A members' board may name the AT Proto space it will read; nothing reads it yet.
+- The engine is not a package on npm, and its command (`npm run portal`) and its page's stylesheet are still the Hub's.
 
 ## Its install
 
