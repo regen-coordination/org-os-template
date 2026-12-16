@@ -1,0 +1,9 @@
+portal: 2
+starter: project
+theme: linen
+copy: { title: Tidepool, headline: "A small tool for keeping a garden's records as files." }
+boards:
+  - kind: offer
+    source: { list: [{ title: "Records a group owns", text: "Plain files, kept where the group keeps them." }] }
+publish: { url: "https://tidepool.example/" }
+audience: public

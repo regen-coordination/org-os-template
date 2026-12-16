@@ -1,0 +1,8 @@
+portal: 2
+starter: library
+theme: meadow
+copy: { title: Riverbend Library, headline: "What the garden knows, note by note." }
+boards:
+  - kind: collections
+    source: { library: { own: true, limit: 50 } }
+audience: public

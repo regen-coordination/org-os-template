@@ -1,0 +1,35 @@
+# The invented instance's own notes of this kind (its home records).
+{
+ "entries": {
+  "rb-1": {
+   "id": "rb-1",
+   "title": "How the garden shares its water",
+   "domain": "river-water",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-25"
+  },
+  "rb-2": {
+   "id": "rb-2",
+   "title": "Our seed calendar",
+   "domain": [
+    "seed-keeping",
+    "river-water"
+   ],
+   "public_use": "reviewed-for-guidance",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-21"
+  },
+  "rb-3": {
+   "id": "rb-3",
+   "title": "Composting with the kitchen next door",
+   "domain": "soil",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "reviewed",
+   "ai_assisted": true,
+   "last_reviewed": "2026-11-18"
+  }
+ }
+}
