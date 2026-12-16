@@ -5,5 +5,5 @@
   "type": "module",
   "description": "The shared AT Proto core: one guarded reader for public addresses and accounts. kms and the Hub call it.",
   "exports": { ".": "./src/reader.mjs" },
-  "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test" }
+  "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test", "build:dist": "node scripts/build-dist.mjs" }
 }
