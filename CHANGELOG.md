@@ -6,6 +6,23 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine in a browser
+
+- A page can be drawn, and its files made, in a browser, from the published package: `@org-os/portals/browser`. Nothing it
+  reaches imports a Node module or uses a Node global, and a test walks every import to hold that.
+- It reads an account through a reader of its own over the page's fetch: https only, a host name and never an address
+  nor a name no public host has, no redirect followed, no credentials, ten seconds, and the size cap read off the stream,
+  with the same limits and sentences as the core's. A browser cannot ask what a name resolves to, so a public name whose
+  address is a private one is asked all the same; the command and the Hub still refuse it.
+- `buildInMemory` makes the same files `portals build` writes, as bytes, byte for byte: a test builds the same invented
+  pages both ways and compares each file's sha256. A board that reads an org-os folder's own files is left out of a page
+  made in a browser, and said.
+- The starters, the stylesheets, the globe, the fonts and their licences are exported by their own paths, and a starter
+  is filled in a browser as `portals new` fills it.
+- A static build carries each kept font's licence text beside it.
+- The sentence said when a preview is built from an account with no organisation profile is an entry of the words list.
+- `portals new` prints the `leave_off` sentence for a collection as it does for a network.
+
 ### The portals engine: a command of its own
 
 - A group can build its page without the Hub: `portals new`, `portals build`, `portals tile` and `portals publish
