@@ -3,11 +3,11 @@
 import { isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './config.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, type Shelf, type WallConfig } from './shape.ts'
+import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
 import { readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
-import { readAccount, readAccountNotes, type AccountDeps, type AccountReader } from './sources/account.ts'
+import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
 import { wordsOf, type Words } from './words.ts'
@@ -47,6 +47,9 @@ export interface WallDeps {
   preview?: boolean
   /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
   accounts?: Map<string, Promise<RawRecord[]>>
+  /** A dataset's picture, for the static build only (line e, phase B): asked of each item a board draws that has one, it
+   *  answers the path of the copy it made in the build, or nothing. Not given (the Hub's live draw), no item has a picture. */
+  picture?: (preview: { url: string; mimeType: string }) => Promise<string | undefined>
   /** The words to draw in, handed in whole by whoever builds (a test of the words, p7D 16 Dec 2026): otherwise the file's
    *  `lang`, else English. A file's language is only ever one the engine has words in (shape.ts). */
   words?: Words
@@ -184,6 +187,33 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   let may: NameCheck | undefined
   // the check is asked for only when a board draws notes, as it always was: a page with none needs no people file
   const nameCheck = (): NameCheck => { if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws notes needs a name check, and this build was given none: no note is drawn`); return deps.names() }
+  // an account's reading lists or datasets (line e, phase B): the name check is asked for before anything is read, and what
+  // it refuses is left out before the limit is counted, and counted for whoever builds. The amount rule is the notes' own:
+  // on the group's own account a title that states one is drawn
+  const readsOf = async (reads: AccountReads, did: string, limit: number, heading: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
+    if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws ${reads === 'datasets' ? 'datasets' : 'reading lists'} needs a name check, and this build was given none: nothing of it is drawn`)
+    const ok = may ??= deps.names()
+    const kept = <T,>(all: [T, Admitted<WallItem>][], what: string, why: (its: string) => string) => {
+      const out = all.filter(([, i]) => ok(i.title) && (i.meta === undefined || ok(i.meta))), n = all.length - out.length
+      if (n > 0) deps.say?.(`“${heading}”: ${n} of the account's ${all.length.toLocaleString('en-GB')} ${what}s ${n === 1 ? 'is' : 'are'} not drawn: the name check refused ${why(n === 1 ? 'its' : 'their')}`)
+      return out.slice(0, limit)
+    }
+    const pair = <T,>(raw: T, why: Parameters<typeof admit>[0]): [T, Admitted<WallItem>][] => { const i = admit(why, raw, W); return i ? [[raw, i]] : [] }
+    if (reads === 'reading-lists') {
+      const links = (await readAccountReadingLists(did, reading)).flatMap(l => l.links.map(link => ({ list: l.name, link })))
+        .sort((a, b) => Date.parse(b.link.added) - Date.parse(a.link.added) || a.link.uri.localeCompare(b.link.uri))
+      return { items: kept(links.flatMap(x => pair(x, 'a reading list on the account')), 'link', its => `${its} title or ${its} list's name`).map(([, i]) => i) }
+    }
+    const { datasets, stopped } = await readAccountDatasets(did, reading)
+    // a tag the check refuses is left off its dataset, which stays
+    const shown = kept(datasets.map(d => ({ dataset: { ...d, ...(d.tags ? { tags: d.tags.filter(t => ok(t)) } : {}) } })).flatMap(x => pair(x, 'a dataset on the account')), 'dataset', its => `${its} address`)
+    const items: Admitted<WallItem>[] = []
+    for (const [raw, i] of shown) {
+      const at = raw.dataset.preview && deps.picture ? await deps.picture(raw.dataset.preview) : undefined
+      items.push(at ? admit('a dataset on the account', { ...raw, preview: at }, W)! : i)
+    }
+    return { items, ...(stopped ? { partial: W.newestOfRead(READS_MAX) } : {}) }
+  }
   // an account the file says is a test is called one wherever it is named, before anything of it is read
   if (config.testAccounts && deps.index?.withTests) {
     const { reader, missing } = deps.index.withTests(config.testAccounts)
@@ -239,6 +269,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding, W) }
     }
+    else if ('account' in s && s.account.reads) board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, base.heading)) }
     else if ('account' in s) {
       const { did, collection, limit } = s.account
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
@@ -276,7 +307,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     const caveats = W.unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
     if (caveats) board = { ...board, caveats }
     // what whoever builds a page from an account should know of its notes: counts, never a title
-    if ('account' in s && s.account.collection === undefined) {
+    if ('account' in s && s.account.collection === undefined && !s.account.reads) {
       const bare = here.filter(i => !cardOf(i)?.href && !i.href).length, sums = here.filter(i => statesAmount(noteTitle(i))).length
       if (bare > 0) deps.say?.(`“${base.heading}”: ${some(bare, 'note')} of ${here.length.toLocaleString('en-GB')} ${bare === 1 ? 'has' : 'have'} no link, because ${bare === 1 ? 'its record names' : 'their records name'} no page`)
       if (sums > 0) deps.say?.(`“${base.heading}”: ${some(sums, 'note')} whose title states an amount of money ${sums === 1 ? 'is' : 'are'} drawn, as on any group's own page`)
