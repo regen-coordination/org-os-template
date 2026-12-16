@@ -7,6 +7,10 @@ without it, a page is in English. A language the engine has no words in is refus
 What is not here is never translated: a group's own text (its page's title, headline and description, its boards'
 headings and leads, the line it gives for being left off), the titles of notes, and the names of groups and libraries.
 
+Nor is the text a starter, or *Begin from this*, writes into a new portal file (its first headline, headings and
+leads): it is English written into the group's own file, and from then on the group's own text. A language's starters
+are a later step.
+
 **How to read this list.**
 
 - A name with a dot is one part of a group of words: `card.library` is the word *Library* on a note's card.
