@@ -20,8 +20,10 @@ npx portals build our-page --out site --names names.txt --preview
 ```
 
 `new` writes the portal file, `portals/our-page.yaml`, in this folder, and prints the line that builds it. For a group,
-that line builds a **preview**. `site/` must be empty; the page lands there as plain static files. A public build (the
-same line without `--preview`) needs the organisation's profile record on the account, which org-os publishes.
+that line builds a **preview**. The folder `--out` names must be empty or not there yet. The page lands in a `site/`
+folder inside it, as plain static files: `<out>/site/` is the folder to host, here `site/site/`, with `index.html` at
+its top; nothing else is written into `<out>/`. A public build (the same line without `--preview`) needs the
+organisation's profile record on the account, which org-os publishes.
 
 `names.txt` holds one name or @handle a line that no title on the page may show. It stays on this machine and is never
 copied into the build; an empty file checks against none. `new` does not write it.
@@ -42,14 +44,14 @@ A page needs no particular host. A portal file can name only the address the pag
 publish: { url: https://our-group.example/ }
 ```
 
-Put the built folder on any static host at that address. `portals publish our-page --dry-run` shows the record readers
+Put `<out>/site/` on any static host at that address. `portals publish our-page --dry-run` shows the record readers
 would find the page by and says the page is the group's to host there; nothing is sent anywhere. `portals publish`
 without `--dry-run` refuses it: there is nowhere for it to send the page. A file can name a GitHub Pages repository
 instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
 
 When the file keeps its `publication`, the address of its record on the group's account
 (`at://<your organisation's DID>/site.standard.publication/<key>`), a public build also writes that address to
-`/.well-known/site.standard.publication`, as plain text, and one block in `_headers` asks the host to send it as text.
+`<out>/site/.well-known/site.standard.publication`, served as `/.well-known/site.standard.publication`, as plain text, and one block in `_headers` asks the host to send it as text.
 It is never in a preview. The file ties the page at that address to the record on the group's account, so a reader
 that finds the page can check whose it is: your host must serve it at exactly that path. Some static hosts leave out
 folders whose names begin with a dot; after uploading, open the address and see that it answers.

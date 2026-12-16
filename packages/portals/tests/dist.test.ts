@@ -173,6 +173,14 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(part.includes('your host must serve it'), 'that the host must serve it')
 })
 
+test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  assert.ok(readme.includes('`<out>/site/` is the folder to host, here `site/site/`, with `index.html` at\nits top'), 'the folder to host, for the quickstart\'s own line')
+  assert.ok(readme.includes('nothing else is written into `<out>/`'), 'nothing beside it')
+  assert.ok(readme.includes('Put `<out>/site/` on any static host at that address.'), 'the address-alone section names it too')
+  assert.ok(!readme.includes('the page lands there'), 'the old sentence, which put the page in <out>/ itself, is gone')
+})
+
 test('dist: the published README is the reader\'s (README.dist.md): no line of this folder\'s tables, no commit, the six looks and the quickstart', async () => {
   const published = readFileSync(join(out, 'README.md'), 'utf8')
   assert.equal(published, readFileSync(join(HERE, 'README.dist.md'), 'utf8'))
