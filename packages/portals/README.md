@@ -29,7 +29,8 @@ on its own (`0.0.0`, private).
   first shape to Cloudflare Pages, and is described in `docs/PORTALS.md`; do not publish a members' view with this release.)
 - A public build of an account with no organisation's profile is refused; it can be previewed.
 - A members' board may name the AT Proto space it will read; nothing reads it yet.
-- The engine is not a package on npm, and its command (`npm run portal`) and its page's stylesheet are still the Hub's.
+- The engine is not a package on npm yet. In this repository its command runs with tsx:
+  `npx tsx packages/portals/bin/portals.ts build <name> --out <empty folder> --names <file>`.
 
 ## Its install
 

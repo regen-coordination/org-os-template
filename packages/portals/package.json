@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "bin": {
+    "portals": "./bin/portals.ts"
+  },
   "exports": {
     "./model": "./src/model.ts",
     "./words": "./src/words.ts",
@@ -32,6 +35,9 @@
     "./build": "./src/build.ts",
     "./site": "./src/site.ts",
     "./tile/snapshot": "./src/tile/snapshot.ts",
+    "./tile/command": "./src/tile/command.ts",
+    "./reader": "./src/reader.ts",
+    "./cli": "./src/cli.ts",
     "./sources/account": "./src/sources/account.ts",
     "./sources/calendar": "./src/sources/calendar.ts",
     "./sources/development": "./src/sources/development.ts",
