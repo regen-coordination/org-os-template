@@ -312,6 +312,11 @@ packages" instead of failing to load.
   private repositories (`site/scripts/map-addresses.mjs`) holds hashes of their names, not the names.
   All of these stay in the repository's earlier history.
 
+### Fixed
+
+- `portal tile` packs a real build: a site's `_headers`, which every build writes, is left out of the tile and said,
+  where the tile refused the whole build.
+
 ## [0.7.7] — 2026-11-26
 
 **0.7.7 gives the network's records their real authority, `org.orgosnetwork`, and counts an instance's published address as its own.** The org-os network fixed its domain,

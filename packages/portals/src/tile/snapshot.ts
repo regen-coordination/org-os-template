@@ -54,7 +54,8 @@ function readBuild(dir: string): { files: { path: string; bytes: Uint8Array }[];
   const walk = (rel: string) => {
     for (const e of readdirSync(join(dir, rel), { withFileTypes: true })) {
       const path = rel ? `${rel}/${e.name}` : e.name
-      if (e.name.startsWith('.')) { left.push(path); continue }
+      // a dot file is not served, and _headers is what a server is told, not a file of the site: both left out, and said
+      if (e.name.startsWith('.') || path === '_headers') { left.push(path); continue }
       const stat = lstatSync(join(dir, path))
       if (stat.isSymbolicLink()) throw new Error(`${path}: a link to elsewhere; a tile carries only the build's own files`)
       if (stat.isDirectory()) { walk(path); continue }

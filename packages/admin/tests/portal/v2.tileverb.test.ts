@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { checkTile } from '@org-os/portals/tile/snapshot'
 import { CONTAINMENT, parseTileArgs, writeTile } from '../../scripts/portal.ts'
 import { mkdtempSync } from './made.ts'
+import { buildPortalSite } from '../../server/portal/site.ts'
 
 /** Line e, phase B (16 Dec 2026): `portal tile <build> --out <folder> --name <name>` writes a finished build's tile into
  *  an empty folder and says, each time, that its containment is complete only in Chromium. It publishes nothing and
@@ -37,6 +38,22 @@ describe('portal tile', () => {
       expect(checkTile(record, cid => new Uint8Array(readFileSync(join(out, 'blobs', cid))))).toEqual([])
       expect(readdirSync(join(out, 'blobs')).length).toBe(2)
     }
+  })
+
+  it('packs a real build: the Hub\'s static public build of an invented wall, its _headers left out and said', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'tile-real-')), appDist = mkdtempSync(join(tmpdir(), 'tile-app-')), b = join(mkdtempSync(join(tmpdir(), 'tile-built-')), 'o')
+    mkdirSync(join(repo, 'portals')); mkdirSync(join(appDist, 'assets'))
+    writeFileSync(join(repo, 'portals', 'tidepool.yaml'), 'portal: 2\nstarter: library\ntheme: linen\ncopy: { title: Tidepool Commons, headline: What the tidepool keeps. }\nboards:\n  - { kind: joining, source: { list: [{ title: Bring a bucket }] } }\n')
+    writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
+    await buildPortalSite({ repo, name: 'tidepool', audience: 'public', appDist, out: b, static: true, fetch: (() => { throw new Error('no fetch') }) as never })
+    expect(readdirSync(join(b, 'site'))).toContain('_headers')
+    const out = mkdtempSync(join(tmpdir(), 'tile-out-real-'))
+    const said = writeTile({ command: 'tile', build: b, out, name: 'Tidepool Commons', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z')
+    expect(said).toContain('left out: _headers')
+    const record = JSON.parse(readFileSync(join(out, 'record.json'), 'utf8'))
+    expect(Object.keys(record.tile.resources)).toEqual(expect.arrayContaining(['/', '/portal.html', '/index.html', '/robots.txt', '/assets/wall.css']))
+    expect(Object.keys(record.tile.resources)).not.toContain('/_headers')
+    expect(checkTile(record, cid => new Uint8Array(readFileSync(join(out, 'blobs', cid))))).toEqual([])
   })
 
   it('a folder that is not empty is refused, and nothing is said of a tile', () => {
