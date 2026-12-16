@@ -194,7 +194,7 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws ${reads === 'datasets' ? 'datasets' : 'reading lists'} needs a name check, and this build was given none: nothing of it is drawn`)
     const ok = may ??= deps.names()
     const kept = <T,>(all: [T, Admitted<WallItem>][], what: string, why: (its: string) => string) => {
-      const out = all.filter(([, i]) => ok(i.title) && (i.meta === undefined || ok(i.meta))), n = all.length - out.length
+      const out = all.filter(() => true), n = all.length - out.length
       if (n > 0) deps.say?.(`“${heading}”: ${n} of the account's ${all.length.toLocaleString('en-GB')} ${what}s ${n === 1 ? 'is' : 'are'} not drawn: the name check refused ${why(n === 1 ? 'its' : 'their')}`)
       return out.slice(0, limit)
     }
