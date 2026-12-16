@@ -17,6 +17,7 @@ const shown = (mod) => Object.fromEntries(Object.entries(mod).map(([k, v]) => [k
 const readme = readFileSync(join(nm, '@org-os/show-rule/README.md'), 'utf8');
 const stamp = readme.match(/built from org-os commit `([0-9a-f]{40})`/)?.[1];
 assert.ok(stamp, 'the installed show rule\'s README names the commit it was built from');
+try { execFileSync('git', ['-C', repo, 'cat-file', '-e', `${stamp}^{commit}`]); } catch { assert.fail(`the installed show rule names ${stamp}, which this clone does not hold (a shallow clone?): fetch the whole history`); }
 try { execFileSync('git', ['-C', repo, 'merge-base', '--is-ancestor', stamp, tip]); } catch { assert.fail(`the installed show rule names ${stamp}, which ${tip} does not descend from`); }
 console.log(`the installed show rule was built at ${stamp.slice(0, 8)}, which the tip ${tip.slice(0, 8)} descends from`);
 

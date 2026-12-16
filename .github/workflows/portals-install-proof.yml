@@ -43,7 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 10
+          # the whole history: the floor step asks whether the tip descends from the commit the published show rule names
+          fetch-depth: 0
           persist-credentials: false
 
       # The proof runs on never-merge commits above the tip it proves. The tip is the nearest commit that is not one of
