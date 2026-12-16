@@ -6,6 +6,18 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine: a publish with the address alone
+
+- A portal's file may give `publish: { url: https://… }` with no target: the page is the group's to host at that address,
+  on any static host. `publication:` is taken beside either form, and is still refused with no `publish` at all. With
+  `target: github-pages` the repository is required as before, and a repository with no target is refused.
+- `portals publish --dry-run` of such a file says that the page is the group's to host there and that nothing is sent
+  anywhere, then the record; `portals publish` refuses it with that sentence. Both sentences are entries of the words list.
+- A public static build, `portals build` and the page made in memory, writes `/.well-known/site.standard.publication`
+  holding the file's `publication` when it gives one, and one `_headers` block that has it said as plain text. A preview
+  or a members' build never carries it. The Hub's own builds are unchanged.
+- The Hub's GitHub Pages step refuses a file whose publish is an address alone in the engine's sentence.
+
 ### The portals engine in a browser
 
 - A page can be drawn, and its files made, in a browser, from the published package: `@org-os/portals/browser`. Nothing it
