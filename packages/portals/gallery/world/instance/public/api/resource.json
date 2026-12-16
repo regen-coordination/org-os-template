@@ -1,0 +1,31 @@
+{
+ "items": [
+  {
+   "id": "rb-8",
+   "title": "Planting plan for the north beds",
+   "domain": "seed-keeping",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-08"
+  },
+  {
+   "id": "rb-9",
+   "title": "Seed swap sign-up sheet",
+   "domain": "seed-keeping",
+   "public_use": "reviewed-for-guidance",
+   "maturity": "reviewed",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-05"
+  },
+  {
+   "id": "rb-10",
+   "title": "A held note, never drawn",
+   "domain": "soil",
+   "public_use": "reviewed-for-explanation",
+   "maturity": "held",
+   "ai_assisted": false,
+   "last_reviewed": "2026-11-04"
+  }
+ ]
+}
