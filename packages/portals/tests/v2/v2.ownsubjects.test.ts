@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
-import { buildWall, type WallDeps } from '@org-os/portals/wall'
+import { buildParts, buildWall, type WallDeps } from '@org-os/portals/wall'
+import { drawWall } from '../../src/page/draw.ts'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { DISK } from '../../src/disk.ts'
 import { mkdtempSync } from './made.ts'
@@ -49,5 +50,33 @@ describe('a library\'s own notes grouped by subject (item J)', () => {
     expect(pub.shelves?.map(s => [s.name, s.count])).toEqual([['estuary', '1 note from 1 library']])
     const pre = (await buildWall(library(hidden), wall('{ own: true, subjects: 3, limit: 3 }'), deps({ preview: true }))).boards[0]!
     expect(pre.shelves?.map(s => [s.name, s.count])).toEqual([['estuary', '2 notes from 1 library']])
+  })
+})
+
+describe('a subject as a tile, opened as its own page (item J)', () => {
+  it('in a look, each subject is one tile with its count, linking to a page of all its notes; the switch offers tiles and the table', async () => {
+    const r = library(), w = wall('{ own: true, subjects: 3, limit: 1 }'), d = deps()
+    const model = await buildWall(r, w, d), parts = await buildParts(r, w, model, d)
+    const b = model.boards[0]!
+    expect(b.subjectTiles).toBe(true)
+    expect(b.variants).toEqual(['tiles', 'table'])
+    expect(b.shelves?.map(s => [s.name, s.href])).toEqual([['lower valley', 'board-1-1.html'], ['upper valley', 'board-1-2.html'], ['estuary', 'board-1-3.html']])
+    expect(parts.map(p => [p.file, p.title, p.board.items.map(i => i.title)])).toEqual([
+      ['board-1-1.html', 'lower valley', ['Note a', 'Note b', 'Note c']],
+      ['board-1-2.html', 'upper valley', ['Note a', 'Note d']],
+      ['board-1-3.html', 'estuary', ['Note e']],
+    ])
+    const html = drawWall(model)
+    for (const s of ['lower valley', 'upper valley', 'estuary']) expect(html).toContain(s)
+    expect(html).toContain('href="board-1-2.html"')
+    expect(html).toContain('2 notes from 1 library')
+  })
+  it('outside the six looks, or with no subjects named, there are no subject tiles and no subject pages', async () => {
+    const plain = wall('{ own: true, subjects: 3, limit: 1 }', 'plain'), d = deps()
+    const m = await buildWall(library(), plain, d)
+    expect(m.boards[0]!.subjectTiles).toBeUndefined()
+    const none = wall('{ own: true, limit: 3 }'), m2 = await buildWall(library(), none, d)
+    expect(m2.boards[0]!.subjectTiles).toBeUndefined()
+    expect(await buildParts(library(), none, m2, d)).toEqual([])
   })
 })

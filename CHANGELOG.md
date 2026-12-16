@@ -18,6 +18,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   draws the N subjects with most notes, M of each. A note's subjects are its `domain`, a list or a string read as a list
   of one, so a note sits in each of them. A public build reads a subject from the published copy only; a preview may
   read it from the note's own record. Without `subjects` the board is what it was.
+- In one of the six looks, such a board draws each subject as one tile, its name and how many notes, that opens the
+  subject's own page (`board-N-M.html`): all of its notes, under every rule of the page. Its switch offers the tiles and
+  the table. Other boards that group by subject are drawn as they were.
 
 ### The portals engine: a publish with the address alone
 
