@@ -1,0 +1,158 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
+import { accountReader } from '@org-os/portals/reader'
+import { mkdtempSync } from './made.ts'
+
+/** The portals command (P1, portals 0.1.0), called as a function: a group's page without the Hub. Every group, page,
+ *  name and account here is invented; nothing reaches beyond this machine. */
+const io = (cwd: string) => { const said = { out: [] as string[], err: [] as string[] }; const it: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd, now: () => '2026-12-16T00:00:00.000Z' }; return { io: it, said } }
+const walk = (dir: string, rel = ''): string[] => readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(dir, `${rel}${e.name}/`) : [`${rel}${e.name}`])
+const WALL = (o: { theme?: string; headline?: string; top?: string; publish?: string } = {}) => `portal: 2
+starter: library
+theme: ${o.theme ?? 'linen'}
+${o.top ?? ''}${o.publish ? `publish: { target: github-pages, repo: tidepool/site, url: ${o.publish} }\n` : ''}copy: { title: Tidepool Commons, headline: ${o.headline ?? 'What the tidepool keeps.'} }
+boards:
+  - { kind: joining, source: { list: [{ title: Bring a bucket }] } }
+`
+const repo = (walls: Record<string, string>) => { const r = mkdtempSync(join(tmpdir(), 'portals-cli-')); mkdirSync(join(r, 'portals')); for (const [n, t] of Object.entries(walls)) writeFileSync(join(r, 'portals', `${n}.yaml`), t); return r }
+
+describe('portals new', () => {
+  it('writes a starter\'s file into the folder it is run in, and never over one already there', async () => {
+    const r = repo({}), { io: o, said } = io(r)
+    expect(await run(['new', 'tidepool', '--starter', 'library'], o)).toBe(0)
+    expect(readFileSync(join(r, 'portals', 'tidepool.yaml'), 'utf8')).toContain('starter: library')
+    expect(said.out).toEqual(['wrote portals/tidepool.yaml: nothing is committed'])
+    expect(await run(['new', 'tidepool', '--starter', 'library'], o)).toBe(1)
+    expect(said.err.at(-1)).toMatch(/already there/)
+  })
+  it('refuses a starter there is none of, and an account given to a starter that is not the group\'s', async () => {
+    const r = repo({}), { io: o, said } = io(r)
+    expect(await run(['new', 'x', '--starter', 'garden'], o)).toBe(1)
+    expect(await run(['new', 'x', '--starter', 'library', '--account', 'did:plc:abcdefghijklmnopqrstuvwx'], o)).toBe(1)
+    expect(said.err.join('\n')).toMatch(/no starter "garden"/)
+    expect(existsSync(join(r, 'portals', 'x.yaml'))).toBe(false)
+  })
+})
+
+describe('portals build', () => {
+  it('builds the public view as plain static files: the page, its index, the two sheets, the look, their fonts, and no script nor model', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out'], o)).toBe(0)
+    const files = walk(join(r, 'out'))
+    expect(files).toEqual(expect.arrayContaining(['site/index.html', 'site/portal.html', 'site/assets/page.css', 'site/assets/portal.css', 'site/assets/wall.css', 'site/_headers', 'site/robots.txt']))
+    expect(files.filter(f => /\.js$|api\/|functions\//.test(f))).toEqual([])
+    const page = readFileSync(join(r, 'out', 'site', 'index.html'), 'utf8')
+    expect(page).toContain('Bring a bucket')
+    expect([...page.matchAll(/<link rel="stylesheet" href="\/assets\/([a-z.]+)\?v=/g)].map(m => m[1])).toEqual(['page.css', 'portal.css', 'wall.css'])
+    expect(page).not.toMatch(/<script\b/)
+    expect(readFileSync(join(r, 'out', 'site', 'robots.txt'), 'utf8')).toContain('Allow: /')
+    for (const f of files.filter(f => f.endsWith('.woff2'))) expect(readFileSync(join(r, 'out', f)).subarray(0, 4).toString(), f).toBe('wOF2')
+    expect(said.out).toEqual([`built portals/tidepool.yaml: ${files.length} files in out`])
+  })
+  it('a preview says so to robots and in its head', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--preview'], o)).toBe(0)
+    expect(readFileSync(join(r, 'out', 'site', 'portal.html'), 'utf8')).toContain('<meta name="robots" content="noindex, nofollow" />')
+    expect(readFileSync(join(r, 'out', 'site', 'robots.txt'), 'utf8')).toContain('Disallow: /')
+  })
+  it.each(['house', 'bare', 'rc', 'plain', 'instance'])('refuses the Hub\'s own %s theme with a sentence, and writes nothing', async theme => {
+    const r = repo({ tidepool: WALL({ theme }) }), { io: o, said } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out'], o)).toBe(1)
+    expect(said.err[0]).toMatch(new RegExp(`wears the ${theme} theme, which is the Hub's own`))
+    expect(existsSync(join(r, 'out'))).toBe(false)
+  })
+  it('refuses a members portal, an out folder that is not empty, and a build with no --out', async () => {
+    const r = repo({ m: WALL({ top: 'audience: members\n' }), tidepool: WALL() }), { io: o, said } = io(r)
+    expect(await run(['build', 'm', '--out', 'a'], o)).toBe(1)
+    mkdirSync(join(r, 'b')); writeFileSync(join(r, 'b', 'kept.txt'), 'kept')
+    expect(await run(['build', 'tidepool', '--out', 'b'], o)).toBe(1)
+    expect(await run(['build', 'tidepool'], o)).toBe(1)
+    expect(said.err.map(e => e.split('\n')[0])).toEqual(['portals/m.yaml is a members portal: this command builds the public view only', 'the out folder is not empty: b', 'build needs --out <an empty folder>'])
+    expect(readdirSync(join(r, 'b'))).toEqual(['kept.txt'])
+  })
+  it('with a names list, a page that names somebody on it is not written, and neither the name nor the list is said', async () => {
+    const r = repo({ tidepool: WALL({ headline: 'A morning with Wren Halvorsen' }) }), { io: o, said } = io(r)
+    writeFileSync(join(r, 'names.txt'), '# ours, never published\nWren Halvorsen\n@quillon.example\n')
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], o)).toBe(1)
+    expect(existsSync(join(r, 'out', 'site', 'portal.html'))).toBe(false)
+    expect([...said.out, ...said.err].join('\n')).not.toMatch(/Wren|Halvorsen|quillon|names\.txt/)
+    expect(said.err[0]).toMatch(/would name somebody on the names list/)
+  })
+  it('says how many names the titles were checked against, a count only: an empty list is accepted and checks against none', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
+    writeFileSync(join(r, 'empty.txt'), '')
+    writeFileSync(join(r, 'two.txt'), '# ours\nWren Halvorsen\n@quillon.example\n')
+    expect(await run(['build', 'tidepool', '--out', 'a', '--names', 'empty.txt'], o)).toBe(0)
+    expect(await run(['build', 'tidepool', '--out', 'b', '--names', 'two.txt'], o)).toBe(0)
+    expect(await run(['build', 'tidepool', '--out', 'c'], o)).toBe(0)
+    expect(said.out.filter(l => l.startsWith('titles and pages checked'))).toEqual(['titles and pages checked against 0 names from --names', 'titles and pages checked against 2 names from --names'])
+    expect(said.out.join('\n')).not.toMatch(/Wren|Halvorsen|quillon/)
+  })
+  it('a names list that cannot be read stops the build', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'missing.txt'], o)).toBe(1)
+    expect(said.err[0]).toMatch(/given with --names cannot be read/)
+    expect(existsSync(join(r, 'out'))).toBe(false)
+  })
+})
+
+describe('portals tile and publish', () => {
+  it('a tile of a finished build is written into an empty folder, the containment sentence last', async () => {
+    const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
+    expect(await run(['build', 'tidepool', '--out', 'out'], o)).toBe(0)
+    expect(await run(['tile', 'out', '--out', 'tile', '--name', 'Tidepool Commons'], o)).toBe(0)
+    // a real build carries _headers, which a tile does not: left out, and said (it once refused every real build)
+    expect(said.out).toContain('left out: _headers')
+    expect(said.out.at(-1)).toBe(CONTAINMENT)
+    expect(said.out).toContain('nothing is published, and no record is written to any account')
+    expect(readdirSync(join(r, 'tile')).length).toBeGreaterThan(0)
+  })
+  it('publish says the record a publish would write, only as a dry run, and writes nothing', async () => {
+    const r = repo({ tidepool: WALL({ publish: 'https://tidepool.example' }), bare: WALL() }), { io: o, said } = io(r)
+    const before = walk(r)
+    expect(await run(['publish', 'tidepool'], o)).toBe(1)
+    expect(said.err[0]).toMatch(/this version does not publish/)
+    expect(await run(['publish', 'tidepool', '--dry-run'], o)).toBe(0)
+    expect(JSON.parse(said.out.slice(1).join('\n'))).toEqual({ $type: 'site.standard.publication', url: 'https://tidepool.example', name: 'Tidepool Commons', description: 'What the tidepool keeps.', preferences: { showInDiscover: true } })
+    expect(await run(['publish', 'bare', '--dry-run'], o)).toBe(1)
+    expect(said.err.at(-1)).toMatch(/names no address to publish at/)
+    expect(walk(r)).toEqual(before)
+  })
+  it('an unknown command or flag is refused with the usage', async () => {
+    const r = repo({}), { io: o, said } = io(r)
+    expect(await run(['serve'], o)).toBe(2)
+    expect(await run(['build', 'x', '--out', 'o', '--colour', 'red'], o)).toBe(1)
+    expect(await run([], o)).toBe(2)
+    expect(said.err[0]).toBe(`no command "serve"\n${USAGE}`)
+    expect(said.err[1]).toBe(`unknown flag --colour\n${USAGE}`)
+  })
+})
+
+describe('the command\'s own account reader, on the shared core', () => {
+  const DID = 'did:plc:abcdefghijklmnopqrstuvwx'
+  const answer = (doc: unknown) => async () => new Response(JSON.stringify(doc), { status: 200, headers: { 'content-type': 'application/json' } })
+  const PUBLIC = async () => ['93.184.216.34']
+  const doc = (o: { id?: string; pds?: string } = {}) => ({ id: o.id ?? DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: o.pds ?? 'https://pds.tidepool.example/' }] })
+  const guard = { fetch: (() => { throw new Error('the guard\'s fetch is never used: the core connects by itself') }) as unknown as typeof fetch }
+  it('a DID is read to its PDS from the PLC directory, through the core\'s guards', async () => {
+    expect(await accountReader({ fetchImpl: answer(doc()), lookup: PUBLIC }).resolveDid(DID, guard)).toEqual({ pds: 'https://pds.tidepool.example' })
+  })
+  it('refuses a document for another DID, a PDS that is not public https, a host that is not public, and a DID it cannot resolve', async () => {
+    const said = async (d: unknown, lookup = PUBLIC, did = DID) => { const r = await accountReader({ fetchImpl: answer(d), lookup }).resolveDid(did, guard); return 'problem' in r ? r.problem : 'read' }
+    expect(await said(doc({ id: 'did:plc:zzzzzzzzzzzzzzzzzzzzzzzz' }))).toMatch(/for another DID/)
+    expect(await said(doc({ pds: 'http://pds.tidepool.example' }))).toMatch(/not a public https address/)
+    expect(await said(doc({ pds: 'https://localhost' }))).toMatch(/not a public https address/)
+    expect(await said(doc(), async () => ['10.0.0.7'])).toMatch(/Not read: plc\.directory does not resolve to a public address/)
+    expect(await said(doc(), PUBLIC, 'did:key:z6Mk')).toMatch(/not a did:plc or did:web/)
+  })
+  it('a JSON answer is handed back, and bytes with the type the answer says', async () => {
+    const reader = accountReader({ fetchImpl: answer({ records: [] }), lookup: PUBLIC })
+    expect(await reader.json('https://pds.tidepool.example/xrpc/x', guard, { maxBytes: 1024 })).toEqual({ json: { records: [] } })
+    expect(await reader.json('http://pds.tidepool.example/xrpc/x', guard, { maxBytes: 1024 })).toEqual({ problem: 'Not read: pds.tidepool.example is not a public https address.' })
+    const got = await accountReader({ fetchImpl: async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/png' } }), lookup: PUBLIC }).bytes!('https://pds.tidepool.example/blob', guard, { maxBytes: 1024 })
+    expect(got).toEqual({ bytes: new Uint8Array([1, 2, 3]), type: 'image/png' })
+  })
+})

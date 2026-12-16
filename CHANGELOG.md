@@ -6,7 +6,17 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
-_(Append changes here as they land.)_
+### The portals engine: a command of its own
+
+- A group can build its page without the Hub: `portals new`, `portals build`, `portals tile` and `portals publish
+  --dry-run` (the engine's `bin/portals.ts`). A build draws one of the six looks as plain static files, the public view
+  only; the Hub's own themes and members' portals are refused with a sentence. A preview says so to robots.
+- `--names <file>` hands the build a group's own list of names and handles: every note's title and every page is checked
+  against it, nothing of it is written or said, and the build line says how many names it was checked against. A page
+  that draws notes is not built without one.
+- A page in one of the six looks now carries its own two sheets, `page.css` and `portal.css`, with their fonts, and no
+  stylesheet of the Hub's app; the Hub builds such a page the same way. The page itself is unchanged, to the pixel.
+- The command reads an account through the shared AT Proto core's guarded reader, as the Hub does.
 
 ## [0.8.0] — 2026-12-16
 
