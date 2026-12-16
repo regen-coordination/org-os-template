@@ -34,6 +34,14 @@ needs the address of a page where a group can ask not to be shown; `project` nee
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
 
+## In a browser
+
+`@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
+with nothing of Node; the stylesheets, fonts and starters come through the package's exports. It reads an account
+through the page's own fetch, with the command's limits: https, a host name and never an address, no redirect, no
+credentials, ten seconds, a size cap. What a browser cannot guard: it cannot ask what a name resolves to, so a public
+name whose address is a private one is asked all the same, where the command refuses it.
+
 ## The six looks
 
 A page wears one of six looks, named in its file: `linen`, `atlas`, `meadow`, `commons`, `evening`, `refi`. Every
