@@ -24,7 +24,8 @@ describe('the invented world', () => {
   it('is read from the files the package ships, and its day is fixed', () => {
     expect(WORLD_DIR.startsWith(GALLERY)).toBe(true)
     expect(world.now).toBe(Date.parse(world.day))
-    expect(openWorld().snapshotSums).toEqual(world.snapshotSums)
+    const again = openWorld()
+    try { expect(again.snapshotSums).toEqual(world.snapshotSums) } finally { again.close() }
   })
 
   it('names no host that is not under .example, and no working type name', () => {
