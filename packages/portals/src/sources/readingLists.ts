@@ -56,7 +56,7 @@ export function readingListsOf(did: string, held: Partial<Record<string, Held[]>
   const lists = new Map<string, Map<string, ReadingLink>>()
   for (const r of own(LINK)) {
     const list = uriOf(r.value.collection), card = uriOf(r.value.card), added = when(r.value.addedAt)
-    if (removed.has(r.uri) || r.value.addedBy !== did || !list || !names.has(list) || !card || !added) continue
+    if (removed.has(r.uri) || !list || !names.has(list) || !card || !added) continue
     const page = pages.get(card)
     if (!page) continue
     const links = lists.get(list) ?? new Map<string, ReadingLink>(), had = links.get(card)
