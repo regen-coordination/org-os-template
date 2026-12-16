@@ -12,5 +12,5 @@
     "./leave-off": "./src/leave-off.mjs",
     "./private-fields": "./src/private-fields.mjs"
   },
-  "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test" }
+  "scripts": { "test": "node --import ../toolkit-framework/scripts/no-network-setup.mjs --test", "build:dist": "node scripts/build-dist.mjs" }
 }

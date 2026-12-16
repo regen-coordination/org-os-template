@@ -6,3 +6,19 @@ fetches. A library's record comes in two editions of the types: `inFileNames` (`
 file's own names, through the toolkit's one map (`packages/toolkit-framework/src/record-map.mjs`). `NETWORK`, the network's lexicon authority, is held once in `src/namespace.mjs`.
 
 Tests: `npm test` here (node's runner, under the toolkit's no-network setup).
+
+## Published as `@org-os/show-rule`
+
+This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
+is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
+folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.1.0, no dependencies, Node 22.13 or later,
+the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
+
+The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,
+`src/record-map.mjs`); both import nothing. The published show rule carries them in `floor/`: the build copies them at the
+commit it names, in their first line and at the end of the published README, and its seam (`floor.mjs`) leads there
+instead of to toolkit-framework. They are generated, never edited there. The build refuses if either file imports
+anything, if either differs from that commit, or if any other source file leaves this folder. `test/dist.test.mjs` builds
+into a temporary folder and holds the copy to its source, the floor's values to toolkit-framework's, and the types to a
+strict check.
