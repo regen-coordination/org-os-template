@@ -88,6 +88,8 @@ function Board1({ title, part, back }: BoardProps) {
   // a library's own notes (a subject's page, item J) are drawn as the library's table draws them, never as updates (Catalunya 14)
   const rows = board.items.map((it, i) => { const c = board.cards?.[i], r = own?.[i]; return r ? { what: r.title, href: r.href, whose: r.library, subject: r.subject, kind: r.kind, date: r.date, says: r.says } : c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+  // a library's own notes: a column no row of it fills (whose, when) is left out (Catalunya 21); every other page keeps all six
+  const shown = W.boardHeads.map((_h, k) => !own || k === 0 || rows.some(r => !![r.what, r.whose, r.subject, r.kind, r.date, r.says][k]))
   return (
     <div className="portal-page">
       <a className="skip" href="#portal-main">{W.skipTable}</a>
@@ -100,8 +102,8 @@ function Board1({ title, part, back }: BoardProps) {
         {board.partial && <p className="wall-shelf-n">{board.partial}</p>}
         <p className="wall-shelf-n">{notes ? W.notesCount(rows.length) : W.linesCount(rows.length)}</p>
         <div className="wall-table-f" tabIndex={0} role="region" aria-label={W.wholeTable(part.title)}>
-          <table className="wall-table"><thead><tr>{W.boardHeads.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-            <tbody>{rows.map((r, i) => <tr key={i}><td>{r.href ? <a href={r.href}>{r.what}</a> : r.what}</td><td>{r.whose}</td><td>{r.subject}</td><td>{r.kind}</td><td>{r.date && W.day(r.date)}</td><td>{r.says}</td></tr>)}</tbody></table>
+          <table className="wall-table"><thead><tr>{W.boardHeads.map((h, k) => shown[k] && <th scope="col" key={h}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{[<td key={0}>{r.href ? <a href={r.href}>{r.what}</a> : r.what}</td>, <td key={1}>{r.whose}</td>, <td key={2}>{r.subject}</td>, <td key={3}>{r.kind}</td>, <td key={4}>{r.date && W.day(r.date)}</td>, <td key={5}>{r.says}</td>].filter((_c, k) => shown[k])}</tr>)}</tbody></table>
         </div>
         {part.leaveOff && <LeaveLine href={part.leaveOff} words={part.leaveOffWords} />}
       </main></div>
@@ -324,9 +326,9 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
   if (variant === 'table') return <FindTable id={id} board={board} of={of} />
   // a library's own subjects as tiles, each opening its own page (item J): its name, and how many notes
   if (board.shelves && board.subjectTiles) return <ul className="wall-tiles wall-tiles-grid">{board.shelves.map(s => (
-    <li className="wall-tile" key={s.name}><div className="wall-face"><span className="wall-face-k">{W.card.subject}</span><span className="wall-face-t">{s.href ? <a className="wall-link" href={s.href}>{s.name}</a> : s.name}</span>
-      {/* its first notes, up to the board's limit (Catalunya 15) */}
-      <ul className="wall-shelf-libs">{items.filter(i => i.subjects?.includes(s.name)).map((i, k) => <li key={k}>{i.title}</li>)}</ul></div><p className="wall-cap">{s.count}</p></li>
+    <li className="wall-tile" key={s.name}><div className="wall-face wall-face-subject"><span className="wall-face-k">{W.card.subject}</span><span className="wall-face-t">{s.href ? <a className="wall-link" href={s.href}>{s.name}</a> : s.name}</span>
+      {/* its own first notes, at most the board's limit (Catalunya 15, 20); the tile grows to hold them, nothing cut (19) */}
+      <ul className="wall-shelf-libs">{(s.first ?? []).map(k => items[k]).filter(i => i !== undefined).map((i, k) => <li key={k}>{i.title}</li>)}</ul></div><p className="wall-cap">{s.count}</p></li>
   ))}</ul>
   // each subject of a commons beside its own notes; a phone reads the subject first
   if (board.shelves) return <>{board.shelves.map(s => (

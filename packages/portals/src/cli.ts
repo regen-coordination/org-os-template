@@ -77,7 +77,7 @@ async function build(rest: string[], io: Io): Promise<void> {
   const preview = f.on.has('preview')
   const wellKnown = wellKnownOf(wall, preview)
   const writer = engineWriter({ out, audience: 'public', preview, static: true, check, ...(wellKnown !== undefined ? { wellKnown } : {}) })
-  const { warnings } = await buildSite({ repo, wall, audience: 'public', preview, out, writer, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), static: true, ...(people ? { names: () => titleRuleOf(people) } : {}), ...(index ? { index } : {}) })
+  const { warnings } = await buildSite({ repo, wall, audience: 'public', preview, leaveUnindexed: true, out, writer, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), static: true, ...(people ? { names: () => titleRuleOf(people) } : {}), ...(index ? { index } : {}) })
   for (const w of warnings) io.err(`note: ${w}`)
   const files = listFiles(out)
   io.out(`built ${preview ? 'a preview of ' : ''}${wall.file}: ${files.length} files in ${f.v.out}${preview ? ' (a preview: not to be indexed)' : ''}`)

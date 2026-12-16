@@ -299,6 +299,11 @@
 [data-wall] .wall-face-mark { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; width: 36px; height: 36px; color: var(--a1); opacity: .6; }
 [data-wall] .wall-face-lineage .wall-face-t { font: var(--dw) 16px/1.2 var(--head); }
 [data-wall] .wall-face-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
+/* a subject's tile (0.3.1, Catalunya 19): its name whole and largest, its own first notes under it, and the tile square at
+   least, growing to hold them; nothing in it shrinks away or is cut */
+[data-wall] .wall-face-subject { overflow: visible; }
+[data-wall] .wall-face-subject .wall-face-t { flex: none; display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; overflow-wrap: anywhere; }
+[data-wall] .wall-face-subject .wall-shelf-libs { flex: none; overflow-wrap: anywhere; }
 
 /* ── a board that waits, and a members' board shown locked (4 Dec 2026; wall5's own drawing) ──────── */
 [data-wall] .wall-waits { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 22px 24px; border: 1px dashed var(--edge-2); border-radius: var(--r-s); }

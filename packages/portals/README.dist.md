@@ -27,13 +27,14 @@ its top; nothing else is written into `<out>/`. A group's public build needs the
 account, which org-os publishes.
 
 `names.txt` holds one name or @handle a line that no title on the page may show. It stays on this machine and is never
-copied into the build; an empty file checks against none. `new` does not write it.
+copied into the build; an empty file checks against none. `new` does not write it. A name is looked for in what a note
+shows and in the whole page; an @handle is looked for in what a note shows (its title, the words beside it, its
+addresses), not yet in the rest of the page.
 
 Each starter's `new` prints its own line, a preview: `library` and `collection` build as they are (a preview with no
 `--index` leaves out, and says, the boards that read the network's index; a public build needs it); `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
-instance (`--repo <folder>`). An index snapshot is made by the index in the portals repository (`npm run index:snapshot`
-in its `index/` folder), which is not part of this package.
+instance (`--repo <folder>`). `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
@@ -95,7 +96,10 @@ through the page's own fetch, with the command's limits: https, a host name and 
 credentials, ten seconds, a size cap. What a browser cannot guard: it cannot ask what a name resolves to, so a public
 name whose address is a private one is asked all the same, where the command refuses it.
 A page with a board that draws words somebody wrote is made only with a names list (`names`) and a page check (`check`)
-handed in; without either it is refused, before anything is read.
+handed in; without either it is refused, before anything is read. It builds a group's public view and its preview,
+never a members' portal, and it reads no org-os folder: a board that reads an instance's own files (`library: { own:
+true }`, a project's `development`, the instance's other `portals`, its `members`) is left out of the page, and the build
+says so.
 
 ## The six looks
 
@@ -110,9 +114,10 @@ nothing; one found while it writes, such as a board's own page that would name s
 partly written `<out>/site/`: empty that folder before you build again. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
-  the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), built
-  without `--names`, before anything is read; an empty list is a list. The build says how many names it looked for and,
-  as a name of one word is not looked for, how many it left out, never which;
+  the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), a page with
+  `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
+  without `--names`, before any account or record is read; an empty list is a list. The build says how many names it
+  looked for and, when it left any out (a name of one word is not looked for), how many, never which;
 - a names list given with `--names` that cannot be read: write it first;
 - a page that would name somebody on the names list. A note is not what refuses it: a note whose title, the words and
   names drawn beside it, or any address it carries holds a listed name (words apart, joined by hyphens or

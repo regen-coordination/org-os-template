@@ -39,7 +39,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   const files = new Map<string, Uint8Array>()
   const put = (path: string, data: string | Uint8Array) => { files.set(path, typeof data === 'string' ? utf8.encode(data) : data) }
   const pictures = picturesOver(b.reader, { fetch: b.fetch }, sha256)
-  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', ...(pictures.picture ? { picture: pictures.picture } : {}) })
+  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(pictures.picture ? { picture: pictures.picture } : {}) })
   const body = drawWall(model)
   // the page in its frame, its head written, checked before anything of it is kept
   const sheets = await Promise.all(SHEETS.map(async n => text.decode(await b.asset(n))))

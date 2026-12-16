@@ -47,6 +47,9 @@ export interface WallDeps {
   lookup?: (host: string) => Promise<string[]>
   /** Why there is no index, where one is set and can't be shown: said in place of the flag a build needs. */
   noIndex?: string
+  /** A preview without an index leaves out the boards that read one, and says so (Catalunya 13): asked by the command and the
+   *  in-memory build; the Hub never asks, and keeps its refusal. */
+  leaveUnindexed?: true
   /** Who the build is for. Not said, it is for anyone: members' boards are dropped before anything of theirs is read. */
   audience?: 'public' | 'members'
   /** Told the heading of each board that had nothing to show and is left out of the page. */
@@ -143,13 +146,13 @@ function shelvesOf(W: Words, shelves: Shelf[], items: BoardModel['items']): NonN
 
 /** The subjects with most notes, each with its count and its libraries, and its newest notes; what is counted is what may be drawn. */
 const fixedOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']> } {
+function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, limit: number): { items: BoardModel['items']; shelves: NonNullable<BoardModel['shelves']>; firsts: Map<string, BoardModel['items']> } {
   // a note sits in each of its subjects (a library's own may have several, item J); in one, its shelf
   const by = new Map<string, BoardModel['items']>()
   for (const i of items) for (const s of i.subjects ?? (i.shelf ? [i.shelf] : [])) by.set(s, [...(by.get(s) ?? []), i])
   // ties by a fixed comparison (code points), never the machine's locale: two machines build the same bytes (swarm V 7)
   const most = [...by].sort((a, b) => b[1].length - a[1].length || fixedOrder(a[0], b[0])).slice(0, subjects)
-  return { items: [...new Set(most.flatMap(([, its]) => its.slice(0, limit)))], shelves: most.map(([name, its]) => {
+  return { firsts: new Map(most.map(([name, its]) => [name, its.slice(0, limit)])), items: [...new Set(most.flatMap(([, its]) => its.slice(0, limit)))], shelves: most.map(([name, its]) => {
     // a library's own notes name no library: they are the group's own, one library, listed by no name
     const libraries = [...new Set(its.map(i => i.library ?? ''))].map(l => ({ name: l, notes: its.filter(i => (i.library ?? '') === l).length })).sort((a, b) => b.notes - a.notes || fixedOrder(a.name, b.name))
     return { name, count: W.notesFromLibraries(its.length, libraries.length), libraries: libraries.filter(l => l.name !== '') }
@@ -275,8 +278,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
   // asked first, before anything is read: a public page of notes or records people wrote is built only against a names list
   if (!forMembers && !deps.names) { const written = writtenSourcesOf(config, { preview: deps.preview === true }); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
   // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
-  // the Hub names its own sentence for a missing index (noIndex) and keeps it a refusal; this rule is the command's and the memory build's
-  const unindexed = deps.preview === true && !deps.index && deps.noIndex === undefined, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
+  // asked for by the command and the memory build only (leaveUnindexed); the Hub keeps its refusal
+  const unindexed = deps.preview === true && !deps.index && deps.leaveUnindexed === true, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
   if (noCounts) deps.say?.(`${config.file}: opening: reads counts what the network's snapshot holds, which this preview was not given (--index): the page opens without it`)
   if (config.opening === 'reads' && !deps.index?.counts && !noCounts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder>`)
   let may: NameCheck | undefined
@@ -402,10 +405,15 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     if ('account' in s && s.account.collection === undefined && b.kind === 'notes') board.items = every.slice(0, s.account.limit)
     // a network's collections, or an account's own: the subjects with most notes of those this page may draw, and the newest of each
     const by = 'index' in s ? s.index : 'account' in s ? s.account : 'library' in s && 'own' in s.library && s.library.subjects !== undefined ? s.library : undefined
-    if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
+    let firsts: Map<string, BoardModel['items']> | undefined
+    if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); firsts = c.firsts; board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
     // a library's own subjects, in a look: each a tile that opens its own page (item J); the switch offers them and the table
-    if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: b.variant === 'table' ? 'table' : 'tiles' }
+    if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) {
+      // each tile lists its OWN first notes, at most the limit: a note first in another subject is not one of this one's (Catalunya 20)
+      const at = board.items
+      board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: b.variant === 'table' ? 'table' : 'tiles', shelves: board.shelves.map(sh => ({ ...sh, first: (firsts?.get(sh.name) ?? []).map(it => at.indexOf(it)).filter(k => k >= 0) })) }
+    }
     if (look) {
       const cards = cardsOf(W, board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
       // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)

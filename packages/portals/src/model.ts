@@ -93,7 +93,7 @@ export interface BoardModel {
   variant: string
   from?: WallFrom
   /** A Collections board's subjects, in the file's order: what stands beside each one's notes. */
-  shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[]; /** Its own page, where a subject is a tile (item J). */ href?: string }[]
+  shelves?: { name: string; lead?: string; count: string; libraries: { name: string; notes: number }[]; /** Its own page, where a subject is a tile (item J). */ href?: string; /** On a subject's tile: its own first notes, at most the board's limit, by their place in the board's items (Catalunya 20). */ first?: number[] }[]
   /** Each subject drawn as one tile that opens its own page, not beside its notes (a library's own, in a look; item J). */
   subjectTiles?: true
   /** The drawings its switch offers, where they are not its kind's (item J: a subject's tiles and the table). */

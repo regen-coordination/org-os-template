@@ -128,6 +128,9 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Of
   }
 }
 
+/** Where an index and its snapshot are made, said the one way by the refusal and the README (0.3.1, the commons pilot). */
+export const INDEX_MADE = "in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it"
+
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff; /** What it admits is written in these words; English where none are given. */ words?: Words } = {}): IndexReader {
@@ -146,7 +149,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   }
   const dir = existsSync(path) && statSync(path).isDirectory() ? path : undefined
   const dbPath = dir ? join(dir, 'data', 'index.sqlite') : path
-  if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder (npm run index:rebuild there)`)
+  if (!existsSync(dbPath)) throw new PortalConfigError(`no index at ${path}: a board that reads the index needs the network's index folder or a snapshot of it (${INDEX_MADE})`)
   // the keeper's database is never filtered: it holds everyone (docs/LEAVE-OFF.md §1a, point 2)
   if (opts.leaveOff === undefined) throw new PortalConfigError('this index holds every group, and no list of who asked to be left off is named, so nothing of it is shown')
   const db = new DatabaseSync(dbPath, { readOnly: true })

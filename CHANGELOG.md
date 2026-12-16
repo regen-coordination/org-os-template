@@ -54,6 +54,19 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - In the Hub: a subject's page staged for GitHub Pages leads back to `index.html` (its link went to `portal.html`, a
   404 there), and every page's way back lands on its board's anchor; the Hub's preview opens a subject's page; a page the
   Hub refuses for a name says which file and which kind of place, as the command does.
+- From the Catalunya pilot on the newest 0.3.1 (two faults in its tiles, seen on the drawn page): a subject's tile
+  shows its name, first and largest, whole, and lists its own first notes, at most the board's limit (it listed every
+  note carrying the subject); the tile is square at least and grows to hold them, nothing cut, in every look at a narrow
+  and a wide width (a check in Chrome looks at the drawn page). A subject's own page leaves out a column none of its
+  notes fills (whose, when). The page names its stylesheet by version, so a page with a look names a new version.
+- A preview without an index leaves its index boards out only where the command or the in-memory build ask for it; the
+  Hub keeps its refusal, so nothing the Hub answers changes.
+- The published README: a refused build is refused before any account or record is read; the build's count line says
+  how many names were left out only when any were; the refusal without a names list also covers `opening: reads` and a
+  file whose own shelves hold notes; an @handle is looked for in what a note shows, not yet in the rest of the page; a
+  browser builds no members' portal and leaves out the boards that read an instance's own files. Where the network's
+  index is made is said in one sentence, the same in the README and in the refusal (`npm run index:rebuild`, then
+  `npm run index:snapshot`, at the portals repository's root).
 
 ### The portals engine: a publish with the address alone
 

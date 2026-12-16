@@ -216,6 +216,16 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(readme.includes('`linen` for a group or a project, `meadow` for a library or a collection, `atlas` for a network'), 'the README names them as they are')
   assert.ok(readme.includes('a calendar\'s events, co-fund\'s calls and pools, a repository\'s releases'), 'the sources that need a names list')
   assert.ok(readme.includes('handed in; without either it is refused, before anything is read'), 'a page in a browser needs a names list and a page check')
+  // the command opens its own --index and --leave-off files first, and says the left-out count only when any were left
+  // out (cli.ts): the README says both as they are (0.3.1, p7D)
+  const flat = readme.replace(/\s+/g, ' ')
+  assert.ok(flat.includes('without `--names`, before any account or record is read; an empty list is a list.'), 'the command refuses before any account or record is read')
+  assert.ok(flat.includes('The build says how many names it looked for and, when it left any out (a name of one word is not looked for), how many, never which;'), 'the count line as the command says it')
+  assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
+  // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out
+  assert.ok(flat.includes('a page with `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built without `--names`'), 'the refusal names opening: reads and a file\'s shelves')
+  assert.ok(flat.includes('an @handle is looked for in what a note shows (its title, the words beside it, its addresses), not yet in the rest of the page'), 'where a handle is looked for')
+  assert.ok(flat.includes('never a members\' portal, and it reads no org-os folder: a board that reads an instance\'s own files'), 'what a browser leaves out')
 })
 
 test('dist: the README says where a library\'s own notes are read from, and which command writes public/api (item J)', () => {
