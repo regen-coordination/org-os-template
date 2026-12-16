@@ -26,6 +26,7 @@
     "./discover": "./src/discover.ts",
     "./beginFrom": "./src/beginFrom.ts",
     "./new": "./src/new.ts",
+    "./names": "./src/names.ts",
     "./wall": "./src/wall.ts",
     "./leaveOff": "./src/leaveOff.ts",
     "./build": "./src/build.ts",
