@@ -78,13 +78,36 @@ async function build(rest: string[], io: Io): Promise<void> {
   if (people) io.out(`titles and pages checked against ${people.people.length} ${people.people.length === 1 ? 'name' : 'names'} from --names`)
 }
 
+/** What `new` asks before it writes, and the build line it prints after (0.1.1, ruled 16 Dec): the line, run as printed in
+ *  the same folder, writes a page, or says in one sentence what the folder or the account still lacks. A starter that reads
+ *  an org-os instance is not written without one. */
+const INSTANCE: Record<string, string> = {
+  project: 'a project page reads an org-os instance (its data/development.yaml): give --repo <its folder>',
+  group: 'a group page without --account reads an org-os instance: give --repo <its folder>, or --account <the group\'s DID> to draw it from the group\'s own account',
+}
+export function buildLine(name: string, starter: string, o: { account?: string; repo?: string }): { line: string; then: string[] } {
+  const parts = ['portals build', name, '--out site', '--names names.txt', ...(o.repo !== undefined ? [`--repo ${o.repo}`] : [])]
+  const then: string[] = []
+  if (starter === 'collection' || starter === 'network') parts.push('--index <the index folder>')
+  if (starter === 'network') { parts.push('--leave-off <the leave-off list>'); then.push('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.') }
+  if (starter === 'group' && o.account !== undefined) { parts.push('--preview'); then.push('A public build needs the organisation\'s profile record on the account, which org-os publishes; until then, --preview builds the page.') }
+  if (starter === 'project') then.push('Name the project\'s public repository in the file\'s repository board before you build.')
+  return { line: parts.join(' '), then: ['names.txt holds one name or @handle a line that no title may show, and stays on this machine; an empty file checks against none.', ...then] }
+}
+
 function newCommand(rest: string[], io: Io): void {
   const f = flags(rest, { starter: 'value', account: 'value', repo: 'value' })
   if (f.name === undefined) refuse('new needs a portal name')
   if (f.v.starter === undefined) refuse('new needs --starter <group|project|network|collection|library>')
+  const needs = f.v.starter === 'group' && f.v.account !== undefined ? undefined : INSTANCE[f.v.starter!]
+  if (needs && f.v.repo === undefined) refuse(needs)
   const repo = resolve(io.cwd, f.v.repo ?? '.')
   const path = newPortal(repo, f.name!, f.v.starter!, f.v.account)
   io.out(`wrote ${path}: nothing is committed`)
+  const { line, then } = buildLine(f.name!, f.v.starter!, { ...(f.v.account !== undefined ? { account: f.v.account } : {}), ...(f.v.repo !== undefined ? { repo: f.v.repo } : {}) })
+  io.out('build it with:')
+  io.out(`  ${line}`)
+  for (const t of then) io.out(t)
 }
 
 /** A tile of a finished build: its out folder is made when it is not there, as a build's is; one already there must be empty. */

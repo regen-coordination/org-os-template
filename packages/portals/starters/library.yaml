@@ -1,5 +1,5 @@
 # Everything in this file is published with the portal: write nothing here that is not public.
-# A Library portal (portals spec §11.5), written by `npm run portal -- new {{name}} --starter library`.
+# A Library portal (portals spec §11.5), written by `portals new {{name}} --starter library`.
 # Its notes are the ones this group published (public/api) that are its own (data/kb): nothing is read from anywhere else,
 # so it needs no snapshot and no line to be left off. It needs a people file (kms.yaml portal.people) to check titles against.
 portal: 2

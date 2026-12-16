@@ -1,5 +1,5 @@
 # Everything in this file is published with the portal: write nothing here that is not public.
-# A Group portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter group`.
+# A Group portal (portals spec 2026-11-27 §4), written by `portals new {{name}} --starter group`.
 # It names no person: a board shows roles and counts, never who wears them. Each board reads one source: list
 # (written here), portals (other portals of this instance), index (the network's index: build with --index),
 # account (records your group's own account published), calendar (a public .ics address).

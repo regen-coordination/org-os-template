@@ -17,6 +17,12 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - A page in one of the six looks now carries its own two sheets, `page.css` and `portal.css`, with their fonts, and no
   stylesheet of the Hub's app; the Hub builds such a page the same way. The page itself is unchanged, to the pixel.
 - The command reads an account through the shared AT Proto core's guarded reader, as the Hub does.
+- After `portals new`, the command prints the build line for that page, and that line, run as printed in the same folder,
+  writes a page or says in one sentence what is still missing. Library builds with nothing else; collection and network
+  name `--index` (network also `--leave-off`); a group drawn from its account builds with `--preview`, and a public build
+  says it needs the organisation's profile record on the account. Project, and a group with no account, are refused by
+  `new` without `--repo <an org-os instance>`. A standing board whose folder holds no `data/development.yaml` is left out
+  of the page, and said, where the build stopped. The starters' first lines name the `portals` command.
 
 ## [0.8.0] — 2026-12-16
 

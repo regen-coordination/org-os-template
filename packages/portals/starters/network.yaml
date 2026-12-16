@@ -1,5 +1,5 @@
 # Everything in this file is published with the portal: write nothing here that is not public.
-# A Network portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter network`.
+# A Network portal (portals spec 2026-11-27 §4), written by `portals new {{name}} --starter network`.
 # Its boards read the network's index (build with --index <the index folder>): only what members published from
 # their own accounts, never a member that asked not to be connected, needs and offers while open.
 portal: 2

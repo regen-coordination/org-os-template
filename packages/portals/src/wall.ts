@@ -4,7 +4,7 @@ import { isLook, variantsOf, type Admitted, type BoardKind, type BoardModel, typ
 import { PortalConfigError } from './config.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteTitle, readList, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
-import { readDevelopment } from './sources/development.ts'
+import { hasDevelopment, readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
@@ -244,6 +244,8 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     const ours = ('library' in s && 'own' in s.library) || 'account' in s || ('index' in s && s.index.member !== undefined && s.index.member === config.about)
     let paid = 0
     const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
+    // a folder with no project record: the standing board has nothing to show, and is left out, said (0.1.1)
+    if ('development' in s && !hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch, W) }

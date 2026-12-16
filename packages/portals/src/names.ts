@@ -21,7 +21,7 @@ export function peopleOfNames(text: string): PeopleFile {
 /** Reads `--names <file>`. A list that cannot be read is no check at all, so the build stops. */
 export function readNames(path: string): PeopleFile {
   let text: string
-  try { text = readFileSync(path, 'utf8') } catch { throw new Error('the list given with --names cannot be read: no title can be checked against it') }
+  try { text = readFileSync(path, 'utf8') } catch { throw new Error(`the list given with --names cannot be read (${path}): write it first, one name or @handle a line that no title may show; an empty file checks against none`) }
   return peopleOfNames(text)
 }
 

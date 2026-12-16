@@ -25,7 +25,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
+// show-rule and atproto-core are not rebuilt for 0.1.1 (p7D, 16 Dec): the engine asks for them as published
+const OURS_VERSION = '0.1.0';
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const PACKAGES = join(HERE, '..');
 const ROOT = join(PACKAGES, '..');
@@ -98,7 +100,7 @@ for (const f of built.filter((f) => f.endsWith('.d.ts'))) {
 // 4. What the built package imports, and the package file's names for it.
 const peers = source.peerDependencies ?? {};
 const deps = { ...(source.dependencies ?? {}) };
-for (const name of ours) deps[name] = `^${VERSION}`;
+for (const name of ours) deps[name] = `^${OURS_VERSION}`;
 const used = new Set();
 for (const f of built) {
   if (!/\.(js|d\.ts)$/.test(f)) fail(`${f}: only JavaScript and declarations are built`);

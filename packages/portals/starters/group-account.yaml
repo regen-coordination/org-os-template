@@ -1,7 +1,7 @@
 # Everything in this file is published with the portal: write nothing here that is not public.
 # A Group portal drawn from the group's own account (plan step 3), written by
-# `npm run portal -- new {{name}} --starter group --account <did>`. Nothing of an org-os is read but the people file
-# (kms.yaml portal.people) that the notes' titles are checked against. A board the account has nothing for is left out.
+# `portals new {{name}} --starter group --account <did>`. Nothing of an org-os is read but the names the notes' titles are
+# checked against (--names, or the Hub's people file). A board the account has nothing for is left out.
 portal: 2
 starter: group
 about: "did:plc:yourgroupsdid"

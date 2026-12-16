@@ -10,6 +10,8 @@ import { PortalConfigError } from '../config.ts'
 import { admit } from '../membrane.ts'
 
 const FILE = 'data/development.yaml'
+/** Whether the folder holds the project record a standing board reads: where it does not, the board is left out. */
+export const hasDevelopment = (repo: string): boolean => existsSync(join(repo, FILE))
 
 export function readDevelopment(repo: string, id: string): Admitted<{ word: Standing; layer: string }> {
   const bad = (why: string): never => { throw new PortalConfigError(`${FILE}: ${why}`) }

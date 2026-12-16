@@ -1,5 +1,5 @@
 # Everything in this file is published with the portal: write nothing here that is not public.
-# A Project portal (portals spec 2026-11-27 §4), written by `npm run portal -- new {{name}} --starter project`.
+# A Project portal (portals spec 2026-11-27 §4), written by `portals new {{name}} --starter project`.
 # The page shows exactly what this file says: change the words, add or remove boards, put them in your order.
 # Each board reads one source: list (written here), development (data/development.yaml), repository (a public
 # GitHub repository, read at build time), portals (other portals of this instance, by name).

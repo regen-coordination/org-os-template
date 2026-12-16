@@ -85,7 +85,7 @@ async function openAccount(did: string, deps: AccountDeps) {
   const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && x.trim() !== '')?.trim() }
   let name = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
   if (!name) {
-    if (!deps.named) return bad('it is not an organisation\'s account: it has no profile record that names one')
+    if (!deps.named) return bad('it is not an organisation\'s account: it has no profile record that names one. A public page needs the organisation\'s profile record on the account, which org-os publishes; --preview builds the page without it')
     name = deps.named.name
     deps.named.say('no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one')
   }
