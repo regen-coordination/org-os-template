@@ -387,7 +387,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
   // asked for by the command and the memory build only (leaveUnindexed); the Hub keeps its refusal
   const unindexed = deps.preview === true && !deps.index && deps.leaveUnindexed === true, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
-  if (noCounts) deps.say?.(`${config.file}: opening: reads counts what the network's snapshot holds, which this preview was not given (--index): the page opens without it (${INDEX_MADE}; ${SAMPLE_SAID})`)
+  // the build's caller names the file before each line it says (siteCore): a line never names it itself (0.4.1, item 8)
+  if (noCounts) deps.say?.(`opening: reads counts what the network's snapshot holds, which this preview was not given (--index): the page opens without it (${INDEX_MADE}; ${SAMPLE_SAID})`)
   if (config.opening === 'reads' && !deps.index?.counts && !noCounts) throw new PortalConfigError(deps.noIndex ?? `${config.file}: opening: reads counts what the network's snapshot holds; build with --index <the snapshot folder> (${INDEX_MADE}; ${SAMPLE_SAID})`)
   let may: NameCheck | undefined
   // the check is asked for only when a board draws notes, as it always was: a page with none needs no people file
@@ -607,7 +608,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     else deps.empty?.(board.heading)
     if (paid > 0) deps.amounts?.(board.heading, paid)
   }
-  if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${config.file}: ${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.map(h => `“${h}”`).join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
+  if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.map(h => `“${h}”`).join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
   const opening = config.opening === 'reads' && !noCounts ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
   return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

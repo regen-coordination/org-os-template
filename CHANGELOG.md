@@ -107,6 +107,9 @@ Changed:
 - A repository board whose request for its latest release fails (an error, a rate limit, a refusal) says so on the
   build's line, and the board is drawn without the release; it drew none and said nothing. No release yet (404) is
   still said by nothing, as before.
+- A build's note names the portal file once: the two lines a preview says when it was given no index ("N boards read
+  the network's index…", "opening: reads counts…") named the file themselves, and the build named it again
+  ("note: portals/x.yaml: portals/x.yaml: …").
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
