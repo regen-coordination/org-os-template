@@ -58,6 +58,23 @@ describe('the browser reader', () => {
     expect(await one(never as never, { timeoutMs: 20 }).json(at, guard, { maxBytes: 64 })).toEqual({ problem: 'Not read: pds.tidepool.org took longer than 20 ms.' })
   })
 
+  it('a body that stalls after its headers is cut at the deadline, whatever the stream does with the abort (0.4.1, item 2)', async () => {
+    const stalled = (async () => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array([123])) } }), { status: 200 })) as unknown as typeof fetch
+    expect(await browserReader({ fetch: stalled, timeoutMs: 20 }).json('https://pds.tidepool.org/xrpc/x', guard, { maxBytes: 64 })).toEqual({ problem: 'Not read: pds.tidepool.org took longer than 20 ms.' })
+  }, 2000)
+  it('refuses a DID document whose PDS is not a public https address (0.4.1, item 3)', async () => {
+    for (const pds of ['http://pds.tidepool.org', 'https://10.0.0.7', 'https://printer.local', 'https://user:pw@pds.tidepool.org', 'pds.tidepool.org']) {
+      const answer = (async () => json({ ...doc, service: [{ ...doc.service[0], serviceEndpoint: pds }] })) as unknown as typeof fetch
+      expect(await browserReader({ fetch: answer }).resolveDid(DID, guard), pds).toEqual({ problem: `Not read: the PDS of ${DID} is not a public https address.` })
+    }
+  })
+  it('refuses each name no public host has, on its own and under it (0.4.1, item 4)', () => {
+    for (const s of ['localhost', 'local', 'internal', 'home.arpa', 'lan']) {
+      expect(hostRefusal(s), s).toBe(`${s} is not a public name`)
+      expect(hostRefusal(`nas.${s}`), `nas.${s}`).toBe(`nas.${s} is not a public name`)
+      expect(hostRefusal(`${s}.tidepool.org`), `${s}.tidepool.org`).toBeNull()
+    }
+  })
   it('refuses the hosts the core refuses, in its words: the suffix list is a second copy, held equal here', () => {
     const hosts = ['', 'pds.tidepool.org', 'PDS.Tidepool.Org', 'pds.tidepool.org.', 'tidepool', 'localhost', 'LOCALHOST', 'localhost.', 'a.localhost',
       'printer.local', 'x.internal', 'router.home.arpa', 'home.arpa', 'nas.lan', 'lan', 'arpa.example.org', 'local.tidepool.org', 'tidepool.localx',
