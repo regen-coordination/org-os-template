@@ -32,8 +32,8 @@ might name who have not said yes to being shown, and their @handles, one a line.
 it says the list was asked for, not that the page names nobody. `new` does not write it. A name and an @handle are looked for
 in what a note shows and in every file of the build, but two kinds: the package's own files (its sheets, fonts and
 scripts, known by their sha256; in the org-os Hub's build, the Hub's own app files too) are not read again, and a file that is not text (a picture, a group's own font) is not
-read but counted, and the build's line says how many (`portals build`'s line, the Hub's build's and the tile's; not yet
-the Hub's publishing or its screen). Whoever the page is meant to name, the group itself included, is
+read but counted, and the build's line says how many (`portals build`'s line, the tile's, and the Hub's
+build, publishing and screen). Whoever the page is meant to name, the group itself included, is
 left off the list: the file has no line that allows a name. A refused build says which line of the list it met, by its
 number, never its words; a note's caveat that holds a listed name also says the note's place (`shelves 1, note 2`).
 A line `never: <word>` names a word that must never show, anywhere on the page or in any file of the build it reads. Two notes or records drawn one after the other that together make a listed name: the later is

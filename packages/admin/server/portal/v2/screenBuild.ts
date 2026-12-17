@@ -9,6 +9,7 @@ import { HttpError } from '../../errors.ts'
 import { peoplePath } from '../people.ts'
 import { listFile, type ListPlace } from './leaveOffList.ts'
 import { dryRunWall } from './publishWall.ts'
+import { notTextLine } from '@org-os/portals/site'
 import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
 import type { IndexReader } from '@org-os/portals/sources/index'
 import type { FundingReader } from '@org-os/portals/sources/funding'
@@ -42,6 +43,8 @@ export async function buildHere(o: { repo: string; state: string; name: string; 
   const said: string[] = [], work = mkdtempSync(join((mkdirSync(o.state, { recursive: true }), o.state), 'portal-build-'))
   try {
     const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.leaveOff ? { leaveOff: o.leaveOff } : {}), ...(o.lookup ? { lookup: o.lookup } : {}), ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
+    const unread = notTextLine(m.notRead ?? 0)
+    if (unread) said.push(unread)
     const pages = join(work, 'dry', 'pages'), files = walk(pages).sort()
     // the stage already gave every file addresses that work from any folder (relativeAddresses, githubPages.ts)
     const now = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), at = home(o.state, o.name)

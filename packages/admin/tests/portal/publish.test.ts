@@ -1,3 +1,4 @@
+import { notTextLine } from '@org-os/portals/site'
 /** `portal publish`: build, deploy, check the login, print the link. Fakes only: no deploy, no network. */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -81,6 +82,17 @@ describe('publishPortal', () => {
     expect(r.checks).toEqual([])
     expect(r.link).toBe('https://test-portal.pages.dev/portal?view=members')
     expect(lines).toContain('dry run: the link would be https://test-portal.pages.dev/portal?view=members')
+  })
+  it('says how many files the names check did not read, not being text, as the build does (0.4.1, item 4)', async () => {
+    const inst = (instance = makePortalInstance(vendor.dir))
+    const { d, lines } = deps()
+    await publishPortal({ ...base(inst), dryRun: true }, d)
+    expect(lines.filter(l => l.includes('not read by the names check')), 'nothing unread, nothing said').toEqual([])
+    writeFileSync(join(inst.dir, 'share.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0xff, 0xfe]))
+    const pictured = parsePortalConfig(`${YAML('  members:\n    publish: true')}og_image: share.png\n`, 'test'), more = deps()
+    const app = fakeApp(); writeFileSync(join(app, 'index.html'), '<html><head></head><body><div id="root"></div></body></html>')
+    await publishPortal({ ...base(inst), config: pictured, appDist: app, dryRun: true }, more.d)
+    expect(more.lines).toContain(notTextLine(1))
   })
   it('says where the built site is, and that it is to be deleted', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))

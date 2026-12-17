@@ -1,3 +1,4 @@
+import { notTextLine } from '@org-os/portals/site'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,6 +49,14 @@ describe('building', () => {
   it('a members’ board is in none of it, nor in the zip, nor in what is said', async () => { const h = hub({ x: WALL({ boards: JOIN + MEMBER }) }), { json } = await h.build(); for (const f of h.walk(json.folder)) { const t = readFileSync(join(json.folder, f), 'utf8'); expect(t).not.toContain(M); expect(t).not.toContain('Decisions') } expect(JSON.stringify(json)).not.toContain(M); const out = unzip(new Uint8Array(await (await h.app.request(json.zip)).arrayBuffer())); for (const f of h.walk(out)) expect(readFileSync(join(out, f), 'utf8')).not.toContain(M) })
   it('a members’ portal is not built', async () => { const h = hub({ x: WALL({ top: 'audience: members\n' }) }); expect((await h.build()).status).toBe(400); expect(h.walk(h.state)).toEqual([]) })
   it('a name of the people file stops it, is not said, and leaves nothing', async () => { const h = hub({ x: WALL({ headline: 'A talk with Zed Quillon' }) }, { people: 'people:\n  - { handle: zed-h, title: Zed Quillon, full_name: Zed Quillon, consent_status: unasked, roles: [] }\n' }), r = await h.build(); expect(r.status).toBe(400); expect(JSON.stringify(r.json)).not.toContain('Quillon'); expect(h.walk(h.state)).toEqual([]) })
+  it('what it says carries how many files the names check did not read, not being text, where any (0.4.1, item 4)', async () => {
+    const { json } = await hub().build(), strict = new TextDecoder('utf-8', { fatal: true })
+    const notText = (json.files as { path: string }[]).filter(f => { const b = readFileSync(join(json.folder, f.path)); if (b.includes(0)) return true; try { strict.decode(b); return false } catch { return true } }).length
+    const line = notTextLine(notText)
+    if (line) expect(json.said).toContain(line)
+    else expect((json.said as string[]).some(l => l.includes('not read by the names check'))).toBe(false)
+    expect(notText, 'the look ships a font, which is not text').toBeGreaterThan(0)
+  })
   it('a board with nothing to show is said to be left out', async () => { const h = hub({ x: WALL({ boards: JOIN + '  - { kind: collections, heading: Our notes, source: { library: { own: true } } }\n' }) }); expect((await h.build()).json.said.join(' ')).toContain('“Our notes”') })
   it('it keeps the last three, and takes away no folder it did not make', async () => {
     const h = hub(), home = join(h.state, 'portals', 'x'); mkdirSync(join(home, 'mine'), { recursive: true }); writeFileSync(join(home, 'mine', 'keep.txt'), 'x'); mkdirSync(join(home, '20200101T000000Z')); writeFileSync(join(home, '20200101T000000Z', 'a.txt'), 'x'); mkdirSync(join(home, 'copy of mine')); writeFileSync(join(home, 'copy of mine', '.made-by-the-hub'), '')

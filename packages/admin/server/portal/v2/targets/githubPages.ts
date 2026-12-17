@@ -24,6 +24,8 @@ export interface PagesManifest {
    *  signing in: prepared here to be read, and sent by nothing here. Null while the file names no address. */
   record: { collection: typeof PUBLICATION; /** The account the page is about, when the file names it. */ account?: string; /** The record's address, kept in the portal's file since its first publish; null before it. */ address: string | null; value: Publication; sent: false } | null
   note: string
+  /** How many staged files the gate did not read, not being text; none where no gate ran (0.4.1). */
+  notRead?: number
   /** Where standard.site looks for the record's address (the domain's root, the page's path appended), whether that file
    *  leaves with these pages, and what it holds: none while the file keeps no publication (p7D, 16 Dec 2026). */
   wellKnown?: { at: string; inPages: boolean; holds: string }
@@ -36,7 +38,7 @@ const walk = (dir: string): string[] => listFiles(dir)
 
 // What a page uses under assets/ is the engine's (site.ts), read by the static build and by this stage alike.
 export { usedBy } from '@org-os/portals/site'
-import { gateSetSync, listFiles, usedBy, WELL_KNOWN } from '@org-os/portals/site'
+import { gateSetSync, listFiles, notTextLine, usedBy, WELL_KNOWN } from '@org-os/portals/site'
 
 /** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. Moved here
  *  from the screen build (0.3.2, p7D): what --publish would push is what the screen build proves, a look and a Hub skin alike.
@@ -122,12 +124,13 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
       ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
       : `A dry run: ${wall.file} names no public repository yet (the operator's call, spec §9 slice 3), so the repository and address are placeholders. Nothing was pushed, no repository was created, no network was used.`,
   }
-  if (opts.check) { const check = opts.check; gateSetSync(new Map(walk(pages).map(rel => [rel, new Uint8Array(readFileSync(join(pages, rel)))] as const)), { check: (t, f) => check(t, `pages/${f}`), sha256: b => createHash('sha256').update(b).digest('hex') }) }
+  // the gate's count of what it did not read, not being text, goes with what it says (0.4.1, item 4)
+  if (opts.check) { const check = opts.check; manifest.notRead = gateSetSync(new Map(walk(pages).map(rel => [rel, new Uint8Array(readFileSync(join(pages, rel)))] as const)), { check: (t, f) => check(t, `pages/${f}`), sha256: b => createHash('sha256').update(b).digest('hex') }).notText }
   writeFileSync(join(fresh, 'manifest.json'), JSON.stringify(manifest, null, 2))
   writeFileSync(join(fresh, 'manifest.md'), [
     `# What would leave: ${wall.name} → ${repo} (gh-pages)`, '', manifest.note, '', `Address: ${url}`, '',
     '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
-    `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
+    `${files.length} files, ${bytes} bytes.`, '', ...(notTextLine(manifest.notRead ?? 0) ? [`${notTextLine(manifest.notRead ?? 0)}.`, ''] : []), 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
     '## The record readers would find it by', '',
     ...(manifest.wellKnown ? [manifest.wellKnown.inPages ? `The record's address leaves with the pages at ${manifest.wellKnown.at}.` : elsewhere!, ''] : []),
     ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', manifest.record.address ? `Key: kept, ${manifest.record.address} (the same record is updated)` : 'Key: minted at first publish, and then kept in the portal\'s file', '', '```json', JSON.stringify(value, null, 2), '```', '']

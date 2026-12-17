@@ -7,6 +7,7 @@ import type { Audience, PortalConfig, PublishTarget } from './config.ts'
 import { readPortalConfig } from './config.ts'
 import { MEMBERS_MODULE } from './middleware.ts'
 import { builtSite, buildPortalSite } from './site.ts'
+import { notTextLine } from '@org-os/portals/site'
 
 export interface PublishDeps {
   deploy: (dir: string, target: PublishTarget) => Promise<{ deploymentUrl: string }>
@@ -97,6 +98,9 @@ export async function publishPortal(
 
   const built = await buildPortalSite({ repo: opts.repo, config, audience, appDist: opts.appDist, out, ...(opts.now ? { now: opts.now } : {}) })
   assertNotPreview(built)
+  // what the names check did not read, not being text, is said on this path too (0.4.1, item 4)
+  const unread = notTextLine(built.notText)
+  if (unread) deps.log(unread)
   assertNotPreview(JSON.parse(builtSite(out).model) as { preview?: boolean }) // the built model itself
   if (audience === 'members') await tryLock(out, opts.appDist)
   const assetFile = readdirSync(join(out, 'site', 'assets')).sort()[0]

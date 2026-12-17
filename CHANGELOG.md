@@ -91,6 +91,9 @@ Changed:
   are written (`packTile`); a file changed on disk while the check reads is not read again (swarm A2 1, where the check
   and the writer each read the build). With a names list, the tile's lines say how many files the check did not read,
   not being text, as the build's line does.
+- Changed: every path the gate reads says how many files it did not read, not being text: the Hub's GitHub Pages stage
+  (`notRead` in its manifest, a line in `manifest.md`), the Hub's screen build (in what it says), `portal publish
+  --dry-run` and the older Cloudflare publish (a line each), beside the command's build, the Hub's build and the tile.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

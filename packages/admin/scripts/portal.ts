@@ -126,6 +126,9 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
   const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...leaveOffFrom(args.leaveOff), ...(args.index ? { index: openIndex(resolve(args.index), leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`dry run: ${m.total.files} files, ${m.total.bytes} bytes would leave for ${m.repo} (${m.branch}) → ${m.url}`)
   console.log(`manifest: ${join(out, 'dry', 'manifest.md')}`)
+  const { notTextLine: unreadLine } = await import('@org-os/portals/site')
+  const unread = unreadLine(m.notRead ?? 0)
+  if (unread) console.log(unread)
   console.log(m.note)
 }
 
