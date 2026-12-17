@@ -474,7 +474,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside.filter(i => !(i.read && i.href && offs.off(i.href))) }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W) }
+    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W, deps.say) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', offs)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {

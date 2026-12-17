@@ -38,6 +38,21 @@ describe('the repository source', () => {
     expect(items.map(i => i.title)).toEqual(['Repository', 'Licence'])
     expect(items[1]!.text).toBe('no licence file')
   })
+  it('a releases request that fails is said, and the board is drawn without its release; none (404) says nothing (0.4.1, item 7)', async () => {
+    for (const [status, why] of [[500, 'answered 500'], [429, 'answered 429'], [403, 'answered 403']] as const) {
+      const said: string[] = [], { f } = fake({ [API]: { status: 200, body: REPO }, [`${API}/releases/latest`]: { status } })
+      const items = await readRepository('regen-coordination/org-os-template', ...via(f), undefined, l => { said.push(l) })
+      expect(items.map(i => i.title)).not.toContain('Latest release')
+      expect(said).toHaveLength(1)
+      expect(said[0]).toContain('repository regen-coordination/org-os-template: its latest release could not be read')
+      expect(said[0]).toContain(why)
+      expect(said[0]).toContain('the board is drawn without it')
+    }
+    const quiet: string[] = [], { f } = fake({ [API]: { status: 200, body: REPO } })
+    await readRepository('regen-coordination/org-os-template', ...via(f), undefined, l => { quiet.push(l) })
+    expect(quiet, 'no release yet is not a failure').toEqual([])
+  })
+
   it('sends no credentials', async () => {
     const { f, seen } = fake({ [API]: { status: 200, body: REPO } })
     await readRepository('regen-coordination/org-os-template', ...via(f))

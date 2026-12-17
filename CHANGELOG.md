@@ -104,6 +104,9 @@ Changed:
   only a word too long for its line (`overflow-wrap: break-word`), where any word could break inside (`anywhere`) and a
   narrow column broke ordinary words mid-word. Every page's sheet changes by this one rule. The design check holds it
   on every board's own page, in each look at 320, 390 and 1280 (row 10), with a control.
+- A repository board whose request for its latest release fails (an error, a rate limit, a refusal) says so on the
+  build's line, and the board is drawn without the release; it drew none and said nothing. No release yet (404) is
+  still said by nothing, as before.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

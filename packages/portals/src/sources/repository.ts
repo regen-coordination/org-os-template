@@ -14,7 +14,7 @@ export const REPOSITORY_MAX_BYTES = 256 * 1024
 
 /** Read through the account reader's guard (0.4.1, item 1): a public host, no redirect, one deadline, a size cap; never a
  *  plain fetch, and no credentials. */
-export async function readRepository(slug: string, reader: AccountReader, guard: AccountGuard, W: Words = WORDS.en): Promise<Admitted<WallItem>[]> {
+export async function readRepository(slug: string, reader: AccountReader, guard: AccountGuard, W: Words = WORDS.en, say?: (line: string) => void): Promise<Admitted<WallItem>[]> {
   const bad = (why: string): never => { throw new PortalConfigError(`repository ${slug}: ${why}`) }
   if (!SLUG.test(slug)) bad('must be owner/name')
   const api = `https://api.github.com/repos/${slug}`
@@ -31,6 +31,8 @@ export async function readRepository(slug: string, reader: AccountReader, guard:
   if (repo.private !== false || typeof repo.html_url !== 'string') bad('not a public repository')
   const rel = await get(`${api}/releases/latest`)
   const release = 'json' in rel ? rel.json as Record<string, unknown> : undefined
+  // no release yet (404) is not a failure; any other answer that is not one is said, and the board drawn without it (0.4.1)
+  if ('problem' in rel && /answered (\d{3})/.exec(rel.problem)?.[1] !== '404') say?.(`repository ${slug}: its latest release could not be read (${rel.problem.replace(/^Not read: /, '').replace(/\.$/, '')}); the board is drawn without it`)
   const why = 'a public repository' as const
   return (['address', 'licence', 'release'] as const).map(field => admit(why, { field, repo, ...(release ? { release } : {}) }, W)).filter((x): x is Admitted<WallItem> => x !== null)
 }
