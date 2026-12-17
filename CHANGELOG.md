@@ -51,6 +51,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - Fixed: a link is never carried into a build or what is published from it. The page's mark and share picture are
   taken as the bytes of a file inside the group's own repository, refused in their place when they lead out of it, and
   a build folder holding a link is refused, naming its path.
+- Fixed, in the Hub: a word the portal file says must never show (`names.deny`), with its allowances, is looked for in
+  every file of the build, not only in the page and its model: a build holding it anywhere is refused, naming the file.
 
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 

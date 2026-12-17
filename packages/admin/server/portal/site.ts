@@ -140,9 +140,11 @@ export function builtSite(out: string): { page: string; model: string; sealed: b
 
 /** The Hub's check of a drawn page, as the command's: a name from the people file refuses it, saying which file and which
  *  kind of place, how many, never the name (swarm U, F5). */
-export function pageCheckOf(people: PeopleFile): (html: string, file?: string) => void {
+export function pageCheckOf(people: PeopleFile, names: { deny?: string[]; allow?: string[] } = {}): (html: string, file?: string) => void {
   return (html, file = 'portal.html') => {
-    if (pageNameProblems(html, people, {}).length === 0) return
+    if (pageNameProblems(html, people, names).length === 0) return
+    // the portal file's never-show words (names.deny): said by the file it is in, never the word (swarm A2 3)
+    if (pageNameProblems(html, people, { allow: names.allow ?? [] }).length === 0) throw new SanitiseError([`a word the portal file says must never show (names.deny) in ${file}`])
     throw new SanitiseError([`a person's name in ${file}: ${placesSaid(pagePlacesOf(people, html))}${entriesSaid(entriesHitOf(people, html), 'the people file\'s', 'entry', 'entries')}`])
   }
 }
@@ -226,11 +228,14 @@ export async function buildPortalSite(opts: Parameters<typeof buildPortalSiteUng
     const shipped = new Set(await (shippedOnce ??= shippedOf(engineAsset)))
     if (existsSync(opts.appDist)) for (const rel of listFiles(opts.appDist)) shipped.add(await sha(readFileSync(join(opts.appDist, rel))))
     const set = new Map(listFiles(fresh).map(rel => [rel, new Uint8Array(readFileSync(join(fresh, rel)))] as const))
-    const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)))
+    // the people file and the portal's own never-show words and allowances, as the page and model checks take them: every
+    // file of the set is read against both (swarm A2 3)
+    const { names, ...made } = built as typeof built & { names?: { deny: string[]; allow: string[] } }
+    const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)), names ?? {})
     const { notText } = await gateSet(set, { check: (text, file) => check(text, file), sha256: sha, shipped })
     if (existsSync(out)) rmdirSync(out)
     renameSync(fresh, out)
-    return { ...built, out, notText }
+    return { ...made, out, notText }
   } catch (e) { rmSync(fresh, { recursive: true, force: true }); throw e }
 }
 
@@ -315,5 +320,5 @@ async function buildPortalSiteUngated(opts: { repo: string; name?: string; confi
   const files = listFiles(opts.out).sort()
   // the line-length warnings (R2) are for the builder's console: never part of the published files
   const warnings = portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })
-  return { out: opts.out, files, stats, preview, config: typeof portal === 'object' ? portal : null, warnings }
+  return { out: opts.out, files, stats, preview, config: typeof portal === 'object' ? portal : null, warnings, ...(resolved ? { names: { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } } : {}) }
 }

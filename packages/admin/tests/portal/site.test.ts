@@ -350,6 +350,19 @@ describe('the rc head', () => {
       expect(existsSync(out), key).toBe(false)
     }
   })
+  it('a word the portal file says must never show (deny) is looked for in every file of the set: one only in the mark refuses, naming the file, never the word (swarm A2 3)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const config = withFiles(inst, 'deny: [Kelpmarsh]\n')
+    writeFileSync(join(inst.dir, 'brand', 'orb.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><title>Kelpmarsh</title></svg>')
+    const out = join(tmp(), 'site')
+    const err = await build(inst, config, out).then(() => null, e => e as Error)
+    expect(err?.message).toMatch(/assets\/mark\.svg/)
+    expect(err?.message).not.toContain('Kelpmarsh')
+    expect(existsSync(out)).toBe(false)
+    const allowed = withFiles(inst, 'deny: [Kelpmarsh]\nallow: [{ text: Kelpmarsh, reason: the place the group is named for }]\n')
+    writeFileSync(join(inst.dir, 'brand', 'orb.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><title>Kelpmarsh</title></svg>')
+    await expect(build(inst, allowed)).resolves.toBeTypeOf('string')
+  })
   it('a missing mark is an error and nothing is written', async () => {
     const inst = (instance = makeRcInstance(vendor.dir))
     const out = join(tmp(), 'site')
