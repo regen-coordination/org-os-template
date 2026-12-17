@@ -55,7 +55,7 @@ on:
     branches: ["release/proof-portals-**"]
 
 env:
-  PROOF_FAULT: ""
+  PROOF_FAULT: "count-plus-one"
 
 jobs:
   proof:
