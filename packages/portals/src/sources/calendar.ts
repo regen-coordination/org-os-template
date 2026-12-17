@@ -3,6 +3,7 @@
 import type { Admitted, WallItem } from '../model.ts'
 import type { AccountGuard, AccountReader } from './account.ts'
 import { PortalConfigError } from '../errors.ts'
+import { addressSaid } from './feed.ts'
 import { admit } from '../membrane.ts'
 
 /** The VEVENTs of an iCalendar text: SUMMARY, DTSTART (a day or a UTC time) and URL; folded lines unfolded. */
@@ -30,7 +31,8 @@ export const CALENDAR_MAX_BYTES = 512 * 1024
 /** A public calendar, read through the account reader's guard (0.4.1, item 1): a public https host that resolves only to
  *  public addresses, no redirect, one deadline, at most CALENDAR_MAX_BYTES; never a plain fetch. */
 export async function readCalendar(url: string, reader: AccountReader, guard: AccountGuard, now = new Date(), limit = 10): Promise<Admitted<WallItem>[]> {
-  const bad = (why: string): never => { throw new PortalConfigError(`calendar ${url}: ${why}`) }
+  // its origin and path, never its query or fragment, which can carry a key (0.6.0, one helper for every address a line prints)
+  const bad = (why: string): never => { throw new PortalConfigError(`calendar ${addressSaid(url)}: ${why}`) }
   if (!reader.bytes) return bad('this build reads no calendar')
   const got = await reader.bytes(url, guard, { maxBytes: CALENDAR_MAX_BYTES, ...(guard.signal ? { signal: guard.signal } : {}) })
   if (!('bytes' in got)) return bad(`${got.problem.replace(/^Not read: /, '').replace(/\.$/, '')}; a calendar board reads only a public address`)

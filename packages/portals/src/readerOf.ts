@@ -55,7 +55,8 @@ export function readerOver(read: ReadOne, publicHttps: (address: string) => bool
     async bytes(url, _guard, opts) {
       const got = await read(url, { ...opts, as: 'bytes' })
       if ('bytes' in got) return { bytes: got.bytes, type: got.type }
-      return said(got)
+      // the kind of refusal goes with the sentence, so a caller tells a redirect by it and not by a word (0.6.0, lead (a))
+      return 'problem' in got ? { ...said(got), reason: got.reason } : said(got)
     },
     pageLimit: PAGE_LIMIT,
     listMaxBytes: LIST_MAX_BYTES,

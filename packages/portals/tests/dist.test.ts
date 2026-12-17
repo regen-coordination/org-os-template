@@ -190,6 +190,11 @@ test('dist: the README says a listed name is found when a character nobody sees 
   assert.ok(readme.includes('percent-encoded, in full-width or other\n  compatibility letters, or split by a character nobody sees, such as a zero-width space, a soft hyphen, a direction mark\n  or a control character; a name is found whether a symbol is read as a gap or as the letters it stands for) is left out'), 'what the matcher folds')
 })
 
+test('dist: the README says a line never repeats an address\'s query, and that a key in it stays in the portal file (0.6.0)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  assert.ok(readme.includes('A line says a source\'s address by its\norigin and path only, never its query or fragment, where a key can be: a calendar\'s secret address is not repeated in a\nrefusal. The key is still in the portal file, which is the group\'s to keep out of a public repository.'), 'the sentence on secret addresses')
+})
+
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {
   const readme = readFileSync(join(out, 'README.md'), 'utf8')
   assert.ok(readme.includes('`<out>/site/` is the folder to host, here `site/site/`, with `index.html` at\nits top'), 'the folder to host, for the quickstart\'s own line')
