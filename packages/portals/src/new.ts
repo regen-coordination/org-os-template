@@ -10,6 +10,13 @@ import { fillStarter, starterFileOf, WRITTEN } from './starter.ts'
 export { WRITTEN } from './starter.ts'
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 
+/** A starter's own text, unfilled (the starter's words, for a build that says where they are still: 0.4.1, E). The
+ *  group starter is written from either of its two files. */
+export function starterTextsOf(starter: string): string[] {
+  const files = starter === 'group' ? ['group.yaml', 'group-account.yaml'] : (WRITTEN as readonly string[]).includes(starter) ? [`${starter}.yaml`] : []
+  return files.map(f => readFileSync(fileURLToPath(new URL(`../starters/${f}`, import.meta.url)), 'utf8'))
+}
+
 /** A starter's file for `name`: read from the package's starters/, filled as a browser fills it (starter.ts). */
 function textOf(starter: string, name: string, account?: string): string {
   const file = starterFileOf(starter, account)

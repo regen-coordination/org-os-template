@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
-import { newPortal } from './new.ts'
+import { newPortal, starterTextsOf } from './new.ts'
+import { starterWordsLeft, starterWordsLine } from './starter.ts'
 import { buildInMemory } from './memory.ts'
 import { DISK } from './disk.ts'
 import { writeThroughGate } from './gateWrite.ts'
@@ -94,6 +95,9 @@ async function build(rest: string[], io: Io): Promise<void> {
   if (beside) io.out(beside)
   const unread = notTextLine(read.notText)
   if (unread) io.out(unread)
+  // where the file still holds its starter's words: places only (0.4.1, E)
+  const left = wall.starter ? starterWordsLine(wall.file, starterWordsLeft(readPortalText(repo, f.name!).text, starterTextsOf(wall.starter))) : undefined
+  if (left) io.out(left)
   const elsewhere = wellKnownElsewhereOf(wall, preview)
   if (elsewhere) io.out(wordsOf(wall.lang).wellKnownElsewhere(elsewhere.at, elsewhere.holds))
   // how many names and handles the titles and pages were checked against: a count, never what the list holds
@@ -138,6 +142,7 @@ function newCommand(rest: string[], io: Io): void {
   const repo = resolve(io.cwd, f.v.repo ?? '.')
   const path = newPortal(repo, f.name!, f.v.starter!, f.v.account)
   io.out(`wrote ${path}: nothing is committed`)
+  io.out('Its lines in quotes are the starter\'s own words, for the group to write over: a build says where they are still.')
   const { line, then } = buildLine(f.name!, f.v.starter!, { ...(f.v.account !== undefined ? { account: f.v.account } : {}), ...(f.v.repo !== undefined ? { repo: f.v.repo } : {}) })
   io.out('build it with:')
   io.out(`  ${line}`)

@@ -27,7 +27,9 @@ its top; nothing else is written into `<out>/`. A group's public build needs the
 account, which org-os publishes.
 
 `names.txt` holds one name or @handle a line that nothing the build writes may show. It stays on this machine and is never
-copied into the build; an empty file checks against none. `new` does not write it. A name and an @handle are looked for
+copied into the build. A group with no people file writes it by hand: the names of the people its notes or pages
+might name who have not said yes to being shown, and their @handles, one a line. An empty file checks against none:
+it says the list was asked for, not that the page names nobody. `new` does not write it. A name and an @handle are looked for
 in what a note shows and in every file of the build. Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A refused build says which line of the list it met, by its number, never its words. A line `never: <word>` names a word that must never show, anywhere on the page
 or in any file the build writes. Two notes or records drawn one after the other that together make a listed name: the later is
 left out, and the build line counts it.
