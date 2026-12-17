@@ -33,12 +33,12 @@ const refused = (text: string, said: RegExp) => expect(() => parse(text)).toThro
 describe('the portal file: publish with the address alone', () => {
   it('takes the address alone, and a publication beside it, as the taken-away file has them', () => {
     const w = parse(file(ALONE, `publication: "${MINE}"\n`))
-    expect(w.publish).toEqual({ url: 'https://riverbend.example/' })
+    expect(w.publish).toEqual({ url: 'https://riverbend.example' })
     expect(w.publication).toBe(MINE)
     expect(publicationOf(w)?.url).toBe('https://riverbend.example')
   })
   it('keeps the github-pages form as it was', () => {
-    expect(parse(file(PAGES, `publication: "${MINE}"\n`)).publish).toEqual({ target: 'github-pages', repo: 'riverbend/site', url: 'https://riverbend.example/' })
+    expect(parse(file(PAGES, `publication: "${MINE}"\n`)).publish).toEqual({ target: 'github-pages', repo: 'riverbend/site', url: 'https://riverbend.example' })
   })
   it('still refuses a publication with no publish, with the same sentence', () => {
     refused(file('', `publication: "${MINE}"\n`), /^portals\/riverbend\.yaml: publication needs publish: the address the record gives$/)
@@ -214,6 +214,9 @@ describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'
       ['https://riverbend.example:/commons', /is not written in its one form: write https:\/\/riverbend\.example\/commons/],
       ['https://rivèrbend.example/', /is not written in its one form: write https:\/\/xn--/],
       ['https://riverbend.example/commons/index.html/', /ends in a file name \(index\.html\)/],
+      // an encoded dot hides no file name (swarm Q, 0.4.1): the last segment is read decoded
+      ['https://riverbend.example/commons/index%2Ehtml', /ends in a file name \(index\.html\)/],
+      ['https://riverbend.example/commons/notes%2ejson/', /ends in a file name \(notes\.json\)/],
       // a file name is one of twelve endings, and only those (p7D, 16 Dec 2026): any other dotted
       // segment is a folder, a repository named after a domain among them
       ...['html', 'htm', 'xhtml', 'php', 'asp', 'aspx', 'jsp', 'json', 'xml', 'txt', 'md', 'pdf'].flatMap(x => [
@@ -226,6 +229,11 @@ describe('the page\'s address in one kept form (p7D, 16 Dec 2026, on the swarm\'
   it('a dotted last segment that is no page nor file of words is a folder: a repository named after a domain, a version', () => {
     for (const url of ['https://riverbend.github.io/my.site', 'https://riverbend.example/v2.0', 'https://riverbend.example/riverbend.example', 'https://riverbend.example/notes.archive']) {
       expect(publicationOf(parse(at(url)))?.url).toBe(url)
+    }
+  })
+  it('the file keeps the address in its kept form, what every reader of it is handed (swarm Q, 0.4.1)', () => {
+    for (const [typed, kept] of [['https://RiverBend.Example:443/Commons/', 'https://riverbend.example/Commons'], ['https://riverbend.example/', 'https://riverbend.example'], ['https://riverbend.example/v2%2E0/', 'https://riverbend.example/v2%2E0']]) {
+      expect(parse(at(typed)).publish?.url, typed).toBe(kept)
     }
   })
   it('keeps one form, made by one function: lowercase host, no default port, no trailing slash; the record and the place both from it', () => {

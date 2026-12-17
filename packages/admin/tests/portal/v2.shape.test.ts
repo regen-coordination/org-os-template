@@ -55,7 +55,7 @@ describe('parseWallConfig', () => {
     expect(c.boards[2]).toEqual({ kind: 'standing', source: { development: 'org-os' }, today: ['Four groups run on it'], next: ['A second host'] })
     expect(c.boards[3]!.heading).toBe('With the other two')
     expect(c.boards[4]!.source).toEqual({ repository: 'regen-coordination/org-os-template' })
-    expect(c.publish).toEqual({ target: 'github-pages', repo: 'example/org-os-portal', url: 'https://example.org/org-os/' })
+    expect(c.publish).toEqual({ target: 'github-pages', repo: 'example/org-os-portal', url: 'https://example.org/org-os' })
   })
 
   it('defaults: audience public, latest shows ten', () => {
