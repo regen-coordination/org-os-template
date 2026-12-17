@@ -42,7 +42,8 @@ describe('the invented world', () => {
     const may = titleRuleOf(world.names)
     expect(world.names.people.length).toBeGreaterThan(0)
     for (const f of files(WORLD_DIR)) for (const line of readFileSync(f, 'utf8').split('\n')) {
-      if (f.endsWith('names.txt')) continue
+      // the names list itself, and a picture: its bytes are no words
+      if (f.endsWith('names.txt') || f.endsWith('.png')) continue
       expect(statesAmount(line), `${f}: ${line}`).toBe(false)
       expect(may(line), `${f}: ${line}`).toBe(true)
     }
@@ -80,9 +81,10 @@ describe('every source reads it', () => {
 
   it('a repository, a calendar far ahead, and co-fund\'s funders, pools and calls', async () => {
     expect(await readRepository(world.repository, world.fetch)).toHaveLength(3)
-    const events = await readCalendar(world.calendar, world.fetch)
+    // counted from the world's own day, as every gallery build is (0.4.1): what is coming then, and never the past one
+    const events = await readCalendar(world.calendar, world.fetch, new Date(world.day))
     expect(events.length).toBeGreaterThanOrEqual(3)
-    for (const e of events) expect(e.date! >= '2090-01-01', e.title).toBe(true)
+    for (const e of events) { expect(e.date! >= world.day.slice(0, 10), e.title).toBe(true); expect(e.title).not.toMatch(/never drawn/) }
     for (const show of ['funders', 'pools', 'calls'] as const) expect(world.funding({ show, limit: 10 }).length, show).toBeGreaterThanOrEqual(1)
   })
 

@@ -95,8 +95,7 @@ describe('the gallery', () => {
       const html = readFileSync(f, 'utf8')
       expect(html.match(/(?:href|src)="\/(?!\/)[^"]*"/g) ?? [], f).toEqual([])
       if (!f.includes('/drawn/')) continue
-      // the picture board's picture is not yet carried into a build (step 6.2, 0.4.1): its one exception, until then
-      for (const [, ref] of html.matchAll(/(?:href|src)="((?:assets|pictures)\/[^"?#]+)/g)) if (!(/\/picture\.[a-z-]+\.html$/.test(f) && ref!.startsWith('pictures/'))) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
+      for (const [, ref] of html.matchAll(/(?:href|src)="((?:assets|pictures|previews)\/[^"?#]+)/g)) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
     }
     for (const f of files(out).filter(f => f.endsWith('.css'))) for (const [, ref] of readFileSync(f, 'utf8').matchAll(/url\("?([^")]+)"?\)/g)) if (!ref!.startsWith('data:')) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
     expect(built.pages).toBeGreaterThan(50)
