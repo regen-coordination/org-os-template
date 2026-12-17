@@ -37,3 +37,14 @@ export async function gateSet(files: ReadonlyMap<string, Uint8Array>, o: GateOpt
     try { o.check(text, file) } catch (e) { throw new GateRefusal(e instanceof Error ? e.message : String(e)) }
   }
 }
+
+/** The same gate, for a Node step that hashes as it goes (the Hub's GitHub Pages stage): every file of the set read, but
+ *  the shipped by hash; a GateRefusal at the first refused. */
+export function gateSetSync(files: ReadonlyMap<string, Uint8Array>, o: { check: GateOptions['check']; sha256: (bytes: Uint8Array) => string; shipped?: ReadonlySet<string> }): void {
+  for (const [file, bytes] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (o.shipped && o.shipped.size > 0 && o.shipped.has(o.sha256(bytes))) continue
+    const text = textOf(bytes)
+    if (text === undefined) continue
+    try { o.check(text, file) } catch (e) { throw new GateRefusal(e instanceof Error ? e.message : String(e)) }
+  }
+}

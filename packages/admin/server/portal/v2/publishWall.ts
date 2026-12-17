@@ -4,7 +4,8 @@
  *  wall's own sources read at build, no repository created, nothing pushed. */
 import { join } from 'node:path'
 import { PortalConfigError, readPortalFile } from '../config.ts'
-import { buildPortalSite } from '../site.ts'
+import { buildPortalSite, pageCheckOf } from '../site.ts'
+import { peoplePath, readPeople } from '../people.ts'
 import type { FundingReader } from '@org-os/portals/sources/funding'
 import type { IndexReader } from '@org-os/portals/sources/index'
 import { drawsReadGroups } from '@org-os/portals/shape'
@@ -18,5 +19,7 @@ export async function dryRunWall(opts: { repo: string; name: string; appDist: st
   const build = join(opts.out, 'build')
   const built = await buildPortalSite({ repo: opts.repo, name: opts.name, audience: 'public', appDist: opts.appDist, out: build, fetch: opts.fetch, ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   opts.warnings?.(built.warnings)
-  return stageGithubPages({ wall: read.wall, site: join(build, 'site'), out: join(opts.out, 'dry') })
+  // what the stage would push passes the gate too, against the same people file (0.4.0)
+  const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)))
+  return stageGithubPages({ wall: read.wall, site: join(build, 'site'), out: join(opts.out, 'dry'), check: (t, f) => check(t, f) })
 }

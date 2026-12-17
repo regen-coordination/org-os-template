@@ -5,8 +5,8 @@
  *  repository: pushing the manifest's files is a later step, behind --publish and the operator's word for each portal. A
  *  members portal is refused (GitHub Pages cannot gate). */
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
 import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace, type Publication } from '@org-os/portals/discover'
@@ -40,7 +40,7 @@ function walk(dir: string, rel = ''): string[] {
 
 // What a page uses under assets/ is the engine's (site.ts), read by the static build and by this stage alike.
 export { usedBy } from '@org-os/portals/site'
-import { usedBy, WELL_KNOWN } from '@org-os/portals/site'
+import { gateSetSync, usedBy, WELL_KNOWN } from '@org-os/portals/site'
 
 /** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. Moved here
  *  from the screen build (0.3.2, p7D): what --publish would push is what the screen build proves, a look and a Hub skin alike.
@@ -55,8 +55,8 @@ export function relativeAddresses(rel: string, text: string, there: (rel: string
   return text.replace(/@font-face\s*\{[^}]*\}/g, rule => ([...rule.matchAll(/url\((['"]?)(\/?)([^)'"?#:]+)/g)].some(m => !there(m[2] ? m[3]! : `${dir}${m[3]!}`)) ? '' : rule)).replace(/url\((['"]?)\/(?!\/)/g, `url($1${up}`)
 }
 
-export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string }): PagesManifest {
-  const { wall, site, out } = opts
+export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string; /** The instance's page check: what would leave passes the gate before any of it is staged (0.4.0). */ check?: (text: string, file: string) => void }): PagesManifest {
+  const { wall, site } = opts, out = opts.out
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
   if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file}: ${wordsOf(wall.lang).addressOnly(keptAddress(wall.publish.url))}`)
   if (drawsReadGroups(wall) && !wall.leaveOff) throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it: it is published only with a leave_off, the page where a group asks not to be shown`)
@@ -85,7 +85,11 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     if (u.hostname === 'github.io' || u.hostname.endsWith('.github.io')) { if (!owner.test(u.hostname) || path.split('/').length > 1) throw new PortalConfigError(`${wall.file}: ${url} is no GitHub Pages address: a github.io address is <owner>.github.io itself or <owner>.github.io/<repository>`) }
     else if (path !== '') throw new PortalConfigError(`${wall.file}: a GitHub Pages site on its own domain is served at that domain's root: give https://${u.hostname}, not ${url}`)
   }
-  const pages = join(out, 'pages')
+  // staged in a fresh folder beside out, gated, and moved into place in one move: a refusal leaves nothing (0.4.0)
+  mkdirSync(dirname(out), { recursive: true })
+  const fresh = mkdtempSync(join(dirname(out), `.${basename(out)}-`))
+  try {
+  const pages = join(fresh, 'pages')
   mkdirSync(pages, { recursive: true })
   const leftOut: PagesManifest['leftOut'] = []
   // standard.site looks at the domain's root: the file leaves with the pages only when the page is that root (a project
@@ -121,8 +125,9 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
       ? 'A dry run: nothing was pushed, no repository was created, no network was used. Publishing these files is a later step, behind --publish and the operator\'s word.'
       : `A dry run: ${wall.file} names no public repository yet (the operator's call, spec §9 slice 3), so the repository and address are placeholders. Nothing was pushed, no repository was created, no network was used.`,
   }
-  writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
-  writeFileSync(join(out, 'manifest.md'), [
+  if (opts.check) { const check = opts.check; gateSetSync(new Map(walk(pages).map(rel => [rel, new Uint8Array(readFileSync(join(pages, rel)))] as const)), { check: (t, f) => check(t, `pages/${f}`), sha256: b => createHash('sha256').update(b).digest('hex') }) }
+  writeFileSync(join(fresh, 'manifest.json'), JSON.stringify(manifest, null, 2))
+  writeFileSync(join(fresh, 'manifest.md'), [
     `# What would leave: ${wall.name} → ${repo} (gh-pages)`, '', manifest.note, '', `Address: ${url}`, '',
     '| File | Bytes | sha256 |', '|---|---:|---|', ...files.map(f => `| \`${f.path}\` | ${f.bytes} | \`${f.sha256.slice(0, 16)}…\` |`), '',
     `${files.length} files, ${bytes} bytes.`, '', 'Left out:', ...leftOut.map(l => `- \`${l.path}\`: ${l.why}`), '',
@@ -131,5 +136,8 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     ...(manifest.record ? [`Not sent. The group writes it to ${manifest.record.account ? `its own account, ${manifest.record.account}` : 'its own account'}, after it signs in, as \`${PUBLICATION}\`:`, '', manifest.record.address ? `Key: kept, ${manifest.record.address} (the same record is updated)` : 'Key: minted at first publish, and then kept in the portal\'s file', '', '```json', JSON.stringify(value, null, 2), '```', '']
       : [`None yet: ${wall.file} names no address to publish at.`, '']),
   ].join('\n'))
+  if (existsSync(out)) rmdirSync(out)
+  renameSync(fresh, out)
   return manifest
+  } catch (e) { rmSync(fresh, { recursive: true, force: true }); throw e }
 }
