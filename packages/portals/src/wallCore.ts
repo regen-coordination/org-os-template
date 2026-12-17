@@ -317,17 +317,26 @@ export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = 
  *  first drawing said is said only if it stands. */
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>(), held: string[] = []
-  const first: Once = { leftOut: new Set(), drawn: new Set(), again: false }
+  const first: Once = { leftOut: new Set(), drawn: new Set(), elsewhere: new Set(), again: false }
   const model = await wallOnce(repo, config, { ...deps, accounts, say: s => held.push(s) }, first)
-  if (!first.again) { for (const s of held) deps.say?.(s); return model }
-  const second: Once = { leftOut: first.leftOut, drawn: new Set(), again: false }
+  if (!first.again) { for (const s of held) deps.say?.(s); sayElsewhere(first, deps); return model }
+  const second: Once = { leftOut: first.leftOut, drawn: new Set(), elsewhere: new Set(), again: false }
   const again = await wallOnce(repo, config, { ...deps, accounts }, second)
   if (second.again) throw new Error(`${config.file}: a record was drawn on one board and left out on another, after the wall was drawn again without it: a fault of the item rule, not of the file`)
+  sayElsewhere(second, deps)
   return again
 }
 
-/** One drawing's record of the item rule: the records it left out and drew, by address, and whether it must draw again. */
-interface Once { leftOut: Set<string>; drawn: Set<string>; again: boolean }
+/** One drawing's record of the item rule: the records it left out and drew, by address, those a board's own check passed
+ *  but another board's refused, and whether it must draw again. */
+interface Once { leftOut: Set<string>; drawn: Set<string>; elsewhere: Set<string>; again: boolean }
+
+/** A board's line counts what its own check refused; a record another board's check refused is said once, by the wall
+ *  (p7D, 17 Dec 2026, from the ReFi DAO pilot): counts, never a title. */
+function sayElsewhere(once: Once, deps: WallDeps): void {
+  const n = once.elsewhere.size
+  if (n > 0) deps.say?.(`${n.toLocaleString('en-GB')} ${n === 1 ? 'record is' : 'records are'} not drawn on a board whose own check passed ${n === 1 ? 'it' : 'them'}: another board's check refused ${n === 1 ? 'it' : 'them'}, and a record has one answer on every board`)
+}
 
 async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: Once): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
@@ -479,15 +488,17 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (hasNotes || (written && board.items.length > 0)) {
       may ??= nameCheck()
       const asked = board.items.filter(i => written || isNoteItem(i))
+      let out = 0
       const kept = board.items.filter(i => {
         if (!written && !isNoteItem(i)) return true
         const at = addressOfItem(i)
-        if (at !== undefined && once.leftOut.has(at)) return false
-        if (itemMayShow(may!, i)) { if (at !== undefined) once.drawn.add(at); return true }
-        if (at !== undefined) { if (once.drawn.has(at)) once.again = true; once.leftOut.add(at) }
-        return false
+        // this board's own answer first: only what its own check refuses is this board's to count
+        if (!itemMayShow(may!, i)) { out++; if (at !== undefined) { if (once.drawn.has(at)) once.again = true; once.leftOut.add(at) } return false }
+        if (at !== undefined && once.leftOut.has(at)) { once.elsewhere.add(at); return false }
+        if (at !== undefined) once.drawn.add(at)
+        return true
       })
-      const out = board.items.length - kept.length, notes = asked.every(i => isNoteItem(i))
+      const notes = asked.every(i => isNoteItem(i))
       if (out > 0) deps.say?.(notes
         ? `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
         : `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} items ${out === 1 ? 'is not drawn: the name check refused its' : 'are not drawn: the name check refused their'} words or an address`)

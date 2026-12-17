@@ -27,14 +27,16 @@ describe('the gate reads every file it can decode as text', () => {
       expect(m).not.toMatch(/Wren|Halvorsen|quillon|Tidewater/i)
     }
   })
-  it('a file it cannot decode as text (a font, a picture) is not read', async () => {
+  it('a file it cannot decode as text (a font, a picture, another encoding) is not read, and counted (p7D, 17 Dec 2026)', async () => {
     const binary = new Uint8Array([...utf8.encode('Wren Halvorsen'), 0, 0xff, 0xfe])
-    await expect(gateSet(set({ ...Object.fromEntries(clean()), 'assets/x.woff2': binary }), { check, sha256 })).resolves.toBeUndefined()
+    const utf16 = new Uint8Array([0xff, 0xfe, ...[...'Wren Halvorsen'].flatMap(c => [c.charCodeAt(0), 0])])
+    await expect(gateSet(set({ ...Object.fromEntries(clean()), 'assets/x.woff2': binary, 'notes.txt': utf16 }), { check, sha256 })).resolves.toEqual({ notText: 3 })
+    await expect(gateSet(set({ 'portal.html': '<p>ok</p>' }), { check, sha256 })).resolves.toEqual({ notText: 0 })
   })
   it('the package\'s own shipped asset is skipped only when its sha256 is the one shipped; a byte more and it is read', async () => {
     const sheet = utf8.encode('.tidewater { color: red }')
     const shipped = new Set([await sha256(sheet)])
-    await expect(gateSet(set({ 'assets/wall.css': sheet }), { check, sha256, shipped })).resolves.toBeUndefined()
+    await expect(gateSet(set({ 'assets/wall.css': sheet }), { check, sha256, shipped })).resolves.toEqual({ notText: 0 })
     expect(await said(gateSet(set({ 'assets/wall.css': utf8.encode('.tidewater { color: red } ') }), { check, sha256, shipped }))).toMatch(/assets\/wall\.css/)
   })
   it('a refusal is a GateRefusal, saying the file and never the name', async () => {
@@ -61,6 +63,16 @@ describe('the gate writes in one move, or not at all', () => {
     const held = join(base, 'held'); mkdirSync(held); writeFileSync(join(held, 'mine.txt'), 'kept')
     await said(writeThroughGate(held, set({ 'portal.html': '<p>by Wren Halvorsen</p>' }), { check, sha256 }))
     expect(listing(held)).toEqual(['mine.txt'])
+  })
+  it('a set holding a path that is absolute or has a .. part is refused before anything is written (p7D, 17 Dec 2026)', async () => {
+    for (const bad of ['/tmp/escape.html', '../escape.html', 'boards/../../escape.html', 'boards\\..\\..\\escape.html', 'C:/escape.html', '\\\\host\\escape.html', '']) {
+      const base = mkdtempSync(join(tmpdir(), 'gate-')), out = join(base, 'out')
+      const refused = await said(writeThroughGate(out, set({ 'portal.html': '<p>ok</p>', [bad]: '<p>ok</p>' }), { check, sha256 }))
+      expect(refused, JSON.stringify(bad)).toMatch(/is not a path inside the build/)
+      expect(existsSync(out), JSON.stringify(bad)).toBe(false)
+      expect(readdirSync(base), JSON.stringify(bad)).toEqual([])
+    }
+    expect(await said(gateSet(set({ '../x.json': '{}' }), { check, sha256 }))).toMatch(/is not a path inside the build/)
   })
   it('an <out>/site already there is refused, never replaced', async () => {
     const out = mkdtempSync(join(tmpdir(), 'gate-'))

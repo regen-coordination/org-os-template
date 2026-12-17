@@ -54,8 +54,22 @@ describe('one record, one answer, on every board', () => {
     expect(shown).toContain('Note a')
     expect(shown).not.toContain('Note b')
     expect(shown).not.toMatch(/quillfeather/i)
-    expect(said.filter(s => s.startsWith('“Its notes”'))).toHaveLength(1)
-    expect(said.filter(s => s.startsWith('“Its subjects”'))).toHaveLength(1)
+    // a board's line counts what ITS OWN check refused (p7D, 17 Dec 2026, from the ReFi DAO pilot): the notes board refused
+    // nothing itself, so it says nothing; the record left out on it for the subjects board's answer is said once, by the wall
+    expect(said.filter(s => s.startsWith('“Its notes”'))).toHaveLength(0)
+    expect(said.filter(s => s.startsWith('“Its subjects”'))).toEqual(['“Its subjects”: 1 of its 2 notes is not drawn: the name check refused a title, the words or names beside it, or an address'])
+    expect(said).toContain('1 record is not drawn on a board whose own check passed it: another board\'s check refused it, and a record has one answer on every board')
+    expect(pageProblemsOf(people, drawWall(model))).toEqual([])
+  })
+  it('a board\'s line counts its own refusals, not the wall\'s: the shape of the ReFi DAO pilot\'s "Lately reviewed"', async () => {
+    const said: string[] = []
+    const kb = { [`${KB}.resource`]: [note('a', { url: 'https://kb.example/notes/soil' }), note('b', { url: 'https://kb.example/notes/seed', domain: 'ada-quillfeather' }), note('c', { title: 'Ada Quillfeather on seed', url: 'https://kb.example/notes/kiln' })] }
+    const boards = `  - kind: notes\n    heading: Lately reviewed\n    source: { account: { did: "${DID}", limit: 1 } }\n  - kind: collections\n    heading: What it knows\n    source: { account: { did: "${DID}", limit: 10, subjects: 5 } }\n`
+    const model = await buildWall(mkdtempSync(join(tmpdir(), 'itemrule-')), wall(boards), deps(kb, said))
+    expect(said.filter(s => s.startsWith('“Lately reviewed”'))).toEqual(['“Lately reviewed”: 1 of its 3 notes is not drawn: the name check refused a title, the words or names beside it, or an address'])
+    expect(said.filter(s => s.startsWith('“What it knows”'))).toEqual(['“What it knows”: 2 of its 3 notes are not drawn: the name check refused a title, the words or names beside it, or an address'])
+    expect(said.filter(s => /^1 record is not drawn on a board whose own check passed it/.test(s))).toHaveLength(1)
+    expect(JSON.stringify(model)).toContain('Note a')
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
   })
 })

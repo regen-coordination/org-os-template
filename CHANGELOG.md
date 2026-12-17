@@ -31,6 +31,11 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - A refusal names the entry of the list that holds what it met, never its words: the names file's line (`(the list's
   line 4)`), the people file's place in the Hub (`(the people file's entry 2)`). Whoever a page is meant to name, the
   group included, stays off the list: the command's file has no line that allows a name.
+- A board's line counts what its own check refused; a record left out on it because another board's check refused it is
+  said once for the whole page ("N records are not drawn on a board whose own check passed them"), never in a board's line.
+- The gate refuses a set holding a path that is absolute, has a `..` part or is empty, before anything is read or written.
+- The build line says how many files the names check did not read, not being text and not shipped by the package (a
+  picture, words in another encoding).
 - One departure, accepted: the Hub's build of a look (`build.ts`, `site.ts`, `look.ts`) still writes its files, into the
   fresh folder the Hub's gate reads before the one move; building it in memory is 0.4.1's first item.
 - A name and an @handle are now looked for in every file of the build, not only in what a note shows (the README said

@@ -259,6 +259,23 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     return { code, said, line }
   }
 
+  it('the build line says how many files the names check did not read, not being text: a dataset\'s picture (p7D, 17 Dec 2026)', async () => {
+    const d = empty(); mkdirSync(join(d, 'portals'))
+    writeFileSync(join(d, 'portals', 'tidepool.yaml'), `portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: cards\n    heading: Datasets\n    source: { account: { did: "${DID}", reads: datasets, limit: 6 } }\n`)
+    writeFileSync(join(d, 'names.txt'), '')
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7])
+    const pictured = { lookup: account.lookup, fetchImpl: (async (url: string) => {
+      const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })
+      if (u.hostname === 'img.tidepool.example') return new Response(PNG, { status: 200, headers: { 'content-type': 'image/png' } })
+      if (u.pathname.endsWith('describeRepo')) return json({ did: DID, collections: ['cx.vmx.matadisco'] })
+      if (u.searchParams.get('collection') === 'cx.vmx.matadisco') return json({ records: [{ uri: `at://${DID}/cx.vmx.matadisco/0`, value: { $type: 'cx.vmx.matadisco', resource: 'https://data.tidepool.example/seeds.json', publishedAt: '2026-11-20T09:30:00Z', preview: { mimeType: 'image/png', url: 'https://img.tidepool.example/seeds.png' } } }] })
+      return json({ records: [] })
+    }) as never }
+    const { io: o, said } = io(d); Object.assign(o, { reader: pictured })
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--preview'], o), said.err.join('\n')).toBe(0)
+    expect(said.out).toContain('1 file not read by the names check: it is not text (a picture, or words in another encoding)')
+  })
   it('library: the line builds a page with nothing else, its empty boards left out and said', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'library'])
     expect(line).toBe('portals build tidepool --out site --names names.txt --preview')

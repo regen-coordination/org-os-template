@@ -28,23 +28,43 @@ export const textOf = (bytes: Uint8Array): string | undefined => {
   try { return strict.decode(bytes) } catch { return undefined }
 }
 
-/** Reads every file of the set; resolves when none is refused, rejects with a GateRefusal at the first that is. */
-export async function gateSet(files: ReadonlyMap<string, Uint8Array>, o: GateOptions): Promise<void> {
+/** What the gate read of a set: how many files it did not read because they are not text and the package does not ship
+ *  them (a picture, a font of the group's, a file in another encoding), so none is outside the check unsaid. */
+export interface GateRead { notText: number }
+
+/** A set's paths are written under one fresh folder: a path that is absolute, or has a `..` part, or is empty, is no path
+ *  inside the build, and the set is refused before anything of it is read or written (p7D, 17 Dec 2026). */
+export function insideTheBuild(files: ReadonlyMap<string, Uint8Array>): void {
+  for (const path of files.keys()) {
+    const parts = path.split(/[\\/]/)
+    if (path === '' || /^[\\/]/.test(path) || /^[A-Za-z]:/.test(path) || parts.includes('..')) throw new GateRefusal(`${JSON.stringify(path)} is not a path inside the build: a set's files are written under its own folder only. Nothing is written`)
+  }
+}
+
+/** Reads every file of the set; resolves with what it read when none is refused, rejects with a GateRefusal at the first
+ *  that is. */
+export async function gateSet(files: ReadonlyMap<string, Uint8Array>, o: GateOptions): Promise<GateRead> {
+  insideTheBuild(files)
+  let notText = 0
   for (const [file, bytes] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (o.shipped && o.shipped.size > 0 && o.shipped.has(await o.sha256(bytes))) continue
     const text = textOf(bytes)
-    if (text === undefined) continue
+    if (text === undefined) { notText++; continue }
     try { o.check(text, file) } catch (e) { throw new GateRefusal(e instanceof Error ? e.message : String(e)) }
   }
+  return { notText }
 }
 
 /** The same gate, for a Node step that hashes as it goes (the Hub's GitHub Pages stage): every file of the set read, but
  *  the shipped by hash; a GateRefusal at the first refused. */
-export function gateSetSync(files: ReadonlyMap<string, Uint8Array>, o: { check: GateOptions['check']; sha256: (bytes: Uint8Array) => string; shipped?: ReadonlySet<string> }): void {
+export function gateSetSync(files: ReadonlyMap<string, Uint8Array>, o: { check: GateOptions['check']; sha256: (bytes: Uint8Array) => string; shipped?: ReadonlySet<string> }): GateRead {
+  insideTheBuild(files)
+  let notText = 0
   for (const [file, bytes] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (o.shipped && o.shipped.size > 0 && o.shipped.has(o.sha256(bytes))) continue
     const text = textOf(bytes)
-    if (text === undefined) continue
+    if (text === undefined) { notText++; continue }
     try { o.check(text, file) } catch (e) { throw new GateRefusal(e instanceof Error ? e.message : String(e)) }
   }
+  return { notText }
 }
