@@ -28,6 +28,9 @@ Changed:
   resolves only to public addresses, no redirect, one deadline, a size cap (512 KB a calendar, 256 KB an answer of
   GitHub's); in Node and in a browser, never a plain fetch. The command reads them through the reader it is handed; the
   Hub's builds, screen, routes and dry run take a `lookup` beside their `fetch`.
+- The browser reader's body read races the deadline: an answer whose body stalls after its headers is let go at ten
+  seconds, whatever its stream does with the abort. Tests hold that it refuses a DID document whose PDS is not a public
+  https address, and each name no public host has, on its own and under it.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

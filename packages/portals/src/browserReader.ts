@@ -82,7 +82,10 @@ function readOne(o: BrowserReaderOptions) {
       const said = Number(res.headers.get('content-length'))
       if (Number.isFinite(said) && said > opts.maxBytes) { letGo(); return tooBig }
       let bytes: Uint8Array | null
-      try { bytes = await within(res, opts.maxBytes) } catch { return ac.signal.aborted ? interrupted() : { problem: `${label} could not be read`, reason: 'unreadable' } }
+      // the body read races the abort: a stream that ignores the signal is let go at the deadline all the same (0.4.1, item 2)
+      const aborted = new Promise<never>((_, reject) => { if (ac.signal.aborted) reject(new Error('aborted')); else ac.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }) })
+      aborted.catch(() => {})
+      try { bytes = await Promise.race([within(res, opts.maxBytes), aborted]) } catch { letGo(); return ac.signal.aborted ? interrupted() : { problem: `${label} could not be read`, reason: 'unreadable' } }
       if (bytes === null) return tooBig
       if (opts.as === 'bytes') return { bytes, type: res.headers.get('content-type') }
       try { return { json: JSON.parse(new TextDecoder().decode(bytes)) } } catch { return { problem: `${label} did not answer JSON`, reason: 'not-json' } }
