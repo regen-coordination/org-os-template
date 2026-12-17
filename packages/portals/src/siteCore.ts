@@ -195,13 +195,14 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
  *  five (never svg), named by the hash of its bytes as a dataset's is. Anything else stops the build at the file's line. */
 export function ownPicturesOver(disk: Pick<DiskSources, 'readFile'>, repo: string, hash: (bytes: Uint8Array) => Promise<string>) {
   const files = new Map<string, Uint8Array>(), asked = new Map<string, Promise<string>>()
+  // a refusal names the file's place, never the picture's path: a path may hold a name (swarm B4)
   const keep = async (rel: string, at: string): Promise<string> => {
     const got = disk.readFile(repo, rel)
-    if (got === 'outside') throw new PortalConfigError(`${at} ${JSON.stringify(rel)} leads out of the folder: a picture is read from inside it`)
-    if (got === undefined) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} cannot be read: a picture the page draws is carried into the build, so it must be there`)
-    if (got.length > PREVIEW_BYTES_MAX) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} is more than ${PREVIEW_BYTES_MAX / 1024} KB: a picture is carried into the build at most that`)
+    if (got === 'outside') throw new PortalConfigError(`${at} leads out of the folder: a picture is read from inside it`)
+    if (got === undefined) throw new PortalConfigError(`${at} cannot be read: a picture the page draws is carried into the build, so it must be there`)
+    if (got.length > PREVIEW_BYTES_MAX) throw new PortalConfigError(`${at} is more than ${PREVIEW_BYTES_MAX / 1024} KB: a picture is carried into the build at most that`)
     const kind = pictureKind(got)
-    if (kind === undefined) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} is not a png, jpeg, webp, gif or avif by its first bytes (never an svg)`)
+    if (kind === undefined) throw new PortalConfigError(`${at} is not a png, jpeg, webp, gif or avif by its first bytes (never an svg)`)
     const path = `previews/${await hash(got)}.${EXT[kind]}`
     files.set(path, got)
     return path

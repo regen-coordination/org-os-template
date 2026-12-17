@@ -36,6 +36,9 @@ Changed:
 - An address whose last segment hides a file name behind an encoded dot (`/index%2Ehtml`) is refused as one: the
   segment is read decoded.
 
+- Fixed: a picture of an item a group asked to be left off is neither read nor carried into the build; a picture
+  refusal names the file's place, never the picture's path.
+- Fixed: the Hub's build passes its day to a calendar board too (`now`), as the command does.
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same

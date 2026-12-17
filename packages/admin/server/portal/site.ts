@@ -152,7 +152,7 @@ export function pageCheckOf(people: PeopleFile, names: { deny?: string[]; allow?
 /** A wall (`portal: 2`) as a site: its model read through the membrane (v2/wall.ts), drawn on the server and served
  *  as plain HTML with the app's stylesheet and none of its script (the client would draw the first shape's page
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
-export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; lookup?: (host: string) => Promise<string[]>; index?: IndexReader; funding?: WallDeps['funding']; static?: boolean; /** The keeper's list of who asked to be left off, applied with or without an index (17 Dec 2026). */ leaveOff?: WallDeps['leaveOff'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
+export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; lookup?: (host: string) => Promise<string[]>; /** The build's day (YYYY-MM-DD), from the build's `now` (swarm B3). */ today?: string; index?: IndexReader; funding?: WallDeps['funding']; static?: boolean; /** The keeper's list of who asked to be left off, applied with or without an index (17 Dec 2026). */ leaveOff?: WallDeps['leaveOff'] }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
   // a build that leaves the Hub (public, no preview) of a page of words people wrote is refused without a people file, in
   // the portals command's sentence (the engine's, given no names list); a preview draws as before (0.4.0, p7D's ruling)
@@ -178,7 +178,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       page: realm => { if (!opts.static) { mkdirSync(join(opts.out, 'functions'), { recursive: true }); writeFileSync(join(opts.out, 'functions', '_middleware.js'), middlewareSource({ audience, realm })) } },
       finish: () => { if (audience === 'members' && !opts.preview) sealMembers(opts.out) },
     } })
-    const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer: engine, fetch: opts.fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), reader: ACCOUNT_READER, ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+    const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer: engine, fetch: opts.fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), ...(opts.today ? { today: opts.today } : {}), reader: ACCOUNT_READER, ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
     return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
   }
   const writer: SiteWriter = {
@@ -205,7 +205,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       }
     },
   }
-  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), reader: ACCOUNT_READER, ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), ...(opts.today ? { today: opts.today } : {}), reader: ACCOUNT_READER, ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
 }
 
@@ -249,7 +249,7 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
   const named = opts.config ? undefined : (opts.name || listPortals(repo)[0])
   if (named !== undefined) {
     const read = readPortalFile(repo, named)
-    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(opts.funding ? { funding: opts.funding } : {}), ...(opts.static ? { static: true } : {}) })
+    if (read.shape === 2) return buildWallSite({ repo, wall: read.wall, audience, preview, appDist: opts.appDist, out: opts.out, fetch: opts.fetch ?? fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), ...(opts.now ? { today: opts.now.slice(0, 10) } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(opts.funding ? { funding: opts.funding } : {}), ...(opts.static ? { static: true } : {}) })
   }
   if (opts.static) throw new Error(STATIC)
   const portal = opts.config ?? opts.name

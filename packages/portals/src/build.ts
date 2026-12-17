@@ -38,6 +38,8 @@ export interface SiteBuild {
   /** A preview without an index leaves out the boards that read one, and says so (the command; Catalunya 13). */
   leaveUnindexed?: true
   /** The keeper's list of who asked to be left off, applied with or without an index (17 Dec 2026). */ leaveOff?: WallDeps['leaveOff']
+  /** The build's day (YYYY-MM-DD): a calendar counts what is coming from it, never the machine's clock (swarm B3). */
+  today?: string
 }
 
 export { PREVIEW_BYTES_MAX, pictureKind } from './siteCore.ts'
@@ -59,7 +61,7 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const pictures = b.static ? picturesOf(b.reader, { fetch: b.fetch }) : undefined
   // a picture the file names, from the folder (0.4.1): every disk build carries it, static or served
   const own = ownPicturesOver(DISK, repo, async bytes => createHash('sha256').update(bytes).digest('hex'))
-  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, ...(b.lookup ? { lookup: b.lookup } : {}), disk: DISK, ownPicture: own.ownPicture, ...(b.leaveOff ? { leaveOff: b.leaveOff } : {}), ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
+  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, ...(b.lookup ? { lookup: b.lookup } : {}), ...(b.today ? { today: b.today } : {}), disk: DISK, ownPicture: own.ownPicture, ...(b.leaveOff ? { leaveOff: b.leaveOff } : {}), ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
   const json = JSON.stringify(model, null, 2)
   const body = drawWall(model)
   const head = headOf(wall)
