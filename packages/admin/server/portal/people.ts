@@ -36,6 +36,13 @@ export function peoplePath(repo: string): string | undefined {
   return peoplePathOf(parse(readFileSync(file, 'utf8')))
 }
 
+/** Whether the instance has a people file to check names against: kms.yaml names one and it is there. An empty one is a
+ *  list (0.4.0, p7D's ruling on a Hub with none). */
+export function hasPeopleFile(repo: string): boolean {
+  const rel = peoplePath(repo)
+  return rel !== undefined && existsSync(join(repo, rel))
+}
+
 export function readPeople(repo: string, rel: string | undefined): PeopleFile {
   if (!rel) return { people: [] }
   const path = join(repo, rel)

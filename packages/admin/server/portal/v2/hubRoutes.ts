@@ -25,6 +25,8 @@ import { SanitiseError } from '../sanitise.ts'
 import { BODY_MAX, checkDraft, drawDraft, newDraft, openDraft } from './screen.ts'
 import { drawsReadGroups, type WallConfig } from '@org-os/portals/shape'
 import { buildParts, buildWall, type WallPart } from './wall.ts'
+import { writtenSourcesOf } from '@org-os/portals/wall'
+import { hasPeopleFile } from '../people.ts'
 
 export const STARTER_WORDS = [
   { id: 'project', sentence: 'A project: what it gives a group, where it stands, the other tools, if you build, if you fund.' },
@@ -74,6 +76,9 @@ async function json(c: Context): Promise<unknown> {
   try { return JSON.parse(text) } catch { throw new HttpError(400, 'what was sent is not JSON') }
 }
 
+/** Said on a preview of words people wrote when the instance has no people file (p7D, 16 Dec 2026). */
+export const UNCHECKED = 'Nothing on this preview was checked for names: this instance has no people file (kms.yaml portal.people). A build that leaves the Hub is refused until it has one; an empty file is a list.'
+
 export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   const { repo } = deps
   const place: ListPlace = { state: deps.state ?? stateDir(repo), ...(deps.leaveOffNamed !== undefined ? { named: deps.leaveOffNamed } : {}) }
@@ -89,6 +94,8 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   }
   // what is only looked at here, an account of the file read once for all of it; a build asks with sources(), and is no preview
   const looked = () => ({ ...sources(), preview: true, accounts: new Map() })
+  // a preview of words people wrote, on an instance with no people file, says so on screen: nothing on it was checked (0.4.0)
+  const unchecked = (wall: WallConfig): string => (!hasPeopleFile(repo) && writtenSourcesOf(wall, { preview: true }).length > 0 ? `<p class="wall-unchecked" role="note">${UNCHECKED}</p>` : '')
   const wallOf = (name: string) => {
     let read
     try { read = readPortalFile(repo, name) } catch (e) { return asHttp(e) }
@@ -148,7 +155,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     const wall = wallOf(c.req.param('name'))
     let model
     try { const of = looked(); model = await buildWall(repo, wall, of); await buildParts(repo, wall, model, of) } catch (e) { return asHttp(e) }
-    return c.html(drawn(deps, wall, drawWall(model)))
+    return c.html(drawn(deps, wall, `${unchecked(wall)}${drawWall(model)}`))
   })
 
   app.get('/api/walls/:name/needs', c => { const wall = wallOf(c.req.param('name')); return c.json({ needs: needsOf({ repo, wall, appDist: deps.appDist, place, index: sources().index !== undefined }) }) })
@@ -182,7 +189,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
     let part: WallPart | undefined
     try { const of = looked(); part = (await buildParts(repo, wall, await buildWall(repo, wall, of), of)).find(p => p.file === c.req.param('file')) } catch (e) { return asHttp(e) }
     if (!part) throw new HttpError(404, 'no such page')
-    return c.html(drawn(deps, wall, drawBoard({ title: wall.copy.title, part, back: `preview#${part.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })))
+    return c.html(drawn(deps, wall, `${unchecked(wall)}${drawBoard({ title: wall.copy.title, part, back: `preview#${part.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })}`))
   })
 
   // the globe's script, where the preview page names it from

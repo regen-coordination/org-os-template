@@ -21,7 +21,7 @@ import { ACCOUNT_READER } from './v2/accountReader.ts'
 import { titleRule } from './v2/titles.ts'
 import { MEMBERS_MODULE, middlewareSource } from './middleware.ts'
 import { usedBy } from './v2/targets/githubPages.ts'
-import { namesOf, peoplePath, readPeople } from './people.ts'
+import { hasPeopleFile, namesOf, peoplePath, readPeople } from './people.ts'
 import { profileTable } from './profileTable.ts'
 import { nameHits, pageNameProblems, sanitise, SanitiseError, type CleanStats } from './sanitise.ts'
 import { INSTANCE_SKIN_FILE, INSTANCE_SKIN_PATH, readInstanceSkin } from '../instanceSkin.ts'
@@ -148,6 +148,9 @@ export function pageCheckOf(people: PeopleFile): (html: string, file?: string) =
  *  over it). The page's text goes through the same name check as a people-free build before anything is written. */
 export async function buildWallSite(opts: { repo: string; wall: WallConfig; audience: Audience; preview: boolean; appDist: string; out: string; fetch: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: null; warnings: string[] }> {
   const { repo, wall, audience } = opts
+  // a build that leaves the Hub (public, no preview) of a page of words people wrote is refused without a people file, in
+  // the portals command's sentence (the engine's, given no names list); a preview draws as before (0.4.0, p7D's ruling)
+  const leaves = audience === 'public' && !opts.preview
   // the name check of every page, from this instance's people file, read when the page is first written: the engine never reads it
   let peopleFile: ReturnType<typeof readPeople> | undefined
   const check = (html: string, file?: string) => pageCheckOf(peopleFile!)(html, file)
@@ -169,7 +172,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       page: realm => { if (!opts.static) { mkdirSync(join(opts.out, 'functions'), { recursive: true }); writeFileSync(join(opts.out, 'functions', '_middleware.js'), middlewareSource({ audience, realm })) } },
       finish: () => { if (audience === 'members' && !opts.preview) sealMembers(opts.out) },
     } })
-    const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer: engine, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+    const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer: engine, fetch: opts.fetch, reader: ACCOUNT_READER, ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
     return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
   }
   const writer: SiteWriter = {
@@ -196,7 +199,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
       }
     },
   }
-  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, reader: ACCOUNT_READER, names: () => titleRule(repo), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
+  const { warnings } = await buildSite({ repo, wall, audience, preview: opts.preview, out: opts.out, writer, fetch: opts.fetch, reader: ACCOUNT_READER, ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
 }
 

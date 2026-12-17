@@ -86,6 +86,8 @@ describe('the globe script', () => {
 describe('publishing a globe', () => {
   it('the dry run lists the script and the page loads nothing else', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-gp-')), appDist = mkdtempSync(join(tmpdir(), 'portal-gd-'))
+    // 0.4.0 (p7D, 16 Dec 2026): a build that leaves the Hub needs a people file; an empty one is a list
+    writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(repo, 'people.yaml'), 'people: []\n')
     mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), `${FILE(LINKS)}leave_off: "https://example.org/leave"\n`)
     mkdirSync(join(appDist, 'assets')); writeFileSync(join(appDist, 'assets', 'index-abc.js'), 'x'); writeFileSync(join(appDist, 'assets', 'index.css'), '')
     writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>org-os admin</title><script type="module" src="/assets/index-abc.js"></script><link rel="stylesheet" href="/assets/index.css"></head><body><div id="root"></div></body></html>')

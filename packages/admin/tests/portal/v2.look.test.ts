@@ -40,6 +40,8 @@ const page = async (t: string) => renderToString(createElement(WallPage, { model
 const cells = (h: string) => [...h.matchAll(/<li class="wall-read"[^>]*>([\s\S]*?)<\/li>/g)].map(m => m[1]!.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'))
 function site(t: string) {
   const repo = mkdtempSync(join(tmpdir(), 'portal-ls-')), appDist = mkdtempSync(join(tmpdir(), 'portal-ld-'))
+  // 0.4.0 (p7D, 16 Dec 2026): a build that leaves the Hub needs a people file; an empty one is a list
+  writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(repo, 'people.yaml'), 'people: []\n')
   mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), t)
   writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
   return { repo, name: 'net', appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-lo-')), 'o'), fetch: offline, index: reads() }

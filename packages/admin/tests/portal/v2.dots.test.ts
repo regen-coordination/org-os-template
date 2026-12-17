@@ -42,6 +42,8 @@ describe('no file of a wall holds a finer one', () => {
   const FINE: P = [12.3456, 65.4321], CUT: P[] = [[10.1, 20.6], [-33.9, -70.7], [55.3, 12.7], [0.1, 0.2]]
   it.each(['atlas', 'refi', 'plain'])('%s: the page, its data and everything beside them', async theme => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-dr-')), appDist = mkdtempSync(join(tmpdir(), 'portal-dd-')), out = join(mkdtempSync(join(tmpdir(), 'portal-do-')), 'o'); mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), FILE({ theme }))
+    // 0.4.0 (p7D, 16 Dec 2026): a build that leaves the Hub needs a people file; an empty one is a list
+    writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(repo, 'people.yaml'), 'people: []\n')
     writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
     await buildPortalSite({ repo, name: 'net', audience: 'public', preview: false, appDist, out, fetch: offline, index: reading([FINE, ...CUT]) })
     const files = every(out).filter(f => /\.(html|json|js|css|txt|xml)$/.test(f)); expect(files.length).toBeGreaterThan(1); let points = 0

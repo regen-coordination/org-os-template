@@ -6,6 +6,15 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.0: one matcher, one gate (in progress)
+
+- Changed, in the Hub: an instance with no people file (kms.yaml `portal.people`) no longer builds, for anything that
+  leaves the Hub (a public build, the GitHub Pages stage and its dry run, the screen's Build), a page that draws words
+  people wrote (an account's, the index's, a library's, the certified record's or the shelves' notes and records, a
+  calendar, co-fund, a repository's releases): it is refused in the portals command's sentence, before anything is
+  read. An empty people file is a list. A preview draws as before and says on screen that nothing on it was checked for
+  names.
+
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 
 - Fixed, in every version of the engine until now (0.1.0, 0.1.1, 0.2.0, 0.3.0, 0.3.1): a page hosted below a domain's

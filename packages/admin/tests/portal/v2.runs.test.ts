@@ -32,6 +32,8 @@ const wall = (t: string) => buildWall(mkdtempSync(join(tmpdir(), 'portal-rw-')),
 const page = async (t: string) => renderToString(createElement(WallPage, { model: await wall(t) }))
 function site(t: string) {
   const repo = mkdtempSync(join(tmpdir(), 'portal-rs-')), appDist = mkdtempSync(join(tmpdir(), 'portal-rd-'))
+  // 0.4.0 (p7D, 16 Dec 2026): a build that leaves the Hub needs a people file; an empty one is a list
+  writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(repo, 'people.yaml'), 'people: []\n')
   mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), t)
   writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
   return { repo, name: 'net', appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-ro-')), 'o'), fetch: offline, index: reads() }

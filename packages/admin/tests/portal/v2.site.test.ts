@@ -17,6 +17,8 @@ boards:
 ${extra}`
 function setup(wall = WALL()) {
   const repo = mkdtempSync(join(tmpdir(), 'portal-site2-'))
+  // 0.4.0 (p7D, 16 Dec 2026): a build that leaves the Hub needs a people file; an empty one is a list
+  writeFileSync(join(repo, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(repo, 'people.yaml'), 'people: []\n')
   mkdirSync(join(repo, 'portals'))
   writeFileSync(join(repo, 'portals', 'org-os.yaml'), wall)
   const appDist = mkdtempSync(join(tmpdir(), 'portal-app-'))
