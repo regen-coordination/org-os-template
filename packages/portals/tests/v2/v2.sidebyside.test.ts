@@ -1,4 +1,6 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -8,6 +10,8 @@ import { buildInMemory } from '../../src/memory.ts'
 import { apartLine } from '../../src/cli.ts'
 import { pageCheckOf } from '../../src/names.ts'
 import { finderOf, peopleOfNames, titleRuleOf } from '../../src/nameRules.ts'
+import { DISK } from '../../src/disk.ts'
+import { mkdtempSync } from './made.ts'
 
 /** 0.4.0, GATE.md part 3c and condition B: two items, each passing the item rule, drawn side by side so that together they
  *  make a listed name. Each round leaves out the later of every pair that hits, the page is drawn again, and what this left
@@ -54,6 +58,32 @@ describe('two items side by side that together make a listed name', () => {
     const own = parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Example, headline: A morning with Ada Quillfeather }\nboards:\n  - kind: collections\n    heading: Its subjects\n    source: { account: { did: "${DID}", limit: 10, subjects: 5 } }\n`, 'sidebyside')
     await expect(buildInMemory({ wall: own, preview: false, fetch: offline, reader: reader([note('a', { domain: 'soil' })]), names: () => titleRuleOf(people), finder: finderOf(people), check: pageCheckOf(people), asset }))
       .rejects.toThrow(/^a page would name somebody on the names list: site\/portal\.html, in its words/)
+  })
+})
+
+describe('the three ends, each with its own sentence (p7D, 16 Dec 2026)', () => {
+  it('pairs found round after round, still refused after three: a fault of the rule, said so, and nothing built', async () => {
+    const chain = peopleOfNames('Ada Bea\nAda Cy\nAda Dee\nAda Eve\n')
+    const notes = ['ada', 'bea', 'cy', 'dee', 'eve'].map((d, k) => note(String.fromCharCode(97 + k), { domain: d }))
+    await expect(buildInMemory({ wall, preview: false, fetch: offline, reader: reader(notes), names: () => titleRuleOf(chain), finder: finderOf(chain), check: pageCheckOf(chain), asset }))
+      .rejects.toThrow(/^a page is still refused after three rounds of leaving out items drawn side by side: a fault of the side-by-side rule, not of the file\. Nothing is written$/)
+  })
+})
+
+describe('an item left out by its title leaves out every item of that title, and the count is of items', () => {
+  it('two notes of a library\'s own folder, one title, no record address: both are left out, and the count is two', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'sidebyside-own-'))
+    for (const d of ['data/kb', 'public/api']) mkdirSync(join(r, d), { recursive: true })
+    const own = [{ id: 'a', title: 'Soil', domain: 'ada' }, { id: 'b', title: 'Kiln', domain: 'quillfeather' }, { id: 'c', title: 'Kiln', domain: 'tide' }]
+      .map(x => ({ ...x, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-12-01' }))
+    writeFileSync(join(r, 'data', 'kb', 'resource.yaml'), JSON.stringify({ entries: Object.fromEntries(own.map(x => [x.id, x])) }))
+    writeFileSync(join(r, 'public', 'api', 'resource.json'), JSON.stringify({ items: own }))
+    const lib = parseWallConfig('portal: 2\nstarter: library\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n  - kind: collections\n    heading: Its subjects\n    source: { library: { own: true, subjects: 5, limit: 5 } }\n', 'sidebyside')
+    const got = await buildInMemory({ repo: r, disk: DISK, wall: lib, preview: false, fetch: offline, reader: reader([]), names: () => titleRuleOf(people), finder: finderOf(people), check: pageCheckOf(people), asset })
+    expect(got.apart).toBe(2)
+    expect(shown(got.files)).toContain('Soil')
+    expect(shown(got.files)).not.toContain('Kiln')
+    expect(shown(got.files)).not.toMatch(/quillfeather/i)
   })
 })
 

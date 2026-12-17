@@ -70,7 +70,8 @@ const versionOf = async (t: string): Promise<string> => (await sha256(utf8.encod
 export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string>; apart: number }> {
   const apart = new Set<string>()
   for (let round = 0; ; round++) {
-    try { return { ...(await buildOnce(b, apart)), apart: apart.size } } catch (e) {
+    const left = new Set<string>()
+    try { return { ...(await buildOnce(b, apart, left)), apart: left.size } } catch (e) {
       if (!(e instanceof Refused)) throw e
       const later = b.finder ? [...besideIn(e, b.finder)].filter(k => !apart.has(k)) : []
       if (later.length === 0) throw e.cause
@@ -80,7 +81,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   }
 }
 
-async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
+async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>, left: Set<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
   const { wall } = b
   if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
   // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
@@ -93,7 +94,7 @@ async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>): Promise<{ 
   // what the package ships, as this build writes it: the gate does not read a file whose bytes hash to one of these (0.4.0, A)
   const ship = async (path: string, data: string | Uint8Array) => { const bytes = typeof data === 'string' ? utf8.encode(data) : data; shipped.add(await sha256(bytes)); files.set(path, bytes) }
   const pictures = picturesOver(b.reader, { fetch: b.fetch }, sha256)
-  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(apart.size > 0 ? { apart } : {}), ...(pictures.picture ? { picture: pictures.picture } : {}) })
+  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(apart.size > 0 ? { apart, apartLeft: left } : {}), ...(pictures.picture ? { picture: pictures.picture } : {}) })
   const checked = (html: string, file: string) => { try { check(html, file) } catch (e) { throw new Refused(e, html, model, parts) } }
   const body = drawWall(model)
   // the page in its frame, its head written, checked before anything of it is kept

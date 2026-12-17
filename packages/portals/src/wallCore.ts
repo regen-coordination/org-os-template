@@ -39,6 +39,8 @@ export interface WallDeps {
   /** Items the in-memory build leaves out for being drawn beside another, the two making a listed name (0.4.0, GATE.md 3c):
    *  their `apartKey`s. */
   apart?: ReadonlySet<string>
+  /** Filled with each item side by side left out, by what it is (its record, its link, else its strings): the count. */
+  apartLeft?: Set<string>
   fetch: typeof fetch; index?: IndexReader;
   /** The folder's own sources: not handed in, a board that reads one is left out of the page, and the build says so. */
   disk?: DiskSources
@@ -188,7 +190,12 @@ function keepSubjects(items: WallItem[], may: () => NameCheck, disk: DiskSources
   }
   return { names: refused.size, empty }
 }
-const keptOwn = <T extends WallItem>(items: T[], may: () => NameCheck, disk: DiskSources | undefined): T[] => { keepSubjects(items, may, disk); return items }
+const keptOwn = <T extends WallItem>(items: T[], may: () => NameCheck, disk: DiskSources | undefined, deps?: Pick<WallDeps, 'apart' | 'apartLeft'>): T[] => {
+  keepSubjects(items, may, disk)
+  // the table re-reads the whole folder: what side by side left out is left out of it too, subjects and all (0.4.0)
+  if (deps?.apart === undefined || deps.apart.size === 0) return items
+  return items.filter(i => { if (!deps.apart!.has(apartKey(i))) return true; deps.apartLeft?.add(recordAddressOf(i) ?? noteLinks(i)[0] ?? cardOf(i)?.href ?? i.href ?? JSON.stringify(stringsOf(i))); return false })
+}
 
 /** A row of a library's own table: a note as the table draws it, its kind the library's and ALL its subjects, as the tiles
  *  count them (item J; swarm V 6). */
@@ -435,7 +442,11 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // left out here before anything else; the build counts it on its own, so it is not said with the item rule's
     if (deps.apart !== undefined && deps.apart.size > 0) {
       const writtenHere = (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))
-      board = { ...board, items: board.items.filter(i => !((writtenHere || isNoteItem(i)) && deps.apart!.has(apartKey(i)))) }
+      board = { ...board, items: board.items.filter(i => {
+        if (!((writtenHere || isNoteItem(i)) && deps.apart!.has(apartKey(i)))) return true
+        deps.apartLeft?.add(recordAddressOf(i) ?? noteLinks(i)[0] ?? cardOf(i)?.href ?? i.href ?? JSON.stringify(stringsOf(i)))
+        return false
+      }) }
     }
     const hasNotes = board.items.some(i => isNoteItem(i))
     if (!hasNotes && may === undefined && deps.names !== undefined && board.items.length > 0 && (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))) { try { may = nameCheck() } catch { /* no list to read: as before */ } }
@@ -480,7 +491,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk, deps).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ownRowOf(i, disk))
