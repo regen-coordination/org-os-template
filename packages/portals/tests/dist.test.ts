@@ -236,10 +236,11 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
   // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out
   assert.ok(flat.includes('a page with `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built without `--names`'), 'the refusal names opening: reads and a file\'s shelves')
-  assert.ok(flat.includes('A name and an @handle are looked for in what a note shows and in every file of the build'), 'where a name and a handle are looked for (0.4.0: the one matcher)')
+  assert.ok(flat.includes('A name and an @handle are looked for in what a note shows and in every file of the build, but two kinds: the package\'s own files (its sheets, fonts and scripts, known by their sha256) are not read again, and a file that is not text (a picture, a group\'s own font) is not read but counted, and the build\'s line says how many.'), 'where a name and a handle are looked for, with the gate\'s two exceptions named (swarm A3)')
   assert.ok(!flat.includes('not yet in the rest of the page'), 'the 0.3.1 sentence on handles is gone')
   assert.ok(flat.includes('holds one name or @handle a line that nothing the build writes may show'), 'what a names list keeps out')
-  assert.ok(flat.includes('Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A refused build says which line of the list it met, by its number, never its words.'), 'who stays off the list, and the line a refusal names')
+  assert.ok(flat.includes('Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A page the names check refuses says which line of the list it met, by its number, never its words; a note\'s caveat that holds a listed name refuses the build naming the file only.'), 'which refusals name the list\'s line, and that a caveat\'s names the file only (swarm A3)')
+  assert.ok(!flat.includes('A refused build says which line of the list it met'), 'the wider claim is gone until a caveat\'s refusal names its line too (0.4.1)')
   assert.ok(flat.includes('never a members\' portal, and it reads no org-os folder: a board that reads an instance\'s own files'), 'what a browser leaves out')
 })
 
