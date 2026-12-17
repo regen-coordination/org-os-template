@@ -4,6 +4,7 @@ import type { AccountReader } from '../../src/sources/account.ts'
 import { accountReader } from '../../src/reader.ts'
 import { browserReader } from '../../src/browserReader.ts'
 import { peopleOfNames, titleRuleOf } from '../../src/nameRules.ts'
+import { PortalConfigError } from '../../src/errors.ts'
 
 // 0.6.0, the first code on SIDES.md (p7D, 17 Dec 2026 11:28Z): a site's feed, RSS 2.0 or Atom, read by the engine's own
 // narrow reader, no dependency. It takes a title, a link and a day, and nothing else; it refuses a DOCTYPE and any entity
@@ -34,6 +35,10 @@ describe('a site\'s feed, parsed', () => {
     const got = parsed(rss('<item><description>A BODY WITH NO TITLE</description><link>https://tidepool.example/x</link></item><item><title>   </title></item><item><title>Kept</title></item>'), AT)
     expect(got).toEqual([{ title: 'Kept' }])
   })
+  it('a link on any port but the default is not taken; 443 written is the default', () => {
+    const got = parsed(rss('<item><title>A</title><link>https://tidepool.example:8443/a</link></item><item><title>B</title><link>https://tidepool.example:443/b</link></item><item><title>C</title><link>https://other.example:444/c</link></item>'), AT, { hosts: ['other.example'] })
+    expect(got).toEqual([{ title: 'A' }, { title: 'B', link: 'https://tidepool.example/b' }, { title: 'C' }])
+  })
   it('a link is taken only if it is https and on the feed\'s own host or a host the file names; else the entry stays, without it', () => {
     const items = ['<item><title>Own</title><link>https://tidepool.example/a</link></item>', '<item><title>Other</title><link>https://elsewhere.example/b</link></item>', '<item><title>Plain</title><link>http://tidepool.example/c</link></item>', '<item><title>Named</title><link>https://notes.tidepool-friends.example/d</link></item>', '<item><title>Odd</title><link>javascript:alert(1)</link></item>']
     expect(parsed(rss(items.join('')), AT, { hosts: ['notes.tidepool-friends.example'] })).toEqual([
@@ -49,6 +54,31 @@ describe('a site\'s feed, parsed', () => {
   })
   it('markup an Atom title carries as escaped html is read as its words; spaces fold to one', () => {
     expect(parsed(atom('<entry><title type="html">Tides &lt;em&gt;and&lt;/em&gt;\n\n   reefs</title></entry>'), AT)[0]!.title).toBe('Tides and reefs')
+  })
+})
+
+describe('a site\'s feed: a tag written empty (<title/>) opens no field, so no body is ever taken for a title, a link or a day', () => {
+  const BODY = 'BODYMARK'
+  const nowhere = (r: object) => expect(JSON.stringify(r)).not.toContain(BODY)
+  it('RSS: <title/> then a description: the entry has no title, and the description is in no field', () => {
+    const r = parseFeed(rss(`<item><title/><description>${BODY} words</description><link>https://tidepool.example/a</link></item>`), AT)
+    nowhere(r); expect(r).toEqual({ entries: [], dropped: { noTitle: 1, longTitle: 0 } })
+  })
+  it('Atom: <title/> then a summary: the same', () => {
+    const r = parseFeed(atom(`<entry><title/><summary>${BODY} words</summary><content>${BODY}</content></entry>`), AT)
+    nowhere(r); expect(r).toEqual({ entries: [], dropped: { noTitle: 1, longTitle: 0 } })
+  })
+  it('<link/> before a field does not swallow it, and the title after it is the title', () => {
+    const r = parseFeed(rss(`<item><link/><description>https://tidepool.example/${BODY}</description><title>Kept</title></item>`), AT)
+    nowhere(r); expect(r.entries).toEqual([{ title: 'Kept' }])
+  })
+  it('a trailing <pubDate/> does not stay open: no description\'s words become a day', () => {
+    const r = parseFeed(rss(`<item><title>First</title><pubDate/></item><item><description>01 Jan 2020 00:00:00 GMT</description><title>Second</title></item>`), AT)
+    expect(r.entries).toEqual([{ title: 'First' }, { title: 'Second' }])
+  })
+  it('an entry written empty (<item/>) is an entry with no title, counted; the next one stands alone', () => {
+    const r = parseFeed(rss(`<item/><item><title>Next</title></item>`), AT)
+    expect(r).toEqual({ entries: [{ title: 'Next' }], dropped: { noTitle: 1, longTitle: 0 } })
   })
 })
 
@@ -113,22 +143,37 @@ describe('a site\'s feed, read', () => {
 // p7D's four, 17 Dec 2026 11:36Z ('src/sources/feed.ts READ WHOLE'), and the two leads
 describe('a site\'s feed: a hostile answer is bounded in time, not only in bytes', () => {
   const MB = 1_000_000
-  const within = (text: string) => { const t0 = performance.now(); try { parseFeed(text, AT) } catch { /* a refusal is an answer */ } return performance.now() - t0 }
+  const TOO_LONG = 'feed https://tidepool.example/feed.xml: it holds a tag too long to be a feed\'s'
+  const answer = (text: string): { ms: number, said: string } => {
+    const t0 = performance.now()
+    let said: string
+    try { const r = parseFeed(text, AT); said = `entries ${r.entries.length}, dropped ${JSON.stringify(r.dropped)}` } catch (e) { said = e instanceof PortalConfigError ? e.message : `THREW ${String(e)}` }
+    return { ms: performance.now() - t0, said }
+  }
   it('a tag over 8 kB is refused, in one sentence', () => {
     expect(() => parseFeed(rss(`<item><title ${'a'.repeat(8 * 1024)}>x</title></item>`), AT)).toThrow('feed https://tidepool.example/feed.xml: it holds a tag too long to be a feed\'s')
     expect(parsed(rss(`<item><title ${'a'.repeat(8 * 1024 - 20)}>x</title></item>`))).toEqual([{ title: 'x' }])
   })
-  it('a megabyte of each hostile shape is refused or parsed in under a second', () => {
-    const shapes = {
-      oneTagNoEquals: rss(`<item><title ${'a'.repeat(MB)}>x</title></item>`),
-      oneTagManyEquals: rss(`<item><link ${'a='.repeat(MB / 2)}/></item>`),
-      htmlTitleOfLt: atom(`<entry><title type="html"><![CDATA[${'<'.repeat(MB)}]]></title></entry>`),
-      htmlTitleOfEscapedLt: atom(`<entry><title type="html">${'&lt;'.repeat(MB / 4)}</title></entry>`),
-      ampersands: rss(`<item><title>${'&a'.repeat(MB / 2)}</title></item>`),
-      openQuote: rss(`<item><title a="${'x'.repeat(MB)}`),
-      manyOpenings: rss('<'.repeat(MB)),
+  it('a megabyte of each hostile shape is answered (the refusal or the count it should be) in under a second', () => {
+    // each title shape stays under FEED_FIELD_MAX, so it reaches the code it is named for (the html title's markup
+    // reader, the entity decoder) 250 times, and is dropped there as too long; a quadratic reader in either is seconds
+    const LONG = 'entries 0, dropped {"noTitle":0,"longTitle":250}'
+    const shapes: Record<string, [string, string]> = {
+      oneTagNoEquals: [rss(`<item><title ${'a'.repeat(MB)}>x</title></item>`), TOO_LONG],
+      oneTagManyEquals: [rss(`<item><link ${'a='.repeat(MB / 2)}/></item>`), TOO_LONG],
+      htmlTitleOfLt: [atom(`<entry><title type="html"><![CDATA[${'<'.repeat(3900)}]]></title></entry>`.repeat(250)), LONG],
+      htmlTitleOfEscapedLt: [atom(`<entry><title type="html">${'&lt;'.repeat(975)}</title></entry>`.repeat(250)), LONG],
+      ampersands: [rss(`<item><title>${'&a'.repeat(1950)}</title></item>`.repeat(250)), LONG],
+      openQuote: [rss(`<item><title a="${'x'.repeat(MB)}`), TOO_LONG],
+      manyOpenings: [rss('<'.repeat(MB)), TOO_LONG],
     }
-    for (const [k, text] of Object.entries(shapes)) { expect(text.length, k).toBeLessThan(FEED_MAX_BYTES); expect(within(text), k).toBeLessThan(1000) }
+    for (const [k, [text, want]] of Object.entries(shapes)) {
+      expect(text.length, k).toBeGreaterThan(0.95 * MB)
+      expect(text.length, k).toBeLessThan(FEED_MAX_BYTES)
+      const { ms, said } = answer(text)
+      expect(said, k).toBe(want)
+      expect(ms, k).toBeLessThan(1000)
+    }
   })
   it('a field stops at 4 kB: a title past it drops its entry (counted), a link or a day past it is not taken', () => {
     const got = parseFeed(rss(`<item><title>${'w '.repeat(2100)}</title></item><item><title>Kept</title><link>https://tidepool.example/${'p'.repeat(4100)}</link><pubDate>${' '.repeat(4100)}Mon, 02 Mar 2026 00:00:00 GMT</pubDate></item>`), AT)
@@ -142,13 +187,15 @@ describe('a site\'s feed: a title', () => {
     expect(got.entries.map(e => e.title.length)).toEqual([300, 290])
     expect(got.dropped).toEqual({ noTitle: 1, longTitle: 1 })
   })
-  it('loses its control, bidi and zero-width characters, written or brought by an entity; tab and line breaks fold to a space', () => {
-    const got = parsed(rss('<item><title>Tide&#x7;s&#x85; &#x202E;reversed&#x202C; &#x2066;isolated&#x2069; zero&#x200B;width&#xAD;soft&#xFEFF;bom&#x2060;join&#x200E;mark&#x61C;\u0001\u009Fend\tand\nmore</title></item>'))
-    expect(got[0]!.title).toBe('Tides reversed isolated zerowidthsoftbomjoinmarkend and more')
+  it('loses what reorders or hides its neighbours (the show rule\'s REORDERS: controls, bidi embeddings, overrides, isolates), written or brought by an entity; tab and line breaks fold to a space', () => {
+    const got = parsed(rss('<item><title>Tide&#x7;s&#x85; &#x202E;reversed&#x202C; &#x2066;isolated&#x2069; &#x202A;embedded&#x202C;\u0001\u009Fend\tand\nmore</title></item>'))
+    expect(got[0]!.title).toBe('Tides reversed isolated embeddedend and more')
   })
-  it('a listed name split by a zero-width character is whole again, so the names check finds it', () => {
+  it('keeps the joiners and selectors a script or an emoji needs; what cannot be seen is left to the names check, which drops it', () => {
+    const kept = parsed(rss('<item><title>\u{1F469}&#x200D;\u{1F33E} \u0645\u06CC&#x200C;\u0631\u0648\u0645 \u2764&#xFE0F;</title></item>'))[0]!.title
+    expect(kept).toBe('\u{1F469}\u200D\u{1F33E} \u0645\u06CC\u200C\u0631\u0648\u0645 \u2764\uFE0F')
     const title = parsed(rss('<item><title>Notes by Mari&#x200B;sol Quin&#x200D;tero</title></item>'))[0]!.title
-    expect(title).toBe('Notes by Marisol Quintero')
+    expect(title).toBe('Notes by Mari\u200Bsol Quin\u200Dtero')
     expect(titleRuleOf(peopleOfNames('Marisol Quintero\n'))(title)).toBe(false)
   })
 })

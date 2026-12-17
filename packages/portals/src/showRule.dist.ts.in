@@ -9,4 +9,4 @@ export { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, PUBLIC_USE, UNC
 export { ASK_FIRST } from '@org-os/show-rule/caveat'
 export { inFileNames } from '@org-os/show-rule/edition'
 export { leaveOffOf } from '@org-os/show-rule/leave-off'
-export { handlesOf, nameFinder, nameHits, namesOf, pageNameProblems, statesAmount } from '@org-os/show-rule/private-fields'
+export { handlesOf, nameFinder, nameHits, namesOf, pageNameProblems, statesAmount, withoutReorders } from '@org-os/show-rule/private-fields'

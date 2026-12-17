@@ -13,9 +13,12 @@ Added (drawn on no page yet; nothing a file writes today changes):
   a title, a link and a day from each entry, and never the body, author, enclosure or a picture. It refuses a DOCTYPE or
   any entity declaration, an encoding other than UTF-8 (declared, or bytes that are not), a redirect (write the address
   it ends at), a tag over 8 kB, and a feed over 1 MB or 500 entries; a field is read to 4 kB, so a hostile answer is
-  refused or read in linear time. A title loses its control, bidi and zero-width characters, and an entry whose title is
-  over 300 characters is dropped and counted, never cut. A link is kept only if it is https on the feed's own host or a
-  host the file names. No board reads it yet.
+  refused or read in linear time. A title loses what reorders or hides its neighbours, through the show rule's
+  `withoutReorders` (controls, bidi embeddings, overrides and isolates; joiners and selectors stay, and what cannot be
+  seen is the names check's to drop), and an entry whose title is over 300 characters is dropped and counted, never
+  cut. A tag written empty (`<title/>`, `<link/>`, `<pubDate/>`, an empty entry) opens no field, so no body is ever taken
+  for a title, a link or a day. A link is kept only if it is https on the feed's own host or a host the file names, on
+  the default port. No board reads it yet.
 - A line says a feed's or a calendar's address by its origin and path only, never its query or fragment, where a key can
   be (the calendar's refusals and the file's check of its address included). The account reader's answer for bytes
   now carries the core's kind of refusal beside its sentence, so a redirect is told by its kind, not by a word.

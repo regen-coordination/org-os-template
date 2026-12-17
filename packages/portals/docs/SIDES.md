@@ -166,7 +166,14 @@ draws the board's waiting line or leaves the board out and says so, as today, an
     - a document with a `DOCTYPE` or any entity declaration. Only the five built-in entities and numeric ones are
       expanded;
     - an answer over the byte cap.
-  - **Dropped:** an entry with no title, and a link not on the feed's own host or a host the file names.
+  - **Dropped:** an entry with no title, and a link not on the feed's own host or a host the file names, or on any port
+    but the default.
+  - A tag written empty (`<title/>`, `<link/>`, `<pubDate/>`) opens no field, so no description, summary or content is
+    ever taken for a title, a link or a day (swarm N1, 17 Dec 2026).
+  - A title is drawn as plain text, never as markup: whatever markup or entity text it carries is escaped where a board
+    draws it, held by a test when the first board draws a feed. It loses what reorders or hides its neighbours, the show
+    rule's `REORDERS` through `withoutReorders`; joiners and selectors stay, and what cannot be seen is the names
+    check's to drop (`UNSEEN`). The feed keeps no list of its own.
   - CDATA is text. Newest first, capped by the limit.
 - **Two sources on one board (c):**
   - `sources:` with exactly two entries, one from each side, only for the eight kinds that already take both.
@@ -236,6 +243,15 @@ draws the board's waiting line or leaves the board out and says so, as today, an
 7. **An event's `locations[]`** stays out.
 8. **The order** is p89's: (d); (b) with (A ii); (e); (a); (A i) and (A iii); (c).
 9. **The instance limit:** 40 reads per build, refused before reading; the line says what was spent; no sign-in ever.
+
+**A question for 0.6.0, open (the architect's lead, 17 Dec 2026):** a feed's title loses `REORDERS` before it is
+drawn; every other written text a page draws (a list item, a note's title, an event's name, a heading, a subject's
+label) does not yet, so a bidi override in one can reorder the words beside it. Two ways: each written text loses
+`REORDERS` where it is read, or each is isolated in the markup (`<bdi>`, or `dir="auto"` on its element).
+**My recommendation:** both, in that order of trust. `withoutReorders` where a written text enters the model, one
+function in one place, so the gate and the model file see what a page draws; and `dir="auto"` on the elements that
+draw a written text, so a right-to-left title is set right without anything being dropped. Isolation alone leaves the
+override in the model file and in any page a caller draws itself.
 
 **First code (a narrow yes, 11:28Z):** on `release/portals-06-1`, test-first, only the two pieces that draw nothing new
 and touch no frame:

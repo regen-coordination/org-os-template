@@ -9,6 +9,7 @@
  *  feed yet. */
 import type { AccountGuard, AccountReader } from './account.ts'
 import { PortalConfigError } from '../errors.ts'
+import { withoutReorders } from '../showRule.ts'
 
 /** The most one feed may weigh. */
 export const FEED_MAX_BYTES = 1024 * 1024
@@ -34,10 +35,10 @@ export function addressSaid(url: string): string {
   return u.host === '' ? '(not an address)' : `${u.protocol}//${u.host}${u.pathname}`
 }
 
-/** What a title may not carry: control characters (C0 but tab and line breaks, which fold to a space; C1), the bidi marks,
- *  overrides and isolates, and the zero-width and invisible ones. A title must not reorder or hide the words beside it, nor
- *  slip a listed name past the names check split by one of them. */
-const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­؜᠎​-‏‪-‮⁠-⁤⁦-⁩﻿]/g
+/** A title is drawn without what reorders or hides the words beside it: the show rule's REORDERS, through
+ *  withoutReorders (controls but tab and line breaks, the bidi embeddings, overrides and isolates). Joiners and
+ *  variation selectors stay, as scripts and emoji need them; what cannot be seen is the names check's to drop (UNSEEN),
+ *  so a listed name split by one is still found. The feed keeps no list of its own. */
 
 const BUILT_IN: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }
 const decode = (s: string): string => s.replace(/&(#[xX][0-9a-fA-F]{1,8}|#[0-9]{1,10}|[A-Za-z][\w.-]{0,31});/g, (m, e: string) => {
@@ -124,7 +125,7 @@ function tokens(text: string, refuse: (why: string) => never): Token[] {
 export function parseFeed(text: string, at: string, opts: { hosts?: readonly string[] } = {}): FeedRead {
   const refuse = (why: string): never => { throw new PortalConfigError(`feed ${addressSaid(at)}: ${why}`) }
   if (new TextEncoder().encode(text).length > FEED_MAX_BYTES) refuse(`it is more than ${FEED_MAX_BYTES / 1024} kB`)
-  const declared = /^﻿?\s{0,64}<\?xml\s([^?>]{0,512})\?>/.exec(text)
+  const declared = /^\uFEFF?\s{0,64}<\?xml\s([^?>]{0,512})\?>/.exec(text)
   const encoding = declared ? /\bencoding\s*=\s*(["'])([^"']{0,64})\1/.exec(declared[1]!) : null
   if (encoding && !/^utf-?8$/i.test(encoding[2]!)) refuse('it declares an encoding other than UTF-8, and a feed is read only as UTF-8')
   const own = (() => { try { return new URL(at).hostname.toLowerCase() } catch { return '' } })()
@@ -132,7 +133,7 @@ export function parseFeed(text: string, at: string, opts: { hosts?: readonly str
   const linkOf = (v: string): string | undefined => {
     let u: URL
     try { u = new URL(v.trim()) } catch { return undefined }
-    return u.protocol === 'https:' && u.username === '' && u.password === '' && hosts.has(u.hostname.toLowerCase()) ? u.href : undefined
+    return u.protocol === 'https:' && u.username === '' && u.password === '' && u.port === '' && hosts.has(u.hostname.toLowerCase()) ? u.href : undefined
   }
   const all = tokens(text, refuse)
   const root = all.find((x): x is Extract<Token, { t: 'open' }> => x.t === 'open')
@@ -156,12 +157,14 @@ export function parseFeed(text: string, at: string, opts: { hosts?: readonly str
       depth++
       if (cur === null && x.name === ENTRY) {
         if (++entries > FEED_MAX_ITEMS) refuse(`it holds more than ${FEED_MAX_ITEMS} entries`)
+        if (x.closed) { dropped.noTitle++; depth--; continue }
         cur = {}; entryAt = depth
       } else if (cur !== null && depth === entryAt + 1 && field === null) {
         if (kind === 'atom' && x.name === 'link') {
           const a = attributesOf(x.inner), rel = a.rel ?? 'alternate'
           if (rel === 'alternate' && cur.link === undefined && a.href !== undefined) cur.link = linkOf(a.href) ?? ''
-        } else if (x.name === 'title' || (kind === 'rss' && (x.name === 'link' || x.name === 'pubDate')) || (kind === 'atom' && (x.name === 'published' || x.name === 'updated'))) {
+        // a tag written empty (<title/>) opens no field: else the next element's text, a body, would be taken for it
+        } else if (!x.closed && (x.name === 'title' || (kind === 'rss' && (x.name === 'link' || x.name === 'pubDate')) || (kind === 'atom' && (x.name === 'published' || x.name === 'updated')))) {
           field = x.name; fieldAt = depth; buf = ''; over = false
           html = kind === 'atom' && x.name === 'title' && attributesOf(x.inner).type === 'html'
         }
@@ -173,7 +176,7 @@ export function parseFeed(text: string, at: string, opts: { hosts?: readonly str
       if (cur !== null) {
         if (field === 'title') {
           if (over) cur.long = true
-          else { const t = folded((html ? unmarked(buf) : buf).replace(INVISIBLE, '')); if (t.length > FEED_TITLE_MAX) cur.long = true; else cur.title = t }
+          else { const t = folded(withoutReorders(html ? unmarked(buf) : buf)); if (t.length > FEED_TITLE_MAX) cur.long = true; else cur.title = t }
         } else if (!over) {
           if (field === 'link' && cur.link === undefined) cur.link = linkOf(buf) ?? ''
           else if (field === 'pubDate' || field === 'published') { const d = dayOf(buf); if (d !== undefined) cur.day = d }
