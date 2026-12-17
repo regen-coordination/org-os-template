@@ -117,6 +117,8 @@ Changed:
   draw: a standing board with no `data/development.yaml` is left out, and its heading, lead and lines were counted.
 - The README says only this package's own sample, known by its sha256, skips the 14-day rule; a snapshot marked
   `sample: true` by hand is held to it, in a preview too.
+- `docs/GATE.md` is rewritten claim by claim against the code (swarm A2's reading): it says what 0.4.1 does, each claim
+  with the file that holds it, and what the design still wants under "Not yet".
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

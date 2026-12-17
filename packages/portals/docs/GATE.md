@@ -1,11 +1,10 @@
-# The engine's 0.4.0: one matcher, one gate (design note)
+# One matcher, one gate: what the code does (0.4.1)
 
-> Where this note and the code differ, the code and the README are what is true; this note is corrected in 0.4.1
-> (swarm A2, ruled 17 Dec 2026).
-
-LD-2026-084 point 1. Branch `release/portals-04-1`, on 0.3.2's tip. Read whole and accepted by the product architect
-(16 Dec 2026, 23:45Z), with three answers and five conditions (A–E), written in below. 0.4.0 is the matcher and the
-gate only (D): what was "beside the gate" is 0.4.1, on its own branch.
+LD-2026-084 point 1. This was the design note for 0.4.0, read and accepted on 16 Dec 2026 with three answers and five
+conditions (A–E). Swarm A2 read it against the code on 17 Dec 2026 and found sentences that did not hold; the product
+architect ruled it rewritten claim by claim in 0.4.1. So it now says what the code does at 0.4.1, each claim with the
+file that holds it; where the design and the code still differ, it says so under **Not yet**. The code and the README
+stay what is true.
 
 ## 1. One matcher, in the show rule
 
@@ -15,127 +14,114 @@ written, entity-decoded and percent-decoded, NFC, with accents also folded. It f
 - run together;
 - in either order.
 
-It also finds each handle and each never-show word, one word included. Whatever the allow list allows, it lets pass.
-Its tests hold every form once.
+It also finds each handle and each never-show word, one word included. What the allow list allows passes, as the
+hit is written. Its tests hold every form once (`show-rule/test/name-finder.test.mjs`).
 
-Three callers, none keeping any matching of its own:
-- the title rule (`titleRuleOf`);
-- the item rule (today `noteMayShow`);
-- the file gate.
+The engine's three callers keep no matching of their own: the title rule (`titleRuleOf`, `nameRules.ts`), the item
+rule (`itemMayShow`, `wallCore.ts`) and the file gate (`gate.ts`). `pageNameProblems` and `nameHits` call it and only
+say where. The page check is as strict as the title rule (accents folded, either order, handles): the one change of
+behaviour, ruled yes.
 
-`pageNameProblems` and `nameHits` become thin callers that only say where. The show rule goes to 0.2.0 and the engine
-needs it at that version (E): it is released first, by Luiz, and the engine's install proof installs it from its
-release file.
+**Not yet:** the Hub's `sanitise.ts` keeps an older handle check of its own beside the matcher (A2 12).
 
-One change of behaviour, named and ruled yes: the page check becomes as strict as the title rule is today (accents
-folded, either order, handles).
+The show rule is at 0.2.0 and the engine needs it at that version (E); its file is released first, by Luiz, and the
+engine's install proof downloads that file by its sha256.
 
 ## 2. One list handed in
 
-Names and handles, as today, plus never-show words, in the one names file (ruled): a line `never: <word>` is a word
-that must never show, one word included. One file, one flag, and an empty list is still a list. In the Hub, the never-
-show words are the portal file's `deny` list, which the page check already reads.
+Names and handles, plus never-show words, in one names file: a line `never: <word>` is a word that must never show, one
+word included (`nameRules.ts`). One file, one flag (`--names`), and an empty file is still a list. A refused build says
+which line of the list it met, by its number, never its words.
 
-A one-word name stays not looked for unless it is written as a never-show word. The count line says three numbers:
-names and handles looked for, words that never show, and one-word names not looked for.
+In the Hub the list is the instance's people file, and the portal file's `names.deny` words are never-show words too:
+since 0.4.0's last commits the Hub's gate takes them and its allowances, so they are looked for in every file of the
+set, not only the page and the model (`admin/server/portal/site.ts`).
+
+A one-word name is not looked for unless it is written as a never-show word. The command's count line says how many
+names and handles were looked for; how many never-show words, when there are any; and how many one-word names were
+left out, when any were (`cli.ts`). A number that is nought is not said.
 
 ## 3. Where the matcher is asked
 
-**(a) Per item, before it is drawn.** One function, `itemMayShow(item)`, is asked once in a board's last step for every
-item of a written source: account, index, library, certified, shelves, calendar, funding and repository. It reads
-every string the item carries, drawn or not:
-- title, words and meta;
-- the names it is drawn under;
-- its card fields;
-- every address of its record, percent-decoded;
-- each subject and label.
+**(a) Per item, before it is drawn.** `itemMayShow(may, item)` is asked of every item of a board that reads words
+people wrote, in the board's last step (`wallCore.ts`). It reads every string the item carries, drawn or not: title,
+words and meta; the names it is drawn under; its card fields; every address of its record, percent-decoded; each
+subject and label. An item it refuses is left out and counted on that board's own line, never named.
 
-Its answer is kept by the record's address, so one note gets one answer on every board and every page. An item that
-fails is left out and counted, never named.
+One record has one answer on every board of a page: when a later board's check refuses a record an earlier board drew,
+the page is drawn once again with that record left out everywhere, and the build says how many records that left out.
+A board records as drawn only what it draws: a notes board up to its limit, a collections board what its subjects and
+limit keep (`recordPasses`, 0.4.1).
 
-**(b) Per file, at the gate.**
+**(b) Per file, at the gate.** See part 4.
 
-**(c) Two items side by side.** The page check reads a page with every tag as a space, on purpose. So an item ending in
-a first name, drawn just before one opening with the last name, makes the name though each passed (a). Then:
-- The builder keeps, for each page, the strings it drew: board titles, subjects, labels and items.
-- When the gate refuses a page, the matcher is asked which items end with the start of a listed name (its head) and
-  which begin with its end (its tail); every item that begins with a tail, against every item that ends with that name's
-  head (not only the one drawn before it), is a pair. So it may leave out more than the neighbour, never less.
-- Each round leaves out the later item of EVERY pair that hits (B), and the page is drawn again. What this leaves out
-  has its own number in the build line.
-- A board's title beside an item is not resolved: a title is the group's own words, and the page stays refused, so the
-  group changes its title or its list (ruled 17 Dec 2026; the clause that left out the earlier item instead is struck).
-- After three rounds, or when no pair hits, a refusal is a bug, and the refusal says so.
-- The gate names a pair by position, never by the name.
-- Test: two invented notes, one ending in an invented first name and the next opening with the last. The page is
-  drawn with the second left out and a count of one.
+**(c) Two items side by side** (`memory.ts`, `besideIn`). The page check reads a page with every tag as a space, on
+purpose, so an item ending in a first name drawn near one opening with the last name makes the name though each passed
+(a). When the gate refuses a page built in memory:
+- for each hit in the page's text, and each way of cutting it into a head and a tail, every item with a string that
+  ends in the head (and is no hit itself) is paired with every other item with a string that begins with the tail;
+  a pair whose two strings, joined by a space, make the hit is a pair that hits. Only items read from words people
+  wrote (notes and records) are paired.
+- Each round leaves out the second item of every pair that hits, and the page is built again; what this leaves out
+  has its own number in the build's line.
+- When no pair hits, the gate's own refusal stands, as it was: a board title or the group's own words beside an item
+  are the group's to change (ruled 17 Dec 2026).
+- After three rounds a page still refused is said to be a fault of the rule, not of the file, and nothing is written.
+- Test: two invented notes, one ending in an invented first name and the next opening with the last; the page is
+  drawn with the second left out and a count of one (`v2.sidebyside.test.ts`).
+
+**Not yet:** side by side is the in-memory build's: the command and the browser have it; the Hub's builds do not. A
+refusal it cannot resolve names no pair.
 
 ## 4. One gate where files are written
 
-`buildInMemory` becomes THE builder. Every build makes its whole set of files in memory, name to bytes. The gate reads
-every file that holds words before anything is written:
-- `.html`, `.json`, `.txt`, `.xml`;
-- the well-known file;
-- a tile's files before they are packed.
+`gateSet(set, gate)` (`gate.ts`) reads every file of a set that it can decode as text (UTF-8, no NUL), not a list of
+endings, and skips only the package's own shipped assets, proven byte-equal to the package's copy by sha256 (A). It
+counts the files it did not read as text, and every gating path that prints a line says that number. A path in the
+set that is absolute or has `..` is refused; a symbolic link in a folder read for the gate is refused (`site.ts`).
 
-Which files it reads (A): every file it can decode as text (UTF-8, no NUL), not a list of endings; it skips only the
-package's own shipped assets, proven byte-equal to the package's copy by hash.
+Where each build is gated:
+- **The command** (`portals build`) builds the whole set in memory (`buildInMemory`), gates it, and only then writes
+  it, into a fresh folder moved into `<out>/site` in one move (`gateWrite.ts`). A refused build leaves nothing; an
+  `<out>/site` already there is refused, never replaced.
+- **The browser** (`@org-os/portals/browser`) builds the same set in memory and hands it back after the page check.
+- **The Hub's build** writes into a fresh folder, gates every file there before anything moves, then moves the folder
+  into `out` in one move; a refused build leaves nothing (`admin/server/portal/site.ts`). What the Hub adds (the
+  Function beside a site that is not static, the members' seal) is in that folder before the gate.
+- **The GitHub Pages stage** makes its addresses relative in a fresh folder and gates the result before the one move
+  (`githubPages.ts`).
+- **A tile** is packed from one read of the build: the gate reads those bytes and the tile's own record, and exactly
+  those are written (`packTile`). The command's `portals tile` gates when given `--names`; the Hub's tile verb always
+  gates, with the instance's people file or `--names`, and refuses with neither. The out folder is asked first, before
+  anything is read.
 
-Only then does it write, in one move:
-- **To disk** (the command and the Hub): into a fresh sibling folder, then renamed into `<out>/site`. A refused build
-  leaves nothing, and `<out>` holds only what it held before. An `<out>/site` that is already there is refused, never
-  replaced (ruled).
-- **To a tile** (`portals tile`): the gated set is what gets packed.
-- **To memory** (the browser and the Hub's preview): the set is handed back only after the gate.
+A page that draws groups read from their pages with no `leave_off` is refused, in a public build, from its file alone,
+before anything is read: by the command and the browser (0.4.1). The Hub warns at build and refuses at publishing.
 
-The Hub:
-- It hands its people file to the gate before reading anything, so "asked first" holds there too.
-- What it adds goes into the set before the gate, so it passes the gate too: the Function beside a site that isn't
-  static, and the members' seal.
-- Its GitHub Pages step (since 0.3.2 it makes addresses relative) rewrites the set before the gate rather than files
-  after it. It changes addresses only, and the gate still reads the result.
+**Not yet:**
+- The Hub's builds are not in memory: `build.ts`, `site.ts` and `look.ts` (the Hub's build of a look) still write,
+  into the fresh folder the Hub's gate reads before the one move. Building the Hub's look in memory, as the command
+  does, is a later item.
+- The Hub opens its index and reads its settings before it reaches its names check, so "asked before anything is
+  read" holds for the command and the browser only.
+- The command's `portals tile` without `--names` packs ungated: the build it packs was gated when it was built.
 
-A page that reads groups with no `leave_off` is not the gate's to refuse in 0.4.0: its build is written and warns that
-it cannot be published, and the Hub's publishing refuses it. A public build refusing it, a preview only, is 0.4.1's.
+## 5. What a build would hold back, asked before building
 
-Writers that go: `build.ts`, `site.ts`'s and `look.ts`'s writes, the command's `mkdirSync`, and
-`tile/snapshot.ts`'s writes, which move behind the gate. Writers that stay: `new` and `beginFrom`, which each write one
-portal file. That file is the group's own words, not a built page.
+`wouldHoldBack(config, { names, index, preview }) → [{ board, source, why }]` (`wallCore.ts`, exported by the
+browser entry) answers without building: boards held back without a names list, boards a preview leaves out with no
+index, and a page that cannot be published without `leave_off`.
 
-## 5. What a build would hold back, asked before building (for the website)
-
-`wouldHoldBack(file, given) → [{ board, source, why }]`. It is the gate's own answer, asked without building. It covers:
-- boards held back without a names list or a page check;
-- boards a preview leaves out with no index;
-- a page that can't be published without `leave_off`.
-
-The website then stops keeping its own copy of `WRITTEN_SOURCES`, and the command's refusals are built from the same
-answer.
+**Not yet:** nothing in the engine or the Hub calls it: the website is its intended caller, and the Hub still keeps
+its own list of the sources people write (`writtenSourcesOf`). It is the same rule the builds use, not the gate's
+answer, and it has no flag for a page check.
 
 ## Proofs
 
-- The byte proofs stay identical for a page with no hit, against 0.3.2, with no allowance.
-- A new made-to-fail twin: one file that isn't html (`api/portal.json`) holds a listed name. The build must refuse, and
-  the out folder must be as it was.
-- A test reads every module of the build path and fails on any `writeFileSync`, `cpSync`, `appendFileSync`,
-  `renameSync`, `mkdirSync` or `unlinkSync` outside the gate, `new` and `beginFrom`, naming the module. That way a new
-  writer has to be a decision.
-
-## 0.4.1, on its own branch (D): what was beside the gate
-
-- Calendar and repository boards read through the guarded reader.
-- The browser reader's body read races the abort.
-- The snapshot: its "no index" sentence, the README on its files, and an invented sample.
-- `new` says when placeholder words are still there; the README says how to make a names list.
-- `publish` keeps the kept form of the address.
-- An encoded dot at an address's end.
-
-Before any release question, every pilot rebuilds its page and reports the drawn and left-out counts before and
-after, counts only (C). At READY, the brief's checklist (1–10, A–K, and the U, V and Q leads) is answered item by
-item: closed by the gate, moved to 0.4.1, or not done and why.
-
-## Departure, accepted for 0.4.0 (p7D, 17 Dec 2026)
-
-Three modules of the engine still write files: `build.ts`, `site.ts` and `look.ts`, the Hub's build of a look. They
-write into the fresh folder the Hub's gate reads before the one move into `out`, so nothing they write leaves ungated.
-Building the Hub's look in memory, as the command does, is 0.4.1's first item. The writers test names all three.
+- The byte proof against 0.3.2, with no allowance, is identical for pages with no hit (0.4.0, run on GitHub).
+- Its made-to-fail twin puts a listed name in `api/portal.json` only: the build refuses and the out folder is as it
+  was.
+- `admin/tests/portal/v2.writers.test.ts` reads every module of the engine's source and the Hub's portal server, and
+  fails, naming the module, when one that writes a file (`writeFileSync`, `cpSync`, `appendFileSync`, `renameSync`,
+  `mkdirSync`, `unlinkSync`) is not on its list, each with its reason. The list is exact: a module that stops writing
+  leaves it too.
