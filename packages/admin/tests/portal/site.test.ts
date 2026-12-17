@@ -288,6 +288,13 @@ describe('the rc head', () => {
     // the head's own addresses; the rest of a page in one of the Hub's own skins is the app's (ruled out of 0.3.2)
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="assets/mark.svg" />')
   })
+  it('says how many files the names check did not read, not being text: the group\'s own share picture (p7D, 17 Dec 2026)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const config = withFiles(inst)
+    writeFileSync(join(inst.dir, 'brand', 'banner.jpg'), Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46]))
+    const r = await buildPortalSite({ repo: inst.dir, config, audience: 'public', appDist: app(), out: join(tmp(), 'site'), now: '2026-11-20T10:00:00Z' })
+    expect(r.notText).toBe(1)
+  })
   it('writes the skin on <html>, the title, description, og:image and favicon', async () => {
     const inst = (instance = makeRcInstance(vendor.dir))
     const out = await build(inst, withFiles(inst))

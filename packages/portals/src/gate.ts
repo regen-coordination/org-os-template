@@ -32,6 +32,10 @@ export const textOf = (bytes: Uint8Array): string | undefined => {
  *  them (a picture, a font of the group's, a file in another encoding), so none is outside the check unsaid. */
 export interface GateRead { notText: number }
 
+/** The build line for what the gate did not read, said by the command and the Hub alike: nothing when none. */
+export const notTextLine = (n: number): string | undefined => n === 0 ? undefined
+  : `${n.toLocaleString('en-GB')} ${n === 1 ? 'file' : 'files'} not read by the names check: ${n === 1 ? 'it is' : 'they are'} not text (a picture, or words in another encoding)`
+
 /** A set's paths are written under one fresh folder: a path that is absolute, or has a `..` part, or is empty, is no path
  *  inside the build, and the set is refused before anything of it is read or written (p7D, 17 Dec 2026). */
 export function insideTheBuild(files: ReadonlyMap<string, Uint8Array>): void {

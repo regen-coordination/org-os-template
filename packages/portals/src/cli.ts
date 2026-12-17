@@ -18,7 +18,7 @@ import { newPortal } from './new.ts'
 import { buildInMemory } from './memory.ts'
 import { DISK } from './disk.ts'
 import { writeThroughGate } from './gateWrite.ts'
-import { GateRefusal } from './gate.ts'
+import { GateRefusal, notTextLine } from './gate.ts'
 import { listFiles, wellKnownElsewhereOf } from './site.ts'
 import { finderOf, namesCountOf, pageCheckOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
@@ -40,11 +40,6 @@ export interface Io { out: (line: string) => void; err: (line: string) => void; 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 /** The build line for side by side (0.4.0, GATE.md 3c): how many items were left out for being drawn beside another; a
  *  count, never a name; nothing when none. */
-/** How many files of a build the names check did not read, not being text and not shipped by the package: said, so a
- *  picture or a file in another encoding is never outside the check unsaid (p7D, 17 Dec 2026). */
-export const notTextLine = (n: number): string | undefined => n === 0 ? undefined
-  : `${n.toLocaleString('en-GB')} ${n === 1 ? 'file' : 'files'} not read by the names check: ${n === 1 ? 'it is' : 'they are'} not text (a picture, or words in another encoding)`
-
 export const apartLine = (n: number): string | undefined => n === 0 ? undefined
   : n === 1 ? '1 item left out for being drawn beside another: the two together would name somebody on the names list'
   : `${n} items left out for being drawn beside another: each pair together would name somebody on the names list`

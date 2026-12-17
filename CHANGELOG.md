@@ -35,7 +35,7 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   said once for the whole page ("N records are not drawn on a board whose own check passed them"), never in a board's line.
 - The gate refuses a set holding a path that is absolute, has a `..` part or is empty, before anything is read or written.
 - The build line says how many files the names check did not read, not being text and not shipped by the package (a
-  picture, words in another encoding).
+  picture, words in another encoding): the command's and the Hub's (its build reports `notText`, its script says it).
 - One departure, accepted: the Hub's build of a look (`build.ts`, `site.ts`, `look.ts`) still writes its files, into the
   fresh folder the Hub's gate reads before the one move; building it in memory is 0.4.1's first item.
 - A name and an @handle are now looked for in every file of the build, not only in what a note shows (the README said

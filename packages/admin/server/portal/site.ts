@@ -215,7 +215,7 @@ let shippedOnce: Promise<Set<string>> | undefined
  *  folder beside `out`, every file it can decode is read against the instance's people file (but what the packages and
  *  the app ship, by hash), and only then is it moved into `out` in one move. A refused build leaves nothing, and an `out`
  *  that is already there and not empty is refused, never replaced. */
-export async function buildPortalSite(opts: Parameters<typeof buildPortalSiteUngated>[0]): ReturnType<typeof buildPortalSiteUngated> {
+export async function buildPortalSite(opts: Parameters<typeof buildPortalSiteUngated>[0]): Promise<Awaited<ReturnType<typeof buildPortalSiteUngated>> & { /** Files the names check did not read, not being text and not shipped (0.4.0). */ notText: number }> {
   const out = opts.out
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`${out} is already there and not empty: a build is written into a folder of its own, so give it a new one, or empty it first`)
   mkdirSync(dirname(out), { recursive: true })
@@ -226,10 +226,10 @@ export async function buildPortalSite(opts: Parameters<typeof buildPortalSiteUng
     if (existsSync(opts.appDist)) for (const rel of listFiles(opts.appDist)) shipped.add(await sha(readFileSync(join(opts.appDist, rel))))
     const set = new Map(listFiles(fresh).map(rel => [rel, new Uint8Array(readFileSync(join(fresh, rel)))] as const))
     const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)))
-    await gateSet(set, { check: (text, file) => check(text, file), sha256: sha, shipped })
+    const { notText } = await gateSet(set, { check: (text, file) => check(text, file), sha256: sha, shipped })
     if (existsSync(out)) rmdirSync(out)
     renameSync(fresh, out)
-    return { ...built, out }
+    return { ...built, out, notText }
   } catch (e) { rmSync(fresh, { recursive: true, force: true }); throw e }
 }
 

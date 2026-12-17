@@ -164,6 +164,9 @@ async function main(): Promise<void> {
   const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, ...(args.static ? { static: true } : {}), appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)
+  const { notTextLine } = await import('@org-os/portals/site')
+  const unread = notTextLine(r.notText)
+  if (unread) console.log(unread)
   console.log(`cleaned: ${r.stats.blankedSources} sources blanked, ${r.stats.droppedSources} sources dropped, ${r.stats.droppedGroup.length} entries dropped`)
   for (const w of r.warnings) console.log(`warning: ${w}`)
 }
