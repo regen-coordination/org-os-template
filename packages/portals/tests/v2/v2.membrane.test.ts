@@ -5,7 +5,7 @@ import { admit, project, readList, whyOf } from '@org-os/portals/membrane'
 describe('the membrane', () => {
   it('readList admits each item of the portal file, in order, saying why', () => {
     const items = readList({ list: [{ title: 'A' }, { title: 'B', href: 'https://example.org' }] })
-    expect(items).toEqual([{ title: 'A' }, { title: 'B', href: 'https://example.org' }])
+    expect(items).toEqual([{ title: 'A', written: true }, { title: 'B', href: 'https://example.org', written: true }])
     expect(items.map(whyOf)).toEqual(['in the portal file', 'in the portal file'])
   })
 
@@ -58,6 +58,6 @@ describe('the membrane', () => {
   })
   it('the projection is the only way out: project returns the rule\'s pick, not the raw read', () => {
     const raw = { title: 'A', secret: M }
-    expect(project('in the portal file', raw)).toEqual({ title: 'A' })
+    expect(project('in the portal file', raw)).toEqual({ title: 'A', written: true })
   })
 })
