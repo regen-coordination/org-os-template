@@ -52,6 +52,11 @@ Changed:
 - Changed: what a build says when a board needs an index it was not given (a public build's refusal, a preview's
   left-out line) now names how a network's index and snapshot are made and the sample for a first look. The README says
   which files a snapshot holds and its 14-day rule.
+- Changed: an index says which leave-off list it applied, as the sha256 of the list's canonical form (each list without
+  repeats, in code-point order) and nothing of what it holds; a build handed a list refuses an index opened with another,
+  a preview too. A page made in memory or in a browser takes a way to open the index (`openIndex`) in place of an index
+  already open, and opens it once with the list it was given, so a caller hands the list once (the one thing left, 0.4.0's
+  finding). The Hub still hands the two side by side, opened with the same list, and the compare guards it.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

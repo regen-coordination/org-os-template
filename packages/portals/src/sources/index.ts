@@ -12,7 +12,7 @@ import type { Admitted, BoardKind, WallItem } from '../model.ts'
 import { WORDS, type Words } from '../words.ts'
 import { PortalConfigError } from '../errors.ts'
 import { inFileNames } from '../showRule.ts'
-import { leaveOffJudge as leaveOffOf } from '../leaveOffJudge.ts'
+import { leaveOffJudge as leaveOffOf, listCanonical } from '../leaveOffJudge.ts'
 import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
@@ -28,6 +28,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** Which list it applied: the sha256 of the list's canonical form (leaveOffJudge.ts listCanonical), nothing of what it holds (0.4.1). */
+  leftOffBy?: string
   /** A snapshot marked `sample: true` (the package's samples/snapshot/): taken in a preview only, its age not asked. */
   sample?: true
   /** The same reader, the accounts named said to be tests wherever their names are, and how many of them it does not hold. */
@@ -126,7 +128,7 @@ import { INDEX_MADE } from '../indexMade.ts'
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
 export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOff; /** What it admits is written in these words; English where none are given. */ words?: Words } = {}): IndexReader {
-  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: Off): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, off: listed.site } : {})
+  const listed = leaveOffOf(opts.leaveOff), mark = (r: IndexReader, off: Off): IndexReader => Object.assign(r, { offAccount: off.did }, opts.leaveOff ? { leftOff: true as const, leftOffBy: createHash('sha256').update(listCanonical(opts.leaveOff)).digest('hex'), off: listed.site } : {})
   if (existsSync(join(path, 'snapshot.json'))) {
     const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
     const make = (tests: readonly string[], W: Words): IndexReader => {

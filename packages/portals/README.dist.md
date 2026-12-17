@@ -123,7 +123,9 @@ A page with a board that draws words somebody wrote is made only with a names li
 handed in; without either it is refused, before anything is read. It builds a group's public view and its preview,
 never a members' portal, and it reads no org-os folder: a board that reads an instance's own files (`library: { own:
 true }`, a project's `development`, the instance's other `portals`, its `members`) is left out of the page, and the build
-says so.
+says so. A network's index is handed in as a way to open it (`openIndex`), never as an index already open: the build
+opens it once, with the leave-off list it was given (`leaveOff`), so the index's boards and the page's own leave the
+same groups off.
 
 ## The six looks
 
@@ -160,6 +162,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   a list (a preview is built without one);
 - a leave-off list handed to a page made in memory beside an index opened without it, a preview too: the index must be
   opened with the list, or its own groups would be drawn unfiltered (the command always opens it with the list);
+- a leave-off list beside an index opened with another list, a preview too: the index says which list it applied (a
+  sha256 of the list, nothing of what it holds) and the build compares it with its own;
 - in a public build, a page that draws groups that did not ask to be on it, with no `leave_off` in its file;
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
 - a note's caveat that names somebody or states an amount: the whole build stops;

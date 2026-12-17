@@ -229,6 +229,9 @@ test('dist: the README says which look each starter begins in, as the starters i
   // the leave-off list is applied with or without an index, and a public build that draws read groups needs one (17 Dec 2026)
   assert.ok(flat.includes('with no `--leave-off` list: the list is applied with or without `--index`, and an empty list is a list'), 'the leave-off refusal')
   assert.ok(flat.includes('a leave-off list handed to a page made in memory beside an index opened without it, a preview too'), 'the list beside an index that did not apply it')
+  // 0.4.1, the one thing left: the index says which list it applied; a page made in memory opens the index itself
+  assert.ok(flat.includes('a leave-off list beside an index opened with another list, a preview too: the index says which list it applied'), 'the list beside an index that applied another')
+  assert.ok(flat.includes('A network\'s index is handed in as a way to open it (`openIndex`), never as an index already open'), 'the one way in')
   // 0.4.1, item I: a snapshot's files, its 14-day rule, and the sample, said as they are (sources/index.ts, indexMade.ts)
   assert.ok(flat.includes('A snapshot older than 14 days is refused, in a preview too'), 'the 14-day rule')
   assert.ok(flat.includes('`snapshot.json` (when the network was read, its accounts, and a sha256 for each other file), `records/`'), 'a snapshot\'s files')

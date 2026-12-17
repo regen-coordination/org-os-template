@@ -5,14 +5,17 @@
 import { drawBoard, drawWall } from './page/draw.ts'
 import { isLook } from './model.ts'
 import { PortalConfigError } from './errors.ts'
-import { apartKey, stringsOf, writtenSourcesOf, type WallPart } from './wallCore.ts'
+import { apartKey, stringsOf, writtenSourcesOf, type WallDeps, type WallPart } from './wallCore.ts'
 import { isNoteItem, recordAddressOf } from './membrane.ts'
 import type { WallModel } from './model.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
 import { boardPageOf, ownPicturesOver, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
-export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo'> {
+export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo' | 'index'> {
+  /** The index, opened by the build with its own leave-off list, once: a caller hands the list once and cannot hand an
+   *  index opened with another (0.4.1, the one thing left). */
+  openIndex?: (o: { leaveOff?: WallDeps['leaveOff'] }) => NonNullable<WallDeps['index']>
   /** The folder the wall's own files are read from, where `disk` is handed in; none in a browser. */
   repo?: string
   /** A file of the package's assets/, by its path there: 'page.css', 'wall.css', 'wall-globe.js', 'fonts/<file>'. */
@@ -72,9 +75,11 @@ const versionOf = async (t: string): Promise<string> => (await sha256(utf8.encod
  *  its bytes; and what the build said along the way. */
 export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string>; apart: number }> {
   const apart = new Set<string>()
+  const { openIndex, ...rest } = b, index = openIndex?.(b.leaveOff ? { leaveOff: b.leaveOff } : {})
+  const once: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'index'> = { ...rest, ...(index ? { index } : {}) }
   for (let round = 0; ; round++) {
     const left = new Set<string>()
-    try { return { ...(await buildOnce(b, apart, left)), apart: left.size } } catch (e) {
+    try { return { ...(await buildOnce(once, apart, left)), apart: left.size } } catch (e) {
       if (!(e instanceof Refused)) throw e
       const later = b.finder ? [...besideIn(e, b.finder)].filter(k => !apart.has(k)) : []
       if (later.length === 0) throw e.cause
@@ -84,7 +89,7 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   }
 }
 
-async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>, left: Set<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
+async function buildOnce(b: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'index'>, apart: ReadonlySet<string>, left: Set<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
   const { wall } = b
   if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
   // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)

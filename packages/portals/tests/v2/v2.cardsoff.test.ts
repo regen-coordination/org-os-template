@@ -8,10 +8,10 @@ import { buildWall } from '@org-os/portals/wall'
 import { openIndex } from '../../src/sources/index.ts'
 import { mkdtempSync } from './made.ts'
 
-/** p7D on the replay (17 Dec 2026): each leave-off site has a test that goes red when it asks the index alone. A note's card
- *  keeps a link (its address, where it came from) only when neither is on the list the build was given, even when the
- *  index applied another list (here an empty one; an index that applied none is refused, 0.4.0). Every name, host and
- *  account here is invented. */
+/** p7D on the replay (17 Dec 2026): a note's card keeps a link (its address, where it came from) only when neither is on
+ *  the list the build was given. Since the index says which list it applied and the wall refuses another (0.4.1), an
+ *  index beside a list always applied that same list, so the card's own filter and the index's agree; this test holds
+ *  that the links go, by either. Every name, host and account here is invented. */
 const A = 'did:plc:cardsoffexampleaaaaaaaa'
 function snapshot() {
   const dir = mkdtempSync(join(tmpdir(), 'cardsoff-')); mkdirSync(join(dir, 'records'))
@@ -22,9 +22,9 @@ function snapshot() {
   return dir
 }
 const WALL = parseWallConfig('portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 4, limit: 8 } } }\n', 'x')
-const deps = (leaveOff?: { dids: string[]; sites: string[] }) => ({ fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names: () => () => true, index: openIndex(snapshot(), { leaveOff: { dids: [], sites: [] } }), ...(leaveOff ? { leaveOff } : {}) })
+const deps = (leaveOff?: { dids: string[]; sites: string[] }) => ({ fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names: () => () => true, index: openIndex(snapshot(), { leaveOff: leaveOff ?? { dids: [], sites: [] } }), ...(leaveOff ? { leaveOff } : {}) })
 
-describe('a note card\'s links and the leave-off list given beside an index that applied another', () => {
+describe('a note card\'s links and the leave-off list given', () => {
   it('a link on the list given is not on the card', async () => {
     const cards = async (lo?: { dids: string[]; sites: string[] }) => JSON.stringify((await buildWall(mkdtempSync(join(tmpdir(), 'cardsoff-r-')), WALL, deps(lo))).boards.map(b => b.cards ?? []))
     const all = await cards()

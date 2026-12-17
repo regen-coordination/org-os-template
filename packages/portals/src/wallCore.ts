@@ -13,7 +13,7 @@ import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
 import type { LeaveOff } from './leaveOff.ts'
-import { leaveOffJudge } from './leaveOffJudge.ts'
+import { leaveOffJudge, listSha } from './leaveOffJudge.ts'
 
 /** Whether an address or an account is off: the index's list where one opened it, and the list the build was given. */
 interface Offs { off: (address: string) => boolean; offAccount: (did: string) => boolean }
@@ -381,6 +381,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // the list given reaches only what the page's file holds: the index's own groups are left off only by the index that
   // applied it, so a list beside an index that did not is refused, a preview too (the finding ruled, 17 Dec 2026)
   if (deps.leaveOff !== undefined && deps.index !== undefined && deps.index.leftOff !== true) throw new PortalConfigError(`${config.file}: the index was opened without the leave-off list this build was given: open it with the list, so a group on it is left off the index's boards too; nothing was built`)
+  if (deps.leaveOff !== undefined && deps.index !== undefined && deps.index.leftOffBy !== await listSha(deps.leaveOff)) throw new PortalConfigError(`${config.file}: the index was opened with another leave-off list than this build was given: open it with this build's list, so the index's boards and the page's own leave the same groups off; nothing was built`)
   if (!forMembers && deps.preview !== true && drawsWrittenReads(config) && deps.leaveOff === undefined && deps.index?.leftOff !== true) throw new PortalConfigError(`${config.file} draws groups read from their pages: a public build of it needs the list of who asked to be left off (--leave-off); an empty list says nobody has, so nothing was built`)
   // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
   // asked for by the command and the memory build only (leaveUnindexed); the Hub keeps its refusal
