@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,8 @@ import { buildWall } from '@org-os/portals/wall'
 import { DISK } from '../../src/disk.ts'
 import { ownPicturesOver } from '../../src/siteCore.ts'
 import { mkdtempSync } from './made.ts'
+import { run } from '@org-os/portals/cli'
+import { listFiles } from '../../src/site.ts'
 
 /** Swarm B4 on 0.4.1's 6.2 (ruled 17 Dec 2026): a written item a group asked to be left off has its picture neither read
  *  nor carried; a picture refusal names the file's place, never the picture's path; a picture that leads out of the
@@ -24,7 +26,7 @@ describe('a picture of an item asked to be left off (swarm B4)', () => {
     const over = ownPicturesOver(DISK, repo, hash)
     const model = await buildWall(repo, parseWallConfig(FILE, 'tidepool'), {
       fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never,
-      index: { off: (h: string) => h === 'https://marsh.example' } as never,
+      index: { off: (h: string) => h === 'https://marsh.example', leftOff: true } as never,
       ownPicture: (rel, at) => { asked.push(rel); return over.ownPicture(rel, at) },
     })
     expect(asked).toEqual(['pictures/kelp.png'])
@@ -47,5 +49,23 @@ describe('a picture refusal (swarm B4)', () => {
       expect(said, rel).toContain(why)
       expect(said, rel).not.toContain('wren')
     }
+  })
+})
+
+/** p7D's order on the replay (17 Dec 2026): the leave-off list given with no index reaches the picture too. */
+describe('a picture of an item on the list given with --leave-off and no --index', () => {
+  it('the command neither draws the item nor reads its picture, whose file is not even there', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'pictureoff-cli-')); mkdirSync(join(d, 'portals')); mkdirSync(join(d, 'pictures'))
+    writeFileSync(join(d, 'portals', 'tidepool.yaml'), FILE); writeFileSync(join(d, 'pictures', 'kelp.png'), PNG)
+    writeFileSync(join(d, 'names.txt'), ''); writeFileSync(join(d, 'off.json'), JSON.stringify({ dids: [], sites: ['https://marsh.example'] }))
+    const said: string[] = []
+    const io = { out: (l: string) => said.push(l), err: (l: string) => said.push(l), cwd: d, now: () => '2026-12-17T00:00:00.000Z' }
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--leave-off', 'off.json'], io), said.join('\n')).toBe(0)
+    const files = listFiles(join(d, 'out', 'site'))
+    expect(files.filter(f => f.startsWith('previews/'))).toEqual([`previews/${await hash(PNG)}.png`])
+    const all = files.map(f => readFileSync(join(d, 'out', 'site', f), 'latin1')).join('\n')
+    expect(all).toContain('Kelp Commons')
+    expect(all).not.toContain('Marsh Hall')
+    expect(all).not.toContain('marsh')
   })
 })
