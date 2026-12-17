@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { buildSite } from '../../src/build.ts'
 import { buildInMemory } from '../../src/memory.ts'
 import { DISK } from '../../src/disk.ts'
-import { engineWriter } from '../../src/site.ts'
+import { engineWriter, memoryFolder } from '../../src/site.ts'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { pagePlacesOf, peopleOfNames, placesSaid, titleRuleOf } from '../../src/nameRules.ts'
 import { mkdtempSync } from './made.ts'
@@ -28,11 +28,11 @@ const AT_030 = {
 const blanked = (file: string, bytes: Buffer): Buffer => file.endsWith('.html') ? Buffer.from(bytes.toString('utf8').replace(/(\.css)\?v=[0-9a-f]+/g, '$1?v=').replace(/ href="assets\//g, ' href="/assets/')) : bytes
 describe('a file that names no subjects builds what 0.3.0 built (swarm V 5)', () => {
   it('the same page and the same json, byte for byte', async () => {
-    const repo = v5Library(), out = join(mkdtempSync(join(tmpdir(), 'portals-v5-o-')), 'o')
+    const repo = v5Library(), folder = memoryFolder()
     const wall = parseWallConfig(V5_FILE, 'x'), people = peopleOfNames('Wren Halvorsen\n')
-    await buildSite({ repo, wall, audience: 'public', preview: false, out, writer: engineWriter({ out, audience: 'public', preview: false, check: () => {} }), fetch: (() => { throw new Error('fetched') }) as never, reader: {} as never, names: () => titleRuleOf(people) })
-    for (const [file, sum] of Object.entries(AT_030)) expect(createHash('sha256').update(blanked(file, readFileSync(join(out, 'site', file)))).digest('hex'), file).toBe(sum)
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8').match(/\.css\?v=/g)).toHaveLength(3)
+    await buildSite({ repo, wall, audience: 'public', preview: false, folder, writer: engineWriter({ folder, audience: 'public', preview: false, check: () => {} }), fetch: (() => { throw new Error('fetched') }) as never, reader: {} as never, names: () => titleRuleOf(people) })
+    for (const [file, sum] of Object.entries(AT_030)) expect(createHash('sha256').update(blanked(file, Buffer.from(folder.read(`site/${file}`)!))).digest('hex'), file).toBe(sum)
+    expect(Buffer.from(folder.read('site/portal.html')!).toString('utf8').match(/\.css\?v=/g)).toHaveLength(3)
   })
 })
 
@@ -41,9 +41,9 @@ describe('a file that names no subjects builds what 0.3.0 built (swarm V 5)', ()
 describe('the page check is told which file it reads (swarm U, F7)', () => {
   const ROOT = join(import.meta.dirname, '..', '..'), asset = (p: string) => readFile(join(ROOT, 'assets', p)).then(b => new Uint8Array(b))
   const people = peopleOfNames('Wren Halvorsen\n'), offline = (() => { throw new Error('fetched') }) as never
-  it('on disk: the page, then the board\'s own page, each by its name', async () => {
-    const asked: string[] = [], repo = v5Library(), out = join(mkdtempSync(join(tmpdir(), 'portals-f7-o-')), 'o')
-    await buildSite({ repo, wall: parseWallConfig(V5_FILE, 'x'), audience: 'public', preview: false, out, writer: engineWriter({ out, audience: 'public', preview: false, check: (_h, f) => { asked.push(f ?? '(none)') } }), fetch: offline, reader: {} as never, names: () => titleRuleOf(people) })
+  it('the Hub\'s build of a look: the page, then the board\'s own page, each by its name', async () => {
+    const asked: string[] = [], repo = v5Library(), folder = memoryFolder()
+    await buildSite({ repo, wall: parseWallConfig(V5_FILE, 'x'), audience: 'public', preview: false, folder, writer: engineWriter({ folder, audience: 'public', preview: false, check: (_h, f) => { asked.push(f ?? '(none)') } }), fetch: offline, reader: {} as never, names: () => titleRuleOf(people) })
     expect(asked).toEqual(['portal.html', 'board-1.html'])
   })
   it('in memory: the same', async () => {

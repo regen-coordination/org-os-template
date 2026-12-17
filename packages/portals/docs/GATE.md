@@ -86,8 +86,10 @@ Where each build is gated:
   `<out>/site` already there is refused, never replaced.
 - **The browser** (`@org-os/portals/browser`) builds the same set in memory and hands it back after the page check.
 - **The Hub's build** writes into a fresh folder, gates every file there before anything moves, then moves the folder
-  into `out` in one move; a refused build leaves nothing (`admin/server/portal/site.ts`). What the Hub adds (the
-  Function beside a site that is not static, the members' seal) is in that folder before the gate.
+  into `out` in one move; a refused build leaves nothing (`admin/server/portal/site.ts`). A page in one of the six
+  looks is made in memory by the engine (`buildSite` into a `memoryFolder`, 0.4.1) and written into that fresh folder
+  whole; the Hub's own skins are written through a folder over its disk, as their page is the app's. What the Hub adds
+  (the Function beside a site that is not static, the members' seal) is in the folder before the gate.
 - **The GitHub Pages stage** makes its addresses relative in a fresh folder and gates the result before the one move
   (`githubPages.ts`).
 - **A tile** is packed from one read of the build: the gate reads those bytes and the tile's own record, and exactly
@@ -99,9 +101,8 @@ A page that draws groups read from their pages with no `leave_off` is refused, i
 before anything is read: by the command and the browser (0.4.1). The Hub warns at build and refuses at publishing.
 
 **Not yet:**
-- The Hub's builds are not in memory: `build.ts`, `site.ts` and `look.ts` (the Hub's build of a look) still write,
-  into the fresh folder the Hub's gate reads before the one move. Building the Hub's look in memory, as the command
-  does, is a later item.
+- The Hub's builds are gated on disk, in their fresh folder, not as a set in memory, and its own skins are built there;
+  side by side is not theirs.
 - The Hub opens its index and reads its settings before it reaches its names check, so "asked before anything is
   read" holds for the command and the browser only.
 - The command's `portals tile` without `--names` packs ungated: the build it packs was gated when it was built.

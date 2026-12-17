@@ -122,6 +122,11 @@ Changed:
 - The Hub's test suite gives every hook the same limit as every test (30 s, or `ADMIN_TEST_TIMEOUT_MS`); hooks had
   vitest's own 10 s, and two (federation/n2-acceptance's closing of its servers, agents-review's clean-up) ran out on a
   loaded runner while their tests passed.
+- The Hub's build of a page in one of the six looks is made in memory, as the command's is: the engine's `buildSite`,
+  `engineWriter` and `wearLook` write into a folder (`memoryFolder`, exported by `@org-os/portals/site`) and never to
+  disk, and the Hub writes the whole build into the fresh folder its gate reads. `build.ts`, `site.ts` and `look.ts`
+  leave the list of modules that write files. For a builder of the engine: `buildSite` and `engineWriter` take a
+  `folder` where they took `out`, and `wearLook` a folder where it took a path.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { run, type Io } from '@org-os/portals/cli'
 import { buildSite } from '@org-os/portals/build'
-import { engineWriter } from '@org-os/portals/site'
+import { engineWriter, memoryFolder } from '@org-os/portals/site'
 import { parseWallConfig, type WallConfig } from '@org-os/portals/shape'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { buildInMemory, sha256 } from '../../src/memory.ts'
@@ -79,13 +79,13 @@ boards:
   - { kind: joining, source: { list: [{ title: Bring a bucket }] } }
 `
 
-/** The disk build, as the command makes it (cli.ts: buildSite with the engine's static writer), and the build in memory. */
+/** The Hub's build of a look (buildSite with the engine's static writer, into its folder), and the command's build in memory. */
 async function both(wall: WallConfig, preview: boolean) {
-  const repo = mkdtempSync(join(tmpdir(), 'memory-')), out = join(repo, 'out')
-  const disk = await buildSite({ repo, wall, audience: 'public', preview, out, writer: engineWriter({ out, audience: 'public', preview, static: true, check: () => {} }), fetch: offline, reader, static: true, names: noAda })
+  const repo = mkdtempSync(join(tmpdir(), 'memory-')), folder = memoryFolder()
+  const disk = await buildSite({ repo, wall, audience: 'public', preview, folder, writer: engineWriter({ folder, audience: 'public', preview, static: true, check: () => {} }), fetch: offline, reader, static: true, names: noAda })
   // the same check the disk build is handed above, which refuses nothing: a page of notes is never built in memory with none
   const mem = await buildInMemory({ repo, wall, preview, fetch: offline, reader, names: noAda, disk: DISK, asset, check: () => {} })
-  return { disk: await onDisk(out), mem: await inMemory(mem.files), said: [disk.warnings, mem.warnings] }
+  return { disk: await inMemory(new Map([...folder.files].filter(([p]) => p.startsWith('site/')).map(([p, b]) => [p.slice('site/'.length), b]))), mem: await inMemory(mem.files), said: [disk.warnings, mem.warnings] }
 }
 
 describe('a page made in memory is the page the build writes (item 7)', () => {

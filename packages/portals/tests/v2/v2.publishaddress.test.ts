@@ -7,7 +7,7 @@ import { run, type Io } from '@org-os/portals/cli'
 import { keptAddress, publicationOf, wellKnownPlace } from '@org-os/portals/discover'
 import { parseWallConfig, type WallConfig } from '@org-os/portals/shape'
 import { WORDS } from '@org-os/portals/words'
-import { engineWriter, HEADERS } from '@org-os/portals/site'
+import { engineWriter, HEADERS, memoryFolder } from '@org-os/portals/site'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { WELL_KNOWN_HEADERS, wellKnownOf } from '../../src/siteCore.ts'
 import { buildInMemory } from '../../src/memory.ts'
@@ -120,9 +120,9 @@ describe('the well-known file a public static build carries (0.3.0, item 4)', ()
     expect(members.publication).toBe(MINE)
     expect(wellKnownOf(members, false)).toBeUndefined()
     for (const o of [{ audience: 'members' as const, preview: false, static: true }, { audience: 'public' as const, preview: true, static: true }, { audience: 'public' as const, preview: false, static: false }]) {
-      expect(() => engineWriter({ out: join(mkdtempSync(join(tmpdir(), 'portals-writer-')), 'out'), ...o, check: () => {}, wellKnown: MINE })).toThrow(/only a public build that is no preview/)
+      expect(() => engineWriter({ folder: memoryFolder(), ...o, check: () => {}, wellKnown: MINE })).toThrow(/only a public build that is no preview/)
     }
-    expect(() => engineWriter({ out: join(mkdtempSync(join(tmpdir(), 'portals-writer-')), 'out'), audience: 'public', preview: false, static: true, check: () => {}, wellKnown: MINE })).not.toThrow()
+    expect(() => engineWriter({ folder: memoryFolder(), audience: 'public', preview: false, static: true, check: () => {}, wellKnown: MINE })).not.toThrow()
   })
   it('the in-memory build carries the same file, and a preview of it none', async () => {
     const wall = parse(file(ALONE, `publication: "${MINE}"\n`))

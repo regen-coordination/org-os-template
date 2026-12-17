@@ -4,9 +4,9 @@
  *  sheets and model (and the instance's own look), the check that no drawn page names a person (the Hub's reads its
  *  people file: the engine never does), and what a members' build seals and a static one trims, last. */
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { WallConfig } from './shape.ts'
+import type { Folder } from './folder.ts'
+import { readText } from './folder.ts'
 import type { WallDeps } from './wall.ts'
 import { DISK } from './disk.ts'
 import { boardPageOf, headOf, ownPicturesOver, picturesLeft, picturesOver, readSite, warningsOf } from './siteCore.ts'
@@ -21,7 +21,7 @@ export type { PageHead }
 
 /** What the builder hands in: the parts of a site the engine does not make. */
 export interface SiteWriter {
-  /** Writes site/portal.html under the build's folder with this body and head, the model beside it, the page's title,
+  /** Writes site/portal.html into the build's folder with this body and head, the model beside it, the page's title,
    *  and the instance's own look where the wall wears it. */
   page(page: { json: string; head: PageHead; body: string; realm: string }): void
   /** Refuses a drawn page that names somebody; every board's own page goes through it before it is written. */
@@ -31,7 +31,10 @@ export interface SiteWriter {
 }
 
 export interface SiteBuild {
-  repo: string; wall: WallConfig; audience: 'public' | 'members'; preview: boolean; out: string; writer: SiteWriter
+  repo: string; wall: WallConfig; audience: 'public' | 'members'; preview: boolean; writer: SiteWriter
+  /** Where the site is built (0.4.1): a folder in memory for a look, which whoever builds writes out; the Hub's skins hand
+   *  in one over their disk. The engine writes nothing to disk itself. */
+  folder: Folder
   fetch: typeof fetch; reader: WallDeps['reader']; lookup?: WallDeps['lookup']; names?: WallDeps['names']; index?: WallDeps['index']; funding?: WallDeps['funding']
   /** Plain static files (the Hub's `--static`): the one build that copies a dataset's picture in (line e, phase B). */
   static?: boolean
@@ -44,17 +47,18 @@ export interface SiteBuild {
 
 export { PREVIEW_BYTES_MAX, pictureKind } from './siteCore.ts'
 
-/** The static build's pictures (siteCore.ts), named by the sha256 of their bytes, and written when the page is. */
+/** The static build's pictures (siteCore.ts), named by the sha256 of their bytes, and put in the build's folder when the
+ *  page is. */
 export function picturesOf(reader: WallDeps['reader'], guard: { fetch: typeof fetch }) {
   const p = picturesOver(reader, guard, async bytes => createHash('sha256').update(bytes).digest('hex'))
   return {
     picture: p.picture,
-    write(site: string) { if (p.files.size) mkdirSync(join(site, 'previews'), { recursive: true }); for (const [path, bytes] of p.files) writeFileSync(join(site, path), bytes) },
+    write(folder: Folder) { for (const [path, bytes] of p.files) folder.write(`site/${path}`, bytes) },
     get left() { return p.left },
   }
 }
 
-/** Builds the wall's site into `out` and returns what it was told along the way. */
+/** Builds the wall's site into its folder and returns what it was told along the way. */
 export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const { repo, wall, audience, writer } = b
   // only the static build has pictures; a reader that cannot read bytes gives none
@@ -66,22 +70,21 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const body = drawWall(model)
   const head = headOf(wall)
   writer.page({ json, head, body, realm: `${wall.copy.title} portal` })
-  const site = join(b.out, 'site')
-  pictures?.write(site)
-  if (own.files.size) mkdirSync(join(site, 'previews'), { recursive: true })
-  for (const [path, bytes] of own.files) writeFileSync(join(site, path), bytes)
+  const { folder } = b
+  pictures?.write(folder)
+  for (const [path, bytes] of own.files) folder.write(`site/${path}`, bytes)
   if (pictures && pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
-  if (loadsGlobe(body)) { mkdirSync(join(site, 'assets'), { recursive: true }); writeFileSync(join(site, GLOBE_PATH), globeScript()) }
-  if (isLook(wall.theme)) wearLook(b.out, wall.theme, wall.mode)
+  if (loadsGlobe(body)) folder.write(`site/${GLOBE_PATH}`, globeScript())
+  if (isLook(wall.theme)) wearLook(folder, wall.theme, wall.mode)
   // Explore (LD-2026-077): a public page says it is a portal, its starter and what it began from; a preview never does
-  if (audience === 'public' && !b.preview) { const f = join(site, 'portal.html'); writeFileSync(f, wearDiscover(readFileSync(f, 'utf8'), wall)) }
+  if (audience === 'public' && !b.preview) folder.write('site/portal.html', wearDiscover(readText(folder, 'site/portal.html'), wall))
   // and carries its arrangement beside it, so another group can begin from the page (Q22): no content, nothing it does not show
-  if (audience === 'public' && !b.preview && carriesArrangement(wall)) writeFileSync(join(site, ARRANGEMENT_FILE), publishedArrangement(wall))
+  if (audience === 'public' && !b.preview && carriesArrangement(wall)) folder.write(`site/${ARRANGEMENT_FILE}`, publishedArrangement(wall))
   // each board's own page is the page's own file with another body: the same head, sheets and theme, and the same check for names
   for (const p of parts) {
     const drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
-    const html = boardPageOf(readFileSync(join(site, 'portal.html'), 'utf8'), body, drawn, `${p.title} · ${wall.copy.title}`)
-    writer.check(html, p.file); writeFileSync(join(site, p.file), html)
+    const html = boardPageOf(readText(folder, 'site/portal.html'), body, drawn, `${p.title} · ${wall.copy.title}`)
+    writer.check(html, p.file); folder.write(`site/${p.file}`, html)
   }
   writer.finish()
   return { warnings: warningsOf(wall, bare) }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { PREVIEW_BYTES_MAX, pictureKind, picturesOf } from '@org-os/portals/build'
+import { memoryFolder } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
 import type { AccountReader } from '@org-os/portals/sources/account'
 
@@ -39,8 +40,8 @@ describe('the static build\'s pictures', () => {
     expect(await p.picture!({ url: 'https://img.example.org/a.png' })).toBe(`previews/${sha}.png`)
     expect(await p.picture!({ url: 'https://img.example.org/a.png' })).toBe(`previews/${sha}.png`)
     expect(asked).toEqual([{ url: 'https://img.example.org/a.png', maxBytes: PREVIEW_BYTES_MAX }]); expect(PREVIEW_BYTES_MAX).toBe(512 * 1024)
-    const site = mkdtempSync(join(tmpdir(), 'previews-')); p.write(site)
-    expect(readdirSync(join(site, 'previews'))).toEqual([`${sha}.png`]); expect([...readFileSync(join(site, 'previews', `${sha}.png`))]).toEqual([...PNG])
+    const folder = memoryFolder(); p.write(folder)
+    expect(folder.list()).toEqual([`site/previews/${sha}.png`]); expect([...folder.read(`site/previews/${sha}.png`)!]).toEqual([...PNG])
     expect(p.left).toBe(0)
   })
 
@@ -54,7 +55,7 @@ describe('the static build\'s pictures', () => {
     const p = picturesOf(r, guard)
     for (const url of ['https://img.example.org/s.svg', 'https://img.example.org/lie.png', 'https://img.example.org/gif.png', 'https://img.example.org/none', 'https://img.example.org/gone.png']) expect(await p.picture!({ url }), url).toBeUndefined()
     expect(p.left).toBe(5)
-    const site = mkdtempSync(join(tmpdir(), 'previews-')); p.write(site); expect(readdirSync(site)).toEqual([])
+    const folder = memoryFolder(); p.write(folder); expect(folder.list()).toEqual([])
   })
 
   it('a reader that cannot read bytes gives no way to ask', () => {

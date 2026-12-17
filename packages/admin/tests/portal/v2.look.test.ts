@@ -14,6 +14,7 @@ import { parseWallConfig, THEMES } from '@org-os/portals/shape'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { lookCss, lookFonts, wearLook } from '@org-os/portals/look'
+import { memoryFolder } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
 
 /** Slice L: the form that was chosen (LD-2026-054), in the engine. Every name and place is invented. */
@@ -323,12 +324,12 @@ describe('the sheet wins over the skin it is drawn over', () => {
 // Luiz, 10 Dec 2026: a fix to the sheet did not reach his browser, which kept the sheet it had read at the same address.
 describe('a page names its sheet by what the sheet holds', () => {
   it('the link carries the sheet\'s own hash, so a changed sheet is read again and an unchanged one is not', () => {
-    const out = mkdtempSync(join(tmpdir(), 'look-')); mkdirSync(join(out, 'site'), { recursive: true })
-    writeFileSync(join(out, 'site', 'portal.html'), '<!doctype html><html lang="en"><head></head><body></body></html>')
-    wearLook(out, 'linen')
+    const folder = memoryFolder(), text = (p: string) => new TextDecoder().decode(folder.read(p)!)
+    folder.write('site/portal.html', '<!doctype html><html lang="en"><head></head><body></body></html>')
+    wearLook(folder, 'linen')
     const written = sheetAsWritten(lookCss(), f => lookFonts('linen').includes(f)), v = createHash('sha256').update(written).digest('hex').slice(0, 10)
-    expect(readFileSync(join(out, 'site', 'portal.html'), 'utf8')).toContain(`<link rel="stylesheet" href="assets/wall.css?v=${v}" />`)
-    expect(readFileSync(join(out, 'site', 'assets', 'wall.css'), 'utf8')).toBe(written)
+    expect(text('site/portal.html')).toContain(`<link rel="stylesheet" href="assets/wall.css?v=${v}" />`)
+    expect(text('site/assets/wall.css')).toBe(written)
   })
 })
 
