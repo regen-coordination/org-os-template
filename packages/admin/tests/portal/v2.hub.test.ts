@@ -34,7 +34,7 @@ describe('the Hub\'s portals screen, its routes', () => {
     expect(body.portals).toEqual([
       { name: 'broken', shape: 2, error: expect.stringContaining('starter "shop" must be one of') },
       { name: 'inside', shape: 2, title: 'Inside', starter: 'project', theme: 'plain', audience: 'members', boards: 2, publish: null },
-      { name: 'org-os', shape: 2, title: 'org-os', starter: 'project', theme: 'plain', audience: 'public', boards: 2, publish: { target: 'github-pages', repo: 'example/org-os-portal', url: 'https://example.github.io/org-os-portal/' } },
+      { name: 'org-os', shape: 2, title: 'org-os', starter: 'project', theme: 'plain', audience: 'public', boards: 2, publish: { target: 'github-pages', repo: 'example/org-os-portal', url: 'https://example.github.io/org-os-portal' } },
       { name: 'river', shape: 1 },
     ])
     expect(body.starters.map((s: { id: string }) => s.id)).toEqual(['project', 'group', 'network', 'library', 'collection'])

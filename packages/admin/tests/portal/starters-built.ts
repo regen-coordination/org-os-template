@@ -31,8 +31,8 @@ export async function buildStarters(mk: (prefix: string) => string): Promise<Bui
     { starter: 'collection', argv: ['--starter', 'collection'] },
     { starter: 'network', argv: ['--starter', 'network'], give: { '<the index folder>': index(), '<the leave-off list>': leaveOff() } },
     { starter: 'group-account', argv: ['--starter', 'group', '--account', DID], more: { reader: account } },
-    { starter: 'group', argv: ['--starter', 'group', '--repo', grp], more: { fetch: github }, repo: grp },
-    { starter: 'project', argv: ['--starter', 'project', '--repo', prj], more: { fetch: github }, repo: prj },
+    { starter: 'group', argv: ['--starter', 'group', '--repo', grp], more: { reader: { fetchImpl: github as never, lookup: async () => ['93.184.216.34'] } }, repo: grp },
+    { starter: 'project', argv: ['--starter', 'project', '--repo', prj], more: { reader: { fetchImpl: github as never, lookup: async () => ['93.184.216.34'] } }, repo: prj },
   ]
   const out: Built[] = []
   for (const c of cases) {

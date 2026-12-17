@@ -416,11 +416,15 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     // what is typed, with its host in lowercase, a default port dropped and its trailing slashes trimmed, is the kept form
     const kept = keptAddress(url), typed = `https://${authority.toLowerCase().replace(/:443$/, '')}${rest.replace(/\/+$/, '')}`
     if (typed !== kept) bad(`publish.url ${show(url)} is not written in its one form: write ${kept}`)
-    const last = kept.slice('https://'.length).split('/').slice(1).at(-1) ?? ''
+    // the last segment read decoded: an encoded dot hides no file name (swarm Q, 0.4.1)
+    const lastTyped = kept.slice('https://'.length).split('/').slice(1).at(-1) ?? ''
+    let last = lastTyped
+    try { last = decodeURIComponent(lastTyped) } catch { last = lastTyped }
     // a file name is one of twelve endings, and only those: any other dotted last segment is read as a folder (a
     // repository named after a domain, a version), p7D, 16 Dec 2026
     if (/\.(html?|xhtml|php|aspx?|jsp|json|xml|txt|md|pdf)$/i.test(last)) bad(`publish.url ${show(url)} ends in a file name (${last}): give the folder's address, which serves the page`)
-    publish = repo === undefined ? { url } : { target: 'github-pages', repo, url }
+    // the file keeps the kept form: every reader of it is handed the one address (swarm Q, 0.4.1)
+    publish = repo === undefined ? { url: kept } : { target: 'github-pages', repo, url: kept }
   }
   const audience = top.audience === undefined ? 'public' : oneOf(top.audience, ['public', 'members'] as const, 'audience')
   const about = top.about === undefined ? undefined : text1(top.about, 'about')

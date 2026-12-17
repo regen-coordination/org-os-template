@@ -31,6 +31,10 @@ Changed:
 - The browser reader's body read races the deadline: an answer whose body stalls after its headers is let go at ten
   seconds, whatever its stream does with the abort. Tests hold that it refuses a DID document whose PDS is not a public
   https address, and each name no public host has, on its own and under it.
+- The file keeps a page's address in its kept form (`publish.url`: lowercase host, no default port, no trailing slash),
+  what every reader of it is handed: a portals board's link to a published sibling loses its trailing slash.
+- An address whose last segment hides a file name behind an encoded dot (`/index%2Ehtml`) is refused as one: the
+  segment is read decoded.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

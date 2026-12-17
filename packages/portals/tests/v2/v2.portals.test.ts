@@ -25,7 +25,7 @@ describe('the portals source', () => {
     const items = readPortals(repo(), ['network', 'co-fund'], 'org-os')
     expect(items).toEqual([
       { title: 'the org-os network', text: 'Groups that read each other.', href: '../network/' },
-      { title: 'co-fund', text: 'Funding a group can see.', href: 'https://example.org/co-fund/' },
+      { title: 'co-fund', text: 'Funding a group can see.', href: 'https://example.org/co-fund' },
     ])
     expect(items.map(whyOf)).toEqual(['a published portal', 'a published portal'])
   })
