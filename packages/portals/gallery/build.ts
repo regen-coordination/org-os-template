@@ -1,12 +1,11 @@
 /** The gallery, built by the engine (boards library, step 3). Every board kind of boards.yaml is drawn from the invented
  *  world (world.ts) in each of its variants and each look asked for, and the six starters as whole pages: each one a
- *  portal file built by `buildSite` with the same names check and page check as the portals command, so a gallery page
- *  is a portal. Beside them, gallery.json (what the website's Boards and Starters sections are made from, and what
+ *  portal file built as the portals command builds one, through the one gate, so a gallery page is a portal. Beside them, gallery.json (what the website's Boards and Starters sections are made from, and what
  *  docs/BOARDS.md is written from) and the gallery's own plain pages to look at them with.
  *
- *  The drawn pages are the engine's bytes: each names its sheets and fonts at /assets/, which the gallery keeps in one
- *  folder at its root (a name drawn twice is the same file, or the build stops). Its bytes do not move with the day it is
- *  built on: the world has its own day, and its calendar is far ahead. */
+ *  The drawn pages are the engine's bytes: each names what it loads from its own folder, and the pages of a look share
+ *  one, drawn/<look>/ (a name drawn twice is the same file, or the build stops). Its bytes do not move with the day it is
+ *  built on: the world has its own day, and every build is given it as the build's day (0.4.1). */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -96,7 +95,7 @@ async function drawOne(world: World, out: string, text: string, name: string, lo
   try {
     const check = (html: string, file = 'portal.html') => { if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${page} (${file}) would name somebody on the names list`) }
     const reading = { repo: world.repo, disk: DISK, wall, preview: false, leaveUnindexed: true as const, fetch: world.fetch, reader: world.reader,
-      names: () => titleRuleOf(world.names), index: world.index, funding: world.funding }
+      names: () => titleRuleOf(world.names), index: world.index, funding: world.funding, today: world.day.slice(0, 10) }
     const { files: set, warnings, shipped } = await buildInMemory({ ...reading, check, finder: finderOf(world.names),
       asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))) })
     await writeThroughGate(tmp, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') })
