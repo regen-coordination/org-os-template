@@ -38,9 +38,8 @@ boards:
   picture:
     lead: "A picture of the group or its work, with a caption."
     reads: [{ source: list, says: "a picture the portal file names, inside the group's folder" }]
-    never: ["A picture from another address: a page loads none from outside."]
-    mark: thin
-    markLine: "Draws one way only, and the build does not carry the picture into the page's folder: it has to be put there by hand."
+    never: ["A picture from another address: a page loads none from outside.", "A picture outside the group's folder, an .svg, or one over 512 KB: the build refuses it."]
+    mark: ready
     entry:
       kind: picture
       source: { list: [{ image: pictures/garden.png, caption: "The north beds in spring." }] }
@@ -94,8 +93,7 @@ boards:
     lead: "The group's other portal pages, side by side."
     reads: [{ source: portals, says: "the other portal files in the group's own folder: title, headline and address" }]
     never: ["A members' portal: a public page cannot point to one."]
-    mark: thin
-    markLine: "Its heading, if the file gives none, is still \"With the other two\", from when it pointed to two other projects."
+    mark: ready
     entry:
       kind: with
       source: { portals: [tidepool, riverbend-library] }
@@ -221,8 +219,7 @@ boards:
     lead: "Open days and ways to take part."
     reads: [{ source: list, says: "ways in written in the portal file" }, { source: calendar, says: "a public calendar" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }]
     never: ["Anything that needs an account to see."]
-    mark: thin
-    markLine: "Drawn as rows, a line written in the portal file shows its text first and its title under it."
+    mark: ready
     pairedWith: calendar
     entry:
       kind: calls
@@ -235,12 +232,11 @@ boards:
     lead: "What is coming up, soonest first."
     reads: [{ source: calendar, says: "a public calendar's address (.ics): each event's title, day and link" }, { source: list, says: "events written in the portal file" }, { source: members, says: "the group's members' folder, only in a members' build: a public page shows its lock" }]
     never: ["An event that has passed.", "Anything of a calendar that needs signing in."]
-    mark: thin
-    markLine: "Shows at most ten events whatever the file says, and counts from the day the page is built."
+    mark: ready
     pairedWith: calls
     entry:
       kind: calendar
-      source: { calendar: "https://calendar.riverbend.example/open-days.ics" }
+      source: { calendar: { url: "https://calendar.riverbend.example/open-days.ics", limit: 3 } }
   joining:
     lead: "Who can join and how, in a few steps."
     reads: [{ source: list, says: "steps written in the portal file" }]
