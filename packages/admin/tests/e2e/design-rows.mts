@@ -131,11 +131,16 @@ for (const theme of LOOK_THEMES) {
     if (width < 1000) await control('[data-wall] .portal-name { overflow: visible !important; text-overflow: clip !important; } [data-wall] .portal-mark { max-inline-size: none !important; flex: none !important; }', 'row 3', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
     if (width >= 1000) await control('[data-wall] .portal-nav { mask-image: none !important; -webkit-mask-image: none !important; }', 'row 3: more board names', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
     if (seen.every(x => !x.startsWith('row 24: fewer'))) await control('[data-wall] .wall-tile:has(> .wall-open:focus-visible) { outline: none !important; } [data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: 2px solid red !important; outline-offset: 2px !important; }', 'row 24', () => p.evaluate(`(${RING})()`) as Promise<string[]>)
-    for (const f of readdirSync(site).filter(f => /^board-\d+(-\d+)?\.html$/.test(f))) {
+    // row 10 cannot pass unseen: a look with no board page, or none holding a table, is a fault, not a pass (swarm J1 3)
+    const pages = readdirSync(site).filter(f => /^board-\d+(-\d+)?\.html$/.test(f))
+    if (pages.length === 0) seen.push('row 10: no board page found to check')
+    let tabled = 0
+    for (const f of pages) {
       await p.goto(`http://portal.test/${f}`, { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready)
       const words = await p.evaluate(`(${WORDS_WHOLE})()`) as string[]
-      if (!words.some(x => x.includes('no table cell'))) { seen.push(...words.map(x => `${f}: ${x}`)); await control('[data-wall] .wall-table { table-layout: fixed !important; min-inline-size: 0 !important; inline-size: 300px !important; } [data-wall] .wall-table td { overflow-wrap: anywhere !important; }', 'row 10', () => p.evaluate(`(${WORDS_WHOLE})()`) as Promise<string[]>) }
+      if (!words.some(x => x.includes('no table cell'))) { tabled++; seen.push(...words.map(x => `${f}: ${x}`)); await control('[data-wall] .wall-table { table-layout: fixed !important; min-inline-size: 0 !important; inline-size: 300px !important; } [data-wall] .wall-table td { overflow-wrap: anywhere !important; }', 'row 10', () => p.evaluate(`(${WORDS_WHOLE})()`) as Promise<string[]>) }
     }
+    if (pages.length > 0 && tabled === 0) seen.push('row 10: no board page holds a table to check')
     for (const s of seen) faults.push(`${theme} ${width}: ${s}`)
     console.log(`${theme} ${width}px: ${seen.length === 0 ? 'rows 1, 3, 10 and 24 hold' : `${seen.length} faults`}`)
     await ctx.close()

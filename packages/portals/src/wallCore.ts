@@ -291,6 +291,12 @@ export const noteMayShow = itemMayShow
  *  two notes. An item read with no record address (a note of plain files, of a library's own folder) is answered on its own
  *  strings each time it is drawn. */
 const addressOfItem = (i: WallItem): string | undefined => recordAddressOf(i)
+/** What a collections board draws, for the one-answer rule: its tiles and, drawn as a table, its table's rows (swarm J1 2,
+ *  ruled 17 Dec 2026: what is recorded as drawn is what the page draws). The table is built from the untrimmed set, so a
+ *  row the tiles' trim left off is drawn too. */
+export function shownOn(items: readonly WallItem[], rows: readonly WallItem[], addressOf: (i: WallItem) => string | undefined = addressOfItem): Set<string> {
+  return new Set([...items, ...rows].map(addressOf).filter((x): x is string => x !== undefined))
+}
 
 /** The board sources whose items are words somebody wrote: an account's, the index's, a library's, the certified record's
  *  and the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases. A page
@@ -584,7 +590,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     let firsts: Map<string, BoardModel['items']> | undefined
     if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); firsts = c.firsts; board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
-    if (collectionsPassed) recordPasses(once, collectionsPassed, { shown: new Set(board.items.map(addressOfItem).filter((x): x is string => x !== undefined)) })
+    const tiles = board.items
     // a library's own subjects, in a look: each a tile that opens its own page (item J); the switch offers them and the table
     if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) {
       // each tile lists its OWN first notes, at most the limit: a note first in another subject is not one of this one's (Catalunya 20)
@@ -608,6 +614,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
             const date = c?.read ?? it.date, dated = c?.read ? 'read' : it.dated, says = withRow(c ? c.review : it.meta, caveatRowOf(it))
             return { title, ...(href ? { href } : {}), ...(subject ? { subject } : {}), ...(c?.kind ? { kind: c.kind } : {}), ...(library ? { library } : {}), ...(date ? { date, ...(dated ? { dated } : {}) } : {}), ...(says ? { says } : {}), ...(c && i !== undefined ? { card: i } : {}) } }) }
     }
+    if (collectionsPassed) recordPasses(once, collectionsPassed, { shown: shownOn(tiles, here) })
     // said once for the board, of every note its table holds, else of those it draws (p7D, 12 Dec 2026, R-d)
     const caveats = W.unwrittenOn(here.filter(i => caveatUnwritten(i)).length, here.filter(i => isNoteItem(i)).length)
     if (caveats) board = { ...board, caveats }
