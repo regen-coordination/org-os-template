@@ -13,7 +13,7 @@
 //      declarations' own './x.ts' paths are written as './x.js' too;
 //   4. refuses, and says why, if anything built still imports a path leaving the package, a '.ts' file, or a package the
 //      published package file does not name;
-//   5. copies assets/ (the fonts with their licences), starters/, WORDS.md, README.dist.md as the published README (the
+//   5. copies assets/ (the fonts with their licences), starters/, samples/ (the sample snapshot), WORDS.md, README.dist.md as the published README (the
 //      one written for whoever installed it; this folder's README is for people working inside org-os), the repository's LICENSE (npm
 //      does not take it from the root), and writes the published package file: 0.1.0, MIT, files, exports to built
 //      JavaScript and types (a carried file, such as a stylesheet, as it is), bin (the source's, when it has one), dependencies by name, engines >=22.13, no publishConfig.
@@ -120,7 +120,7 @@ for (const f of built) {
 for (const name of Object.keys(deps)) if (!used.has(name)) delete deps[name];
 
 // 5. Assets, starters, words, README, LICENSE, and the published package file.
-for (const d of ['assets', 'starters']) cpSync(join(HERE, d), join(DIST, d), { recursive: true });
+for (const d of ['assets', 'starters', 'samples']) cpSync(join(HERE, d), join(DIST, d), { recursive: true });
 cpSync(join(HERE, 'WORDS.md'), join(DIST, 'WORDS.md'));
 // The published README is the one written for whoever installed the package (README.dist.md), not this folder's, which is
 // for people working on the engine inside org-os. It names no commit, so the tarball stays the same from the same content.
@@ -135,7 +135,7 @@ const builtOf = (p) => {
 };
 /** What the package file exports for a source path: built JavaScript and its types for code; a carried file (a stylesheet
  *  under assets/) as it is, by the same path. */
-const CARRIED = ['assets/', 'starters/'];
+const CARRIED = ['assets/', 'starters/', 'samples/'];
 const exported = (p) => {
   if (/\.tsx?$/.test(p)) { const b = builtOf(p); return { types: b.types, default: b.js }; }
   if (!CARRIED.some((d) => p.startsWith(`./${d}`))) fail(`${p}: an export that is not code must be a file under ${CARRIED.join(' or ')}`);
@@ -151,7 +151,7 @@ const pkg = {
   engines: source.engines,
   ...(bin ? { bin: Object.fromEntries(Object.entries(bin).map(([k, p]) => [k, builtOf(p).js])) } : {}),
   exports: Object.fromEntries(Object.entries(source.exports).map(([k, p]) => [k, exported(p)])),
-  files: [...CODE.map((d) => `${d}/`), 'assets/', 'starters/', 'WORDS.md'],
+  files: [...CODE.map((d) => `${d}/`), 'assets/', 'starters/', 'samples/', 'WORDS.md'],
   dependencies: Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b))),
   peerDependencies: peers,
   repository: { type: 'git', url: 'git+https://github.com/regen-coordination/org-os-template.git', directory: 'packages/portals' },

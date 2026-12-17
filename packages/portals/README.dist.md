@@ -44,6 +44,14 @@ Each starter's `new` prints its own line, a preview: `library` and `collection` 
 its file's `leave_off` needs the address of a page where a group can ask not to be shown; `project` needs an org-os
 instance (`--repo <folder>`). `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
+A snapshot is a folder: `snapshot.json` (when the network was read, its accounts, and a sha256 for each other file),
+`records/` (each collection's records), and where it was read, `certified/` (groups and their updates) and
+`libraries/`. Every file is checked against its sum before anything is read. A snapshot older than 14 days is refused,
+in a preview too: a group that asked to be left off after it was read would still be on it; read the network again.
+This package ships an invented one, `samples/snapshot` (every group, record and address in it made up, on `.example`
+names), marked `sample: true`: to see the page before the network's members publish, this package's `samples/snapshot`
+folder builds a preview (--preview); its age is not asked, and a public build refuses it.
+
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere (with `--names <file>`, every file it packs that is text and its own record are read first; a file
 that is not text, a picture or a font, is not read, and the tile does not yet say how many), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.

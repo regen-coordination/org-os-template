@@ -107,7 +107,7 @@ test('dist: the published package file', () => {
   assert.equal(pkg.private, undefined)
   assert.equal(pkg.publishConfig, undefined)
   assert.deepEqual(pkg.engines, { node: '>=22.13.0' })
-  assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'WORDS.md'])
+  assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'samples/', 'WORDS.md'])
   // 0.4.0: the show rule at 0.2.0 (the one matcher), the core still at 0.1.0
   assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, n === '@org-os/show-rule' ? '^0.2.0' : '^0.1.0'])), yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
@@ -137,7 +137,7 @@ test('dist: a strict type check of every exported path of code, by the package\'
 })
 
 test('dist: assets (the fonts with their licences), starters and WORDS.md are the source\'s bytes; the LICENSE is MIT', () => {
-  for (const d of ['assets', 'starters']) {
+  for (const d of ['assets', 'starters', 'samples']) {
     assert.deepEqual(filesOf(join(out, d)), filesOf(join(HERE, d)), d)
     for (const f of filesOf(join(HERE, d))) assert.ok(readFileSync(join(out, d, f)).equals(readFileSync(join(HERE, d, f))), `${d}/${f}`)
   }
@@ -229,6 +229,10 @@ test('dist: the README says which look each starter begins in, as the starters i
   // the leave-off list is applied with or without an index, and a public build that draws read groups needs one (17 Dec 2026)
   assert.ok(flat.includes('with no `--leave-off` list: the list is applied with or without `--index`, and an empty list is a list'), 'the leave-off refusal')
   assert.ok(flat.includes('a leave-off list handed to a page made in memory beside an index opened without it, a preview too'), 'the list beside an index that did not apply it')
+  // 0.4.1, item I: a snapshot's files, its 14-day rule, and the sample, said as they are (sources/index.ts, indexMade.ts)
+  assert.ok(flat.includes('A snapshot older than 14 days is refused, in a preview too'), 'the 14-day rule')
+  assert.ok(flat.includes('`snapshot.json` (when the network was read, its accounts, and a sha256 for each other file), `records/`'), 'a snapshot\'s files')
+  assert.ok(flat.includes("to see the page before the network's members publish, this package's `samples/snapshot` folder builds a preview (--preview)"), 'the sample, in the refusals\' own words')
   // 0.4.0: one matcher, one gate (LD-2026-084)
   assert.ok(flat.includes('A line `never: <word>` names a word that must never show, anywhere on the page'), 'the never lines')
   assert.ok(flat.includes('Two notes or records drawn one after the other that together make a listed name: the later is left out, and the build line counts it'), 'side by side')

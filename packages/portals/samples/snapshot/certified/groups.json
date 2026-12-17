@@ -1,0 +1,69 @@
+{
+  "readAt": "2026-12-17T00:00:00.000Z",
+  "groups": [
+    {
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "name": "Kelp Commons",
+      "types": [
+        "nonprofit"
+      ],
+      "place": {
+        "name": "Tidepool Bay",
+        "lat": 38.7,
+        "lon": -9.1
+      },
+      "site": "https://kelp-commons.example",
+      "short": {
+        "link": "https://certified.example/kelp"
+      }
+    },
+    {
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "name": "Marsh Hall",
+      "types": [
+        "nonprofit"
+      ],
+      "place": {
+        "name": "Saltmarsh",
+        "lat": 41.4,
+        "lon": 2.2
+      },
+      "site": "https://marsh-hall.example",
+      "short": {
+        "link": "https://certified.example/marsh"
+      }
+    },
+    {
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "name": "Reed Library",
+      "types": [
+        "nonprofit"
+      ],
+      "place": {
+        "name": "Reedbank",
+        "lat": -23.5,
+        "lon": -46.6
+      },
+      "site": "https://reed-library.example",
+      "short": {
+        "link": "https://certified.example/reed"
+      }
+    },
+    {
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "name": "Brine Co-op",
+      "types": [
+        "nonprofit"
+      ],
+      "place": {
+        "name": "Brinewater",
+        "lat": 52.5,
+        "lon": 13.4
+      },
+      "site": "https://brine-coop.example",
+      "short": {
+        "link": "https://certified.example/brine"
+      }
+    }
+  ]
+}

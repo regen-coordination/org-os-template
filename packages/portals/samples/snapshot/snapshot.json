@@ -1,0 +1,31 @@
+{
+  "sample": true,
+  "readAt": "2026-12-17T00:00:00.000Z",
+  "accounts": [
+    {
+      "name": "Kelp Commons",
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "Marsh Hall",
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa"
+    },
+    {
+      "name": "Reed Library",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "Brine Co-op",
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa"
+    }
+  ],
+  "files": {
+    "certified/groups.json": "b05ef2180fff432a7945685d4c75f2c71a2fcd0a7d52cd5b70b01c6d8c902c0f",
+    "certified/updates.json": "3f631dba1e4f60dd35666939d25780a78419df59bbc7c6ee83bbb33d72fbb041",
+    "records/notes.json": "32eb4766041da1b579cd3999a1ecc221bdc7b3817e783566861a3f74f6d73fb0",
+    "records/profiles.json": "f5150ac68101093c4c70a763caacc0bfd5e26f928891ffa32cd4be2ead939536",
+    "records/needs.json": "e842826b209596cc03f75923d50c2f719817ad5f56fed77953b7c7307d246afc",
+    "records/offers.json": "084662078f27349788438798071cd3ac03ec46163371bb0cba9ee6cb1851cf76",
+    "records/links.json": "33fb091af0f5343db183314d439f5c7635d3e204af677c2a2e9d9624de08587f"
+  }
+}

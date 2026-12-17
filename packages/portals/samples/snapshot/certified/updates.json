@@ -1,0 +1,33 @@
+{
+  "readAt": "2026-12-17T00:00:00.000Z",
+  "updates": [
+    {
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "short": {
+        "date": "2026-12-15T10:00:00Z",
+        "link": "https://certified.example/kelp/activity/0"
+      }
+    },
+    {
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "short": {
+        "date": "2026-12-12T10:00:00Z",
+        "link": "https://certified.example/marsh/activity/1"
+      }
+    },
+    {
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "short": {
+        "date": "2026-12-09T10:00:00Z",
+        "link": "https://certified.example/reed/activity/2"
+      }
+    },
+    {
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "short": {
+        "date": "2026-12-02T10:00:00Z",
+        "link": "https://certified.example/brine/activity/3"
+      }
+    }
+  ]
+}

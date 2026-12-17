@@ -45,6 +45,14 @@ Changed:
 - A build says where its portal file still holds the starter's own words (how many places and which, never the
   words), and `portals new` says they are there to be written over.
 - The README says how a group with no people file writes its names list, and that an empty list checks against none.
+- Added: an invented sample snapshot ships in the package (`samples/snapshot`, made by `scripts/sample-snapshot.mjs`,
+  every group, record and address made up, on `.example` names). Marked `sample: true`, it is taken in a preview only and
+  its age is not asked; a public build refuses it in one sentence, whatever else is given. An unmarked snapshot keeps the
+  14-day rule, in a preview too.
+- Changed: what a build says when a board needs an index it was not given (a public build's refusal, a preview's
+  left-out line) now names how a network's index and snapshot are made and the sample for a first look. The README says
+  which files a snapshot holds and its 14-day rule.
+
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same
