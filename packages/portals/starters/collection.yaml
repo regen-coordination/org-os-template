@@ -10,6 +10,7 @@ copy:
   title: "{{name}}"
   eyebrow: "A collection"
   headline: "One sentence: the subject, and who keeps notes on it."
+# leave_off: "https://…"             # the page where a group asks not to be shown; a page that draws groups needs it to be published
 boards:
   - kind: libraries
     source: { index: { subject: "{{name}}" } }

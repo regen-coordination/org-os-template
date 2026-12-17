@@ -10,7 +10,7 @@ import { isNoteItem, recordAddressOf } from './membrane.ts'
 import type { WallModel } from './model.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
-import { boardPageOf, ownPicturesOver, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
+import { boardPageOf, refuseOnItsFile, ownPicturesOver, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
 export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo' | 'index'> {
   /** The index, opened by the build with its own leave-off list, once: a caller hands the list once and cannot hand an
@@ -73,8 +73,22 @@ const versionOf = async (t: string): Promise<string> => (await sha256(utf8.encod
 
 /** The public page of a wall in one of the six looks, as `portals build` writes it under site/: each file's path there and
  *  its bytes; and what the build said along the way. */
+/** What the in-memory build refuses on its file alone, before anything is read, fetched or opened, the index too (swarm G1,
+ *  ruled 17 Dec 2026): a Hub skin, a page of words people wrote with no page check, a members' portal, a page with no way
+ *  to be left off. */
+function refuseOnItsFileInMemory(b: MemoryBuild): void {
+  const { wall } = b
+  if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
+  // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
+  const written = writtenSourcesOf(wall, { preview: b.preview === true })
+  // without a names list the core refuses first, in its own sentence, before anything is read
+  if (b.check === undefined && b.names !== undefined && written.length > 0) throw new PortalConfigError(`${wall.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no page check to read the page against the names list: nothing is read`)
+  refuseOnItsFile(wall, { audience: 'public', preview: b.preview, refuseUnpublishable: true, indexGiven: b.openIndex !== undefined })
+}
+
 export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string>; apart: number }> {
   const apart = new Set<string>()
+  refuseOnItsFileInMemory(b)
   const { openIndex, ...rest } = b, index = openIndex?.(b.leaveOff ? { leaveOff: b.leaveOff } : {})
   const once: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'index'> = { ...rest, ...(index ? { index } : {}) }
   for (let round = 0; ; round++) {
@@ -91,11 +105,6 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
 
 async function buildOnce(b: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'index'>, apart: ReadonlySet<string>, left: Set<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
   const { wall } = b
-  if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
-  // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
-  const written = writtenSourcesOf(wall, { preview: b.preview === true })
-  // without a names list the core refuses first, in its own sentence, before anything is read
-  if (b.check === undefined && b.names !== undefined && written.length > 0) throw new PortalConfigError(`${wall.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no page check to read the page against the names list: nothing is read`)
   const check = b.check ?? (() => {})
   const files = new Map<string, Uint8Array>(), shipped = new Set<string>()
   const put = (path: string, data: string | Uint8Array) => { files.set(path, typeof data === 'string' ? utf8.encode(data) : data) }

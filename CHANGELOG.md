@@ -43,6 +43,12 @@ Changed:
   no `leave_off`, is refused on its file alone, before anything is read or fetched, nothing written; its preview is
   built. When the page also reads an index the build was not given, one sentence says both. The Hub's build still
   warns, and its publishing refuses it, as before.
+  Made in memory or in a browser, the build decides every refusal it can on the file alone before it opens the index
+  it is handed, so a refused page opens nothing (swarm G1). The order is kept: these refusals on the file come before the
+  names list is asked for.
+- Changed: a public build of the group or collection starter as written is refused until `leave_off` is set. Both
+  starters now carry the `leave_off` line, commented, as the network starter does, and `new` says for them, after the
+  preview line, what a public build needs.
 - A build says where its portal file still holds the starter's own words (how many places and which, the first five
   past five with how many more, never the words), a standing board's today and next lines among them, and `portals
   new` says which words a page shows are there to be written over.

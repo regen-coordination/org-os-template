@@ -11,6 +11,7 @@ copy:
   title: "{{name}}"
   eyebrow: "What kind of group it is · since when"
   headline: "One sentence: who the group is and what it does."
+# leave_off: "https://…"             # the page where a group asks not to be shown; a page that draws groups needs it to be published
 boards:                              # wall6's group (7 Dec): what it works on, what it needs, its networks, come by, members
   # waits for the engine: The record, the group's own updates from its own account (wall6 opens with it; plan step 3)
   - kind: collections

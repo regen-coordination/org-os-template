@@ -88,7 +88,8 @@ describe('the starter words a build still finds', () => {
  *  is refused for the public on its file alone, before anything is read or fetched; when it also reads an index it was
  *  not given, one sentence says both. Every name and host here is invented. */
 const UNASKED = (index: boolean) => parseWallConfig(`portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: networks\n    heading: Near us\n    source: { list: [{ title: Kelp Commons, href: "https://kelp.example", read: "2026-12-01" }] }\n${index ? '  - { kind: latest, source: { index: { limit: 3 } } }\n' : ''}`, 'tidepool')
-const NOTHING = { fetch: (async () => { throw new Error('fetched') }) as never, reader: new Proxy({}, { get: () => () => { throw new Error('read') } }) as never, asset: async () => { throw new Error('asset read') } }
+// an empty names list and a page check that passes, so the refusal asked here is H's alone (the names refusal comes first)
+const NOTHING = { names: () => () => true, check: () => {}, fetch: (async () => { throw new Error('fetched') }) as never, reader: new Proxy({}, { get: () => () => { throw new Error('read') } }) as never, asset: async () => { throw new Error('asset read') } }
 const NO_WAY = 'has no leave_off: the page says no way to be left off, so it is not built for the public'
 describe('a page with no way to be left off, refused before anything is read', () => {
   it('in memory, for the public: the refusal, with nothing fetched or read', async () => {
@@ -101,5 +102,20 @@ describe('a page with no way to be left off, refused before anything is read', (
     expect(String(e)).toContain(NO_WAY)
     expect(String(e)).toContain('; and it reads the network\'s index, which this build was not given (--index; ')
     expect(String(e)).toContain(': give leave_off in the file and the index, or build a preview (--preview)')
+  })
+  it('the index is opened only after the file is allowed: an opener that throws is never called for a refused page (swarm G1)', async () => {
+    let called = 0
+    const opener = () => { called++; throw new Error('opened') }
+    const e = await buildInMemory({ wall: UNASKED(true), preview: false, leaveOff: { dids: [], sites: [] }, openIndex: opener, ...NOTHING }).catch((x: Error) => x)
+    expect(String(e)).toContain(NO_WAY)
+    expect(String(e)).not.toContain('opened')
+    expect(called).toBe(0)
+  })
+  it('a page that passes (the same page, as a preview) opens it once, with the build\'s list (swarm G1)', async () => {
+    const asked: unknown[] = []
+    const out = await buildInMemory({ wall: UNASKED(true), preview: true, fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, asset: async () => new Uint8Array(), leaveOff: { dids: [], sites: [] }, names: () => () => true, check: () => {},
+      openIndex: o => { asked.push(o.leaveOff); return openIndex(snapshot(), o) } })
+    expect(asked).toEqual([{ dids: [], sites: [] }])
+    expect([...out.files.keys()]).toContain('index.html')
   })
 })

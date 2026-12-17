@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
+import { buildLine, CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
 import { accountReader } from '@org-os/portals/reader'
 import { LICENCE_OF } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
@@ -436,6 +436,16 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
       expect(line.endsWith(' --preview'), starter).toBe(true)
       expect(said.out, starter).toContain('This builds a preview, marked on its page and never published; the public build is the same line without --preview.')
     }
+  })
+  it('the group and collection starters carry the leave_off line, commented, and new says what a public build needs, after the preview line (p89, ruled 17 Dec 2026)', () => {
+    const SAYS = 'Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.'
+    for (const f of ['group', 'collection', 'network']) expect(readFileSync(join(import.meta.dirname, '..', '..', 'starters', `${f}.yaml`), 'utf8'), f).toMatch(/^# leave_off: "https:\/\/…" +# the page where a group asks not to be shown; a page that draws groups needs it to be published$/m)
+    for (const [starter, o] of [['group', { repo: '.' }], ['collection', {}], ['network', {}]] as const) {
+      const { then } = buildLine('tidepool', starter, o)
+      expect(then, starter).toContain(SAYS)
+      expect(then.indexOf('This builds a preview, marked on its page and never published; the public build is the same line without --preview.'), starter).toBeLessThan(then.indexOf(SAYS))
+    }
+    expect(buildLine('tidepool', 'group', { account: DID }).then).not.toContain(SAYS)
   })
   it('project, and group without --account: new refuses them in a folder that is not named an org-os instance', async () => {
     for (const argvNew of [['new', 'tidepool', '--starter', 'project'], ['new', 'tidepool', '--starter', 'group']]) {

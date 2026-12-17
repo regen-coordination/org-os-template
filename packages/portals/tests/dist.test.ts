@@ -236,6 +236,7 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(flat.includes('public build of it is refused on its file alone, before anything is read or fetched'), 'H refuses first')
   assert.ok(flat.includes('when the page also reads an index the build was not given, the one sentence says both'), 'the pair in one sentence')
   assert.ok(flat.includes('It refuses a public page with no `leave_off` as the command does, before it reads anything.'), 'the browser refuses it too')
+  assert.ok(flat.includes('a public build of the group or collection starter as written is refused until `leave_off` is set'), 'the group and collection starters, as written, are a preview only (p89, ruled 17 Dec 2026)')
   // 0.4.1, item I: a snapshot's files, its 14-day rule, and the sample, said as they are (sources/index.ts, indexMade.ts)
   assert.ok(flat.includes('A snapshot older than 14 days is refused, in a preview too'), 'the 14-day rule')
   assert.ok(flat.includes('`snapshot.json` (when the network was read, its accounts, and a sha256 for each other file), `records/`'), 'a snapshot\'s files')

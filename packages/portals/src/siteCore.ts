@@ -237,16 +237,23 @@ export interface Reading {
 }
 
 /** The wall read, with each board's own page, and what was said along the way. */
-export async function readSite(r: Reading): Promise<{ model: WallModel; parts: WallPart[]; bare: string[] }> {
-  const { repo, wall, audience } = r
-  if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
+/** What a page is refused for on its file alone, before anything is read, fetched or opened: a members' portal built for the
+ *  public, and a page with no way to be left off (0.4.1, H). readSite asks it first; the in-memory build asks it before it
+ *  opens an index (swarm G1, ruled 17 Dec 2026). */
+export function refuseOnItsFile(wall: WallConfig, o: { audience: 'public' | 'members'; preview?: boolean | undefined; refuseUnpublishable?: boolean | undefined; indexGiven: boolean }): void {
+  if (wall.audience === 'members' && o.audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   // a page that draws groups that did not ask to be on it, with no way to be left off, is built as a preview only (0.4.1, H):
   // refused on its file alone, before anything is read or fetched (F1 on H, ruled 17 Dec 2026); when it also reads an
   // index this build was not given, the one sentence says both, so nobody mends one and meets the other on the next run
-  if (r.refuseUnpublishable && audience === 'public' && !r.preview && drawsReadGroups(wall) && !wall.leaveOff) {
-    const noIndex = drawsIndexReads(wall) && r.index === undefined
+  if (o.refuseUnpublishable && o.audience === 'public' && !o.preview && drawsReadGroups(wall) && !wall.leaveOff) {
+    const noIndex = drawsIndexReads(wall) && !o.indexGiven
     throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, so it is not built for the public${noIndex ? `; and it reads the network's index, which this build was not given (--index; ${INDEX_MADE})` : ''}: give leave_off in the file${noIndex ? ' and the index' : ''}, or build a preview (--preview)`)
   }
+}
+
+export async function readSite(r: Reading): Promise<{ model: WallModel; parts: WallPart[]; bare: string[] }> {
+  const { repo, wall, audience } = r
+  refuseOnItsFile(wall, { audience, preview: r.preview, refuseUnpublishable: r.refuseUnpublishable, indexGiven: r.index !== undefined })
   const bare: string[] = []
   const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}), ...(r.today ? { today: r.today } : {}) }
   const reading = { fetch: r.fetch, reader: r.reader, ...(r.leaveOff ? { leaveOff: r.leaveOff } : {}), ...(r.lookup ? { lookup: r.lookup } : {}), ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.ownPicture ? { ownPicture: r.ownPicture } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
