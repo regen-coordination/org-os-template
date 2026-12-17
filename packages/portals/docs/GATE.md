@@ -54,10 +54,14 @@ fails is left out and counted, never named.
 
 **(c) Two items side by side.** The page check reads a page with every tag as a space, on purpose. So an item ending in
 a first name, drawn just before one opening with the last name, makes the name though each passed (a). Then:
-- The builder keeps, for each page, the strings it drew in order: board titles, subjects, labels and items.
-- When the gate refuses a page, it asks the matcher over each adjacent pair of those strings, joined by a space.
-- Each round leaves out the later string of EVERY pair that hits (B). If that string is a board's title, the earlier
-  item goes instead. The page is then drawn again. What this leaves out has its own number in the build line.
+- The builder keeps, for each page, the strings it drew: board titles, subjects, labels and items.
+- When the gate refuses a page, the matcher is asked which items end with the start of a listed name (its head) and
+  which begin with its end (its tail); every item that begins with a tail, against every item that ends with that name's
+  head (not only the one drawn before it), is a pair. So it may leave out more than the neighbour, never less.
+- Each round leaves out the later item of EVERY pair that hits (B), and the page is drawn again. What this leaves out
+  has its own number in the build line.
+- A board's title beside an item is not resolved: a title is the group's own words, and the page stays refused, so the
+  group changes its title or its list (ruled 17 Dec 2026; the clause that left out the earlier item instead is struck).
 - After three rounds, or when no pair hits, a refusal is a bug, and the refusal says so.
 - The gate names a pair by position, never by the name.
 - Test: two invented notes, one ending in an invented first name and the next opening with the last. The page is
@@ -88,8 +92,8 @@ The Hub:
 - Its GitHub Pages step (since 0.3.2 it makes addresses relative) rewrites the set before the gate rather than files
   after it. It changes addresses only, and the gate still reads the result.
 
-A build that can't be published (a page that reads groups, with no `leave_off`) gives no public files: the gate
-refuses the set, with the sentence it gives today.
+A page that reads groups with no `leave_off` is not the gate's to refuse in 0.4.0: its build is written and warns that
+it cannot be published, and the Hub's publishing refuses it. A public build refusing it, a preview only, is 0.4.1's.
 
 Writers that go: `build.ts`, `site.ts`'s and `look.ts`'s writes, the command's `mkdirSync`, and
 `tile/snapshot.ts`'s writes, which move behind the gate. Writers that stay: `new` and `beginFrom`, which each write one

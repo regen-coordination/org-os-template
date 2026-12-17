@@ -181,7 +181,7 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(!part.includes('https://our-group.example/ }'), 'the example has no trailing slash')
   assert.ok(part.includes('On GitHub Pages published from a branch, put an empty `.nojekyll` file at the top of the published folder'), 'where .nojekyll goes')
   // the gate (GATE.md part 4): every file is read before any is written, so a refused build leaves nothing
-  assert.ok(readme.includes('A refused build writes nothing: every file of it\nis read for the names list before any is written, and `<out>` is left as it was.'), 'what a refused build leaves: nothing')
+  assert.ok(readme.includes('A refused build writes nothing: every file of it\nis read for the names list before any is written (but the package\'s own, known by their sha256, and a file that is not\ntext, which `portals build` counts on its line), and `<out>` is left as it was.'), 'what a refused build leaves: nothing, the gate\'s two exceptions named (swarm A3)')
   assert.ok(!readme.includes('partly written'), 'the sentence that said a refused build can leave part of a page is gone')
 })
 
@@ -229,14 +229,14 @@ test('dist: the README says which look each starter begins in, as the starters i
   // 0.4.0: one matcher, one gate (LD-2026-084)
   assert.ok(flat.includes('A line `never: <word>` names a word that must never show, anywhere on the page'), 'the never lines')
   assert.ok(flat.includes('Two notes or records drawn one after the other that together make a listed name: the later is left out, and the build line counts it'), 'side by side')
-  assert.ok(flat.includes('with `--names <file>`, every file it packs and its own record are read first'), 'the tile is gated')
+  assert.ok(flat.includes('with `--names <file>`, every file it packs that is text and its own record are read first; a file that is not text, a picture or a font, is not read, and the tile does not yet say how many'), 'the tile is gated, and what it does not read is said (swarm A3)')
   // 0.3.2 (p7D): a page under a path
   assert.ok(flat.includes('A page is drawn at a domain\'s root and below one alike'), 'the README says a page works below a root')
   assert.ok(flat.includes('The build says how many names it looked for and, when it left any out (a name of one word is not looked for), how many, never which;'), 'the count line as the command says it')
   assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
   // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out
   assert.ok(flat.includes('a page with `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built without `--names`'), 'the refusal names opening: reads and a file\'s shelves')
-  assert.ok(flat.includes('A name and an @handle are looked for in what a note shows and in every file of the build, but two kinds: the package\'s own files (its sheets, fonts and scripts, known by their sha256) are not read again, and a file that is not text (a picture, a group\'s own font) is not read but counted, and the build\'s line says how many.'), 'where a name and a handle are looked for, with the gate\'s two exceptions named (swarm A3)')
+  assert.ok(flat.includes('A name and an @handle are looked for in what a note shows and in every file of the build, but two kinds: the package\'s own files (its sheets, fonts and scripts, known by their sha256) are not read again, and a file that is not text (a picture, a group\'s own font) is not read but counted, and the build\'s line says how many (`portals build`\'s line and the Hub\'s build\'s; not yet the tile\'s, the Hub\'s publishing or its screen).'), 'where a name and a handle are looked for, with the gate\'s two exceptions named (swarm A3)')
   assert.ok(!flat.includes('not yet in the rest of the page'), 'the 0.3.1 sentence on handles is gone')
   assert.ok(flat.includes('holds one name or @handle a line that nothing the build writes may show'), 'what a names list keeps out')
   assert.ok(flat.includes('Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A page the names check refuses says which line of the list it met, by its number, never its words; a note\'s caveat that holds a listed name refuses the build naming the file only.'), 'which refusals name the list\'s line, and that a caveat\'s names the file only (swarm A3)')

@@ -30,7 +30,8 @@ account, which org-os publishes.
 copied into the build; an empty file checks against none. `new` does not write it. A name and an @handle are looked for
 in what a note shows and in every file of the build, but two kinds: the package's own files (its sheets, fonts and
 scripts, known by their sha256) are not read again, and a file that is not text (a picture, a group's own font) is not
-read but counted, and the build's line says how many. Whoever the page is meant to name, the group itself included, is
+read but counted, and the build's line says how many (`portals build`'s line and the Hub's build's; not yet the tile's,
+the Hub's publishing or its screen). Whoever the page is meant to name, the group itself included, is
 left off the list: the file has no line that allows a name. A page the names check refuses says which line of the list
 it met, by its number, never its words; a note's caveat that holds a listed name refuses the build naming the file only.
 A line `never: <word>` names a word that must never show, anywhere on the page or in any file of the build it reads. Two notes or records drawn one after the other that together make a listed name: the later is
@@ -42,7 +43,8 @@ its file's `leave_off` needs the address of a page where a group can ask not to 
 instance (`--repo <folder>`). `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
-publishes it nowhere (with `--names <file>`, every file it packs and its own record are read first), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
+publishes it nowhere (with `--names <file>`, every file it packs that is text and its own record are read first; a file
+that is not text, a picture or a font, is not read, and the tile does not yet say how many), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
 
 ## Publishing at your own address
 
@@ -90,8 +92,9 @@ subject is a tile, its first notes on its face, that opens its own page, the sub
 table draws them. A subject is drawn by its label where the portal file gives one, on the board's source:
 `library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`, each label checked as every word
 the page draws; else by its slug, hyphens as spaces and its first letter raised. A label no note carries is said by the
-build, never refused. A subject or label that holds a name on the names list, or is nothing but hyphens and spaces,
-is left out, its notes kept under their other subjects, and the build counts it. A subject board opens on its tiles,
+build, never refused. A subject or label that holds a name on the names list is left out, its notes kept under their
+other subjects, and the build says how many subjects. A subject whose slug is nothing but hyphens is no subject: it is
+left out the same way, and the build says how many notes carried one. A subject board opens on its tiles,
 or on its table with `variant: table`; no other variant is taken. A public build reads a subject from the published
 copy only; a preview may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
 the instance's own library by subject, and a public build leaves it out and says so.
@@ -118,7 +121,8 @@ network. Change its `theme:` line to wear another.
 ## What the command refuses
 
 It says why and exits 1 (2 for a command it does not understand). A refused build writes nothing: every file of it
-is read for the names list before any is written, and `<out>` is left as it was. It refuses:
+is read for the names list before any is written (but the package's own, known by their sha256, and a file that is not
+text, which `portals build` counts on its line), and `<out>` is left as it was. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), a page with

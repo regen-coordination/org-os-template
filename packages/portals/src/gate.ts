@@ -32,7 +32,8 @@ export const textOf = (bytes: Uint8Array): string | undefined => {
  *  them (a picture, a font of the group's, a file in another encoding), so none is outside the check unsaid. */
 export interface GateRead { notText: number }
 
-/** The build line for what the gate did not read, said by the command and the Hub alike: nothing when none. */
+/** The build line for what the gate did not read: said by `portals build` and by the Hub's build (its portal script), not
+ *  yet by the tile, the Hub's publishing, its dry run or its screen (0.4.1). Nothing when none. */
 export const notTextLine = (n: number): string | undefined => n === 0 ? undefined
   : `${n.toLocaleString('en-GB')} ${n === 1 ? 'file' : 'files'} not read by the names check: ${n === 1 ? 'it is' : 'they are'} not text (a picture, or words in another encoding)`
 
