@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { starterWordsLeft } from '../../src/starter.ts'
 import { buildLine, CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
 import { accountReader } from '@org-os/portals/reader'
 import { LICENCE_OF } from '@org-os/portals/site'
@@ -465,6 +466,12 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(said.out).toContain('Name the project\'s public repository in the file\'s repository board before you build.')
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.err.some(l => /reads data\/development\.yaml, which this folder does not hold, and is left out/.test(l))).toBe(true)
+    // the board left out draws none of its words, so none is counted as the starter's still on the page (swarm G1 3)
+    const left = said.out.find(l => /still holds the starter's words/.test(l)) ?? ''
+    const project = readFileSync(new URL('../../starters/project.yaml', import.meta.url), 'utf8')
+    const all = starterWordsLeft(readFileSync(join(existsSync(join(d, 'portals', 'tidepool.yaml')) ? d : inst, 'portals', 'tidepool.yaml'), 'utf8'), [project])
+    expect(all.some(p => p.startsWith('boards[1].')), 'the standing board is boards[1]').toBe(true)
+    expect(left, left).toContain(`in ${all.filter(p => !p.startsWith('boards[1].')).length} places`)
   })
   it('a line run before names.txt is written says what to write', async () => {
     const d = empty(), { io: o, said } = io(d)

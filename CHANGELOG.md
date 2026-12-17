@@ -113,6 +113,10 @@ Changed:
 - A collections board records as drawn, for the rule that a record has one answer on every board, only what it draws
   once its subjects and limit have trimmed it, as a notes board already did up to its limit. A note it passed and
   trimmed away no longer starts a second drawing when another board refuses it.
+- The line that counts where a file still holds its starter's words leaves out the words of a board the page does not
+  draw: a standing board with no `data/development.yaml` is left out, and its heading, lead and lines were counted.
+- The README says only this package's own sample, known by its sha256, skips the 14-day rule; a snapshot marked
+  `sample: true` by hand is held to it, in a preview too.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

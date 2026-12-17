@@ -21,8 +21,8 @@ export function starterFileOf(starter: string, account?: string): string {
 /** Where a portal file still holds its starter's own words (0.4.1, E): the places (`copy.headline`,
  *  `boards[1].source.list[0].text`) whose words equal the starter's at the same place. Words a page shows only (copy, a
  *  board's heading and lead, a standing board's today and next lines, a written item's title, text and caption); a starter's line with the group's name in it is
- *  the group's already. Places only, never the words. */
-export function starterWordsLeft(fileText: string, starterTexts: readonly string[]): string[] {
+ *  the group's already. Places only, never the words. A board in `undrawn` is not drawn, so none of its places counts. */
+export function starterWordsLeft(fileText: string, starterTexts: readonly string[], undrawn: ReadonlySet<number> = new Set()): string[] {
   const SHOWN = /^(copy\.[a-z_]+|boards\[\d+\]\.(heading|lead)|boards\[\d+\]\.(today|next)\[\d+\]|boards\[\d+\]\.source\.list\[\d+\]\.(title|text|caption))$/
   const at = (v: unknown, path: string, out: Map<string, string>): Map<string, string> => {
     if (typeof v === 'string') { if (SHOWN.test(path)) out.set(path, v) }
@@ -34,7 +34,9 @@ export function starterWordsLeft(fileText: string, starterTexts: readonly string
   // a starter is YAML only once its name is in: a mark stands for it, and a line holding the mark is the group's
   const MARK = 'portals-starter-name-mark'
   const theirs = starterTexts.map(t => at(parse(t.replaceAll('{{name}}', MARK)), '', new Map()))
-  return [...mine].filter(([p, v]) => theirs.some(s => s.get(p) === v && !v.includes(MARK))).map(([p]) => p)
+  // a board the page leaves out (`undrawn`, by its place in the file) shows none of its words (swarm G1 3)
+  const drawn = (p: string): boolean => { const n = /^boards\[(\d+)\]/.exec(p)?.[1]; return n === undefined || !undrawn.has(Number(n)) }
+  return [...mine].filter(([p, v]) => drawn(p) && theirs.some(s => s.get(p) === v && !v.includes(MARK))).map(([p]) => p)
 }
 
 /** The line a build says while a file still holds its starter's words: how many places and which, never the words. */

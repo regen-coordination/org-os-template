@@ -96,7 +96,9 @@ async function build(rest: string[], io: Io): Promise<void> {
   const unread = notTextLine(read.notText)
   if (unread) io.out(unread)
   // where the file still holds its starter's words: places only (0.4.1, E)
-  const left = wall.starter ? starterWordsLine(wall.file, starterWordsLeft(readPortalText(repo, f.name!).text, starterTextsOf(wall.starter))) : undefined
+  // a standing board with no data/development.yaml is left out of the page (wallCore), so its words are not counted
+  const undrawn = new Set(wall.boards.flatMap((b, i) => 'development' in b.source && !DISK.hasDevelopment(repo) ? [i] : []))
+  const left = wall.starter ? starterWordsLine(wall.file, starterWordsLeft(readPortalText(repo, f.name!).text, starterTextsOf(wall.starter), undrawn)) : undefined
   if (left) io.out(left)
   const elsewhere = wellKnownElsewhereOf(wall, preview)
   if (elsewhere) io.out(wordsOf(wall.lang).wellKnownElsewhere(elsewhere.at, elsewhere.holds))

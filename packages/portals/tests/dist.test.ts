@@ -241,6 +241,7 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(flat.includes('A snapshot older than 14 days is refused, in a preview too'), 'the 14-day rule')
   assert.ok(flat.includes('`snapshot.json` (when the network was read, its accounts, and a sha256 for each other file), `records/`'), 'a snapshot\'s files')
   assert.ok(flat.includes("to see the page before the network's members publish, this package's `samples/snapshot` folder builds a preview (--preview)"), 'the sample, in the refusals\' own words')
+  assert.ok(flat.includes('Only this package\'s own file is taken as the sample, known by its sha256: a snapshot marked `sample: true` by hand is held to the 14-day rule like any other, in a preview too.'), 'the exemption is the shipped file only (0.4.1, swarm G1 2)')
   // 0.4.0: one matcher, one gate (LD-2026-084)
   assert.ok(flat.includes('A line `never: <word>` names a word that must never show, anywhere on the page'), 'the never lines')
   assert.ok(flat.includes('Two notes or records drawn one after the other that together make a listed name: the later is left out, and the build line counts it'), 'side by side')

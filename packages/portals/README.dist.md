@@ -51,7 +51,9 @@ A snapshot is a folder: `snapshot.json` (when the network was read, its accounts
 in a preview too: a group that asked to be left off after it was read would still be on it; read the network again.
 This package ships an invented one, `samples/snapshot` (every group, record and address in it made up, on `.example`
 names), marked `sample: true`: to see the page before the network's members publish, this package's `samples/snapshot`
-folder builds a preview (--preview); its age is not asked, and a public build refuses it.
+folder builds a preview (--preview); its age is not asked, and a public build refuses it. Only this package's own file
+is taken as the sample, known by its sha256: a snapshot marked `sample: true` by hand is held to the 14-day rule like
+any other, in a preview too.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere (with `--names <file>`, every file it packs that is text and its own record are read first; a file
