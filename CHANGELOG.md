@@ -13,6 +13,9 @@ Fixed:
 - A row a portal file wrote leads with its title, as its card does (it led with its text on seven kinds of board). The
   item carries where it came from in one field, never drawn (`written`), which the model file of a served build now holds.
 - A `with` board's heading says what it shows, the group's other pages (it said "With the other two").
+- A calendar board takes a limit, as every other source does (`calendar: { url, limit }` beside the bare address; ten
+  where it says none), and counts coming events from the build's day, not the machine's clock: the build is given its day
+  (`today`), and the command passes today.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

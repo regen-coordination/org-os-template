@@ -49,7 +49,8 @@ export type SourceSpec =
    *  its datasets (a cards board), and nothing else of it (line e, phase B). */
   | { account: { did: string; collection?: string; limit: number; subjects?: number; reads?: AccountReads } }
   | { funding: { show: 'funders' | 'pools' | 'calls'; limit: number } }
-  | { calendar: string }
+  /** A public calendar's address, or the address and how many coming events to draw (ten where it says none, 0.4.1). */
+  | { calendar: string } | { calendar: { url: string; limit: number } }
   /** `notes`: how many of the libraries' notes a record draws among the updates. */
   | { certified: { show: 'groups' | 'updates'; limit: number; notes?: number } }
   | { library: { name: string; limit: number } }
@@ -258,7 +259,12 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const f = mapping(val, `${at}.funding`, ['show', 'limit'])
       return { funding: { show: oneOf(f.show, ['funders', 'pools', 'calls'] as const, `${at}.funding.show`), limit: limitOf(f, `${at}.funding`) } }
     }
-    if (k === 'calendar') { const u = text1(val, `${at}.calendar`); if (!HTTPS.test(u)) bad(`${at}.calendar ${show(u)} must be an https:// address of a public calendar`); return { calendar: u } }
+    if (k === 'calendar') {
+      const ics = (u: string, where: string) => { if (!HTTPS.test(u)) bad(`${where} ${show(u)} must be an https:// address of a public calendar`); return u }
+      if (typeof val === 'string') return { calendar: ics(text1(val, `${at}.calendar`), `${at}.calendar`) }
+      const c = mapping(val, `${at}.calendar`, ['url', 'limit'])
+      return { calendar: { url: ics(text1(c.url, `${at}.calendar.url`), `${at}.calendar.url`), limit: limitOf(c, `${at}.calendar`) } }
+    }
     if (k === 'certified') {
       const f = mapping(val, `${at}.certified`, ['show', 'limit', 'notes'])
       const what = oneOf(f.show, ['groups', 'updates'] as const, `${at}.certified.show`)
