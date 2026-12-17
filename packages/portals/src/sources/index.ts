@@ -27,6 +27,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   library?: (name: string, limit: number) => Admitted<WallItem>[]
   /** A leave-off list was given, and nothing of a group on it is in this reader. */
   leftOff?: true
+  /** A snapshot marked `sample: true` (the package's samples/snapshot/): taken in a preview only, its age not asked. */
+  sample?: true
   /** The same reader, the accounts named said to be tests wherever their names are, and how many of them it does not hold. */
   withTests?: (dids: readonly string[]) => { reader: IndexReader; missing: number }
   /** The same reader, what it admits written in these words (words.ts): a page in another language reads through it. */
@@ -62,7 +64,7 @@ const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
 /** A snapshot folder as the network tab writes one (snapshot.json: the accounts, the reading and a sha256 per
  *  file; records/<collection>.json): every file checked against its sum before anything is read. */
 function readSnapshot(dir: string) {
-  const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
+  const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { sample?: boolean; readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
   const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
   const more: Record<string, any> = {}
   for (const [rel, sum] of Object.entries(meta.files ?? {})) {
@@ -75,14 +77,16 @@ function readSnapshot(dir: string) {
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
   const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false || saysNobody(a) ? { connect: false } : {}) }))
-  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more }
+  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, sample: meta.sample === true }
 }
 
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number, tests: readonly string[] = [], W: Words = WORDS.en): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number, tests: readonly string[] = [], W: Words = WORDS.en, sample = false): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
+  // a sample's age is not asked: it is taken in a preview only, and a public build refuses it (0.4.1, item I)
   const fresh = () => {
+    if (sample) return
     const at = Date.parse(readAt)
     if (Number.isNaN(at) || at - now > 86_400_000) throw new PortalConfigError('the snapshot has no date: read the network again')
     const days = Math.floor((now - at) / 86_400_000)
@@ -129,7 +133,8 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Of
 }
 
 /** Where an index and its snapshot are made, said the one way by the refusal and the README (0.3.1, the commons pilot). */
-export const INDEX_MADE = "in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it"
+export { INDEX_MADE } from '../indexMade.ts'
+import { INDEX_MADE } from '../indexMade.ts'
 
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
@@ -138,11 +143,11 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   if (existsSync(join(path, 'snapshot.json'))) {
     const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
     const make = (tests: readonly string[], W: Words): IndexReader => {
-    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests, W)
+    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests, W, s.sample)
     const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W)
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
-    return mark(Object.assign(read, { reading: s.reading }, reads), off)
+    return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, reads), off)
     }
     const held = new Set([...s.roster.map(a => a.did), ...(Array.isArray(s.more['certified/groups.json']?.groups) ? s.more['certified/groups.json'].groups.map((g: any) => g?.did) : [])])
     return withBoth(make, opts.words ?? WORDS.en, [], dids => dids.filter(d => !held.has(d)).length)

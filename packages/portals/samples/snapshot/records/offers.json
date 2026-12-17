@@ -1,0 +1,14 @@
+{
+  "collection": "org.orgosnetwork.offer",
+  "records": [
+    {
+      "uri": "at://did:plc:samplereedaaaaaaaaaaaaaa/org.orgosnetwork.offer/1",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "value": {
+        "status": "open",
+        "title": "Two seed presses to lend",
+        "createdAt": "2026-12-06T00:00:00Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "collection": "org.orgosnetwork.link",
+  "records": [
+    {
+      "uri": "at://did:plc:samplekelpaaaaaaaaaaaaaa/org.orgosnetwork.link/0",
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "value": {
+        "subject": "did:plc:samplebrineaaaaaaaaaaaaa",
+        "relation": "peer",
+        "createdAt": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplebrineaaaaaaaaaaaaa/org.orgosnetwork.link/1",
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "value": {
+        "subject": "did:plc:samplekelpaaaaaaaaaaaaaa",
+        "relation": "peer",
+        "createdAt": "2026-11-25T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplereedaaaaaaaaaaaaaa/org.orgosnetwork.link/2",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "value": {
+        "subject": "did:plc:samplemarshaaaaaaaaaaaaa",
+        "relation": "peer",
+        "createdAt": "2026-11-25T00:00:00Z"
+      }
+    }
+  ]
+}

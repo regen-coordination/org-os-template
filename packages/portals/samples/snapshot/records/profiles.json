@@ -1,0 +1,37 @@
+{
+  "collection": "org.orgosnetwork.profile",
+  "records": [
+    {
+      "uri": "at://did:plc:samplekelpaaaaaaaaaaaaaa/org.orgosnetwork.profile/self",
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "value": {
+        "name": "Kelp Commons",
+        "createdAt": "2026-11-20T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplemarshaaaaaaaaaaaaa/org.orgosnetwork.profile/self",
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "value": {
+        "name": "Marsh Hall",
+        "createdAt": "2026-11-20T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplereedaaaaaaaaaaaaaa/org.orgosnetwork.profile/self",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "value": {
+        "name": "Reed Library",
+        "createdAt": "2026-11-20T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplebrineaaaaaaaaaaaaa/org.orgosnetwork.profile/self",
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "value": {
+        "name": "Brine Co-op",
+        "createdAt": "2026-11-20T00:00:00Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "collection": "xyz.example.kb.resource",
+  "records": [
+    {
+      "uri": "at://did:plc:samplekelpaaaaaaaaaaaaaa/xyz.example.kb.resource/1",
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "value": {
+        "title": "Seaweed drying racks",
+        "domain": "tidal farming",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplekelpaaaaaaaaaaaaaa/xyz.example.kb.resource/2",
+      "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "value": {
+        "title": "A shore survey, month by month",
+        "domain": "tidal farming",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplemarshaaaaaaaaaaaaa/xyz.example.kb.resource/1",
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "value": {
+        "title": "Keeping a seed bank damp",
+        "domain": "seeds",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplereedaaaaaaaaaaaaaa/xyz.example.kb.resource/1",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "value": {
+        "title": "Lending tools by the season",
+        "domain": "tool libraries",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplereedaaaaaaaaaaaaaa/xyz.example.kb.resource/2",
+      "did": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "value": {
+        "title": "A shelf of local seeds",
+        "domain": "seeds",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "uri": "at://did:plc:samplebrineaaaaaaaaaaaaa/xyz.example.kb.resource/1",
+      "did": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "value": {
+        "title": "Salt pans as a shared field",
+        "domain": "tidal farming",
+        "public_use": "reviewed-for-explanation",
+        "maturity": "reviewed",
+        "last_reviewed": "2026-12-10",
+        "createdAt": "2026-12-01T00:00:00Z"
+      }
+    }
+  ]
+}

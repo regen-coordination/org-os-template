@@ -1,0 +1,14 @@
+{
+  "collection": "org.orgosnetwork.need",
+  "records": [
+    {
+      "uri": "at://did:plc:samplemarshaaaaaaaaaaaaa/org.orgosnetwork.need/1",
+      "did": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "value": {
+        "status": "open",
+        "title": "A dry room for seed jars",
+        "createdAt": "2026-12-05T00:00:00Z"
+      }
+    }
+  ]
+}
