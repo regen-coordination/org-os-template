@@ -94,6 +94,9 @@ Changed:
 - Changed: every path the gate reads says how many files it did not read, not being text: the Hub's GitHub Pages stage
   (`notRead` in its manifest, a line in `manifest.md`), the Hub's screen build (in what it says), `portal publish
   --dry-run` and the older Cloudflare publish (a line each), beside the command's build, the Hub's build and the tile.
+- Added: a shelf note may carry `published:`, its own day; a record of shelves then runs by it, newest first, and by the
+  day read where a note gives none. The day drawn is still the day it was read, so a file that gives none builds the
+  same bytes. A `published` that is not a day is refused in the note's place.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

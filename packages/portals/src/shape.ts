@@ -36,7 +36,7 @@ export const STARTERS = ['project', 'group', 'network', 'collection', 'library']
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
-export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear'
+export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** The note's own day, where its keeper gives it: a record of shelves runs by it (0.4.1). */ published?: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear'
   /** What kind of note it is, as its keeper read it: its tile's face. A note read from a site that says none is a site. */
   kind?: NoteKind }
 /** A subject of a commons, with the notes it points to (spec 2026-11-29 §9). */
@@ -111,7 +111,7 @@ const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin', 'preview']
-const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
+const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'published', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 
 /** The boards that may have a page of their own: those that draw a part of what they read. */
@@ -339,6 +339,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
         if (n.caveat !== undefined) { const v = text1(n.caveat, `${w}.caveat`).replace(/\s+/g, ' ').trim(); if (ASK_FIRST.test(v)) bad(`${w}.caveat says to ask first, not to show it, or that it needs permission: it is not shown until that is answered`); note.caveat = v }
         if (n.review !== undefined) note.review = oneOf(n.review, ['unreviewed', 'unclear'] as const, `${w}.review`)
         if (n.kind !== undefined) note.kind = oneOf(n.kind, NOTE_KINDS, `${w}.kind`)
+        if (n.published !== undefined) note.published = dayOf(n.published, `${w}.published`)
         return note
       })
       const out: Shelf = { name: text1(m.name, `${at}.name`), notes }

@@ -156,7 +156,8 @@ function countOf(W: Words, b: BoardModel): WallCount {
  *  in the file's order). A note at an address the leave-off list names is not drawn; where it can't be told, it stops. */
 function readShelves(W: Words, shelves: Shelf[], as: 'collections' | 'record', offs: Offs): Admitted<WallItem>[] {
   const notes = shelves.flatMap(s => s.notes.map(note => ({ shelf: s.name, note })))
-  if (as === 'record') notes.sort((a, b) => b.note.read.localeCompare(a.note.read))
+  // a record runs by the day each note was published where its keeper gives one, else the day it was read (0.4.1)
+  if (as === 'record') notes.sort((a, b) => (b.note.published ?? b.note.read).localeCompare(a.note.published ?? a.note.read))
   return notes.filter(n => !(n.note.href && offs.off(n.note.href)) && !(n.note.account && offs.offAccount(n.note.account))).map(n => admit('read for a collection', { as, ...n }, W)).filter((x): x is Admitted<WallItem> => x !== null)
 }
 /** What stands beside each subject: its name, lead, how many notes, and the libraries they were read from. */
