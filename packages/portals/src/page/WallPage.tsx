@@ -318,7 +318,8 @@ function FindTable({ id, board, of }: { id: string; board: BoardModel; of?: Open
 }
 
 /** The boards whose rows lead with the item's text, its title being the kind of thing it is (a note, a need, a licence).
- *  Every other row leads with the title, as its card does. */
+ *  Every other row leads with the title, as its card does, and so does an item the portal file wrote (its title is the
+ *  group's own, 0.4.1). */
 const TEXT_FIRST = new Set<BoardModel['kind']>(['build', 'links', 'latest', 'notes', 'asks', 'needs', 'networks', 'libraries', 'calls', 'calendar', 'pools', 'cites', 'map'])
 
 function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board: BoardModel; variant: string; look: boolean; shelvesAt?: string | undefined; of?: OpenOf | undefined }) {
@@ -370,9 +371,9 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
   if (look && kind === 'map') return variant === 'map' ? <Ties id={id} items={items} /> : <TieRows items={items} />
   if (variant === 'map') return <MapBoard items={items} />
   if (variant === 'rows') {
-    const textFirst = TEXT_FIRST.has(kind)
-    const lead = (it: BoardModel['items'][number]) => (textFirst ? it.text ?? it.title : it.title ?? it.text)
-    const rest = (it: BoardModel['items'][number]) => [it.text && it.title ? (textFirst ? it.title : it.text) : null, look && wasRead(it) ? hostOf(it.href!) : null, it.meta].filter(Boolean).join(' · ')
+    const textFirst = (it: BoardModel['items'][number]) => TEXT_FIRST.has(kind) && it.written !== true
+    const lead = (it: BoardModel['items'][number]) => (textFirst(it) ? it.text ?? it.title : it.title ?? it.text)
+    const rest = (it: BoardModel['items'][number]) => [it.text && it.title ? (textFirst(it) ? it.title : it.text) : null, look && wasRead(it) ? hostOf(it.href!) : null, it.meta].filter(Boolean).join(' · ')
     return (
       <ul className="portal-ledger">
         {items.map((it, i) => (

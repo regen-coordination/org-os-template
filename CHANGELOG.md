@@ -6,6 +6,13 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.1
+
+Fixed:
+
+- A row a portal file wrote leads with its title, as its card does (it led with its text on seven kinds of board). The
+  item carries where it came from in one field, never drawn (`written`), which the model file of a served build now holds.
+
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same
