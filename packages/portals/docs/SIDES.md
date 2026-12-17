@@ -103,8 +103,9 @@ For every new source, one board's reading goes in this order:
 
 ## 3. A file that names none of it
 
-**The data: no allowance.** A file whose boards name no new source and no second source builds the same model, the same
-`api/portal.json` and the same words as 0.5.0, with no allowance.
+**The data: no allowance, but for one ruled change.** A file whose boards name no new source and no second source
+builds the same model, the same `api/portal.json` and the same words as 0.5.0, with no allowance, except where a written
+text carries what reorders its neighbours (below): such a text enters the model without it.
 
 **The marks: one named difference, because the rule of 05:14Z changes every look page.** Today a board's "Read from" mark
 is chosen by its `data-from`, which holds five kinds. Two of them mix the sides:
@@ -116,6 +117,17 @@ section 7):** `data-from` stays as it is, and every From line on a look page gai
 `off`) and `data-reader` (the reader's name). The marks are drawn from those. `wall.css` changes exactly as its source
 does, and so does each page's link to it. Nothing in the HTML is changed or removed. The byte proof against 0.5.0 allows
 exactly those, the way proof-041-2 allowed 0.4.1's sheet.
+
+**A written text, isolated: in the same named difference (ruled 17 Dec 2026).** Every written text a page draws (a list
+item, a note's title, an event's name, a heading, a subject's label, a feed's title) is guarded twice:
+- where it enters the model, it loses the show rule's `REORDERS` through `withoutReorders`, one function in one place, so
+  the gate, the model file and any page a caller draws itself see what a page draws. For a text that holds none, which
+  is every text in today's fixtures, nothing changes;
+- where it is drawn, its element is isolated in the markup (`dir="auto"`), so a right-to-left text is set right without
+  anything being dropped and cannot reorder the words beside it.
+
+The attribute joins `data-side` and `data-reader` in the one named difference: the byte proof against 0.5.0 allows
+exactly `dir="auto"` on the elements that draw a written text, beside the two From attributes, the sheet and its link.
 
 ## 4. Each new source: refusals and fallbacks
 
@@ -244,7 +256,7 @@ draws the board's waiting line or leaves the board out and says so, as today, an
 8. **The order** is p89's: (d); (b) with (A ii); (e); (a); (A i) and (A iii); (c).
 9. **The instance limit:** 40 reads per build, refused before reading; the line says what was spent; no sign-in ever.
 
-**A question for 0.6.0, open (the architect's lead, 17 Dec 2026):** a feed's title loses `REORDERS` before it is
+**A question for 0.6.0, ruled 17 Dec 2026 as recommended (section 3):** a feed's title loses `REORDERS` before it is
 drawn; every other written text a page draws (a list item, a note's title, an event's name, a heading, a subject's
 label) does not yet, so a bidi override in one can reorder the words beside it. Two ways: each written text loses
 `REORDERS` where it is read, or each is isolated in the markup (`<bdi>`, or `dir="auto"` on its element).
