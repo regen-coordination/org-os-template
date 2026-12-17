@@ -40,13 +40,13 @@ so a new reader must say its side before it can run.
 | Source | Side, host | What is read | Through | Never read |
 |---|---|---|---|---|
 | `account` (today) | on, its PDS | by a word: `reading-lists`, `datasets`, `needs` | the guarded account reader | another account's records; the person collections |
-| `account: events` **(new, A i)** | on, its PDS | `community.lexicon.calendar.event`: name, day, mode, the first https link | the same reader | `locations[]`, RSVPs (other people's records), Smoke Signal's own methods |
-| `account: documents` **(new, A iii)** | on, its PDS | `site.standard.document`: title, description, day, its web address | the same reader | the body (Leaflet's blocks, any content); an entry marked draft or not public |
+| `account: events` **(new, A i)** | on, its PDS | `community.lexicon.calendar.event` (*to verify at source; read in the desk report only, 17 Dec 2026*): name, day, mode, the first https link | the same reader | `locations[]`, RSVPs (other people's records), Smoke Signal's own methods |
+| `account: documents` **(new, A iii)** | on, its PDS | `site.standard.document` (*to verify at source; read in the desk report only, 17 Dec 2026*): title, description, day, its web address | the same reader | the body (Leaflet's blocks, any content); an entry marked draft or not public |
 | `index`, `certified`, `library: { name }` (today) | on, the index | as today | the index reader | as today |
 | `repository` GitHub (today; several, **new b**) | off, GitHub | address, licence, latest release | the guarded reader | code, issues, contributors; a private repository stops the build |
-| `repository` Tangled **(new, A ii)** | on, the owner's and the repo DID's hosts | `org.tangled.repo.manifest`: name, description, website | the guarded account reader | a manifest whose visibility is not public stops the build; no licence, no release (it has none) |
+| `repository` Tangled **(new, A ii)** | on, the owner's and the repo DID's hosts | `org.tangled.repo.manifest` and `.declaration` (*to verify at source; read in the desk report only, 17 Dec 2026*): name, description, website | the guarded account reader | a manifest whose visibility is not public stops the build; no licence, no release (it has none) |
 | `calendar` (today) | off, its address | name, day, link | the guarded reader | as today |
-| `instance` **(new, a)** | off, GitHub | an org-os instance's shape: its parts and their counts, its networks, its portal's link, what is missing | the one reading core (section 7, question 2) | members, finances, funding, `private/`, `memory/`: an allow-list of paths, never a deny-list |
+| `instance` **(new, a)** | off, GitHub | an org-os instance's shape: its parts and their counts, who it federates with, its portal's link, what is missing | the one reading core (section 7, question 2) | members, finances, funding, `private/`, `memory/`: an allow-list of paths, never a deny-list |
 | `feed` **(new, e)** | off, the site's own host | RSS `item` / Atom `entry`: title, link, day | the engine's own narrow reader (section 4) | `description`, `content`, `summary`, `author`, `enclosure`, any image |
 | `list`, `shelves`, `library: { own }`, `development`, `portals`, `members`, `funding` (today) | off, the file or disk | as today | as today | as today |
 | `space` (today) | never read by a build | – | – | – |
@@ -55,6 +55,10 @@ so a new reader must say its side before it can run.
 follows only the network's, the federation's, Certified's and open-social's types: no `site.standard.document`. So the
 rule that drops drafts lives in one place, the engine's documents reader. If the index ever follows the type, the same
 rule goes there in the same release, with a test there.
+
+**Lexicons.** Every record type named here (`community.lexicon.calendar.event`, `site.standard.document`,
+`org.tangled.*`) is marked *to verify at source* with the day it was read, until it is read at its own source. No reader
+is written against a type before that, and the note records the commit or page it was read at.
 
 **A feed is a site's, never an account's.** A file names its own site's RSS or Atom. An address that is an app's page for
 an account's posts (for example a profile's RSS on `bsky.app`) is refused in one sentence that names 0.7.0's posts source
@@ -75,6 +79,9 @@ For every new source, one board's reading goes in this order:
    - the host rule (no private, local or reserved address);
    - no redirect followed;
    - one deadline for the whole read, and a byte cap counted off the stream.
+   - **A redirect is refused, not followed.** A feed, calendar or repository address that answers with one is refused
+     in one sentence saying to write the final address. The target's host is named only after it passes the host rule.
+     Most feeds redirect once (http to https, or a trailing slash), so the README says so where it names the feed source.
 
    A Tangled or events read resolves the DID first, through the same guard.
 4. **The membrane:** one rule per source, fields picked one by one and never spread. An entry that fails it leaves no
@@ -84,7 +91,11 @@ For every new source, one board's reading goes in this order:
    - `account: events` and `account: documents` (the account is already one);
    - `feed`;
    - a Tangled manifest's description;
-   - `instance` (its part names are someone's words).
+   - `instance` (its part names are someone's words; who it federates with is other groups' names).
+
+   **An event's name and a document's title can hold a person's name.** Only the gate keeps a listed one off the page:
+   the membrane picks the field, it does not judge the words. With no names list, a board drawing events or documents is
+   a written source and refuses before anything is read, as 0.4.1 does for every written source.
 
    A build with a names list and no page check refuses before anything is read, as in 0.4.1.
 
@@ -98,13 +109,11 @@ is chosen by its `data-from`, which holds five kinds. Two of them mix the sides:
 - `other` is both an account (on) and a calendar, repository, folder or co-fund (off);
 - `library` is both a library read through the index (on) and the group's own library on disk (off).
 
-So round-on and square-off cannot be drawn without telling them apart in the page. The named difference is:
-- on every look page, `data-from="other"` and `data-from="library"` on a From line become the reader's name (`account`,
-  `calendar`, `github`, `folder`, `funding`, `portals`, `own`, `library`), and nothing else in the HTML changes;
-- `wall.css` changes exactly as its source does, and each page's link to it.
-
-The byte proof against 0.5.0 allows exactly those, the way proof-041-2 allowed 0.4.1's sheet. If the architect wants no
-allowance at all, the mark change becomes its own version (section 7, question 1).
+So round-on and square-off cannot be drawn without telling them apart in the page. **The named difference (ruled,
+section 7):** `data-from` stays as it is, and every From line on a look page gains two attributes, `data-side` (`on` or
+`off`) and `data-reader` (the reader's name). The marks are drawn from those. `wall.css` changes exactly as its source
+does, and so does each page's link to it. Nothing in the HTML is changed or removed. The byte proof against 0.5.0 allows
+exactly those, the way proof-041-2 allowed 0.4.1's sheet.
 
 ## 4. Each new source: refusals and fallbacks
 
@@ -138,6 +147,9 @@ draws the board's waiting line or leaves the board out and says so, as today, an
   - It reads the tree once and only the files on its allow-list, picked field by field.
   - It is not an instance (no `federation.yaml` and no `data/`): refused in one sentence.
   - A part that is missing is said as missing, which is what the door shows.
+  - **Who it federates with** is other groups' names, read from its `federation.yaml`. Each goes through the leave-off
+    list (a group on it is not drawn, and nothing of it is read) and through the names check. This part is called "who
+    it federates with", never "its networks": no public file uses that word as a product's name yet.
   - **The limit:** GitHub answers 60 reads an hour without sign-in. The build line says how many it spent. A file whose
     sources would need more than a set number (40) is refused before reading, and an answer saying the limit was met
     stops the build with a sentence to wait.
@@ -200,29 +212,27 @@ draws the board's waiting line or leaves the board out and says so, as today, an
 | essays by year; an index by letter; the week as days in a row | later (variants) |
 | the firehose; search | not taken |
 
-## 7. Questions before code, each with my recommendation
+## 7. Ruled (the architect, 17 Dec 2026 11:28Z; Luiz's to overturn)
 
-1. **The marks' byte difference** (section 3). Is the change to `data-from` and the sheet allowed as one named difference
-   in 0.6.0? Or must 0.6.0 be byte-identical with no allowance, the marks then being their own version first? *Mine:*
-   one named difference in 0.6.0, exact in the proof, as 0.4.1's sheet was. The marks and the sources that need them
-   belong together.
-2. **Where the instance's one reading core lives.** *Mine:* in the engine, `src/sources/instance.ts`, pure (fetch given
-   to it), exported on its own path as `./site` is. The org-os door imports it from the released package, so the engine
-   never depends on the website's code.
-3. **How a Tangled repository is written in the file.** *Mine:* as its page's address, the one a person copies from the
-   browser (`https://tangled.org/<handle>/<repo>`). A bare `owner/name` stays GitHub's.
-4. **Tangled's read path.** *Mine:* the owner's and the repo DID's own hosts, as events are read. The AppView stays a
-   fallback that is not built.
-5. **Which kinds draw a feed.** *Mine:* `notes` and `latest`, as p89 reads it. p8A draws the rows.
-6. **An app's account feed named as a feed.** *Mine:* refused in one sentence pointing to 0.7.0, judged by a short named
-   list of such address patterns. A general rule can't tell a person's site from a group's.
-7. **An event's place.** *Mine:* `locations[]` stays out in 0.6.0. An address there can be someone's home.
-8. **The order within 0.6.0.** *Mine:* p89's:
-   1. (d), the marks and the side table;
-   2. (b) with (A ii);
-   3. (e);
-   4. (a), after p84's core has its tests;
-   5. (A i) and (A iii);
-   6. (c) last, since it builds on the "where it came from" field and the table.
-9. **The instance limit.** *Mine:* a cap of 40 API reads per build, refused before reading, the build line saying how
-   many were spent. No sign-in is ever asked for.
+1. **One named difference in 0.6.0, exact in the proof, and `data-from` stays as it is.** Anything styled on `data-from`
+   keeps working, a group's own tokens later too. Instead, each From line **gains** two attributes: `data-side` (`on`
+   or `off`) and `data-reader` (the reader's name). The marks are drawn from those two. The allowance is: two
+   attributes added on every From line, the sheet as its source, and each page's link to it. Nothing is changed or
+   removed. This replaces the renaming of `other` and `library` the draft first proposed.
+2. **The instance's reading core** lives in the engine, `src/sources/instance.ts`, pure, on its own export path. The
+   org-os door imports it from the released package, and its tests move with it.
+3. **A Tangled repository** is written as its page's address. A bare `owner/name` stays GitHub's.
+4. **Tangled's read path:** the owner's and the repo DID's own hosts. No AppView.
+5. **A feed** is drawn by `notes` and `latest`.
+6. **An app's account feed** is refused by a short named list of address patterns, the list printed in the README.
+7. **An event's `locations[]`** stays out.
+8. **The order** is p89's: (d); (b) with (A ii); (e); (a); (A i) and (A iii); (c).
+9. **The instance limit:** 40 reads per build, refused before reading; the line says what was spent; no sign-in ever.
+
+**First code (a narrow yes, 11:28Z):** on `release/portals-06-1`, test-first, only the two pieces that draw nothing new
+and touch no frame:
+- the feed's narrow reader as a pure module, with its hostile cases (section 5);
+- `repository` as a list capped at twelve, with its place in refusals.
+
+No marks, no `data-side`, no board drawing a feed: those wait for 0.5.0 and Luiz's look. The byte proof for that branch
+holds today's fixtures identical to 0.4.1, with no allowance.
