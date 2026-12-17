@@ -47,21 +47,34 @@ breaks it. It does not, because nothing changes for a file without a choice:
 
 So "a layer for everyone" becomes "a layer when a skin is chosen". A page in a skin loads one sheet in place of three.
 
+**`!important` inside the layer.** An `!important` declaration in a layer beats every rule outside it, a skin's
+included. The three engine sheets hold exactly one: `page.css`'s reduced-motion rule
+(`:not(.popover) { transition-duration: 0s !important; }`). A skin must not override it, since a skin adds no motion
+(section 8), so it stays in the layer, where it keeps the reduced-motion promise against any skin. No declaration moves
+out of the layer. A test counts the engine sheets' `!important` declarations and fails if a new one appears without
+being named here.
+
+**The floor: a browser without cascade layers.** Such a browser drops everything inside `@layer` and draws a page in a
+skin bare: its type, its colours and the skin's own rules, but none of the engine's layout. Cascade layers are in Chrome
+and Edge from 99, Firefox from 97, and Safari from 15.4, all since March 2022. The README's Known section says so, and
+says that **a file with no choice is not affected**: it links today's sheets, with no layer.
+
 ## 3. The tokens: a theme
 
 - **Today's six themes** (`linen atlas meadow commons evening refi`) stay in `wall.css`, untouched.
-- **New themes** come from the elements tab's skins, each with its light and dark values: `basin`, `network`, `practice`,
-  `library`, and p8B's two. Each lives in its own block under `assets/skins/`, and only a page that names it carries it
-  (in `skin.css`). Putting them into `wall.css` would change every page's sheet, which section 2 rules out.
-  - **The names are the architect's to rule.** The case names say what a theme is for, but a theme may fit other cases.
-    p8B's two are Portuguese words with a cedilla and an accent (`lambe-lambe`, `mimeógrafo`); the file's values are
-    plain ASCII today. I propose `lambe` and `mimeo`.
+- **Four new themes** come from the elements tab's skins, each with its light and dark values: `basin`, `network`,
+  `practice` and `library` (ruled 11:03Z). Each lives in its own block under `assets/skins/`, and only a page that names
+  it carries it (in `skin.css`). Putting them into `wall.css` would change every page's sheet, which section 2 rules out.
+  - Each name is a name for a look, not for who may use it: a network may wear `library`, and a practice `basin`.
+  - p8B's two skins do not ship in this first set. They are drawn in the pilot's own folder until Luiz has answered its
+    questions; their names are his, and words from a tradition are not shortened by us.
 - **The tokens a theme sets,** beyond today's, are ELEMENTS.md §1's:
   - `--board --board-line --board-pad`: a board drawn as a box, or as a line under its heading;
   - `--on --off`: the two sides, for 0.6.0's mark;
   - `--f1 --f2 --fi --fm`: a field, and the ink on it;
   - `--s1` to `--s6`: one colour for each board, each with its ink.
-- **A group's own tokens, from its own repository,** come in a later step of 0.5.0 (section 9, question 2).
+- **A group's own tokens, from its own repository,** come in a later step, after the themes: a checked YAML list read
+  into the same `skin.css`, never free CSS (section 9). A group's own font is later still, a licence question each time.
 - **Fonts:** all four families the skins use are already in the package, each with its licence beside it (Allo,
   Fraunces, Geist Mono, Plex Mono). No new font is taken in. A build carries only the faces its theme names, as it does
   today, and the practice theme names the reader's own serif last, never copied into a build.
@@ -157,23 +170,34 @@ Everything a skin adds is a file in the build's set, so `gateSet` reads it:
   Each rule is broken once as a control.
 - **The fallback table:** one test for each fallback row, and one for each word refused.
 - **The terrain:** the same bytes for the same seed, and a size cap.
+- **Contrast is a proof.** A test reads every theme's tokens and holds each text ink to 4.5:1 on what it stands on, light
+  and dark:
+  - the ink on the ground;
+  - the field's ink on both field colours;
+  - each of `--s1` to `--s6` with its own ink.
+
+  A theme that fails is not shipped.
 - **The layer:**
   - a page in a skin loads `skin.css` only;
-  - with the skin's block removed, the engine's rules draw it (the layer holds them);
-  - every `@font-face` and `@property` in the three engine sheets is outside the layer.
+  - **what the layer holds equals the three engine sheets' rules, byte for byte, with the name-defining rules taken out
+    and set first.** This is a test, not a sentence: it rebuilds `skin.css`'s layer from the package's sheets and
+    compares;
+  - every `@font-face` and `@property` in the three engine sheets is outside the layer;
+  - the one `!important` count holds (section 2).
+- **Print and reduced motion.** A skin adds no motion: no transition or animation in a skin's rules, which a test holds.
+  A printed page drops the background and the staying nav (`tabs`, `side`, `map`), and keeps the name and the boards.
+  The drawn check gains a row for each: print emulation, and `prefers-reduced-motion: reduce`.
 - **The install proof's starters:** each starter names its case's skin (section 9, question 1), and a starter's preview
   is drawn in it.
 
-## 9. Questions before code
+## 9. Ruled (the architect, 17 Dec 2026 11:03Z; Luiz's to overturn)
 
-1. **Does a file name a skin by one word,** for example `skin: basin` for the theme and three choices together, each
-   still overridable? Or does it write the four lines? *Mine:* the four lines, no `skin:` word. Each starter writes the
-   four lines for its case, so a group sees the choices and changes one at a time, and there is one name fewer to keep.
-2. **A group's own tokens from its repository:** a fixed list of tokens in YAML, each value checked (a colour, a length,
-   one of the shipped families or its own font with a licence file beside it)? Or a CSS sheet of its own? *Mine:* the
-   YAML list, read into the same `skin.css` and never free CSS, as a later step of 0.5.0 after the six themes.
-3. **The new themes' names,** and p8B's two in ASCII (`lambe`, `mimeo`)?
-4. **The starters:** does each starter take its case's skin (library → `library`, network → `network`, collection →
-   `basin`, group → `practice`), changing what `portals new` writes? Or do they keep today's look until a group chooses?
-   *Mine:* take them, since Luiz's word is that pages should not all look the same. A file written before 0.5.0 is
-   unchanged.
+1. **Four lines, no `skin:` word.** A file writes the theme and the three choices.
+2. **A group's own tokens:** the checked YAML list into the same `skin.css`, never free CSS, as a later step after the
+   themes. A group's own font comes later still.
+3. **Names:** `basin`, `network`, `practice` and `library` stand. p8B's two do not ship in the first set (section 3).
+4. **Starters** take their case's theme and choices, as the **last** step after Luiz's look, because it changes what
+   `portals new` writes and every starter's proof. A file written before 0.5.0 is unchanged.
+
+Still no code before Luiz has seen the pictures (the elements tab's, at its local address). The taste rows and the
+skins wait for his look.
