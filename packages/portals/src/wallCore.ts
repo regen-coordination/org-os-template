@@ -2,7 +2,7 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
-import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
@@ -236,17 +236,28 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
   return out
 }
 
-/** Whether a note may be drawn: ONE rule over all of it a page shows of another's words, its title, the words beside it,
- *  and its links (its own, its card's and its card's source), each as the page check reads them (0.3.1, item A, from the
- *  first real use: a link holding a listed name refused the whole page, where the title rule read the title alone). */
-export function noteMayShow(may: NameCheck, i: WallItem): boolean {
-  if (!may(noteTitle(i))) return false
-  const card = cardOf(i)
-  // every part of it a page may draw (its title as drawn, the words beside it, the names it is drawn under, its links) and
-  // its record's own addresses, drawn or not, so a note gets one answer on every board (swarm U, F2 and F4)
-  return [i.title, i.text, i.meta, i.library, i.shelf, i.href, card?.title, card?.library, card?.subject, card?.href, card?.from?.href, card?.from?.host, ...noteLinks(i)]
-    .every(w => w === undefined || w === '' || may(w))
+/** Every string an item carries, drawn or not: its own fields, its card, its record's addresses and its title as a note. */
+function stringsOf(i: WallItem): string[] {
+  const out: string[] = []
+  const walk = (v: unknown): void => { if (typeof v === 'string') { if (v !== '') out.push(v) } else if (Array.isArray(v)) v.forEach(walk); else if (v !== null && typeof v === 'object') Object.values(v).forEach(walk) }
+  walk(i); walk(cardOf(i)); walk(noteLinks(i)); walk(noteTitle(i))
+  return out
 }
+
+/** THE item rule (0.4.0, GATE.md part 3a): whether an item may be drawn, asked once before it is, of every string it carries,
+ *  drawn or not (its title and words, the names it is drawn under, its card, its record's addresses, its subjects), by the
+ *  one matcher the page check is (`may` calls it). A note with no title to show is not drawn. */
+export function itemMayShow(may: NameCheck, i: WallItem): boolean {
+  if (isNoteItem(i) && noteTitle(i) === undefined) return false
+  return stringsOf(i).every(w => may(w))
+}
+/** The rule as it was called for notes before 0.4.0: the item rule. */
+export const noteMayShow = itemMayShow
+
+/** The address one answer is kept by: the record's own (at://), and nothing else: two notes may share a link and still be
+ *  two notes. An item read with no record address (a note of plain files, of a library's own folder) is answered on its own
+ *  strings each time it is drawn. */
+const addressOfItem = (i: WallItem): string | undefined => recordAddressOf(i)
 
 /** The board sources whose items are words somebody wrote: an account's, the index's, a library's, the certified record's
  *  and the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases. A page
@@ -263,7 +274,24 @@ export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = 
   return [...kinds]
 }
 
+/** The wall's model. Drawn once; drawn again, once, when the item rule left a record out on one board after another drew it,
+ *  with that record left out from the start, so one record has one answer on every board (0.4.0, GATE.md 3a). What the
+ *  first drawing said is said only if it stands. */
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
+  const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>(), held: string[] = []
+  const first: Once = { leftOut: new Set(), drawn: new Set(), again: false }
+  const model = await wallOnce(repo, config, { ...deps, accounts, say: s => held.push(s) }, first)
+  if (!first.again) { for (const s of held) deps.say?.(s); return model }
+  const second: Once = { leftOut: first.leftOut, drawn: new Set(), again: false }
+  const again = await wallOnce(repo, config, { ...deps, accounts }, second)
+  if (second.again) throw new Error(`${config.file}: a record was drawn on one board and left out on another, after the wall was drawn again without it: a fault of the item rule, not of the file`)
+  return again
+}
+
+/** One drawing's record of the item rule: the records it left out and drew, by address, and whether it must draw again. */
+interface Once { leftOut: Set<string>; drawn: Set<string>; again: boolean }
+
+async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: Once): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
   const disk = deps.disk
   // the page's words (words.ts): what is admitted is written in them, and read back in them; a reader of the index made in
@@ -392,12 +420,29 @@ export async function buildWall(repo: string, config: WallConfig, deps: WallDeps
     }
     else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-    // a note is another group's words: its title, the words beside it and its links are checked against the names list, by
-    // one rule (LD-2026-055 item 5; 0.3.1, item A), and what it leaves out is counted, never named
-    if (board.items.some(i => isNoteItem(i))) {
+    // the item rule (0.4.0, GATE.md 3a): asked once of every item a board reads of words people wrote, notes or not, of every
+    // string it carries; what it leaves out is counted, never named. One record, one answer: a record left out on one board
+    // is left out on every board, and if an earlier board drew it the wall is drawn again without it (buildWall)
+    // a note always asks for the check; another item of a written source is checked where the build has a list it can read
+    // (the Hub reads its people file only when asked: an instance with none draws its other items as before 0.4.0)
+    const hasNotes = board.items.some(i => isNoteItem(i))
+    if (!hasNotes && may === undefined && deps.names !== undefined && board.items.length > 0 && (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))) { try { may = nameCheck() } catch { /* no list to read: as before */ } }
+    const written = (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k)) && may !== undefined
+    if (hasNotes || (written && board.items.length > 0)) {
       may ??= nameCheck()
-      const notes = board.items.filter(i => isNoteItem(i)).length, kept = board.items.filter(i => !isNoteItem(i) || noteMayShow(may!, i)), out = board.items.length - kept.length
-      if (out > 0) deps.say?.(`“${base.heading}”: ${out} of its ${notes.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`)
+      const asked = board.items.filter(i => written || isNoteItem(i))
+      const kept = board.items.filter(i => {
+        if (!written && !isNoteItem(i)) return true
+        const at = addressOfItem(i)
+        if (at !== undefined && once.leftOut.has(at)) return false
+        if (itemMayShow(may!, i)) { if (at !== undefined) once.drawn.add(at); return true }
+        if (at !== undefined) { if (once.drawn.has(at)) once.again = true; once.leftOut.add(at) }
+        return false
+      })
+      const out = board.items.length - kept.length, notes = asked.every(i => isNoteItem(i))
+      if (out > 0) deps.say?.(notes
+        ? `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
+        : `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} items ${out === 1 ? 'is not drawn: the name check refused its' : 'are not drawn: the name check refused their'} words or an address`)
       board = { ...board, items: kept }
     }
     // the account's notes, once those a page may not show are out: a limit counts only what it draws

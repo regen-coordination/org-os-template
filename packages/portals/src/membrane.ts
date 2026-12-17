@@ -24,6 +24,8 @@ const cards = new WeakMap<object, WallCard>()
 /** A note's addresses as its record writes them, drawn or not: the note rule reads them, so a note is left out by the same
  *  answer on every board that draws it (swarm U, F4). */
 const links = new WeakMap<object, string[]>()
+/** The address of the record each item was admitted from (0.4.0): the item rule answers once for a record. */
+const addresses = new WeakMap<object, string>()
 /** The admitted notes shared with a caveat their keepers have not written yet. */
 const unwritten = new WeakSet<object>()
 /** What a table's row says of an admitted note's caveat: a short mark, never its words (a page quotes no note's caveat, Luiz 3 Dec). */
@@ -304,6 +306,9 @@ export function admit(why: Why, raw: unknown, W: Words = WORDS.en): object | nul
   const out = project(why, raw, W)
   if (out === null) return null
   reasons.set(out, why)
+  // the record's own address, where it was read from one: the item rule's one answer is kept by it (0.4.0, GATE.md 3a)
+  const uri = (raw as { uri?: unknown }).uri
+  if (typeof uri === 'string' && uri !== '') addresses.set(out, uri)
   if (why === 'published as plain files' || why === 'this group’s own library') titles.set(out, (out as WallItem).title)
   else if (why === 'a note of a collection') titles.set(out, (out as WallItem).title)
   else if (why === 'read for a collection') {
@@ -336,6 +341,9 @@ export const caveatRowOf = (x: object): string | undefined => rowMarks.get(x)
 
 /** Why an item was let through; undefined for anything `admit` did not make. */
 export const whyOf = (x: object): Why | undefined => reasons.get(x)
+
+/** The address of the record an item was admitted from, where it was read from one (an at:// address). */
+export const recordAddressOf = (x: object): string | undefined => addresses.get(x)
 
 /** The card of a note `admit` made, where it has one. */
 export const cardOf = (x: object): WallCard | undefined => cards.get(x)
