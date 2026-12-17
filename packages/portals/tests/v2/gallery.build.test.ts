@@ -101,6 +101,22 @@ describe('the gallery', () => {
     expect(built.pages).toBeGreaterThan(50)
   })
 
+  it('leaves off a group on the leave-off list before its picture is read: its picture is not even there (0.4.1, B4)', async () => {
+    // the fixture lives here, never in the world or the library: no file the gallery shows carries a left-off address
+    const site = 'https://heronmere.example', at = join(fresh(), 'gallery')
+    const library = readFileSync(join(import.meta.dirname, '../../gallery/boards.yaml'), 'utf8').replace(
+      '{ image: pictures/garden.png, caption: "The north beds in spring." }',
+      `{ image: pictures/garden.png, caption: "The north beds in spring." }, { title: "Heronmere Pond", href: "${site}", read: "2026-11-20", image: pictures/heronmere.png, caption: "The pond from the reeds." }`)
+    expect(library).toContain(site)
+    expect(existsSync(join(import.meta.dirname, '../../gallery/world/instance/pictures/heronmere.png')), 'the left-off picture must not exist: a build that read it would fail').toBe(false)
+    await buildGallery({ out: at, looks: ['linen'], library, leaveOff: { dids: [], sites: [site] } })
+    for (const f of files(join(at, 'drawn'))) expect(readFileSync(f, 'latin1').toLowerCase().includes('heronmere'), f).toBe(false)
+    const garden = createHash('sha256').update(readFileSync(join(import.meta.dirname, '../../gallery/world/instance/pictures/garden.png'))).digest('hex')
+    expect(readdirSync(join(at, 'drawn', 'linen', 'previews'))).toEqual([`${garden}.png`])
+    // and the gallery the world builds on its own carries no such address anywhere
+    for (const f of files(out)) expect(readFileSync(f, 'latin1').toLowerCase().includes('heronmere'), f).toBe(false)
+  })
+
   it('names every place in gallery.json from the gallery\'s own root, and each look\'s files are where it says', () => {
     const g = JSON.parse(readFileSync(join(out, 'gallery.json'), 'utf8')) as GalleryJson
     const strings: string[] = []
@@ -115,7 +131,7 @@ describe('the gallery', () => {
   it('writes nothing when it stops part way, and leaves no folder of its own behind', async () => {
     const gone = join(fresh(), 'gallery'), before = readdirSync(dirname(gone))
     const broken = readFileSync(join(import.meta.dirname, '../../gallery/boards.yaml'), 'utf8').replace('image: pictures/garden.png', 'image: pictures/not-there.png')
-    await expect(buildGallery({ out: gone, looks: ['linen'], library: broken })).rejects.toThrow(/not-there/)
+    await expect(buildGallery({ out: gone, looks: ['linen'], library: broken })).rejects.toThrow(/boards\[0\]\.source\.list\[0\]\.image/) // 0.4.1 names the place in the file
     expect(existsSync(gone)).toBe(false)
     expect(readdirSync(dirname(gone))).toEqual(before)
   })

@@ -20,6 +20,10 @@ siblings: [tidepool, riverbend-library] # the instance's other portal files (a w
 repository: owner/tidepool             # what a build board asks GitHub for (the project starter writes owner/<name>); the answer is below, nothing leaves
 calendar: https://calendar.riverbend.example/open-days.ics
 calendarFile: calendar.ics
+# The keeper's list of who asked to be left off, as `portals build --leave-off` reads one: every build of the gallery is given
+# it, and the index is opened with it. Empty: nobody in the world has asked. The build test gives one with a group on it
+# (0.4.1, swarm B4), so no shown file of the gallery carries a left-off address.
+leaveOff: { dids: [], sites: [] }
 
 # The network's snapshot, as the network's tab writes one (snapshot.json, records/, certified/, libraries/).
 snapshot:
