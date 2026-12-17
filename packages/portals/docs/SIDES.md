@@ -53,8 +53,10 @@ so a new reader must say its side before it can run.
 
 **The index and standard documents, checked at source.** The portals repository's `index/config.json` (main, da112c1)
 follows only the network's, the federation's, Certified's and open-social's types: no `site.standard.document`. So the
-rule that drops drafts lives in one place, the engine's documents reader. If the index ever follows the type, the same
-rule goes there in the same release, with a test there.
+rule that drops drafts will live once, in the engine's documents reader, which 0.6.0 writes: the engine has none today
+(`site.standard.document` is read only by `packages/org-os-kms`, `standard-site.mjs`; swarm M1, 17 Dec 2026), and a
+test holds the engine's rule equal to kms's. If
+the index ever follows the type, the same rule goes there in the same release, with a test there.
 
 **Lexicons.** Every record type named here (`community.lexicon.calendar.event`, `site.standard.document`,
 `org.tangled.*`) is marked *to verify at source* with the day it was read, until it is read at its own source. No reader
@@ -117,7 +119,11 @@ exactly those, the way proof-041-2 allowed 0.4.1's sheet.
 
 ## 4. Each new source: refusals and fallbacks
 
-Every refusal names the file's place (`<file>: boards[i].source…`) and never a name, a title or a list's words. A source
+Every refusal names the source as the file gives it (today a repository's `owner/name`, a calendar's address, an
+account's DID: the group's own file's words, said only to whoever builds, never on a page), and 0.6.0's new sources add
+the file's place (`<file>: boards[i].source…`); none ever says a listed name, a title or a list's words. Every address a line
+prints, a feed's and a calendar's alike, is said by its origin and path only, never its query or fragment, which can
+carry a key (one helper, `addressSaid` in `src/sources/feed.ts`). A source
 that cannot be read stops the build, as a repository that does not answer does today. A source that answers with nothing
 draws the board's waiting line or leaves the board out and says so, as today, and never makes up an item.
 
@@ -164,8 +170,10 @@ draws the board's waiting line or leaves the board out and says so, as today, an
   - CDATA is text. Newest first, capped by the limit.
 - **Two sources on one board (c):**
   - `sources:` with exactly two entries, one from each side, only for the eight kinds that already take both.
-  - Each source is read through its own rule (none is shared or loosened), and its items keep the "where it came from"
-    field 0.4.1 added, never drawn.
+  - Each source is read through its own rule (none is shared or loosened), and its items keep which source they came
+    from in a field never drawn: today only `WallItem.written` (`src/model.ts:66`, 0.4.1) marks an item the file wrote itself;
+    0.6.0 adds the item's side beside it. (`WallCard.from` is a note card's host and address, `BoardModel.from` a board's
+    reading; neither is an item's side.)
   - **The two-sided card:** the name, then two halves that never change places (left its account, right what it keeps
     elsewhere), each with its mark, words, one line and a day.
   - A side with nothing says "None is named." with a hollow mark, so a gap is not read as a fault. On a phone the
