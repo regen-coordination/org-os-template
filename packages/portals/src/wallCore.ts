@@ -36,6 +36,9 @@ export interface DiskSources {
 }
 
 export interface WallDeps {
+  /** Items the in-memory build leaves out for being drawn beside another, the two making a listed name (0.4.0, GATE.md 3c):
+   *  their `apartKey`s. */
+  apart?: ReadonlySet<string>
   fetch: typeof fetch; index?: IndexReader;
   /** The folder's own sources: not handed in, a board that reads one is left out of the page, and the build says so. */
   disk?: DiskSources
@@ -237,7 +240,10 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
 }
 
 /** Every string an item carries, drawn or not: its own fields, its card, its record's addresses and its title as a note. */
-function stringsOf(i: WallItem): string[] {
+/** What side by side keeps an item by: its record's own address, else its title as a note or an item. */
+export const apartKey = (i: WallItem): string => recordAddressOf(i) ?? `title:${noteTitle(i) ?? i.title ?? ''}`
+
+export function stringsOf(i: WallItem): string[] {
   const out: string[] = []
   const walk = (v: unknown): void => { if (typeof v === 'string') { if (v !== '') out.push(v) } else if (Array.isArray(v)) v.forEach(walk); else if (v !== null && typeof v === 'object') Object.values(v).forEach(walk) }
   walk(i); walk(cardOf(i)); walk(noteLinks(i)); walk(noteTitle(i))
@@ -425,6 +431,12 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // is left out on every board, and if an earlier board drew it the wall is drawn again without it (buildWall)
     // a note always asks for the check; another item of a written source is checked where the build has a list it can read
     // (the Hub reads its people file only when asked: an instance with none draws its other items as before 0.4.0)
+    // side by side (0.4.0, GATE.md 3c): an item the in-memory build found beside another, the two making a listed name, is
+    // left out here before anything else; the build counts it on its own, so it is not said with the item rule's
+    if (deps.apart !== undefined && deps.apart.size > 0) {
+      const writtenHere = (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))
+      board = { ...board, items: board.items.filter(i => !((writtenHere || isNoteItem(i)) && deps.apart!.has(apartKey(i)))) }
+    }
     const hasNotes = board.items.some(i => isNoteItem(i))
     if (!hasNotes && may === undefined && deps.names !== undefined && board.items.length > 0 && (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))) { try { may = nameCheck() } catch { /* no list to read: as before */ } }
     const written = (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k)) && may !== undefined

@@ -180,8 +180,9 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(part.includes('`.nojekyll`'), 'what GitHub Pages needs to serve a folder that begins with a dot')
   assert.ok(!part.includes('https://our-group.example/ }'), 'the example has no trailing slash')
   assert.ok(part.includes('On GitHub Pages published from a branch, put an empty `.nojekyll` file at the top of the published folder'), 'where .nojekyll goes')
-  assert.ok(readme.includes('can leave a\npartly written `<out>/site/`: empty that folder before you build again'), 'what a refused build can leave (the swarm\'s read K1)')
-  assert.ok(!readme.includes('writes nothing and exits 1'), 'the sentence that said a refused build writes nothing is gone')
+  // the gate (GATE.md part 4): every file is read before any is written, so a refused build leaves nothing
+  assert.ok(readme.includes('A refused build writes nothing: every file of it\nis read for the names list before any is written, and `<out>` is left as it was.'), 'what a refused build leaves: nothing')
+  assert.ok(!readme.includes('partly written'), 'the sentence that said a refused build can leave part of a page is gone')
 })
 
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {

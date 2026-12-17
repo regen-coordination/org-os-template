@@ -24,8 +24,11 @@ export function peopleOfNames(text: string): PeopleFile {
 
 /** A note's words may be drawn unless they hold a name or a handle from the file, or a word that must never show
  *  (LD-2026-055 item 5). A caller of the one matcher (portals 0.4.0, GATE.md part 1): it keeps no matching of its own. */
+/** The one matcher over a group's list (0.4.0): its names, its @handles and its words that must never show. */
+export const finderOf = (file: PeopleFile): ((text: string | undefined) => boolean) & { spans: (text: string) => [number, number][]; redact: (text: string, mark: string) => string } => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] })
+
 export function titleRuleOf(file: PeopleFile): TitleRule {
-  const finds = nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] })
+  const finds = finderOf(file)
   return title => title !== undefined && !finds(title)
 }
 

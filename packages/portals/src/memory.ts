@@ -5,7 +5,9 @@
 import { drawBoard, drawWall } from './page/draw.ts'
 import { isLook } from './model.ts'
 import { PortalConfigError } from './errors.ts'
-import { writtenSourcesOf } from './wallCore.ts'
+import { apartKey, stringsOf, writtenSourcesOf, type WallPart } from './wallCore.ts'
+import { isNoteItem, recordAddressOf } from './membrane.ts'
+import type { WallModel } from './model.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
 import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
@@ -17,6 +19,43 @@ export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'rep
   asset: (path: string) => Promise<Uint8Array>
   /** Refuses a drawn page that names somebody, by throwing: every page goes through it before it is kept. */
   check?: (html: string, file?: string) => void
+  /** The one matcher over the same list (nameRules.ts finderOf): with it, a page refused for two items drawn side by side
+   *  is drawn again without the later (0.4.0, GATE.md 3c). Without it, the refusal stands. */
+  finder?: NameFinder
+}
+
+/** The one matcher, as side by side asks it (the show rule's NameFinder): whether a text hits, and where. */
+export type NameFinder = ((text: string | undefined) => boolean) & { spans: (text: string) => [number, number][] }
+
+/** A page refused while it was drawn, with what it was drawn from: side by side reads it. */
+class Refused { constructor(readonly cause: unknown, readonly html: string, readonly model: WallModel, readonly parts: WallPart[]) {} }
+
+const fold = (t: string): string[] => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+const endsWith = (w: string[], end: string[]) => w.length >= end.length && end.every((x, k) => w[w.length - end.length + k] === x)
+const startsWith = (w: string[], start: string[]) => w.length >= start.length && start.every((x, k) => w[k] === x)
+
+/** Side by side (GATE.md 3c, condition B): of a refused page, every pair of items, each passing the item rule, whose strings
+ *  joined by a space make a hit the page holds; the later of each pair is returned, by its apartKey. Items are those read
+ *  of words people wrote (notes and records): a group's own words are its file's, and a page naming somebody there is
+ *  refused as before. */
+function besideIn(r: Refused, finder: NameFinder): Set<string> {
+  const text = r.html.replace(/<[^>]*>/g, ' ')
+  const items = [...r.model.boards, ...r.parts.map(p => p.board)].flatMap(b => b.items).filter(i => isNoteItem(i) || recordAddressOf(i) !== undefined)
+  const strings = new Map(items.map(i => [i, stringsOf(i).filter(t => t.trim() !== '')] as const))
+  const later = new Set<string>()
+  for (const [a, z] of finder.spans(text)) {
+    const words = fold(text.slice(a, z))
+    for (let k = 1; k < words.length; k++) {
+      const head = words.slice(0, k), tail = words.slice(k)
+      for (const [x, xs] of strings) for (const sx of xs) {
+        if (!endsWith(fold(sx), head) || finder(sx)) continue
+        for (const [y, ys] of strings) if (y !== x) for (const sy of ys) {
+          if (startsWith(fold(sy), tail) && !finder(sy) && finder(`${sx} ${sy}`)) later.add(apartKey(y))
+        }
+      }
+    }
+  }
+  return later
 }
 
 const utf8 = new TextEncoder(), text = new TextDecoder()
@@ -28,7 +67,20 @@ const versionOf = async (t: string): Promise<string> => (await sha256(utf8.encod
 
 /** The public page of a wall in one of the six looks, as `portals build` writes it under site/: each file's path there and
  *  its bytes; and what the build said along the way. */
-export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[] }> {
+export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string>; apart: number }> {
+  const apart = new Set<string>()
+  for (let round = 0; ; round++) {
+    try { return { ...(await buildOnce(b, apart)), apart: apart.size } } catch (e) {
+      if (!(e instanceof Refused)) throw e
+      const later = b.finder ? [...besideIn(e, b.finder)].filter(k => !apart.has(k)) : []
+      if (later.length === 0) throw e.cause
+      if (round === 3) throw new Error('a page is still refused after three rounds of leaving out items drawn side by side: a fault of the side-by-side rule, not of the file. Nothing is written')
+      for (const k of later) apart.add(k)
+    }
+  }
+}
+
+async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string> }> {
   const { wall } = b
   if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
   // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
@@ -36,29 +88,32 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   // without a names list the core refuses first, in its own sentence, before anything is read
   if (b.check === undefined && b.names !== undefined && written.length > 0) throw new PortalConfigError(`${wall.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no page check to read the page against the names list: nothing is read`)
   const check = b.check ?? (() => {})
-  const files = new Map<string, Uint8Array>()
+  const files = new Map<string, Uint8Array>(), shipped = new Set<string>()
   const put = (path: string, data: string | Uint8Array) => { files.set(path, typeof data === 'string' ? utf8.encode(data) : data) }
+  // what the package ships, as this build writes it: the gate does not read a file whose bytes hash to one of these (0.4.0, A)
+  const ship = async (path: string, data: string | Uint8Array) => { const bytes = typeof data === 'string' ? utf8.encode(data) : data; shipped.add(await sha256(bytes)); files.set(path, bytes) }
   const pictures = picturesOver(b.reader, { fetch: b.fetch }, sha256)
-  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(pictures.picture ? { picture: pictures.picture } : {}) })
+  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(apart.size > 0 ? { apart } : {}), ...(pictures.picture ? { picture: pictures.picture } : {}) })
+  const checked = (html: string, file: string) => { try { check(html, file) } catch (e) { throw new Refused(e, html, model, parts) } }
   const body = drawWall(model)
   // the page in its frame, its head written, checked before anything of it is kept
   const sheets = await Promise.all(SHEETS.map(async n => sheetAsWritten(text.decode(await b.asset(n)))))
   const html = writeHead(shellOf(await Promise.all(sheets.map(versionOf))), { ...siteHeadOf(headOf(wall)), ...(b.preview ? { noindex: true } : {}) }).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
-  check(html, 'portal.html')
+  checked(html, 'portal.html')
   const kept = b.preview ? 'members' : 'public'
-  SHEETS.forEach((n, i) => put(`assets/${n}`, sheets[i]!))
-  for (const f of fontsNamedIn(sheets[0]!)) put(`assets/${f}`, await b.asset(`fonts/${f}`))
+  for (const [i, n] of SHEETS.entries()) await ship(`assets/${n}`, sheets[i]!)
+  for (const f of fontsNamedIn(sheets[0]!)) await ship(`assets/${f}`, await b.asset(`fonts/${f}`))
   const wellKnown = wellKnownOf(wall, b.preview)
   put('_headers', wellKnown !== undefined ? `${HEADERS[kept]}${WELL_KNOWN_HEADERS}` : HEADERS[kept])
   if (wellKnown !== undefined) put(WELL_KNOWN, wellKnown)
   put('robots.txt', ROBOTS[kept])
   for (const [path, bytes] of pictures.files) put(path, bytes)
   if (pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
-  if (loadsGlobe(body)) put(GLOBE_PATH, await b.asset('wall-globe.js'))
+  if (loadsGlobe(body)) await ship(GLOBE_PATH, await b.asset('wall-globe.js'))
   // the look: its sheet, the theme's fonts, and the page named with both
   const raw = text.decode(await b.asset('wall.css')), ships = new Set(lookFontsIn(wall.theme, raw)), css = sheetAsWritten(raw, f => ships.has(f))
-  put('assets/wall.css', css)
-  for (const f of lookFontsIn(wall.theme, css)) put(`assets/${f}`, await b.asset(`fonts/${f}`))
+  await ship('assets/wall.css', css)
+  for (const f of lookFontsIn(wall.theme, css)) await ship(`assets/${f}`, await b.asset(`fonts/${f}`))
   let page = wearLookOn(html, wall.theme, wall.mode, await versionOf(css))
   // Explore (LD-2026-077) and the arrangement (Q22): a public page only, never a preview
   if (!b.preview) page = wearDiscover(page, wall)
@@ -67,13 +122,13 @@ export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string
   for (const p of parts) {
     const drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
     const one = boardPageOf(page, body, drawn, `${p.title} · ${wall.copy.title}`)
-    check(one, p.file); put(p.file, one)
+    checked(one, p.file); put(p.file, one)
   }
   // static: the page is the index too, only what it uses stays under assets/, and each kept font's licence goes beside it
   put('index.html', page)
   const used = usedIn(page, rel => { const f = files.get(rel); return f === undefined ? undefined : rel.endsWith('.css') ? text.decode(f) : '' })
   for (const rel of [...files.keys()]) if (rel.startsWith('assets/') && !used.has(rel)) files.delete(rel)
   const fonts = [...files.keys()].filter(rel => rel.startsWith('assets/') && rel.endsWith('.woff2'))
-  for (const l of new Set(fonts.map(rel => LICENCE_OF(rel.slice('assets/'.length))))) put(`assets/${l}`, await b.asset(`fonts/${l}`))
-  return { files, warnings: warningsOf(wall, bare) }
+  for (const l of new Set(fonts.map(rel => LICENCE_OF(rel.slice('assets/'.length))))) await ship(`assets/${l}`, await b.asset(`fonts/${l}`))
+  return { files, warnings: warningsOf(wall, bare), shipped }
 }

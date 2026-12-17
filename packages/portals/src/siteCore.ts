@@ -196,6 +196,8 @@ export const picturesLeft = (file: string, n: number): string => `${file}: ${n =
 export interface Reading {
   repo: string; wall: WallConfig; audience: 'public' | 'members'; preview: boolean
   fetch: typeof fetch; reader: WallDeps['reader']; names?: WallDeps['names']; index?: WallDeps['index']; funding?: WallDeps['funding']
+  /** Items to leave out for being drawn beside another (0.4.0, side by side): the in-memory build's. */
+  apart?: WallDeps['apart']
   disk?: DiskSources; picture?: WallDeps['picture']
   /** A preview without an index leaves out the boards that read one (Catalunya 13): the command's and the in-memory build's. */
   leaveUnindexed?: true
@@ -207,7 +209,7 @@ export async function readSite(r: Reading): Promise<{ model: WallModel; parts: W
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
   const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}) }
-  const reading = { fetch: r.fetch, reader: r.reader, ...(r.names ? { names: r.names } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
+  const reading = { fetch: r.fetch, reader: r.reader, ...(r.apart ? { apart: r.apart } : {}), ...(r.names ? { names: r.names } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
   const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   return { model, parts, bare }

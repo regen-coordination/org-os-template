@@ -7,15 +7,20 @@
  *  A build draws only a wall in one of the six looks: the Hub's own skins are drawn by the Hub. A page that draws notes is
  *  built only with a names list (`--names`), which the build checks every title and every page against (names.ts). It
  *  prints counts and file names only, never a person nor what the names list holds. */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
 import { parseWallConfig, type WallConfig } from './shape.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal } from './new.ts'
-import { buildSite } from './build.ts'
-import { engineWriter, listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
-import { namesCountOf, pagePlacesOf, pageProblemsOf, placesSaid, readNames, titleRuleOf, type PeopleFile } from './names.ts'
+import { buildInMemory } from './memory.ts'
+import { DISK } from './disk.ts'
+import { writeThroughGate } from './gateWrite.ts'
+import { GateRefusal } from './gate.ts'
+import { listFiles, wellKnownElsewhereOf } from './site.ts'
+import { finderOf, namesCountOf, pageCheckOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
@@ -31,6 +36,13 @@ export const USAGE = `usage: portals new <name> --starter <group|project|network
 /** What the command writes to: its two streams, the folder it was run in, and, for tests, how the reader connects. */
 export interface Io { out: (line: string) => void; err: (line: string) => void; cwd: string; reader?: ReaderDeps; fetch?: typeof fetch; now?: () => string }
 
+/** The package's assets/, which the build is handed by path. */
+const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
+/** The build line for side by side (0.4.0, GATE.md 3c): how many items were left out for being drawn beside another; a
+ *  count, never a name; nothing when none. */
+export const apartLine = (n: number): string | undefined => n === 0 ? undefined
+  : n === 1 ? '1 item left out for being drawn beside another: the two together would name somebody on the names list'
+  : `${n} items left out for being drawn beside another: each pair together would name somebody on the names list`
 class Refused extends Error {}
 const refuse = (why: string): never => { throw new Refused(why) }
 
@@ -66,21 +78,19 @@ async function build(rest: string[], io: Io): Promise<void> {
   if (wall.audience === 'members') refuse(`${wall.file} is a members portal: this command builds the public view only`)
   // the group's own list, when it gives one: every title is checked against it, and every page before it is written
   const people: PeopleFile | undefined = f.v.names !== undefined ? readNames(resolve(io.cwd, f.v.names)) : undefined
-  // which file and which kind of place, and how many; never the name (0.3.1, item B)
-  const check = (html: string, file = 'portal.html') => {
-    if (!people || pageProblemsOf(people, html).length === 0) return
-    const where = placesSaid(pagePlacesOf(people, html))
-    refuse(`a page would name somebody on the names list: site/${file}, ${where}. The build stops there, and a board's own page found after the page was written leaves it in the out folder: empty that folder before you build again. Change the words or the link that hold the name`)
-  }
+  // which file and which kind of place, and how many; never the name (0.3.1, item B). Every file of the build is read so
+  // before any is written, and a refused build writes nothing (0.4.0, the gate)
+  const check = (text: string, file = 'portal.html'): void => { if (people) pageCheckOf(people)(text, file) }
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined
   const index = f.v.index !== undefined ? openIndex(resolve(io.cwd, f.v.index), leaveOff ? { leaveOff } : {}) : undefined
   const preview = f.on.has('preview')
-  const wellKnown = wellKnownOf(wall, preview)
-  const writer = engineWriter({ out, audience: 'public', preview, static: true, check, ...(wellKnown !== undefined ? { wellKnown } : {}) })
-  const { warnings } = await buildSite({ repo, wall, audience: 'public', preview, leaveUnindexed: true, out, writer, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), static: true, ...(people ? { names: () => titleRuleOf(people) } : {}), ...(index ? { index } : {}) })
+  const { files: set, warnings, shipped, apart } = await buildInMemory({ repo, disk: DISK, wall, preview, leaveUnindexed: true, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), check, asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))), ...(people ? { names: () => titleRuleOf(people), finder: finderOf(people) } : {}), ...(index ? { index } : {}) })
+  try { await writeThroughGate(out, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') }) } catch (e) { throw e instanceof GateRefusal ? new Error(e.message) : e }
   for (const w of warnings) io.err(`note: ${w}`)
   const files = listFiles(out)
   io.out(`built ${preview ? 'a preview of ' : ''}${wall.file}: ${files.length} files in ${f.v.out}${preview ? ' (a preview: not to be indexed)' : ''}`)
+  const beside = apartLine(apart)
+  if (beside) io.out(beside)
   const elsewhere = wellKnownElsewhereOf(wall, preview)
   if (elsewhere) io.out(wordsOf(wall.lang).wellKnownElsewhere(elsewhere.at, elsewhere.holds))
   // how many names and handles the titles and pages were checked against: a count, never what the list holds
@@ -132,10 +142,9 @@ function newCommand(rest: string[], io: Io): void {
 }
 
 /** A tile of a finished build: its out folder is made when it is not there, as a build's is; one already there must be empty. */
-function tile(rest: string[], io: Io): void {
+async function tile(rest: string[], io: Io): Promise<void> {
   const t = parseTileArgs(rest, USAGE), out = resolve(io.cwd, t.out)
-  if (!existsSync(out)) mkdirSync(out, { recursive: true })
-  for (const l of writeTile({ ...t, build: resolve(io.cwd, t.build), out }, io.now?.())) io.out(l.replace(out, t.out))
+  for (const l of await writeTile({ ...t, build: resolve(io.cwd, t.build), out, ...(t.names !== undefined ? { names: resolve(io.cwd, t.names) } : {}) }, io.now?.())) io.out(l.replace(out, t.out))
 }
 
 function publish(rest: string[], io: Io): void {
@@ -162,7 +171,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
   try {
     if (verb === 'build') await build(rest, io)
     else if (verb === 'new') newCommand(rest, io)
-    else if (verb === 'tile') tile(rest, io)
+    else if (verb === 'tile') await tile(rest, io)
     else if (verb === 'publish') publish(rest, io)
     else if (verb === undefined || verb === '--help' || verb === 'help') { io.out(USAGE); return verb === undefined ? 2 : 0 }
     else { io.err(`no command "${verb}"\n${USAGE}`); return 2 }

@@ -14,8 +14,8 @@
  *  a file whose path has a part that starts with a dot is left out and said; a file of a kind not below is refused, as
  *  is a path a tile cannot hold as written. A tile runs sealed: what it hands a reader reaches its author except in
  *  Chromium, where containment is complete (Web Tiles: execution contexts). */
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, sep } from 'node:path'
 import { drislCid, parseCid, rawCid } from './drisl.ts'
 
 export const TILE_TYPE = 'ing.dasl.masl'
@@ -91,16 +91,31 @@ export function snapshotOf(dir: string, o: SnapshotOptions): Snapshot {
   return { record: { $type: TILE_TYPE, cid: drislCid(tile), tile, createdAt: o.createdAt }, blobs, left }
 }
 
-/** The build in `dir` as a tile, written into `out`, an empty folder outside the build: `record.json`, the record as it
- *  would be written, and `blobs/<cid>`, each blob's bytes as they would be uploaded. Nothing is sent anywhere. */
+/** What the gate reads of a tile before it is written (0.4.0): every file it packs, by its path in the build, and its
+ *  record as `record.json`. */
+export function tileSetOf(dir: string, o: SnapshotOptions): Map<string, Uint8Array> {
+  const build = realpathSync(dir), set = new Map(readBuild(build).files.map(f => [f.path, f.bytes] as const))
+  set.set('record.json', new TextEncoder().encode(`${JSON.stringify(snapshotOf(build, o).record, null, 2)}\n`))
+  return set
+}
+
+/** The build in `dir` as a tile, written into `out`, an empty folder outside the build (made when it is not there):
+ *  `record.json`, the record as it would be written, and `blobs/<cid>`, each blob's bytes as they would be uploaded.
+ *  Nothing is sent anywhere. It is written into a fresh folder beside `out` and moved into place in one move, so a fault
+ *  on the way leaves nothing; the gate, where there is one, has read `tileSetOf` before (0.4.0). */
 export function writeSnapshot(dir: string, out: string, o: SnapshotOptions): { record: TileRecord; left: string[] } {
-  const build = realpathSync(dir), into = realpathSync(out)
+  const build = realpathSync(dir)
+  const there = existsSync(out), into = there ? realpathSync(out) : join(realpathSync(dirname(out)), basename(out))
   if (into === build || into.startsWith(build + sep)) throw new Error(`${out}: inside the build; a tile is written outside what it packs`)
-  if (readdirSync(into).length > 0) throw new Error(`${out}: not empty; a tile is written into an empty folder of its own`)
+  if (there && readdirSync(into).length > 0) throw new Error(`${out}: not empty; a tile is written into an empty folder of its own`)
   const { record, blobs, left } = snapshotOf(build, o)
-  mkdirSync(join(into, 'blobs'))
-  for (const [cid, bytes] of blobs) writeFileSync(join(into, 'blobs', cid), bytes)
-  writeFileSync(join(into, 'record.json'), `${JSON.stringify(record, null, 2)}\n`)
+  const fresh = mkdtempSync(join(dirname(into), `.${basename(into)}-`))
+  try {
+    mkdirSync(join(fresh, 'blobs'))
+    for (const [cid, bytes] of blobs) writeFileSync(join(fresh, 'blobs', cid), bytes)
+    writeFileSync(join(fresh, 'record.json'), `${JSON.stringify(record, null, 2)}\n`)
+    renameSync(fresh, into)
+  } catch (e) { rmSync(fresh, { recursive: true, force: true }); throw e }
   return { record, left }
 }
 

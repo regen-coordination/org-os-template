@@ -122,7 +122,7 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
-  if (argv[0] === 'tile') { for (const l of writeTile(parseTileArgs(argv.slice(1)))) console.log(l); return }
+  if (argv[0] === 'tile') { for (const l of await writeTile(parseTileArgs(argv.slice(1)))) console.log(l); return }
   if (argv[0] === 'new') {
     const n = parseNewArgs(argv.slice(1))
     const { newPortal } = await import('@org-os/portals/new')

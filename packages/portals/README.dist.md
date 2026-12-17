@@ -112,9 +112,8 @@ network. Change its `theme:` line to wear another.
 
 ## What the command refuses
 
-It says why and exits 1 (2 for a command it does not understand). A refusal found before the build begins to write leaves
-nothing; one found while it writes, such as a board's own page that would name somebody on the names list, can leave a
-partly written `<out>/site/`: empty that folder before you build again. It refuses:
+It says why and exits 1 (2 for a command it does not understand). A refused build writes nothing: every file of it
+is read for the names list before any is written, and `<out>` is left as it was. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), a page with
