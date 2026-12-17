@@ -2,7 +2,8 @@
 # built page. The two invented pages in .github/portal-proof are built at the base named in BASE and at the commit under
 # this one, each from its own fresh install, and every file of the two builds is compared; the tip is built twice as a
 # control. Build only: no secret, no registry, nothing published, no address outside GitHub and npm.
-# gate-4's ONE NAMED CHANGE (product architect, 17 Dec 2026, 'BOTH PROOFS RED'): the rkc page's public build is handed the
+# gate-4's and gate-5's ONE NAMED CHANGE (product architect, 17 Dec 2026, 'BOTH PROOFS RED', 'BYTE PROOF gate-4 RED'): every
+# build of the rkc page (preview, public, and name-in-json.sh's) is handed the
 # fixture's EMPTY leave-off list (nobody has asked), at BOTH commits, since 0.4.0 refuses a public page that reads groups'
 # pages without one. 0.3.2's script takes the flag as is: it reads the list only to open an index, and this build gives
 # none, so its build is what it was. The compare keeps no allowance.
@@ -40,7 +41,7 @@ jobs:
         run: |
           F="$GITHUB_WORKSPACE/.github/portal-proof"
           pages() {
-            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static --leave-off "$F/rkc/leave-off.json"
             npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net" --audience public --preview --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
             # 0.3.1 (p7D, 16 Dec 2026): the public pair, the gate, with no allowance at all
             npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc-pub" --audience public --static --leave-off "$F/rkc/leave-off.json"

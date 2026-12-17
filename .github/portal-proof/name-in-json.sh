@@ -15,7 +15,7 @@ sed -i.bak "s|  put('site/api/portal.json', json)|  put('site/api/portal.json', 
 grep -q '"proof":"Wren Halvorsen"' "$E" && grep -q '"proof":"Wren Halvorsen"' "$H" || { echo "the fault was not made"; exit 1; }
 mkdir -p "$T/out"
 set +e
-( cd "$A" && npx tsx scripts/portal.ts build rkc-full --repo "$T/repo" --out "$T/out" --audience public ) > "$T/said.txt" 2>&1
+( cd "$A" && npx tsx scripts/portal.ts build rkc-full --repo "$T/repo" --out "$T/out" --audience public --leave-off "$T/repo/leave-off.json" ) > "$T/said.txt" 2>&1
 code=$?
 set -e
 cp "$T/engine-site.ts.keep" "$E"; cp "$T/hub-site.ts.keep" "$H"; rm -f "$E.bak" "$H.bak"
