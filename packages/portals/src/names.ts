@@ -8,7 +8,7 @@ export * from './nameRules.ts'
 /** Reads `--names <file>`. A list that cannot be read is no check at all, so the build stops. */
 export function readNames(path: string): PeopleFile {
   let text: string
-  try { text = readFileSync(path, 'utf8') } catch { throw new Error(`the list given with --names cannot be read (${path}): write it first, one name or @handle a line that no title may show; an empty file checks against none`) }
+  try { text = readFileSync(path, 'utf8') } catch { throw new Error(`the list given with --names cannot be read (${path}): write it first, one name or @handle a line that nothing the build writes may show, and a line never: <word> for a word that must never show; an empty file checks against none`) }
   return peopleOfNames(text)
 }
 

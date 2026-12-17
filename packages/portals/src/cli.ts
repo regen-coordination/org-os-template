@@ -131,7 +131,7 @@ export function buildLine(name: string, starter: string, o: { account?: string; 
   // every starter's first build is a preview, marked on its page; the public build is asked for by leaving --preview out (0.3.1, item G)
   parts.push('--preview')
   then.unshift('This builds a preview, marked on its page and never published; the public build is the same line without --preview.')
-  return { line: parts.join(' '), then: ['names.txt holds one name or @handle a line that no title may show, and stays on this machine; an empty file checks against none.', ...then] }
+  return { line: parts.join(' '), then: ['names.txt holds one name or @handle a line that nothing the build writes may show, and stays on this machine; an empty file checks against none.', ...then] }
 }
 
 function newCommand(rest: string[], io: Io): void {

@@ -26,7 +26,7 @@ export type { IndexReader }
  *  stops the build saying which flag it needs. */
 /** Whether a note's title may be drawn. Whoever builds hands it in (the Hub's comes from its instance's people file,
  *  admin's server/portal/v2/titles.ts): the engine never reads a people file (line d, step 5). */
-export type NameCheck = (title: string | undefined) => boolean
+export type NameCheck = ((title: string | undefined) => boolean) & { /** Which entries of the list a text holds, as a refusal says them. */ where?: (text: string) => string }
 
 /** The sources that read an org-os folder's own files (0.2.0, item 2): handed in, so that what draws a page imports nothing
  *  of Node. The Node entry (wall.ts) hands the engine's own (disk.ts); a browser has none, and a board that reads one is
@@ -425,7 +425,13 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (missing > 0) deps.say?.(`test_accounts names ${missing} account${missing === 1 ? '' : 's'} the reading does not hold`)
   }
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
-  for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= nameCheck())(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
+  // its refusal says the note's place in the file and which line of the list it met, never the words (0.4.1, swarm A3 2)
+  ;(config.shelves ?? []).forEach((x, i) => x.notes.forEach((n, j) => {
+    if (!n.caveat) return
+    const at = `${config.file}: shelves ${i + 1}, note ${j + 1}: a note's caveat`
+    if (!(may ??= nameCheck())(n.caveat)) throw new PortalConfigError(`${at} names somebody on the names list${may.where?.(n.caveat) ?? ''}: it is not shown`)
+    if (statesAmount(n.caveat)) throw new PortalConfigError(`${at} states an amount: it is not shown`)
+  }))
   const leftUnindexed: string[] = []
   // a calendar and a repository are read through the account reader's guard, as an account is (0.4.1, item 1)
   const guard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }

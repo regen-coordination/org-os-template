@@ -70,7 +70,7 @@ describe('the engine\'s wall and its name check', () => {
 
   it('a caveat in the file that the check refuses stops the build; one it lets through does not', async () => {
     const shelves = (caveat: string) => parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nshelves: ${JSON.stringify([{ name: 'Soil', notes: [{ title: 'Soil notes', library: 'Example Library', how: 'site', read: '2026-11-28', href: 'https://library.example.org/soil', caveat }] }])}\nboards:\n  - { kind: collections, source: { shelves: true } }\n`, 'x')
-    await expect(buildWall(repo(), shelves('Read with Ada Quillfeather.'), deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } }))).rejects.toThrow('a note\'s caveat names somebody, or states an amount: it is not shown')
+    await expect(buildWall(repo(), shelves('Read with Ada Quillfeather.'), deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } }))).rejects.toThrow('a note\'s caveat names somebody on the names list: it is not shown')
     await expect(buildWall(repo(), shelves('Read from one farm only.'), deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } }))).resolves.toBeDefined()
   })
 })

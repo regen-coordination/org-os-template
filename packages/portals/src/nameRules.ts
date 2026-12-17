@@ -9,8 +9,8 @@ import { handlesOf, nameFinder, namesOf, pageNameProblems } from './showRule.ts'
 
 /** What the checks read of a people file: the Hub's file, or a list read into its shape. */
 export interface PeopleFile { people: { handle: string; title: string; full_name?: string; aliases?: string[] }[]; /** Words that must never show, one word included (0.4.0). */ never?: string[] }
-/** Whether a note's title may be drawn. */
-export type TitleRule = (title: string | undefined) => boolean
+/** Whether a note's title may be drawn; `where` says which entries of the list a text holds, as a refusal says them. */
+export type TitleRule = ((title: string | undefined) => boolean) & { where?: (text: string) => string }
 
 /** A list of names, as a people file: each line a name, a handle where it begins with `@`, and a word that must never
  *  show where it begins with `never:` (0.4.0, ruled 16 Dec 2026: one file, the mark a word). */
@@ -51,7 +51,13 @@ export const finderOf = (file: PeopleFile): ((text: string | undefined) => boole
 
 export function titleRuleOf(file: PeopleFile): TitleRule {
   const finds = finderOf(file)
-  return title => title !== undefined && !finds(title)
+  return Object.assign((title: string | undefined) => title !== undefined && !finds(title), { where: (text: string) => entriesWhere(file, text) })
+}
+
+/** Which entries of a list a text holds, as a refusal says them: a names file by its lines, a people file by its entries
+ *  (0.4.1: a caveat's refusal says it too). */
+export function entriesWhere(file: PeopleFile, text: string): string {
+  return entryLines.has(file) ? entriesSaid(entriesHitOf(file, text), 'the list\'s', 'line', 'lines') : entriesSaid(entriesHitOf(file, text), 'the people file\'s', 'entry', 'entries')
 }
 
 /** How many of a list's entries are looked for (a name of more than one word, or a handle), how many are words that must

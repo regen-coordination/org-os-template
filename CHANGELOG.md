@@ -77,6 +77,10 @@ Changed:
   a preview too. A page made in memory or in a browser takes a way to open the index (`openIndex`) in place of an index
   already open, and opens it once with the list it was given, so a caller hands the list once (the one thing left, 0.4.0's
   finding). The Hub still hands the two side by side, opened with the same list, and the compare guards it.
+- Changed: a note's caveat refused for a listed name says which line of the list it met (or, from a people file, which
+  entry), by its number, never its words, and the note's place in the file (`shelves 1, note 2`); a caveat that states an
+  amount is its own refusal. The README's sentence widens back: a refused build says which line of the list it met. The
+  older "a line that no title may show" in the command's words says what the README says: nothing the build writes.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
