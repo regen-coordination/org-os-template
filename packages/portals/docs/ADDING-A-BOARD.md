@@ -40,6 +40,10 @@ own; no person. The reason ships with the show rule's wording where the show rul
 `src/wallCore.ts` reads it through its source and asks for the name check before anything is read; what the check leaves
 out is counted in the build's words, never named. `src/page/WallPage.tsx` draws each variant (and decides `TEXT_FIRST`:
 whether a row leads with its text). These two are the portals lead's: bring a change in them through the architect first.
+Anything a board fetches or copies for an item (a picture, a preview, a page it opens) happens after leave-off and the
+membrane have dropped what they drop: an item a group asked to be left off, or one the membrane leaves out, is never read,
+and its picture is never opened. The gallery's build test (`tests/v2/gallery.build.test.ts`) gives the invented world a
+leave-off list with one such item, whose picture is not there, so a board that read it first fails it.
 Nothing a page did not draw before may change by a byte: the byte proofs stay as they are, or the commit names the
 difference and its Fixed line says why.
 
