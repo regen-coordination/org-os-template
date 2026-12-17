@@ -142,7 +142,7 @@ function newCommand(rest: string[], io: Io): void {
   const repo = resolve(io.cwd, f.v.repo ?? '.')
   const path = newPortal(repo, f.name!, f.v.starter!, f.v.account)
   io.out(`wrote ${path}: nothing is committed`)
-  io.out('Its lines in quotes are the starter\'s own words, for the group to write over: a build says where they are still.')
+  io.out('Its words a page shows (the copy, each board\'s heading and lead, its lines and written items) are the starter\'s own, for the group to write over: a build says where they are still.')
   const { line, then } = buildLine(f.name!, f.v.starter!, { ...(f.v.account !== undefined ? { account: f.v.account } : {}), ...(f.v.repo !== undefined ? { repo: f.v.repo } : {}) })
   io.out('build it with:')
   io.out(`  ${line}`)

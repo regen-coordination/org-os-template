@@ -20,10 +20,10 @@ export function starterFileOf(starter: string, account?: string): string {
 
 /** Where a portal file still holds its starter's own words (0.4.1, E): the places (`copy.headline`,
  *  `boards[1].source.list[0].text`) whose words equal the starter's at the same place. Words a page shows only (copy, a
- *  board's heading and lead, a written item's title, text and caption); a starter's line with the group's name in it is
+ *  board's heading and lead, a standing board's today and next lines, a written item's title, text and caption); a starter's line with the group's name in it is
  *  the group's already. Places only, never the words. */
 export function starterWordsLeft(fileText: string, starterTexts: readonly string[]): string[] {
-  const SHOWN = /^(copy\.[a-z_]+|boards\[\d+\]\.(heading|lead)|boards\[\d+\]\.source\.list\[\d+\]\.(title|text|caption))$/
+  const SHOWN = /^(copy\.[a-z_]+|boards\[\d+\]\.(heading|lead)|boards\[\d+\]\.(today|next)\[\d+\]|boards\[\d+\]\.source\.list\[\d+\]\.(title|text|caption))$/
   const at = (v: unknown, path: string, out: Map<string, string>): Map<string, string> => {
     if (typeof v === 'string') { if (SHOWN.test(path)) out.set(path, v) }
     else if (Array.isArray(v)) v.forEach((x, i) => at(x, `${path}[${i}]`, out))
@@ -39,7 +39,7 @@ export function starterWordsLeft(fileText: string, starterTexts: readonly string
 
 /** The line a build says while a file still holds its starter's words: how many places and which, never the words. */
 export const starterWordsLine = (file: string, places: readonly string[]): string | undefined => places.length === 0 ? undefined
-  : `${file} still holds the starter's words in ${places.length} ${places.length === 1 ? 'place' : 'places'} (${places.slice(0, 5).join(', ')}${places.length > 5 ? ', …' : ''}): a page shows them as written, so write the group's own before it is published`
+  : `${file} still holds the starter's words in ${places.length} ${places.length === 1 ? 'place' : 'places'}${places.length > 5 ? `, the first five: ${places.slice(0, 5).join(', ')}, and ${places.length - 5} more` : ` (${places.join(', ')})`}: a page shows them as written, so write the group's own before it is published`
 
 /** A starter file's text for `name`, and the account where the group's is drawn from one. */
 export function fillStarter(text: string, name: string, account?: string): string {

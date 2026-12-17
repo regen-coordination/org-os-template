@@ -57,11 +57,29 @@ describe('a page made in memory takes the list once and opens the index with it'
   it('its index is an opener, handed the build\'s own list, once', async () => {
     const asked: unknown[] = []
     const opened = await buildInMemory({ wall: WALL, preview: true, fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, asset: async () => new Uint8Array(), leaveOff: LIST,
-      openIndex: o => { asked.push(o.leaveOff); return openIndex(snapshot(), o) } }).catch(e => e)
+      openIndex: o => { asked.push(o.leaveOff); return openIndex(snapshot(), o) } })
     expect(asked).toEqual([LIST])
-    expect(String(opened)).not.toContain(OTHER)
+    expect([...opened.files.keys()]).toContain('index.html')
     // @ts-expect-error: an index already open is not taken beside the list any more
     const typed: Parameters<typeof buildInMemory>[0] = { wall: WALL, fetch: fetch, reader: {} as never, asset: async () => new Uint8Array(), index: openIndex(snapshot()) }
     expect(typed).toBeDefined()
+  })
+})
+
+/** Swarm F2 on 0.4.1's E (17 Dec 2026): what a starter puts where a page shows it, said by its place; the line says
+ *  which places when there are more than five, and how many it does not name. */
+import { readFileSync } from 'node:fs'
+import { starterWordsLeft, starterWordsLine, fillStarter } from '../../src/starter.ts'
+describe('the starter words a build still finds', () => {
+  const project = readFileSync(new URL('../../starters/project.yaml', import.meta.url), 'utf8')
+  it('a standing board\'s today and next lines are starter words where a page shows them', () => {
+    const left = starterWordsLeft(fillStarter(project, 'Tidepool'), [project])
+    expect(left.filter(p => /\.today\[0\]$/.test(p))).toHaveLength(1)
+    expect(left.filter(p => /\.next\[0\]$/.test(p))).toHaveLength(1)
+  })
+  it('more than five places: the first five named, and how many more', () => {
+    const places = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    expect(starterWordsLine('portals/x.yaml', places)).toContain('in 7 places, the first five: a, b, c, d, e, and 2 more')
+    expect(starterWordsLine('portals/x.yaml', places.slice(0, 2))).toContain('in 2 places (a, b)')
   })
 })

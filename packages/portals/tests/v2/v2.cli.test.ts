@@ -383,7 +383,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
   it('a build says where the starter\'s own words are still in the file, by place, never the words; `new` says they are there (0.4.1, E)', async () => {
     const d = empty(), { io: o, said } = io(d)
     expect(await run(['new', 'tidepool', '--starter', 'library'], o)).toBe(0)
-    expect(said.out.some(l => /the starter's own words/.test(l)), said.out.join('\n')).toBe(true)
+    expect(said.out.some(l => /Its words a page shows .* are the starter's own, for the group to write over/.test(l)), said.out.join('\n')).toBe(true)
     writeFileSync(join(d, 'names.txt'), '')
     const left = async () => {
       const { io: b, said: s } = io(d)
@@ -392,7 +392,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
       return line
     }
     const first = await left()
-    expect(first).toMatch(/still holds the starter's words in (\d+) places \(copy\.eyebrow, copy\.headline, /)
+    expect(first).toMatch(/still holds the starter's words in (\d+) places(, the first five: | \()copy\.eyebrow, copy\.headline, /)
     expect(first).not.toContain('One sentence')
     const n = Number(/in (\d+) places/.exec(first!)![1])
     const file = join(d, 'portals', 'tidepool.yaml')

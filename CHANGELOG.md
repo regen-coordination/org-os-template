@@ -42,8 +42,9 @@ Changed:
 - Changed: the command's and the browser's public build of a page that draws groups that did not ask to be on it, with
   no `leave_off`, is refused, nothing written; its preview is built. The Hub's build still warns, and its publishing
   refuses it, as before.
-- A build says where its portal file still holds the starter's own words (how many places and which, never the
-  words), and `portals new` says they are there to be written over.
+- A build says where its portal file still holds the starter's own words (how many places and which, the first five
+  past five with how many more, never the words), a standing board's today and next lines among them, and `portals
+  new` says which words a page shows are there to be written over.
 - The README says how a group with no people file writes its names list, and that an empty list checks against none.
 - Added: an invented sample snapshot ships in the package (`samples/snapshot`, made by `scripts/sample-snapshot.mjs`,
   every group, record and address made up, on `.example` names). Marked `sample: true`, it is taken in a preview only and
