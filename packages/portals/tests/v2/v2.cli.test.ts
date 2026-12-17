@@ -269,7 +269,8 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
   const argv = (line: string, give: Record<string, string> = {}) => { let l = line; for (const [k, v] of Object.entries(give)) l = l.replace(k, v); expect(l).not.toMatch(/<[^>]+>/); return l.split(' ').slice(1) }
   const empty = () => mkdtempSync(join(tmpdir(), 'portals-qs-'))
   /** An invented index snapshot that holds nothing, and a keeper's leave-off list that asks for nothing. */
-  const index = () => { const d = empty(); writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: {} })); return d }
+  // read on the test's own clock, the one the command is given (it reads a snapshot's age by it: swarm F3, 2)
+  const index = () => { const d = empty(); writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ readAt: '2026-12-16T00:00:00.000Z', accounts: [], files: {} })); return d }
   const leaveOff = () => { const f = join(empty(), 'leave-off.json'); writeFileSync(f, JSON.stringify({ dids: [], sites: [] })); return f }
   /** An invented account with no notes and no profile: its DID document and an empty PDS. */
   const account = { lookup: async () => ['93.184.216.34'], fetchImpl: (async (url: string) => {

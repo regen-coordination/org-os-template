@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +7,7 @@ import { run, type Io } from '@org-os/portals/cli'
 import { openIndex } from '../../src/sources/index.ts'
 import { listFiles } from '../../src/site.ts'
 import { sampleFiles } from '../../scripts/sample-snapshot.mjs'
+import { SAMPLE_SNAPSHOT_SHA256 } from '../../src/indexMade.ts'
 import { mkdtempSync } from './made.ts'
 
 /** 0.4.1, item I (p7D, 17 Dec 2026): the invented sample snapshot the package ships at samples/snapshot/. Marked
@@ -45,6 +47,8 @@ describe('the sample snapshot', () => {
   })
   it('(3) a preview of the network starter draws from it, every page carrying the preview\'s own mark once, nothing extra', async () => {
     const d = await folder(), { io: o, said } = io(d)
+    // the command reads the snapshot's age by its own clock: years after the sample was made, it is still taken (swarm F3, 2)
+    o.now = () => new Date(LATER).toISOString()
     expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--leave-off', 'off.json', '--index', SAMPLE, '--preview'], o), said.err.join('\n')).toBe(0)
     const out = join(d, 'out', 'site')
     expect(all(out)).toContain('Kelp Commons')
@@ -62,7 +66,21 @@ describe('the sample snapshot', () => {
   it('(2) the names check runs over it like any other: a listed name from it is in no file of the preview', async () => {
     const d = await folder(); writeFileSync(join(d, 'names.txt'), 'Marsh Hall\n')
     const { io: o } = io(d)
-    await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--leave-off', 'off.json', '--index', SAMPLE, '--preview'], o)
-    if (existsSync(join(d, 'out', 'site'))) expect(all(join(d, 'out', 'site'))).not.toContain('Marsh Hall')
+    // the build must happen for the check to mean anything (swarm F3, 1): Marsh Hall is left out, the rest is drawn
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--leave-off', 'off.json', '--index', SAMPLE, '--preview'], o)).toBe(0)
+    expect(all(join(d, 'out', 'site'))).toContain('Kelp Commons')
+    expect(all(join(d, 'out', 'site'))).not.toContain('Marsh Hall')
+  })
+  it('the exemption is the shipped sample\'s alone, by the sha256 of its snapshot.json (SWARM F3, RULED)', () => {
+    expect(createHash('sha256').update(readFileSync(join(SAMPLE, 'snapshot.json'))).digest('hex')).toBe(SAMPLE_SNAPSHOT_SHA256)
+  })
+  it('a snapshot marked sample by hand is held to 14 days, in a preview too, and says why', () => {
+    const marked = mkdtempSync(join(tmpdir(), 'portals-marked-')); cpSync(SAMPLE, marked, { recursive: true })
+    const meta = JSON.parse(readFileSync(join(marked, 'snapshot.json'), 'utf8')); meta.accounts = meta.accounts.slice(1)
+    writeFileSync(join(marked, 'snapshot.json'), JSON.stringify(meta))
+    expect(meta.sample).toBe(true)
+    const ix = openIndex(marked, { now: LATER })
+    expect(ix.sample).toBeUndefined()
+    expect(() => ix.certified?.('groups', 10)).toThrow(/days old; at most 14\. It says it is a sample, but it is not this package's sample, so its age is asked as any snapshot's/)
   })
 })

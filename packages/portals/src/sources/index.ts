@@ -53,7 +53,8 @@ const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
 /** A snapshot folder as the network tab writes one (snapshot.json: the accounts, the reading and a sha256 per
  *  file; records/<collection>.json): every file checked against its sum before anything is read. */
 function readSnapshot(dir: string) {
-  const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { sample?: boolean; readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
+  const raw = readFileSync(join(dir, 'snapshot.json'))
+  const meta = JSON.parse(raw.toString('utf8')) as { sample?: boolean; readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
   const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
   const more: Record<string, any> = {}
   for (const [rel, sum] of Object.entries(meta.files ?? {})) {
@@ -66,20 +67,23 @@ function readSnapshot(dir: string) {
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
   const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false || saysNobody(a) ? { connect: false } : {}) }))
-  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, sample: meta.sample === true }
+  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, ...sampleOf(meta.sample === true, createHash('sha256').update(raw).digest('hex')) }
 }
+/** A snapshot marked a sample is the shipped sample only when its file is that one, by its sha256; marked and not it, it
+ *  is held to the age rule as any, and the refusal says why (swarm F3, ruled 17 Dec 2026). */
+const sampleOf = (marked: boolean, sha: string): { sample: boolean; handMarked: boolean } => ({ sample: marked && sha === SAMPLE_SNAPSHOT_SHA256, handMarked: marked && sha !== SAMPLE_SNAPSHOT_SHA256 })
 
 const MAX_AGE_DAYS = 14
 /** The snapshot's other readings, each item through the membrane. A reading older than 14 days is refused rather than
  *  shown: a group that asked to be left off after it was read would still be on it (READS.md §4). */
-function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number, tests: readonly string[] = [], W: Words = WORDS.en, sample = false): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
+function readsOf(more: Record<string, any>, readAt: string, now: number, off: Off, roster: number, tests: readonly string[] = [], W: Words = WORDS.en, sample = false, handMarked = false): Pick<IndexReader, 'certified' | 'library' | 'counts' | 'at'> & { fresh: () => void } & ThisType<IndexReader> {
   // a sample's age is not asked: it is taken in a preview only, and a public build refuses it (0.4.1, item I)
   const fresh = () => {
     if (sample) return
     const at = Date.parse(readAt)
     if (Number.isNaN(at) || at - now > 86_400_000) throw new PortalConfigError('the snapshot has no date: read the network again')
     const days = Math.floor((now - at) / 86_400_000)
-    if (days > MAX_AGE_DAYS) throw new PortalConfigError(`the snapshot is ${days} days old; at most ${MAX_AGE_DAYS}. Read the network again`)
+    if (days > MAX_AGE_DAYS) throw new PortalConfigError(`the snapshot is ${days} days old; at most ${MAX_AGE_DAYS}.${handMarked ? ' It says it is a sample, but it is not this package\'s sample, so its age is asked as any snapshot\'s.' : ''} Read the network again`)
   }
   const list = (v: unknown): any[] => (Array.isArray(v) ? v : [])
   // asked of everything the reading holds before any of it is drawn: where it can't be told, nothing is built
@@ -123,7 +127,7 @@ function readsOf(more: Record<string, any>, readAt: string, now: number, off: Of
 
 /** Where an index and its snapshot are made, said the one way by the refusal and the README (0.3.1, the commons pilot). */
 export { INDEX_MADE } from '../indexMade.ts'
-import { INDEX_MADE } from '../indexMade.ts'
+import { INDEX_MADE, SAMPLE_SNAPSHOT_SHA256 } from '../indexMade.ts'
 
 /** An index folder (members.json and data/index.sqlite, as the network repository keeps it), the sqlite file, or a
  *  snapshot folder (snapshot.json and records/). */
@@ -132,7 +136,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   if (existsSync(join(path, 'snapshot.json'))) {
     const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
     const make = (tests: readonly string[], W: Words): IndexReader => {
-    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests, W, s.sample)
+    const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests, W, s.sample, s.handMarked)
     const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W)
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }

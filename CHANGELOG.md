@@ -49,10 +49,12 @@ Changed:
 - The README says how a group with no people file writes its names list, and that an empty list checks against none.
 - Added: an invented sample snapshot ships in the package (`samples/snapshot`, made by `scripts/sample-snapshot.mjs`,
   every group, record and address made up, on `.example` names). Marked `sample: true`, it is taken in a preview only and
-  its age is not asked; a public build refuses it in one sentence, whatever else is given. An unmarked snapshot keeps the
-  14-day rule, in a preview too.
-- Changed: what a build says when a board needs an index it was not given (a public build's refusal, a preview's
-  left-out line) now names how a network's index and snapshot are made and the sample for a first look. The README says
+  its age is not asked; a public or members' build refuses it in one sentence, whatever else is given. The exemption is
+  the shipped sample's alone, known by the sha256 of its `snapshot.json`: a snapshot marked `sample: true` by hand is
+  held to the 14-day rule as any, in a preview too, and the refusal says why. An unmarked snapshot keeps the 14-day
+  rule, in a preview too. The command reads a snapshot's age by its own clock, the one it gives a calendar.
+- Changed: what a build says when a board needs an index it was not given (a public build's refusal, and a preview's
+  two lines: the boards left out, and an opening that reads counts) now names how a network's index and snapshot are made and the sample for a first look. The README says
   which files a snapshot holds and its 14-day rule.
 - Changed: an index says which leave-off list it applied, as the sha256 of the list's canonical form (each list without
   repeats, in code-point order) and nothing of what it holds; a build handed a list refuses an index opened with another,

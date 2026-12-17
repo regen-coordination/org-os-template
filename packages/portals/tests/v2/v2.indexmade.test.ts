@@ -40,6 +40,13 @@ describe('without an index, the build says where one comes from', () => {
     expect(line).toContain(INDEX_MADE)
     expect(line).toContain(SAMPLE_SAID)
   })
+  it('a preview whose opening reads counts it was not given says both (swarm F3, 4)', async () => {
+    const said: string[] = []
+    await buildWall(mkdtempSync(join(tmpdir(), 'portals-ni-')), wall('opening: reads\nboards:\n  - { kind: runs, source: { list: [{ title: A }] } }\n'), deps({ preview: true, leaveUnindexed: true, say: x => said.push(x) }))
+    const line = said.find(x => x.includes('opening: reads counts'))!
+    expect(line).toContain(INDEX_MADE)
+    expect(line).toContain(SAMPLE_SAID)
+  })
   it('the sentence for the sample names its folder in the package and that it is a preview only', () => {
     expect(SAMPLE_SAID).toBe("to see the page before the network's members publish, this package's `samples/snapshot` folder builds a preview (--preview)")
   })
