@@ -133,9 +133,17 @@ describe('a board drawn only in a preview, and the collection starter reading th
     const said: string[] = []
     const b = (await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2, labels: { lower-valley: "The Lower Valley", delta: "The Delta" } }'), deps({ say: l => { said.push(l) } }))).boards[0]!
     expect(b.shelves?.map(s => s.name)).toEqual(['The Lower Valley', 'Upper valley', 'Estuary'])
-    expect(said.some(l => /the label for “delta”: no note carries that subject/.test(l))).toBe(true)
+    expect(said).toContain('board 1: label 2 under labels: no note carries that subject')
+    expect(said.join('\n')).not.toMatch(/delta/i)
     expect(() => wall('{ own: true, limit: 2, labels: { a: B } }')).toThrow(/labels.*only with subjects/)
     expect(() => wall('{ own: true, subjects: 2, limit: 2, labels: { a: "" } }')).toThrow(/labels/)
+  })
+  it('a label whose slug is a listed name, which no note carries: its line says the label by number, never the slug or the label (p7D, 17 Dec 2026)', async () => {
+    const said: string[] = []
+    const names = () => (t: string | undefined) => !/wren[ -]halvorsen/i.test(t ?? '')
+    await buildWall(library(), wall('{ own: true, subjects: 3, limit: 2, labels: { wren-halvorsen: "Wren Halvorsen" } }'), deps({ names, say: l => { said.push(l) } }))
+    expect(said).toContain('board 1: label 1 under labels: no note carries that subject')
+    expect(said.join('\n')).not.toMatch(/wren|halvorsen/i)
   })
   it('a subject or a label holding a listed name is left out, with its notes\' place in it, and counted; one of separators only is none (swarm U F2, V 1 and 4)', async () => {
     const people = peopleOfNames('Ada Quillfeather\n'), said: string[] = []

@@ -145,7 +145,8 @@ Changed:
 - `portals tile` always needs `--names` (Changed for callers, above), and its lines say how many names its pages were
   checked against, as a build's do.
 - A line of the build says a board by its place in the file (`board 2: 1 of its 4 notes is not drawn…`), never its
-  heading: a heading is free text and can hold the words a names list keeps off the page. A 'Not read' line names the
+  heading: a heading is free text and can hold the words a names list keeps off the page; a label no note carries is said
+  by its number under `labels`, never its slug or its words. A 'Not read' line names the
   account's server only when that name passed the core's host rule; otherwise it says `its server`.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)

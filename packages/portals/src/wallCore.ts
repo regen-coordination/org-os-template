@@ -516,7 +516,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       if (out.names > 0) deps.say?.(`${place}: ${out.names} subject${out.names === 1 ? ' is' : 's are'} not drawn: the name check refused ${out.names === 1 ? 'its name' : 'their names'}`)
       if (out.empty > 0) deps.say?.(`${place}: ${out.empty} note${out.empty === 1 ? ' carries' : 's carry'} a subject of nothing but separators, which is no subject`)
       // a label no note carries is said, never refused (p7D, 16 Dec 2026): the file may be written before its notes
-      for (const [slug, label] of Object.entries(labels ?? {})) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`${place}: the label for “${slug}”: no note carries that subject`)
+      // by its number under labels, never its slug or label: the line can be reached because the names check left a subject
+      // out, and either can hold the listed words (p7D, 17 Dec 2026)
+      for (const [n, [, label]] of Object.entries(labels ?? {}).entries()) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`${place}: label ${n + 1} under labels: no note carries that subject`)
       board = { ...base, items }
     }
     else if ('certified' in s || 'library' in s) {
