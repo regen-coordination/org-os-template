@@ -29,7 +29,7 @@ describe('the membrane', () => {
   })
   it('written is never drawn: a page of written items holds no trace of it', async () => {
     const file = 'portal: 2\nstarter: library\ntheme: linen\naudience: public\ncopy: { title: Tidepool, headline: What the tide keeps. }\nboards:\n  - kind: links\n    heading: Read\n    source: { list: [{ title: Saturday digging, href: "https://tide.example/dig" }] }\n'
-    const model = await buildWall(mkdtempSync('membrane-'), parseWallConfig(file, 'tide'), { fetch: (async () => { throw new Error('offline') }) as never })
+    const model = await buildWall(mkdtempSync('membrane-'), parseWallConfig(file, 'tide'), { fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never })
     expect(JSON.stringify(model)).toContain('"written":true')
     const html = drawWall(model)
     expect(html).toContain('Saturday digging')

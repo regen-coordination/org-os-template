@@ -1,10 +1,11 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { wallText } from '@org-os/portals/write'
 import { buildWall } from '../../server/portal/v2/wall.ts'
+import { buildPortalSite } from '../../server/portal/site.ts'
 import { whyOf } from '@org-os/portals/membrane'
 import { readAccount } from '@org-os/portals/sources/account'
 import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
@@ -77,6 +78,18 @@ describe('the calendar source', () => {
     try {
       expect(await drawn('{ calendar: "https://cal.example/a.ics" }', '2026-12-03')).toEqual(['Event 2', 'Event 3', 'Event 4', 'Event 5'])
     } finally { vi.useRealTimers() }
+  })
+  it('the Hub\'s build passes its day too: what is coming is counted from it, never the machine\'s clock (swarm B3)', async () => {
+    const r = calRepo()
+    writeFileSync(join(r, 'portals', 'x.yaml'), 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: calendar\n    source: { calendar: "https://cal.example/a.ics" }\n')
+    writeFileSync(join(r, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(r, 'people.yaml'), 'people: []\n')
+    const out = join(mkdtempSync(join(tmpdir(), 'portal-cal-out-')), 'o')
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2031-06-01T00:00:00Z'))
+    try {
+      await buildPortalSite({ repo: r, name: 'x', audience: 'public', appDist: mkdtempSync(join(tmpdir(), 'portal-cal-app-')), out, now: '2026-12-03T10:00:00Z', fetch: fake({ 'https://cal.example/a.ics': { status: 200, body: FIVE } }).f, lookup: PUBLIC })
+    } finally { vi.useRealTimers() }
+    const model = JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')) as { boards: { items: { title: string }[] }[] }
+    expect(model.boards[0]!.items.map(i => i.title)).toEqual(['Event 2', 'Event 3', 'Event 4', 'Event 5'])
   })
   it('a calendar that does not answer stops the build', async () =>
     await expect(readCalendar('https://cal.example/private.ics', ACCOUNT_READER, { fetch: fake({}).f, lookup: PUBLIC })).rejects.toThrow('answered 404'))

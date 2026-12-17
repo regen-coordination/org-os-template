@@ -409,8 +409,12 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // a calendar and a repository are read through the account reader's guard, as an account is (0.4.1, item 1)
   const guard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }
   // a written item's picture: carried into a build that writes files, or left out where none is (the caption stays)
-  const pictured = (list: ListItem[], at: string) => Promise.all(list.map(async (i, j) => i.image === undefined ? i
-    : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
+  // an item a group asked to be left off goes first, its picture never read nor carried (swarm B4); each kept item keeps
+  // its place in the file for what a refusal names
+  const pictured = (list: ListItem[], at: string) => Promise.all(list.map((i, j) => [i, j] as const)
+    .filter(([i]) => !(i.read && i.href && deps.index?.off?.(i.href)))
+    .map(async ([i, j]) => i.image === undefined ? i
+      : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
   for (const b of config.boards) {
     // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
     if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
@@ -441,7 +445,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (folder && !disk) { deps.say?.(`"${base.heading}" reads an org-os folder's own files, which this build reads none of, and is left out of the page`); continue }
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
+    else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
