@@ -74,20 +74,21 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
 }
 
 /** GET `url` as bytes under the same guards: a picture (line e, phase B), its bytes as they came and the type its answer
- *  says. Never throws: a refusal is `{ problem }`, in the same sentences as `guardedJson`'s. */
-export async function guardedBytes(url: string, deps: GuardDeps, opts: { maxBytes: number; signal?: AbortSignal; accept?: string }): Promise<{ bytes: Uint8Array; type: string | null } | { problem: string }> {
+ *  says. Never throws: a refusal is `{ problem, reason }`, in the same sentences as `guardedJson`'s, with the core's kind
+ *  of refusal, so a caller tells a redirect by it and not by a word (portals 0.6.0, lead (a)). */
+export async function guardedBytes(url: string, deps: GuardDeps, opts: { maxBytes: number; signal?: AbortSignal; accept?: string }): Promise<{ bytes: Uint8Array; type: string | null } | { problem: string; reason: string }> {
   let u: URL
-  try { u = new URL(url) } catch { return { problem: 'Not read: that is not an address.' } }
+  try { u = new URL(url) } catch { return { problem: 'Not read: that is not an address.', reason: 'refused' } }
   const host = u.hostname.toLowerCase().replace(/\.$/, '')
   const label = host === '' ? 'that address' : host
-  if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.` }
+  if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.`, reason: 'refused' }
   const r = await guardedRead(u.href, {
     fetchImpl: deps.fetch as unknown as ReadFetch, lookup: deps.lookup ?? networkLookup, maxBytes: opts.maxBytes,
     timeoutMs: TIMEOUT_MS, signal: opts.signal, accept: opts.accept, as: 'bytes',
   })
   if ('bytes' in r) return { bytes: r.bytes, type: r.type }
-  if ('json' in r || 'text' in r) return { problem: `Not read: ${label} could not be read.` }
-  return { problem: refusal(r, label, opts.maxBytes) }
+  if ('json' in r || 'text' in r) return { problem: `Not read: ${label} could not be read.`, reason: 'unreadable' }
+  return { problem: refusal(r, label, opts.maxBytes), reason: r.reason }
 }
 
 /** A refusal of the core's reader in the Hub's sentence. */

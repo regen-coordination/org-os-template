@@ -70,6 +70,9 @@ describe('the calendar source', () => {
     expect(await drawn('{ calendar: "https://cal.example/a.ics" }', '2026-12-01')).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5'])
     for (const n of [0, 51, 2.5]) expect(() => calWall(`{ calendar: { url: "https://cal.example/a.ics", limit: ${n} } }`), String(n)).toThrow(`boards[0].source.calendar.limit ${n} must be a whole number from 1 to 50`)
     expect(() => calWall('{ calendar: { url: "http://cal.example/a.ics" } }')).toThrow('must be an https:// address of a public calendar')
+    // the file's own check says the address by its origin and path too, never a key its query carries (0.6.0)
+    expect(() => calWall('{ calendar: "http://cal.example/a.ics?token=SECRETTOKEN" }')).toThrow('source.calendar "http://cal.example/a.ics" must be an https:// address of a public calendar')
+    try { calWall('{ calendar: "http://cal.example/a.ics?token=SECRETTOKEN" }') } catch (e) { expect(String(e)).not.toMatch(/SECRET|token=/) }
     expect(() => calWall('{ calendar: { url: "https://cal.example/a.ics", every: 3 } }')).toThrow('every')
     expect(again(calWall('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }'))).toEqual(calWall('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }'))
   })
@@ -90,6 +93,11 @@ describe('the calendar source', () => {
     } finally { vi.useRealTimers() }
     const model = JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')) as { boards: { items: { title: string }[] }[] }
     expect(model.boards[0]!.items.map(i => i.title)).toEqual(['Event 2', 'Event 3', 'Event 4', 'Event 5'])
+  })
+  it('a calendar\'s refusal says its origin and path, never the query or fragment, which can carry a key (0.6.0, SIDES.md, ruled 17 Dec 2026)', async () => {
+    const e = String(await readCalendar('https://cal.example/a.ics?token=SECRETTOKEN#SECRETFRAG', ACCOUNT_READER, { fetch: fake({}).f, lookup: PUBLIC }).catch((x: unknown) => x))
+    expect(e).toContain('calendar https://cal.example/a.ics: ')
+    expect(e).not.toMatch(/SECRET|token=/)
   })
   it('a calendar that does not answer stops the build', async () =>
     await expect(readCalendar('https://cal.example/private.ics', ACCOUNT_READER, { fetch: fake({}).f, lookup: PUBLIC })).rejects.toThrow('answered 404'))

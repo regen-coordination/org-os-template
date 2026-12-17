@@ -22,12 +22,12 @@ describe('the Hub\'s account reader reads a picture as bytes', () => {
   })
 
   it('a private address, a host by number, not https, a redirect and a picture over the cap are refused, in a sentence', async () => {
-    for (const [url, lookup] of [['https://img.example.org/p.png', async () => ['10.0.0.5']], ['https://127.0.0.1/p.png', PUBLIC], ['http://img.example.org/p.png', PUBLIC]] as const) {
+    for (const [url, lookup, reason] of [['https://img.example.org/p.png', async () => ['10.0.0.5'], 'not-public'], ['https://127.0.0.1/p.png', PUBLIC, 'refused'], ['http://img.example.org/p.png', PUBLIC, 'refused']] as const) {
       const f = fake(PNG), got = await ACCOUNT_READER.bytes!(url, { fetch: f.fetch, lookup }, { maxBytes: 1024 })
-      expect(got, url).toEqual({ problem: expect.stringMatching(/^Not read: /) })
+      expect(got, url).toEqual({ problem: expect.stringMatching(/^Not read: /), reason })
       expect(f.calls, url).toEqual([])
     }
-    expect(await ACCOUNT_READER.bytes!('https://img.example.org/p.png', { fetch: fake(PNG, {}, 302).fetch, lookup: PUBLIC }, { maxBytes: 1024 })).toEqual({ problem: expect.stringMatching(/^Not read: /) })
-    expect(await ACCOUNT_READER.bytes!('https://img.example.org/p.png', { fetch: fake(new Uint8Array(2048)).fetch, lookup: PUBLIC }, { maxBytes: 1024 })).toEqual({ problem: 'Not read: img.example.org sent more than 1 KB.' })
+    expect(await ACCOUNT_READER.bytes!('https://img.example.org/p.png', { fetch: fake(PNG, {}, 302).fetch, lookup: PUBLIC }, { maxBytes: 1024 })).toEqual({ problem: expect.stringMatching(/^Not read: /), reason: 'redirect' })
+    expect(await ACCOUNT_READER.bytes!('https://img.example.org/p.png', { fetch: fake(new Uint8Array(2048)).fetch, lookup: PUBLIC }, { maxBytes: 1024 })).toEqual({ problem: 'Not read: img.example.org sent more than 1 KB.', reason: 'too-big' })
   })
 })

@@ -86,7 +86,7 @@ describe('the browser reader', () => {
   it('a picture\'s bytes, with the type its answer says, under the same cap', async () => {
     const r = browserReader({ fetch: (async () => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200, headers: { 'content-type': 'image/png' } })) as unknown as typeof fetch })
     expect(await r.bytes!('https://cdn.tidepool.org/p.png', guard, { maxBytes: 64 })).toEqual({ bytes: new Uint8Array([137, 80, 78, 71]), type: 'image/png' })
-    expect(await r.bytes!('https://cdn.tidepool.org/p.png', guard, { maxBytes: 2 })).toEqual({ problem: 'Not read: cdn.tidepool.org sent more than 2 bytes.' })
+    expect(await r.bytes!('https://cdn.tidepool.org/p.png', guard, { maxBytes: 2 })).toEqual({ problem: 'Not read: cdn.tidepool.org sent more than 2 bytes.', reason: 'too-big' })
   })
 
   it('says what the Node reader says, for the same answers', async () => {

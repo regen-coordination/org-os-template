@@ -185,6 +185,11 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(!readme.includes('partly written'), 'the sentence that said a refused build can leave part of a page is gone')
 })
 
+test('dist: the README says a line never repeats an address\'s query, and that a key in it stays in the portal file (0.6.0)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  assert.ok(readme.includes('A line says a source\'s address by its\norigin and path only, never its query or fragment, where a key can be: a calendar\'s secret address is not repeated in a\nrefusal. The key is still in the portal file, which is the group\'s to keep out of a public repository.'), 'the sentence on secret addresses')
+})
+
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {
   const readme = readFileSync(join(out, 'README.md'), 'utf8')
   assert.ok(readme.includes('`<out>/site/` is the folder to host, here `site/site/`, with `index.html` at\nits top'), 'the folder to host, for the quickstart\'s own line')

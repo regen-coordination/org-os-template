@@ -4,6 +4,7 @@
 import { parse } from 'yaml'
 import { mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from './errors.ts'
+import { addressSaid } from './sources/feed.ts'
 import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
 
 /** Two addresses that are one page: compared in the kept form; one that cannot be read as an address is no match. */
@@ -273,7 +274,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       return { funding: { show: oneOf(f.show, ['funders', 'pools', 'calls'] as const, `${at}.funding.show`), limit: limitOf(f, `${at}.funding`) } }
     }
     if (k === 'calendar') {
-      const ics = (u: string, where: string) => { if (!HTTPS.test(u)) bad(`${where} ${show(u)} must be an https:// address of a public calendar`); return u }
+      const ics = (u: string, where: string) => { if (!HTTPS.test(u)) bad(`${where} ${show(addressSaid(u))} must be an https:// address of a public calendar`); return u }
       if (typeof val === 'string') return { calendar: ics(text1(val, `${at}.calendar`), `${at}.calendar`) }
       const c = mapping(val, `${at}.calendar`, ['url', 'limit'])
       return { calendar: { url: ics(text1(c.url, `${at}.calendar.url`), `${at}.calendar.url`), limit: limitOf(c, `${at}.calendar`) } }

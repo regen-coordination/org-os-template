@@ -11,8 +11,14 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 Added (drawn on no page yet; nothing a file writes today changes):
 - A site's feed, RSS 2.0 or Atom, read by the engine's own narrow reader (`sources/feed.ts`), with no dependency. It takes
   a title, a link and a day from each entry, and never the body, author, enclosure or a picture. It refuses a DOCTYPE or
-  any entity declaration, a redirect (write the address it ends at), and a feed over 1 MB or 500 entries. A link is kept
-  only if it is https on the feed's own host or a host the file names. No board reads it yet.
+  any entity declaration, an encoding other than UTF-8 (declared, or bytes that are not), a redirect (write the address
+  it ends at), a tag over 8 kB, and a feed over 1 MB or 500 entries; a field is read to 4 kB, so a hostile answer is
+  refused or read in linear time. A title loses its control, bidi and zero-width characters, and an entry whose title is
+  over 300 characters is dropped and counted, never cut. A link is kept only if it is https on the feed's own host or a
+  host the file names. No board reads it yet.
+- A line says a feed's or a calendar's address by its origin and path only, never its query or fragment, where a key can
+  be (the calendar's refusals and the file's check of its address included). The account reader's answer for bytes
+  now carries the core's kind of refusal beside its sentence, so a redirect is told by its kind, not by a word.
 - `repository` may be a list of up to twelve `owner/name`, read in the file's order. A bare `owner/name` means what it
   did. Each refusal now names its place in the file (`boards[i].source.repository`, with `[j]` for a list); the board
   draws the items of each repository, one after the other.
