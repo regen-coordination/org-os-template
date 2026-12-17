@@ -84,6 +84,9 @@ Changed:
 - Changed: a subject's label, or the slug it labels, of nothing but hyphens, underscores and spaces is refused in the
   portal file's place, in its own words (`boards[0].source.library.labels.<slug>`), where it was taken and drew a
   subject of no words. A label with one word among them is taken as before.
+- Fixed (CI): Validate runs the Hub's own type check (`Hub type check`, `npm run typecheck` in packages/admin) after
+  its tests; no step ran it, and a type error in the design check (8b22f86e) went through green. Its cause is fixed
+  (09dcaa56); the tsconfig is not loosened.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
