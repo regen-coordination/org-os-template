@@ -6,7 +6,7 @@
  *  `@org-os/portals/starters/<file>`. */
 export { PortalConfigError } from './errors.ts'
 export { isWallFile, parseWallConfig, type WallConfig } from './shape.ts'
-export { buildWall, buildParts, type WallDeps, type WallPart, type DiskSources } from './wallCore.ts'
+export { buildWall, buildParts, wouldHoldBack, type HeldBack, type WallDeps, type WallPart, type DiskSources } from './wallCore.ts'
 export { drawWall, drawBoard } from './page/draw.ts'
 export { WORDS, LANGS, wordsOf, type Words } from './words.ts'
 export { peopleOfNames, titleRuleOf, pageProblemsOf, type PeopleFile, type TitleRule } from './nameRules.ts'

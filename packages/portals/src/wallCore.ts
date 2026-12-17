@@ -278,6 +278,31 @@ const addressOfItem = (i: WallItem): string | undefined => recordAddressOf(i)
  *  kept); the instance's own words (list, development, portals) need none, and members and space are never read by a
  *  public build. `opening: reads` counts what the index holds, so it is the index's. */
 export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository'] as const
+/** A board a build would hold back, asked before building (0.4.0, GATE.md part 5): by its heading (none for the page
+ *  itself), its source, and why. */
+export interface HeldBack { board: string; source: string; why: string }
+/** Sources a board reads from the network's index: none given, a preview leaves the board out and a public build is
+ *  refused. A library by its name is read from the index; a library's own is the folder's. */
+const readsIndex = (source: Record<string, unknown>): boolean => 'index' in source || 'certified' in source || ('library' in source && !('own' in (source.library as object)))
+
+/** What a build of this file would hold back, given what it is handed: the gate's own answer, asked without building, so
+ *  a website keeps no copy of which sources need what. */
+export function wouldHoldBack(config: WallConfig, given: { names: boolean; index: boolean; preview: boolean }): HeldBack[] {
+  const W = wordsOf(config.lang), held: HeldBack[] = []
+  for (const b of config.boards) {
+    if (b.preview === true && !given.preview) continue
+    const source = Object.keys(b.source)[0]!, board = b.heading ?? W.headings[b.kind]
+    if ((WRITTEN_SOURCES as readonly string[]).includes(source) && !given.names) held.push({ board, source, why: 'it draws words people wrote, and the build was given no names list: the page is refused until it has one (an empty list is a list)' })
+    else if (readsIndex(b.source as Record<string, unknown>) && !given.index) held.push({ board, source: 'index', why: given.preview ? 'a preview leaves it out: it reads the network\'s index, and none was given' : 'it reads the network\'s index, and none was given: the page is refused until it has one' })
+  }
+  // what the page itself draws of others' words: an opening that reads the index's counts, the shelves' notes
+  const NO_NAMES = 'it draws words people wrote, and the build was given no names list: the page is refused until it has one (an empty list is a list)'
+  if (!given.names && config.opening === 'reads') held.push({ board: '', source: 'index', why: NO_NAMES })
+  if (!given.names && (config.shelves ?? []).some(x => x.notes.length > 0)) held.push({ board: '', source: 'shelves', why: NO_NAMES })
+  if (!given.preview && drawsReadGroups(config) && !config.leaveOff) held.push({ board: '', source: 'index', why: 'the page draws groups that did not ask to be on it, and has no leave_off: it cannot be published' })
+  return held
+}
+
 export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = {}): string[] {
   const kinds = new Set<string>()
   // a board drawn only in a preview is left out of a public build before it is read: it is none of that build's (swarm V 9)
