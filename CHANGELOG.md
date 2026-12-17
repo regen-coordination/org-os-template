@@ -81,6 +81,9 @@ Changed:
   entry), by its number, never its words, and the note's place in the file (`shelves 1, note 2`); a caveat that states an
   amount is its own refusal. The README's sentence widens back: a refused build says which line of the list it met. The
   older "a line that no title may show" in the command's words says what the README says: nothing the build writes.
+- Changed: a subject's label, or the slug it labels, of nothing but hyphens, underscores and spaces is refused in the
+  portal file's place, in its own words (`boards[0].source.library.labels.<slug>`), where it was taken and drew a
+  subject of no words. A label with one word among them is taken as before.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

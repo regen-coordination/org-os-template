@@ -10,6 +10,8 @@ import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
 const sameAddress = (a: string, b: string): boolean => { try { return keptAddress(a) === keptAddress(b) } catch { return false } }
 import { LANGS } from './words.ts'
 import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
+/** A slug or a label of nothing but what a slug is tidied of (own.ts subjectKey): hyphens, underscores and spaces. */
+const SEPARATORS_ONLY = /^[-_\s]+$/
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
 import { ASK_FIRST } from './showRule.ts'
 
@@ -286,6 +288,10 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
           labels = {}
           for (const [slug, label] of Object.entries(m as Record<string, unknown>)) {
             if (slug.trim() === '' || typeof label !== 'string' || label.trim() === '' || label.length > 80) bad(`${at}.library.labels.${slug}: a label is the words a page draws for that subject, 1 to 80 characters`)
+            // hyphens, underscores and spaces are how a slug is tidied: of nothing else, a label names no subject and a slug
+            // matches none a note carries; refused here in the file's own words, never dropped (0.4.1, swarm A3 lead 4)
+            if (SEPARATORS_ONLY.test(slug)) bad(`${at}.library.labels.${slug}: a slug of nothing but hyphens, underscores and spaces is no subject's: name the subject a note carries`)
+            if (SEPARATORS_ONLY.test(label as string)) bad(`${at}.library.labels.${slug}: a label of nothing but hyphens, underscores and spaces names no subject: write the words a page draws for it`)
             labels[slug] = (label as string).trim()
           }
         }

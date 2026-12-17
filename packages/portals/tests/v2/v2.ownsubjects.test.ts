@@ -203,3 +203,15 @@ it('a file whose only board that reads other groups is drawn in a preview does n
   expect(drawsReadGroups(w, { preview: true })).toBe(true)
 })
 
+describe('a label of nothing but separators (0.4.1, swarm A3 lead 4, ruled)', () => {
+  it('is refused in the portal file\'s place, in its own words, not dropped; so is a slug of nothing but separators', () => {
+    for (const label of ['"--"', '"_ -"', '"-\\t_"']) {
+      expect(() => wall(`{ own: true, subjects: 2, limit: 2, labels: { delta: ${label} } }`)).toThrow('x.yaml: boards[0].source.library.labels.delta: a label of nothing but hyphens, underscores and spaces names no subject: write the words a page draws for it')
+    }
+    expect(() => wall('{ own: true, subjects: 2, limit: 2, labels: { "--": "The Delta" } }')).toThrow('boards[0].source.library.labels.--: a slug of nothing but hyphens, underscores and spaces is no subject\'s: name the subject a note carries')
+  })
+  it('a label with one word among separators is taken, as the page draws it', () => {
+    expect(() => wall('{ own: true, subjects: 2, limit: 2, labels: { delta: "- The Delta -" } }')).not.toThrow()
+  })
+})
+
