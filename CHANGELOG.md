@@ -110,6 +110,9 @@ Changed:
 - A build's note names the portal file once: the two lines a preview says when it was given no index ("N boards read
   the network's index…", "opening: reads counts…") named the file themselves, and the build named it again
   ("note: portals/x.yaml: portals/x.yaml: …").
+- A collections board records as drawn, for the rule that a record has one answer on every board, only what it draws
+  once its subjects and limit have trimmed it, as a notes board already did up to its limit. A note it passed and
+  trimmed away no longer starts a second drawing when another board refuses it.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

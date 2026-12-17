@@ -353,6 +353,19 @@ interface Once { leftOut: Set<string>; drawn: Set<string>; elsewhere: Set<string
 
 /** A board's line counts what its own check refused; a record another board's check refused is said once, by the wall
  *  (p7D, 17 Dec 2026, from the ReFi DAO pilot): counts, never a title. */
+/** What a board's own check passed, recorded for the one-answer rule: as drawn only what the board draws, as not drawn
+ *  elsewhere what another board refused. A notes board draws up to its limit, in order (swarm A1 F1); a collections board
+ *  draws what its subjects and limit keep, known only after it is trimmed (0.4.1, item 9, swarm C1 F4). Exported for its test. */
+export function recordPasses(once: Pick<Once, 'drawn' | 'elsewhere'>, passed: readonly { at: string; elsewhere: boolean }[], by: { limit: number } | { shown: ReadonlySet<string> }): void {
+  if ('shown' in by) { for (const p of passed) { if (p.elsewhere) once.elsewhere.add(p.at); else if (by.shown.has(p.at)) once.drawn.add(p.at) } return }
+  let drawnHere = 0
+  for (const p of passed) {
+    if (drawnHere >= by.limit) break
+    if (p.elsewhere) once.elsewhere.add(p.at)
+    else { once.drawn.add(p.at); drawnHere++ }
+  }
+}
+
 function sayElsewhere(once: Once, deps: WallDeps): void {
   const n = once.elsewhere.size
   if (n > 0) deps.say?.(`${n.toLocaleString('en-GB')} ${n === 1 ? 'record is' : 'records are'} not drawn on a board whose own check passed ${n === 1 ? 'it' : 'them'}: another board's check refused ${n === 1 ? 'it' : 'them'}, and a record has one answer on every board`)
@@ -531,6 +544,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       }) }
     }
     const hasNotes = board.items.some(i => isNoteItem(i))
+    // a collections board's passes, recorded once its subjects and limit have trimmed it (item 9, swarm C1 F4)
+    let collectionsPassed: { at: string; elsewhere: boolean }[] | undefined
     if (!hasNotes && may === undefined && deps.names !== undefined && board.items.length > 0 && (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k))) { try { may = nameCheck() } catch { /* no list to read: as before */ } }
     const written = (Object.keys(s) as string[]).some(k => (WRITTEN_SOURCES as readonly string[]).includes(k)) && may !== undefined
     if (hasNotes || (written && board.items.length > 0)) {
@@ -550,12 +565,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
         return true
       })
       const draws = 'account' in s && s.account.collection === undefined && b.kind === 'notes' ? s.account.limit : Infinity
-      let drawnHere = 0
-      for (const p of passed) {
-        if (drawnHere >= draws) break
-        if (p.elsewhere) once.elsewhere.add(p.at)
-        else { once.drawn.add(p.at); drawnHere++ }
-      }
+      if (b.kind === 'collections') collectionsPassed = passed
+      else recordPasses(once, passed, { limit: draws })
       const notes = asked.every(i => isNoteItem(i))
       if (out > 0) deps.say?.(notes
         ? `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
@@ -570,6 +581,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     let firsts: Map<string, BoardModel['items']> | undefined
     if (b.kind === 'collections' && by) { const c = collectionsOf(W, board.items, by.subjects ?? 1, by.limit); firsts = c.firsts; board = { ...board, variant: b.variant ?? (!look && variantsOf(b.kind, config.theme).includes('rows') ? 'rows' : board.variant), items: c.items, ...(look ? { shelves: c.shelves } : {}) } }
     if (b.kind === 'collections' && 'shelves' in s) board = { ...board, shelves: shelvesOf(W, config.shelves!, board.items) }
+    if (collectionsPassed) recordPasses(once, collectionsPassed, { shown: new Set(board.items.map(addressOfItem).filter((x): x is string => x !== undefined)) })
     // a library's own subjects, in a look: each a tile that opens its own page (item J); the switch offers them and the table
     if (look && b.kind === 'collections' && 'library' in s && 'own' in s.library && s.library.subjects !== undefined && board.shelves) {
       // each tile lists its OWN first notes, at most the limit: a note first in another subject is not one of this one's (Catalunya 20)
