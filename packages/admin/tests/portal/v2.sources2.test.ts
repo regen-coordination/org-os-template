@@ -1,7 +1,10 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { wallText } from '@org-os/portals/write'
+import { buildWall } from '../../server/portal/v2/wall.ts'
 import { whyOf } from '@org-os/portals/membrane'
 import { readAccount } from '@org-os/portals/sources/account'
 import { ACCOUNT_READER } from '../../server/portal/v2/accountReader.ts'
@@ -10,6 +13,7 @@ import { openFunding } from '@org-os/portals/sources/funding'
 import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
+const again = (c: ReturnType<typeof parseWallConfig>) => parseWallConfig(wallText(c), c.name)
 function fake(routes: Record<string, { status: number; body: unknown }>) {
   const seen: { url: string; auth: string | null }[] = []
   const f = (async (url: string, init?: RequestInit) => {
@@ -54,6 +58,24 @@ describe('the calendar source', () => {
     expect(items).toEqual([{ title: 'Network call', date: '2026-12-02', href: 'https://meet.example/x' }, { title: 'Seed-cleaning day, Hillside', date: '2026-12-06' }])
     expect(JSON.stringify(items)).not.toContain(M)
     expect(seen[0]!.auth).toBeNull()
+  })
+  const FIVE = ['BEGIN:VCALENDAR', ...['20261130', '20261201', '20261203', '20261205', '20261207', '20261209'].flatMap((d, i) => ['BEGIN:VEVENT', `SUMMARY:Event ${i}`, `DTSTART;VALUE=DATE:${d}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n')
+  const calWall = (source: string) => parseWallConfig(`portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: calendar\n    source: ${source}\n`, 'x')
+  const calRepo = () => { const r = mkdtempSync(join(tmpdir(), 'portal-cal-')); mkdirSync(join(r, 'portals')); return r }
+  const drawn = async (source: string, today?: string) => (await buildWall(calRepo(), calWall(source), { fetch: fake({ 'https://cal.example/a.ics': { status: 200, body: FIVE } }).f, ...(today ? { today } : {}) })).boards[0]?.items.map(i => i.title)
+  it('a calendar board takes a limit, spelled as every other source spells it; ten stays the default (6.3)', async () => {
+    expect(await drawn('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }', '2026-12-01')).toEqual(['Event 1', 'Event 2', 'Event 3'])
+    expect(await drawn('{ calendar: "https://cal.example/a.ics" }', '2026-12-01')).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5'])
+    for (const n of [0, 51, 2.5]) expect(() => calWall(`{ calendar: { url: "https://cal.example/a.ics", limit: ${n} } }`), String(n)).toThrow(`boards[0].source.calendar.limit ${n} must be a whole number from 1 to 50`)
+    expect(() => calWall('{ calendar: { url: "http://cal.example/a.ics" } }')).toThrow('must be an https:// address of a public calendar')
+    expect(() => calWall('{ calendar: { url: "https://cal.example/a.ics", every: 3 } }')).toThrow('every')
+    expect(again(calWall('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }'))).toEqual(calWall('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }'))
+  })
+  it('what is coming is counted from the build\'s day, never the machine\'s clock (6.3)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2031-06-01T00:00:00Z'))
+    try {
+      expect(await drawn('{ calendar: "https://cal.example/a.ics" }', '2026-12-03')).toEqual(['Event 2', 'Event 3', 'Event 4', 'Event 5'])
+    } finally { vi.useRealTimers() }
   })
   it('a calendar that does not answer stops the build', async () =>
     await expect(readCalendar('https://cal.example/private.ics', fake({}).f)).rejects.toThrow('answered 404'))

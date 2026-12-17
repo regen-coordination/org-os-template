@@ -36,6 +36,9 @@ export interface DiskSources {
 }
 
 export interface WallDeps {
+  /** The build's day (YYYY-MM-DD): what a calendar counts as coming is counted from it. The command passes today; not given,
+   *  it is the machine's day (0.4.1). */
+  today?: string
   /** Items the in-memory build leaves out for being drawn beside another, the two making a listed name (0.4.0, GATE.md 3c):
    *  their `apartKey`s. */
   apart?: ReadonlySet<string>
@@ -465,7 +468,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
         : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null) }
     }
-    else board = { ...base, items: await readCalendar(s.calendar, deps.fetch) }
+    else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.fetch, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     // the item rule (0.4.0, GATE.md 3a): asked once of every item a board reads of words people wrote, notes or not, of every
     // string it carries; what it leaves out is counted, never named. One record, one answer: a record left out on one board

@@ -201,6 +201,8 @@ export interface Reading {
   disk?: DiskSources; picture?: WallDeps['picture']
   /** A preview without an index leaves out the boards that read one (Catalunya 13): the command's and the in-memory build's. */
   leaveUnindexed?: true
+  /** The build's day (YYYY-MM-DD), from which a calendar counts what is coming (0.4.1). */
+  today?: string
 }
 
 /** The wall read, with each board's own page, and what was said along the way. */
@@ -208,7 +210,7 @@ export async function readSite(r: Reading): Promise<{ model: WallModel; parts: W
   const { repo, wall, audience } = r
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
-  const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}) }
+  const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}), ...(r.today ? { today: r.today } : {}) }
   const reading = { fetch: r.fetch, reader: r.reader, ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
   const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })

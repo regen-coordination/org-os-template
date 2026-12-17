@@ -40,6 +40,9 @@ instance (`--repo <folder>`). `--index` takes the network's index folder or a sn
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
 publishes it nowhere (with `--names <file>`, every file it packs and its own record are read first), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
 
+A calendar board draws what is coming from the day it is built (`portals build` builds on today): ten events, or as
+many as `source: { calendar: { url: <address>, limit: <1 to 50> } }` says.
+
 ## Publishing at your own address
 
 A page needs no particular host. A portal file can name only the address the page will live at:

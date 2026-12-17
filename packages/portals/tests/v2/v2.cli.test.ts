@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
 import { accountReader } from '@org-os/portals/reader'
 import { LICENCE_OF } from '@org-os/portals/site'
@@ -259,6 +259,18 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     return { code, said, line }
   }
 
+  it('the command passes the build its day: a calendar counts what is coming from today, not the machine\'s clock (6.3)', async () => {
+    const d = empty(); mkdirSync(join(d, 'portals'))
+    writeFileSync(join(d, 'portals', 'tidepool.yaml'), 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: calendar\n    source: { calendar: "https://cal.tidepool.example/a.ics" }\n')
+    writeFileSync(join(d, 'names.txt'), '')
+    const ICS = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:The day before', 'DTSTART;VALUE=DATE:20261215', 'END:VEVENT', 'BEGIN:VEVENT', 'SUMMARY:The day itself', 'DTSTART;VALUE=DATE:20261216', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    const { io: o, said } = io(d); o.fetch = (async () => new Response(ICS, { status: 200 })) as never
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2031-06-01T00:00:00Z'))
+    try { expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--preview'], o), said.err.join('\n')).toBe(0) } finally { vi.useRealTimers() }
+    const page = readFileSync(join(d, 'out', 'site', 'index.html'), 'utf8')
+    expect(page).toContain('The day itself')
+    expect(page).not.toContain('The day before')
+  })
   it('the build line says how many files the names check did not read, not being text: a dataset\'s picture (p7D, 17 Dec 2026)', async () => {
     const d = empty(); mkdirSync(join(d, 'portals'))
     writeFileSync(join(d, 'portals', 'tidepool.yaml'), `portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: cards\n    heading: Datasets\n    source: { account: { did: "${DID}", reads: datasets, limit: 6 } }\n`)
