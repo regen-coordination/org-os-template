@@ -5,11 +5,11 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync } from './made.ts'
-import { buildGallery, engineVersion, type GalleryJson } from '../../gallery/build.ts'
+import { ASSETS_AT, buildGallery, engineVersion, type GalleryJson } from '../../gallery/build.ts'
 import { BOARD_KINDS, variantsOf } from '../../src/model.ts'
 import { STARTERS } from '../../src/shape.ts'
 import { pageProblemsOf } from '../../src/nameRules.ts'
@@ -99,6 +99,32 @@ describe('the gallery', () => {
     }
     for (const f of files(out).filter(f => f.endsWith('.css'))) for (const [, ref] of readFileSync(f, 'utf8').matchAll(/url\("?([^")]+)"?\)/g)) if (!ref!.startsWith('data:')) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
     expect(built.pages).toBeGreaterThan(50)
+  })
+
+  it('names every place in gallery.json from the gallery\'s own root, and each look\'s files are where it says', () => {
+    const g = JSON.parse(readFileSync(join(out, 'gallery.json'), 'utf8')) as GalleryJson
+    const strings: string[] = []
+    const walk = (v: unknown): void => { if (typeof v === 'string') strings.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }
+    walk(g)
+    expect(strings.filter(t => t.startsWith('/'))).toEqual([])
+    expect(g.assets).toBe(ASSETS_AT)
+    for (const look of g.looks) expect(existsSync(join(out, g.assets.replace('{look}', look))), look).toBe(true)
+    expect(existsSync(join(out, 'assets'))).toBe(false)
+  })
+
+  it('writes nothing when it stops part way, and leaves no folder of its own behind', async () => {
+    const gone = join(fresh(), 'gallery'), before = readdirSync(dirname(gone))
+    const broken = readFileSync(join(import.meta.dirname, '../../gallery/boards.yaml'), 'utf8').replace('image: pictures/garden.png', 'image: pictures/not-there.png')
+    await expect(buildGallery({ out: gone, looks: ['linen'], library: broken })).rejects.toThrow(/not-there/)
+    expect(existsSync(gone)).toBe(false)
+    expect(readdirSync(dirname(gone))).toEqual(before)
+  })
+
+  it('puts its own pages and gallery.json through the one gate: a name on the list there refuses the whole gallery', async () => {
+    const gone = join(fresh(), 'gallery')
+    const named = readFileSync(join(import.meta.dirname, '../../gallery/boards.yaml'), 'utf8').replace('says: "a picture the portal file names, inside the group\'s folder"', 'says: "a picture Nobody Listed Here took"')
+    await expect(buildGallery({ out: gone, looks: ['linen'], library: named })).rejects.toThrow(/^gallery: (boards\/picture\.html|gallery\.json) would name somebody on the names list$/)
+    expect(existsSync(gone)).toBe(false)
   })
 
   it('builds the same bytes on another day', async () => {
