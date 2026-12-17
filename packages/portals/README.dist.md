@@ -106,7 +106,7 @@ subject is a tile, its first notes on its face, that opens its own page, the sub
 table draws them. A subject is drawn by its label where the portal file gives one, on the board's source:
 `library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`, each label checked as every word
 the page draws; else by its slug, hyphens as spaces and its first letter raised. A label no note carries is said by the
-build, never refused; a label or a slug of nothing but hyphens, underscores and spaces is refused, in the file's place. A subject or label that holds a name on the names list is left out, its notes kept under their
+build, never refused. A label or a slug of nothing but hyphens, underscores and spaces is refused, in the file's place. A subject or label that holds a name on the names list is left out, its notes kept under their
 other subjects, and the build says how many subjects. A subject whose slug is nothing but hyphens is no subject: it is
 left out the same way, and the build says how many notes carried one. A subject board opens on its tiles,
 or on its table with `variant: table`; no other variant is taken. A public build reads a subject from the published
