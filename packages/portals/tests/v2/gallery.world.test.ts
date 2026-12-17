@@ -80,9 +80,9 @@ describe('every source reads it', () => {
   })
 
   it('a repository, a calendar far ahead, and co-fund\'s funders, pools and calls', async () => {
-    expect(await readRepository(world.repository, world.fetch)).toHaveLength(3)
+    expect(await readRepository(world.repository, world.reader, { fetch: world.fetch })).toHaveLength(3)
     // counted from the world's own day, as every gallery build is (0.4.1): what is coming then, and never the past one
-    const events = await readCalendar(world.calendar, world.fetch, new Date(world.day))
+    const events = await readCalendar(world.calendar, world.reader, { fetch: world.fetch }, new Date(world.day))
     expect(events.length).toBeGreaterThanOrEqual(3)
     for (const e of events) { expect(e.date! >= world.day.slice(0, 10), e.title).toBe(true); expect(e.title).not.toMatch(/never drawn/) }
     for (const show of ['funders', 'pools', 'calls'] as const) expect(world.funding({ show, limit: 10 }).length, show).toBeGreaterThanOrEqual(1)

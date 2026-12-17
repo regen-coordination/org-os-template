@@ -25,6 +25,7 @@ import { fillStarter, starterFileOf } from '../src/starter.ts'
 import { buildLine } from '../src/cli.ts'
 import { WORDS } from '../src/words.ts'
 import { openWorld, type World } from './world.ts'
+import type { LeaveOff } from '../src/leaveOff.ts'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
@@ -99,7 +100,7 @@ async function drawOne(world: World, out: string, text: string, name: string, lo
   try {
     const check = (html: string, file = 'portal.html') => { if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${page} (${file}) would name somebody on the names list`) }
     const reading = { repo: world.repo, disk: DISK, wall, preview: false, leaveUnindexed: true as const, fetch: world.fetch, reader: world.reader,
-      names: () => titleRuleOf(world.names), index: world.index, funding: world.funding, today: world.day.slice(0, 10) }
+      names: () => titleRuleOf(world.names), index: world.index, leaveOff: world.leaveOff, funding: world.funding, today: world.day.slice(0, 10) }
     const { files: set, warnings, shipped } = await buildInMemory({ ...reading, check, finder: finderOf(world.names),
       asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))) })
     await writeThroughGate(tmp, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') })
@@ -147,7 +148,7 @@ export function libraryOf(lib: LibraryData, looks: readonly string[]): GalleryKi
 export const ANY_DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 
 /** `library`: the library's text, where it is not boards.yaml's (a test's broken one). */
-export async function buildGallery(o: { out: string; looks?: string[]; library?: string }): Promise<{ pages: number }> {
+export async function buildGallery(o: { out: string; looks?: string[]; library?: string; /** A test's leave-off list in place of the world's (B4). */ leaveOff?: LeaveOff }): Promise<{ pages: number }> {
   const looks = o.looks ?? [...LOOK_THEMES]
   for (const l of looks) if (!(LOOK_THEMES as readonly string[]).includes(l)) throw new Error(`gallery: ${l} is not one of the six looks (${LOOK_THEMES.join(', ')})`)
   if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`gallery: the out folder is not empty: ${o.out}`)
@@ -156,7 +157,7 @@ export async function buildGallery(o: { out: string; looks?: string[]; library?:
   const parent = dirname(resolve(o.out))
   mkdirSync(parent, { recursive: true })
   const out = mkdtempSync(join(parent, '.gallery-'))
-  const lib = readLibrary(o.library), world = openWorld(), W = WORDS.en
+  const lib = readLibrary(o.library), world = openWorld(o.leaveOff ? { leaveOff: o.leaveOff } : {}), W = WORDS.en
   let pages = 0
   try {
     const starterTexts = lib.starters.map(s => ({ ...s, text: starterTextOf(s.starter, s.page, world.group.did) }))
@@ -225,7 +226,10 @@ export function starterTextOf(starter: string, page: string, did: string): strin
   const account = starter === 'group-account' ? did : undefined
   const file = starterFileOf(starter === 'group-account' ? 'group' : starter, account)
   const text = fillStarter(readFileSync(join(PACKAGE, 'starters', file), 'utf8'), page, account)
-  return starter === 'group' ? text.replaceAll('did:plc:yourgroupsdid', did) : text
+  // a starter's leave_off line is filled as a group fills it, with the world's page for it (0.4.1: a page that draws groups
+  // needs one to be built for the public; the starters that draw groups carry the line)
+  const filled = text.replace(/^# leave_off: "https:\/\/…".*$/m, `leave_off: "${LEAVE_OFF}"`)
+  return starter === 'group' ? filled.replaceAll('did:plc:yourgroupsdid', did) : filled
 }
 
 /** The gallery's own plain pages: an index by family and starter, and a page for each kind and starter that frames its
