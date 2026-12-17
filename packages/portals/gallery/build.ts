@@ -6,9 +6,9 @@
  *  The drawn pages are the engine's bytes: each names what it loads from its own folder, and the pages of a look share
  *  one, drawn/<look>/ (a name drawn twice is the same file, or the build stops). Its bytes do not move with the day it is
  *  built on: the world has its own day, and every build is given it as the build's day (0.4.1). */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse, stringify } from 'yaml'
 import { BOARD_KINDS, LOOK_THEMES, variantsOf, type BoardKind, type WallModel } from '../src/model.ts'
@@ -17,6 +17,7 @@ import { WRITTEN_SOURCES } from '../src/wallCore.ts'
 import { createHash } from 'node:crypto'
 import { buildInMemory } from '../src/memory.ts'
 import { writeThroughGate } from '../src/gateWrite.ts'
+import { gateSet, GateRefusal } from '../src/gate.ts'
 import { readSite } from '../src/siteCore.ts'
 import { DISK } from '../src/disk.ts'
 import { finderOf, pageProblemsOf, titleRuleOf } from '../src/nameRules.ts'
@@ -28,6 +29,9 @@ import { openWorld, type World } from './world.ts'
 const HERE = fileURLToPath(new URL('./', import.meta.url))
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
+const utf8 = new TextEncoder()
+/** Where each look's files are, beside its pages: every address in the gallery is relative to its root (0.3.2). */
+export const ASSETS_AT = 'drawn/{look}/assets/'
 /** Where a group asks to be left off, on every page of the gallery that draws groups it read: the foot says so. */
 const LEAVE_OFF = 'https://estuary.example/leave-off'
 
@@ -142,12 +146,17 @@ export function libraryOf(lib: LibraryData, looks: readonly string[]): GalleryKi
 /** An account that stands in for the group's where only the shape of a file is asked. */
 export const ANY_DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 
-export async function buildGallery(o: { out: string; looks?: string[] }): Promise<{ pages: number }> {
+/** `library`: the library's text, where it is not boards.yaml's (a test's broken one). */
+export async function buildGallery(o: { out: string; looks?: string[]; library?: string }): Promise<{ pages: number }> {
   const looks = o.looks ?? [...LOOK_THEMES]
   for (const l of looks) if (!(LOOK_THEMES as readonly string[]).includes(l)) throw new Error(`gallery: ${l} is not one of the six looks (${LOOK_THEMES.join(', ')})`)
   if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`gallery: the out folder is not empty: ${o.out}`)
-  mkdirSync(o.out, { recursive: true })
-  const lib = readLibrary(), world = openWorld(), W = WORDS.en
+  // as the gate writes a build (gateWrite.ts): everything into a fresh folder beside <out>, moved into place in one step
+  // at the end; a gallery that stops part way writes nothing, and <out> is as it was
+  const parent = dirname(resolve(o.out))
+  mkdirSync(parent, { recursive: true })
+  const out = mkdtempSync(join(parent, '.gallery-'))
+  const lib = readLibrary(o.library), world = openWorld(), W = WORDS.en
   let pages = 0
   try {
     const starterTexts = lib.starters.map(s => ({ ...s, text: starterTextOf(s.starter, s.page, world.group.did) }))
@@ -160,7 +169,7 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
           drawn.pages[look] = {}
           for (const variant of variantsOf(kind, look)) {
             const text = stringify({ portal: 2, starter: 'group', about: world.group.did, theme: look, copy: { title: heading, eyebrow: family.name, headline: b.lead }, boards: [{ ...b.entry, variant }], leave_off: LEAVE_OFF, audience: 'public' })
-            const d = await drawOne(world, o.out, text, `gallery-${kind}`, look, `${kind}.${variant}`)
+            const d = await drawOne(world, out, text, `gallery-${kind}`, look, `${kind}.${variant}`)
             const at = d.model.boards.findIndex(x => x.kind === kind)
             if (at < 0) throw new Error(`gallery: the ${kind} board drew nothing in ${look} (${variant}): ${d.warnings.join('; ')}`)
             drawn.anchor = `board-${at + 1}`
@@ -177,7 +186,7 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
       const wall = parseWallConfig(s.text, s.page), drawnAt: Record<string, string> = {}
       let first: Drawn | undefined
       for (const look of looks) {
-        const d = await drawOne(world, o.out, s.text, s.page, look, `starter.${s.starter}`, look)
+        const d = await drawOne(world, out, s.text, s.page, look, `starter.${s.starter}`, look)
         first ??= d
         drawnAt[look] = d.files[0]!
         pages += d.files.length
@@ -196,13 +205,18 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
         boards, drawn: drawnAt })
     }
 
-    const json: GalleryJson = { engine: engineVersion(), looks, assets: '/assets/', families: lib.families.map(f => ({ id: f.id, name: f.name, lead: f.lead, kinds: f.kinds })), kinds, starters }
-    writeFileSync(join(o.out, 'gallery.json'), `${JSON.stringify(json, null, 2)}\n`)
-    for (const [file, html] of framePages(json)) {
-      if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${file} would name somebody on the names list`)
-      mkdirSync(dirname(join(o.out, file)), { recursive: true }); writeFileSync(join(o.out, file), html); pages++
-    }
-  } finally { world.close() }
+    const json: GalleryJson = { engine: engineVersion(), looks, assets: ASSETS_AT, families: lib.families.map(f => ({ id: f.id, name: f.name, lead: f.lead, kinds: f.kinds })), kinds, starters }
+    // the gallery's own pages and gallery.json go through the one gate too, in memory, before any is written (p7D, 17 Dec
+    // 2026: one gate means everything a build writes; invented content is no exception to the path)
+    const own = new Map<string, Uint8Array>([['gallery.json', utf8.encode(`${JSON.stringify(json, null, 2)}\n`)], ...framePages(json).map(([file, html]) => [file, utf8.encode(html)] as [string, Uint8Array])])
+    try {
+      await gateSet(own, { check: (text, file) => { if (pageProblemsOf(world.names, text).length > 0) throw new Error(`gallery: ${file} would name somebody on the names list`) },
+        sha256: async b => createHash('sha256').update(b).digest('hex') })
+    } catch (e) { throw e instanceof GateRefusal ? new Error(e.message) : e }
+    for (const [file, bytes] of own) { mkdirSync(dirname(join(out, file)), { recursive: true }); writeFileSync(join(out, file), bytes); if (file.endsWith('.html')) pages++ }
+    if (existsSync(o.out)) rmdirSync(o.out)
+    renameSync(out, o.out)
+  } finally { world.close(); rmSync(out, { recursive: true, force: true }) }
   return { pages }
 }
 
