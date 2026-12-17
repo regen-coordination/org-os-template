@@ -2,7 +2,8 @@
  *  a board's own page, what a static page uses, the files a server is told, a picture's kind, and the wall read with its
  *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
-import { drawsReadGroups, type WallConfig } from './shape.ts'
+import { INDEX_MADE } from './indexMade.ts'
+import { drawsIndexReads, drawsReadGroups, type WallConfig } from './shape.ts'
 import { wellKnownPlace, wellKnownPublication } from './discover.ts'
 import { PortalConfigError } from './errors.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
@@ -239,13 +240,17 @@ export interface Reading {
 export async function readSite(r: Reading): Promise<{ model: WallModel; parts: WallPart[]; bare: string[] }> {
   const { repo, wall, audience } = r
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
+  // a page that draws groups that did not ask to be on it, with no way to be left off, is built as a preview only (0.4.1, H):
+  // refused on its file alone, before anything is read or fetched (F1 on H, ruled 17 Dec 2026); when it also reads an
+  // index this build was not given, the one sentence says both, so nobody mends one and meets the other on the next run
+  if (r.refuseUnpublishable && audience === 'public' && !r.preview && drawsReadGroups(wall) && !wall.leaveOff) {
+    const noIndex = drawsIndexReads(wall) && r.index === undefined
+    throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, so it is not built for the public${noIndex ? `; and it reads the network's index, which this build was not given (--index; ${INDEX_MADE})` : ''}: give leave_off in the file${noIndex ? ' and the index' : ''}, or build a preview (--preview)`)
+  }
   const bare: string[] = []
   const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}), ...(r.today ? { today: r.today } : {}) }
   const reading = { fetch: r.fetch, reader: r.reader, ...(r.leaveOff ? { leaveOff: r.leaveOff } : {}), ...(r.lookup ? { lookup: r.lookup } : {}), ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.ownPicture ? { ownPicture: r.ownPicture } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
   const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
-  // a page that draws groups that did not ask to be on it, with no way to be left off, is built as a preview only (0.4.1, H):
-  // said after the wall is read, so a refusal of what it reads (an index not given) comes first; nothing is written yet
-  if (r.refuseUnpublishable && audience === 'public' && !r.preview && drawsReadGroups(wall) && !wall.leaveOff) throw new PortalConfigError(`${wall.file} draws groups that did not ask to be on it, and has no leave_off: the page says no way to be left off, so it is not built for the public: give leave_off in the file, or build a preview (--preview)`)
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   return { model, parts, bare }
 }

@@ -40,8 +40,9 @@ Changed:
   refusal names the file's place, never the picture's path.
 - Fixed: the Hub's build passes its day to a calendar board too (`now`), as the command does.
 - Changed: the command's and the browser's public build of a page that draws groups that did not ask to be on it, with
-  no `leave_off`, is refused, nothing written; its preview is built. The Hub's build still warns, and its publishing
-  refuses it, as before.
+  no `leave_off`, is refused on its file alone, before anything is read or fetched, nothing written; its preview is
+  built. When the page also reads an index the build was not given, one sentence says both. The Hub's build still
+  warns, and its publishing refuses it, as before.
 - A build says where its portal file still holds the starter's own words (how many places and which, the first five
   past five with how many more, never the words), a standing board's today and next lines among them, and `portals
   new` says which words a page shows are there to be written over.

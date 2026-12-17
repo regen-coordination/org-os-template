@@ -123,7 +123,7 @@ A page with a board that draws words somebody wrote is made only with a names li
 handed in; without either it is refused, before anything is read. It builds a group's public view and its preview,
 never a members' portal, and it reads no org-os folder: a board that reads an instance's own files (`library: { own:
 true }`, a project's `development`, the instance's other `portals`, its `members`) is left out of the page, and the build
-says so. A network's index is handed in as a way to open it (`openIndex`), never as an index already open: the build
+says so. It refuses a public page with no `leave_off` as the command does, before it reads anything. A network's index is handed in as a way to open it (`openIndex`), never as an index already open: the build
 opens it once, with the leave-off list it was given (`leaveOff`), so the index's boards and the page's own leave the
 same groups off.
 
@@ -179,7 +179,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write.
 
 A page that draws groups that did not ask to be on it, with no `leave_off`, is built as a preview only (`--preview`): a
-public build of it is refused, nothing written, and says to give `leave_off` in the file.
+public build of it is refused on its file alone, before anything is read or fetched, nothing written, and says to give
+`leave_off` in the file; when the page also reads an index the build was not given, the one sentence says both.
 
 ## Node, licence, code
 

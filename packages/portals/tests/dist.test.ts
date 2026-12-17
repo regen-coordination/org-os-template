@@ -232,6 +232,10 @@ test('dist: the README says which look each starter begins in, as the starters i
   // 0.4.1, the one thing left: the index says which list it applied; a page made in memory opens the index itself
   assert.ok(flat.includes('a leave-off list beside an index opened with another list, a preview too: the index says which list it applied'), 'the list beside an index that applied another')
   assert.ok(flat.includes('A network\'s index is handed in as a way to open it (`openIndex`), never as an index already open'), 'the one way in')
+  // 0.4.1, F1 on H: refused on the file alone, the pair said in one sentence, and the browser the same
+  assert.ok(flat.includes('public build of it is refused on its file alone, before anything is read or fetched'), 'H refuses first')
+  assert.ok(flat.includes('when the page also reads an index the build was not given, the one sentence says both'), 'the pair in one sentence')
+  assert.ok(flat.includes('It refuses a public page with no `leave_off` as the command does, before it reads anything.'), 'the browser refuses it too')
   // 0.4.1, item I: a snapshot's files, its 14-day rule, and the sample, said as they are (sources/index.ts, indexMade.ts)
   assert.ok(flat.includes('A snapshot older than 14 days is refused, in a preview too'), 'the 14-day rule')
   assert.ok(flat.includes('`snapshot.json` (when the network was read, its accounts, and a sha256 for each other file), `records/`'), 'a snapshot\'s files')
@@ -250,7 +254,7 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(!flat.includes('not yet in the rest of the page'), 'the 0.3.1 sentence on handles is gone')
   assert.ok(flat.includes('holds one name or @handle a line that nothing the build writes may show'), 'what a names list keeps out')
   assert.ok(flat.includes('A group with no people file writes it by hand: the names of the people its notes or pages might name who have not said yes to being shown, and their @handles, one a line. An empty file checks against none: it says the list was asked for, not that the page names nobody.'), 'how a group with no people file makes its list, and what an empty one checks (0.4.1, D)')
-  assert.ok(flat.includes('A page that draws groups that did not ask to be on it, with no `leave_off`, is built as a preview only (`--preview`): a public build of it is refused, nothing written, and says to give `leave_off` in the file.'), 'a page with no way to be left off: preview only (0.4.1, H)')
+  assert.ok(flat.includes('A page that draws groups that did not ask to be on it, with no `leave_off`, is built as a preview only (`--preview`): a public build of it is refused on its file alone, before anything is read or fetched, nothing written, and says to give `leave_off` in the file; when the page also reads an index the build was not given, the one sentence says both.'), 'a page with no way to be left off: preview only (0.4.1, H)')
   assert.ok(!flat.includes('still builds: the build warns'), 'the older sentence is gone')
   assert.ok(flat.includes('Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A page the names check refuses says which line of the list it met, by its number, never its words; a note\'s caveat that holds a listed name refuses the build naming the file only.'), 'which refusals name the list\'s line, and that a caveat\'s names the file only (swarm A3)')
   assert.ok(!flat.includes('A refused build says which line of the list it met'), 'the wider claim is gone until a caveat\'s refusal names its line too (0.4.1)')

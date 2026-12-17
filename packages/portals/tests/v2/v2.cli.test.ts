@@ -371,7 +371,8 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(said.out).toContain('Its boards that read the network\'s index are drawn with --index <the index folder>, which a public build needs.')
     const { io: o, said: s2 } = io(d)
     expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt'], o)).toBe(1)
-    expect(s2.err[0]).toMatch(/reads the index; build with --index/)
+    // no leave_off and no index: one sentence says both (F1 on H, ruled 17 Dec 2026), before anything is read
+    expect(s2.err[0]).toMatch(/has no leave_off: .*; and it reads the network's index, which this build was not given \(--index; .*: give leave_off in the file and the index, or build a preview/)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
   it('network: the line names --index and --leave-off, builds with both, and says what publishing still needs', async () => {

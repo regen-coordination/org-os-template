@@ -83,3 +83,23 @@ describe('the starter words a build still finds', () => {
     expect(starterWordsLine('portals/x.yaml', places.slice(0, 2))).toContain('in 2 places (a, b)')
   })
 })
+
+/** F1 on H, ruled (p7D, 17 Dec 2026): a page that draws groups that did not ask to be on it, with no way to be left off,
+ *  is refused for the public on its file alone, before anything is read or fetched; when it also reads an index it was
+ *  not given, one sentence says both. Every name and host here is invented. */
+const UNASKED = (index: boolean) => parseWallConfig(`portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: networks\n    heading: Near us\n    source: { list: [{ title: Kelp Commons, href: "https://kelp.example", read: "2026-12-01" }] }\n${index ? '  - { kind: latest, source: { index: { limit: 3 } } }\n' : ''}`, 'tidepool')
+const NOTHING = { fetch: (async () => { throw new Error('fetched') }) as never, reader: new Proxy({}, { get: () => () => { throw new Error('read') } }) as never, asset: async () => { throw new Error('asset read') } }
+const NO_WAY = 'has no leave_off: the page says no way to be left off, so it is not built for the public'
+describe('a page with no way to be left off, refused before anything is read', () => {
+  it('in memory, for the public: the refusal, with nothing fetched or read', async () => {
+    const e = await buildInMemory({ wall: UNASKED(false), preview: false, leaveOff: { dids: [], sites: [] }, ...NOTHING }).catch((x: Error) => x)
+    expect(String(e)).toContain(NO_WAY)
+    expect(String(e)).not.toContain('reads the network\'s index')
+  })
+  it('when it also reads an index it was not given, one sentence says both', async () => {
+    const e = await buildInMemory({ wall: UNASKED(true), preview: false, leaveOff: { dids: [], sites: [] }, ...NOTHING }).catch((x: Error) => x)
+    expect(String(e)).toContain(NO_WAY)
+    expect(String(e)).toContain('; and it reads the network\'s index, which this build was not given (--index; ')
+    expect(String(e)).toContain(': give leave_off in the file and the index, or build a preview (--preview)')
+  })
+})
