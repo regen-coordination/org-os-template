@@ -18,6 +18,9 @@ on:
 jobs:
   proof:
     runs-on: ubuntu-latest
+    # THE MADE-TO-FAIL TWIN: one more word on the tip's pages; this run must end DIFFERENT, in both pairs
+    env:
+      PROOF_FAULT: "1"
     timeout-minutes: 40
     permissions:
       contents: read
