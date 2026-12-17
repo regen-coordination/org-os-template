@@ -50,9 +50,15 @@ const fetchFn = (async (url: string) => url === API
   : new Response('', { status: 404 })) as unknown as typeof fetch
 
 describe('a wall', () => {
-  it('a with board with no heading of its own says what it shows, the group\'s other pages, naming no count (6.4)', () => {
-    expect(WORDS.en.headings.with).toBe('Its other pages')
-    expect(WORDS.en.headings.with).not.toMatch(/\b(one|two|three|four|five|\d+)\b/i)
+  it('a with board with no heading of its own says what it shows, the group\'s other pages, naming no count (6.4)', async () => {
+    expect(parseWallConfig(ORG_OS, 'org-os').boards.find(b => b.kind === 'with')!.heading).toBeUndefined()
+    const model = await buildWall(repo(), parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn, lookup: async () => ['93.184.216.34'] })
+    const board = model.boards.find(b => b.kind === 'with')!
+    expect(board.heading).toBe(WORDS.en.headings.with)
+    expect(board.heading).toBe('Its other pages')
+    expect(board.heading).not.toMatch(/\b(one|two|three|four|five|\d+)\b/i)
+    const html = renderToString(createElement(WallPage, { model }))
+    expect(html).toMatch(/<h2[^>]*>Its other pages<\/h2>/)
   })
   it('builds the boards in order, each from its own source, leaving out an empty one', async () => {
     const r = repo()
