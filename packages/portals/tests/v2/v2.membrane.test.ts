@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Admitted, WallItem } from '@org-os/portals/model'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { buildWall } from '@org-os/portals/wall'
 import { admit, project, readList, whyOf } from '@org-os/portals/membrane'
+import { drawWall } from '../../src/page/draw.ts'
+import { mkdtempSync } from './made.ts'
 
 describe('the membrane', () => {
   it('readList admits each item of the portal file, in order, saying why', () => {
@@ -9,6 +15,26 @@ describe('the membrane', () => {
     expect(items.map(whyOf)).toEqual(['in the portal file', 'in the portal file'])
   })
 
+  it('written is the portal file\'s list only: no other projection sets it, and no item read from elsewhere carries it (0.4.1, 6.1)', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../src/membrane.ts'), 'utf8')
+    expect(src.match(/\bwritten = true\b/g)).toHaveLength(1)
+    const start = src.indexOf("'in the portal file': ("), end = src.indexOf("'development record, public fields'")
+    expect(src.indexOf('written = true')).toBeGreaterThan(start)
+    expect(src.indexOf('written = true')).toBeLessThan(end)
+    for (const [why, raw] of [['a public calendar', { summary: 'Call', start: '2026-12-02T18:00:00Z', url: 'https://meet.example/x' }], ['for members only', { title: 'Seeds' }], ['a published portal', { name: 'tide', audience: 'public', title: 'Tidepool', headline: 'What the tide keeps.' }]] as const) {
+      const it = admit(why, raw)
+      expect(it, why).not.toBeNull()
+      expect(it, why).not.toHaveProperty('written')
+    }
+  })
+  it('written is never drawn: a page of written items holds no trace of it', async () => {
+    const file = 'portal: 2\nstarter: library\ntheme: linen\naudience: public\ncopy: { title: Tidepool, headline: What the tide keeps. }\nboards:\n  - kind: links\n    heading: Read\n    source: { list: [{ title: Saturday digging, href: "https://tide.example/dig" }] }\n'
+    const model = await buildWall(mkdtempSync('membrane-'), parseWallConfig(file, 'tide'), { fetch: (async () => { throw new Error('offline') }) as never })
+    expect(JSON.stringify(model)).toContain('"written":true')
+    const html = drawWall(model)
+    expect(html).toContain('Saturday digging')
+    expect(html).not.toMatch(/written/i)
+  })
   it('readList copies: a later change to the file object does not reach the page', () => {
     const spec = { list: [{ title: 'A' }] }
     const items = readList(spec)
