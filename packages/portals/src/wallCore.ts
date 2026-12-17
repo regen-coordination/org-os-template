@@ -3,7 +3,7 @@
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
+import { drawsReadGroups, drawsWrittenReads, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
@@ -12,6 +12,11 @@ import { NETWORK, statesAmount } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
+import type { LeaveOff } from './leaveOff.ts'
+import { leaveOffJudge } from './leaveOffJudge.ts'
+
+/** Whether an address or an account is off: the index's list where one opened it, and the list the build was given. */
+interface Offs { off: (address: string) => boolean; offAccount: (did: string) => boolean }
 
 /** Explore's Begin from this: the Open yours step, the page's address filled in. */
 const beginAt = (open: string, page: string): string => `${open}${open.includes('?') ? '&' : '?'}from=${encodeURIComponent(page)}`
@@ -42,6 +47,9 @@ export interface WallDeps {
   /** Filled with each item side by side left out, by what it is (its record, its link, else its strings): the count. */
   apartLeft?: Set<string>
   fetch: typeof fetch; index?: IndexReader;
+  /** The keeper's list of who asked to be left off, as the build was given it: applied with or without an index, to every
+   *  read list item, shelf note and alongside item (A LEAVE-OFF FAULT, 17 Dec 2026). */
+  leaveOff?: LeaveOff
   /** The folder's own sources: not handed in, a board that reads one is left out of the page, and the build says so. */
   disk?: DiskSources
   /** How the `account` source reaches a group's own server (sources/account.ts): the Hub hands its own. */
@@ -135,10 +143,10 @@ function countOf(W: Words, b: BoardModel): WallCount {
 }
 /** The notes of a commons' subjects, for its Collections (the file's order) or its Record (newest reading first, the same day
  *  in the file's order). A note at an address the leave-off list names is not drawn; where it can't be told, it stops. */
-function readShelves(W: Words, shelves: Shelf[], as: 'collections' | 'record', index?: IndexReader): Admitted<WallItem>[] {
+function readShelves(W: Words, shelves: Shelf[], as: 'collections' | 'record', offs: Offs): Admitted<WallItem>[] {
   const notes = shelves.flatMap(s => s.notes.map(note => ({ shelf: s.name, note })))
   if (as === 'record') notes.sort((a, b) => b.note.read.localeCompare(a.note.read))
-  return notes.filter(n => !(n.note.href && index?.off?.(n.note.href)) && !(n.note.account && index?.offAccount?.(n.note.account))).map(n => admit('read for a collection', { as, ...n }, W)).filter((x): x is Admitted<WallItem> => x !== null)
+  return notes.filter(n => !(n.note.href && offs.off(n.note.href)) && !(n.note.account && offs.offAccount(n.note.account))).map(n => admit('read for a collection', { as, ...n }, W)).filter((x): x is Admitted<WallItem> => x !== null)
 }
 /** What stands beside each subject: its name, lead, how many notes, and the libraries they were read from. */
 function shelvesOf(W: Words, shelves: Shelf[], items: BoardModel['items']): NonNullable<BoardModel['shelves']> {
@@ -165,12 +173,12 @@ function collectionsOf(W: Words, items: BoardModel['items'], subjects: number, l
 }
 /** Each note's card, once the page knows it draws it. An address of another's in it is asked of the leave-off list as any is: off,
  *  the line goes; where it can't be told, the build stops. */
-function cardsOf(W: Words, items: BoardModel['items'], index?: IndexReader): (WallCard | null)[] {
+function cardsOf(W: Words, items: BoardModel['items'], index: IndexReader | undefined, offs: Offs): (WallCard | null)[] {
   return items.map(i => {
     const c = cardOf(i)
     if (!c) return null
     const { href, from, ...rest } = c, read = rest.read ?? (isNoteItem(i) && rest.how === W.howIndex ? index?.at?.('index')?.slice(0, 10) : undefined)
-    return { ...rest, ...(read ? { read } : {}), ...(href && !index?.off?.(href) ? { href } : {}), ...(from && !index?.off?.(from.href) ? { from } : {}) }
+    return { ...rest, ...(read ? { read } : {}), ...(href && !offs.off(href) ? { href } : {}), ...(from && !offs.off(from.href) ? { from } : {}) }
   })
 }
 
@@ -341,6 +349,9 @@ function sayElsewhere(once: Once, deps: WallDeps): void {
 async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: Once): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
   const disk = deps.disk
+  // one leave-off: the index's, and the list the build was given, with or without an index
+  const leaving = deps.leaveOff ? leaveOffJudge(deps.leaveOff) : undefined
+  const offs: Offs = { off: a => deps.index?.off?.(a) === true || leaving?.site(a) === true, offAccount: d => deps.index?.offAccount?.(d) === true || leaving?.did(d) === true }
   // the page's words (words.ts): what is admitted is written in them, and read back in them; a reader of the index made in
   // English is made again in them where the file names a language
   const W = deps.words ?? wordsOf(config.lang), H = W.headings
@@ -352,6 +363,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
   // asked first, before anything is read: a public page of notes or records people wrote is built only against a names list
   if (!forMembers && !deps.names) { const written = writtenSourcesOf(config, { preview: deps.preview === true }); if (written.length > 0) throw new PortalConfigError(`${config.file}: a board here draws notes or records people wrote (${written.join(', ')}), and this build was given no names list to check them against: nothing is read. Build with one; an empty list is a list (the portals command: --names <file>)`) }
+  // a public page that draws groups read from their pages is built with the list of who asked to be left off, as an index
+  // of every group is: an empty list is a list, saying nobody has asked (A LEAVE-OFF FAULT, 17 Dec 2026)
+  if (deps.audience === 'public' && deps.preview !== true && drawsWrittenReads(config) && deps.leaveOff === undefined && deps.index?.leftOff !== true) throw new PortalConfigError(`${config.file} draws groups read from their pages: a public build of it needs the list of who asked to be left off (--leave-off); an empty list says nobody has, so nothing was built`)
   // in a preview, what needs an index it was not given is left out and said, never refused (Catalunya 13); a public build refuses
   // asked for by the command and the memory build only (leaveUnindexed); the Hub keeps its refusal
   const unindexed = deps.preview === true && !deps.index && deps.leaveUnindexed === true, noCounts = config.opening === 'reads' && !deps.index?.counts && unindexed
@@ -426,9 +440,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (folder && !disk) { deps.say?.(`"${base.heading}" reads an org-os folder's own files, which this build reads none of, and is left out of the page`); continue }
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
+    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && offs.off(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside.filter(i => !(i.read && i.href && offs.off(i.href))) }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch, W) }
-    else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
+    else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', offs)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
       if (!deps.index) { if (unindexed) { leftUnindexed.push(base.heading); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder>`) }
@@ -529,7 +543,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       board = { ...board, subjectTiles: true, variants: ['tiles', 'table'], variant: b.variant === 'table' ? 'table' : 'tiles', shelves: board.shelves.map(sh => ({ ...sh, first: (firsts?.get(sh.name) ?? []).map(it => at.indexOf(it)).filter(k => k >= 0) })) }
     }
     if (look) {
-      const cards = cardsOf(W, board.items, deps.index); if (cards.some(c => c !== null)) board = { ...board, cards }
+      const cards = cardsOf(W, board.items, deps.index, offs); if (cards.some(c => c !== null)) board = { ...board, cards }
       // a row keeps the short mark, a tile none (p7D, 12 Dec 2026; both tables, 15 Dec 2026)
       if (board.items.some(it => caveatRowOf(it))) board = { ...board, says: board.items.map((it, i) => withRow(cards[i]?.review ?? undefined, caveatRowOf(it))) }
     }
@@ -537,7 +551,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk, deps).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk, deps).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index, offs)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ownRowOf(i, disk))

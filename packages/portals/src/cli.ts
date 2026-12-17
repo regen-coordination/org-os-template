@@ -84,7 +84,7 @@ async function build(rest: string[], io: Io): Promise<void> {
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined
   const index = f.v.index !== undefined ? openIndex(resolve(io.cwd, f.v.index), leaveOff ? { leaveOff } : {}) : undefined
   const preview = f.on.has('preview')
-  const { files: set, warnings, shipped, apart } = await buildInMemory({ repo, disk: DISK, wall, preview, leaveUnindexed: true, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), check, asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))), ...(people ? { names: () => titleRuleOf(people), finder: finderOf(people) } : {}), ...(index ? { index } : {}) })
+  const { files: set, warnings, shipped, apart } = await buildInMemory({ repo, disk: DISK, wall, preview, leaveUnindexed: true, fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), check, asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))), ...(people ? { names: () => titleRuleOf(people), finder: finderOf(people) } : {}), ...(index ? { index } : {}), ...(leaveOff ? { leaveOff } : {}) })
   let read: { notText: number }
   try { read = await writeThroughGate(out, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') }) } catch (e) { throw e instanceof GateRefusal ? new Error(e.message) : e }
   for (const w of warnings) io.err(`note: ${w}`)

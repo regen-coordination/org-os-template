@@ -1,6 +1,7 @@
 /** Build, on the Hub's screen (spec 2026-11-29 §5): the public page of a portal as it is saved, in a folder of the Hub's state and
  *  one zip of it. Both hold exactly the files a host serves, with addresses that work from any folder of any site. Nothing is sent
  *  anywhere, and nothing is written in the repository. */
+import type { LeaveOff } from '@org-os/portals/leaveOff'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { join } from 'node:path'
@@ -36,11 +37,11 @@ export function zipOf(dir: string, files: string[]): Buffer {
 }
 
 export interface Built { folder: string; zip: string; files: { path: string; bytes: number }[]; leftOut: { path: string; why: string }[]; said: string[] }
-export async function buildHere(o: { repo: string; state: string; name: string; appDist: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader }): Promise<Built> {
+export async function buildHere(o: { repo: string; state: string; name: string; appDist: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader; leaveOff?: LeaveOff }): Promise<Built> {
   if (!existsSync(join(o.appDist, 'index.html'))) throw new HttpError(409, NO_PARTS)
   const said: string[] = [], work = mkdtempSync(join((mkdirSync(o.state, { recursive: true }), o.state), 'portal-build-'))
   try {
-    const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
+    const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.leaveOff ? { leaveOff: o.leaveOff } : {}), ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
     const pages = join(work, 'dry', 'pages'), files = walk(pages).sort()
     // the stage already gave every file addresses that work from any folder (relativeAddresses, githubPages.ts)
     const now = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), at = home(o.state, o.name)

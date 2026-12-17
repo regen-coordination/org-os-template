@@ -53,6 +53,13 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   a build folder holding a link is refused, naming its path.
 - Fixed, in the Hub: a word the portal file says must never show (`names.deny`), with its allowances, is looked for in
   every file of the build, not only in the page and its model: a build holding it anywhere is refused, naming the file.
+- Fixed, in every version of the engine until now (0.3.0 on): the list of who asked to be left off (`--leave-off`) was
+  applied only through `--index`, so a build given the list and no index drew the groups on it. The list is now one
+  judge, with or without an index, on every read list item (its address and where it came from), every shelf note (its
+  address and its account) and a runs board's read items beside it; in the command, the page made in memory and the Hub.
+- Changed: a public build of a page that draws groups read from their pages (a list's read items, a shelf's notes, a runs
+  board's read items beside it) is refused without a leave-off list, nothing written; an empty list is a list, saying
+  nobody has asked. A preview is built as before.
 
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 

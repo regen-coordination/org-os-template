@@ -190,12 +190,14 @@ export interface Running {
 /** The walls' outside sources, opened once when named; one that cannot be opened is said once and left out. The index is
  *  the Hub's own (`networkIndex`), the one the window reads: never another, and none when the Hub has none. `lo`: the list in
  *  force, the named one or the screen's. */
-function wallSources(ix: string | null, lo: string | undefined): { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } {
-  const out: { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding> } = {}
+function wallSources(ix: string | null, lo: string | undefined): { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding>; leaveOff?: ReturnType<typeof readLeaveOff> } {
+  const out: { index?: ReturnType<typeof openIndex>; noIndex?: string; funding?: ReturnType<typeof openFunding>; leaveOff?: ReturnType<typeof readLeaveOff> } = {}
   const open = <T>(name: string, f: () => T): T | undefined => { try { return f() } catch (e) { console.error(`${name}: ${(e as Error).message}`); return undefined } }
   const fd = process.env.ORG_OS_COFUND_DATASET
   // the keeper's leave-off list, when there is one (named, or the screen's); one that cannot be read leaves the index unread rather
   // than unfiltered, and with none the keeper's database is not read at all: the walls say so in a sentence, as the window does
+  // the list itself, for what a wall draws from its own file (read items, shelf notes): applied with or without an index
+  if (lo) { const l = open('the leave-off list', () => readLeaveOff(lo)); if (l) out.leaveOff = l }
   if (ix) { const r = open('the network index (--network-index or ORG_OS_NETWORK_INDEX)', () => openIndex(ix, lo ? { leaveOff: readLeaveOff(lo) } : {})); if (r) out.index = r; else out.noIndex = NOT_SHOWN }
   if (fd) { const r = open('ORG_OS_COFUND_DATASET', () => openFunding(fd)); if (r) out.funding = r }
   return out

@@ -226,6 +226,8 @@ test('dist: the README says which look each starter begins in, as the starters i
   const flat = readme.replace(/\s+/g, ' ')
   assert.ok(flat.includes('without `--names`: refused before any account is read and before any board reads a record; the `--index` and `--leave-off` files given are opened first. An empty list is a list.'), 'what the refusal comes before, and what is opened first, in that order (p7D)')
   assert.ok(!flat.includes('before any account or record is read'), 'the older wording is gone')
+  // the leave-off list is applied with or without an index, and a public build that draws read groups needs one (17 Dec 2026)
+  assert.ok(flat.includes('with no `--leave-off` list: the list is applied with or without `--index`, and an empty list is a list'), 'the leave-off refusal')
   // 0.4.0: one matcher, one gate (LD-2026-084)
   assert.ok(flat.includes('A line `never: <word>` names a word that must never show, anywhere on the page'), 'the never lines')
   assert.ok(flat.includes('Two notes or records drawn one after the other that together make a listed name: the later is left out, and the build line counts it'), 'side by side')

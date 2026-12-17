@@ -37,6 +37,7 @@ export interface SiteBuild {
   static?: boolean
   /** A preview without an index leaves out the boards that read one, and says so (the command; Catalunya 13). */
   leaveUnindexed?: true
+  /** The keeper's list of who asked to be left off, applied with or without an index (17 Dec 2026). */ leaveOff?: WallDeps['leaveOff']
 }
 
 export { PREVIEW_BYTES_MAX, pictureKind } from './siteCore.ts'
@@ -56,7 +57,7 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const { repo, wall, audience, writer } = b
   // only the static build has pictures; a reader that cannot read bytes gives none
   const pictures = b.static ? picturesOf(b.reader, { fetch: b.fetch }) : undefined
-  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, disk: DISK, ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
+  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, disk: DISK, ...(b.leaveOff ? { leaveOff: b.leaveOff } : {}), ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
   const json = JSON.stringify(model, null, 2)
   const body = drawWall(model)
   const head = headOf(wall)

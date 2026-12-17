@@ -11,7 +11,8 @@ import { DatabaseSync } from 'node:sqlite'
 import type { Admitted, BoardKind, WallItem } from '../model.ts'
 import { WORDS, type Words } from '../words.ts'
 import { PortalConfigError } from '../errors.ts'
-import { inFileNames, leaveOffOf as judge } from '../showRule.ts'
+import { inFileNames } from '../showRule.ts'
+import { leaveOffJudge as leaveOffOf } from '../leaveOffJudge.ts'
 import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
 
@@ -40,20 +41,6 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
 }
 export type { LeaveOff }
 const DID = /^did:(plc|web):[a-zA-Z0-9.:%-]+$/
-/** What the list says of an account or an address, by the window's own rule (packages/show-rule/src/leave-off.mjs; docs/LEAVE-OFF.md §1).
- *  A list that is not one is refused rather than read as empty. Where it can't be told, it stops and asks, by the entry's place. */
-function leaveOffOf(list: LeaveOff | undefined) {
-  if (list === undefined) return { did: () => false, any: () => false, site: () => false }
-  const held = judge(list)
-  if (!held) throw new PortalConfigError('the leave-off list must be { dids: [DIDs], sites: [https addresses], checked: [https addresses] }')
-  const told = (thing: { sites: readonly unknown[]; dids: readonly unknown[] }): boolean => {
-    const answer = held.answer(thing)
-    if (answer !== 'ask') return answer === 'off'
-    const i = list.sites.findIndex(s => judge({ dids: [], sites: [s], checked: list.checked ?? [] })?.answer(thing) === 'ask')
-    throw new PortalConfigError(`the leave-off list: entry ${i + 1} of its sites could mean something this page would show, and it can’t be told. Put the address that is meant in "sites", or the one that is not in "checked". Nothing was built`)
-  }
-  return { did: (d: unknown) => typeof d === 'string' && told({ dids: [d], sites: [] }), any: told, site: (v: unknown) => told({ dids: [], sites: [v] }) }
-}
 interface Member { name: string; did: string; connect?: boolean }
 
 const words = (s: string) => s.replace(/[-_]+/g, ' ').trim()

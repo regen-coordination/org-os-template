@@ -75,6 +75,30 @@ describe('the engine\'s wall and its name check', () => {
   })
 })
 
+describe('the list of who asked to be left off, given with no index (A LEAVE-OFF FAULT, 17 Dec 2026)', () => {
+  const off = { dids: ['did:plc:marshhallexample0000000'], sites: ['https://marsh.example'] }
+  it('a shelf note at a listed address, or on a listed account, is not drawn', async () => {
+    const notes = [
+      { title: 'Kelp notes', library: 'Kelp Library', how: 'site', read: '2026-11-28', href: 'https://kelp.example/notes' },
+      { title: 'Marsh notes', library: 'Marsh Library', how: 'site', read: '2026-11-28', href: 'https://marsh.example/notes' },
+      { title: 'Reed notes', library: 'Reed Library', how: 'account', read: '2026-11-28', account: 'did:plc:marshhallexample0000000' },
+    ]
+    const w = parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nshelves: ${JSON.stringify([{ name: 'Soil', notes }])}\nboards:\n  - { kind: collections, source: { shelves: true } }\n`, 'x')
+    const drawn = JSON.stringify(await buildWall(repo(), w, deps({ names: () => noAda, leaveOff: { dids: off.dids, sites: ['https://marsh.example/notes'] } })))
+    expect(drawn).toContain('Kelp notes')
+    expect(drawn).not.toContain('Marsh notes')
+    expect(drawn).not.toContain('Reed notes')
+    const all = JSON.stringify(await buildWall(repo(), w, deps({ names: () => noAda })))
+    expect(all).toContain('Marsh notes')
+  })
+  it('a runs board\'s read item beside it, at a listed address, is not drawn', async () => {
+    const w = parseWallConfig('portal: 2\nstarter: network\ntheme: atlas\ncopy: { title: T, headline: H. }\nboards:\n  - kind: runs\n    source: { list: [{ title: Tide Board }] }\n    alongside:\n      - { title: Kelp App, href: "https://kelp.example", read: "2026-12-01" }\n      - { title: Marsh App, href: "https://marsh.example", read: "2026-12-01" }\n', 'x')
+    const drawn = JSON.stringify(await buildWall(repo(), w, deps({ leaveOff: off })))
+    expect(drawn).toContain('Kelp App')
+    expect(drawn).not.toContain('Marsh App')
+  })
+})
+
 describe('the engine\'s wall and its account reader', () => {
   it('reads an account only through the reader it is handed: the account is resolved, then asked what it holds', async () => {
     const a = account()

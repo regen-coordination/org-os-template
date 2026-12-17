@@ -140,6 +140,9 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 - in a public build, a network's page, `opening: reads`, or a board that reads the index or the network's snapshot,
   without `--index` (a preview leaves them out and says how many, and why);
 - an index folder or a leave-off list that cannot be read, or an index of every group with no leave-off list named;
+- in a public build, a page that draws groups read from their pages (a list's read items, a shelf's notes, a runs board's
+  read items beside it) with no `--leave-off` list: the list is applied with or without `--index`, and an empty list is
+  a list (a preview is built without one);
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
 - a note's caveat that names somebody or states an amount: the whole build stops;
 - an `--out` folder that is not empty;

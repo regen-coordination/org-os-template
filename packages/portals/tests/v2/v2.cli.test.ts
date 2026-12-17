@@ -6,6 +6,7 @@ import { CONTAINMENT, run, USAGE, type Io } from '@org-os/portals/cli'
 import { accountReader } from '@org-os/portals/reader'
 import { LICENCE_OF } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
+import { listFiles } from '../../src/site.ts'
 
 /** The portals command (P1, portals 0.1.0), called as a function: a group's page without the Hub. Every group, page,
  *  name and account here is invented; nothing reaches beyond this machine. */
@@ -230,6 +231,33 @@ describe('the command\'s own account reader, on the shared core', () => {
     expect(await reader.json('http://pds.tidepool.example/xrpc/x', guard, { maxBytes: 1024 })).toEqual({ problem: 'Not read: pds.tidepool.example is not a public https address.' })
     const got = await accountReader({ fetchImpl: async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/png' } }), lookup: PUBLIC }).bytes!('https://pds.tidepool.example/blob', guard, { maxBytes: 1024 })
     expect(got).toEqual({ bytes: new Uint8Array([1, 2, 3]), type: 'image/png' })
+  })
+})
+
+describe('the leave-off list, with or without an index (A LEAVE-OFF FAULT, 17 Dec 2026)', () => {
+  const FILE = 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nleave_off: "https://tide.example/leave-off"\nboards:\n  - kind: networks\n    heading: Near us\n    source: { list: [{ title: Kelp Commons, href: "https://kelp.example", read: "2026-12-01" }, { title: Marsh Hall, href: "https://marsh.example", read: "2026-12-01" }] }\n'
+  const folder = () => {
+    const d = mkdtempSync(join(tmpdir(), 'portals-lo-')); mkdirSync(join(d, 'portals'))
+    writeFileSync(join(d, 'portals', 'tidepool.yaml'), FILE); writeFileSync(join(d, 'names.txt'), '')
+    writeFileSync(join(d, 'off.json'), JSON.stringify({ dids: [], sites: ['https://marsh.example'] }))
+    writeFileSync(join(d, 'none.json'), JSON.stringify({ dids: [], sites: [] }))
+    return d
+  }
+  it('a group on the list given is left off with no --index: its item is not drawn, nor in any file', async () => {
+    const d = folder(), { io: o, said } = io(d)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--leave-off', 'off.json'], o), said.err.join('\n')).toBe(0)
+    const all = listFiles(join(d, 'out')).map(f => readFileSync(join(d, 'out', f), 'utf8')).join('\n')
+    expect(all).toContain('Kelp Commons')
+    expect(all).not.toContain('Marsh Hall')
+    expect(all).not.toContain('marsh.example')
+  })
+  it('a public build that draws groups read from their pages, with no list given, is refused, nothing written; an empty list is a list; a preview is built', async () => {
+    const d = folder(), { io: o, said } = io(d)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], o)).toBe(1)
+    expect(said.err.join('\n')).toContain('needs the list of who asked to be left off (--leave-off)')
+    expect(existsSync(join(d, 'out'))).toBe(false)
+    expect(await run(['build', 'tidepool', '--out', 'out2', '--names', 'names.txt', '--leave-off', 'none.json'], io(d).io)).toBe(0)
+    expect(await run(['build', 'tidepool', '--out', 'out3', '--names', 'names.txt', '--preview'], io(d).io)).toBe(0)
   })
 })
 

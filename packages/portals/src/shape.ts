@@ -120,6 +120,16 @@ const MEMBER_KINDS: readonly BoardKind[] = ['list', 'links', 'cards', 'calls', '
  *  reads the network's snapshot or index, whatever of it, and any list that says a group's page was read. */
 /** Whether a page draws groups that did not ask to be on it. A board drawn only in a preview counts only for a preview: a
  *  public build leaves it out before it is read (swarm V 9). */
+/** Whether the page draws, from its own file, groups read from their pages (a list's read items, a shelf's notes, a runs
+ *  board's read items beside it): the list of who asked to be left off is applied to them, so a public build needs one
+ *  (A LEAVE-OFF FAULT, 17 Dec 2026). */
+export const drawsWrittenReads = (w: WallConfig): boolean => w.boards.some(b => b.preview !== true && ('shelves' in b.source
+  || ('list' in b.source && b.source.list.some(i => i.read !== undefined)) || (b.alongside ?? []).some(i => i.read !== undefined)))
+
+/** Whether the page draws groups through the index or the network's snapshot (its opening, or a board that reads them):
+ *  the list of who asked to be left off reaches those only through the index it opened. */
+export const drawsIndexReads = (w: WallConfig): boolean => w.opening === 'reads' || w.boards.some(b => b.preview !== true && ('certified' in b.source || 'index' in b.source || ('library' in b.source && !('own' in b.source.library))))
+
 export const drawsReadGroups = (w: WallConfig, o: { preview?: boolean } = {}): boolean => w.opening === 'reads' || w.boards.some(b => (o.preview === true || b.preview !== true) && ('certified' in b.source || 'index' in b.source || 'shelves' in b.source || ('list' in b.source && b.source.list.some(i => i.read !== undefined)) || ('library' in b.source && !('own' in b.source.library))))
 
 const MESSENGERS = /(^|\.)(wa\.me|whatsapp\.com|whatsapp\.net|t\.me|telegram\.(me|org|dog)|signal\.(me|group|org)|m\.me|messenger\.com|line\.me|viber\.com|wechat\.com|discord\.(gg|com))$/

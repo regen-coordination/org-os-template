@@ -4,6 +4,7 @@
  *  path under the group's rules; a wall's preview, drawn in its own theme; and its publish plan, the GitHub Pages
  *  dry run's manifest, staged in a temporary folder. There is no publish route: publishing is a later step, and the
  *  operator's word for each portal. Arranging by hand (P2) is not here. */
+import type { LeaveOff } from '@org-os/portals/leaveOff'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,7 +40,7 @@ export const STARTER_WORDS = [
 /** Said where a board would read the network's index and this Hub can show none of it. Neither a path nor a group is said. */
 export const NOT_SHOWN = 'The network index set for this Hub can’t be read, or no list of who asked to be left off goes with it, so nothing of it is shown here.'
 /** What a wall reads beyond its own instance. */
-export interface WallReads { index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader }
+export interface WallReads { index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader; /** The keeper's leave-off list in force, applied with or without an index (17 Dec 2026). */ leaveOff?: LeaveOff }
 export interface WallRoutesDeps extends WallReads { repo: string; appDist: string; fetch: typeof fetch; /** The Hub's state folder for this instance: the screen's list and its builds. */ state?: string
   /** The leave-off list named for this Hub, where one is: it wins over the screen's. */ leaveOffNamed?: string
   /** Opens what a wall reads under the list in force; asked again when the list changed. Without it, what is given above is read. */ open?: (leaveOffFile: string | undefined) => WallReads }

@@ -123,7 +123,7 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
   const { openFunding } = await import('@org-os/portals/sources/funding')
   const out = args.out ? resolve(args.out) : mkdtempSync(join(tmpdir(), 'org-os-wall-dry-'))
   const appDist = fileURLToPath(new URL('../app/dist', import.meta.url))
-  const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...(args.index ? { index: openIndex(resolve(args.index), leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  const m = await dryRunWall({ repo: resolve(args.repo), name: args.name!, appDist, out, fetch, ...leaveOffFrom(args.leaveOff), ...(args.index ? { index: openIndex(resolve(args.index), leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`dry run: ${m.total.files} files, ${m.total.bytes} bytes would leave for ${m.repo} (${m.branch}) → ${m.url}`)
   console.log(`manifest: ${join(out, 'dry', 'manifest.md')}`)
   console.log(m.note)
@@ -161,7 +161,7 @@ async function main(): Promise<void> {
   const index = args.index ? resolve(args.index) : undefined
   const { openIndex } = await import('@org-os/portals/sources/index')
   const { openFunding } = await import('@org-os/portals/sources/funding')
-  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, ...(args.static ? { static: true } : {}), appDist, out, ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
+  const r = await buildPortalSite({ repo: resolve(args.repo), ...(config ? { config } : args.name ? { name: args.name } : {}), audience: args.audience, preview: args.preview, ...(args.static ? { static: true } : {}), appDist, out, ...leaveOffFrom(args.leaveOff), ...(index ? { index: openIndex(index, leaveOffFrom(args.leaveOff)) } : {}), ...(args.funding ? { funding: openFunding(resolve(args.funding)) } : {}) })
   console.log(`built the ${args.preview ? 'public preview' : args.audience} site: ${r.out}`)
   console.log(`${r.files.length} files`)
   const { notTextLine } = await import('@org-os/portals/site')
