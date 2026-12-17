@@ -39,7 +39,7 @@ are a later step.
 | `headings.picture` | “What it looks like” | a board's heading, where its file gives none |
 | `headings.offer` | “What it gives your group” | a board's heading, where its file gives none |
 | `headings.standing` | “Standing” | a board's heading, where its file gives none |
-| `headings.with` | “With the other two” | a board's heading, where its file gives none |
+| `headings.with` | “Its other pages” | a board's heading, where its file gives none |
 | `headings.build` | “If you build” | a board's heading, where its file gives none |
 | `headings.fund` | “If you fund” | a board's heading, where its file gives none |
 | `headings.cards` | “Projects” | a board's heading, where its file gives none |

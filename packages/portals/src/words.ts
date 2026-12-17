@@ -167,7 +167,7 @@ const en: Words = {
   dated: { reviewed: 'reviewed', 'first read': 'first read', posted: 'posted', read: 'read' },
 
   headings: {
-    picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'With the other two',
+    picture: 'What it looks like', offer: 'What it gives your group', standing: 'Standing', with: 'Its other pages',
     build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
     facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
     calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
