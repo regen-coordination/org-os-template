@@ -97,6 +97,10 @@ Changed:
 - Added: a shelf note may carry `published:`, its own day; a record of shelves then runs by it, newest first, and by the
   day read where a note gives none. The day drawn is still the day it was read, so a file that gives none builds the
   same bytes. A `published` that is not a day is refused in the note's place.
+- Fixed, in the stylesheet (pilot 1, rows 10 and 21; 0.4.0's wall.css:283): a board's own page's table cells break
+  only a word too long for its line (`overflow-wrap: break-word`), where any word could break inside (`anywhere`) and a
+  narrow column broke ordinary words mid-word. Every page's sheet changes by this one rule. The design check holds it
+  on every board's own page, in each look at 320, 390 and 1280 (row 10), with a control.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
