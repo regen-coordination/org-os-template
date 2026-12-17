@@ -22,6 +22,13 @@ Fixed:
   build's line of files not read; anything else stops the build at the file's line. A build that reads no folder (a
   browser's, the Hub's live draw) draws the caption and no picture.
 
+Changed:
+
+- A calendar and a repository are read through the account reader's guard, as an account is: a public https host that
+  resolves only to public addresses, no redirect, one deadline, a size cap (512 KB a calendar, 256 KB an answer of
+  GitHub's); in Node and in a browser, never a plain fetch. The command reads them through the reader it is handed; the
+  Hub's builds, screen, routes and dry run take a `lookup` beside their `fetch`.
+
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same

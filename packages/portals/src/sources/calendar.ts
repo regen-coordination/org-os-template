@@ -1,6 +1,7 @@
 /** The `calendar` source (spec 2026-11-27 §3.3): a public calendar's address (.ics), read with no credentials at
  *  build time. Only what is coming (from the build's day), soonest first: each event's title, day and https link. */
 import type { Admitted, WallItem } from '../model.ts'
+import type { AccountGuard, AccountReader } from './account.ts'
 import { PortalConfigError } from '../errors.ts'
 import { admit } from '../membrane.ts'
 
@@ -23,13 +24,18 @@ export function parseIcs(text: string): { summary?: string; start?: string; url?
   return out
 }
 
-export async function readCalendar(url: string, fetchFn: typeof fetch, now = new Date(), limit = 10): Promise<Admitted<WallItem>[]> {
+/** What one calendar may weigh: the bound a dataset's picture has (0.4.1). */
+export const CALENDAR_MAX_BYTES = 512 * 1024
+
+/** A public calendar, read through the account reader's guard (0.4.1, item 1): a public https host that resolves only to
+ *  public addresses, no redirect, one deadline, at most CALENDAR_MAX_BYTES; never a plain fetch. */
+export async function readCalendar(url: string, reader: AccountReader, guard: AccountGuard, now = new Date(), limit = 10): Promise<Admitted<WallItem>[]> {
   const bad = (why: string): never => { throw new PortalConfigError(`calendar ${url}: ${why}`) }
-  let r: Response
-  try { r = await fetchFn(url, { headers: { accept: 'text/calendar', 'user-agent': 'org-os-portal' }, credentials: 'omit' }) } catch { return bad('could not reach it; a build that reads a calendar needs the network') }
-  if (r.status !== 200) bad(`answered ${r.status}; a calendar board reads only a public address`)
+  if (!reader.bytes) return bad('this build reads no calendar')
+  const got = await reader.bytes(url, guard, { maxBytes: CALENDAR_MAX_BYTES, ...(guard.signal ? { signal: guard.signal } : {}) })
+  if (!('bytes' in got)) return bad(`${got.problem.replace(/^Not read: /, '').replace(/\.$/, '')}; a calendar board reads only a public address`)
   const today = now.toISOString().slice(0, 10)
-  return parseIcs(await r.text())
+  return parseIcs(new TextDecoder().decode(got.bytes))
     .filter(e => e.start && e.start.slice(0, 10) >= today)
     .sort((a, b) => a.start!.localeCompare(b.start!))
     .slice(0, limit)

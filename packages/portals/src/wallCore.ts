@@ -406,6 +406,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= nameCheck())(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   const leftUnindexed: string[] = []
+  // a calendar and a repository are read through the account reader's guard, as an account is (0.4.1, item 1)
+  const guard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }
   // a written item's picture: carried into a build that writes files, or left out where none is (the caption stays)
   const pictured = (list: ListItem[], at: string) => Promise.all(list.map(async (i, j) => i.image === undefined ? i
     : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
@@ -440,7 +442,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch, W) }
+    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
@@ -478,7 +480,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
         : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null) }
     }
-    else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.fetch, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
+    else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.reader, guard, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     // the item rule (0.4.0, GATE.md 3a): asked once of every item a board reads of words people wrote, notes or not, of every
     // string it carries; what it leaves out is counted, never named. One record, one answer: a record left out on one board

@@ -36,11 +36,11 @@ export function zipOf(dir: string, files: string[]): Buffer {
 }
 
 export interface Built { folder: string; zip: string; files: { path: string; bytes: number }[]; leftOut: { path: string; why: string }[]; said: string[] }
-export async function buildHere(o: { repo: string; state: string; name: string; appDist: string; fetch: typeof fetch; index?: IndexReader; funding?: FundingReader }): Promise<Built> {
+export async function buildHere(o: { repo: string; state: string; name: string; appDist: string; fetch: typeof fetch; lookup?: (host: string) => Promise<string[]>; index?: IndexReader; funding?: FundingReader }): Promise<Built> {
   if (!existsSync(join(o.appDist, 'index.html'))) throw new HttpError(409, NO_PARTS)
   const said: string[] = [], work = mkdtempSync(join((mkdirSync(o.state, { recursive: true }), o.state), 'portal-build-'))
   try {
-    const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
+    const m = await dryRunWall({ repo: o.repo, name: o.name, appDist: o.appDist, out: work, fetch: o.fetch, ...(o.lookup ? { lookup: o.lookup } : {}), ...(o.index ? { index: o.index } : {}), ...(o.funding ? { funding: o.funding } : {}), warnings: w => said.push(...w) })
     const pages = join(work, 'dry', 'pages'), files = walk(pages).sort()
     // the stage already gave every file addresses that work from any folder (relativeAddresses, githubPages.ts)
     const now = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), at = home(o.state, o.name)

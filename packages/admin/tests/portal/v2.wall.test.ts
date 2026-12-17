@@ -56,7 +56,7 @@ describe('a wall', () => {
   })
   it('builds the boards in order, each from its own source, leaving out an empty one', async () => {
     const r = repo()
-    const model = await buildWall(r, parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn })
+    const model = await buildWall(r, parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn, lookup: async () => ['93.184.216.34'] })
     expect(model.name).toBe('org-os')
     expect(model.theme).toBe('plain')
     expect(model.boards.map(b => b.heading)).toEqual(['What it gives your group', 'Standing', 'Its other pages', 'If you build', 'If you fund'])
@@ -66,7 +66,7 @@ describe('a wall', () => {
   })
 
   it('draws the page: the headline, every board, the standing on its scale', async () => {
-    const model = await buildWall(repo(), parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn })
+    const model = await buildWall(repo(), parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn, lookup: async () => ['93.184.216.34'] })
     const html = renderToString(createElement(WallPage, { model }))
     expect(html).toContain('A group gives itself a structure and runs from it.')
     expect(html).toContain('Organise')
@@ -96,6 +96,6 @@ describe('a wall', () => {
 
   it('a latest board needs the index', async () => {
     const cfg = parseWallConfig('portal: 2\nstarter: collection\ntheme: plain\ncopy: { title: T, headline: H }\nboards:\n  - kind: latest\n    source: { index: {} }\n', 'shelf')
-    await expect(buildWall(repo(), cfg, { fetch: fetchFn })).rejects.toThrow('a latest board reads the index')
+    await expect(buildWall(repo(), cfg, { fetch: fetchFn, lookup: async () => ['93.184.216.34'] })).rejects.toThrow('a latest board reads the index')
   })
 })
