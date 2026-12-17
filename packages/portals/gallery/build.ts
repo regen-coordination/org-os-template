@@ -14,6 +14,7 @@ import { parse, stringify } from 'yaml'
 import { BOARD_KINDS, LOOK_THEMES, variantsOf, type BoardKind, type WallModel } from '../src/model.ts'
 import { parseWallConfig, SOURCES_OF, STARTERS, type BoardSpec } from '../src/shape.ts'
 import { WRITTEN_SOURCES } from '../src/wallCore.ts'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { buildInMemory } from '../src/memory.ts'
 import { writeThroughGate } from '../src/gateWrite.ts'
@@ -53,7 +54,20 @@ export interface GalleryStarter {
   boards: { heading: string; kind: string; drawn: boolean; why?: string }[]
   drawn: Record<string, string>
 }
-export interface GalleryJson { engine: string; looks: string[]; assets: string; families: { id: string; name: string; lead: string; kinds: string[] }[]; kinds: GalleryKind[]; starters: GalleryStarter[] }
+export interface GalleryJson { engine: string; /** The engine's last commit, and whether that version is released: until it is, every page says so. */ engineCommit: string; released: boolean; looks: string[]; assets: string; families: { id: string; name: string; lead: string; kinds: string[] }[]; kinds: GalleryKind[]; starters: GalleryStarter[] }
+
+/** The engine's last commit: the newest that touched what the engine is made of, never the gallery's own (p7D, 17 Dec 2026:
+ *  until a version is released, the gallery says the commit beside it, never an older version for newer content). Not
+ *  package.json: the gallery's own two script lines are in it. */
+export function engineCommit(): string {
+  const at = execFileSync('git', ['log', '-1', '--format=%H', '--', 'src', 'assets', 'starters', 'scripts'], { cwd: PACKAGE, encoding: 'utf8' }).trim()
+  if (!/^[0-9a-f]{40}$/.test(at)) throw new Error('the gallery cannot tell which commit the engine is at: build it in the repository')
+  return at
+}
+
+/** What the gallery's pages say of the engine: its version, and until it is released, "unreleased" with its commit. */
+export const engineLineOf = (g: Pick<GalleryJson, 'engine' | 'engineCommit' | 'released'>): string =>
+  g.released ? g.engine : `${g.engine}, unreleased (commit ${g.engineCommit.slice(0, 8)})`
 
 /** The engine's version: the package's, or, in the repository (where the package says 0.0.0), the one its release build stamps. */
 export function engineVersion(): string {
@@ -148,7 +162,7 @@ export function libraryOf(lib: LibraryData, looks: readonly string[]): GalleryKi
 export const ANY_DID = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'
 
 /** `library`: the library's text, where it is not boards.yaml's (a test's broken one). */
-export async function buildGallery(o: { out: string; looks?: string[]; library?: string; /** A test's leave-off list in place of the world's (B4). */ leaveOff?: LeaveOff }): Promise<{ pages: number }> {
+export async function buildGallery(o: { out: string; looks?: string[]; library?: string; /** Said only once the version is out: until then every page says unreleased. */ released?: boolean; /** A test's leave-off list in place of the world's (B4). */ leaveOff?: LeaveOff }): Promise<{ pages: number }> {
   const looks = o.looks ?? [...LOOK_THEMES]
   for (const l of looks) if (!(LOOK_THEMES as readonly string[]).includes(l)) throw new Error(`gallery: ${l} is not one of the six looks (${LOOK_THEMES.join(', ')})`)
   if (existsSync(o.out) && readdirSync(o.out).length > 0) throw new Error(`gallery: the out folder is not empty: ${o.out}`)
@@ -192,9 +206,9 @@ export async function buildGallery(o: { out: string; looks?: string[]; library?:
         drawnAt[look] = d.files[0]!
         pages += d.files.length
       }
-      const boards = wall.boards.map(b => {
+      const boards = wall.boards.map((b, i) => {
         const heading = b.heading ?? W.headings[b.kind], on = first!.model.boards.some(x => x.kind === b.kind && x.heading === heading)
-        const why = on ? undefined : first!.warnings.find(w => w.includes(`“${heading}”`) || w.includes(`"${heading}"`)) ?? (b.kind === 'cites' ? lib.boards.cites!.markLine : undefined)
+        const why = on ? undefined : first!.warnings.find(w => new RegExp(`\\bboard ${i + 1}\\b`).test(w)) /* 0.4.1, K1: a line names a board by its place, never its heading */ ?? (b.kind === 'cites' ? lib.boards.cites!.markLine : undefined)
         return { heading, kind: b.kind, drawn: on, ...(why ? { why } : {}) }
       })
       const account = s.starter === 'group-account' ? world.group.did : undefined
@@ -206,7 +220,7 @@ export async function buildGallery(o: { out: string; looks?: string[]; library?:
         boards, drawn: drawnAt })
     }
 
-    const json: GalleryJson = { engine: engineVersion(), looks, assets: ASSETS_AT, families: lib.families.map(f => ({ id: f.id, name: f.name, lead: f.lead, kinds: f.kinds })), kinds, starters }
+    const json: GalleryJson = { engine: engineVersion(), engineCommit: engineCommit(), released: o.released === true, looks, assets: ASSETS_AT, families: lib.families.map(f => ({ id: f.id, name: f.name, lead: f.lead, kinds: f.kinds })), kinds, starters }
     // the gallery's own pages and gallery.json go through the one gate too, in memory, before any is written (p7D, 17 Dec
     // 2026: one gate means everything a build writes; invented content is no exception to the path)
     const own = new Map<string, Uint8Array>([['gallery.json', utf8.encode(`${JSON.stringify(json, null, 2)}\n`)], ...framePages(json).map(([file, html]) => [file, utf8.encode(html)] as [string, Uint8Array])])
@@ -235,9 +249,9 @@ export function starterTextOf(starter: string, page: string, did: string): strin
 /** The gallery's own plain pages: an index by family and starter, and a page for each kind and starter that frames its
  *  drawings. No script: a look or a drawing is a link into the frame. */
 function framePages(g: GalleryJson): [string, string][] {
-  const page = (title: string, body: string, up = '') => `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>${esc(title)}</title><style>${CSS}</style></head>\n<body><header><a href="${up}index.html">The boards library</a> · drawn by the portals engine ${esc(g.engine)}</header>\n<main>${body}</main></body></html>\n`
+  const page = (title: string, body: string, up = '') => `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>${esc(title)}</title><style>${CSS}</style></head>\n<body><header><a href="${up}index.html">The boards library</a> · drawn by the portals engine ${esc(engineLineOf(g))}</header>\n<main>${body}</main></body></html>\n`
   const out: [string, string][] = []
-  const index = [`<h1>The boards library</h1><p>Every board the portals engine ${esc(g.engine)} draws, drawn by the engine itself from an invented world: no group, person, funder or amount on these pages is real.</p>`,
+  const index = [`<h1>The boards library</h1><p>Every board the portals engine ${esc(engineLineOf(g))} draws, drawn by the engine itself from an invented world: no group, person, funder or amount on these pages is real.</p>`,
     ...g.families.map(f => `<section><h2>${esc(f.name)}</h2><p>${esc(f.lead)}</p><ul>${f.kinds.map(k => { const d = g.kinds.find(x => x.kind === k)!; return `<li><a href="boards/${k}.html">${esc(d.heading)}</a> <code>${k}</code>${d.mark === 'ready' ? '' : ` <em>${d.mark === 'thin' ? 'thin' : d.drawn ? 'not built by the command yet' : 'draws nothing yet'}</em>`}</li>` }).join('')}</ul></section>`),
     `<section><h2>Starters</h2><ul>${g.starters.map(s => `<li><a href="starters/${s.starter}.html">${esc(s.name)}</a> <code>${s.starter}</code></li>`).join('')}</ul></section>`].join('\n')
   out.push(['index.html', page('The boards library', index)])
