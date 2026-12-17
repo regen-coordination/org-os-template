@@ -25,6 +25,14 @@ describe('the Hub\'s builds pass the gate', () => {
     expect(existsSync(out)).toBe(false)
     expect(readdirSync(join(out, '..'))).toEqual([])
   })
+  it('the refusal names the people file\'s entry that holds it by its place in the file, never its words', async () => {
+    const repo = instance('publication: at://did:web:wren-halvorsen.example/site.standard.publication/3kabcdefghij2\npublish: { url: https://tidepool.example }\n')
+    writeFileSync(join(repo, 'people.yaml'), 'people:\n  - { handle: ada-q, title: Ada Quillfeather, full_name: Ada Quillfeather, consent_status: unasked, roles: [] }\n' + PEOPLE.slice('people:\n'.length))
+    const out = join(mkdtempSync(join(tmpdir(), 'portal-hubgate-out-')), 'o')
+    const refused = await buildPortalSite({ repo, name: 'tide', audience: 'public', static: true, appDist: appDist(), out }).then(() => undefined, (e: Error) => e.message)
+    expect(refused).toMatch(/ \(the people file's entry 2\)/)
+    expect(refused).not.toMatch(/Wren|Halvorsen|Quillfeather/)
+  })
   it('an out folder that is already there and not empty is refused, and left as it was', async () => {
     const out = mkdtempSync(join(tmpdir(), 'portal-hubgate-out-')); writeFileSync(join(out, 'kept.txt'), 'mine')
     await expect(buildPortalSite({ repo: instance(), name: 'tide', audience: 'public', static: true, appDist: appDist(), out })).rejects.toThrow(/is already there and not empty: a build is written into a folder of its own/)

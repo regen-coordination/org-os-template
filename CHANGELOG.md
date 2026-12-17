@@ -28,6 +28,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - `wouldHoldBack(file, given)`, in the browser entry: what a build would hold back, asked before building, so a website
   keeps no copy of which sources need what; the core's refusal without a names list is the same answer (a test holds it).
 - A test lists the modules of the build path that still write a file, each with its reason; a new writer fails it.
+- A refusal names the entry of the list that holds what it met, never its words: the names file's line (`(the list's
+  line 4)`), the people file's place in the Hub (`(the people file's entry 2)`). Whoever a page is meant to name, the
+  group included, stays off the list: the command's file has no line that allows a name.
 - One departure, accepted: the Hub's build of a look (`build.ts`, `site.ts`, `look.ts`) still writes its files, into the
   fresh folder the Hub's gate reads before the one move; building it in memory is 0.4.1's first item.
 - A name and an @handle are now looked for in every file of the build, not only in what a note shows (the README said

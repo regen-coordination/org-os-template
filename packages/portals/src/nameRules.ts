@@ -15,11 +15,33 @@ export type TitleRule = (title: string | undefined) => boolean
 /** A list of names, as a people file: each line a name, a handle where it begins with `@`, and a word that must never
  *  show where it begins with `never:` (0.4.0, ruled 16 Dec 2026: one file, the mark a word). */
 export function peopleOfNames(text: string): PeopleFile {
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'))
+  const lines = text.split(/\r?\n/).map((l, i) => ({ l: l.trim(), at: i + 1 })).filter(({ l }) => l !== '' && !l.startsWith('#'))
   const isNever = (l: string) => /^never:/i.test(l)
-  const never = lines.filter(isNever).map(l => l.replace(/^never:/i, '').trim()).filter(w => w !== '')
-  const people = lines.filter(l => !isNever(l)).map(l => (l.startsWith('@') ? { handle: l, title: '' } : { handle: '', title: '', full_name: l }))
-  return never.length > 0 ? { people, never } : { people }
+  const nevers = lines.filter(x => isNever(x.l)).map(x => ({ w: x.l.replace(/^never:/i, '').trim(), at: x.at })).filter(x => x.w !== '')
+  const kept = lines.filter(x => !isNever(x.l))
+  const people = kept.map(({ l }) => (l.startsWith('@') ? { handle: l, title: '' } : { handle: '', title: '', full_name: l }))
+  const file: PeopleFile = nevers.length > 0 ? { people, never: nevers.map(x => x.w) } : { people }
+  entryLines.set(file, [...kept.map(x => x.at), ...nevers.map(x => x.at)])
+  return file
+}
+
+/** Each entry's line in the names file it was read from, people first then never words, in the file's own order. */
+const entryLines = new WeakMap<PeopleFile, number[]>()
+
+/** Which entries of a list a text holds, each asked alone: their lines in a names file, or their places in a people file
+ *  (the first is 1), never their words. A refusal says them so a group can tell which line of its own list to look at. */
+export function entriesHitOf(file: PeopleFile, text: string): number[] {
+  const lines = entryLines.get(file), at = (i: number) => lines?.[i] ?? i + 1, hit: number[] = []
+  file.people.forEach((p, i) => { if (pageProblemsOf({ people: [p] }, text).length > 0) hit.push(at(i)) })
+  ;(file.never ?? []).forEach((w, j) => { if (pageProblemsOf({ people: [], never: [w] }, text).length > 0) hit.push(at(file.people.length + j)) })
+  return hit.sort((a, b) => a - b)
+}
+
+/** The places said in a refusal: ` (the list's line 4)`, ` (the people file's entries 2 and 5)`; nothing if none. */
+export function entriesSaid(at: number[], whose: string, one: string, many: string): string {
+  if (at.length === 0) return ''
+  const list = at.length === 1 ? String(at[0]) : `${at.slice(0, -1).join(', ')} and ${at.at(-1)}`
+  return ` (${whose} ${at.length === 1 ? one : many} ${list})`
 }
 
 /** A note's words may be drawn unless they hold a name or a handle from the file, or a word that must never show

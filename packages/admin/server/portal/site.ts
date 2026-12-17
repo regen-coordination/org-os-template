@@ -18,7 +18,7 @@ import { buildSite, type SiteWriter } from '@org-os/portals/build'
 import { keptAddress } from '@org-os/portals/discover'
 import { engineWriter, gateSet, HEADERS, listFiles, ROBOTS, shippedOf, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
-import { pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
+import { entriesHitOf, entriesSaid, pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
 import { ACCOUNT_READER } from './v2/accountReader.ts'
 import { titleRule } from './v2/titles.ts'
@@ -142,7 +142,7 @@ export function builtSite(out: string): { page: string; model: string; sealed: b
 export function pageCheckOf(people: PeopleFile): (html: string, file?: string) => void {
   return (html, file = 'portal.html') => {
     if (pageNameProblems(html, people, {}).length === 0) return
-    throw new SanitiseError([`a person's name in ${file}: ${placesSaid(pagePlacesOf(people, html))}`])
+    throw new SanitiseError([`a person's name in ${file}: ${placesSaid(pagePlacesOf(people, html))}${entriesSaid(entriesHitOf(people, html), 'the people file\'s', 'entry', 'entries')}`])
   }
 }
 

@@ -89,6 +89,18 @@ describe('portals build', () => {
     expect(said.err.map(e => e.split('\n')[0])).toEqual(['portals/m.yaml is a members portal: this command builds the public view only', 'the out folder is not empty: b', 'build needs --out <an empty folder>'])
     expect(readdirSync(join(r, 'b'))).toEqual(['kept.txt'])
   })
+  it('the refusal names the list entry that holds it by its line in the names file, never its words (0.4.0, the practice pilot)', async () => {
+    const LIST = '# ours, never published\n\nAda Quillfeather\nWren Halvorsen\nnever: kelpwort\n'
+    const one = repo({ tidepool: WALL({ headline: 'A morning with Wren Halvorsen' }) }), a = io(one)
+    writeFileSync(join(one, 'names.txt'), LIST)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], a.io)).toBe(1)
+    expect(a.said.err[0]).toMatch(/ \(the list's line 4\)\. Nothing is written\./)
+    const two = repo({ tidepool: WALL({ headline: 'Wren Halvorsen and the kelpwort beds' }) }), b = io(two)
+    writeFileSync(join(two, 'names.txt'), LIST)
+    expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], b.io)).toBe(1)
+    expect(b.said.err[0]).toMatch(/ \(the list's lines 4 and 5\)\. Nothing is written\./)
+    expect([...a.said.out, ...a.said.err, ...b.said.out, ...b.said.err].join('\n')).not.toMatch(/Wren|Halvorsen|kelpwort|Quillfeather/)
+  })
   it('with a names list, a page that names somebody on it is not written, and neither the name nor the list is said', async () => {
     const r = repo({ tidepool: WALL({ headline: 'A morning with Wren Halvorsen' }) }), { io: o, said } = io(r)
     writeFileSync(join(r, 'names.txt'), '# ours, never published\nWren Halvorsen\n@quillon.example\n')
@@ -97,7 +109,7 @@ describe('portals build', () => {
     expect([...said.out, ...said.err].join('\n')).not.toMatch(/Wren|Halvorsen|quillon|names\.txt/)
     expect(said.err[0]).toMatch(/would name somebody on the names list/)
     // which file and which kind of place, and how many; never the name (0.3.1, item B)
-    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in its words \(1\), in other attributes \(\d+\)\. Nothing is written\./)
+    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in its words \(1\), in other attributes \(\d+\) \(the list's line 2\)\. Nothing is written\./)
   })
   it('0.4.0, the gate: a name in a file that is no page (the well-known file) refuses the build, and nothing is written, the out folder not made', async () => {
     const top = 'publication: at://did:web:wren-halvorsen.example/site.standard.publication/3kabcdefghij2\npublish: { url: https://tidepool.example }\n'
@@ -114,7 +126,7 @@ describe('portals build', () => {
     const r = repo({ tidepool: linked }), { io: o, said } = io(r)
     writeFileSync(join(r, 'names.txt'), 'Wren Halvorsen\n')
     expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], o)).toBe(1)
-    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in links \(2\)\. Nothing is written\./)
+    expect(said.err[0]).toMatch(/^a page would name somebody on the names list: site\/portal\.html, in links \(2\) \(the list's line 1\)\. Nothing is written\./)
     expect(said.err[0]).not.toMatch(/in its words/)
     expect([...said.out, ...said.err].join('\n')).not.toMatch(/Wren|Halvorsen/)
   })
