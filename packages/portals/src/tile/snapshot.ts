@@ -93,28 +93,19 @@ export function snapshotOf(dir: string, o: SnapshotOptions): Snapshot {
 
 /** What the gate reads of a tile: every file it packs, by its path in the build, and its record as `record.json`, from one
  *  snapshot, so what is read is what is written (0.4.1, A2 1). */
-export const tileSetOfSnapshot = (snap: Snapshot): Map<string, Uint8Array> => {
+const tileSetOfSnapshot = (snap: Snapshot): Map<string, Uint8Array> => {
   const set = new Map(snap.files)
   set.set('record.json', new TextEncoder().encode(`${JSON.stringify(snap.record, null, 2)}\n`))
   return set
-}
-/** The same set, from a build read once. */
-export function tileSetOf(dir: string, o: SnapshotOptions): Map<string, Uint8Array> {
-  return tileSetOfSnapshot(snapshotOf(realpathSync(dir), o))
 }
 
 /** The build in `dir` as a tile, written into `out`, an empty folder outside the build (made when it is not there):
  *  `record.json`, the record as it would be written, and `blobs/<cid>`, each blob's bytes as they would be uploaded.
  *  Nothing is sent anywhere. It is written into a fresh folder beside `out` and moved into place in one move, so a fault
- *  on the way leaves nothing. */
-export function writeSnapshot(dir: string, out: string, o: SnapshotOptions): { record: TileRecord; left: string[] } {
-  const build = realpathSync(dir), into = outOf(build, out)
-  return writeOf(into, snapshotOf(build, o))
-}
-
-/** The tile as `writeSnapshot` writes it, its build read ONCE: `gate`, where there is one, reads that read's files and
+ *  on the way leaves nothing. Its build is read ONCE: `gate`, where there is one, reads that read's files and
  *  record, and exactly those are written; a file changed on disk meanwhile is not read again (0.4.1, A2 1). A refusal
- *  writes nothing. */
+ *  writes nothing. `out` is asked first, before the build is read or checked: a folder that is not empty, or inside the
+ *  build, is said before any names refusal (swarm I1, named). */
 export async function packTile(dir: string, out: string, o: SnapshotOptions, gate?: (set: Map<string, Uint8Array>) => Promise<{ notText: number }>): Promise<{ record: TileRecord; left: string[]; notText: number }> {
   const build = realpathSync(dir), into = outOf(build, out)
   const snap = snapshotOf(build, o)

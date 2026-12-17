@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // new files, not yet in the package's exports (phase A adds no line to an existing file): asked for by their paths
 import { drisl, drislCid, Link, parseCid, rawCid } from '../../src/tile/drisl.ts'
-import { checkTile, snapshotOf, TILE_TYPE, writeSnapshot, type TileRecord } from '../../src/tile/snapshot.ts'
+import { checkTile, packTile, snapshotOf, TILE_TYPE, type TileRecord } from '../../src/tile/snapshot.ts'
 import { mkdtempSync } from './made.ts'
 
 /** Line e2, phase A (16 Dec 2026): a Web Tile dry run. A page's static build packed as one `ing.dasl.masl` record, as
@@ -94,9 +94,9 @@ const load = (out: string) => (cid: string) => { try { return new Uint8Array(rea
 const written = (out: string) => JSON.parse(readFileSync(join(out, 'record.json'), 'utf8')) as TileRecord
 
 describe('a page\'s static build as a Web Tile, written to a temp folder', () => {
-  it('is one record: every file at its path, the page at /, each as a blob of its own bytes, the tile\'s CID computed', () => {
+  it('is one record: every file at its path, the page at /, each as a blob of its own bytes, the tile\'s CID computed', async () => {
     const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-'))
-    const got = writeSnapshot(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
+    const got = await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
     const record = written(out)
     expect(record).toEqual(got.record)
     expect(record.$type).toBe(TILE_TYPE)
@@ -142,13 +142,13 @@ describe('a page\'s static build as a Web Tile, written to a temp folder', () =>
     expect(() => snapshotOf(build(), { entry: 'portal.html', about: { ...ABOUT, prev: EMPTY }, createdAt: AT })).toThrow(/prev/)
   })
 
-  it('leaves the build as it was, and writes only into an empty folder of its own', () => {
+  it('leaves the build as it was, and writes only into an empty folder of its own', async () => {
     const dir = build(), before = listing(dir), out = mkdtempSync(join(tmpdir(), 'tile-out-'))
-    writeSnapshot(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
+    await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
     expect(listing(dir)).toEqual(before)
-    expect(() => writeSnapshot(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'not empty').toThrow(/empty/)
+    await expect(packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'not empty').rejects.toThrow(/empty/)
     const inside = join(dir, 'tile'); mkdirSync(inside)
-    expect(() => writeSnapshot(dir, inside, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'inside the build').toThrow(/inside/)
+    await expect(packTile(dir, inside, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'inside the build').rejects.toThrow(/inside/)
   })
 
   it('refuses a build it cannot carry whole: no page at its entry, a link to elsewhere, a file of no known kind, an address a tile cannot hold', () => {
@@ -171,33 +171,33 @@ describe('a page\'s static build as a Web Tile, written to a temp folder', () =>
 })
 
 describe('the check of a tile, against the MASL shape', () => {
-  const good = () => { const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-')); return { record: writeSnapshot(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }).record, out } }
-  const bad = (change: (r: TileRecord) => void) => { const { record, out } = good(), copy = structuredClone(record); change(copy); return checkTile(copy, load(out)) }
+  const good = async () => { const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-')); return { record: (await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })).record, out } }
+  const bad = async (change: (r: TileRecord) => void) => { const { record, out } = await good(), copy = structuredClone(record); change(copy); return checkTile(copy, load(out)) }
 
-  it('finds a tile with no page at /, a resource whose path is not one, a source that is not a blob, a content-encoding', () => {
-    expect(bad(r => { delete (r.tile.resources as Record<string, unknown>)['/'] })).not.toEqual([])
-    expect(bad(r => { (r.tile.resources as Record<string, unknown>)['portal.html'] = r.tile.resources['/'] })).not.toEqual([])
-    expect(bad(r => { (r.tile.resources['/'] as unknown as Record<string, unknown>).src = { $link: EMPTY } })).not.toEqual([])
-    expect(bad(r => { (r.tile.resources['/'] as unknown as Record<string, unknown>)['content-encoding'] = 'gzip' })).not.toEqual([])
-    expect(bad(r => { delete (r.tile.resources['/'] as unknown as Record<string, unknown>)['content-type'] })).not.toEqual([])
+  it('finds a tile with no page at /, a resource whose path is not one, a source that is not a blob, a content-encoding', async () => {
+    expect(await bad(r => { delete (r.tile.resources as Record<string, unknown>)['/'] })).not.toEqual([])
+    expect(await bad(r => { (r.tile.resources as Record<string, unknown>)['portal.html'] = r.tile.resources['/'] })).not.toEqual([])
+    expect(await bad(r => { (r.tile.resources['/'] as unknown as Record<string, unknown>).src = { $link: EMPTY } })).not.toEqual([])
+    expect(await bad(r => { (r.tile.resources['/'] as unknown as Record<string, unknown>)['content-encoding'] = 'gzip' })).not.toEqual([])
+    expect(await bad(r => { delete (r.tile.resources['/'] as unknown as Record<string, unknown>)['content-type'] })).not.toEqual([])
   })
 
-  it('finds a record whose CID is not its tile\'s, of another type, or with no date', () => {
-    expect(bad(r => { r.cid = drislCid({}) })).not.toEqual([])
-    expect(bad(r => { (r as unknown as Record<string, unknown>).$type = 'org.example.tile' })).not.toEqual([])
-    expect(bad(r => { (r as unknown as Record<string, unknown>).createdAt = 'today' })).not.toEqual([])
-    expect(bad(r => { r.tile.name = 'x'.repeat(101) })).not.toEqual([])
+  it('finds a record whose CID is not its tile\'s, of another type, or with no date', async () => {
+    expect(await bad(r => { r.cid = drislCid({}) })).not.toEqual([])
+    expect(await bad(r => { (r as unknown as Record<string, unknown>).$type = 'org.example.tile' })).not.toEqual([])
+    expect(await bad(r => { (r as unknown as Record<string, unknown>).createdAt = 'today' })).not.toEqual([])
+    expect(await bad(r => { r.tile.name = 'x'.repeat(101) })).not.toEqual([])
   })
 
-  it('finds a blob whose size or bytes are not what the tile says', () => {
-    expect(bad(r => { r.tile.resources['/assets/wall.css']!.src.size += 1 })).not.toEqual([])
-    const { record, out } = good(), css = record.tile.resources['/assets/wall.css']!.src.ref.$link
+  it('finds a blob whose size or bytes are not what the tile says', async () => {
+    expect(await bad(r => { r.tile.resources['/assets/wall.css']!.src.size += 1 })).not.toEqual([])
+    const { record, out } = await good(), css = record.tile.resources['/assets/wall.css']!.src.ref.$link
     writeFileSync(join(out, 'blobs', css), 'body { margin: 9 }')
     expect(checkTile(record, load(out))).not.toEqual([])
   })
 
-  it('finds an icon or a screenshot that is not one of its resources', () => {
-    expect(bad(r => { (r.tile as unknown as Record<string, unknown>).icons = [{ src: '/nowhere.png' }] })).not.toEqual([])
-    expect(bad(r => { (r.tile as unknown as Record<string, unknown>).screenshots = [{ src: '/nowhere.png' }] })).not.toEqual([])
+  it('finds an icon or a screenshot that is not one of its resources', async () => {
+    expect(await bad(r => { (r.tile as unknown as Record<string, unknown>).icons = [{ src: '/nowhere.png' }] })).not.toEqual([])
+    expect(await bad(r => { (r.tile as unknown as Record<string, unknown>).screenshots = [{ src: '/nowhere.png' }] })).not.toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -41,6 +41,28 @@ describe('a tile packs what its gate read, read once', () => {
     const dir = build(), into = out()
     await expect(packTile(dir, into, ABOUT, async () => { throw new Error('refused') })).rejects.toThrow('refused')
     expect(() => readFileSync(join(into, 'record.json'))).toThrow()
+  })
+})
+
+describe('what a tile asks first (swarm I1, named)', () => {
+  it('an out folder that is not empty is said before the names refusal, before anything is read, and nothing is written', async () => {
+    const dir = build(), into = out(), names = join(dir, '..', `names-order-${Date.now()}.txt`)
+    writeFileSync(join(dir, 'portal.html'), '<!doctype html><title>Riverbend</title><p>With Ada Quillfeather.</p>')
+    writeFileSync(names, 'Ada Quillfeather\n')
+    mkdirSync(into); writeFileSync(join(into, 'theirs.txt'), 'x')
+    let read = 0
+    await expect(packTile(dir, into, ABOUT, async () => { read++; return { notText: 0 } })).rejects.toThrow('not empty')
+    expect(read, 'the gate is not reached').toBe(0)
+    await expect(writeTile({ command: 'tile', build: dir, out: into, name: 'Riverbend', entry: 'portal.html', names }, ABOUT.createdAt)).rejects.toThrow(/not empty; a tile is written into an empty folder of its own/)
+    expect(readdirSync(into)).toEqual(['theirs.txt'])
+  })
+  it('with a good out folder, the same build is refused for the name, and nothing is written', async () => {
+    const dir = build(), into = out(), names = join(dir, '..', `names-order2-${Date.now()}.txt`)
+    writeFileSync(join(dir, 'portal.html'), '<!doctype html><title>Riverbend</title><p>With Ada Quillfeather.</p>')
+    writeFileSync(names, 'Ada Quillfeather\n')
+    const said = await writeTile({ command: 'tile', build: dir, out: into, name: 'Riverbend', entry: 'portal.html', names }, ABOUT.createdAt).then(() => '', e => (e as Error).message)
+    expect(said).toContain('names list'); expect(said).not.toMatch(/quillfeather/i)
+    expect(() => readdirSync(into)).toThrow()
   })
 })
 

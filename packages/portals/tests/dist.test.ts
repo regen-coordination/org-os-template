@@ -259,6 +259,7 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(!flat.includes('still builds: the build warns'), 'the older sentence is gone')
   assert.ok(flat.includes('Whoever the page is meant to name, the group itself included, is left off the list: the file has no line that allows a name. A refused build says which line of the list it met, by its number, never its words; a note\'s caveat that holds a listed name also says the note\'s place (`shelves 1, note 2`).'), 'the wider claim is back: a caveat\'s refusal names its line too (0.4.1)')
   assert.ok(!flat.includes('naming the file only'), 'the narrowed sentence is gone')
+  assert.ok(flat.includes('The day each row shows is still the day it was read, never the day published.'), 'a shelf note\'s published day orders a record only (0.4.1, ruled)')
   assert.ok(flat.includes('A label or a slug of nothing but hyphens, underscores and spaces is refused, in the file\'s place.'), 'a separators-only label is refused, not dropped (0.4.1)')
   assert.ok(flat.includes('never a members\' portal, and it reads no org-os folder: a board that reads an instance\'s own files'), 'what a browser leaves out')
 })

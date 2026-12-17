@@ -113,6 +113,10 @@ or on its table with `variant: table`; no other variant is taken. A public build
 copy only; a preview may read it from `data/kb/`. A board with `preview: true` is drawn only in a preview: the collection starter has one,
 the instance's own library by subject, and a public build leaves it out and says so.
 
+A note on the file's own shelves may give `published: <day>`, the day its library published it: a `record` board of the
+shelves then runs by that day, newest first (by the day read where a note gives none). The day each row shows is still
+the day it was read, never the day published.
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and

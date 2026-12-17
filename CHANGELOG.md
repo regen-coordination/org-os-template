@@ -90,7 +90,10 @@ Changed:
 - Changed: a tile reads its build once. The names check reads that read's files and the tile's record, and exactly those
   are written (`packTile`); a file changed on disk while the check reads is not read again (swarm A2 1, where the check
   and the writer each read the build). With a names list, the tile's lines say how many files the check did not read,
-  not being text, as the build's line does.
+  not being text, as the build's line does. The out folder is asked first: one that is not empty, or inside the build,
+  is said before the build is read or any names refusal (it came after the check before). `tileSetOf` and `writeSnapshot`,
+  which read the build apart from a check, are gone: a tile is packed only through `packTile`, and the command's `tile`
+  and the Hub's tile verb are each held to the single read.
 - Changed: every path the gate reads says how many files it did not read, not being text: the Hub's GitHub Pages stage
   (`notRead` in its manifest, a line in `manifest.md`), the Hub's screen build (in what it says), `portal publish
   --dry-run` and the older Cloudflare publish (a line each), beside the command's build, the Hub's build and the tile.
