@@ -100,7 +100,7 @@ for (const theme of LOOK_THEMES) {
     const control = async (css: string, row: string, run: () => Promise<string[]>) => {
       const tag = await p.addStyleTag({ content: css })
       const got = await run()
-      await tag.evaluate(e => e.remove())
+      await tag.evaluate(e => (e as Element).remove())
       if (!got.some(x => x.startsWith(row))) faults.push(`${theme} ${width}: the check did not see ${row} broken (control)`)
     }
     await control('[data-wall] .portal-h1, [data-wall] .wall-board-h .portal-sec-t { letter-spacing: -.05em !important; word-spacing: normal !important; }', 'row 1', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
