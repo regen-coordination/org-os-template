@@ -126,3 +126,9 @@ answer.
 Before any release question, every pilot rebuilds its page and reports the drawn and left-out counts before and
 after, counts only (C). At READY, the brief's checklist (1–10, A–K, and the U, V and Q leads) is answered item by
 item: closed by the gate, moved to 0.4.1, or not done and why.
+
+## Departure, accepted for 0.4.0 (p7D, 17 Dec 2026)
+
+Three modules of the engine still write files: `build.ts`, `site.ts` and `look.ts`, the Hub's build of a look. They
+write into the fresh folder the Hub's gate reads before the one move into `out`, so nothing they write leaves ungated.
+Building the Hub's look in memory, as the command does, is 0.4.1's first item. The writers test names all three.

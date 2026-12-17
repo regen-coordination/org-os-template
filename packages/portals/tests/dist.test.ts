@@ -236,7 +236,9 @@ test('dist: the README says which look each starter begins in, as the starters i
   assert.ok(!flat.includes('without `--names`, before anything is read'), 'the old sentence is gone')
   // swarm W (p7D): what the names refusal covers, where a handle is looked for, and what a browser leaves out
   assert.ok(flat.includes('a page with `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built without `--names`'), 'the refusal names opening: reads and a file\'s shelves')
-  assert.ok(flat.includes('an @handle is looked for in what a note shows (its title, the words beside it, its addresses), not yet in the rest of the page'), 'where a handle is looked for')
+  assert.ok(flat.includes('A name and an @handle are looked for in what a note shows and in every file of the build'), 'where a name and a handle are looked for (0.4.0: the one matcher)')
+  assert.ok(!flat.includes('not yet in the rest of the page'), 'the 0.3.1 sentence on handles is gone')
+  assert.ok(flat.includes('holds one name or @handle a line that nothing the build writes may show'), 'what a names list keeps out')
   assert.ok(flat.includes('never a members\' portal, and it reads no org-os folder: a board that reads an instance\'s own files'), 'what a browser leaves out')
 })
 

@@ -28,6 +28,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - `wouldHoldBack(file, given)`, in the browser entry: what a build would hold back, asked before building, so a website
   keeps no copy of which sources need what; the core's refusal without a names list is the same answer (a test holds it).
 - A test lists the modules of the build path that still write a file, each with its reason; a new writer fails it.
+- One departure, accepted: the Hub's build of a look (`build.ts`, `site.ts`, `look.ts`) still writes its files, into the
+  fresh folder the Hub's gate reads before the one move; building it in memory is 0.4.1's first item.
+- A name and an @handle are now looked for in every file of the build, not only in what a note shows (the README said
+  "not yet in the rest of the page"; it no longer does).
 - Changed, in the Hub: an instance with no people file (kms.yaml `portal.people`) no longer builds, for anything that
   leaves the Hub (a public build, the GitHub Pages stage and its dry run, the screen's Build), a page that draws words
   people wrote (an account's, the index's, a library's, the certified record's or the shelves' notes and records, a
