@@ -141,7 +141,7 @@ jobs:
           cd packages/admin
           npm run build
           hub() {
-            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "$O/hub$1-rkc" --audience public --static $2
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "$O/hub$1-rkc" --audience public --static --leave-off "$F/rkc/leave-off.json" $2
             npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "$O/hub$1-net" --audience public --static $2 --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
           }
           hub "" ""
@@ -192,7 +192,7 @@ jobs:
           F="$GITHUB_WORKSPACE/.github/portal-proof"; O="$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/group"
           : > "$RUNNER_TEMP/names.txt"   # the invented pages' people files list nobody: an empty list is a list
           bin() {
-            npx --no-install portals build rkc-full --repo "$F/rkc" --out "$O/bin$1-rkc" --names "$RUNNER_TEMP/names.txt" $2
+            npx --no-install portals build rkc-full --repo "$F/rkc" --out "$O/bin$1-rkc" --names "$RUNNER_TEMP/names.txt" --leave-off "$F/rkc/leave-off.json" $2
             npx --no-install portals build network-full --repo "$F/net" --out "$O/bin$1-net" --names "$RUNNER_TEMP/names.txt" $2 --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
           }
           bin "" ""

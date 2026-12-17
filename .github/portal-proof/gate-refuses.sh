@@ -8,7 +8,7 @@ F="$1"; T="$(mktemp -d)"
 fail() { echo "FAILED: $*"; exit 1; }
 for line in 'Every Name' 'never: headline'; do
   printf '%s\n' "$line" > "$T/names.txt"; rm -rf "$T/out"; mkdir "$T/out"
-  b=0; npx --no-install portals build rkc-full --repo "$F/rkc" --out "$T/out" --names "$T/names.txt" > "$T/said.txt" 2>&1 || b=$?
+  b=0; npx --no-install portals build rkc-full --repo "$F/rkc" --out "$T/out" --names "$T/names.txt" --leave-off "$F/rkc/leave-off.json" > "$T/said.txt" 2>&1 || b=$?
   cat "$T/said.txt"
   [ "$b" != 0 ] || fail "'$line': the build was not refused"
   grep -q "^a page would name somebody on the names list: site/portal.html" "$T/said.txt" || fail "'$line': refused, but not by the gate"
