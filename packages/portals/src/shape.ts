@@ -194,7 +194,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (m.image !== undefined) {
       const p = text1(m.image, `${at}.image`)
       if (p.startsWith('/') || p.split('/').includes('..') || /^[a-z]+:/i.test(p)) bad(`${at}.image ${show(p)} must be a path inside the repo`)
-      if (!/\.(png|jpe?g|svg|webp)$/i.test(p)) bad(`${at}.image ${show(p)} must end in .png, .jpg, .jpeg, .svg or .webp`)
+      if (!/\.(png|jpe?g|webp|gif|avif)$/i.test(p)) bad(`${at}.image ${show(p)} must end in .png, .jpg, .jpeg, .webp, .gif or .avif: a picture is carried into the build, and never .svg`)
       out.image = p
     }
     if (m.date !== undefined) { const d = m.date instanceof Date ? m.date.toISOString().slice(0, 10) : text1(m.date, `${at}.date`); if (!DAY.test(d)) bad(`${at}.date ${show(d)} must be a day, YYYY-MM-DD`); out.date = d }

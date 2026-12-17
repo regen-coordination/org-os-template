@@ -136,6 +136,17 @@ boards:
   })
 })
 
+describe('a picture the file names, in a build that reads no folder (a browser\'s, 6.2)', () => {
+  it('draws the caption and no picture, and writes no copy', async () => {
+    const wall = parseWallConfig('portal: 2\nstarter: group\ntheme: linen\ncopy: { title: Example Seed Library, headline: H. }\nboards:\n  - kind: picture\n    source: { list: [{ image: pictures/beds.png, caption: The north beds in spring. }] }\n', 'seeds')
+    const mem = await buildInMemory({ wall, preview: false, fetch: offline, reader, names: noAda, asset, check: () => {} })
+    const page = new TextDecoder().decode(mem.files.get('portal.html'))
+    expect(page).toContain('The north beds in spring.')
+    expect(page).not.toMatch(/<img/)
+    expect([...mem.files.keys()].filter(k => k.startsWith('previews/'))).toEqual([])
+  })
+})
+
 describe('what the package ships, by hash (0.4.0, condition A)', () => {
   it('every file the in-memory build marks as shipped is one the Hub\'s gate is handed, in each of the six looks', async () => {
     const all = await shippedOf(asset)

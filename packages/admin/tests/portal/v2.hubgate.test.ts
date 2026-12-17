@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,6 +19,18 @@ function instance(top = '') {
 const appDist = () => mkdtempSync(join(tmpdir(), 'portal-hubgate-app-'))
 
 describe('the Hub\'s builds pass the gate', () => {
+  it('a picture the file names is carried into the Hub\'s build by its sha256, counted as not read, the page naming the copy (6.2)', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'portal-hubgate-')); mkdirSync(join(repo, 'portals')); mkdirSync(join(repo, 'pictures'))
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9])
+    writeFileSync(join(repo, 'pictures', 'beds.png'), PNG)
+    writeFileSync(join(repo, 'portals', 'tide.yaml'), 'portal: 2\nstarter: project\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: picture\n    source: { list: [{ image: pictures/beds.png, caption: The north beds in spring. }] }\n')
+    const out = join(mkdtempSync(join(tmpdir(), 'portal-hubgate-out-')), 'o')
+    const r = await buildPortalSite({ repo, name: 'tide', audience: 'public', static: true, appDist: appDist(), out })
+    const sha = createHash('sha256').update(PNG).digest('hex')
+    expect(r.files).toContain(`site/previews/${sha}.png`)
+    expect(readFileSync(join(out, 'site', 'index.html'), 'utf8')).toContain(`src="previews/${sha}.png"`)
+    expect(r.notText).toBe(1)
+  })
   it('a name in a file that is no page (the well-known file) refuses the build, and nothing is written, the out folder not made', async () => {
     const repo = instance('publication: at://did:web:wren-halvorsen.example/site.standard.publication/3kabcdefghij2\npublish: { url: https://tidepool.example }\n')
     const out = join(mkdtempSync(join(tmpdir(), 'portal-hubgate-out-')), 'o')

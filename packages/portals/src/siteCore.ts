@@ -4,6 +4,7 @@
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
 import { drawsReadGroups, type WallConfig } from './shape.ts'
 import { wellKnownPlace, wellKnownPublication } from './discover.ts'
+import { PortalConfigError } from './errors.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
 import { isLook, type WallModel } from './model.ts'
 
@@ -189,6 +190,27 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
     get left() { return left },
   }
 }
+/** The pictures a portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): each read
+ *  once from the folder, kept only where it stays inside it, is at most PREVIEW_BYTES_MAX and its first bytes say one of the
+ *  five (never svg), named by the hash of its bytes as a dataset's is. Anything else stops the build at the file's line. */
+export function ownPicturesOver(disk: Pick<DiskSources, 'readFile'>, repo: string, hash: (bytes: Uint8Array) => Promise<string>) {
+  const files = new Map<string, Uint8Array>(), asked = new Map<string, Promise<string>>()
+  const keep = async (rel: string, at: string): Promise<string> => {
+    const got = disk.readFile(repo, rel)
+    if (got === 'outside') throw new PortalConfigError(`${at} ${JSON.stringify(rel)} leads out of the folder: a picture is read from inside it`)
+    if (got === undefined) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} cannot be read: a picture the page draws is carried into the build, so it must be there`)
+    if (got.length > PREVIEW_BYTES_MAX) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} is more than ${PREVIEW_BYTES_MAX / 1024} KB: a picture is carried into the build at most that`)
+    const kind = pictureKind(got)
+    if (kind === undefined) throw new PortalConfigError(`${at} ${JSON.stringify(rel)} is not a png, jpeg, webp, gif or avif by its first bytes (never an svg)`)
+    const path = `previews/${await hash(got)}.${EXT[kind]}`
+    files.set(path, got)
+    return path
+  }
+  return {
+    ownPicture: (rel: string, at: string) => { let p = asked.get(rel); if (!p) { p = keep(rel, at); asked.set(rel, p) } return p },
+    files,
+  }
+}
 /** The line said where pictures were not kept. */
 export const picturesLeft = (file: string, n: number): string => `${file}: ${n === 1 ? '1 dataset\'s picture was' : `${n} datasets' pictures were`} not kept (not read, too big, or not a png, jpeg, webp, gif or avif by both its answer and its bytes): drawn without one`
 
@@ -203,6 +225,8 @@ export interface Reading {
   leaveUnindexed?: true
   /** The keeper's list of who asked to be left off, as given: applied with or without an index (17 Dec 2026). */
   leaveOff?: WallDeps['leaveOff']
+  /** A picture the portal file names, carried into the build (0.4.1): the builds that write files hand it. */
+  ownPicture?: WallDeps['ownPicture']
   /** The build's day (YYYY-MM-DD), from which a calendar counts what is coming (0.4.1). */
   today?: string
 }
@@ -213,7 +237,7 @@ export async function readSite(r: Reading): Promise<{ model: WallModel; parts: W
   if (wall.audience === 'members' && audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   const bare: string[] = []
   const once = { preview: r.preview, accounts: new Map(), ...(r.leaveUnindexed ? { leaveUnindexed: true as const } : {}), ...(r.today ? { today: r.today } : {}) }
-  const reading = { fetch: r.fetch, reader: r.reader, ...(r.leaveOff ? { leaveOff: r.leaveOff } : {}), ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
+  const reading = { fetch: r.fetch, reader: r.reader, ...(r.leaveOff ? { leaveOff: r.leaveOff } : {}), ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.ownPicture ? { ownPicture: r.ownPicture } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
   const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: "${h}" had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: "${h}": ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   return { model, parts, bare }

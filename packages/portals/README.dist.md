@@ -134,6 +134,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   `--leave-off` files given are opened first. An empty list is a list. The build says how many names it
   looked for and, when it left any out (a name of one word is not looked for), how many, never which;
 - a names list given with `--names` that cannot be read: write it first;
+- a picture the file names (an item's `image`) that is not in the folder, leads out of it, is over 512 KB, or is not a
+  png, jpeg, webp, gif or avif by its first bytes (never an svg): it is carried into the build, named by its sha256;
 - a page that would name somebody on the names list. A note is not what refuses it: a note whose title, the words and
   names drawn beside it, or any address it carries holds a listed name (words apart, joined by hyphens or
   underscores, run together as an address writes them, in either order, or percent-encoded) is left out and counted;

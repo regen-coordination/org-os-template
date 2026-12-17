@@ -80,7 +80,7 @@ describe('parseWallConfig', () => {
   it('takes an image only as a path inside the repo', () => {
     refused(withBoard('  - kind: picture\n    source: { list: [{ image: /etc/a.png }] }'), 'inside the repo')
     refused(withBoard('  - kind: picture\n    source: { list: [{ image: ../a.png }] }'), 'inside the repo')
-    refused(withBoard('  - kind: picture\n    source: { list: [{ image: a.gif }] }'), '.png')
+    refused(withBoard('  - kind: picture\n    source: { list: [{ image: a.svg }] }'), 'never .svg')
   })
   it('refuses a repository that is not owner/name', () =>
     refused(withBoard('  - kind: build\n    source: { repository: "https://github.com/a/b" }'), 'owner/name'))

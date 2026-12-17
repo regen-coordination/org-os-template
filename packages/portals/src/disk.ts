@@ -5,5 +5,16 @@ import { hasDevelopment, readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
 import { ownFacts, readOwnLibrary } from './sources/own.ts'
 import { readMembers } from './sources/members.ts'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { join, sep } from 'node:path'
 
-export const DISK: DiskSources = { hasDevelopment, readDevelopment, readPortals, readOwnLibrary, ownFacts, readMembers }
+/** A file of the folder, by its path there, read only where it stays inside the folder, links followed (0.4.1). */
+export function readFile(repo: string, rel: string): Uint8Array | 'outside' | undefined {
+  const at = join(repo, rel)
+  if (!existsSync(at)) return undefined
+  const root = realpathSync(repo), real = realpathSync(at)
+  if (!real.startsWith(root + sep)) return 'outside'
+  return statSync(real).isFile() ? new Uint8Array(readFileSync(real)) : undefined
+}
+
+export const DISK: DiskSources = { hasDevelopment, readDevelopment, readPortals, readOwnLibrary, ownFacts, readMembers, readFile }
