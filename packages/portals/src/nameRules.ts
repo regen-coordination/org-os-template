@@ -66,6 +66,14 @@ export function namesCountOf(file: PeopleFile): { looked: number; never: number;
   return { looked: namesOf(file).length + handlesOf(file).length, never: (file.never ?? []).length, left: file.people.filter(p => p.handle === '' && !/\s/.test((p.full_name ?? '').trim())).length }
 }
 
+/** The line a build or a tile says of the list it was checked against: counts only, never what the list holds. `what` is
+ *  what was checked ('titles and pages' for a build, 'pages' for a tile). */
+export function namesCheckedLine(file: PeopleFile, what: string): string {
+  const { looked, never, left } = namesCountOf(file)
+  const words = never > 0 ? ` and ${never} ${never === 1 ? 'word' : 'words'} that must never show,` : ''
+  return `${what} checked against ${looked} ${looked === 1 ? 'name' : 'names'}${words} from --names${left > 0 ? `; ${left} left out, as a name of one word is not looked for` : ''}`
+}
+
 /** Where on a drawn page a name from the list stands, by kind of place and how many: its words (each run of text between
  *  tags), links (an href, src, srcset, action or poster) and other attributes. Each piece is read by the page check itself,
  *  so what is counted is what it refuses; a name it finds only across pieces is counted once in the words. Counts only,

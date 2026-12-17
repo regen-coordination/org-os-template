@@ -245,7 +245,10 @@ test('dist: the README says which look each starter begins in, as the starters i
   // 0.4.0: one matcher, one gate (LD-2026-084)
   assert.ok(flat.includes('A line `never: <word>` names a word that must never show, anywhere on the page'), 'the never lines')
   assert.ok(flat.includes('Two notes or records drawn one after the other that together make a listed name: the later is left out, and the build line counts it'), 'side by side')
-  assert.ok(flat.includes('with `--names <file>`, every file it packs that is text and its own record are read first; a file that is not text, a picture or a font, is not read, and the tile does not yet say how many'), 'the tile is gated, and what it does not read is said (swarm A3)')
+  // 0.4.1 (p7D, THE TILE, RULED: B): the tile always needs --names, and says what it did not read
+  assert.ok(flat.includes('It always needs `--names <file>`, an empty file being a list that says nobody is on it, and without one it is refused before anything is read.'), 'the tile always needs a list')
+  assert.ok(flat.includes('a file that is not text, a picture or a font, is not read but counted, and its lines say how many, and how many names the pages were checked against'), 'the tile says what it did not read')
+  assert.ok(!flat.includes('the tile does not yet say how many'), 'the old tile sentence is gone')
   // 0.3.2 (p7D): a page under a path
   assert.ok(flat.includes('A page is drawn at a domain\'s root and below one alike'), 'the README says a page works below a root')
   assert.ok(flat.includes('The build says how many names it looked for and, when it left any out (a name of one word is not looked for), how many, never which;'), 'the count line as the command says it')

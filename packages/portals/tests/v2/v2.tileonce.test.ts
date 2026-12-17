@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { rawCid } from '../../src/tile/drisl.ts'
 import { packTile, type TileRecord } from '../../src/tile/snapshot.ts'
-import { writeTile } from '../../src/tile/command.ts'
+import { NO_NAMES, writeTile } from '../../src/tile/command.ts'
 import { notTextLine } from '../../src/gate.ts'
 import { peopleOfNames } from '../../src/nameRules.ts'
 import { mkdtempSync } from './made.ts'
@@ -67,13 +67,12 @@ describe('what a tile asks first (swarm I1, named)', () => {
 })
 
 describe('the tile says how many files the names check did not read (0.4.1, A3 lead 4)', () => {
-  it('with a names list, its lines carry the not-read line; with none, no check and no line', async () => {
+  it('with a names list, its lines carry the not-read line; with none, refused before anything is read (0.4.1, the tile ruled B)', async () => {
     const dir = build(), names = join(dir, '..', `names-${Date.now()}.txt`)
     writeFileSync(names, 'Ada Quillfeather\n')
     const said = await writeTile({ command: 'tile', build: dir, out: out(), name: 'Riverbend', entry: 'portal.html', names }, ABOUT.createdAt)
     expect(said).toContain(notTextLine(1))
-    const bare = await writeTile({ command: 'tile', build: dir, out: out(), name: 'Riverbend', entry: 'portal.html' }, ABOUT.createdAt, {})
-    expect(bare.some(l => l.includes('not read by the names check'))).toBe(false)
+    await expect(writeTile({ command: 'tile', build: dir, out: out(), name: 'Riverbend', entry: 'portal.html' }, ABOUT.createdAt, {})).rejects.toThrow(NO_NAMES)
     const hub = await writeTile({ command: 'tile', build: dir, out: out(), name: 'Riverbend', entry: 'portal.html' }, ABOUT.createdAt, { people: peopleOfNames('Ada Quillfeather\n') })
     expect(hub).toContain(notTextLine(1))
   })

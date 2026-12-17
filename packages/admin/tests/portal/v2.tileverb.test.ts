@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkTile } from '@org-os/portals/tile/snapshot'
 import { CONTAINMENT, hubTile, parseTileArgs, writeTile } from '../../scripts/portal.ts'
+import { peopleOfNames } from '@org-os/portals/names'
+
+/** The engine's tile always needs a list (0.4.1, ruled B): these hand the empty one, nobody on it. */
+const NOBODY = { people: peopleOfNames('') }
 import { mkdtempSync } from './made.ts'
 import { buildPortalSite } from '../../server/portal/site.ts'
 
@@ -29,7 +33,7 @@ describe('portal tile', () => {
     const b = build()
     for (const n of [1, 2]) {
       const out = mkdtempSync(join(tmpdir(), `tile-out-${n}-`))
-      const said = await writeTile({ command: 'tile', build: b, out, name: 'Riverbend', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z')
+      const said = await writeTile({ command: 'tile', build: b, out, name: 'Riverbend', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z', NOBODY)
       expect(said.at(-1)).toBe(CONTAINMENT)
       expect(CONTAINMENT).toMatch(/complete only in Chromium/)
       expect(said.join('\n')).toMatch(/left out: \.nojekyll/)
@@ -48,7 +52,7 @@ describe('portal tile', () => {
     await buildPortalSite({ repo, name: 'tidepool', audience: 'public', appDist, out: b, static: true, fetch: (() => { throw new Error('no fetch') }) as never })
     expect(readdirSync(join(b, 'site'))).toContain('_headers')
     const out = mkdtempSync(join(tmpdir(), 'tile-out-real-'))
-    const said = await writeTile({ command: 'tile', build: b, out, name: 'Tidepool Commons', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z')
+    const said = await writeTile({ command: 'tile', build: b, out, name: 'Tidepool Commons', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z', NOBODY)
     expect(said).toContain('left out: _headers')
     const record = JSON.parse(readFileSync(join(out, 'record.json'), 'utf8'))
     expect(Object.keys(record.tile.resources)).toEqual(expect.arrayContaining(['/', '/portal.html', '/index.html', '/robots.txt', '/assets/wall.css']))
@@ -58,7 +62,7 @@ describe('portal tile', () => {
 
   it('a folder that is not empty is refused, and nothing is said of a tile', async () => {
     const out = mkdtempSync(join(tmpdir(), 'tile-out-')); writeFileSync(join(out, 'x'), '')
-    await expect(writeTile({ command: 'tile', build: build(), out, name: 'R', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z')).rejects.toThrow(/not empty/)
+    await expect(writeTile({ command: 'tile', build: build(), out, name: 'R', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z', NOBODY)).rejects.toThrow(/not empty/)
   })
 })
 

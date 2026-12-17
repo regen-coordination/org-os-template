@@ -93,9 +93,9 @@ Where each build is gated:
 - **The GitHub Pages stage** makes its addresses relative in a fresh folder and gates the result before the one move
   (`githubPages.ts`).
 - **A tile** is packed from one read of the build: the gate reads those bytes and the tile's own record, and exactly
-  those are written (`packTile`). The command's `portals tile` gates when given `--names`; the Hub's tile verb always
-  gates, with the instance's people file or `--names`, and refuses with neither. The out folder is asked first, before
-  anything is read.
+  those are written (`packTile`). Every tile gates: the command's `portals tile` always needs `--names` (an empty file
+  is a list) and is refused without it before anything is read (0.4.1); the Hub's tile verb hands `--names`, else the
+  instance's people file, and refuses with neither. The out folder is asked before anything is read.
 
 A page that draws groups read from their pages with no `leave_off` is refused, in a public build, from its file alone,
 before anything is read: by the command and the browser (0.4.1). The Hub warns at build and refuses at publishing.
@@ -105,7 +105,6 @@ before anything is read: by the command and the browser (0.4.1). The Hub warns a
   side by side is not theirs.
 - The Hub opens its index and reads its settings before it reaches its names check, so "asked before anything is
   read" holds for the command and the browser only.
-- The command's `portals tile` without `--names` packs ungated: the build it packs was gated when it was built.
 
 ## 5. What a build would hold back, asked before building
 

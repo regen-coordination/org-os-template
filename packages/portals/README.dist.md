@@ -55,9 +55,11 @@ folder builds a preview (--preview); its age is not asked, and a public build re
 is taken as the sample, known by its sha256: a snapshot marked `sample: true` by hand is held to the 14-day rule like
 any other, in a preview too.
 
-The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
-publishes it nowhere (with `--names <file>`, every file it packs that is text and its own record are read first; a file
-that is not text, a picture or a font, is not read, and the tile does not yet say how many), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
+The command also has `portals tile <build folder> --out <folder> --name <name> --names <file>`, which packs a built page
+as a tile and publishes it nowhere. It always needs `--names <file>`, an empty file being a list that says nobody is on
+it, and without one it is refused before anything is read. Every file it packs that is text and its own record are read
+first; a file that is not text, a picture or a font, is not read but counted, and its lines say how many, and how many
+names the pages were checked against. And `portals publish <name> --dry-run` shows the record readers would find the page by.
 
 A calendar board draws what is coming from the day it is built (`portals build` builds on today): ten events, or as
 many as `source: { calendar: { url: <address>, limit: <1 to 50> } }` says.

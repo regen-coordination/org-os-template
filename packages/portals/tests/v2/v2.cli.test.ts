@@ -166,7 +166,9 @@ describe('portals tile and publish', () => {
   it('a tile of a finished build is written into an empty folder, the containment sentence last', async () => {
     const r = repo({ tidepool: WALL() }), { io: o, said } = io(r)
     expect(await run(['build', 'tidepool', '--out', 'out'], o)).toBe(0)
-    expect(await run(['tile', 'out', '--out', 'tile', '--name', 'Tidepool Commons'], o)).toBe(0)
+    // the tile always needs --names (0.4.1, ruled B): an empty list says nobody is on it
+    writeFileSync(join(r, 'nobody.txt'), '')
+    expect(await run(['tile', 'out', '--out', 'tile', '--name', 'Tidepool Commons', '--names', 'nobody.txt'], o)).toBe(0)
     // a real build carries _headers, which a tile does not: left out, and said (it once refused every real build)
     expect(said.out).toContain('left out: _headers')
     expect(said.out.at(-1)).toBe(CONTAINMENT)
