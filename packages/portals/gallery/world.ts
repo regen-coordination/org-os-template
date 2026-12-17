@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { accountReader } from '../src/reader.ts'
 import { openIndex, type IndexReader } from '../src/sources/index.ts'
+import type { LeaveOff } from '../src/leaveOff.ts'
 import { openFunding, type FundingReader } from '../src/sources/funding.ts'
 import { peopleOfNames, type PeopleFile } from '../src/nameRules.ts'
 import type { AccountReader } from '../src/sources/account.ts'
@@ -27,6 +28,7 @@ interface WorldFile {
   day: string; names: string
   group: { name: string; did: string; pds: string }
   project: string; library: string; siblings: string[]; repository: string; calendar: string; calendarFile: string
+  leaveOff: LeaveOff
   snapshot: { readAt: string; accounts: { name: string; did?: string }[]; records: Record<string, (Held & { did: string })[]>
     certified: { readAt: string; groups: unknown[]; updates: unknown[] }; libraries: Record<string, Record<string, unknown>> }
   account: Record<string, Held[]>
@@ -47,6 +49,8 @@ export interface World {
   /** The names list every build of the gallery is checked against, as a people file, and as its text. */
   names: PeopleFile; namesText: string
   index: IndexReader; funding: FundingReader; fetch: typeof fetch; reader: AccountReader
+  /** The keeper's list of who asked to be left off: given to every build, and the index opened with it. */
+  leaveOff: LeaveOff
   /** The sums of the snapshot's files, as its snapshot.json gives them: the same on every opening. */
   snapshotSums: Record<string, string>
   /** Takes away the folder the snapshot and the funding dataset were written into. */
@@ -56,7 +60,7 @@ export interface World {
 const json = (v: unknown, status = 200): Response => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
 const nothing = (): Response => new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } })
 
-export function openWorld(): World {
+export function openWorld(o: { /** In place of the world's own list: the build test's, with a group on it (B4). */ leaveOff?: LeaveOff } = {}): World {
   const w = parse(readFileSync(join(WORLD_DIR, 'world.yaml'), 'utf8')) as WorldFile
   const now = Date.parse(w.day)
   const dir = mkdtempSync(join(tmpdir(), 'portals-gallery-world-'))
@@ -91,7 +95,9 @@ export function openWorld(): World {
   const pdsAnswer = async (input: string | URL | Request): Promise<Response> => {
     const u = new URL(String(input instanceof Request ? input.url : input))
     if (u.origin === 'https://plc.directory' && u.pathname === `/${did}`) return json({ id: did, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: pds }] })
-    if (u.origin !== pds || u.searchParams.get('repo') !== did) return nothing()
+    // GitHub and the calendar are read through the same guarded reader since 0.4.1: the world answers them here too
+    if (u.origin !== pds) return answer(input)
+    if (u.searchParams.get('repo') !== did) return nothing()
     if (u.pathname === '/xrpc/com.atproto.repo.describeRepo') return json({ did, collections: Object.keys(held) })
     if (u.pathname !== '/xrpc/com.atproto.repo.listRecords') return nothing()
     const c = u.searchParams.get('collection') ?? '', limit = Number(u.searchParams.get('limit') ?? '50')
@@ -102,10 +108,11 @@ export function openWorld(): World {
   return {
     day: w.day, now, repo: WORLD_REPO, group: { name: w.group.name, did }, project: w.project, library: w.library, siblings: w.siblings,
     repository: w.repository, calendar: w.calendar, names: peopleOfNames(namesText), namesText,
-    index: openIndex(join(dir, 'snapshot'), { now }),
+    leaveOff: o.leaveOff ?? w.leaveOff,
+    index: openIndex(join(dir, 'snapshot'), { now, leaveOff: o.leaveOff ?? w.leaveOff }),
     funding: openFunding(join(dir, 'funding.json')),
     fetch: answer as typeof fetch,
-    // the engine's Node reader, its DNS asked of nothing: every host it reads is the world's
+    // the engine's Node reader, its DNS asked of nothing: every host it reads is the world's (the account, GitHub, the calendar)
     reader: accountReader({ fetchImpl: pdsAnswer as never, lookup: async () => ['93.184.216.34'] }),
     snapshotSums: sums,
     close: () => rmSync(dir, { recursive: true, force: true }),
