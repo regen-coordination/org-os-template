@@ -29,6 +29,13 @@ Changed for callers (four changes a caller of the engine makes; a portal file ch
 
 Fixed:
 
+- The one matcher (the show rule's) drops what cannot be seen before it compares: a format character, a default-ignorable
+  one (a zero-width space or joiner, a soft hyphen, a bidi mark, a filler, a tag, a variation selector) and a control
+  character but tab, line feed and carriage return, which stay gaps between words; and it folds compatibility forms
+  (full-width, ligature and mathematical letters). A listed name split by one of them inside its words was not found
+  while a page drew it whole, for every written source (a list item, a shelf note, an account record, an index entry, a
+  caveat, a heading, a subject label). For comparing only: a page's words are drawn as written. The show rule exports
+  the one pattern, `UNSEEN`.
 - A row a portal file wrote leads with its title, as its card does (it led with its text on seven kinds of board). The
   item carries where it came from in one field, never drawn (`written`), which the model file of a served build now holds.
 - A `with` board's heading says what it shows, the group's other pages (it said "With the other two").
@@ -154,6 +161,11 @@ Changed:
   of notes kept out for an amount. A 'Not read' line, and a reader's own problem it passes on, names the
   account's server only when that name passed the core's host rule, and no control character; otherwise it says
   `its server`.
+
+Known, not changed:
+
+- The matcher does not fold look-alike letters from another alphabet: a listed name written with a Cyrillic or Greek
+  letter that looks like a Latin one is not found.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

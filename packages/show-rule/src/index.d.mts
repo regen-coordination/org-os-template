@@ -7,4 +7,4 @@ export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf }
 export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf, unwrittenOn } from './caveat.mjs'
 export { inFileNames } from './edition.mjs'
 export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs'
-export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, type FinderList, type NameFinder } from './private-fields.mjs'
+export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, UNSEEN, type FinderList, type NameFinder } from './private-fields.mjs'

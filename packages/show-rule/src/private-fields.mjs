@@ -50,14 +50,21 @@ const readEntities = (/** @type {string} */ s) => s
 const percentDecoded = (/** @type {string} */ s) => {
   try { return decodeURIComponent(s) } catch { return s.replace(/%[0-9a-f]{2}/gi, m => { try { return decodeURIComponent(m) } catch { return m } }) }
 }
-/** A text folded as the matcher compares it (accents off, lower case), with, for each folded unit, the span of the
- *  character of the text as written that it came from. */
+/** What cannot be seen, which the matcher drops before it compares (portals 0.4.1, ruled 17 Dec 2026): every code point that
+ *  is Default_Ignorable or a format character (Cf), and every control character (Cc) but tab, line feed and carriage
+ *  return, which stay gaps between words. A zero-width space, a joiner, a soft hyphen, a bidi mark, a filler or a tag
+ *  inside a listed name must not hide it. For comparing only: a page's words are drawn as they are written (a joiner is
+ *  how some scripts and emoji are written). The one list: whoever cleans a text takes it from here. */
+export const UNSEEN = /(?![\t\n\r])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/gu
+const UNSEEN_ONE = new RegExp(UNSEEN.source, 'u')
+/** A text folded as the matcher compares it (what cannot be seen dropped, compatibility forms folded, accents off, lower
+ *  case), with, for each folded unit, the span of the character of the text as written that it came from. */
 const folded = (/** @type {string} */ text) => {
   let out = ''
   /** @type {number[]} */ const from = [], to = []
   let at = 0
   for (const ch of text) {
-    const f = ch.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const f = UNSEEN_ONE.test(ch) ? '' : ch.normalize('NFKD').replace(/\p{M}/gu, '').replace(UNSEEN, '').toLowerCase()
     for (let k = 0; k < f.length; k++) { from.push(at); to.push(at + ch.length) }
     out += f; at += ch.length
   }

@@ -185,6 +185,11 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
   assert.ok(!readme.includes('partly written'), 'the sentence that said a refused build can leave part of a page is gone')
 })
 
+test('dist: the README says a listed name is found when a character nobody sees splits it (0.4.1, the matcher folds them)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8')
+  assert.ok(readme.includes('percent-encoded, in full-width or other\n  compatibility letters, or split by a character nobody sees, such as a zero-width space or a soft hyphen) is left out'), 'what the matcher folds')
+})
+
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {
   const readme = readFileSync(join(out, 'README.md'), 'utf8')
   assert.ok(readme.includes('`<out>/site/` is the folder to host, here `site/site/`, with `index.html` at\nits top'), 'the folder to host, for the quickstart\'s own line')
