@@ -38,9 +38,18 @@ export function parseNewArgs(rest: string[]): NewArgs {
 }
 
 // the tile command is the engine's (src/tile/command.ts); the Hub's usage is said with its refusals
+import { hasPeopleFile, peoplePath, readPeople } from '../server/portal/people.ts'
 import { CONTAINMENT, parseTileArgs as tileArgs, writeTile, type TileArgs } from '@org-os/portals/tile/command'
 export { CONTAINMENT, writeTile, type TileArgs }
 export const parseTileArgs = (rest: string[]): TileArgs => tileArgs(rest, USAGE)
+/** The Hub's tile (0.4.0, p7D, 16 Dec 2026): a tile leaves the Hub, and the folder it packs may be a preview's or an older
+ *  engine's, so it always gates what it packs: against --names, else the instance's people file; with neither it is
+ *  refused. An empty one is a list. */
+export async function hubTile(t: TileArgs, repo: string, now?: string): Promise<string[]> {
+  if (t.names !== undefined) return writeTile(t, now)
+  if (!hasPeopleFile(repo)) throw new Error('a tile leaves the Hub: it is packed only against a names list, the instance\'s people file (kms.yaml portal.people) or --names <file>; an empty one is a list')
+  return writeTile(t, now, { people: readPeople(repo, peoplePath(repo)) })
+}
 
 export function parsePortalArgs(argv: string[]): { command: 'build' | 'publish'; name?: string; audience: Audience; preview: boolean; static: boolean; repo: string; config?: string; out?: string; dryRun: boolean; index?: string; funding?: string; leaveOff?: string } {
   const fail = (why: string): never => { throw new Error(`${why}\n${USAGE}`) }
@@ -122,7 +131,7 @@ async function publishWall(args: ReturnType<typeof parsePortalArgs>): Promise<vo
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
-  if (argv[0] === 'tile') { for (const l of await writeTile(parseTileArgs(argv.slice(1)))) console.log(l); return }
+  if (argv[0] === 'tile') { for (const l of await hubTile(parseTileArgs(argv.slice(1)), process.cwd())) console.log(l); return }
   if (argv[0] === 'new') {
     const n = parseNewArgs(argv.slice(1))
     const { newPortal } = await import('@org-os/portals/new')

@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tileSetOf, writeSnapshot } from './snapshot.ts'
 import { gateSet } from '../gate.ts'
-import { pageCheckOf, readNames } from '../names.ts'
+import { pageCheckOf, readNames, type PeopleFile } from '../names.ts'
 
 export const TILE_USAGE = 'usage: portals tile <build folder> --out <empty folder> --name <name> [--description <text>] [--entry <page>] [--names <file>]'
 
@@ -36,8 +36,9 @@ export function parseTileArgs(rest: string[], usage = TILE_USAGE): TileArgs {
 }
 /** Writes the tile and answers what to say of it, the containment sentence last. With `names`, every file the tile packs and
  *  its own record are read against the list first, and a refusal writes nothing (0.4.0, the gate). */
-export async function writeTile(t: TileArgs, now = new Date().toISOString()): Promise<string[]> {
-  const people = t.names !== undefined ? readNames(t.names) : undefined
+export async function writeTile(t: TileArgs, now = new Date().toISOString(), o: { people?: PeopleFile } = {}): Promise<string[]> {
+  // the list: one handed in (the Hub's people file), else --names
+  const people = o.people ?? (t.names !== undefined ? readNames(t.names) : undefined)
   const gate = people ? { check: pageCheckOf(people, f => (f === 'record.json' ? 'the tile\'s record.json' : `site/${f}`)), sha256: async (b: Uint8Array) => createHash('sha256').update(b).digest('hex') } : undefined
   const site = existsSync(join(t.build, 'site')) ? join(t.build, 'site') : t.build
   const about = { entry: t.entry, about: { name: t.name, ...(t.description !== undefined ? { description: t.description } : {}) }, createdAt: now }

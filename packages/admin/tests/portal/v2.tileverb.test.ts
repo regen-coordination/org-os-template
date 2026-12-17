@@ -1,9 +1,9 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkTile } from '@org-os/portals/tile/snapshot'
-import { CONTAINMENT, parseTileArgs, writeTile } from '../../scripts/portal.ts'
+import { CONTAINMENT, hubTile, parseTileArgs, writeTile } from '../../scripts/portal.ts'
 import { mkdtempSync } from './made.ts'
 import { buildPortalSite } from '../../server/portal/site.ts'
 
@@ -59,5 +59,30 @@ describe('portal tile', () => {
   it('a folder that is not empty is refused, and nothing is said of a tile', async () => {
     const out = mkdtempSync(join(tmpdir(), 'tile-out-')); writeFileSync(join(out, 'x'), '')
     await expect(writeTile({ command: 'tile', build: build(), out, name: 'R', entry: 'portal.html' }, '2026-12-16T04:00:00.000Z')).rejects.toThrow(/not empty/)
+  })
+})
+
+describe('portal tile gates what it packs (0.4.0, p7D, 16 Dec 2026): a tile leaves the Hub', () => {
+  // a folder a preview made on an instance with no people file: nothing on it was checked, and it holds a listed name
+  const previewed = async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'tile-preview-')); mkdirSync(join(repo, 'portals'))
+    writeFileSync(join(repo, 'portals', 'kiln.yaml'), 'portal: 2\nstarter: project\ntheme: linen\ncopy: { title: Kiln, headline: "A morning with Ada Quillfeather" }\nboards:\n  - kind: offer\n    source: { list: [{ title: Bring a bucket }] }\n')
+    const out = join(mkdtempSync(join(tmpdir(), 'tile-preview-out-')), 'o')
+    await buildPortalSite({ repo, name: 'kiln', audience: 'public', preview: true, static: true, appDist: mkdtempSync(join(tmpdir(), 'tile-app-')), out })
+    return out
+  }
+  const here = (people?: string) => { const r = mkdtempSync(join(tmpdir(), 'tile-here-')); if (people !== undefined) { writeFileSync(join(r, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(r, 'people.yaml'), people) } return r }
+  const LISTED = 'people:\n  - { handle: ada-q, title: Ada Quillfeather, full_name: Ada Quillfeather, consent_status: unasked, roles: [] }\n'
+  it('with the instance\'s people file, a preview\'s folder holding a listed name is refused, and nothing is written', async () => {
+    const b = await previewed(), t = join(mkdtempSync(join(tmpdir(), 'tile-t-')), 't')
+    await expect(hubTile({ command: 'tile', build: b, out: t, name: 'Kiln', entry: 'portal.html' }, here(LISTED), '2026-12-16T04:00:00.000Z')).rejects.toThrow(/^a page would name somebody on the names list: site\/index\.html, /)
+    expect(existsSync(t)).toBe(false)
+  })
+  it('with neither a people file nor --names it is refused; an empty people file is a list', async () => {
+    const b = await previewed(), t = join(mkdtempSync(join(tmpdir(), 'tile-t-')), 't')
+    await expect(hubTile({ command: 'tile', build: b, out: t, name: 'Kiln', entry: 'portal.html' }, here(), '2026-12-16T04:00:00.000Z')).rejects.toThrow(/^a tile leaves the Hub: it is packed only against a names list, the instance's people file \(kms\.yaml portal\.people\) or --names <file>; an empty one is a list$/)
+    expect(existsSync(t)).toBe(false)
+    const said = await hubTile({ command: 'tile', build: b, out: t, name: 'Kiln', entry: 'portal.html' }, here('people: []\n'), '2026-12-16T04:00:00.000Z')
+    expect(said.at(-1)).toBe(CONTAINMENT)
   })
 })
