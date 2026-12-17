@@ -48,7 +48,8 @@ Changed:
   names list is asked for.
 - Fixed: a board of notes read from an account or the index, on its own page, drew every note as "posted an update"
   with the group's name where the note's title goes; each note now leads with its title and its library, as the wall
-  draws it (the design pass, confirmed on 0.4.0).
+  draws it (the design pass, confirmed on 0.4.0). Its count says notes, not lines ("4 notes"), its Kind is left empty, and
+  It says holds the note's review mark.
 - Fixed, in the stylesheet (the design pass's rows 1, 3 and 24): a heavy title set tight keeps its word spaces (tracking
   no tighter than -0.028em, a word space added); in the bar, a long group name shrinks and ends in an ellipsis, so the
   page is never wider than a phone, a board's name stays whole and the bar's edge fades while more names are to the side;

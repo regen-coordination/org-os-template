@@ -46,11 +46,14 @@ const PROBE = `function () {
   }
   document.querySelectorAll('.portal-nav .portal-nav-a').forEach(function (a) { if (getComputedStyle(a).whiteSpace !== 'nowrap') all.push('row 3: a board name in the bar can break'); });
   var nav = document.querySelector('.portal-nav');
-  if (nav && getComputedStyle(nav).display !== 'none' && nav.scrollWidth > nav.clientWidth + 1 && nav.scrollLeft === 0) {
+  if (window.innerWidth >= 1000 && !(nav && nav.scrollWidth > nav.clientWidth + 1)) all.push('row 3: no board names to the side at this width, so the fade is not tested');
+  if (nav && getComputedStyle(nav).display !== 'none' && nav.scrollWidth > nav.clientWidth + 1) {
     var m = getComputedStyle(nav).maskImage || getComputedStyle(nav).webkitMaskImage || 'none';
     if (m === 'none') all.push('row 3: more board names to the side, and the bar\\'s edge does not fade');
   }
   var heads = [document.querySelector('.portal-h1')].concat(Array.prototype.slice.call(document.querySelectorAll('.wall-board-h .portal-sec-t')));
+  if (!heads[0]) all.push('row 1: no title found to check');
+  if (heads.length < 3) all.push('row 1: ' + (heads.length - 1) + ' board headings found to check, where the page has seven');
   heads.forEach(function (h, i) {
     if (!h) return;
     var s = getComputedStyle(h), fs = parseFloat(s.fontSize), ls = s.letterSpacing === 'normal' ? 0 : parseFloat(s.letterSpacing), ws = s.wordSpacing === 'normal' ? 0 : parseFloat(s.wordSpacing);
@@ -61,16 +64,17 @@ const PROBE = `function () {
   return all;
 }`
 const RING = `function () {
-  var open = document.activeElement, tile = open && open.closest('.wall-tile');
-  if (!tile) return ['row 24: no tile has the keyboard'];
-  var t = getComputedStyle(tile), off = parseFloat(t.outlineOffset), w = parseFloat(t.outlineWidth);
-  if (t.outlineStyle === 'none' || !(w > 0)) {
-    var face = tile.querySelector('.wall-face'), f = face && getComputedStyle(face);
-    if (f && f.outlineStyle !== 'none' && parseFloat(f.outlineOffset) > -parseFloat(f.outlineWidth)) return ['row 24: the ring is drawn outside the tile, where the shelf cuts it'];
-    return ['row 24: no ring on the tile'];
-  }
-  if (off > -w + 0.01) return ['row 24: the ring is drawn outside the tile\\'s edge (offset ' + off + ' px)'];
-  return [];
+  var open = document.activeElement, tile = open && open.closest('.wall-tile'), shelf = tile && tile.closest('.wall-tiles');
+  if (!tile || !shelf) return ['row 24: no tile on a shelf has the keyboard'];
+  var drawn = [tile, tile.querySelector('.wall-face')].filter(function (e) { if (!e) return false; var c = getComputedStyle(e); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0; });
+  if (drawn.length === 0) return ['row 24: no ring on the tile'];
+  var out = [], s = shelf.getBoundingClientRect();
+  drawn.forEach(function (e) {
+    var c = getComputedStyle(e), r = e.getBoundingClientRect(), d = parseFloat(c.outlineOffset) + parseFloat(c.outlineWidth);
+    var ring = { top: r.top - d, left: r.left - d, right: r.right + d, bottom: r.bottom + d };
+    if (ring.top < s.top - 0.5 || ring.left < s.left - 0.5 || ring.bottom > s.bottom + 0.5) out.push('row 24: the ring is drawn ' + Math.round(Math.max(s.top - ring.top, s.left - ring.left, ring.bottom - s.bottom)) + ' px outside the shelf, which cuts it');
+  });
+  return out;
 }`
 const faults: string[] = []
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -92,6 +96,17 @@ for (const theme of LOOK_THEMES) {
       for (let k = 0; k < 400; k++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => !!document.activeElement?.matches('.wall-tiles:not(.wall-tiles-grid) .wall-tile > .wall-open'))) break }
       seen.push(...await p.evaluate(`(${RING})()`) as string[])
     }
+    // the check can fail: each rule broken in the page, the check must say so (swarm H1, ruled 17 Dec 2026)
+    const control = async (css: string, row: string, run: () => Promise<string[]>) => {
+      const tag = await p.addStyleTag({ content: css })
+      const got = await run()
+      await tag.evaluate(e => e.remove())
+      if (!got.some(x => x.startsWith(row))) faults.push(`${theme} ${width}: the check did not see ${row} broken (control)`)
+    }
+    await control('[data-wall] .portal-h1, [data-wall] .wall-board-h .portal-sec-t { letter-spacing: -.05em !important; word-spacing: normal !important; }', 'row 1', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
+    if (width < 1000) await control('[data-wall] .portal-name { overflow: visible !important; text-overflow: clip !important; } [data-wall] .portal-mark { max-inline-size: none !important; flex: none !important; }', 'row 3', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
+    if (width >= 1000) await control('[data-wall] .portal-nav { mask-image: none !important; -webkit-mask-image: none !important; }', 'row 3: more board names', () => p.evaluate(`(${PROBE})()`) as Promise<string[]>)
+    if (seen.every(x => !x.startsWith('row 24: fewer'))) await control('[data-wall] .wall-tile:has(> .wall-open:focus-visible) { outline: none !important; } [data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: 2px solid red !important; outline-offset: 2px !important; }', 'row 24', () => p.evaluate(`(${RING})()`) as Promise<string[]>)
     for (const s of seen) faults.push(`${theme} ${width}: ${s}`)
     console.log(`${theme} ${width}px: ${seen.length === 0 ? 'rows 1, 3 and 24 hold' : `${seen.length} faults`}`)
     await ctx.close()

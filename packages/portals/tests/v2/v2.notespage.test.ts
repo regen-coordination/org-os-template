@@ -48,5 +48,11 @@ describe('a board of notes, on its own page', () => {
     expect(html).not.toContain('posted an update')
     expect(html).not.toMatch(/<td>update<\/td>/)
     for (const t of ['soil', 'rain', 'seed', 'frost']) expect(html).toMatch(new RegExp(`<tr><td>(<a [^>]*>)?Note on ${t}(</a>)?</td>`))
+    // everything else the note's row changes, each held (swarm H1, ruled): the count says notes, not lines; Whose is the
+    // note's library; Kind is empty, never 'update'; It says is the note's review mark, here none
+    expect(html).toContain('<p class="wall-shelf-n">4 notes</p>')
+    expect(html).not.toContain('4 lines')
+    const days: Record<string, string> = { soil: '20', rain: '19', seed: '18', frost: '17' }
+    for (const [t, d] of Object.entries(days)) expect(html).toContain(`<tr><td>Note on ${t}</td><td>Example Seed Library</td><td></td><td></td><td>${d} Nov 2026</td><td></td></tr>`)
   })
 })

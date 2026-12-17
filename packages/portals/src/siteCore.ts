@@ -237,9 +237,11 @@ export interface Reading {
 }
 
 /** The wall read, with each board's own page, and what was said along the way. */
-/** What a page is refused for on its file alone, before anything is read, fetched or opened: a members' portal built for the
- *  public, and a page with no way to be left off (0.4.1, H). readSite asks it first; the in-memory build asks it before it
- *  opens an index (swarm G1, ruled 17 Dec 2026). */
+/** What a page is refused for on its file alone: a members' portal built for the public, and a page with no way to be left
+ *  off (0.4.1, H). readSite asks it first; the in-memory build (the command's and the browser's) asks it before it opens an
+ *  index, so for those nothing is read, fetched or opened first (swarm G1, ruled 17 Dec 2026). The Hub is not in that
+ *  promise: its caller opens its index and reads kms.yaml before, and its build does not ask the no-leave_off refusal, it
+ *  refuses that at publish (swarm H1, ruled). */
 export function refuseOnItsFile(wall: WallConfig, o: { audience: 'public' | 'members'; preview?: boolean | undefined; refuseUnpublishable?: boolean | undefined; indexGiven: boolean }): void {
   if (wall.audience === 'members' && o.audience === 'public') throw new Error(`${wall.file} is a members portal: it is not built for the public`)
   // a page that draws groups that did not ask to be on it, with no way to be left off, is built as a preview only (0.4.1, H):
