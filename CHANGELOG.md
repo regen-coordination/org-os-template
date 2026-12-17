@@ -6,6 +6,17 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.6.0, both sides (in progress; design in `packages/portals/docs/SIDES.md`)
+
+Added (drawn on no page yet; nothing a file writes today changes):
+- A site's feed, RSS 2.0 or Atom, read by the engine's own narrow reader (`sources/feed.ts`), with no dependency. It takes
+  a title, a link and a day from each entry, and never the body, author, enclosure or a picture. It refuses a DOCTYPE or
+  any entity declaration, a redirect (write the address it ends at), and a feed over 1 MB or 500 entries. A link is kept
+  only if it is https on the feed's own host or a host the file names. No board reads it yet.
+- `repository` may be a list of up to twelve `owner/name`, read in the file's order. A bare `owner/name` means what it
+  did. Each refusal now names its place in the file (`boards[i].source.repository`, with `[j]` for a list); the board
+  draws the items of each repository, one after the other.
+
 ### The portals engine 0.4.1
 
 Changed for callers (four changes a caller of the engine makes; a portal file changes nothing):

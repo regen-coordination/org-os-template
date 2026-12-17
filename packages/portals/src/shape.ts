@@ -43,7 +43,7 @@ export interface ShelfNote { title: string; library: string; how: 'site' | 'file
 export interface Shelf { name: string; lead?: string; notes: ShelfNote[] }
 export interface ListItem { title?: string; text?: string; href?: string; image?: string; caption?: string; date?: string; /** The day this group's own page was read: it did not ask to be here. */ read?: string }
 export type SourceSpec =
-  | { list: ListItem[] } | { development: string } | { repository: string } | { portals: string[] }
+  | { list: ListItem[] } | { development: string } | { repository: string | string[] } | { portals: string[] }
   /** `subjects`: how many subjects a collections board draws, `limit` notes of each. */
   | { index: { limit: number; subject?: string; member?: string; subjects?: number } }
   /** The portal's own account. `collection`: one kind of its records; with none, its notes of every kind (a notes or a
@@ -103,6 +103,8 @@ export interface WallConfig {
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+/** The most repositories one board may name (0.6.0, SIDES.md (b)): each is two of GitHub's 60 reads an hour. */
+export const REPOSITORIES_MAX = 12
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
@@ -218,7 +220,16 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     const val = m[k]
     if (k === 'list') { if (!Array.isArray(val)) bad(`${at}.list must be a list, not ${show(val)}`); return { list: (val as unknown[]).map((x, i) => item(x, `${at}.list[${i}]`)) } }
     if (k === 'development') { const id = text1(val, `${at}.development`); if (!NAME.test(id)) bad(`${at}.development ${show(id)} must be a project id`); return { development: id } }
-    if (k === 'repository') { const s = text1(val, `${at}.repository`); if (!SLUG.test(s)) bad(`${at}.repository ${show(s)} must be owner/name`); return { repository: s } }
+    if (k === 'repository') {
+      // one owner/name as before, or a list of them (0.6.0, SIDES.md (b)): in the file's order, at most REPOSITORIES_MAX
+      if (!Array.isArray(val)) { const s = text1(val, `${at}.repository`); if (!SLUG.test(s)) bad(`${at}.repository ${show(s)} must be owner/name`); return { repository: s } }
+      if (val.length === 0) bad(`${at}.repository names no repository: give one owner/name, or a list of them`)
+      if (val.length > REPOSITORIES_MAX) bad(`${at}.repository names ${val.length} repositories: at most ${REPOSITORIES_MAX}`)
+      const named = (val as unknown[]).map((v, j) => { const s = text1(v, `${at}.repository[${j}]`); if (!SLUG.test(s)) bad(`${at}.repository[${j}] ${show(s)} must be owner/name`); return s })
+      const twice = named.findIndex((x, j) => named.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== j)
+      if (twice !== -1) bad(`${at}.repository[${twice}] names a repository already named above it`)
+      return { repository: named }
+    }
     if (k === 'portals') {
       const names = strings(val, `${at}.portals`)
       for (const n of names) if (!NAME.test(n)) bad(`${at}.portals: ${show(n)} is not a portal name`)
