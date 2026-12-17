@@ -57,10 +57,12 @@ export interface GalleryStarter {
 export interface GalleryJson { engine: string; /** The engine's last commit, and whether that version is released: until it is, every page says so. */ engineCommit: string; released: boolean; looks: string[]; assets: string; families: { id: string; name: string; lead: string; kinds: string[] }[]; kinds: GalleryKind[]; starters: GalleryStarter[] }
 
 /** The engine's last commit: the newest that touched what the engine is made of, never the gallery's own (p7D, 17 Dec 2026:
- *  until a version is released, the gallery says the commit beside it, never an older version for newer content). Not
- *  package.json: the gallery's own two script lines are in it. */
+ *  until a version is released, the gallery says the commit beside it, never an older version for newer content). Its
+ *  folders are what the engine's file is made from: its own, and the show rule's and the core's sources it packs (0.4.1's
+ *  matcher lives in the show rule). Not package.json: the gallery's own two script lines are in it. */
+const ENGINE_PATHS = ['src', 'assets', 'starters', 'scripts', 'README.dist.md', '../show-rule/src', '../atproto-core/src']
 export function engineCommit(): string {
-  const at = execFileSync('git', ['log', '-1', '--format=%H', '--', 'src', 'assets', 'starters', 'scripts'], { cwd: PACKAGE, encoding: 'utf8' }).trim()
+  const at = execFileSync('git', ['log', '-1', '--format=%H', '--', ...ENGINE_PATHS], { cwd: PACKAGE, encoding: 'utf8' }).trim()
   if (!/^[0-9a-f]{40}$/.test(at)) throw new Error('the gallery cannot tell which commit the engine is at: build it in the repository')
   return at
 }
