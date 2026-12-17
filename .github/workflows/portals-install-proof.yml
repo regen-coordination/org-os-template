@@ -1,0 +1,249 @@
+# NEVER MERGE: the install proof for portals 0.4.1 at its release commit 802254ee (-29, product architect 17 Dec 2026:
+# 'the release commit and -29, as ruled'). As -28-2 in every step; only the engine's version moves to 0.4.1 (its file
+# name, the version asked of it, the artefact this run keeps). The show rule is still -24's file by its sha256, taken
+# from run 49945595040's artefact portals-0.4.0-tarballs (that name is the -24 run's and stays). This run's engine file
+# is 0.4.1's.
+#
+# -28-2 on 324719f9: -28 failed only where 0.4.1 meant it to (the collection's public build as written is now refused
+# until leave_off is set); starters.sh now asks that refusal, nothing written, then sets an invented leave_off and builds.
+#
+# NEVER MERGE: the install proof for 0.4.1's engine source at 12545345 (proof -28, product architect 17 Dec 2026: 'install
+# proof + twin' before READY). As -27, every step unchanged: the show rule is -24's file by its sha256 (packages/show-rule
+# and packages/atproto-core do not change between f4ee105f and 12545345), the core's 0.1.0 as published. The engine is
+# still packed under the name 0.4.0 (build-dist's VERSION): the triplet moves to 0.4.1 only in the release commit, which
+# waits on Luiz.
+#
+# NEVER MERGE: the install proof for portals 0.4.0 at its commit f4ee105f (proof -26, the fixed gate, product architect
+# 17 Dec 2026 06:08Z). As -25-2's, with one change: the show rule 0.2.0 is NOT packed here. Its file is the one install
+# proof -24 packed (run 49945595040, stamped ec70c4ba, whose show rule source f4ee105f does not change), taken from that
+# run's artefact and refused unless its sha256 is 9aa97b02059251de0e378916da6239fce62091ac664a6c258cd5d20edde809b6: the
+# file to be released as show-rule-v0.2.0 is the file this proves the engine with. The engine is packed at the tip; the
+# core's 0.1.0 file is downloaded as published. Every other step is -25-2's, unchanged.
+#
+# NEVER MERGE: the install proof for portals 0.4.0 (for 0.4.0, one matcher and one gate: the show rule is new too, 0.2.0,
+# built and packed at the tip beside the engine and named by it with DIST_COMMIT; only the core's 0.1.0 file is downloaded
+# as published; a step where the installed command's gate refuses a name and a never word only the page's words hold;
+# before: for 0.3.2: the same, plus nothing named from the root; P8 as amended for 0.1.1, product architect 16 Dec 2026 14:43Z and
+# 14:47Z; for 0.2.0, 15:46Z; for 0.3.0, 16 Dec 2026, p7Y's steps unchanged plus the address-only step; for 0.3.1, the same, the printed
+# lines a preview by ruling, plus 0.3.1's checks in starters.sh). Only the engine is new: the show rule and atproto-core are NOT rebuilt, their 0.1.0 files as
+# published are the files. What a group installs is built from a dist/ folder, not from the sources the Hub runs, so this job is the gate
+# that what is published is what was tested:
+#   0. find the tip this proves (the nearest commit that is not NEVER MERGE); the proof commits change nothing under
+#      packages/;
+#   1. build the engine's dist folder and npm pack it (0.3.1); download the show rule's and atproto-core's 0.1.0 files
+#      from the portals repository's 0.1.0 release and refuse unless their sha256 are the published ones; the three
+#      tarballs are this run's artefact, with their sha256;
+#   2. install the three in an empty folder outside the checkout, on Node 22.13.0 (the engines floor);
+#   3. run the show rule's and atproto-core's own tests against the INSTALLED packages (installed.mjs sends every source
+#      module they reach to the installed file of the same name, and the run shows it did);
+#   4. hold the installed show rule's floor lists and record map deep-equal to toolkit-framework's at the tip, and the
+#      commit it names one the tip descends from;
+#   5. build the two invented pages (.github/portal-proof) with the INSTALLED `portals` command, and with the Hub's static
+#      public build at the tip; the command's build is made twice as a control;
+#   6. every starter the installed command offers: `portals new` in an empty folder, then the build line it PRINTS, run
+#      as printed (starters.sh); the account and GitHub reads go to in-process stand-in hosts (stand-in.mjs), and any
+#      other host is refused, so nothing reaches the network;
+#   6b. (0.3.0) a taken-away file with publish { url } alone and its publication: the installed command builds it, the
+#      well-known file holds the record's address, a preview carries none, publish --dry-run says whose the page is and
+#      publish refuses (address-only.sh);
+#   7. the browser entry, from the INSTALLED package: '@org-os/portals/browser' imported as a bundler for the browser
+#      resolves it loads no Node builtin (browser-check.mjs: a resolve hook and a wrapped require record every module), and
+#      every exported path resolves; the page buildInMemory makes from an invented account is the installed command's,
+#      file for file and byte for byte, public and preview, with the same notes (memory-equal.mjs);
+#   8. compare the two pages' files byte for byte: the public pair is the gate, the preview pair is reported.
+# PROOF_FAULT, empty here, is set on the made-to-fail twin's branch only: it changes the built engine before it is packed,
+# and this job must then fail at the gate. Build only: no secret, nothing published; npm's registry for the installs, and
+# the 0.1.0 release's public download addresses for its two files.
+name: Portals install proof
+
+on:
+  push:
+    branches: ["release/proof-portals-**"]
+
+env:
+  PROOF_FAULT: ""
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the whole history: the floor step asks whether the tip descends from the commit the published show rule names
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The proof runs on never-merge commits above the tip it proves. The tip is the nearest commit that is not one of
+      # them; nothing under packages/ may differ from it.
+      - name: Which commit this proves
+        run: |
+          tip=$(git log --format='%H %s' HEAD | awk '$2 != "NEVER" { print $1; exit }')
+          test -n "$tip"
+          git log --format='%h %s' "$tip~1..HEAD"
+          git diff --quiet "$tip" HEAD -- packages/ || { echo "A PROOF COMMIT CHANGES packages/:"; git diff --stat "$tip" HEAD -- packages/; exit 1; }
+          echo "the tip this proves: $tip"
+          echo "PROOF_TIP=$tip" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the checkout (root, engine, Hub)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix packages/portals --no-audit --no-fund
+          npm ci --prefix packages/admin --no-audit --no-fund
+
+      - name: Build the engine's and the show rule's dist folders (the core is not rebuilt)
+        run: |
+          npm run build:dist --prefix packages/portals
+
+      # The made-to-fail twin only: one byte of behaviour changed in the built engine, after the source was tested and
+      # before the package is made, so every number a page writes is one too many. The gate must turn red.
+      - name: The twin's fault
+        if: env.PROOF_FAULT == 'count-plus-one'
+        run: |
+          f=packages/portals/dist/src/words.js
+          grep -c "n.toLocaleString('en-GB')" "$f"
+          sed -i "s/n.toLocaleString('en-GB')/(n + 1).toLocaleString('en-GB')/" "$f"
+          grep -n "(n + 1).toLocaleString" "$f"
+
+      - name: The show rule 0.2.0's file from install proof -24 (run 49945595040), as it will be released
+        uses: actions/download-artifact@v4
+        with:
+          name: portals-0.4.0-tarballs
+          run-id: 49945595040
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/from-24
+
+      - name: Pack the engine; the show rule's file from -24 and the core's 0.1.0 file, each by its sha256; the three sha256
+        run: |
+          T="$RUNNER_TEMP/tarballs"; mkdir -p "$T"
+          npm pack ./packages/portals/dist --pack-destination "$T"
+          cp "$RUNNER_TEMP/from-24/org-os-show-rule-0.2.0.tgz" "$T/"
+          cd "$T"
+          printf '%s  %s\n' 9aa97b02059251de0e378916da6239fce62091ac664a6c258cd5d20edde809b6 org-os-show-rule-0.2.0.tgz | sha256sum -c
+          R=https://github.com/luizfernandosg/portals/releases/download/portals-v0.1.0
+          curl -fsSL --retry 3 -o org-os-atproto-core-0.1.0.tgz "$R/org-os-atproto-core-0.1.0.tgz"
+          printf '%s  %s\n' 2b82788c11161c21c89e2dc97687ef8c9bd8c68aa219c98b925741b2ba605988 org-os-atproto-core-0.1.0.tgz | sha256sum -c
+          sha256sum *.tgz | tee SHA256SUMS
+          for t in *.tgz; do echo "== $t"; tar -tzf "$t" | sort; done
+          # The engine is 0.4.1 and asks for the show rule at ^0.2.0 (the file packed above) and the core at ^0.1.0.
+          tar -xzOf org-os-show-rule-0.2.0.tgz package/package.json | node -e "
+            const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            if (p.version !== '0.2.0') throw new Error('the show rule is ' + p.version); console.log(p.name, p.version);"
+          tar -xzOf org-os-portals-0.4.1.tgz package/package.json | node -e "
+            const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            if (p.version !== '0.4.1') throw new Error('the engine is ' + p.version);
+            const want = { '@org-os/show-rule': '^0.2.0', '@org-os/atproto-core': '^0.1.0' };
+            for (const n in want) if (p.dependencies[n] !== want[n]) throw new Error(n + ' ' + p.dependencies[n]);
+            console.log(p.name, p.version, JSON.stringify(p.dependencies));"
+
+      - name: Keep the three tarballs as this run's artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: portals-0.4.1-tarballs
+          path: ${{ runner.temp }}/tarballs/
+          if-no-files-found: error
+
+      - name: The Hub's static public build of the two pages, at this commit
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"; O="$RUNNER_TEMP/out"
+          cd packages/admin
+          npm run build
+          hub() {
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "$O/hub$1-rkc" --audience public --static --leave-off "$F/rkc/leave-off.json" $2
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "$O/hub$1-net" --audience public --static $2 --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          hub "" ""
+          hub "-preview" "--preview"
+
+      # From here on, a group's machine: Node at the engines floor, an empty folder outside the checkout, the tarballs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+
+      - name: Install the three tarballs in an empty folder
+        run: |
+          node --version; npm --version
+          G="$RUNNER_TEMP/group"; T="$RUNNER_TEMP/tarballs"; mkdir "$G"; cd "$G"
+          printf '{ "name": "a-group", "private": true }\n' > package.json
+          npm install --no-audit --no-fund "$T/org-os-atproto-core-0.1.0.tgz" "$T/org-os-show-rule-0.2.0.tgz" "$T/org-os-portals-0.4.1.tgz"
+          npm ls --all
+          # One copy of each, the tarball's, at the top: nothing fetched under our names from anywhere else.
+          for p in atproto-core show-rule portals; do
+            test "$(find node_modules -path "*/@org-os/$p/package.json" | wc -l | tr -d ' ')" = 1
+            node -e "const l=require('./package-lock.json').packages['node_modules/@org-os/$p']; if(!l.resolved.startsWith('file:')) throw new Error('$p from '+l.resolved); console.log('$p', l.version, l.resolved)"
+          done
+          ls -l node_modules/.bin/portals
+
+      - name: The show rule's and atproto-core's own tests, against the installed packages
+        run: |
+          export PROOF_REPO="$GITHUB_WORKSPACE" PROOF_NM="$RUNNER_TEMP/group/node_modules" PROOF_LOG="$RUNNER_TEMP/redirected.txt"
+          H="$GITHUB_WORKSPACE/.github/portal-proof/installed.mjs"; S="$GITHUB_WORKSPACE/packages/toolkit-framework/scripts/no-network-setup.mjs"
+          : > "$PROOF_LOG"
+          for p in show-rule atproto-core; do
+            cd "$GITHUB_WORKSPACE/packages/$p"
+            # Every test file but dist.test.mjs, which builds a dist from the source and is not about the installed copy.
+            node --import "$S" --import "$H" --test $(ls test/*.test.mjs | grep -v '/dist\.test\.mjs$')
+          done
+          echo "== what the tests reached in the source, sent to the installed files, and every installed module loaded:"; sort "$PROOF_LOG" | uniq -c
+          # Every JavaScript file of the two installed packages was loaded by their tests.
+          for p in show-rule atproto-core; do
+            for f in $(cd "$PROOF_NM/@org-os/$p" && find . -name '*.mjs' ! -name '*.d.mts' | sed 's#^\./##' | sort); do
+              grep -qxF "loaded @org-os/$p/$f" "$PROOF_LOG" || { echo "NOT LOADED BY THE TESTS: @org-os/$p/$f"; exit 1; }
+            done
+          done
+
+      - name: The installed floor is toolkit-framework's, at the tip
+        run: node .github/portal-proof/floor-equal.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/group/node_modules" "$PROOF_TIP"
+
+      - name: The installed command builds the two pages
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"; O="$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/group"
+          : > "$RUNNER_TEMP/names.txt"   # the invented pages' people files list nobody: an empty list is a list
+          bin() {
+            npx --no-install portals build rkc-full --repo "$F/rkc" --out "$O/bin$1-rkc" --names "$RUNNER_TEMP/names.txt" --leave-off "$F/rkc/leave-off.json" $2
+            npx --no-install portals build network-full --repo "$F/net" --out "$O/bin$1-net" --names "$RUNNER_TEMP/names.txt" $2 --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          bin "" ""
+          bin "-again" ""
+          bin "-preview" "--preview"
+
+      - name: The installed command's gate refuses a name and a never word only the page's words hold (0.4.0)
+        run: cd "$RUNNER_TEMP/group" && bash "$GITHUB_WORKSPACE/.github/portal-proof/gate-refuses.sh" "$GITHUB_WORKSPACE/.github/portal-proof"
+
+      - name: Every starter the installed command offers, new then the line it prints, run as printed
+        run: .github/portal-proof/starters.sh "$RUNNER_TEMP/group/node_modules/.bin/portals" "$GITHUB_WORKSPACE/.github/portal-proof/stand-in.mjs" "$RUNNER_TEMP/starters"
+
+      - name: A taken-away file, publish with the address alone beside its publication, built and published by the installed command
+        run: .github/portal-proof/address-only.sh "$RUNNER_TEMP/group/node_modules/.bin/portals" "$GITHUB_WORKSPACE/.github/portal-proof/stand-in.mjs" "$RUNNER_TEMP/address"
+
+      - name: The browser entry, from the installed package, loads no Node builtin; every exported path resolves
+        run: node .github/portal-proof/browser-check.mjs "$RUNNER_TEMP/group" "$RUNNER_TEMP/browser"
+
+      - name: The page made in memory by the installed browser entry is the installed command's, byte for byte
+        run: |
+          P="$GITHUB_WORKSPACE/.github/portal-proof"; W="$RUNNER_TEMP/memory"; mkdir -p "$W"
+          BROWSER_CONDITIONS=1 BROWSER_LOG="$W/loaded.txt" STAND_IN_LOG="$W/stand-in.log" NODE_OPTIONS="--import=$P/stand-in.mjs" \
+            node --import "$P/browser-loaded.mjs" "$P/memory-equal.mjs" "$RUNNER_TEMP/group" "$W"
+          grep -q 'react-dom/server.browser.js' "$W/loaded.txt"   # the in-memory page was drawn by React's browser build
+          echo "== the stand-in's answers (https: the command, through the core; fetch: the browser entry's reader):"; sort "$W/stand-in.log" | uniq -c
+
+      - name: Compare every file, byte for byte (the public pair is the gate; the preview pair is reported)
+        run: |
+          cd "$RUNNER_TEMP/out"
+          show() { { diff -rq "$1" "$2"; diff -ru "$1" "$2" | head -c 20000; } || true; }
+          gate=0
+          for p in rkc net; do
+            echo "== $p: $(find "hub-$p" -type f | wc -l) files from the Hub, $(find "bin-$p" -type f | wc -l) from the command"
+            diff -r "bin-$p" "bin-again-$p" > /dev/null || { echo "CONTROL FAILED: the command's $p page differs from itself"; exit 1; }
+            if diff -r "hub-$p" "bin-$p" > /dev/null; then echo "public: identical, every file"; else echo "PUBLIC DIFFERS: the $p page"; show "hub-$p" "bin-$p"; gate=1; fi
+            if diff -r "hub-preview-$p" "bin-preview-$p" > /dev/null; then echo "preview: identical, every file"; else echo "preview differs (reported, not the gate): the $p page"; show "hub-preview-$p" "bin-preview-$p"; fi
+            (cd "bin-$p" && find . -type f | sort | xargs sha256sum)
+          done
+          exit $gate

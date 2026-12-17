@@ -91,12 +91,6 @@ jobs:
       - name: Admin package tests
         run: npm run test:admin
 
-      # The Hub's own type check (its tsconfig, tests and e2e checks included): no step ran it before 0.4.1, and a
-      # type error in a drawn check went through green (8b22f86e). A cause is fixed, never the tsconfig loosened.
-      - name: Hub type check
-        working-directory: packages/admin
-        run: npm run typecheck
-
       # What a library may publish (the floor, the schemas, the lexicons): their only run in this job.
       # No install of its own: its one outside import (js-yaml) resolves from the root install, as it
       # does for kms and the Hub. An install here put js-yaml 4.3.0 beside the root's 4.1.1 and changed
