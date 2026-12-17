@@ -6,8 +6,28 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
-### The portals engine 0.4.0: one matcher, one gate (in progress)
+### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
+- One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same
+  function, so they cannot disagree. A name is found with its words apart, joined, run together or in either order,
+  accents folded, entities read and percent-decoded; the page check is as strict as the title rule. A names file takes
+  lines `never: <word>`, words that must never show; the build line counts them beside the names.
+- The item rule: every string an item carries, drawn or not, is asked, for every item of a board that reads words
+  people wrote, not only notes; one record has one answer on every board (by its record's address), and an item left
+  out is counted, never named.
+- Side by side: two items, each passing, drawn one after the other so that together they make a listed name. Each round
+  leaves out the later of every pair, the page is drawn again (at most three rounds), and the build line counts what it
+  left out. With no pair to blame the page is refused as before, saying where; still refused after three rounds, the
+  build says it is a fault of the rule.
+- One gate where files are written: the command builds in memory and reads every file it can decode (the page, its
+  boards' pages, the well-known file, the headers) before any is written, but what the package ships, by hash; a refused
+  build writes nothing and leaves `<out>` as it was. An `<out>/site` already there is refused, never replaced (the Hub:
+  an `out` already there and not empty, as before, in a new sentence). `portals tile --names` gates what it packs and
+  its record. Every Hub build, its GitHub Pages stage and its `portal tile` pass the same gate; the Hub's tile always
+  gates, against `--names` or the instance's people file, and is refused with neither.
+- `wouldHoldBack(file, given)`, in the browser entry: what a build would hold back, asked before building, so a website
+  keeps no copy of which sources need what; the core's refusal without a names list is the same answer (a test holds it).
+- A test lists the modules of the build path that still write a file, each with its reason; a new writer fails it.
 - Changed, in the Hub: an instance with no people file (kms.yaml `portal.people`) no longer builds, for anything that
   leaves the Hub (a public build, the GitHub Pages stage and its dry run, the screen's Build), a page that draws words
   people wrote (an account's, the index's, a library's, the certified record's or the shelves' notes and records, a

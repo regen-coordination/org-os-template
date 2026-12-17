@@ -7,13 +7,13 @@ every boundary the group drew around its members, and is built as plain static f
 ## Quickstart
 
 In an empty folder, with Node 22.13 or later. Until the packages are on npm, they install from the portals repository's
-release pages: this package from 0.3.2, the show rule from 0.2.0 (its own release) and the core from 0.1.0.
+release pages: this package from 0.4.0, the show rule from 0.2.0 (its own release) and the core from 0.1.0.
 
 ```bash
 R=https://github.com/luizfernandosg/portals/releases/download
 npm init -y
 npm install $R/portals-v0.1.0/org-os-atproto-core-0.1.0.tgz $R/show-rule-v0.2.0/org-os-show-rule-0.2.0.tgz \
-  $R/portals-v0.3.2/org-os-portals-0.3.2.tgz
+  $R/portals-v0.4.0/org-os-portals-0.4.0.tgz
 npx portals new our-page --starter group --account <your organisation's DID>
 touch names.txt
 npx portals build our-page --out site --names names.txt --preview
@@ -29,7 +29,9 @@ account, which org-os publishes.
 `names.txt` holds one name or @handle a line that no title on the page may show. It stays on this machine and is never
 copied into the build; an empty file checks against none. `new` does not write it. A name is looked for in what a note
 shows and in the whole page; an @handle is looked for in what a note shows (its title, the words beside it, its
-addresses), not yet in the rest of the page.
+addresses), not yet in the rest of the page. A line `never: <word>` names a word that must never show, anywhere on the page
+or in any file the build writes. Two notes or records drawn one after the other that together make a listed name: the later is
+left out, and the build line counts it.
 
 Each starter's `new` prints its own line, a preview: `library` and `collection` build as they are (a preview with no
 `--index` leaves out, and says, the boards that read the network's index; a public build needs it); `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's or a network's page is published,
@@ -37,7 +39,7 @@ its file's `leave_off` needs the address of a page where a group can ask not to 
 instance (`--repo <folder>`). `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
 The command also has `portals tile <build folder> --out <folder> --name <name>`, which packs a built page as a tile and
-publishes it nowhere, and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
+publishes it nowhere (with `--names <file>`, every file it packs and its own record are read first), and `portals publish <name> --dry-run`, which shows the record readers would find the page by.
 
 ## Publishing at your own address
 
@@ -52,7 +54,7 @@ would find the page by and says the page is the group's to host there; nothing i
 without `--dry-run` refuses it: there is nowhere for it to send the page. A file can name a GitHub Pages repository
 instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
 
-Since 0.3.2 a page is drawn at a domain's root and below one alike (`https://our-group.example/commons`, a GitHub
+A page is drawn at a domain's root and below one alike (`https://our-group.example/commons`, a GitHub
 project page): it names its sheets, their fonts and its script from its own folder, never from the domain's root.
 
 When the file keeps its `publication`, the address of its record on the group's account
