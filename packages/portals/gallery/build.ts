@@ -15,9 +15,12 @@ import { parse, stringify } from 'yaml'
 import { BOARD_KINDS, LOOK_THEMES, variantsOf, type BoardKind, type WallModel } from '../src/model.ts'
 import { parseWallConfig, SOURCES_OF, STARTERS, type BoardSpec } from '../src/shape.ts'
 import { WRITTEN_SOURCES } from '../src/wallCore.ts'
-import { buildSite } from '../src/build.ts'
-import { engineWriter } from '../src/site.ts'
-import { pageProblemsOf, titleRuleOf } from '../src/nameRules.ts'
+import { createHash } from 'node:crypto'
+import { buildInMemory } from '../src/memory.ts'
+import { writeThroughGate } from '../src/gateWrite.ts'
+import { readSite } from '../src/siteCore.ts'
+import { DISK } from '../src/disk.ts'
+import { finderOf, pageProblemsOf, titleRuleOf } from '../src/nameRules.ts'
 import { fillStarter, starterFileOf } from '../src/starter.ts'
 import { buildLine } from '../src/cli.ts'
 import { WORDS } from '../src/words.ts'
@@ -25,6 +28,7 @@ import { openWorld, type World } from './world.ts'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
 const PACKAGE = fileURLToPath(new URL('../', import.meta.url))
+const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
 /** Where a group asks to be left off, on every page of the gallery that draws groups it read: the foot says so. */
 const LEAVE_OFF = 'https://estuary.example/leave-off'
 
@@ -81,34 +85,36 @@ function mayHavePage(kind: string, source: object, about: string): boolean {
 
 interface Drawn { model: WallModel; warnings: string[]; files: string[] }
 
-/** One portal, built as the command builds one: its pages moved into `dir`, its assets into the gallery's one folder. */
-async function drawOne(world: World, out: string, text: string, name: string, dir: string, theme?: string): Promise<Drawn> {
+/** One portal, built as the command builds one (0.4.0): drawn in memory, passed through the one gate and written by it
+ *  into a folder of its own; then its page moved into the look's folder, under `file`. The model the
+ *  gallery reads (which board drew, under which heading) is read again by the engine's reader with the same inputs. */
+async function drawOne(world: World, out: string, text: string, name: string, look: string, file: string, theme?: string): Promise<Drawn> {
+  const dir = `drawn/${look}`, page = `${dir}/${file}.html`
   const wall = parseWallConfig(text, name)
   if (theme) { wall.theme = theme as typeof wall.theme; delete wall.mode }
   const tmp = mkdtempSync(join(tmpdir(), 'portals-gallery-page-'))
   try {
-    let model: WallModel | undefined
-    const check = (html: string, file = 'portal.html') => { if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${dir}/${file} would name somebody on the names list`) }
-    const writer = engineWriter({ out: tmp, audience: 'public', preview: false, static: true, check })
-    const { warnings } = await buildSite({ repo: world.repo, wall, audience: 'public', preview: false, out: tmp, static: true,
-      writer: { ...writer, page(p) { model = JSON.parse(p.json) as WallModel; writer.page(p) } },
-      fetch: world.fetch, reader: world.reader, names: () => titleRuleOf(world.names), index: world.index, funding: world.funding })
+    const check = (html: string, file = 'portal.html') => { if (pageProblemsOf(world.names, html).length > 0) throw new Error(`gallery: ${page} (${file}) would name somebody on the names list`) }
+    const reading = { repo: world.repo, disk: DISK, wall, preview: false, leaveUnindexed: true as const, fetch: world.fetch, reader: world.reader,
+      names: () => titleRuleOf(world.names), index: world.index, funding: world.funding }
+    const { files: set, warnings, shipped } = await buildInMemory({ ...reading, check, finder: finderOf(world.names),
+      asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))) })
+    await writeThroughGate(tmp, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') })
+    const { model } = await readSite({ ...reading, audience: 'public' })
     const site = join(tmp, 'site'), moved: string[] = []
-    mkdirSync(join(out, dir), { recursive: true })
-    // a file a page names by a relative address (the globe's script, 0.3.1) goes beside the page, where it is named
-    const near = new Set<string>()
-    for (const f of files(site)) if (f.endsWith('.html')) for (const [, ref] of readFileSync(f, 'utf8').matchAll(/(?:href|src)="(assets\/[^"?#]+)/g)) near.add(ref!)
+    // since 0.3.2 a page names every file it loads from its own folder, so the pages of one look share one: each page
+    // there under a name of its own, beside what it loads as the engine wrote it, which is the same for every page of the
+    // look; only what is a site's own (its index, _headers, robots.txt, .well-known/) stays behind
     for (const f of files(site)) {
       const rel = relative(site, f)
-      if (near.has(rel)) { mkdirSync(join(out, dir, 'assets'), { recursive: true }); copyFileSync(f, join(out, dir, rel)) }
-      if (rel.startsWith('assets/')) {
-        const to = join(out, rel)
-        if (existsSync(to)) { if (!readFileSync(to).equals(readFileSync(f))) throw new Error(`gallery: two pages drew ${rel} differently`) }
-        else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(f, to) }
-      }
-      else if (rel.endsWith('.html') && rel !== 'index.html') { copyFileSync(f, join(out, dir, rel)); moved.push(`${dir}/${rel}`) }
+      if (rel === 'index.html' || rel === '_headers' || rel === 'robots.txt' || rel.startsWith('.well-known/')) continue
+      if (rel === 'portal.html') { mkdirSync(join(out, dir), { recursive: true }); copyFileSync(f, join(out, page)); moved.push(page); continue }
+      if (rel.endsWith('.html')) throw new Error(`gallery: ${page} drew a page of its own, ${rel}, which the gallery has no place for`)
+      const to = join(out, dir, rel)
+      if (existsSync(to)) { if (!readFileSync(to).equals(readFileSync(f))) throw new Error(`gallery: two pages of ${look} drew ${rel} differently`) }
+      else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(f, to) }
     }
-    return { model: model!, warnings: warnings.map(w => w.replace(/^portals\/[a-z0-9-]+\.yaml: /, '')), files: moved }
+    return { model, warnings: warnings.map(w => w.replace(/^portals\/[a-z0-9-]+\.yaml: /, '')), files: moved }
   } finally { rmSync(tmp, { recursive: true, force: true }) }
 }
 
@@ -154,13 +160,12 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
         for (const look of looks) {
           drawn.pages[look] = {}
           for (const variant of variantsOf(kind, look)) {
-            const dir = `boards/${kind}/${look}/${variant}`
             const text = stringify({ portal: 2, starter: 'group', about: world.group.did, theme: look, copy: { title: heading, eyebrow: family.name, headline: b.lead }, boards: [{ ...b.entry, variant }], leave_off: LEAVE_OFF, audience: 'public' })
-            const d = await drawOne(world, o.out, text, `gallery-${kind}`, dir)
+            const d = await drawOne(world, o.out, text, `gallery-${kind}`, look, `${kind}.${variant}`)
             const at = d.model.boards.findIndex(x => x.kind === kind)
             if (at < 0) throw new Error(`gallery: the ${kind} board drew nothing in ${look} (${variant}): ${d.warnings.join('; ')}`)
             drawn.anchor = `board-${at + 1}`
-            drawn.pages[look]![variant] = `${dir}/portal.html`
+            drawn.pages[look]![variant] = d.files[0]!
             pages += d.files.length
           }
         }
@@ -173,9 +178,9 @@ export async function buildGallery(o: { out: string; looks?: string[] }): Promis
       const wall = parseWallConfig(s.text, s.page), drawnAt: Record<string, string> = {}
       let first: Drawn | undefined
       for (const look of looks) {
-        const d = await drawOne(world, o.out, s.text, s.page, `starters/${s.starter}/${look}`, look)
+        const d = await drawOne(world, o.out, s.text, s.page, look, `starter.${s.starter}`, look)
         first ??= d
-        drawnAt[look] = `starters/${s.starter}/${look}/portal.html`
+        drawnAt[look] = d.files[0]!
         pages += d.files.length
       }
       const boards = wall.boards.map(b => {
