@@ -409,12 +409,12 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // an account's reading lists or datasets (line e, phase B): the name check is asked for before anything is read, and what
   // it refuses is left out before the limit is counted, and counted for whoever builds. The amount rule is the notes' own:
   // on the group's own account a title that states one is drawn
-  const readsOf = async (reads: AccountReads, did: string, limit: number, heading: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
+  const readsOf = async (reads: AccountReads, did: string, limit: number, place: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
     if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws ${reads === 'datasets' ? 'datasets' : 'reading lists'} needs a name check, and this build was given none: nothing of it is drawn`)
     const ok = may ??= deps.names()
     const kept = <T,>(all: [T, Admitted<WallItem>][], what: string, why: (its: string) => string) => {
       const out = all.filter(([, i]) => ok(i.title) && (i.meta === undefined || ok(i.meta))), n = all.length - out.length
-      if (n > 0) deps.say?.(`“${heading}”: ${n} of the account's ${all.length.toLocaleString('en-GB')} ${what}s ${n === 1 ? 'is' : 'are'} not drawn: the name check refused ${why(n === 1 ? 'its' : 'their')}`)
+      if (n > 0) deps.say?.(`${place}: ${n} of the account's ${all.length.toLocaleString('en-GB')} ${what}s ${n === 1 ? 'is' : 'are'} not drawn: the name check refused ${why(n === 1 ? 'its' : 'their')}`)
       return out.slice(0, limit)
     }
     const pair = <T,>(raw: T, why: Parameters<typeof admit>[0]): [T, Admitted<WallItem>][] => { const i = admit(why, raw, W); return i ? [[raw, i]] : [] }
@@ -457,7 +457,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     .filter(([i]) => !(i.read && i.href && offs.off(i.href)))
     .map(async ([i, j]) => i.image === undefined ? i
       : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
-  for (const b of config.boards) {
+  for (const [bi, b] of config.boards.entries()) {
+    // a line of the name check says the board by its place in the file, never its heading: a heading is free text and can
+    // hold the listed words (D2's echoes, ruled 17 Dec 2026)
+    const place = `board ${bi + 1}`
     // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
     if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
     // a members' board on a public page: dropped before its source is read, or, where its file says so, a lock and a sentence
@@ -469,7 +472,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // the lock, or nothing, and nothing of the space (not its address) is in what the build makes
     if ('space' in b.source) {
       const heading = b.heading ?? H[b.kind]
-      deps.say?.(`“${heading}” reads a space: it is read only in a member's own session, never in a build${b.locked ? ', so the page shows its lock' : ', and it has no locked sentence, so it is left out'}`)
+      deps.say?.(`${place} reads a space: it is read only in a member's own session, never in a build${b.locked ? ', so the page shows its lock' : ', and it has no locked sentence, so it is left out'}`)
       if (b.locked) boards.push({ kind: b.kind, heading, variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
       continue
     }
@@ -504,10 +507,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     else if ('library' in s && 'own' in s.library) {
       const labels = s.library.labels, items = disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true, subjects: s.library.subjects !== undefined, ...(labels ? { labels } : {}) })
       const out = keepSubjects(items, () => (may ??= nameCheck()), disk)
-      if (out.names > 0) deps.say?.(`“${base.heading}”: ${out.names} subject${out.names === 1 ? ' is' : 's are'} not drawn: the name check refused ${out.names === 1 ? 'its name' : 'their names'}`)
-      if (out.empty > 0) deps.say?.(`“${base.heading}”: ${out.empty} note${out.empty === 1 ? ' carries' : 's carry'} a subject of nothing but separators, which is no subject`)
+      if (out.names > 0) deps.say?.(`${place}: ${out.names} subject${out.names === 1 ? ' is' : 's are'} not drawn: the name check refused ${out.names === 1 ? 'its name' : 'their names'}`)
+      if (out.empty > 0) deps.say?.(`${place}: ${out.empty} note${out.empty === 1 ? ' carries' : 's carry'} a subject of nothing but separators, which is no subject`)
       // a label no note carries is said, never refused (p7D, 16 Dec 2026): the file may be written before its notes
-      for (const [slug, label] of Object.entries(labels ?? {})) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`“${base.heading}”: the label for “${slug}”: no note carries that subject`)
+      for (const [slug, label] of Object.entries(labels ?? {})) if (!items.some(i => i.subjects?.includes(label))) deps.say?.(`${place}: the label for “${slug}”: no note carries that subject`)
       board = { ...base, items }
     }
     else if ('certified' in s || 'library' in s) {
@@ -519,7 +522,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding, W) }
     }
-    else if ('account' in s && s.account.reads && s.account.reads !== 'needs') board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, base.heading)) }
+    else if ('account' in s && s.account.reads && s.account.reads !== 'needs') board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, place)) }
     else if ('account' in s) {
       // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)
       const { did, limit } = s.account, collection = s.account.reads === 'needs' ? `${NETWORK}.need` : s.account.collection
@@ -569,8 +572,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       else recordPasses(once, passed, { limit: draws })
       const notes = asked.every(i => isNoteItem(i))
       if (out > 0) deps.say?.(notes
-        ? `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
-        : `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} items ${out === 1 ? 'is not drawn: the name check refused its' : 'are not drawn: the name check refused their'} words or an address`)
+        ? `${place}: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
+        : `${place}: ${out} of its ${asked.length.toLocaleString('en-GB')} items ${out === 1 ? 'is not drawn: the name check refused its' : 'are not drawn: the name check refused their'} words or an address`)
       board = { ...board, items: kept }
     }
     // the account's notes, once those a page may not show are out: a limit counts only what it draws
@@ -611,8 +614,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // what whoever builds a page from an account should know of its notes: counts, never a title
     if ('account' in s && s.account.collection === undefined && !s.account.reads) {
       const bare = here.filter(i => !cardOf(i)?.href && !i.href).length, sums = here.filter(i => statesAmount(noteTitle(i))).length
-      if (bare > 0) deps.say?.(`“${base.heading}”: ${some(bare, 'note')} of ${here.length.toLocaleString('en-GB')} ${bare === 1 ? 'has' : 'have'} no link, because ${bare === 1 ? 'its record names' : 'their records name'} no page`)
-      if (sums > 0) deps.say?.(`“${base.heading}”: ${some(sums, 'note')} whose title states an amount of money ${sums === 1 ? 'is' : 'are'} drawn, as on any group's own page`)
+      if (bare > 0) deps.say?.(`${place}: ${some(bare, 'note')} of ${here.length.toLocaleString('en-GB')} ${bare === 1 ? 'has' : 'have'} no link, because ${bare === 1 ? 'its record names' : 'their records name'} no page`)
+      if (sums > 0) deps.say?.(`${place}: ${some(sums, 'note')} whose title states an amount of money ${sums === 1 ? 'is' : 'are'} drawn, as on any group's own page`)
     }
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)

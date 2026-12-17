@@ -193,7 +193,7 @@ describe('what its notes lead to', () => {
 
   it('the build says how many have none, and how many titles state an amount, and repeats no title', async () => {
     const said: string[] = []; await build(file(SUBJECTS(1, 1)), pds(all), { say: (s: string) => said.push(s) })
-    expect(said).toEqual(['“What it knows”: 2 notes of 4 have no link, because their records name no page', '“What it knows”: 1 note whose title states an amount of money is drawn, as on any group\'s own page'])
+    expect(said).toEqual(['board 1: 2 notes of 4 have no link, because their records name no page', 'board 1: 1 note whose title states an amount of money is drawn, as on any group\'s own page'])
   })
 })
 

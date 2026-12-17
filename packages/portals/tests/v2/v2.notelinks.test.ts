@@ -47,7 +47,7 @@ describe('a note whose link holds a listed name is left out, as one whose title 
     const shown = JSON.stringify(model)
     for (const t of ['Note a', 'Note d']) expect(shown).toContain(t)
     for (const t of ['Note b', 'Note c']) expect(shown).not.toContain(t)
-    expect(said).toContain('“Its notes”: 2 of its 4 notes are not drawn: the name check refused a title, the words or names beside it, or an address')
+    expect(said).toContain('board 1: 2 of its 4 notes are not drawn: the name check refused a title, the words or names beside it, or an address')
     expect(said.join('\n')).not.toMatch(/quillfeather/i)
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
   })

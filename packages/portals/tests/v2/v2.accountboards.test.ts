@@ -88,7 +88,7 @@ describe('a links board of the account\'s reading lists', () => {
     const { deps: d, said } = deps(READING, { names: NOBODY })
     const [b] = (await buildWall('/nowhere', LINKS, d)).boards
     expect(b!.items.map(i => i.title)).toEqual(['example.org', 'Saving seeds'])
-    expect(said).toContain('“Reading”: 1 of the account\'s 3 links is not drawn: the name check refused its title or its list\'s name')
+    expect(said).toContain('board 1: 1 of the account\'s 3 links is not drawn: the name check refused its title or its list\'s name')
   })
 
   it('a build given no name check refuses the board: a missing check is never no check', async () => {
@@ -135,8 +135,8 @@ describe('the build\'s line of what the name check left out (p7D, 16 Dec 2026)',
     await buildWall('/nowhere', LINKS, links.deps); await buildWall('/nowhere', file(`  - kind: cards\n    heading: Datasets\n    source: { account: { did: "${DID}", reads: datasets, limit: 3 } }\n`), cards.deps)
     const said = [...links.said, ...cards.said]
     expect(said).toEqual([
-      '“Reading”: 2 of the account\'s 3 links are not drawn: the name check refused their title or their list\'s name',
-      '“Datasets”: 1 of the account\'s 3 datasets is not drawn: the name check refused its address',
+      'board 1: 2 of the account\'s 3 links are not drawn: the name check refused their title or their list\'s name',
+      'board 1: 1 of the account\'s 3 datasets is not drawn: the name check refused its address',
     ])
     for (const r of REFUSED) expect(said.join('\n'), r).not.toContain(r)
   })

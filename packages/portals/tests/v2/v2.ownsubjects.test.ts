@@ -144,8 +144,8 @@ describe('a board drawn only in a preview, and the collection starter reading th
     const d = deps({ names: () => titleRuleOf(people), say: l => { said.push(l) } }), r = library(notes), model = await buildWall(r, cfg, d), b = model.boards[0]!
     expect(b.shelves?.map(s => s.name)).toEqual(['Lower valley'])
     expect(b.items.map(i => i.title).sort()).toEqual(['Note a'])
-    expect(said.some(l => /“Its subjects”: 3 subjects are not drawn: the name check refused their names/.test(l)), said.join(' | ')).toBe(true)
-    expect(said.some(l => /“Its subjects”: 1 note carries a subject of nothing but separators, which is no subject/.test(l)), said.join(' | ')).toBe(true)
+    expect(said.some(l => /board 1: 3 subjects are not drawn: the name check refused their names/.test(l)), said.join(' | ')).toBe(true)
+    expect(said.some(l => /board 1: 1 note carries a subject of nothing but separators, which is no subject/.test(l)), said.join(' | ')).toBe(true)
     const parts = await buildParts(r, cfg, model, d)
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
     for (const p of parts) expect(pageProblemsOf(people, drawBoard({ title: 'Riverbend Library', part: p, back: 'portal.html' })), p.file).toEqual([])

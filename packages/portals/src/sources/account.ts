@@ -11,6 +11,7 @@
 import type { Admitted, WallItem } from '../model.ts'
 import { inFileNames } from '../showRule.ts'
 import { PortalConfigError } from '../errors.ts'
+import { hostRefusal } from '../browserReader.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
 import { WORDS, type Words } from '../words.ts'
 import { readReadingLists, type ReadingList } from './readingLists.ts'
@@ -68,7 +69,9 @@ async function openAccount(did: string, deps: AccountDeps) {
   const guard: AccountGuard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.signal ? { signal: deps.signal } : {}) }
   const at = await reader.resolveDid(did, guard)
   if ('problem' in at) return bad(at.problem)
-  const host = new URL(at.pds).hostname
+  // a host read from the network is printed only once it passed the core's host rule, and never with a control character: a
+  // personal server's name can be a person's (D2's echoes, ruled 17 Dec 2026); otherwise the line says "its server"
+  const served = new URL(at.pds).hostname, host = hostRefusal(served) === null && !/[\u0000-\u001f\u007f]/.test(served) ? served : 'its server'
   const ask = async (method: string, query: Record<string, string>, maxBytes: number): Promise<Record<string, unknown>> => {
     const got = await reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, { maxBytes, ...(deps.signal ? { signal: deps.signal } : {}) })
     if ('problem' in got) return bad(got.problem)

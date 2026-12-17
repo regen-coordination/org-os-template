@@ -108,7 +108,7 @@ describe('no build reads a space, and a built page holds nothing of it', () => {
     const m = await buildWall(repo(t), parseWallConfig(t, 'g'), { fetch: f, audience: 'members', say: s => said.push(s), members: () => { throw new Error('the private folder is not a space') } })
     expect(calls).toEqual([])
     expect(m.boards[1]).toEqual({ kind: 'list', heading: 'For members', variant: expect.any(String), items: [], locked: SENTENCE })
-    expect(said.join(' ')).toMatch(/For members.*read only in a member's own session/)
+    expect(said.join(' ')).toMatch(/board 2 reads a space: it is read only in a member's own session/)
     for (const x of TRACES) expect(JSON.stringify(m), x).not.toContain(x)
   })
   it('the built public site, every file of it, holds no trace of the space and no member list', async () => {

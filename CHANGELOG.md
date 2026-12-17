@@ -127,6 +127,9 @@ Changed:
   disk, and the Hub writes the whole build into the fresh folder its gate reads. `build.ts`, `site.ts` and `look.ts`
   leave the list of modules that write files. For a builder of the engine: `buildSite` and `engineWriter` take a
   `folder` where they took `out`, and `wearLook` a folder where it took a path.
+- A line of the build says a board by its place in the file (`board 2: 1 of its 4 notes is not drawn…`), never its
+  heading: a heading is free text and can hold the words a names list keeps off the page. A 'Not read' line names the
+  account's server only when that name passed the core's host rule; otherwise it says `its server`.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
