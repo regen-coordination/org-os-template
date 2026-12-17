@@ -138,9 +138,9 @@ type Rules = { [Y in Why]: (raw: any, W: Words) => object | null }
 const RULES_IN: Rules = {
   // Everything in a portal file is published with it: its own items, display fields only.
   'in the portal file': (raw: ListItem) => {
-    if (raw.read === undefined) return item(raw as Record<string, unknown>)
-    const out = item({ ...raw, date: raw.read })
-    if (out.date) out.dated = 'read'
+    const out = raw.read === undefined ? item(raw as Record<string, unknown>) : item({ ...raw, date: raw.read })
+    if (raw.read !== undefined && out.date) out.dated = 'read'
+    out.written = true
     return out
   },
   'development record, public fields': (raw: Record<string, unknown>) => {

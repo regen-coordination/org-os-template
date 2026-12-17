@@ -78,6 +78,15 @@ describe('a board is framed, folds and switches', () => {
   it('a row leads with the title, as its card does; a board read as rows before keeps what it led with', async () => {
     const main = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-t"[^>]*>([^<]*)</g)].map(m => m[1])
     for (const k of ['list', 'cards', 'offer', 'joining', 'runs']) expect(main(await html(`  - kind: ${k}\n    source: { list: [{ title: The title, text: The text }] }`)), k).toEqual(['The title'])
-    expect(main(await html(LINKS))).toEqual(['One', 'Second'])
+    expect(main(await html(LINKS))).toEqual(['One', 'Two'])
+  })
+  it('a row a portal file wrote leads with its title on every kind whose rows lead with the text, the text under it (6.1)', async () => {
+    const sub = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-s"[^>]*>([^<]*)</g)].map(m => m[1])
+    const main = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-t"[^>]*>([^<]*)</g)].map(m => m[1])
+    for (const k of ['build', 'links', 'asks', 'needs', 'networks', 'calls', 'calendar']) {
+      const h = await html(`  - kind: ${k}\n    source: { list: [{ title: Saturday digging, text: Every Saturday morning, href: "https://example.org/d" }] }`)
+      expect(main(h), k).toEqual(['Saturday digging'])
+      expect(sub(h)[0], k).toContain('Every Saturday morning')
+    }
   })
 })

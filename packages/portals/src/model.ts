@@ -62,6 +62,8 @@ export interface WallItem { title?: string; text?: string; href?: string; image?
   subjects?: string[]
   /** Read from a test account: a drawing with no place for how a note was read says it all the same. */
   test?: true
+  /** Written in the portal file itself, the group's own title: never drawn, its row leads with that title (0.4.1). */
+  written?: true
   /** A note's kind, where its file or its record says it: its tile's face. */
   noteKind?: NoteKind
   /** A dataset's picture: a file the static build copied in (previews/<sha256>.<ext>), drawn on its card with no alt, its
