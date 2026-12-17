@@ -84,9 +84,10 @@ export function BoardPage({ lang, words, ...props }: { lang?: string; words?: Wo
 }
 type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }; preview?: true }; back: string }
 function Board1({ title, part, back }: BoardProps) {
-  const W = useWords(), { board } = part, own = !board.cards && board.find?.length === board.items.length ? board.find : undefined, notes = own !== undefined || board.items.every((_it, i) => board.cards?.[i])
+  const W = useWords(), { board } = part, own = !board.cards && board.find?.length === board.items.length ? board.find : undefined, notes = own !== undefined || board.items.every((it, i) => board.cards?.[i] || noteIn(it))
   // a library's own notes (a subject's page, item J) are drawn as the library's table draws them, never as updates (Catalunya 14)
-  const rows = board.items.map((it, i) => { const c = board.cards?.[i], r = own?.[i]; return r ? { what: r.title, href: r.href, whose: r.library, subject: r.subject, kind: r.kind, date: r.date, says: r.says } : c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
+  // a note read from an account or the index leads with its title and its library, as the wall's own row draws it (0.4.1, the design pass's Board1 bug)
+  const rows = board.items.map((it, i) => { const c = board.cards?.[i], r = own?.[i]; return r ? { what: r.title, href: r.href, whose: r.library, subject: r.subject, kind: r.kind, date: r.date, says: r.says } : c ? { what: c.title, href: c.href, whose: c.library, subject: c.subject, kind: c.kind, date: it.date, says: board.says ? board.says[i] : c.review } : noteIn(it) ? (([who, mark]) => ({ what: it.text, href: it.href, whose: who || it.title, subject: undefined, kind: undefined, date: it.date, says: mark }))(libraryOf(it)) : { what: W.postedAnUpdate, href: it.href, whose: it.title, subject: undefined, kind: 'update', date: it.date, says: undefined } })
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   // a library's own notes: a column no row of it fills (whose, when) is left out (Catalunya 21); every other page keeps all six
   const shown = W.boardHeads.map((_h, k) => !own || k === 0 || rows.some(r => !![r.what, r.whose, r.subject, r.kind, r.date, r.says][k]))

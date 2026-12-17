@@ -46,6 +46,15 @@ Changed:
   Made in memory or in a browser, the build decides every refusal it can on the file alone before it opens the index
   it is handed, so a refused page opens nothing (swarm G1). The order is kept: these refusals on the file come before the
   names list is asked for.
+- Fixed: a board of notes read from an account or the index, on its own page, drew every note as "posted an update"
+  with the group's name where the note's title goes; each note now leads with its title and its library, as the wall
+  draws it (the design pass, confirmed on 0.4.0).
+- Fixed, in the stylesheet (the design pass's rows 1, 3 and 24): a heavy title set tight keeps its word spaces (tracking
+  no tighter than -0.028em, a word space added); in the bar, a long group name shrinks and ends in an ellipsis, so the
+  page is never wider than a phone, a board's name stays whole and the bar's edge fades while more names are to the side;
+  the keyboard ring of a tile on a scrolling shelf is drawn inside its edge, where the shelf does not cut it. Every page's
+  stylesheet changes; what it draws changes only in these. Checked drawn in Chrome, in the six looks at 320, 390 and
+  1280 (`packages/admin/tests/e2e/design-rows.mts`).
 - Changed: a public build of the group or collection starter as written is refused until `leave_off` is set. Both
   starters now carry the `leave_off` line, commented, as the network starter does, and `new` says for them, after the
   preview line, what a public build needs.

@@ -100,9 +100,17 @@
 /* ── the bar ──────────────────────────────────────────────────────────── */
 [data-wall] .portal-page { overflow-x: visible; }
 [data-wall] .portal-top { position: sticky; top: 0; z-index: 20; min-block-size: 0; gap: 18px; padding: 10px 0; justify-content: flex-start; background: color-mix(in srgb, var(--ground) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--edge); }
-[data-wall] .portal-name { font: 650 16px/1.2 var(--text); letter-spacing: 0; color: var(--ink); white-space: nowrap; }
+[data-wall] .portal-name { font: 650 16px/1.2 var(--text); letter-spacing: 0; color: var(--ink); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the bar (ELEMENTS.md row 3, 0.4.1): a long group name shrinks and ends in an ellipsis, the page never wider than the screen;
+   a board's name stays whole, and where more are to the side the edge fades, and stops fading at the end */
+[data-wall] .portal-mark { flex: 0 1 auto; min-width: 0; max-inline-size: 46%; }
 [data-wall] .portal-nav { gap: 2px; counter-reset: wall-nav; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-[data-wall] .portal-nav-a { font: 500 12px/1 var(--ui); color: var(--mute); padding: 8px 9px; border-radius: var(--r-s); text-decoration: none; }
+[data-wall] .portal-nav-a { font: 500 12px/1 var(--ui); color: var(--mute); padding: 8px 9px; border-radius: var(--r-s); text-decoration: none; white-space: nowrap; }
+@property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  @keyframes wall-fade-end { from { --fade: 44px; } to { --fade: 0px; } }
+  [data-wall] .portal-nav { mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); animation: wall-fade-end linear both; animation-timeline: scroll(self inline); }
+}
 [data-wall] .portal-nav-a::before { counter-increment: wall-nav; content: counter(wall-nav, decimal-leading-zero) " "; color: var(--faint); }
 [data-wall] .portal-nav-a:hover { color: var(--ink); background: var(--edge); }
 [data-wall] .portal-menu { margin-inline-start: auto; }
@@ -110,7 +118,7 @@
 /* ── the opening ──────────────────────────────────────────────────────── */
 [data-wall] .portal-hero { display: block; padding: 56px 0 6px; border: 0; }
 [data-wall] .portal-eyebrow { font: 500 11px/1.3 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 0 0 14px; }
-[data-wall] .portal-h1 { font: var(--dw) clamp(40px, 6.4vw, 92px)/.98 var(--head); letter-spacing: var(--dt); margin: 0 0 22px; max-width: 15ch; text-wrap: balance; color: var(--ink); }
+[data-wall] .portal-h1 { font: var(--dw) clamp(40px, 6.4vw, 92px)/.98 var(--head); letter-spacing: max(var(--dt), -.028em); word-spacing: .07em; margin: 0 0 22px; max-width: 15ch; text-wrap: balance; color: var(--ink); }
 [data-wall] .portal-h1 em { font-style: italic; color: var(--a1); }
 [data-wall] .portal-desc { font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; max-width: 60ch; color: var(--mute); margin: 0 0 30px; text-wrap: pretty; }
 [data-wall] .wall-ways { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 34px; }
@@ -137,7 +145,7 @@
 [data-wall] .wall-board:not([open]) > .wall-board-h { border-bottom: 0; margin-bottom: 0; padding: 0; }
 [data-wall] .wall-board-h .portal-sec-no { font: 500 13px var(--ui); color: var(--faint); padding-top: 10px; margin: 0; grid-column: 1; grid-row: 1; }
 [data-wall] .wall-board-h::after { grid-column: 1; grid-row: 2; justify-self: start; font-size: 12px; }
-[data-wall] .wall-board-h .portal-sec-t { grid-column: 2; grid-row: 1; font: var(--dw) clamp(28px, 3.4vw, 44px)/1.02 var(--head); letter-spacing: var(--dt); color: var(--ink); margin: 0; }
+[data-wall] .wall-board-h .portal-sec-t { grid-column: 2; grid-row: 1; font: var(--dw) clamp(28px, 3.4vw, 44px)/1.02 var(--head); letter-spacing: max(var(--dt), -.028em); word-spacing: .07em; color: var(--ink); margin: 0; }
 [data-wall] .wall-board:not([open]) .portal-sec-t { font-size: clamp(22px, 2.4vw, 30px); }
 [data-wall] .wall-lead { grid-column: 2; grid-row: 2; margin: 0; color: var(--mute); font-size: 14.5px; line-height: 1.5; max-width: 70ch; }
 [data-wall] .wall-board:not([open]) .wall-lead { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -185,7 +193,7 @@
 /* ── a commons' subjects: each beside its notes ───────────────────────── */
 [data-wall] .wall-shelf { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px 36px; padding: 22px 0; border-bottom: 1px solid var(--edge); }
 [data-wall] .wall-shelf:last-child { border-bottom: 0; }
-[data-wall] .wall-shelf-l h3 { margin: 0 0 6px; font: var(--dw) 22px/1.15 var(--head); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+[data-wall] .wall-shelf-l h3 { margin: 0 0 6px; font: var(--dw) 22px/1.15 var(--head); letter-spacing: -.01em; word-spacing: .07em; color: var(--ink); overflow-wrap: anywhere; }
 [data-wall] .wall-shelf-p { margin: 0 0 10px; font-size: 13.5px; color: var(--mute); }
 [data-wall] .wall-shelf-n { margin: 0 0 8px; font: 12px var(--ui); color: var(--faint); }
 [data-wall] .wall-shelf-libs { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--mute); } [data-wall] .wall-shelf-m > .portal-ledger { margin-top: 0; }
@@ -245,6 +253,7 @@
 [data-wall] .wall-leave { margin: 40px 0 0; font-size: 14px; color: var(--mute); }
 
 @media (max-width: 900px) {
+  [data-wall] .portal-mark { max-inline-size: none; flex: 1 1 auto; } [data-wall] .portal-nav { flex: none; mask-image: none; }
   [data-wall] .portal-nav { justify-content: flex-end; }
   [data-wall] .portal-nav > .portal-nav-a { display: none; }
   [data-wall] .portal-h1 { font-size: clamp(36px, 10vw, 60px); }
@@ -341,7 +350,8 @@
 [data-wall] .wall-tile .wall-face a { position: relative; z-index: 2; }
 [data-wall] .wall-tile > .wall-open { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 100%; block-size: 100%; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: transparent; font-size: 0; cursor: pointer; }
 [data-wall] .wall-tile > .wall-open:hover { background: none; } [data-wall] .wall-tile > .wall-open:focus-visible { outline: none; }
-[data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: 2px solid var(--a1); outline-offset: 2px; }
+/* the keyboard ring inside the tile's edge: a shelf scrolls, and cuts whatever is drawn outside it (ELEMENTS.md row 24, 0.4.1) */
+[data-wall] .wall-tile:has(> .wall-open:focus-visible) { outline: 2px solid var(--a1); outline-offset: -2px; } [data-wall] .wall-tile:has(> .wall-open:focus-visible) .wall-face { outline: none; }
 [data-wall] .wall-cap { text-align: start; padding: 0 2px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-wall] .wall-cap-d { display: block; overflow: hidden; text-overflow: ellipsis; font: 11px/1.5 var(--ui); color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { [data-wall] .wall-tile .wall-face, [data-wall] .wall-board-h::after { transition: none; } [data-wall] .wall-tile:hover .wall-face { transform: none; } }
