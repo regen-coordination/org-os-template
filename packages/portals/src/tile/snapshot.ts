@@ -27,7 +27,7 @@ export interface TileRecord { $type: typeof TILE_TYPE; cid: string; tile: TileMa
  *  DRISL CID of the tile this one replaces, when it is published again under the same record key. */
 export interface TileAbout { name: string; description?: string; prev?: string }
 export interface SnapshotOptions { entry: string; about: TileAbout; createdAt: string }
-export interface Snapshot { record: TileRecord; blobs: Map<string, Uint8Array>; left: string[] }
+export interface Snapshot { record: TileRecord; blobs: Map<string, Uint8Array>; left: string[]; /** Each file as it was read, by its path in the build: the one read a tile is made of (0.4.1). */ files: Map<string, Uint8Array> }
 
 /** The kinds of file a tile carries from a build, by the end of its name: the content-type each is served with. */
 const TYPES: Record<string, string> = {
@@ -88,27 +88,50 @@ export function snapshotOf(dir: string, o: SnapshotOptions): Snapshot {
     resources[path] = { src: blob(cid, f.bytes.length), 'content-type': typeOf(f.path)! }
   }
   const tile: TileManifest = { name, ...(description !== undefined ? { description } : {}), resources, ...(prev !== undefined ? { prev: { $link: prev } } : {}) }
-  return { record: { $type: TILE_TYPE, cid: drislCid(tile), tile, createdAt: o.createdAt }, blobs, left }
+  return { record: { $type: TILE_TYPE, cid: drislCid(tile), tile, createdAt: o.createdAt }, blobs, left, files: new Map(files.map(f => [f.path, f.bytes] as const)) }
 }
 
-/** What the gate reads of a tile before it is written (0.4.0): every file it packs, by its path in the build, and its
- *  record as `record.json`. */
-export function tileSetOf(dir: string, o: SnapshotOptions): Map<string, Uint8Array> {
-  const build = realpathSync(dir), set = new Map(readBuild(build).files.map(f => [f.path, f.bytes] as const))
-  set.set('record.json', new TextEncoder().encode(`${JSON.stringify(snapshotOf(build, o).record, null, 2)}\n`))
+/** What the gate reads of a tile: every file it packs, by its path in the build, and its record as `record.json`, from one
+ *  snapshot, so what is read is what is written (0.4.1, A2 1). */
+export const tileSetOfSnapshot = (snap: Snapshot): Map<string, Uint8Array> => {
+  const set = new Map(snap.files)
+  set.set('record.json', new TextEncoder().encode(`${JSON.stringify(snap.record, null, 2)}\n`))
   return set
+}
+/** The same set, from a build read once. */
+export function tileSetOf(dir: string, o: SnapshotOptions): Map<string, Uint8Array> {
+  return tileSetOfSnapshot(snapshotOf(realpathSync(dir), o))
 }
 
 /** The build in `dir` as a tile, written into `out`, an empty folder outside the build (made when it is not there):
  *  `record.json`, the record as it would be written, and `blobs/<cid>`, each blob's bytes as they would be uploaded.
  *  Nothing is sent anywhere. It is written into a fresh folder beside `out` and moved into place in one move, so a fault
- *  on the way leaves nothing; the gate, where there is one, has read `tileSetOf` before (0.4.0). */
+ *  on the way leaves nothing. */
 export function writeSnapshot(dir: string, out: string, o: SnapshotOptions): { record: TileRecord; left: string[] } {
-  const build = realpathSync(dir)
+  const build = realpathSync(dir), into = outOf(build, out)
+  return writeOf(into, snapshotOf(build, o))
+}
+
+/** The tile as `writeSnapshot` writes it, its build read ONCE: `gate`, where there is one, reads that read's files and
+ *  record, and exactly those are written; a file changed on disk meanwhile is not read again (0.4.1, A2 1). A refusal
+ *  writes nothing. */
+export async function packTile(dir: string, out: string, o: SnapshotOptions, gate?: (set: Map<string, Uint8Array>) => Promise<{ notText: number }>): Promise<{ record: TileRecord; left: string[]; notText: number }> {
+  const build = realpathSync(dir), into = outOf(build, out)
+  const snap = snapshotOf(build, o)
+  const notText = gate ? (await gate(tileSetOfSnapshot(snap))).notText : 0
+  return { ...writeOf(into, snap), notText }
+}
+
+/** Where a tile is written: outside the build, an empty folder of its own. */
+function outOf(build: string, out: string): string {
   const there = existsSync(out), into = there ? realpathSync(out) : join(realpathSync(dirname(out)), basename(out))
   if (into === build || into.startsWith(build + sep)) throw new Error(`${out}: inside the build; a tile is written outside what it packs`)
   if (there && readdirSync(into).length > 0) throw new Error(`${out}: not empty; a tile is written into an empty folder of its own`)
-  const { record, blobs, left } = snapshotOf(build, o)
+  return into
+}
+
+function writeOf(into: string, snap: Snapshot): { record: TileRecord; left: string[] } {
+  const { record, blobs, left } = snap
   const fresh = mkdtempSync(join(dirname(into), `.${basename(into)}-`))
   try {
     mkdirSync(join(fresh, 'blobs'))

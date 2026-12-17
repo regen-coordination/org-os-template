@@ -87,6 +87,10 @@ Changed:
 - Fixed (CI): Validate runs the Hub's own type check (`Hub type check`, `npm run typecheck` in packages/admin) after
   its tests; no step ran it, and a type error in the design check (8b22f86e) went through green. Its cause is fixed
   (09dcaa56); the tsconfig is not loosened.
+- Changed: a tile reads its build once. The names check reads that read's files and the tile's record, and exactly those
+  are written (`packTile`); a file changed on disk while the check reads is not read again (swarm A2 1, where the check
+  and the writer each read the build). With a names list, the tile's lines say how many files the check did not read,
+  not being text, as the build's line does.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
