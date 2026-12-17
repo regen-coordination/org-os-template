@@ -352,6 +352,14 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
+  it('network: a public build of a page that draws groups with no leave_off is refused, nothing written; its preview is built (0.4.1, H)', async () => {
+    const d = empty(), { line } = await quick(d, ['new', 'tidepool', '--starter', 'network'], { '<the index folder>': index(), '<the leave-off list>': leaveOff() })
+    const { io: o, said } = io(d)
+    const pub = argv(line, { '<the index folder>': index(), '<the leave-off list>': leaveOff() }).filter(a => a !== '--preview').map(a => a === 'site' ? 'public' : a)
+    expect(await run(pub, o)).toBe(1)
+    expect(said.err.join('\n')).toContain('has no leave_off: the page says no way to be left off, so it is not built for the public: give leave_off in the file, or build a preview (--preview)')
+    expect(existsSync(join(d, 'public'))).toBe(false)
+  })
   it('group with --account: the line builds a preview; a public build says what the account lacks and names --preview', async () => {
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'group', '--account', DID], {}, { reader: account })
     expect(line).toBe('portals build tidepool --out site --names names.txt --preview')

@@ -39,6 +39,9 @@ Changed:
 - Fixed: a picture of an item a group asked to be left off is neither read nor carried into the build; a picture
   refusal names the file's place, never the picture's path.
 - Fixed: the Hub's build passes its day to a calendar board too (`now`), as the command does.
+- Changed: the command's and the browser's public build of a page that draws groups that did not ask to be on it, with
+  no `leave_off`, is refused, nothing written; its preview is built. The Hub's build still warns, and its publishing
+  refuses it, as before.
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same
