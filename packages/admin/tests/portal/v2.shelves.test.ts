@@ -115,12 +115,12 @@ describe('the Record of the notes behind them', () => {
 describe('the keeper\'s leave-off list', () => {
   const index = (off: (h: string) => boolean) => Object.assign(() => [], { leftOff: true as const, off }) as never
   it('a note at an address it names is drawn nowhere and counted nowhere', async () => {
-    const m = await buildWall(repo(), cfg({ opening: 'boards' }), { leaveOff: NOBODY, fetch: offline, index: index(h => h === 'https://reed.example/note') })
+    const m = await buildWall(repo(), cfg({ opening: 'boards' }), { fetch: offline, index: index(h => h === 'https://reed.example/note') })
     const said = html(m) + JSON.stringify(m); for (const t of ['What a place is', 'Is yours ready', 'A pool for tools']) expect(said, t).not.toContain(t)
     expect(m.boards[0]!.items.map(i => i.title)).toEqual(['Founding team', 'Four ways to fund']); expect(m.opening![0]!.text).toBe('2 notes from 1 library, each in its own place.')
   })
   it('where it can\'t be told, the build stops, and nothing is drawn', async () => {
-    await expect(buildWall(repo(), cfg(), { leaveOff: NOBODY, fetch: offline, index: index(() => { throw new Error('the leave-off list: entry 1') }) })).rejects.toThrow('entry 1')
+    await expect(buildWall(repo(), cfg(), { fetch: offline, index: index(() => { throw new Error('the leave-off list: entry 1') }) })).rejects.toThrow('entry 1')
   })
   it('no list, nothing is left off', async () => { expect((await build()).boards[0]!.items).toHaveLength(5) })
 })

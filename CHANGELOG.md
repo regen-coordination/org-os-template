@@ -61,6 +61,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   board's read items beside it) is refused without a leave-off list, nothing written; an empty list is a list, saying
   nobody has asked. A preview is built as before. A wall built with no audience said is for anyone, and is refused the
   same way (swarm C1, F1); the Hub's wall routes, mounted with a list and no way to open one, hand the list on (F2).
+- Changed: a build handed a leave-off list beside an index that did not apply it (a page made in memory can be) is
+  refused in one sentence, a preview too: the list given reaches only what the page's file holds, and the index's own
+  groups are left off only by the index that applied it. A snapshot opened with no list, for a build given none, is as
+  it was; the command and the Hub always open the index with the list they are given.
 
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 

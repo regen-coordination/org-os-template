@@ -36,7 +36,7 @@ function reading(o: { rec?: object; readAt?: string; certAt?: string; links?: Li
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
 const instance = (people = '[]') => { const r = mkdtempSync(join(tmpdir(), 'portal-fi-')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(r, 'people.yaml'), `people: ${people}\n`); return r }
 const cfg = (boards: string, o: { theme?: string; top?: string } = {}) => parseWallConfig(`portal: 2\nstarter: network\ntheme: ${o.theme ?? 'atlas'}\ncopy: { title: T, headline: H. }\n${o.top ?? ''}boards:\n${boards}`, 'x')
-const build = (boards: string, o: { theme?: string; top?: string; index?: ReturnType<typeof reading>; people?: string; empty?: (h: string) => void } = {}) => buildWall(instance(o.people), cfg(boards, o), { leaveOff: NOBODY, fetch: offline, index: o.index ?? reading(), ...(o.empty ? { empty: o.empty } : {}) })
+const build = (boards: string, o: { theme?: string; top?: string; index?: ReturnType<typeof reading>; people?: string; empty?: (h: string) => void } = {}) => buildWall(instance(o.people), cfg(boards, o), { fetch: offline, index: o.index ?? reading({ list: true }), ...(o.empty ? { empty: o.empty } : {}) })
 const html = (m: WallModel) => renderToString(createElement(WallPage, { model: m })).replaceAll('<!-- -->', '')
 /** One drawing of a page that has one board. */
 const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10), c = h.indexOf('<aside class="wall-card"', i); return h.slice(i, j >= 0 ? j : c >= 0 ? c : h.indexOf('</main>', i)) }
@@ -324,7 +324,8 @@ describe('the leave-off list reaches a note that has no address', () => {
   })
   it('a group that said it itself, connecting: nobody, is left off here too, with no list at all', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'portal-fq-')); writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Alder', did: A, connecting: 'nobody' }], files: {} }))
-    const m = await build(BOTH, { top: one({ href: undefined, account: A }), index: openIndex(dir), theme: 'meadow' }); expect(html(m)).not.toContain('Note 1')
+    // with no list at all, only a preview is built now (0.4.0, swarm C1 F1): the group's own word still leaves it off
+    const m = await buildWall(instance(), cfg(BOTH, { top: one({ href: undefined, account: A }), theme: 'meadow' }), { fetch: offline, index: openIndex(dir), preview: true }); expect(html(m)).not.toContain('Note 1')
   })
 })
 

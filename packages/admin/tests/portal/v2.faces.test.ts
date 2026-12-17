@@ -115,7 +115,7 @@ describe('wall6: a network\'s collections, read from the index, open on tiles wi
     writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Birch', did: B }], files }))
     return openIndex(dir, { leaveOff: { dids: [], sites: [], checked: [] } as never })
   }
-  const net = (theme = 'atlas') => buildWall(instance(), parseWallConfig(`portal: 2\nstarter: network\ntheme: ${theme}\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 1, limit: 10 } } }\n`, 'x'), { leaveOff: NOBODY, fetch: offline, index: reading() })
+  const net = (theme = 'atlas') => buildWall(instance(), parseWallConfig(`portal: 2\nstarter: network\ntheme: ${theme}\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 1, limit: 10 } } }\n`, 'x'), { fetch: offline, index: reading() })
   it('in the six themes it opens on its tiles; elsewhere as it did', async () => {
     for (const t of ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']) expect((await net(t)).boards[0]!.variant, t).toBe('tiles')
     expect((await net('plain')).boards[0]!.variant).toBe('rows')
