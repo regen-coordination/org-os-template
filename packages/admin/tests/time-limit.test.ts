@@ -18,4 +18,8 @@ describe('the suite\'s time limit', () => {
   it('is the limit vitest runs with', () => {
     expect((config as { test: { testTimeout: number } }).test.testTimeout).toBe(testTimeoutMs())
   })
+  it('is a hook\'s limit too: a hook that closes servers or cleans up ends by the same rule, not vitest\'s 10 s (0.4.1)', () => {
+    // two hooks timed out at 10 s on a loaded runner (n2-acceptance's afterAll, agents-review's afterEach), their tests green
+    expect((config as { test: { hookTimeout?: number } }).test.hookTimeout).toBe(testTimeoutMs())
+  })
 })

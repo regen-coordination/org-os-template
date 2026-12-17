@@ -119,6 +119,9 @@ Changed:
   `sample: true` by hand is held to it, in a preview too.
 - `docs/GATE.md` is rewritten claim by claim against the code (swarm A2's reading): it says what 0.4.1 does, each claim
   with the file that holds it, and what the design still wants under "Not yet".
+- The Hub's test suite gives every hook the same limit as every test (30 s, or `ADMIN_TEST_TIMEOUT_MS`); hooks had
+  vitest's own 10 s, and two (federation/n2-acceptance's closing of its servers, agents-review's clean-up) ran out on a
+  loaded runner while their tests passed.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

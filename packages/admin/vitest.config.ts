@@ -14,7 +14,8 @@ export default defineConfig({
   // `globals: true` lets @testing-library/react auto-register afterEach(cleanup),
   // so component renders are torn down between tests (avoids duplicate-DOM matches).
   //
-  // `testTimeout`: one limit for every test, there to end a hang. It is 30 s,
+  // `testTimeout`, and `hookTimeout` the same: one limit for every test and every hook (a hook that closes servers
+  // took more than vitest's own 10 s on a loaded runner, 0.4.1), there to end a hang. It is 30 s,
   // or what ADMIN_TEST_TIMEOUT_MS says (see tests/time-limit.ts for why, and
   // for when to raise it). Two tests hold a limit of their own, both derived
   // from this one: the README's run command, which builds the app first
@@ -24,5 +25,5 @@ export default defineConfig({
   // any request beyond this machine, and fails the test that made it.
   // `css.include`: vitest stubs every stylesheet to an empty string, even one imported `?raw`; the
   // house skin's source read as text (/parts/tokens draws its values from it) is the one let through.
-  test: { css: { include: [/skins\/house\.css\?raw$/] }, globals: true, setupFiles: ['tests/setup.ts', 'tests/no-network.setup.ts'], include: ['tests/**/*.test.ts', 'app/src/**/*.test.ts', 'app/src/**/*.test.tsx'], testTimeout: testTimeoutMs() },
+  test: { css: { include: [/skins\/house\.css\?raw$/] }, globals: true, setupFiles: ['tests/setup.ts', 'tests/no-network.setup.ts'], include: ['tests/**/*.test.ts', 'app/src/**/*.test.ts', 'app/src/**/*.test.tsx'], testTimeout: testTimeoutMs(), hookTimeout: testTimeoutMs() },
 })
