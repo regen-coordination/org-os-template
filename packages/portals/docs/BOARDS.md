@@ -14,17 +14,15 @@ holds words somebody wrote: a page with such a board is built only with a names 
 
 What the group is, in its own words: written in the portal file.
 
-### What it looks like — `picture` · thin
+### What it looks like — `picture`
 
 A picture of the group or its work, with a caption.
-
-> **Thin.** Draws one way only, and the build does not carry the picture into the page's folder: it has to be put there by hand.
 
 - **Reads:** `list`: a picture the portal file names, inside the group's folder.
 - **Drawn as:** `picture`. The first is the one a file gets when it names none (`variant:`).
 - **A page of its own** (`page: true`): no.
 - **In the starters:** none.
-- **Never shows:** A picture from another address: a page loads none from outside.
+- **Never shows:** A picture from another address: a page loads none from outside. A picture outside the group's folder, an .svg, or one over 512 KB: the build refuses it.
 
 ```yaml
 boards:
@@ -124,11 +122,9 @@ boards:
           text: Drawn from what the group already keeps.
 ```
 
-### With the other two — `with` · thin
+### Its other pages — `with`
 
 The group's other portal pages, side by side.
-
-> **Thin.** Its heading, if the file gives none, is still "With the other two", from when it pointed to two other projects.
 
 - **Reads:** `portals`: the other portal files in the group's own folder: title, headline and address.
 - **Drawn as:** `cards`, `rows`. The first is the one a file gets when it names none (`variant:`).
@@ -395,11 +391,9 @@ boards:
         limit: 8
 ```
 
-### Calls and ways in — `calls` · thin
+### Calls and ways in — `calls`
 
 Open days and ways to take part.
-
-> **Thin.** Drawn as rows, a line written in the portal file shows its text first and its title under it.
 
 - **Reads:** `list`: ways in written in the portal file; `calendar` (*written*): a public calendar; `members`: the group's members' folder, only in a members' build: a public page shows its lock.
 - **Drawn as:** `rows`, `cards`. The first is the one a file gets when it names none (`variant:`).
@@ -420,11 +414,9 @@ boards:
           text: Bring seed, take seed.
 ```
 
-### Coming up — `calendar` · thin
+### Coming up — `calendar`
 
 What is coming up, soonest first.
-
-> **Thin.** Shows at most ten events whatever the file says, and counts from the day the page is built.
 
 - **Reads:** `calendar` (*written*): a public calendar's address (.ics): each event's title, day and link; `list`: events written in the portal file; `members`: the group's members' folder, only in a members' build: a public page shows its lock.
 - **Drawn as:** `rows`, `cards`. The first is the one a file gets when it names none (`variant:`).
@@ -437,7 +429,9 @@ What is coming up, soonest first.
 boards:
   - kind: calendar
     source:
-      calendar: https://calendar.riverbend.example/open-days.ics
+      calendar:
+        url: https://calendar.riverbend.example/open-days.ics
+        limit: 3
 ```
 
 ### Joining — `joining`
