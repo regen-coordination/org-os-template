@@ -380,6 +380,27 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     expect(code, said.err.join('\n')).toBe(0)
     expect(said.out).toContain('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
   })
+  it('a build says where the starter\'s own words are still in the file, by place, never the words; `new` says they are there (0.4.1, E)', async () => {
+    const d = empty(), { io: o, said } = io(d)
+    expect(await run(['new', 'tidepool', '--starter', 'library'], o)).toBe(0)
+    expect(said.out.some(l => /the starter's own words/.test(l)), said.out.join('\n')).toBe(true)
+    writeFileSync(join(d, 'names.txt'), '')
+    const left = async () => {
+      const { io: b, said: s } = io(d)
+      expect(await run(['build', 'tidepool', '--out', mkdtempSync(join(tmpdir(), 'e-out-')), '--names', 'names.txt', '--preview'], b), s.err.join('\n')).toBe(0)
+      const line = [...s.out, ...s.err].find(l => /still holds the starter's words in/.test(l))
+      return line
+    }
+    const first = await left()
+    expect(first).toMatch(/still holds the starter's words in (\d+) places \(copy\.eyebrow, copy\.headline, /)
+    expect(first).not.toContain('One sentence')
+    const n = Number(/in (\d+) places/.exec(first!)![1])
+    const file = join(d, 'portals', 'tidepool.yaml')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('"One sentence: what this group knows, and who keeps it."', '"Seeds the valley keeps."'))
+    const second = await left()
+    expect(second).toMatch(new RegExp(`in ${n - 1} place`))
+    expect(second).not.toContain('copy.headline')
+  })
   it('network: a public build of a page that draws groups with no leave_off is refused, nothing written; its preview is built (0.4.1, H)', async () => {
     const d = empty(), { line } = await quick(d, ['new', 'tidepool', '--starter', 'network'], { '<the index folder>': index(), '<the leave-off list>': leaveOff() })
     const { io: o, said } = io(d)

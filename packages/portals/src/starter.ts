@@ -1,6 +1,7 @@
 /** A starter's file, filled (0.2.0, item 6): which of starters/ a starter writes, and the text it becomes for a name and,
  *  for a group drawn from an account, that account. `portal new` reads the file from disk and fills it here; a browser
  *  takes the same file through the package's exports (`@org-os/portals/starters/<file>`) and fills it the same way. */
+import { parse } from 'yaml'
 import { PortalConfigError } from './errors.ts'
 
 /** The starters written so far: all five (slice 1 wrote project, slice 2 the others). */
@@ -16,6 +17,29 @@ export function starterFileOf(starter: string, account?: string): string {
   if (account !== undefined && !DID.test(account)) throw new PortalConfigError(`an account is a DID (did:plc:… or did:web:…), not ${JSON.stringify(account)}`)
   return `${account === undefined ? starter : 'group-account'}.yaml`
 }
+
+/** Where a portal file still holds its starter's own words (0.4.1, E): the places (`copy.headline`,
+ *  `boards[1].source.list[0].text`) whose words equal the starter's at the same place. Words a page shows only (copy, a
+ *  board's heading and lead, a written item's title, text and caption); a starter's line with the group's name in it is
+ *  the group's already. Places only, never the words. */
+export function starterWordsLeft(fileText: string, starterTexts: readonly string[]): string[] {
+  const SHOWN = /^(copy\.[a-z_]+|boards\[\d+\]\.(heading|lead)|boards\[\d+\]\.source\.list\[\d+\]\.(title|text|caption))$/
+  const at = (v: unknown, path: string, out: Map<string, string>): Map<string, string> => {
+    if (typeof v === 'string') { if (SHOWN.test(path)) out.set(path, v) }
+    else if (Array.isArray(v)) v.forEach((x, i) => at(x, `${path}[${i}]`, out))
+    else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) at(x, path ? `${path}.${k}` : k, out)
+    return out
+  }
+  const mine = at(parse(fileText), '', new Map())
+  // a starter is YAML only once its name is in: a mark stands for it, and a line holding the mark is the group's
+  const MARK = 'portals-starter-name-mark'
+  const theirs = starterTexts.map(t => at(parse(t.replaceAll('{{name}}', MARK)), '', new Map()))
+  return [...mine].filter(([p, v]) => theirs.some(s => s.get(p) === v && !v.includes(MARK))).map(([p]) => p)
+}
+
+/** The line a build says while a file still holds its starter's words: how many places and which, never the words. */
+export const starterWordsLine = (file: string, places: readonly string[]): string | undefined => places.length === 0 ? undefined
+  : `${file} still holds the starter's words in ${places.length} ${places.length === 1 ? 'place' : 'places'} (${places.slice(0, 5).join(', ')}${places.length > 5 ? ', …' : ''}): a page shows them as written, so write the group's own before it is published`
 
 /** A starter file's text for `name`, and the account where the group's is drawn from one. */
 export function fillStarter(text: string, name: string, account?: string): string {

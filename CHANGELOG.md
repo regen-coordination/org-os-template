@@ -42,6 +42,9 @@ Changed:
 - Changed: the command's and the browser's public build of a page that draws groups that did not ask to be on it, with
   no `leave_off`, is refused, nothing written; its preview is built. The Hub's build still warns, and its publishing
   refuses it, as before.
+- A build says where its portal file still holds the starter's own words (how many places and which, never the
+  words), and `portals new` says they are there to be written over.
+- The README says how a group with no people file writes its names list, and that an empty list checks against none.
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 
 - One matcher (the show rule 0.2.0's `nameFinder`): the title rule, the item rule and the page check ask the same
