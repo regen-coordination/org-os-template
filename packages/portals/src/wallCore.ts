@@ -497,7 +497,14 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`${place} reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside.filter(i => !(i.read && i.href && offs.off(i.href))) }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W, deps.say) }
+    else if ('repository' in s) {
+      // one or several (0.6.0, SIDES.md (b)): each read in the file's order; a refusal names its place, and stops the build
+      const place = `${config.file}: boards[${config.boards.indexOf(b)}].source.repository`, items: Admitted<WallItem>[] = []
+      for (const [j, slug] of (typeof s.repository === 'string' ? [s.repository] : s.repository).entries()) {
+        try { items.push(...await readRepository(slug, deps.reader, guard, W, deps.say)) } catch (e) { throw e instanceof PortalConfigError ? new PortalConfigError(`${typeof s.repository === 'string' ? place : `${place}[${j}]`}: ${e.message}`) : e }
+      }
+      board = { ...base, items }
+    }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', offs)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
