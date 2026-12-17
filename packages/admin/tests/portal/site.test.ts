@@ -1,5 +1,5 @@
 /** `portal build`: the static site, assembled from a clean model; and the CLI's argument parser. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -325,6 +325,30 @@ describe('the rc head', () => {
     const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
     expect(html).toContain('<title>A "quoted" &lt;b&gt;</title>')
     expect(html).toContain('content="A &quot;quoted&quot; &lt;b&gt;"')
+  })
+  it('a mark that is a link to a file inside the repository is taken as its bytes: no link leaves (swarm A1 F5)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    withFiles(inst)
+    symlinkSync(join(inst.dir, 'brand', 'orb.svg'), join(inst.dir, 'brand', 'linked.svg'))
+    const out = await build(inst, parsePortalConfig(RC_PORTAL + 'mark: brand/linked.svg\n', 'rc'))
+    const at = join(out, 'site', 'assets', 'mark.svg')
+    expect(lstatSync(at).isSymbolicLink()).toBe(false)
+    expect(readFileSync(at, 'utf8')).toContain('<svg')
+  })
+  it('a mark or share picture that is a link out of the repository is refused in its place, nothing written (swarm A1 F5)', async () => {
+    const inst = (instance = makeRcInstance(vendor.dir))
+    const elsewhere = tmp()
+    writeFileSync(join(elsewhere, 'orb.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    writeFileSync(join(elsewhere, 'banner.jpg'), 'jpg')
+    mkdirSync(join(inst.dir, 'brand'), { recursive: true })
+    symlinkSync(join(elsewhere, 'orb.svg'), join(inst.dir, 'brand', 'away.svg'))
+    symlinkSync(join(elsewhere, 'banner.jpg'), join(inst.dir, 'brand', 'away.jpg'))
+    for (const [line, key] of [['mark: brand/away.svg\n', 'mark'], ['og_image: brand/away.jpg\n', 'og_image']] as const) {
+      const out = join(tmp(), 'site')
+      const err = await build(inst, parsePortalConfig(RC_PORTAL + line, 'rc'), out).then(() => null, e => e as Error)
+      expect(err!.message, key).toBe(`${key}: ${line.slice(line.indexOf(' ') + 1).trim()} leads out of the repository: a file the page carries is the repository's own`)
+      expect(existsSync(out), key).toBe(false)
+    }
   })
   it('a missing mark is an error and nothing is written', async () => {
     const inst = (instance = makeRcInstance(vendor.dir))

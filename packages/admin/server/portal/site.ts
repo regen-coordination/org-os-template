@@ -3,9 +3,9 @@
  *  (every static file) with `out/functions/` beside it, because `wrangler pages deploy site` compiles Functions from
  *  `./functions` in its working directory, not from inside the directory it uploads. */
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, sep } from 'node:path'
 import { createRequire } from 'node:module'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -71,8 +71,9 @@ export function assembleSite(opts: { json: string; audience: Audience; preview?:
   mkdirSync(join(out, 'site'), { recursive: true })
   if (existsSync(join(appDist, 'assets'))) cpSync(join(appDist, 'assets'), join(out, 'site', 'assets'), { recursive: true })
   if (head?.mark || head?.ogImage) mkdirSync(join(out, 'site', 'assets'), { recursive: true })
-  if (head?.mark) cpSync(head.mark, join(out, 'site', 'assets', 'mark.svg'))
-  if (head?.ogImage && ogName) cpSync(head.ogImage, join(out, 'site', 'assets', ogName))
+  // their bytes, written as files of the build: never a link copied (swarm A1 F5)
+  if (head?.mark) writeFileSync(join(out, 'site', 'assets', 'mark.svg'), readFileSync(head.mark))
+  if (head?.ogImage && ogName) writeFileSync(join(out, 'site', 'assets', ogName), readFileSync(head.ogImage))
   put('site/portal.html', page)
   put('site/api/portal.json', json)
   put('site/_headers', HEADERS[kept])
@@ -270,7 +271,12 @@ async function buildPortalSiteUngated(opts: { repo: string; name?: string; confi
       if (rel === undefined) return undefined
       const abs = join(repo, rel)
       if (!ok.test(rel) || !existsSync(abs)) throw new Error(`${key}: ${rel} is not ${what} in the repo`)
-      return abs
+      // the real file, inside the repository: a link is followed only to a file of the repository's own, and the page
+      // carries its bytes, never the link (swarm A1 F5)
+      const real = realpathSync(abs), root = realpathSync(repo)
+      if (!real.startsWith(root + sep)) throw new Error(`${key}: ${rel} leads out of the repository: a file the page carries is the repository's own`)
+      if (!statSync(real).isFile()) throw new Error(`${key}: ${rel} is not ${what} in the repo`)
+      return real
     }
     const mark = file('mark', resolved.mark, /\.svg$/i, 'an svg')
     const ogImage = file('og_image', resolved.ogImage, /\.(jpe?g|png)$/i, 'a jpg or png')

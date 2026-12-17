@@ -5,7 +5,7 @@
  *  repository: pushing the manifest's files is a later step, behind --publish and the operator's word for each portal. A
  *  members portal is refused (GitHub Pages cannot gate). */
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { PortalConfigError } from '../../config.ts'
 import { MEMBERS_MODULE } from '../../middleware.ts'
@@ -31,16 +31,12 @@ export interface PagesManifest {
 const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
 const LEAVE_OUT: Record<string, string> = { _headers: 'GitHub Pages does not read it', 'api/portal.json': 'the page already holds what it says' }
 
-function walk(dir: string, rel = ''): string[] {
-  return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => {
-    const next = rel ? `${rel}/${e.name}` : e.name
-    return e.isDirectory() ? walk(dir, next) : [next]
-  })
-}
+/** The built folder's files: the engine's listing, which refuses a link, naming its path (swarm A1 F5). */
+const walk = (dir: string): string[] => listFiles(dir)
 
 // What a page uses under assets/ is the engine's (site.ts), read by the static build and by this stage alike.
 export { usedBy } from '@org-os/portals/site'
-import { gateSetSync, usedBy, WELL_KNOWN } from '@org-os/portals/site'
+import { gateSetSync, listFiles, usedBy, WELL_KNOWN } from '@org-os/portals/site'
 
 /** A file's addresses as they work from any folder: an html page is at the root of it, a stylesheet under assets/. Moved here
  *  from the screen build (0.3.2, p7D): what --publish would push is what the screen build proves, a look and a Hub skin alike.
@@ -103,7 +99,8 @@ export function stageGithubPages(opts: { wall: WallConfig; site: string; out: st
     if (rel.startsWith('assets/') && !used.has(rel)) { leftOut.push({ path: rel, why: 'the page does not use it' }); continue }
     const to = rel === 'portal.html' ? 'index.html' : rel
     mkdirSync(join(pages, to, '..'), { recursive: true })
-    cpSync(join(site, rel), join(pages, to))
+    // its bytes, written as a file: never a link copied (swarm A1 F5)
+    writeFileSync(join(pages, to), readFileSync(join(site, rel)))
     // the page is index.html there, and a board's own page and a subject's lead back to it (swarm V 2)
     if (/^board-\d+(?:-\d+)?\.html$/.test(rel)) writeFileSync(join(pages, to), readFileSync(join(site, rel), 'utf8').replace(/href="portal\.html#/g, 'href="index.html#'))
   }

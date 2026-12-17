@@ -2,13 +2,14 @@
  *  file it can decode as text (not a list of endings, condition A), but the package's own shipped assets proven by sha256;
  *  a refused set writes nothing, and a written one lands in one move. Invented names only. */
 import { describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtempSync } from './made.ts'
-import { gateSet, GateRefusal } from '../../src/gate.ts'
+import { gateSet, gateSetSync, GateRefusal } from '../../src/gate.ts'
 import { writeThroughGate } from '../../src/gateWrite.ts'
+import { listFiles } from '../../src/site.ts'
 import { pageProblemsOf, peopleOfNames } from '../../src/nameRules.ts'
 
 const utf8 = new TextEncoder()
@@ -32,6 +33,32 @@ describe('the gate reads every file it can decode as text', () => {
     const utf16 = new Uint8Array([0xff, 0xfe, ...[...'Wren Halvorsen'].flatMap(c => [c.charCodeAt(0), 0])])
     await expect(gateSet(set({ ...Object.fromEntries(clean()), 'assets/x.woff2': binary, 'notes.txt': utf16 }), { check, sha256 })).resolves.toEqual({ notText: 3 })
     await expect(gateSet(set({ 'portal.html': '<p>ok</p>' }), { check, sha256 })).resolves.toEqual({ notText: 0 })
+  })
+  it('a shipped file that is not text (a font) is skipped by its sha256, never counted as not read; one not shipped is counted (swarm A1 F3)', async () => {
+    const font = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01, 0xff, 0xfe, 0x80, 0x00])
+    const shipped = new Set([await sha256(font)])
+    await expect(gateSet(set({ 'assets/fonts/body.woff2': font, 'portal.html': '<p>Seeds</p>' }), { check, sha256, shipped })).resolves.toEqual({ notText: 0 })
+    await expect(gateSet(set({ 'assets/fonts/body.woff2': font, 'portal.html': '<p>Seeds</p>' }), { check, sha256 })).resolves.toEqual({ notText: 1 })
+  })
+  it('a folder listed for the gate that holds a link is refused, naming its path: what a link says is never read (swarm A1 F5)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-link-')), away = mkdtempSync(join(tmpdir(), 'gate-away-'))
+    writeFileSync(join(away, 'secret.txt'), 'Wren Halvorsen')
+    mkdirSync(join(dir, 'assets'))
+    writeFileSync(join(dir, 'portal.html'), '<p>Seeds</p>')
+    expect(listFiles(dir)).toEqual(['portal.html'])
+    symlinkSync(join(away, 'secret.txt'), join(dir, 'assets', 'note.txt'))
+    expect(() => listFiles(dir)).toThrow(GateRefusal)
+    expect(() => listFiles(dir)).toThrow(/assets\/note\.txt: a link/)
+    expect(() => listFiles(dir)).not.toThrow(/Wren|away/)
+  })
+  it('gateSetSync, the Hub\'s stage: a path outside the build refused before any is read, a file not text counted, a shipped file skipped by hash (swarm A1 F4)', () => {
+    const sync = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+    const picture = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe])
+    for (const bad of ['../outside.html', '/etc/x', 'a/../../b', ''])
+      expect(() => gateSetSync(set({ [bad]: '<p>Seeds</p>' }), { check, sha256: sync }), bad).toThrow(/is not a path inside the build/)
+    expect(gateSetSync(set({ 'portal.html': '<p>Seeds</p>', 'og.png': picture }), { check, sha256: sync })).toEqual({ notText: 1 })
+    expect(gateSetSync(set({ 'portal.html': '<p>Seeds</p>', 'og.png': picture }), { check, sha256: sync, shipped: new Set([sync(picture)]) })).toEqual({ notText: 0 })
+    expect(() => gateSetSync(set({ 'portal.html': '<p>Wren Halvorsen</p>' }), { check, sha256: sync })).toThrow(GateRefusal)
   })
   it('the package\'s own shipped asset is skipped only when its sha256 is the one shipped; a byte more and it is read', async () => {
     const sheet = utf8.encode('.tidewater { color: red }')

@@ -61,14 +61,30 @@ describe('one record, one answer, on every board', () => {
     expect(said).toContain('1 record is not drawn on a board whose own check passed it: another board\'s check refused it, and a record has one answer on every board')
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
   })
+  it('a note within the notes board\'s limit that another board refuses is counted, and the wall drawn again once (swarm A1 F1\'s other side)', async () => {
+    const said: string[] = []
+    let checks = 0
+    const kb = { [`${KB}.resource`]: [note('b', { url: 'https://kb.example/notes/seed', domain: 'ada-quillfeather' }), note('a', { url: 'https://kb.example/notes/soil' })] }
+    const boards = `  - kind: notes\n    heading: Lately reviewed\n    source: { account: { did: "${DID}", limit: 1 } }\n  - kind: collections\n    heading: What it knows\n    source: { account: { did: "${DID}", limit: 10, subjects: 5 } }\n`
+    const d = deps(kb, said), names = d.names!
+    const model = await buildWall(mkdtempSync(join(tmpdir(), 'itemrule-')), wall(boards), { ...d, names: () => { checks++; return names() } })
+    expect(said.filter(s => /^1 record is not drawn on a board whose own check passed it/.test(s))).toHaveLength(1)
+    expect(checks, 'drawn again once').toBe(2)
+    expect(JSON.stringify(model)).not.toContain('Note b')
+  })
   it('a board\'s line counts its own refusals, not the wall\'s: the shape of the ReFi DAO pilot\'s "Lately reviewed"', async () => {
     const said: string[] = []
     const kb = { [`${KB}.resource`]: [note('a', { url: 'https://kb.example/notes/soil' }), note('b', { url: 'https://kb.example/notes/seed', domain: 'ada-quillfeather' }), note('c', { title: 'Ada Quillfeather on seed', url: 'https://kb.example/notes/kiln' })] }
     const boards = `  - kind: notes\n    heading: Lately reviewed\n    source: { account: { did: "${DID}", limit: 1 } }\n  - kind: collections\n    heading: What it knows\n    source: { account: { did: "${DID}", limit: 10, subjects: 5 } }\n`
-    const model = await buildWall(mkdtempSync(join(tmpdir(), 'itemrule-')), wall(boards), deps(kb, said))
+    // the notes board draws one: the note its limit drops (b) is not drawn there whatever another board says, so it is not
+    // counted as "not drawn on a board whose own check passed it", and the wall is not drawn again for it (swarm A1 F1)
+    let checks = 0
+    const d = deps(kb, said), names = d.names!
+    const model = await buildWall(mkdtempSync(join(tmpdir(), 'itemrule-')), wall(boards), { ...d, names: () => { checks++; return names() } })
     expect(said.filter(s => s.startsWith('“Lately reviewed”'))).toEqual(['“Lately reviewed”: 1 of its 3 notes is not drawn: the name check refused a title, the words or names beside it, or an address'])
     expect(said.filter(s => s.startsWith('“What it knows”'))).toEqual(['“What it knows”: 2 of its 3 notes are not drawn: the name check refused a title, the words or names beside it, or an address'])
-    expect(said.filter(s => /^1 record is not drawn on a board whose own check passed it/.test(s))).toHaveLength(1)
+    expect(said.filter(s => /not drawn on a board whose own check passed/.test(s))).toEqual([])
+    expect(checks, 'drawn once').toBe(1)
     expect(JSON.stringify(model)).toContain('Note a')
     expect(pageProblemsOf(people, drawWall(model))).toEqual([])
   })

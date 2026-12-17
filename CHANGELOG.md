@@ -46,6 +46,11 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   calendar, co-fund, a repository's releases): it is refused in the portals command's sentence, before anything is
   read. An empty people file is a list. A preview draws as before and says on screen that nothing on it was checked for
   names.
+- Fixed: a record the notes board's limit drops is no longer counted as not drawn because another board refused it,
+  and no longer makes the page be drawn again: the count a page prints is of what it would have drawn.
+- Fixed: a link is never carried into a build or what is published from it. The page's mark and share picture are
+  taken as the bytes of a file inside the group's own repository, refused in their place when they lead out of it, and
+  a build folder holding a link is refused, naming its path.
 
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 

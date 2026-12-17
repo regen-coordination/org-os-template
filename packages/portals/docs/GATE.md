@@ -1,5 +1,8 @@
 # The engine's 0.4.0: one matcher, one gate (design note)
 
+> Where this note and the code differ, the code and the README are what is true; this note is corrected in 0.4.1
+> (swarm A2, ruled 17 Dec 2026).
+
 LD-2026-084 point 1. Branch `release/portals-04-1`, on 0.3.2's tip. Read whole and accepted by the product architect
 (16 Dec 2026, 23:45Z), with three answers and five conditions (A–E), written in below. 0.4.0 is the matcher and the
 gate only (D): what was "beside the gate" is 0.4.1, on its own branch.

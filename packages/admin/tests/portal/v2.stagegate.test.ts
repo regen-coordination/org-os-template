@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +28,18 @@ describe('the GitHub Pages stage passes the gate', () => {
     expect(() => stageGithubPages({ wall, site, out, check })).toThrow(/CNAME/)
     expect(existsSync(out)).toBe(false)
     expect(readdirSync(join(out, '..'))).toEqual([])
+  })
+  it('a link in the built folder refuses the stage, naming its path, and nothing is staged (swarm A1 F5)', async () => {
+    const site = await built(), away = mkdtempSync(join(tmpdir(), 'portal-stagegate-away-')), out = join(mkdtempSync(join(tmpdir(), 'portal-stagegate-o-')), 'dry')
+    writeFileSync(join(away, 'note.txt'), 'Wren Halvorsen')
+    symlinkSync(join(away, 'note.txt'), join(site, 'assets', 'note.txt'))
+    expect(() => stageGithubPages({ wall, site, out, check: () => {} })).toThrow(/assets\/note\.txt: a link/)
+    expect(existsSync(out)).toBe(false)
+  })
+  it('what it stages is files, never a link', async () => {
+    const site = await built(), out = join(mkdtempSync(join(tmpdir(), 'portal-stagegate-o-')), 'dry')
+    const m = stageGithubPages({ wall, site, out, check: () => {} })
+    for (const f of m.files) expect(lstatSync(join(out, 'pages', f.path)).isSymbolicLink(), f.path).toBe(false)
   })
   it('with nothing to refuse, it is staged whole, with nothing left beside it', async () => {
     const site = await built(), out = join(mkdtempSync(join(tmpdir(), 'portal-stagegate-o-')), 'dry')

@@ -11,6 +11,7 @@ import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, shel
 
 // the one gate (0.4.0), for a builder that is not the engine's own (the Hub's)
 export { gateSet, gateSetSync, GateRefusal, notTextLine, type GateOptions, type GateRead } from './gate.ts'
+import { GateRefusal } from './gate.ts'
 export { shippedOf } from './shipped.ts'
 export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownElsewhereOf, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
 
@@ -25,13 +26,18 @@ export const pageFontNames = (): string[] => fontsNamedIn(sheet('page.css'))
 /** The frame every page of a wall in a look is drawn into: the head the Hub's app gave it, without the app. */
 export const pageShell = (): string => shellOf(SHEETS.map(n => version(sheet(n))))
 
-/** Every file under a folder, as paths from it. */
+/** Every file under a folder, as paths from it. A link is refused, naming its path: a build carries only its own
+ *  files, and what a link leads to is never read into the gate's set (swarm A1 F5). */
 export function listFiles(dir: string, rel = ''): string[] {
   return readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => {
     const next = rel ? `${rel}/${e.name}` : e.name
+    if (e.isSymbolicLink()) throw new GateRefusal(linkRefused(next))
     return e.isDirectory() ? listFiles(dir, next) : [next]
   })
 }
+
+/** What a gated listing says of a link it meets. */
+export const linkRefused = (path: string): string => `${path}: a link, not a file: a build carries only its own files, so it is not written`
 
 /** What a page uses under assets/: its stylesheets, what they and the page name (fonts, images) and its script,
  *  followed until nothing new is found. */

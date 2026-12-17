@@ -489,15 +489,25 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       may ??= nameCheck()
       const asked = board.items.filter(i => written || isNoteItem(i))
       let out = 0
+      // what this board's own check passed, in order, and whether another board's refused it: recorded as drawn, or as
+      // not drawn elsewhere, only up to what the board draws (its limit), never what the limit drops (swarm A1 F1)
+      const passed: { at: string; elsewhere: boolean }[] = []
       const kept = board.items.filter(i => {
         if (!written && !isNoteItem(i)) return true
         const at = addressOfItem(i)
         // this board's own answer first: only what its own check refuses is this board's to count
         if (!itemMayShow(may!, i)) { out++; if (at !== undefined) { if (once.drawn.has(at)) once.again = true; once.leftOut.add(at) } return false }
-        if (at !== undefined && once.leftOut.has(at)) { once.elsewhere.add(at); return false }
-        if (at !== undefined) once.drawn.add(at)
+        if (at !== undefined && once.leftOut.has(at)) { passed.push({ at, elsewhere: true }); return false }
+        if (at !== undefined) passed.push({ at, elsewhere: false })
         return true
       })
+      const draws = 'account' in s && s.account.collection === undefined && b.kind === 'notes' ? s.account.limit : Infinity
+      let drawnHere = 0
+      for (const p of passed) {
+        if (drawnHere >= draws) break
+        if (p.elsewhere) once.elsewhere.add(p.at)
+        else { once.drawn.add(p.at); drawnHere++ }
+      }
       const notes = asked.every(i => isNoteItem(i))
       if (out > 0) deps.say?.(notes
         ? `“${base.heading}”: ${out} of its ${asked.length.toLocaleString('en-GB')} notes ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, the words or names beside it, or an address`
