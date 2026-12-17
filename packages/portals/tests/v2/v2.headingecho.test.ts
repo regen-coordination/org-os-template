@@ -6,6 +6,7 @@ import { buildWall, type WallDeps } from '@org-os/portals/wall'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { peopleOfNames, titleRuleOf } from '../../src/nameRules.ts'
 import { mkdtempSync } from './made.ts'
+import { DISK } from '../../src/disk.ts'
 
 /** D2's echoes, ruled (p7D, 17 Dec 2026): a line of the name check never prints a board's heading, which is free text and can
  *  hold the listed words; it says the board by its place in the file, from one. Every account, note and name is invented. */
@@ -37,5 +38,23 @@ describe('a line of the name check says the board by its place, never its headin
     await buildWall(mkdtempSync(join(tmpdir(), 'headingecho-')), w, deps)
     expect(said).toContain('board 2: 1 of its 2 notes is not drawn: the name check refused a title, the words or names beside it, or an address')
     expect(said.join('\n')).not.toMatch(/quillfeather/i)
+  })
+  it('every other line naming a board, a preview-only, a folder-files, a development.yaml, an empty board, says its place (swarm K1 1)', async () => {
+    const said: string[] = []
+    const kb = { [`${KB}.resource`]: [note('m', { title: 'A grant of 5,000 EUR for the seed bank' })] }
+    const boards = [
+      `  - kind: offer\n    heading: Ada Quillfeather's preview\n    preview: true\n    source: { list: [{ title: Bring a bucket }] }\n`,
+      `  - kind: standing\n    heading: Ada Quillfeather's plans\n    source: { development: tide }\n`,
+      `  - kind: collections\n    heading: Ada Quillfeather's empty\n    source: { library: { own: true, limit: 3 } }\n`,
+      `  - kind: notes\n    heading: Ada Quillfeather's amounts\n    source: { account: { did: "${DID}", limit: 10 } }\n`,
+    ].join('')
+    const w = parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'echo')
+    const repo = mkdtempSync(join(tmpdir(), 'headingecho-'))
+    const deps: WallDeps = { fetch: offline, reader: reader(kb), disk: DISK, names: () => titleRuleOf(people), say: s => said.push(s), empty: h => said.push(`empty ${h}`), amounts: (h, n) => said.push(`amounts ${h} ${n}`) }
+    await buildWall(repo, w, deps).catch(e => said.push(String(e)))
+    expect(said.join('\n'), said.join('\n')).not.toMatch(/quillfeather/i)
+    expect(said.some(l => l.startsWith('board 1 is drawn only in a preview')), said.join(' | ')).toBe(true)
+    expect(said.some(l => l.startsWith('board 2 reads data/development.yaml')), said.join(' | ')).toBe(true)
+    expect(said, said.join(' | ')).toContain('empty board 3')
   })
 })

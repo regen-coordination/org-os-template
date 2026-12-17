@@ -72,12 +72,12 @@ export interface WallDeps {
   leaveUnindexed?: true
   /** Who the build is for. Not said, it is for anyone: members' boards are dropped before anything of theirs is read. */
   audience?: 'public' | 'members'
-  /** Told the heading of each board that had nothing to show and is left out of the page. */
-  empty?: (heading: string) => void
+  /** Told each board that had nothing to show and is left out of the page, by its place ('board 2'), never its heading. */
+  empty?: (board: string) => void
   /** Told, in a sentence, what of the file could not be used and stops nothing. */
   say?: (sentence: string) => void
-  /** Told how many notes of a board were kept out because their title states an amount of money. */
-  amounts?: (heading: string, n: number) => void
+  /** Told how many notes of a board (by its place, never its heading) were kept out because their title states an amount of money. */
+  amounts?: (board: string, n: number) => void
   /** A build that is looked at and never published: the one that may name a group from its file (the engine's sources/account.ts). */
   preview?: boolean
   /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
@@ -468,7 +468,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // hold the listed words (D2's echoes, ruled 17 Dec 2026)
     const place = `board ${bi + 1}`
     // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
-    if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
+    if (b.preview && !deps.preview) { deps.say?.(`${place} is drawn only in a preview: a public build leaves it out`); continue }
     // a members' board on a public page: dropped before its source is read, or, where its file says so, a lock and a sentence
     if (b.layer === 'member' && !forMembers) {
       if (b.locked) boards.push({ kind: b.kind, heading: b.heading ?? H[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(b.lead ? { lead: b.lead } : {}), items: [], locked: b.locked })
@@ -493,15 +493,15 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // a folder with no project record: the standing board has nothing to show, and is left out, said (0.1.1)
     // a board that reads the folder's own files, in a build that reads no folder (a browser's): left out, said (0.2.0)
     const folder = 'development' in s || 'portals' in s || ('members' in s && !deps.members) || ('library' in s && 'own' in s.library)
-    if (folder && !disk) { deps.say?.(`"${base.heading}" reads an org-os folder's own files, which this build reads none of, and is left out of the page`); continue }
-    if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
+    if (folder && !disk) { deps.say?.(`${place} reads an org-os folder's own files, which this build reads none of, and is left out of the page`); continue }
+    if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`${place} reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside.filter(i => !(i.read && i.href && offs.off(i.href))) }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.reader, guard, W, deps.say) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', offs)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
-      if (!deps.index) { if (unindexed) { leftUnindexed.push(base.heading); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder> (${INDEX_MADE}; ${SAMPLE_SAID})`) }
+      if (!deps.index) { if (unindexed) { leftUnindexed.push(place); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder> (${INDEX_MADE}; ${SAMPLE_SAID})`) }
       board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? deps.index(b.kind, s.index) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
@@ -523,7 +523,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     }
     else if ('certified' in s || 'library' in s) {
       const r = deps.index
-      if (!r) { if (unindexed) { leftUnindexed.push(base.heading); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder> (${INDEX_MADE}; ${SAMPLE_SAID})`) }
+      if (!r) { if (unindexed) { leftUnindexed.push(place); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the network's snapshot; build with --index <the snapshot folder> (${INDEX_MADE}; ${SAMPLE_SAID})`) }
       board = { ...base, items: 'certified' in s ? r.certified?.(s.certified.show, s.certified.limit) ?? [] : noAmounts(r.library?.((s.library as { name: string }).name, Infinity) ?? [], s.library.limit) }
     }
     else if ('funding' in s) {
@@ -629,10 +629,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (board.items.length > 0 || board.standing || board.today?.length || board.next?.length) { boards.push(board); if ('shelves' in s) ofShelves.add(board) }
     // a board that waits stays, saying what its file says and nothing it read (Luiz, 4 Dec 2026: the boards should be there)
     else if (b.waits) { const { from: _f, cards: _c, find: _d, ...kept } = board; boards.push({ ...kept, items: [], waits: b.waits }) }
-    else deps.empty?.(board.heading)
-    if (paid > 0) deps.amounts?.(board.heading, paid)
+    else deps.empty?.(place)
+    if (paid > 0) deps.amounts?.(place, paid)
   }
-  if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.map(h => `“${h}”`).join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
+  if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
   const opening = config.opening === 'reads' && !noCounts ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
   return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

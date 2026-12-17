@@ -59,6 +59,13 @@ export const ANSWER_BYTES_MAX = 1024 * 1024
  *  was read, and their board says so. */
 export const READS_MAX = 1_000
 
+/** A problem a reader says, as a line may print it (swarm K1 5, ruled 17 Dec 2026): no control character, and a host in it
+ *  that fails the core's host rule (an address, a private or a bare name, which can be a person's) is said as "its server". */
+export function toldProblem(problem: string): string {
+  const flat = problem.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/ {2,}/g, ' ').trim()
+  return flat.replace(/\[[0-9a-fA-F:.]+\]|\b[0-9A-Za-z](?:[0-9A-Za-z-]*[0-9A-Za-z])?(?:\.[0-9A-Za-z](?:[0-9A-Za-z-]*[0-9A-Za-z])?)+\b/g, h => hostRefusal(h) === null ? h : 'its server')
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 type Listed = { uri: string; value: Record<string, unknown> }
@@ -68,13 +75,13 @@ async function openAccount(did: string, deps: AccountDeps) {
   const { reader } = deps
   const guard: AccountGuard = { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.signal ? { signal: deps.signal } : {}) }
   const at = await reader.resolveDid(did, guard)
-  if ('problem' in at) return bad(at.problem)
+  if ('problem' in at) return bad(toldProblem(at.problem))
   // a host read from the network is printed only once it passed the core's host rule, and never with a control character: a
   // personal server's name can be a person's (D2's echoes, ruled 17 Dec 2026); otherwise the line says "its server"
   const served = new URL(at.pds).hostname, host = hostRefusal(served) === null && !/[\u0000-\u001f\u007f]/.test(served) ? served : 'its server'
   const ask = async (method: string, query: Record<string, string>, maxBytes: number): Promise<Record<string, unknown>> => {
     const got = await reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, { maxBytes, ...(deps.signal ? { signal: deps.signal } : {}) })
-    if ('problem' in got) return bad(got.problem)
+    if ('problem' in got) return bad(toldProblem(got.problem))
     const body = 'json' in got ? got.json : null
     return isObj(body) ? body : {}
   }

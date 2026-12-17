@@ -112,7 +112,7 @@ export function checkDraft(repo: string, name: string, given: unknown, opts: { f
 /** The page a draft would be, its own members' boards never read: checked for names as a build is, before it is answered. */
 export async function drawDraft(repo: string, wall: WallConfig, deps: WallDeps): Promise<{ html: string; said: string[] }> {
   const said: string[] = []
-  const model = await buildWall(repo, { ...wall, boards: wall.boards.filter((b: BoardSpec) => b.layer !== 'member') }, { ...deps, audience: 'public', empty: h => said.push(`“${h}” has nothing to show, and would be left out of the page.`), say: x => said.push(x), amounts: (h, n) => said.push(`“${h}”: ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money would not be drawn.`) })
+  const model = await buildWall(repo, { ...wall, boards: wall.boards.filter((b: BoardSpec) => b.layer !== 'member') }, { ...deps, audience: 'public', empty: h => said.push(`${h} has nothing to show, and would be left out of the page.`), say: x => said.push(x), amounts: (h, n) => said.push(`${h}: ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money would not be drawn.`) })
   const html = drawWall(model)
   if (pageNameProblems(html, readPeople(repo, peoplePath(repo)), {}).length > 0) bad('the page would name somebody of the people file: take the name out')
   return { html, said }

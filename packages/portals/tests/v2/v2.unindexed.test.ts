@@ -20,7 +20,7 @@ describe('a preview without an index (Catalunya 13), and its control', () => {
     const said: string[] = []
     const m = await buildWall(repo(), wall, deps({ preview: true, leaveUnindexed: true, say: s => said.push(s) }))
     expect(m.boards.map(b => b.heading)).toEqual(['Join'])
-    expect(said.join('\n')).toMatch(/1 board reads the network's index, which this preview was not given \(--index\), and is left out: “Across the network”/)
+    expect(said.join('\n')).toMatch(/1 board reads the network's index, which this preview was not given \(--index\), and is left out: board 1;/)
   })
   it('not asked for, as in the Hub, a preview refuses as 0.3.0 did, in the Hub\'s own sentence where it gives one', async () => {
     await expect(buildWall(repo(), wall, deps({ preview: true }))).rejects.toThrow(/reads the index; build with --index/)

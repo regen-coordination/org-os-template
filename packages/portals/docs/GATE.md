@@ -38,8 +38,9 @@ since 0.4.0's last commits the Hub's gate takes them and its allowances, so they
 set, not only the page and the model (`admin/server/portal/site.ts`).
 
 A one-word name is not looked for unless it is written as a never-show word. The command's count line says how many
-names and handles were looked for; how many never-show words, when there are any; and how many one-word names were
-left out, when any were (`cli.ts`). A number that is nought is not said.
+names and handles were looked for, which is said even when it is nought (`checked against 0 names`, for an empty list);
+how many never-show words, only when there are any; and how many one-word names were left out, only when any were
+(`namesCheckedLine`, said by `portals build` and `portals tile`).
 
 ## 3. Where the matcher is asked
 
@@ -85,7 +86,8 @@ Where each build is gated:
   it, into a fresh folder moved into `<out>/site` in one move (`gateWrite.ts`). A refused build leaves nothing; an
   `<out>/site` already there is refused, never replaced.
 - **The browser** (`@org-os/portals/browser`) builds the same set in memory and hands it back after the page check.
-- **The Hub's build** writes into a fresh folder, gates every file there before anything moves, then moves the folder
+- **The Hub's build** writes into a fresh folder, never the out folder itself, gates every file there before anything
+  moves, then moves the folder
   into `out` in one move; a refused build leaves nothing (`admin/server/portal/site.ts`). A page in one of the six
   looks is made in memory by the engine (`buildSite` into a `memoryFolder`, 0.4.1) and written into that fresh folder
   whole; the Hub's own skins are written through a folder over its disk, as their page is the app's. What the Hub adds
@@ -95,7 +97,8 @@ Where each build is gated:
 - **A tile** is packed from one read of the build: the gate reads those bytes and the tile's own record, and exactly
   those are written (`packTile`). Every tile gates: the command's `portals tile` always needs `--names` (an empty file
   is a list) and is refused without it before anything is read (0.4.1); the Hub's tile verb hands `--names`, else the
-  instance's people file, and refuses with neither. The out folder is asked before anything is read.
+  instance's people file, and refuses with neither. The tile asks for its list first (reading the names file), then its
+  out folder, before it reads the build.
 
 A page that draws groups read from their pages with no `leave_off` is refused, in a public build, from its file alone,
 before anything is read: by the command and the browser (0.4.1). The Hub warns at build and refuses at publishing.

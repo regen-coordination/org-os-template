@@ -61,7 +61,7 @@ describe('a group\'s own library', () => {
     const r = repo({ own: [] }), appDist = mkdtempSync(join(tmpdir(), 'portal-own-d-')); writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
     writeFileSync(join(r, 'portals', 'x.yaml'), FILE() + '  - kind: links\n    source: { list: [{ title: One }] }\n')
     const b = await buildPortalSite({ repo: r, name: 'x', audience: 'public', preview: false, appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-own-o-')), 'o'), fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch })
-    expect(b.warnings.join('\n')).toMatch(/Collections.*nothing to show/); expect(b.warnings.join('\n')).not.toMatch(/Links/)
+    expect(b.warnings.join('\n')).toMatch(/board 1 had nothing to show/); expect(b.warnings.join('\n')).not.toMatch(/board 2 had nothing/)
   })
   it('links to its own address, and to nothing when that is not a page', async () => {
     expect((await items(repo())).find(x => x.title === 'Note 1')!.href).toBe('https://lib.example/api/claim-evidence/1.json')

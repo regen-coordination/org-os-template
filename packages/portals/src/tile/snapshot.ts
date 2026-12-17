@@ -102,14 +102,14 @@ const tileSetOfSnapshot = (snap: Snapshot): Map<string, Uint8Array> => {
 /** The build in `dir` as a tile, written into `out`, an empty folder outside the build (made when it is not there):
  *  `record.json`, the record as it would be written, and `blobs/<cid>`, each blob's bytes as they would be uploaded.
  *  Nothing is sent anywhere. It is written into a fresh folder beside `out` and moved into place in one move, so a fault
- *  on the way leaves nothing. Its build is read ONCE: `gate`, where there is one, reads that read's files and
+ *  on the way leaves nothing. Its build is read ONCE: `gate`, which every caller hands (0.4.1, swarm K1 2), reads that read's files and
  *  record, and exactly those are written; a file changed on disk meanwhile is not read again (0.4.1, A2 1). A refusal
  *  writes nothing. `out` is asked first, before the build is read or checked: a folder that is not empty, or inside the
  *  build, is said before any names refusal (swarm I1, named). */
-export async function packTile(dir: string, out: string, o: SnapshotOptions, gate?: (set: Map<string, Uint8Array>) => Promise<{ notText: number }>): Promise<{ record: TileRecord; left: string[]; notText: number }> {
+export async function packTile(dir: string, out: string, o: SnapshotOptions, gate: (set: Map<string, Uint8Array>) => Promise<{ notText: number }>): Promise<{ record: TileRecord; left: string[]; notText: number }> {
   const build = realpathSync(dir), into = outOf(build, out)
   const snap = snapshotOf(build, o)
-  const notText = gate ? (await gate(tileSetOfSnapshot(snap))).notText : 0
+  const { notText } = await gate(tileSetOfSnapshot(snap))
   return { ...writeOf(into, snap), notText }
 }
 

@@ -8,21 +8,24 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ### The portals engine 0.4.1
 
-Changed for callers (three changes a caller of the engine makes; a portal file changes nothing):
+Changed for callers (four changes a caller of the engine makes; a portal file changes nothing):
 
 - **A page made in memory or in a browser takes a way to open the index, not an index.**
   Before: `buildInMemory({ …, index: openIndex(dir, { leaveOff }), leaveOff })`.
   After: `buildInMemory({ …, openIndex: o => openIndex(dir, o), leaveOff })`: the engine opens it once, with the list it was
   given, so the list is handed once.
 - **The engine's build of a look writes into a folder, not a path.**
-  Before: `buildSite({ …, out })`, `engineWriter({ out, … })`, `wearLook(out, theme)`.
+  Before: `buildSite({ …, out })`, `engineWriter({ out, … })`, `wearLook(out, theme)`, `picturesOf(…).write(dir)`.
   After: `const folder = memoryFolder()`; `buildSite({ …, folder })`, `engineWriter({ folder, … })`,
-  `wearLook(folder, theme)`; the files are in `folder.files`, by their path under the build's out, and the caller writes
-  them where it wants.
+  `wearLook(folder, theme)`, `picturesOf(…).write(folder)`; the files are in `folder.files`, by their path under the
+  build's out, and the caller writes them where it wants.
 - **`portals tile` always needs `--names`.**
   Before: `portals tile <build> --out <folder> --name <name>` packed ungated.
   After: `portals tile <build> --out <folder> --name <name> --names <file>`; without it, refused before anything is read.
   An empty file is a list, nobody on it. `writeTile` refuses the same with neither `--names` nor a people file handed in.
+- **`packTile` takes its gate always** (`@org-os/portals/tile/snapshot`).
+  Before: `packTile(dir, out, about)` packed ungated; the gate was a fourth argument a caller could leave off.
+  After: `packTile(dir, out, about, gate)`, the gate required; one that refuses nothing is written so in the call.
 
 Fixed:
 
@@ -146,8 +149,11 @@ Changed:
   checked against, as a build's do.
 - A line of the build says a board by its place in the file (`board 2: 1 of its 4 notes is not drawn…`), never its
   heading: a heading is free text and can hold the words a names list keeps off the page; a label no note carries is said
-  by its number under `labels`, never its slug or its words. A 'Not read' line names the
-  account's server only when that name passed the core's host rule; otherwise it says `its server`.
+  by its number under `labels`, never its slug or its words; so are the lines for a board drawn only in a preview, one
+  that reads files the build does not hold, one left out for want of an index, one with nothing to show, and the count
+  of notes kept out for an amount. A 'Not read' line, and a reader's own problem it passes on, names the
+  account's server only when that name passed the core's host rule, and no control character; otherwise it says
+  `its server`.
 
 ### The portals engine 0.4.0: one matcher, one gate (LD-2026-084)
 

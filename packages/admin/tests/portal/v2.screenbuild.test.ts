@@ -57,7 +57,7 @@ describe('building', () => {
     else expect((json.said as string[]).some(l => l.includes('not read by the names check'))).toBe(false)
     expect(notText, 'the look ships a font, which is not text').toBeGreaterThan(0)
   })
-  it('a board with nothing to show is said to be left out', async () => { const h = hub({ x: WALL({ boards: JOIN + '  - { kind: collections, heading: Our notes, source: { library: { own: true } } }\n' }) }); expect((await h.build()).json.said.join(' ')).toContain('“Our notes”') })
+  it('a board with nothing to show is said to be left out', async () => { const h = hub({ x: WALL({ boards: JOIN + '  - { kind: collections, heading: Our notes, source: { library: { own: true } } }\n' }) }); expect((await h.build()).json.said.join(' ')).toMatch(/board 2 had nothing to show/) })
   it('it keeps the last three, and takes away no folder it did not make', async () => {
     const h = hub(), home = join(h.state, 'portals', 'x'); mkdirSync(join(home, 'mine'), { recursive: true }); writeFileSync(join(home, 'mine', 'keep.txt'), 'x'); mkdirSync(join(home, '20200101T000000Z')); writeFileSync(join(home, '20200101T000000Z', 'a.txt'), 'x'); mkdirSync(join(home, 'copy of mine')); writeFileSync(join(home, 'copy of mine', '.made-by-the-hub'), '')
     const made: string[] = []; for (let i = 0; i < 5; i++) made.push((await h.build()).json.folder); expect(new Set(made).size).toBe(5); expect(made.map(f => existsSync(f))).toEqual([false, false, true, true, true]); expect(existsSync(join(home, 'mine', 'keep.txt'))).toBe(true); expect(existsSync(join(home, '20200101T000000Z', 'a.txt'))).toBe(true); expect(existsSync(join(home, 'copy of mine', '.made-by-the-hub'))).toBe(true)

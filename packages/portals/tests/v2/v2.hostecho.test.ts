@@ -26,4 +26,17 @@ describe('a host read from the network is printed only after the host rule', () 
       expect(m).not.toContain(hidden)
     })
   }
+  it('a reader\'s own problem goes through the same rule: a host that fails it says "its server", and no control character is kept (swarm K1 5)', async () => {
+    const bell = String.fromCharCode(7), nl = String.fromCharCode(10)
+    const resolving: AccountReader = { ...reader('https://pds.example.org'), async resolveDid() { return { problem: `wren-halvorsen.local answered 500${bell}${nl}and more` } } }
+    const r1 = await readAccountNotes(DID, { fetch: (() => { throw new Error('fetched') }) as never, reader: resolving }).then(() => '', e => String((e as Error).message))
+    expect(r1).toContain('its server answered 500')
+    expect(r1).not.toMatch(/wren|[\u0000-\u001f\u007f]/)
+    const asking: AccountReader = { ...reader('https://pds.example.org'), async json() { return { problem: `10.0.0.5 answered a redirect${bell}`, reason: 'redirect' } } }
+    const r2 = await readAccountNotes(DID, { fetch: (() => { throw new Error('fetched') }) as never, reader: asking }).then(() => '', e => String((e as Error).message))
+    expect(r2).toContain('its server answered a redirect')
+    expect(r2).not.toMatch(/10\.0\.0\.5|[\u0000-\u001f\u007f]/)
+    const fine: AccountReader = { ...reader('https://pds.example.org'), async json() { return { problem: 'pds.example.org answered 503', reason: 'status' } } }
+    expect(await readAccountNotes(DID, { fetch: (() => { throw new Error('fetched') }) as never, reader: fine }).then(() => '', e => String((e as Error).message))).toContain('pds.example.org answered 503')
+  })
 })

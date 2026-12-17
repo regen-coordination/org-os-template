@@ -93,7 +93,7 @@ describe('a board drawn only in a preview, and the collection starter reading th
     const said: string[] = []
     const pub = await buildWall(library(), only('true'), deps({ say: s => said.push(s) }))
     expect(pub.boards).toEqual([])
-    expect(said).toContain('“Its library” is drawn only in a preview: a public build leaves it out')
+    expect(said).toContain('board 1 is drawn only in a preview: a public build leaves it out')
     const pre = await buildWall(library(), only('true'), deps({ preview: true }))
     expect(pre.boards[0]!.shelves?.map(s => s.name)).toEqual(['Lower valley', 'Upper valley', 'Estuary'])
   })

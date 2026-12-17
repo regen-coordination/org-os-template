@@ -371,7 +371,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'collection'])
     expect(line).toBe('portals build tidepool --out site --names names.txt --preview')
     expect(code, said.err.join('\n')).toBe(0)
-    expect(said.err.some(l => /3 boards read the network's index, which this preview was not given \(--index\), and are left out: “Libraries in this collection”, “Notes”, “Cited”; a public build refuses them without it/.test(l)), said.err.join('\n')).toBe(true)
+    expect(said.err.some(l => /3 boards read the network's index, which this preview was not given \(--index\), and are left out: board 1, board 2, board 3; a public build refuses them without it/.test(l)), said.err.join('\n')).toBe(true)
     expect(said.out).toContain('Its boards that read the network\'s index are drawn with --index <the index folder>, which a public build needs.')
     for (const l of said.err.filter(x => x.startsWith('note: '))) expect(l.split('portals/tidepool.yaml').length - 1, `named once: ${l}`).toBeLessThanOrEqual(1)
     expect(said.err.some(l => l.startsWith('note: portals/tidepool.yaml: 3 boards read the network')), said.err.join('\n')).toBe(true)

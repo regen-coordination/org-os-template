@@ -89,6 +89,8 @@ function build(o: { extra?: Record<string, string> } = {}): string {
   return dir
 }
 const ABOUT = { name: 'Riverbend', description: 'An invented group\'s page.' }, AT = '2026-12-16T03:00:00.000Z'
+/** packTile's gate is required (0.4.1, swarm K1 2): these pack what an empty list would let through, a gate refusing nothing. */
+const PASS = async () => ({ notText: 0 })
 const listing = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort().map(f => [f, hex(readFileSync(f))])
 const load = (out: string) => (cid: string) => { try { return new Uint8Array(readFileSync(join(out, 'blobs', cid))) } catch { return undefined } }
 const written = (out: string) => JSON.parse(readFileSync(join(out, 'record.json'), 'utf8')) as TileRecord
@@ -96,7 +98,7 @@ const written = (out: string) => JSON.parse(readFileSync(join(out, 'record.json'
 describe('a page\'s static build as a Web Tile, written to a temp folder', () => {
   it('is one record: every file at its path, the page at /, each as a blob of its own bytes, the tile\'s CID computed', async () => {
     const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-'))
-    const got = await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
+    const got = await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }, PASS)
     const record = written(out)
     expect(record).toEqual(got.record)
     expect(record.$type).toBe(TILE_TYPE)
@@ -144,11 +146,11 @@ describe('a page\'s static build as a Web Tile, written to a temp folder', () =>
 
   it('leaves the build as it was, and writes only into an empty folder of its own', async () => {
     const dir = build(), before = listing(dir), out = mkdtempSync(join(tmpdir(), 'tile-out-'))
-    await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })
+    await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }, PASS)
     expect(listing(dir)).toEqual(before)
-    await expect(packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'not empty').rejects.toThrow(/empty/)
+    await expect(packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }, PASS), 'not empty').rejects.toThrow(/empty/)
     const inside = join(dir, 'tile'); mkdirSync(inside)
-    await expect(packTile(dir, inside, { entry: 'portal.html', about: ABOUT, createdAt: AT }), 'inside the build').rejects.toThrow(/inside/)
+    await expect(packTile(dir, inside, { entry: 'portal.html', about: ABOUT, createdAt: AT }, PASS), 'inside the build').rejects.toThrow(/inside/)
   })
 
   it('refuses a build it cannot carry whole: no page at its entry, a link to elsewhere, a file of no known kind, an address a tile cannot hold', () => {
@@ -171,7 +173,7 @@ describe('a page\'s static build as a Web Tile, written to a temp folder', () =>
 })
 
 describe('the check of a tile, against the MASL shape', () => {
-  const good = async () => { const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-')); return { record: (await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT })).record, out } }
+  const good = async () => { const dir = build(), out = mkdtempSync(join(tmpdir(), 'tile-out-')); return { record: (await packTile(dir, out, { entry: 'portal.html', about: ABOUT, createdAt: AT }, PASS)).record, out } }
   const bad = async (change: (r: TileRecord) => void) => { const { record, out } = await good(), copy = structuredClone(record); change(copy); return checkTile(copy, load(out)) }
 
   it('finds a tile with no page at /, a resource whose path is not one, a source that is not a blob, a content-encoding', async () => {
