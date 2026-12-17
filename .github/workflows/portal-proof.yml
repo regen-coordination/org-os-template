@@ -1,0 +1,114 @@
+# NEVER MERGE: proof-06-1, the byte proof for release/portals-06-1's first code (p7D, 17 Dec 2026 11:28Z): today's
+# fixtures built at 0.4.1's release commit (BASE, 802254ee) and at the tip must be identical in every file, NO allowance.
+# The tip adds a feed reader no board uses and lets repository be a list; a file written today names neither.
+#
+# NEVER MERGE: 0.4.1's byte proof against 0.4.0 (product architect, 17 Dec 2026: 'byte proof against 0.4.0 with each
+# difference NAMED'). The two invented pages in .github/portal-proof are built at the base named in BASE (0.4.0's
+# f4ee105f) and at the commit under this one, each from its own fresh install, and every file of the two builds is
+# compared; the tip is built twice as a control. Build only: no secret, no registry, nothing published, no address outside
+# GitHub and npm. proof-041-1 keeps NO allowance: it lists every file that differs and how, so each can be named; an
+# exact allowance for the named differences comes in the next number. Every build of the rkc page is handed the
+# fixture's empty leave-off list at both commits (gate-5's one named change, kept).
+name: Portal proof
+
+on:
+  push:
+    branches: ["release/proof-**"]
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Which two commits
+        run: |
+          base=$(tr -d '[:space:]' < .github/portal-proof/BASE)
+          tip=$(git rev-parse HEAD~1)
+          git merge-base --is-ancestor "$base" "$tip"
+          echo "base $base"; echo "tip  $tip"
+          echo "BASE=$base" >> "$GITHUB_ENV"; echo "TIP=$tip" >> "$GITHUB_ENV"
+
+      - name: Build the two pages at each commit
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          pages() {
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static --leave-off "$F/rkc/leave-off.json"
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net" --audience public --preview --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+            # 0.3.1 (p7D, 16 Dec 2026): the public pair, the gate, with no allowance at all
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc-pub" --audience public --static --leave-off "$F/rkc/leave-off.json"
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net-pub" --audience public --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          for c in "$BASE" "$TIP"; do
+            git worktree add --detach "/tmp/w-$c" "$c"
+            cd "/tmp/w-$c"
+            # the made-to-fail twin only (PROOF_FAULT set on its branch): one more word on the tip's pages, before the build
+            if [ -n "${PROOF_FAULT:-}" ] && [ "$c" = "$TIP" ]; then
+              sed -i "s/    record: 'The record', collections:/    record: 'The records', collections:/" packages/portals/src/words.ts
+              grep -q "record: 'The records'" packages/portals/src/words.ts || { echo "the fault was not made"; exit 1; }
+              echo "PROOF_FAULT: the tip's pages say 'The records'"
+            fi
+            npm ci --no-audit --no-fund
+            [ -f packages/portals/package-lock.json ] && npm ci --prefix packages/portals --no-audit --no-fund
+            npm ci --prefix packages/admin --no-audit --no-fund
+            cd packages/admin
+            npm run build
+            pages "$c"
+          done
+          pages again
+
+      - name: Compare every file's bytes
+        run: |
+          cd /tmp/out
+          bad=0
+          # 0.4.0 (LD-2026-084, one matcher, one gate; p7D): base 0.3.2. A page with no hit is not changed by the gate, so
+          # NO allowance in either pair: every file of the public pair (the gate) and of the preview pair, byte for byte.
+          for p in rkc net; do
+            for k in "-pub" ""; do
+              echo "== $p${k:-, preview}: $(find "$BASE-$p$k" -type f | wc -l) files at the base, $(find "$TIP-$p$k" -type f | wc -l) at the tip"
+              diff -r "$TIP-$p$k" "again-$p$k" > /dev/null || { echo "CONTROL FAILED: the tip's $p$k page differs from itself"; exit 1; }
+              if diff -rq "$BASE-$p$k" "$TIP-$p$k" > /dev/null; then echo "identical, every file, no allowance"; else echo "DIFFERENT: the $p$k page"; bad=1; fi
+            done
+          done
+          # 0.4.1: what differs, file by file, so each difference can be named (no allowance in this number)
+          for p in rkc net; do for k in "-pub" ""; do
+            diff -rq "$BASE-$p$k" "$TIP-$p$k" | sed "s|/tmp/out/||g" || true
+            for f in $(diff -rq "$BASE-$p$k" "$TIP-$p$k" | awk '/^Files/ {print $2}' | sed "s|^$BASE-$p$k/||"); do
+              echo "-- $p$k/$f: first difference"
+              cmp "$BASE-$p$k/$f" "$TIP-$p$k/$f" | head -1 || true
+              case "$f" in *.css|*.html|*.json|*.txt|_headers)
+                diff <(tr '>' '\n' < "$BASE-$p$k/$f") <(tr '>' '\n' < "$TIP-$p$k/$f") | head -40 | cut -c1-300 || true ;; esac
+            done
+          done; done
+          [ "$bad" = 0 ] || { echo "DIFFERENT: see above"; exit 1; }
+          sha256sum "$TIP-rkc/portal.html" "$TIP-net/portal.html" 2>/dev/null || true
+
+      - name: The gate meets a name only in the model, api/portal.json, at the tip (0.4.1, the Hub's look built in memory)
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          bash "$F/name-in-json.sh" "$F" "/tmp/w-$TIP/packages/admin" refused
+
+      - name: The design rows 1, 3, 10 and 24, drawn in Chrome at the tip (0.4.1)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/design-rows.mts
+
+      - name: A subject's tiles, drawn in Chrome at the tip (0.3.1, Catalunya 19 and 20)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/subject-tiles.mts
+
+      - name: The six starters under a path and at a root, drawn in Chrome at the tip (0.3.2)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/under-a-path.mts
