@@ -10,6 +10,7 @@ import { engineWriter } from '@org-os/portals/site'
 import { parseWallConfig, type WallConfig } from '@org-os/portals/shape'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { buildInMemory, sha256 } from '../../src/memory.ts'
+import { shippedOf } from '../../src/shipped.ts'
 import { DISK } from '../../src/disk.ts'
 import { nodeReached } from './graph.ts'
 import { mkdtempSync } from './made.ts'
@@ -132,5 +133,17 @@ boards:
     expect(nodeReached(ROOT, ['src/memory.ts']).tainted).toEqual([])
     const browser = await import('../../src/browser.ts') as Record<string, unknown>
     expect(typeof browser.buildInMemory).toBe('function')
+  })
+})
+
+describe('what the package ships, by hash (0.4.0, condition A)', () => {
+  it('every file the in-memory build marks as shipped is one the Hub\'s gate is handed, in each of the six looks', async () => {
+    const all = await shippedOf(asset)
+    for (const theme of ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']) {
+      const wall = parseWallConfig(`portal: 2\nstarter: project\ntheme: ${theme}\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: offer\n    source: { list: [{ title: Bring a bucket }] }\n`, 'tidepool')
+      const { shipped } = await buildInMemory({ wall, preview: false, fetch: offline, reader: {} as AccountReader, asset })
+      expect(shipped.size, theme).toBeGreaterThan(0)
+      for (const h of shipped) expect(all.has(h), `${theme}: ${h}`).toBe(true)
+    }
   })
 })

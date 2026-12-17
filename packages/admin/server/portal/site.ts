@@ -2,8 +2,11 @@
  *  checked (`sanitise`), and only then is anything written: a refused model leaves no files. The site is `out/site/`
  *  (every static file) with `out/functions/` beside it, because `wrangler pages deploy site` compiles Functions from
  *  `./functions` in its working directory, not from inside the directory it uploads. */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, extname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
+import { createRequire } from 'node:module'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { PortalPage } from '../../app/src/portal/PortalPage.tsx'
@@ -13,7 +16,7 @@ import { listPortals, readPortalConfig, readPortalFile, type Audience, type Port
 import type { WallConfig } from '@org-os/portals/shape'
 import { buildSite, type SiteWriter } from '@org-os/portals/build'
 import { keptAddress } from '@org-os/portals/discover'
-import { engineWriter, HEADERS, listFiles, ROBOTS, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
+import { engineWriter, gateSet, HEADERS, listFiles, ROBOTS, shippedOf, wellKnownOf, writeHead, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
 import { pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
@@ -203,7 +206,34 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
   return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings }
 }
 
-export async function buildPortalSite(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; /** Plain static files, for a public wall only: no Function beside the site, the page also as index.html. */ static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
+/** The engine's assets, as the package ships them: what the gate does not read, by hash (0.4.0, condition A). */
+const engineAsset = async (path: string): Promise<Uint8Array> => new Uint8Array(await readFile(createRequire(import.meta.url).resolve(`@org-os/portals/assets/${path}`)))
+const sha = async (b: Uint8Array): Promise<string> => createHash('sha256').update(b).digest('hex')
+let shippedOnce: Promise<Set<string>> | undefined
+
+/** Every build of the Hub passes one gate before anything of it is written (0.4.0, GATE.md part 4): it is made in a fresh
+ *  folder beside `out`, every file it can decode is read against the instance's people file (but what the packages and
+ *  the app ship, by hash), and only then is it moved into `out` in one move. A refused build leaves nothing, and an `out`
+ *  that is already there and not empty is refused, never replaced. */
+export async function buildPortalSite(opts: Parameters<typeof buildPortalSiteUngated>[0]): ReturnType<typeof buildPortalSiteUngated> {
+  const out = opts.out
+  if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`${out} is already there and not empty: a build is written into a folder of its own, so give it a new one, or empty it first`)
+  mkdirSync(dirname(out), { recursive: true })
+  const fresh = mkdtempSync(join(dirname(out), `.${basename(out)}-`))
+  try {
+    const built = await buildPortalSiteUngated({ ...opts, out: fresh })
+    const shipped = new Set(await (shippedOnce ??= shippedOf(engineAsset)))
+    if (existsSync(opts.appDist)) for (const rel of listFiles(opts.appDist)) shipped.add(await sha(readFileSync(join(opts.appDist, rel))))
+    const set = new Map(listFiles(fresh).map(rel => [rel, new Uint8Array(readFileSync(join(fresh, rel)))] as const))
+    const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)))
+    await gateSet(set, { check: (text, file) => check(text, file), sha256: sha, shipped })
+    if (existsSync(out)) rmdirSync(out)
+    renameSync(fresh, out)
+    return { ...built, out }
+  } catch (e) { rmSync(fresh, { recursive: true, force: true }); throw e }
+}
+
+async function buildPortalSiteUngated(opts: { repo: string; name?: string; config?: PortalConfig; audience: Audience; preview?: boolean; appDist: string; out: string; now?: string; fetch?: typeof fetch; index?: IndexReader; funding?: WallDeps['funding']; /** Plain static files, for a public wall only: no Function beside the site, the page also as index.html. */ static?: boolean }): Promise<{ out: string; files: string[]; stats: CleanStats; preview: boolean; config: PortalConfig | null; warnings: string[] }> {
   const { repo, audience } = opts
   const preview = opts.preview === true
   if (preview && audience !== 'public') throw new Error('a preview is a build of the public view only')

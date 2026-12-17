@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url'
 import type { SiteWriter } from './build.ts'
 import { fontsNamedIn, HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, shellOf, siteHeadOf, usedIn, WELL_KNOWN, WELL_KNOWN_HEADERS, writeHead, type SiteHead } from './siteCore.ts'
 
+// the one gate (0.4.0), for a builder that is not the engine's own (the Hub's)
+export { gateSet, GateRefusal, type GateOptions } from './gate.ts'
+export { shippedOf } from './shipped.ts'
 export { HEADERS, LICENCE_OF, ROBOTS, SHEETS, sheetAsWritten, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownElsewhereOf, wellKnownOf, writeHead, type SiteHead } from './siteCore.ts'
 
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))

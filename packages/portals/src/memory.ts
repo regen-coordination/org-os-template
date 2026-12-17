@@ -28,7 +28,10 @@ export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'rep
 export type NameFinder = ((text: string | undefined) => boolean) & { spans: (text: string) => [number, number][] }
 
 /** A page refused while it was drawn, with what it was drawn from: side by side reads it. */
-class Refused { constructor(readonly cause: unknown, readonly html: string, readonly model: WallModel, readonly parts: WallPart[]) {} }
+class Refused {
+  readonly cause: unknown; readonly html: string; readonly model: WallModel; readonly parts: WallPart[]
+  constructor(cause: unknown, html: string, model: WallModel, parts: WallPart[]) { this.cause = cause; this.html = html; this.model = model; this.parts = parts }
+}
 
 const fold = (t: string): string[] => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 const endsWith = (w: string[], end: string[]) => w.length >= end.length && end.every((x, k) => w[w.length - end.length + k] === x)
