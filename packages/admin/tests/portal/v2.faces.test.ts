@@ -11,6 +11,8 @@ import { parseWallConfig } from '@org-os/portals/shape'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+/** Nobody has asked to be left off: an empty list is a list (0.4.0, swarm C1 F1: a build for anyone needs one). */
+const NOBODY = { dids: [] as string[], sites: [] as string[] }
 
 /** wall6 (the operator, 7 Dec 2026, "yes, your recs to all"): in the six themes a Collections board opens on a row of
  *  tiles for each subject, and each tile has the face of its note's kind: an entry, a claim, a lineage, a signal, or a
@@ -29,7 +31,7 @@ const COLLECTIONS = (variant = '') => `  - kind: collections\n${variant ? `    v
 const file = (o: { theme?: string; notes?: string; variant?: string } = {}) =>
   `portal: 2\nstarter: network\ntheme: ${o.theme ?? 'meadow'}\ncopy: { title: T, headline: "What groups know, each in its own place." }\n${o.notes ?? NOTES}boards:\n${COLLECTIONS(o.variant)}`
 function instance() { const r = mkdtempSync(join(tmpdir(), 'portal-face-')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(r, 'people.yaml'), 'people: []\n'); return r }
-const wall = (t: string) => buildWall(instance(), parseWallConfig(t, 'x'), { fetch: offline })
+const wall = (t: string) => buildWall(instance(), parseWallConfig(t, 'x'), { leaveOff: NOBODY, fetch: offline })
 const page = async (t: string) => renderToString(createElement(WallPage, { model: await wall(t) })).replace(/<!-- -->/g, '')
 const pane = (h: string, v: string) => { const at = h.indexOf(`data-variant="${v}"`), next = h.indexOf('data-variant="', at + 1), end = h.indexOf('</details>', at); return at < 0 ? '' : h.slice(at, next > 0 && next < end ? next : end) }
 /** Each tile's face, in order: its classes and what it holds. */
@@ -113,7 +115,7 @@ describe('wall6: a network\'s collections, read from the index, open on tiles wi
     writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Birch', did: B }], files }))
     return openIndex(dir, { leaveOff: { dids: [], sites: [], checked: [] } as never })
   }
-  const net = (theme = 'atlas') => buildWall(instance(), parseWallConfig(`portal: 2\nstarter: network\ntheme: ${theme}\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 1, limit: 10 } } }\n`, 'x'), { fetch: offline, index: reading() })
+  const net = (theme = 'atlas') => buildWall(instance(), parseWallConfig(`portal: 2\nstarter: network\ntheme: ${theme}\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 1, limit: 10 } } }\n`, 'x'), { leaveOff: NOBODY, fetch: offline, index: reading() })
   it('in the six themes it opens on its tiles; elsewhere as it did', async () => {
     for (const t of ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi']) expect((await net(t)).boards[0]!.variant, t).toBe('tiles')
     expect((await net('plain')).boards[0]!.variant).toBe('rows')

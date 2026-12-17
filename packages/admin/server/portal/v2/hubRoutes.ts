@@ -86,7 +86,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   // what a wall reads, opened again when the list of who asked to be left off changed: nobody waits for a restart to be left off
   let opened: { key: string; of: WallReads } | undefined
   const sources = (): { fetch: typeof fetch } & WallReads => {
-    if (!deps.open) return { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}) }
+    if (!deps.open) return { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}), ...(deps.leaveOff ? { leaveOff: deps.leaveOff } : {}) }
     const file = listFile(place)
     let key = 'none'
     if (file !== undefined) { try { const st = statSync(file); key = `${file} ${st.ino} ${st.mtimeMs} ${st.size}` } catch { key = `${file} gone` } }

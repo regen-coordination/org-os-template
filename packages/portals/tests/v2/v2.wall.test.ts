@@ -70,8 +70,8 @@ describe('the engine\'s wall and its name check', () => {
 
   it('a caveat in the file that the check refuses stops the build; one it lets through does not', async () => {
     const shelves = (caveat: string) => parseWallConfig(`portal: 2\nstarter: network\ntheme: meadow\ncopy: { title: T, headline: H. }\nshelves: ${JSON.stringify([{ name: 'Soil', notes: [{ title: 'Soil notes', library: 'Example Library', how: 'site', read: '2026-11-28', href: 'https://library.example.org/soil', caveat }] }])}\nboards:\n  - { kind: collections, source: { shelves: true } }\n`, 'x')
-    await expect(buildWall(repo(), shelves('Read with Ada Quillfeather.'), deps({ names: () => noAda }))).rejects.toThrow('a note\'s caveat names somebody, or states an amount: it is not shown')
-    await expect(buildWall(repo(), shelves('Read from one farm only.'), deps({ names: () => noAda }))).resolves.toBeDefined()
+    await expect(buildWall(repo(), shelves('Read with Ada Quillfeather.'), deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } }))).rejects.toThrow('a note\'s caveat names somebody, or states an amount: it is not shown')
+    await expect(buildWall(repo(), shelves('Read from one farm only.'), deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } }))).resolves.toBeDefined()
   })
 })
 
@@ -88,8 +88,11 @@ describe('the list of who asked to be left off, given with no index (A LEAVE-OFF
     expect(drawn).toContain('Kelp notes')
     expect(drawn).not.toContain('Marsh notes')
     expect(drawn).not.toContain('Reed notes')
-    const all = JSON.stringify(await buildWall(repo(), w, deps({ names: () => noAda })))
-    expect(all).toContain('Marsh notes')
+    // no audience said is for anyone (WallDeps.audience): with no list, it is refused as a public build is (swarm C1, F1)
+    await expect(buildWall(repo(), w, deps({ names: () => noAda }))).rejects.toThrow('needs the list of who asked to be left off')
+    const unfiltered = JSON.stringify(await buildWall(repo(), w, deps({ names: () => noAda, leaveOff: { dids: [], sites: [] } })))
+    expect(unfiltered).toContain('Marsh notes')
+    expect(unfiltered).toContain('Reed notes')
   })
   it('a runs board\'s read item beside it, at a listed address, is not drawn', async () => {
     const w = parseWallConfig('portal: 2\nstarter: network\ntheme: atlas\ncopy: { title: T, headline: H. }\nboards:\n  - kind: runs\n    source: { list: [{ title: Tide Board }] }\n    alongside:\n      - { title: Kelp App, href: "https://kelp.example", read: "2026-12-01" }\n      - { title: Marsh App, href: "https://marsh.example", read: "2026-12-01" }\n', 'x')

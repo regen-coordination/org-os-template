@@ -29,7 +29,7 @@ account, which org-os publishes.
 `names.txt` holds one name or @handle a line that nothing the build writes may show. It stays on this machine and is never
 copied into the build; an empty file checks against none. `new` does not write it. A name and an @handle are looked for
 in what a note shows and in every file of the build, but two kinds: the package's own files (its sheets, fonts and
-scripts, known by their sha256) are not read again, and a file that is not text (a picture, a group's own font) is not
+scripts, known by their sha256; in the org-os Hub's build, the Hub's own app files too) are not read again, and a file that is not text (a picture, a group's own font) is not
 read but counted, and the build's line says how many (`portals build`'s line and the Hub's build's; not yet the tile's,
 the Hub's publishing or its screen). Whoever the page is meant to name, the group itself included, is
 left off the list: the file has no line that allows a name. A page the names check refuses says which line of the list

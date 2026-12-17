@@ -13,6 +13,8 @@ import { layTies } from '@org-os/portals/page/ties'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+/** Nobody has asked to be left off: an empty list is a list (0.4.0, swarm C1 F1: a build for anyone needs one). */
+const NOBODY = { dids: [] as string[], sites: [] as string[] }
 
 // What was asked for on 29 Nov 2026 (LD-2026-067) on comparing the built pages with wall5: the graph of how groups are tied (from the link
 // records groups publish, and from nothing else), the Record's filter and side column, the commons' Record eight at a time, and
@@ -34,7 +36,7 @@ function reading(o: { rec?: object; readAt?: string; certAt?: string; links?: Li
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
 const instance = (people = '[]') => { const r = mkdtempSync(join(tmpdir(), 'portal-fi-')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: people.yaml }\n'); writeFileSync(join(r, 'people.yaml'), `people: ${people}\n`); return r }
 const cfg = (boards: string, o: { theme?: string; top?: string } = {}) => parseWallConfig(`portal: 2\nstarter: network\ntheme: ${o.theme ?? 'atlas'}\ncopy: { title: T, headline: H. }\n${o.top ?? ''}boards:\n${boards}`, 'x')
-const build = (boards: string, o: { theme?: string; top?: string; index?: ReturnType<typeof reading>; people?: string; empty?: (h: string) => void } = {}) => buildWall(instance(o.people), cfg(boards, o), { fetch: offline, index: o.index ?? reading(), ...(o.empty ? { empty: o.empty } : {}) })
+const build = (boards: string, o: { theme?: string; top?: string; index?: ReturnType<typeof reading>; people?: string; empty?: (h: string) => void } = {}) => buildWall(instance(o.people), cfg(boards, o), { leaveOff: NOBODY, fetch: offline, index: o.index ?? reading(), ...(o.empty ? { empty: o.empty } : {}) })
 const html = (m: WallModel) => renderToString(createElement(WallPage, { model: m })).replaceAll('<!-- -->', '')
 /** One drawing of a page that has one board. */
 const pane = (h: string, v: string) => { const i = h.indexOf(`wall-pane-${v}"`); expect(i, v).toBeGreaterThan(0); const j = h.indexOf('wall-pane wall-pane-', i + 10), c = h.indexOf('<aside class="wall-card"', i); return h.slice(i, j >= 0 ? j : c >= 0 ? c : h.indexOf('</main>', i)) }

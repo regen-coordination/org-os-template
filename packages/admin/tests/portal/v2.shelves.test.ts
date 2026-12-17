@@ -9,6 +9,8 @@ import { LOOK_THEMES, variantsOf, type WallModel } from '@org-os/portals/model'
 import { drawsReadGroups, parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+/** Nobody has asked to be left off: an empty list is a list (0.4.0, swarm C1 F1: a build for anyone needs one). */
+const NOBODY = { dids: [] as string[], sites: [] as string[] }
 
 // A commons' wall, as decided on 29 Nov 2026 (spec 2026-11-29 §9, LD-2026-061): ONE Collections board holds every subject, each
 // with its left column (the subject, how many notes, the libraries they were read from); rows by default; a Record of the
@@ -24,7 +26,7 @@ const cfg = (o = {}) => parseWallConfig(yaml(o), 'x')
 const PEOPLE = 'people: []\n'
 const repo = (people = PEOPLE) => { const r = mkdtempSync(join(tmpdir(), 'portal-shelves-')); mkdirSync(join(r, 'private')); writeFileSync(join(r, 'kms.yaml'), 'portal: { people: private/people.yaml }\n'); writeFileSync(join(r, 'private', 'people.yaml'), people); return r }
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch
-const build = async (o = {}, people?: string) => buildWall(repo(people), cfg(o), { fetch: offline })
+const build = async (o = {}, people?: string) => buildWall(repo(people), cfg(o), { leaveOff: NOBODY, fetch: offline })
 const html = (m: WallModel) => renderToString(createElement(WallPage, { model: m })).replaceAll('<!-- -->', '')
 const board = async (kind: 'collections' | 'record', o = {}) => (await build(o)).boards.find(b => b.kind === kind)!
 
@@ -113,12 +115,12 @@ describe('the Record of the notes behind them', () => {
 describe('the keeper\'s leave-off list', () => {
   const index = (off: (h: string) => boolean) => Object.assign(() => [], { leftOff: true as const, off }) as never
   it('a note at an address it names is drawn nowhere and counted nowhere', async () => {
-    const m = await buildWall(repo(), cfg({ opening: 'boards' }), { fetch: offline, index: index(h => h === 'https://reed.example/note') })
+    const m = await buildWall(repo(), cfg({ opening: 'boards' }), { leaveOff: NOBODY, fetch: offline, index: index(h => h === 'https://reed.example/note') })
     const said = html(m) + JSON.stringify(m); for (const t of ['What a place is', 'Is yours ready', 'A pool for tools']) expect(said, t).not.toContain(t)
     expect(m.boards[0]!.items.map(i => i.title)).toEqual(['Founding team', 'Four ways to fund']); expect(m.opening![0]!.text).toBe('2 notes from 1 library, each in its own place.')
   })
   it('where it can\'t be told, the build stops, and nothing is drawn', async () => {
-    await expect(buildWall(repo(), cfg(), { fetch: offline, index: index(() => { throw new Error('the leave-off list: entry 1') }) })).rejects.toThrow('entry 1')
+    await expect(buildWall(repo(), cfg(), { leaveOff: NOBODY, fetch: offline, index: index(() => { throw new Error('the leave-off list: entry 1') }) })).rejects.toThrow('entry 1')
   })
   it('no list, nothing is left off', async () => { expect((await build()).boards[0]!.items).toHaveLength(5) })
 })
@@ -147,5 +149,5 @@ describe('the counts at the top', () => {
 })
 
 describe('a wall that has no shelves', () => {
-  it('draws collections and record as before', async () => { const m = await buildWall(repo(), parseWallConfig('portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: links, source: { list: [{ title: A }] } }\n', 'x'), { fetch: offline }); expect(m.boards[0]).not.toHaveProperty('shelves') })
+  it('draws collections and record as before', async () => { const m = await buildWall(repo(), parseWallConfig('portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: links, source: { list: [{ title: A }] } }\n', 'x'), { leaveOff: NOBODY, fetch: offline }); expect(m.boards[0]).not.toHaveProperty('shelves') })
 })

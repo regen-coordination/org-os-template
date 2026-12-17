@@ -10,6 +10,8 @@ import { WallPage } from '@org-os/portals/page/WallPage'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+/** Nobody has asked to be left off: an empty list is a list (0.4.0, swarm C1 F1: a build for anyone needs one). */
+const NOBODY = { dids: [] as string[], sites: [] as string[] }
 
 /** Search first, the drawing later (Luiz, 2 Dec 2026; spec 2026-11-29-portal-screen-design §12, 4): C2, a table narrowed by
  *  subject and kind, with no script. On a group's own library it holds all its notes; on a page of other groups' notes, only
@@ -40,7 +42,7 @@ const SHELVES = [
   { name: 'Water', notes: [{ title: 'Water one', library: 'Alder', how: 'site', read: '2026-11-28', href: 'https://alder.example/3' }] },
 ]
 const wall = (board: string, o: { theme?: string; shelves?: unknown } = {}) => `portal: 2\nstarter: network\ntheme: ${o.theme ?? 'atlas'}\ncopy: { title: T, headline: H. }\n${o.shelves ? `shelves: ${JSON.stringify(o.shelves)}\n` : ''}boards:\n${board}`
-const model = (r: string, text: string) => buildWall(r, parseWallConfig(text, 'x'), { fetch: offline })
+const model = (r: string, text: string) => buildWall(r, parseWallConfig(text, 'x'), { leaveOff: NOBODY, fetch: offline })
 const html = async (r: string, text: string) => renderToString(createElement(WallPage, { model: await model(r, text) })).replace(/<!-- -->/g, '')
 /** The table's rows, in order, as the words of their cells. */
 const rows = (h: string) => [...(/<div class="wall-pane wall-pane-table"[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(h)?.[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(m => [...m[1]!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(c => c[1]!.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, '').trim()))

@@ -59,7 +59,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   address and its account) and a runs board's read items beside it; in the command, the page made in memory and the Hub.
 - Changed: a public build of a page that draws groups read from their pages (a list's read items, a shelf's notes, a runs
   board's read items beside it) is refused without a leave-off list, nothing written; an empty list is a list, saying
-  nobody has asked. A preview is built as before.
+  nobody has asked. A preview is built as before. A wall built with no audience said is for anyone, and is refused the
+  same way (swarm C1, F1); the Hub's wall routes, mounted with a list and no way to open one, hand the list on (F2).
 
 ### The portals engine 0.3.2: a page hosted below a domain's root is drawn
 
