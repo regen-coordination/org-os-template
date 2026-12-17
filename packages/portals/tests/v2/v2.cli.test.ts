@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -259,6 +260,44 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     return { code, said, line }
   }
 
+  describe('a picture the file names is carried into the build, through the gate (6.2)', () => {
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+    const FILE = (image: string) => `portal: 2\nstarter: group\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: picture\n    source: { list: [{ image: "${image}", caption: The north beds in spring. }] }\n`
+    const folder = (image: string, bytes?: Uint8Array) => {
+      const d = empty(); mkdirSync(join(d, 'portals')); mkdirSync(join(d, 'pictures'))
+      writeFileSync(join(d, 'portals', 'tidepool.yaml'), FILE(image)); writeFileSync(join(d, 'names.txt'), '')
+      if (bytes) writeFileSync(join(d, image), bytes)
+      return d
+    }
+    const build = async (d: string) => { const { io: o, said } = io(d); const code = await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt'], o); return { code, said } }
+    it('the copy is in the build, named by the sha256 of its bytes, the page names it, and the build line counts it as not read', async () => {
+      const d = folder('pictures/garden.png', PNG), { code, said } = await build(d)
+      expect(code, said.err.join('\n')).toBe(0)
+      const sha = createHash('sha256').update(PNG).digest('hex')
+      expect(readFileSync(join(d, 'out', 'site', 'previews', `${sha}.png`))).toEqual(Buffer.from(PNG))
+      const page = readFileSync(join(d, 'out', 'site', 'index.html'), 'utf8')
+      expect(page).toContain(`src="previews/${sha}.png"`)
+      expect(page).not.toContain('pictures/garden.png')
+      expect(said.out).toContain('1 file not read by the names check: it is not text (a picture, or words in another encoding)')
+    })
+    it('a missing file, one whose bytes are no picture, and one over the bound are each refused at the file\'s line, nothing written', async () => {
+      const over = new Uint8Array(512 * 1024 + 1); over.set(PNG)
+      for (const [d, why] of [[folder('pictures/garden.png'), 'cannot be read'], [folder('pictures/garden.png', new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>')), 'not a png'], [folder('pictures/garden.png', over), 'more than']] as const) {
+        const { code, said } = await build(d)
+        expect(code, why).toBe(1)
+        expect(said.err.join('\n'), why).toContain('boards[0].source.list[0].image')
+        expect(said.err.join('\n'), why).toContain(why)
+        expect(existsSync(join(d, 'out', 'site')), why).toBe(false)
+      }
+    })
+    it('an svg and a path out of the folder are refused when the file is read', async () => {
+      for (const [image, why] of [['pictures/garden.svg', 'never .svg'], ['../garden.png', 'must be a path inside the repo']] as const) {
+        const { code, said } = await build(folder(image))
+        expect(code, image).toBe(1)
+        expect(said.err.join('\n'), image).toContain(why)
+      }
+    })
+  })
   it('the command passes the build its day: a calendar counts what is coming from today, not the machine\'s clock (6.3)', async () => {
     const d = empty(); mkdirSync(join(d, 'portals'))
     writeFileSync(join(d, 'portals', 'tidepool.yaml'), 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: calendar\n    source: { calendar: "https://cal.tidepool.example/a.ics" }\n')

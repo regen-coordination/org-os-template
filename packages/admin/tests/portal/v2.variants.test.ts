@@ -80,6 +80,11 @@ describe('a board is framed, folds and switches', () => {
     for (const k of ['list', 'cards', 'offer', 'joining', 'runs']) expect(main(await html(`  - kind: ${k}\n    source: { list: [{ title: The title, text: The text }] }`)), k).toEqual(['The title'])
     expect(main(await html(LINKS))).toEqual(['One', 'Two'])
   })
+  it('the live draw reads no file: a picture board draws its caption and no picture (6.2)', async () => {
+    const h = await html('  - kind: picture\n    source: { list: [{ image: pictures/beds.png, caption: The north beds in spring. }] }')
+    expect(h).toContain('The north beds in spring.')
+    expect(h).not.toMatch(/<img/)
+  })
   it('a row a portal file wrote leads with its title on every kind whose rows lead with the text, the text under it (6.1)', async () => {
     const sub = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-s"[^>]*>([^<]*)</g)].map(m => m[1])
     const main = (h: string) => [...pane(h, 'rows').matchAll(/class="portal-row-t"[^>]*>([^<]*)</g)].map(m => m[1])

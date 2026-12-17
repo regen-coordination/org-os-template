@@ -10,7 +10,7 @@ import { isNoteItem, recordAddressOf } from './membrane.ts'
 import type { WallModel } from './model.ts'
 import { wearDiscover } from './discover.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
-import { boardPageOf, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
+import { boardPageOf, ownPicturesOver, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
 export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'repo'> {
   /** The folder the wall's own files are read from, where `disk` is handed in; none in a browser. */
@@ -97,7 +97,9 @@ async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>, left: Set<s
   // what the package ships, as this build writes it: the gate does not read a file whose bytes hash to one of these (0.4.0, A)
   const ship = async (path: string, data: string | Uint8Array) => { const bytes = typeof data === 'string' ? utf8.encode(data) : data; shipped.add(await sha256(bytes)); files.set(path, bytes) }
   const pictures = picturesOver(b.reader, { fetch: b.fetch }, sha256)
-  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(apart.size > 0 ? { apart, apartLeft: left } : {}), ...(pictures.picture ? { picture: pictures.picture } : {}) })
+  // a picture the file names, where the build reads a folder (the command's); a browser's reads none, and draws the caption
+  const own = b.disk && b.repo !== undefined ? ownPicturesOver(b.disk, b.repo, sha256) : undefined
+  const { model, parts, bare } = await readSite({ ...b, repo: b.repo ?? '', audience: 'public', leaveUnindexed: true, ...(apart.size > 0 ? { apart, apartLeft: left } : {}), ...(pictures.picture ? { picture: pictures.picture } : {}), ...(own ? { ownPicture: own.ownPicture } : {}) })
   const checked = (html: string, file: string) => { try { check(html, file) } catch (e) { throw new Refused(e, html, model, parts) } }
   const body = drawWall(model)
   // the page in its frame, its head written, checked before anything of it is kept
@@ -112,6 +114,7 @@ async function buildOnce(b: MemoryBuild, apart: ReadonlySet<string>, left: Set<s
   if (wellKnown !== undefined) put(WELL_KNOWN, wellKnown)
   put('robots.txt', ROBOTS[kept])
   for (const [path, bytes] of pictures.files) put(path, bytes)
+  for (const [path, bytes] of own?.files ?? []) put(path, bytes)
   if (pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
   if (loadsGlobe(body)) await ship(GLOBE_PATH, await b.asset('wall-globe.js'))
   // the look: its sheet, the theme's fonts, and the page named with both

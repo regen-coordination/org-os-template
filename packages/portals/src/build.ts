@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import type { WallConfig } from './shape.ts'
 import type { WallDeps } from './wall.ts'
 import { DISK } from './disk.ts'
-import { boardPageOf, headOf, picturesLeft, picturesOver, readSite, warningsOf } from './siteCore.ts'
+import { boardPageOf, headOf, ownPicturesOver, picturesLeft, picturesOver, readSite, warningsOf } from './siteCore.ts'
 import { drawBoard, drawWall } from './page/draw.ts'
 import { GLOBE_PATH, globeScript, loadsGlobe } from './globe.ts'
 import { isLook, wearLook } from './look.ts'
@@ -56,13 +56,17 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
   const { repo, wall, audience, writer } = b
   // only the static build has pictures; a reader that cannot read bytes gives none
   const pictures = b.static ? picturesOf(b.reader, { fetch: b.fetch }) : undefined
-  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, disk: DISK, ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
+  // a picture the file names, from the folder (0.4.1): every disk build carries it, static or served
+  const own = ownPicturesOver(DISK, repo, async bytes => createHash('sha256').update(bytes).digest('hex'))
+  const { model, parts, bare } = await readSite({ repo, wall, audience, preview: b.preview, fetch: b.fetch, reader: b.reader, disk: DISK, ownPicture: own.ownPicture, ...(b.names ? { names: b.names } : {}), ...(b.index ? { index: b.index } : {}), ...(b.funding ? { funding: b.funding } : {}), ...(pictures?.picture ? { picture: pictures.picture } : {}), ...(b.leaveUnindexed ? { leaveUnindexed: true as const } : {}) })
   const json = JSON.stringify(model, null, 2)
   const body = drawWall(model)
   const head = headOf(wall)
   writer.page({ json, head, body, realm: `${wall.copy.title} portal` })
   const site = join(b.out, 'site')
   pictures?.write(site)
+  if (own.files.size) mkdirSync(join(site, 'previews'), { recursive: true })
+  for (const [path, bytes] of own.files) writeFileSync(join(site, path), bytes)
   if (pictures && pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
   if (loadsGlobe(body)) { mkdirSync(join(site, 'assets'), { recursive: true }); writeFileSync(join(site, GLOBE_PATH), globeScript()) }
   if (isLook(wall.theme)) wearLook(b.out, wall.theme, wall.mode)

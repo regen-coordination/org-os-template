@@ -3,7 +3,7 @@
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, type AccountReads, type Shelf, type WallConfig } from './shape.ts'
+import { drawsReadGroups, type AccountReads, type ListItem, type Shelf, type WallConfig } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
@@ -33,6 +33,9 @@ export interface DiskSources {
   /** What the library read told of each item it gave: its kind and subject. */
   ownFacts(it: object): { kind?: string; subject?: string }
   readMembers(repo: string, name: string): Admitted<WallItem>[]
+  /** A file of the folder, by its path there: its bytes; 'outside' where it resolves out of the folder; nothing where it
+   *  is not there (0.4.1, a picture the file names). */
+  readFile(repo: string, rel: string): Uint8Array | 'outside' | undefined
 }
 
 export interface WallDeps {
@@ -73,6 +76,10 @@ export interface WallDeps {
   /** A dataset's picture, for the static build only (line e, phase B): asked of each item a board draws that has one, it
    *  answers the path of the copy it made in the build, or nothing. Not given (the Hub's live draw), no item has a picture. */
   picture?: (preview: { url: string; mimeType: string }) => Promise<string | undefined>
+  /** A picture the portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): answers
+   *  the path of its copy in the build, or throws at the file's line (`at`). Not given (a browser, the Hub's live draw), the
+   *  caption is drawn and no picture. */
+  ownPicture?: (rel: string, at: string) => Promise<string>
   /** The words to draw in, handed in whole by whoever builds (a test of the words, p7D 16 Dec 2026): otherwise the file's
    *  `lang`, else English. A file's language is only ever one the engine has words in (shape.ts). */
   words?: Words
@@ -399,6 +406,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // a caveat is the page's own words about a note: like a title, it names nobody who has not said yes, and no amount
   for (const n of (config.shelves ?? []).flatMap(x => x.notes)) if (n.caveat && (!(may ??= nameCheck())(n.caveat) || statesAmount(n.caveat))) throw new PortalConfigError(`${config.file}: a note's caveat names somebody, or states an amount: it is not shown`)
   const leftUnindexed: string[] = []
+  // a written item's picture: carried into a build that writes files, or left out where none is (the caption stays)
+  const pictured = (list: ListItem[], at: string) => Promise.all(list.map(async (i, j) => i.image === undefined ? i
+    : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
   for (const b of config.boards) {
     // a board drawn only in a preview (item J): a public build leaves it out before its source is read, and says so
     if (b.preview && !deps.preview) { deps.say?.(`“${b.heading ?? H[b.kind]}” is drawn only in a preview: a public build leaves it out`); continue }
@@ -429,7 +439,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (folder && !disk) { deps.say?.(`"${base.heading}" reads an org-os folder's own files, which this build reads none of, and is left out of the page`); continue }
     if ('development' in s && !disk!.hasDevelopment(repo)) { deps.say?.(`"${base.heading}" reads data/development.yaml, which this folder does not hold, and is left out of the page`); continue }
     if ('development' in s) board = { ...base, items: [], standing: disk!.readDevelopment(repo, s.development), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
-    else if ('list' in s) board = { ...base, items: readList({ list: s.list.filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
+    else if ('list' in s) board = { ...base, items: readList({ list: (await pictured(s.list, `${config.file}: boards[${config.boards.indexOf(b)}].source.list`)).filter(i => !(i.read && i.href && deps.index?.off?.(i.href))).map(i => b.begin && i.href ? { ...i, begin: beginAt(b.begin, i.href) } : i) }, W), ...(b.alongside ? { alongside: readList({ list: b.alongside }, W) } : {}), ...(b.today ? { today: b.today } : {}), ...(b.next ? { next: b.next } : {}) }
     else if ('repository' in s) board = { ...base, items: await readRepository(s.repository, deps.fetch, W) }
     else if ('shelves' in s) board = { ...base, ...(b.kind === 'collections' && b.variant === undefined && !look && variantsOf(b.kind, config.theme).includes('rows') ? { variant: 'rows' } : {}), items: noAmounts(readShelves(W, config.shelves!, b.kind as 'collections' | 'record', deps.index)) }
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
