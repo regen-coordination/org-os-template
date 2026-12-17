@@ -27,7 +27,7 @@ function instance(people?: string) {
 const app = (repo: string) => {
   const a = new Hono()
   a.onError((err, c) => c.json({ error: err.message }, err instanceof HttpError ? err.status as 400 : 500))
-  mountWalls(a, { repo, appDist: mkdtempSync(join(tmpdir(), 'portal-app-')), fetch: offline })
+  mountWalls(a, { repo, appDist: mkdtempSync(join(tmpdir(), 'portal-app-')), fetch: offline, lookup: async () => ['93.184.216.34'] })
   return a
 }
 const SAID = 'Nothing on this preview was checked for names: this instance has no people file (kms.yaml portal.people). A build that leaves the Hub is refused until it has one; an empty file is a list.'
@@ -45,9 +45,9 @@ describe('a Hub with no people file', () => {
   })
   it('a build that leaves the Hub is refused, in the portals command\'s sentence, and with an empty people file it is built', async () => {
     const none = instance(), out = mkdtempSync(join(tmpdir(), 'portal-nopeople-out-'))
-    await expect(dryRunWall({ repo: none, name: 'kiln', appDist: out, out, fetch: offline })).rejects.toThrow(/a board here draws notes or records people wrote \(repository\), and this build was given no names list to check them against: nothing is read\. Build with one; an empty list is a list/)
+    await expect(dryRunWall({ repo: none, name: 'kiln', appDist: out, out, fetch: offline, lookup: async () => ['93.184.216.34'] })).rejects.toThrow(/a board here draws notes or records people wrote \(repository\), and this build was given no names list to check them against: nothing is read\. Build with one; an empty list is a list/)
     const empty = instance('people: []\n'), out2 = mkdtempSync(join(tmpdir(), 'portal-nopeople-out-'))
-    const staged = await dryRunWall({ repo: empty, name: 'kiln', appDist: out2, out: out2, fetch: offline })
+    const staged = await dryRunWall({ repo: empty, name: 'kiln', appDist: out2, out: out2, fetch: offline, lookup: async () => ['93.184.216.34'] })
     expect(staged.total.files).toBeGreaterThan(0)
   })
 })

@@ -13,6 +13,7 @@ import { openFunding } from '@org-os/portals/sources/funding'
 import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
+const PUBLIC = async () => ['93.184.216.34']
 const again = (c: ReturnType<typeof parseWallConfig>) => parseWallConfig(wallText(c), c.name)
 function fake(routes: Record<string, { status: number; body: unknown }>) {
   const seen: { url: string; auth: string | null }[] = []
@@ -54,7 +55,7 @@ describe('the calendar source', () => {
   it('parses events', () => expect(parseIcs(ICS)[1]).toEqual({ summary: 'Seed-cleaning day, Hillside', start: '2026-12-06' }))
   it('reads what is coming, soonest first, with no credentials', async () => {
     const { f, seen } = fake({ 'https://cal.example/a.ics': { status: 200, body: ICS } })
-    const items = await readCalendar('https://cal.example/a.ics', f, new Date('2026-11-28T00:00:00Z'))
+    const items = await readCalendar('https://cal.example/a.ics', ACCOUNT_READER, { fetch: f, lookup: PUBLIC }, new Date('2026-11-28T00:00:00Z'))
     expect(items).toEqual([{ title: 'Network call', date: '2026-12-02', href: 'https://meet.example/x' }, { title: 'Seed-cleaning day, Hillside', date: '2026-12-06' }])
     expect(JSON.stringify(items)).not.toContain(M)
     expect(seen[0]!.auth).toBeNull()
@@ -62,7 +63,7 @@ describe('the calendar source', () => {
   const FIVE = ['BEGIN:VCALENDAR', ...['20261130', '20261201', '20261203', '20261205', '20261207', '20261209'].flatMap((d, i) => ['BEGIN:VEVENT', `SUMMARY:Event ${i}`, `DTSTART;VALUE=DATE:${d}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n')
   const calWall = (source: string) => parseWallConfig(`portal: 2\nstarter: network\ntheme: plain\ncopy: { title: T, headline: H. }\nboards:\n  - kind: calendar\n    source: ${source}\n`, 'x')
   const calRepo = () => { const r = mkdtempSync(join(tmpdir(), 'portal-cal-')); mkdirSync(join(r, 'portals')); return r }
-  const drawn = async (source: string, today?: string) => (await buildWall(calRepo(), calWall(source), { fetch: fake({ 'https://cal.example/a.ics': { status: 200, body: FIVE } }).f, ...(today ? { today } : {}) })).boards[0]?.items.map(i => i.title)
+  const drawn = async (source: string, today?: string) => (await buildWall(calRepo(), calWall(source), { fetch: fake({ 'https://cal.example/a.ics': { status: 200, body: FIVE } }).f, lookup: PUBLIC, ...(today ? { today } : {}) })).boards[0]?.items.map(i => i.title)
   it('a calendar board takes a limit, spelled as every other source spells it; ten stays the default (6.3)', async () => {
     expect(await drawn('{ calendar: { url: "https://cal.example/a.ics", limit: 3 } }', '2026-12-01')).toEqual(['Event 1', 'Event 2', 'Event 3'])
     expect(await drawn('{ calendar: "https://cal.example/a.ics" }', '2026-12-01')).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5'])
@@ -78,7 +79,13 @@ describe('the calendar source', () => {
     } finally { vi.useRealTimers() }
   })
   it('a calendar that does not answer stops the build', async () =>
-    await expect(readCalendar('https://cal.example/private.ics', fake({}).f)).rejects.toThrow('answered 404'))
+    await expect(readCalendar('https://cal.example/private.ics', ACCOUNT_READER, { fetch: fake({}).f, lookup: PUBLIC })).rejects.toThrow('answered 404'))
+  it('a calendar is read through the guarded reader: a private host, a redirect and an answer over the bound are refused (0.4.1, item 1)', async () => {
+    const at = (body: unknown, status = 200, headers: Record<string, string> = {}) => (async () => new Response(body as BodyInit, { status, headers })) as unknown as typeof fetch
+    await expect(readCalendar('https://cal.example/a.ics', ACCOUNT_READER, { fetch: at(ICS), lookup: async () => ['10.0.0.7'] })).rejects.toThrow('calendar https://cal.example/a.ics')
+    await expect(readCalendar('https://cal.example/a.ics', ACCOUNT_READER, { fetch: at('', 302, { location: 'https://elsewhere.example/a.ics' }), lookup: PUBLIC })).rejects.toThrow(/redirect|answered 302/)
+    await expect(readCalendar('https://cal.example/a.ics', ACCOUNT_READER, { fetch: at('x'.repeat(512 * 1024 + 1)), lookup: PUBLIC })).rejects.toThrow('more than')
+  })
 })
 
 describe('the funding source', () => {

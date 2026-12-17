@@ -105,8 +105,8 @@ the instance's own library by subject, and a public build leaves it out and says
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
-with nothing of Node; the stylesheets, fonts and starters come through the package's exports. It reads an account
-through the page's own fetch, with the command's limits: https, a host name and never an address, no redirect, no
+with nothing of Node; the stylesheets, fonts and starters come through the package's exports. It reads an account, a
+calendar and a repository through the page's own fetch, with the command's limits: https, a host name and never an address, no redirect, no
 credentials, ten seconds, a size cap. What a browser cannot guard: it cannot ask what a name resolves to, so a public
 name whose address is a private one is asked all the same, where the command refuses it.
 A page with a board that draws words somebody wrote is made only with a names list (`names`) and a page check (`check`)

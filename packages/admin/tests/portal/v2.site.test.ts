@@ -34,7 +34,7 @@ const offline = (async () => { throw new TypeError('no network in this test') })
 describe('portal build, for a wall', () => {
   it('writes the page drawn on the server, in its theme, served without the app script', async () => {
     const { repo, appDist, out } = setup()
-    const r = await buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline })
+    const r = await buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline, lookup: async () => ['93.184.216.34'] })
     expect(r.files).toContain('site/portal.html')
     expect(r.files).toContain('site/api/portal.json')
     const html = readFileSync(join(out, 'site', 'portal.html'), 'utf8')
@@ -52,13 +52,13 @@ describe('portal build, for a wall', () => {
 
   it('a members wall is not built for the public, and nothing is written', async () => {
     const { repo, appDist, out } = setup(WALL('audience: members\n'))
-    await expect(buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline })).rejects.toThrow('members portal')
+    await expect(buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline, lookup: async () => ['93.184.216.34'] })).rejects.toThrow('members portal')
     expect(existsSync(out) && readdirSync(out).length > 0).toBe(false)
   })
 
   it('a source that stops the build leaves nothing written', async () => {
     const { repo, appDist, out } = setup(WALL('  - kind: build\n    source: { repository: a/b }\n'))
-    await expect(buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline })).rejects.toThrow('could not reach GitHub')
+    await expect(buildPortalSite({ repo, name: 'org-os', audience: 'public', appDist, out, fetch: offline, lookup: async () => ['93.184.216.34'] })).rejects.toThrow('could not reach GitHub')
     expect(existsSync(out) && readdirSync(out).length > 0).toBe(false)
   })
 })

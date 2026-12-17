@@ -331,7 +331,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     writeFileSync(join(d, 'portals', 'tidepool.yaml'), 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: calendar\n    source: { calendar: "https://cal.tidepool.example/a.ics" }\n')
     writeFileSync(join(d, 'names.txt'), '')
     const ICS = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:The day before', 'DTSTART;VALUE=DATE:20261215', 'END:VEVENT', 'BEGIN:VEVENT', 'SUMMARY:The day itself', 'DTSTART;VALUE=DATE:20261216', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
-    const { io: o, said } = io(d); o.fetch = (async () => new Response(ICS, { status: 200 })) as never
+    const { io: o, said } = io(d); o.reader = { fetchImpl: (async () => new Response(ICS, { status: 200 })) as never, lookup: async () => ['93.184.216.34'] }
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2031-06-01T00:00:00Z'))
     try { expect(await run(['build', 'tidepool', '--out', 'out', '--names', 'names.txt', '--preview'], o), said.err.join('\n')).toBe(0) } finally { vi.useRealTimers() }
     const page = readFileSync(join(d, 'out', 'site', 'index.html'), 'utf8')
@@ -417,7 +417,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
   it('project with --repo: the line builds once the file names its repository, the standing board left out where there is no project record', async () => {
     const inst = empty(), d = empty()
     const github = (async (url: string) => { const u = new URL(url); return u.pathname === '/repos/owner/tidepool' ? new Response(JSON.stringify({ private: false, html_url: 'https://github.com/owner/tidepool', full_name: 'owner/tidepool', license: { spdx_id: 'MIT' } }), { status: 200 }) : new Response('{}', { status: 404 }) }) as unknown as typeof fetch
-    const { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'project', '--repo', inst], {}, { fetch: github })
+    const { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'project', '--repo', inst], {}, { reader: { fetchImpl: github as never, lookup: async () => ['93.184.216.34'] } })
     expect(line).toBe(`portals build tidepool --out site --names names.txt --repo ${inst} --preview`)
     expect(said.out).toContain('Name the project\'s public repository in the file\'s repository board before you build.')
     expect(code, said.err.join('\n')).toBe(0)

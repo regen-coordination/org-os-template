@@ -41,7 +41,7 @@ export const STARTER_WORDS = [
 export const NOT_SHOWN = 'The network index set for this Hub can’t be read, or no list of who asked to be left off goes with it, so nothing of it is shown here.'
 /** What a wall reads beyond its own instance. */
 export interface WallReads { index?: IndexReader; /** Why there is none, where one is set. */ noIndex?: string; funding?: FundingReader; /** The keeper's leave-off list in force, applied with or without an index (17 Dec 2026). */ leaveOff?: LeaveOff }
-export interface WallRoutesDeps extends WallReads { repo: string; appDist: string; fetch: typeof fetch; /** The Hub's state folder for this instance: the screen's list and its builds. */ state?: string
+export interface WallRoutesDeps extends WallReads { repo: string; appDist: string; fetch: typeof fetch; /** A host's addresses, for the guarded reads (tests hand their own; else DNS). */ lookup?: (host: string) => Promise<string[]>; /** The Hub's state folder for this instance: the screen's list and its builds. */ state?: string
   /** The leave-off list named for this Hub, where one is: it wins over the screen's. */ leaveOffNamed?: string
   /** Opens what a wall reads under the list in force; asked again when the list changed. Without it, what is given above is read. */ open?: (leaveOffFile: string | undefined) => WallReads }
 
@@ -85,13 +85,13 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   const place: ListPlace = { state: deps.state ?? stateDir(repo), ...(deps.leaveOffNamed !== undefined ? { named: deps.leaveOffNamed } : {}) }
   // what a wall reads, opened again when the list of who asked to be left off changed: nobody waits for a restart to be left off
   let opened: { key: string; of: WallReads } | undefined
-  const sources = (): { fetch: typeof fetch } & WallReads => {
-    if (!deps.open) return { fetch: deps.fetch, ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}), ...(deps.leaveOff ? { leaveOff: deps.leaveOff } : {}) }
+  const sources = (): { fetch: typeof fetch; lookup?: (host: string) => Promise<string[]> } & WallReads => {
+    if (!deps.open) return { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.index ? { index: deps.index } : {}), ...(deps.noIndex ? { noIndex: deps.noIndex } : {}), ...(deps.funding ? { funding: deps.funding } : {}), ...(deps.leaveOff ? { leaveOff: deps.leaveOff } : {}) }
     const file = listFile(place)
     let key = 'none'
     if (file !== undefined) { try { const st = statSync(file); key = `${file} ${st.ino} ${st.mtimeMs} ${st.size}` } catch { key = `${file} gone` } }
     if (opened?.key !== key) { let of: WallReads; try { of = deps.open(file) } catch { of = { noIndex: NOT_SHOWN } } opened = { key, of } }
-    return { fetch: deps.fetch, ...opened.of }
+    return { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...opened.of }
   }
   // what is only looked at here, an account of the file read once for all of it; a build asks with sources(), and is no preview
   const looked = () => ({ ...sources(), preview: true, accounts: new Map() })
