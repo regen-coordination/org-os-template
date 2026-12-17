@@ -90,12 +90,15 @@ describe('the gallery', () => {
     } finally { world.close() }
   })
 
-  it('keeps the pages\' assets in one folder, and every one a page names is there', () => {
+  it('keeps the pages of a look in one folder, beside every file they name, and names none from the domain\'s root', () => {
     for (const f of files(out).filter(f => f.endsWith('.html'))) {
-      for (const [, ref] of readFileSync(f, 'utf8').matchAll(/(?:href|src)="\/(assets\/[^"?#]+)/g)) expect(existsSync(join(out, ref!)), `${f}: ${ref}`).toBe(true)
-      // and what it names by a relative address is beside it (the globe's script)
-      for (const [, ref] of readFileSync(f, 'utf8').matchAll(/(?:href|src)="(assets\/[^"?#]+)/g)) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
+      const html = readFileSync(f, 'utf8')
+      expect(html.match(/(?:href|src)="\/(?!\/)[^"]*"/g) ?? [], f).toEqual([])
+      if (!f.includes('/drawn/')) continue
+      // the picture board's picture is not yet carried into a build (step 6.2, 0.4.1): its one exception, until then
+      for (const [, ref] of html.matchAll(/(?:href|src)="((?:assets|pictures)\/[^"?#]+)/g)) if (!(/\/picture\.[a-z-]+\.html$/.test(f) && ref!.startsWith('pictures/'))) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
     }
+    for (const f of files(out).filter(f => f.endsWith('.css'))) for (const [, ref] of readFileSync(f, 'utf8').matchAll(/url\("?([^")]+)"?\)/g)) if (!ref!.startsWith('data:')) expect(existsSync(join(f, '..', ref!)), `${f}: ${ref}`).toBe(true)
     expect(built.pages).toBeGreaterThan(50)
   })
 
