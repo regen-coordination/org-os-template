@@ -6,6 +6,7 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { WallPage } from '@org-os/portals/page/WallPage'
 import { parseWallConfig } from '@org-os/portals/shape'
+import { WORDS } from '@org-os/portals/words'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
 
@@ -49,12 +50,16 @@ const fetchFn = (async (url: string) => url === API
   : new Response('', { status: 404 })) as unknown as typeof fetch
 
 describe('a wall', () => {
+  it('a with board with no heading of its own says what it shows, the group\'s other pages, naming no count (6.4)', () => {
+    expect(WORDS.en.headings.with).toBe('Its other pages')
+    expect(WORDS.en.headings.with).not.toMatch(/\b(one|two|three|four|five|\d+)\b/i)
+  })
   it('builds the boards in order, each from its own source, leaving out an empty one', async () => {
     const r = repo()
     const model = await buildWall(r, parseWallConfig(ORG_OS, 'org-os'), { fetch: fetchFn })
     expect(model.name).toBe('org-os')
     expect(model.theme).toBe('plain')
-    expect(model.boards.map(b => b.heading)).toEqual(['What it gives your group', 'Standing', 'With the other two', 'If you build', 'If you fund'])
+    expect(model.boards.map(b => b.heading)).toEqual(['What it gives your group', 'Standing', 'Its other pages', 'If you build', 'If you fund'])
     expect(model.boards[1]!.standing).toEqual({ word: 'in-first-use', layer: 'organise' })
     expect(model.boards[2]!.items).toEqual([{ title: 'co-fund', text: 'Funding a group can see.', href: '../co-fund/' }])
     expect(JSON.stringify(model)).not.toContain(M)
@@ -65,7 +70,7 @@ describe('a wall', () => {
     const html = renderToString(createElement(WallPage, { model }))
     expect(html).toContain('A group gives itself a structure and runs from it.')
     expect(html).toContain('Organise')
-    for (const h of ['What it gives your group', 'Standing', 'With the other two', 'If you build', 'If you fund']) expect(html).toContain(h)
+    for (const h of ['What it gives your group', 'Standing', 'Its other pages', 'If you build', 'If you fund']) expect(html).toContain(h)
     expect(html).toMatch(/aria-current="step"[^>]*>in first use</)
     expect(html).toContain('MIT')
     expect(html).toContain('<ul class="portal-cards wall-cards">') // a list of cards sits on the band's edge, no list indent
