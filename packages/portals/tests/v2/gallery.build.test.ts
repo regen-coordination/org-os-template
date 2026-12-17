@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync } from './made.ts'
-import { ASSETS_AT, buildGallery, engineVersion, type GalleryJson } from '../../gallery/build.ts'
+import { ASSETS_AT, buildGallery, engineCommit, engineVersion, type GalleryJson } from '../../gallery/build.ts'
 import { BOARD_KINDS, variantsOf } from '../../src/model.ts'
 import { STARTERS } from '../../src/shape.ts'
 import { pageProblemsOf } from '../../src/nameRules.ts'
@@ -32,6 +32,10 @@ describe('the gallery', () => {
     expect(data.engine).not.toBe('0.0.0')
     expect(data.looks).toEqual([...LOOKS])
     expect(readFileSync(join(out, 'index.html'), 'utf8')).toContain(data.engine)
+    // until the version is released, the commit beside it, and every page of the gallery's own says so (p7D, 17 Dec 2026)
+    expect(data.engineCommit).toBe(engineCommit())
+    expect(data.released).toBe(false)
+    for (const f of files(out).filter(f => f.endsWith('.html') && !f.includes('/drawn/'))) expect(readFileSync(f, 'utf8'), f).toContain(`${data.engine}, unreleased (commit ${data.engineCommit.slice(0, 8)})`)
   })
 
   it('holds every kind of the model once, in the five families', () => {
