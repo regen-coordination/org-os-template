@@ -150,6 +150,7 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   a list (a preview is built without one);
 - a leave-off list handed to a page made in memory beside an index opened without it, a preview too: the index must be
   opened with the list, or its own groups would be drawn unfiltered (the command always opens it with the list);
+- in a public build, a page that draws groups that did not ask to be on it, with no `leave_off` in its file;
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
 - a note's caveat that names somebody or states an amount: the whole build stops;
 - an `--out` folder that is not empty;
@@ -163,8 +164,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   are accepted, and the record keeps the one form (host in lowercase, no `:443`, no trailing slash); an address a
   browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write.
 
-A page that draws groups that did not ask to be on it, with no `leave_off`, still builds: the build warns that it says no
-way to be left off and cannot be published.
+A page that draws groups that did not ask to be on it, with no `leave_off`, is built as a preview only (`--preview`): a
+public build of it is refused, nothing written, and says to give `leave_off` in the file.
 
 ## Node, licence, code
 
