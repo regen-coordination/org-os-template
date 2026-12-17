@@ -54,25 +54,42 @@ const percentDecoded = (/** @type {string} */ s) => {
  *  is Default_Ignorable or a format character (Cf), and every control character (Cc) but tab, line feed and carriage
  *  return, which stay gaps between words. A zero-width space, a joiner, a soft hyphen, a bidi mark, a filler or a tag
  *  inside a listed name must not hide it. For comparing only: a page's words are drawn as they are written (a joiner is
- *  how some scripts and emoji are written). The one list: whoever cleans a text takes it from here. */
-export const UNSEEN = /(?![\t\n\r])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/gu
-const UNSEEN_ONE = new RegExp(UNSEEN.source, 'u')
-/** A text folded as the matcher compares it (what cannot be seen dropped, compatibility forms folded, accents off, lower
- *  case), with, for each folded unit, the span of the character of the text as written that it came from. */
-const folded = (/** @type {string} */ text) => {
+ *  how some scripts and emoji are written). The one list: whoever cleans a text takes it from here, through withoutUnseen.
+ *  Without the g flag, so it carries no state between two calls of .test(). */
+export const UNSEEN = /(?![\t\n\r])[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]/u
+const UNSEEN_ALL = new RegExp(UNSEEN.source, 'gu')
+/** A text without what cannot be seen (UNSEEN); tab, line feed and carriage return kept. @param {string} text @returns {string} */
+export const withoutUnseen = (text) => text.replace(UNSEEN_ALL, '')
+/** What may not be DRAWN in a written text, because it reorders or hides its neighbours: the bidi embeddings, overrides
+ *  and isolates (U+202A-202E, U+2066-2069) and the control characters but tab, line feed and carriage return. Joiners
+ *  and variation selectors are not in it (scripts and emoji need them); the gate compares with UNSEEN. Without g. */
+export const REORDERS = /(?![\t\n\r])[\u202A-\u202E\u2066-\u2069\p{Cc}]/u
+const REORDERS_ALL = new RegExp(REORDERS.source, 'gu')
+/** A text as it may be drawn: without REORDERS; joiners, selectors, tab and line breaks kept. @param {string} text @returns {string} */
+export const withoutReorders = (text) => text.replace(REORDERS_ALL, '')
+/** The two ways the matcher folds a text, and why there are two (portals 0.4.1, swarm O1, ruled 17 Dec 2026): a fix to
+ *  the matcher never loses an answer it gave. 'apart' folds as 0.4.0 did (each character by NFD, accents off), so a
+ *  symbol that is not a letter or a digit stays a gap between words ('Marisol\u3392Quintero' is two words); 'letters'
+ *  folds each character by NFKD, so a symbol that stands for letters is those letters (a circled, squared or full-width
+ *  letter, a ligature). Each drops what cannot be seen (UNSEEN) and is in lower case. A name is found if either finds it.
+ *  @typedef {'apart' | 'letters'} Folding */
+/** @type {Folding[]} */ const FOLDINGS = ['apart', 'letters']
+/** A text folded one way, with, for each folded unit, the span of the character of the text as written that it came
+ *  from. @param {string} text @param {Folding} how */
+const folded = (text, how) => {
   let out = ''
   /** @type {number[]} */ const from = [], to = []
   let at = 0
   for (const ch of text) {
-    const f = UNSEEN_ONE.test(ch) ? '' : ch.normalize('NFKD').replace(/\p{M}/gu, '').replace(UNSEEN, '').toLowerCase()
+    const f = UNSEEN.test(ch) ? '' : withoutUnseen(ch.normalize(how === 'letters' ? 'NFKD' : 'NFD').replace(/\p{M}/gu, '')).toLowerCase()
     for (let k = 0; k < f.length; k++) { from.push(at); to.push(at + ch.length) }
     out += f; at += ch.length
   }
   return { out, from, to }
 }
-const fold = (/** @type {string} */ s) => folded(s.normalize('NFC')).out
 const WORD_GAP = '[^\\p{L}\\p{N}]+'
-const wordsOf = (/** @type {string} */ s) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(w => w !== '')
+/** @param {string} s @param {Folding} how */
+const wordsOf = (s, how) => folded(s.normalize('NFC'), how).out.split(/[^\p{L}\p{N}]+/u).filter(w => w !== '')
 const whole = (/** @type {string} */ body) => new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'gu')
 /** One form's two patterns: its words apart (any run of what is not a letter or a digit between them), and run together. */
 const formRes = (/** @type {string[]} */ words) => [whole(words.map(escapeRe).join(WORD_GAP)), ...(words.length > 1 ? [whole(words.map(escapeRe).join(''))] : [])]
@@ -90,20 +107,28 @@ const formRes = (/** @type {string[]} */ words) => [whole(words.map(escapeRe).jo
  *  says where hits stand in the text as written, and `redact` covers them, so a message can say a text without the name.
  *  @param {FinderList} list @returns {NameFinder} */
 export function nameFinder(list) {
-  const names = (list.names ?? []).map(wordsOf).filter(w => w.length > 1)
-  const res = [
-    ...names.flatMap(w => [...formRes(w), ...formRes([...w].reverse())]),
-    ...(list.handles ?? []).map(wordsOf).filter(w => w.length > 0).flatMap(formRes),
-    ...(list.never ?? []).map(wordsOf).filter(w => w.length > 0).flatMap(formRes),
-  ]
-  const allowed = new Set((list.allow ?? []).map(a => wordsOf(a).join('')).filter(k => k !== ''))
-  /** @param {string} text @returns {[number, number][]} */
+  const ways = FOLDINGS.map(how => {
+    const words = (/** @type {string} */ s) => wordsOf(s, how)
+    const names = (list.names ?? []).map(words).filter(w => w.length > 1)
+    const res = [
+      ...names.flatMap(w => [...formRes(w), ...formRes([...w].reverse())]),
+      ...(list.handles ?? []).map(words).filter(w => w.length > 0).flatMap(formRes),
+      ...(list.never ?? []).map(words).filter(w => w.length > 0).flatMap(formRes),
+    ]
+    const allowed = new Set((list.allow ?? []).map(a => words(a).join('')).filter(k => k !== ''))
+    return { how, res, allowed }
+  })
+  const res = ways.flatMap(w => w.res)
+  /** Where hits stand in the text as written, by either folding; spans that overlap merge, so where both find, the wider.
+   *  @param {string} text @returns {[number, number][]} */
   const spans = (text) => {
-    const f = folded(text)
     /** @type {[number, number][]} */ const at = []
-    for (const re of res) for (const m of f.out.matchAll(re)) {
-      const a = m.index ?? 0, b = a + m[0].length
-      if (b > a && !allowed.has(wordsOf(m[0]).join(''))) at.push([f.from[a], f.to[b - 1]])
+    for (const way of ways) {
+      const f = folded(text, way.how)
+      for (const re of way.res) for (const m of f.out.matchAll(re)) {
+        const a = m.index ?? 0, b = a + m[0].length
+        if (b > a && !way.allowed.has(wordsOf(m[0], way.how).join(''))) at.push([f.from[a], f.to[b - 1]])
+      }
     }
     at.sort((x, y) => x[0] - y[0] || y[1] - x[1])
     /** @type {[number, number][]} */ const merged = []

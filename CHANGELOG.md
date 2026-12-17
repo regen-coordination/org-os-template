@@ -32,10 +32,15 @@ Fixed:
 - The one matcher (the show rule's) drops what cannot be seen before it compares: a format character, a default-ignorable
   one (a zero-width space or joiner, a soft hyphen, a bidi mark, a filler, a tag, a variation selector) and a control
   character but tab, line feed and carriage return, which stay gaps between words; and it folds compatibility forms
-  (full-width, ligature and mathematical letters). A listed name split by one of them inside its words was not found
-  while a page drew it whole, for every written source (a list item, a shelf note, an account record, an index entry, a
-  caveat, a heading, a subject label). For comparing only: a page's words are drawn as written. The show rule exports
-  the one pattern, `UNSEEN`.
+  (full-width, ligature, circled and mathematical letters). A listed name split by one of them inside its words was not
+  found while a page drew it whole, for every written source (a list item, a shelf note, an account record, an index
+  entry, a caveat, a heading, a subject label). For comparing only: a page's words are drawn as written. The matcher
+  folds a text two ways and finds a name if either does, so the fix loses no answer 0.4.0 gave: as 0.4.0 did, where a
+  symbol that is not a letter or a digit is a gap between words (`Marisol㎒Quintero`), and by compatibility, where a
+  symbol stands for the letters it holds (`Mⓐrisol`). The show rule exports, without a `g` flag so no call carries state
+  into the next, `UNSEEN` with `withoutUnseen(text)` (what the matcher drops) and `REORDERS` with `withoutReorders(text)`
+  (what may not be drawn in a written text: the bidi embeddings, overrides and isolates, and the controls but tab and
+  line breaks; joiners and variation selectors stay, scripts and emoji need them).
 - A row a portal file wrote leads with its title, as its card does (it led with its text on seven kinds of board). The
   item carries where it came from in one field, never drawn (`written`), which the model file of a served build now holds.
 - A `with` board's heading says what it shows, the group's other pages (it said "With the other two").

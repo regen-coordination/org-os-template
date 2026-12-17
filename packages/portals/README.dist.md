@@ -160,7 +160,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 - a page that would name somebody on the names list. A note is not what refuses it: a note whose title, the words and
   names drawn beside it, or any address it carries holds a listed name (words apart, joined by hyphens or
   underscores, run together as an address writes them, in either order, percent-encoded, in full-width or other
-  compatibility letters, or split by a character nobody sees, such as a zero-width space or a soft hyphen) is left out
+  compatibility letters, or split by a character nobody sees, such as a zero-width space, a soft hyphen, a direction mark
+  or a control character; a name is found whether a symbol is read as a gap or as the letters it stands for) is left out
   and counted;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);

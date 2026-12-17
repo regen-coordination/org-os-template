@@ -187,7 +187,7 @@ test('dist: the README says what 0.3.0 adds: a publish with the address alone, a
 
 test('dist: the README says a listed name is found when a character nobody sees splits it (0.4.1, the matcher folds them)', () => {
   const readme = readFileSync(join(out, 'README.md'), 'utf8')
-  assert.ok(readme.includes('percent-encoded, in full-width or other\n  compatibility letters, or split by a character nobody sees, such as a zero-width space or a soft hyphen) is left out'), 'what the matcher folds')
+  assert.ok(readme.includes('percent-encoded, in full-width or other\n  compatibility letters, or split by a character nobody sees, such as a zero-width space, a soft hyphen, a direction mark\n  or a control character; a name is found whether a symbol is read as a gap or as the letters it stands for) is left out'), 'what the matcher folds')
 })
 
 test('dist: the README says the folder to host is <out>/site/, where the page lands, and nothing else is written', () => {
