@@ -8,6 +8,22 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ### The portals engine 0.4.1
 
+Changed for callers (three changes a caller of the engine makes; a portal file changes nothing):
+
+- **A page made in memory or in a browser takes a way to open the index, not an index.**
+  Before: `buildInMemory({ …, index: openIndex(dir, { leaveOff }), leaveOff })`.
+  After: `buildInMemory({ …, openIndex: o => openIndex(dir, o), leaveOff })`: the engine opens it once, with the list it was
+  given, so the list is handed once.
+- **The engine's build of a look writes into a folder, not a path.**
+  Before: `buildSite({ …, out })`, `engineWriter({ out, … })`, `wearLook(out, theme)`.
+  After: `const folder = memoryFolder()`; `buildSite({ …, folder })`, `engineWriter({ folder, … })`,
+  `wearLook(folder, theme)`; the files are in `folder.files`, by their path under the build's out, and the caller writes
+  them where it wants.
+- **`portals tile` always needs `--names`.**
+  Before: `portals tile <build> --out <folder> --name <name>` packed ungated.
+  After: `portals tile <build> --out <folder> --name <name> --names <file>`; without it, refused before anything is read.
+  An empty file is a list, nobody on it. `writeTile` refuses the same with neither `--names` nor a people file handed in.
+
 Fixed:
 
 - A row a portal file wrote leads with its title, as its card does (it led with its text on seven kinds of board). The
@@ -125,9 +141,8 @@ Changed:
 - The Hub's build of a page in one of the six looks is made in memory, as the command's is: the engine's `buildSite`,
   `engineWriter` and `wearLook` write into a folder (`memoryFolder`, exported by `@org-os/portals/site`) and never to
   disk, and the Hub writes the whole build into the fresh folder its gate reads. `build.ts`, `site.ts` and `look.ts`
-  leave the list of modules that write files. For a builder of the engine: `buildSite` and `engineWriter` take a
-  `folder` where they took `out`, and `wearLook` a folder where it took a path.
-- `portals tile` always needs `--names` (an empty file is a list; without it, refused before anything is read), and its lines say how many names its pages were
+  leave the list of modules that write files (Changed for callers, above).
+- `portals tile` always needs `--names` (Changed for callers, above), and its lines say how many names its pages were
   checked against, as a build's do.
 - A line of the build says a board by its place in the file (`board 2: 1 of its 4 notes is not drawn…`), never its
   heading: a heading is free text and can hold the words a names list keeps off the page. A 'Not read' line names the
