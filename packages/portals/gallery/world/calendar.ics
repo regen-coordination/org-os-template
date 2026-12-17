@@ -3,25 +3,25 @@ VERSION:2.0
 PRODID:-//Riverbend Gardens//Open days//EN
 BEGIN:VEVENT
 SUMMARY:Open day: seed swap
-DTSTART;VALUE=DATE:20960307
+DTSTART;VALUE=DATE:20261206
 URL:https://riverbend.example/open-days/seed-swap
 END:VEVENT
 BEGIN:VEVENT
-SUMMARY:Spring planting\, all welcome
-DTSTART:20960404T090000Z
-URL:https://riverbend.example/open-days/spring-planting
+SUMMARY:Winter pruning\, all welcome
+DTSTART:20261213T100000Z
+URL:https://riverbend.example/open-days/winter-pruning
 END:VEVENT
 BEGIN:VEVENT
 SUMMARY:Cooking with Saltmarsh Kitchen
-DTSTART:20960516T170000Z
+DTSTART:20270110T170000Z
 END:VEVENT
 BEGIN:VEVENT
-SUMMARY:Harvest supper
-DTSTART;VALUE=DATE:20960919
-URL:https://riverbend.example/open-days/harvest-supper
+SUMMARY:Spring planting
+DTSTART;VALUE=DATE:20270307
+URL:https://riverbend.example/open-days/spring-planting
 END:VEVENT
 BEGIN:VEVENT
 SUMMARY:A past event\, never drawn
-DTSTART;VALUE=DATE:20260105
+DTSTART;VALUE=DATE:20261105
 END:VEVENT
 END:VCALENDAR
