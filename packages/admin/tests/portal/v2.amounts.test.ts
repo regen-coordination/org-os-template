@@ -69,9 +69,9 @@ describe('the group’s own page', () => {
 })
 describe('the counts and the report', () => {
   it('the counts at the top count what the page may draw', async () => { const o = (await build(BOARDS[0]![1], { top: 'opening: reads\n' })).m.opening!; expect(o.find(c => c.label === 'Libraries')!.n).toBe(6) }) // 3 of the account's 6, 3 of the library's 6
-  it('the build’s own report says it, with the board and how many, and none of the titles', async () => {
+  it('the build’s own report says it, with the board by its place and how many, and none of the titles nor the heading (swarm K1 1)', async () => {
     const repo = instance(), appDist = mkdtempSync(join(tmpdir(), 'portal-ad-')); mkdirSync(join(repo, 'portals')); writeFileSync(join(repo, 'portals', 'net.yaml'), file(BOARDS[0]![1])); writeFileSync(join(appDist, 'index.html'), '<!doctype html><html lang="en"><head><title>x</title></head><body><div id="root"></div></body></html>')
     const r = await buildPortalSite({ repo, name: 'net', appDist, out: join(mkdtempSync(join(tmpdir(), 'portal-ao-')), 'o'), fetch: offline, audience: 'public', index: reading(NOTES) })
-    const w = r.warnings.join('\n'); expect(w).toContain('"Published lately": 3 notes whose title states an amount of money are not drawn'); for (const t of PAID) expect(w).not.toContain(t)
+    const w = r.warnings.join('\n'); expect(w).toContain('board 1: 3 notes whose title states an amount of money are not drawn'); expect(w).not.toContain('Published lately'); for (const t of PAID) expect(w).not.toContain(t)
   })
 })

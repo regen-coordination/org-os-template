@@ -51,7 +51,7 @@ describe('how the groups are tied', () => {
   })
   it.each(LOOK_THEMES)('%s: with no link there is no board, and the build says so', async t => {
     const said: string[] = [], m = await build(TIES, { theme: t, index: reading(), empty: h => said.push(h) })
-    expect(m.boards).toEqual([]); expect(said).toEqual(['How the groups are tied'])
+    expect(m.boards).toEqual([]); expect(said).toEqual(['board 1'])
   })
   it('a link with a group that is off the page goes, and a group left with no link goes with it', async () => {
     const m = await build(TIES, { index: reading({ links: [[A, B], [B, C], [C, B], [D, A]], off: [A] }) })
