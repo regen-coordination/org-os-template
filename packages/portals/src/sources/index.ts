@@ -35,6 +35,9 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   /** Which list it applied: the sha256 of the list's canonical form (leaveOffJudge.ts listCanonical), nothing of what it holds (0.4.1). */
   leftOffBy?: string
   /** A snapshot marked `sample: true` (the package's samples/snapshot/): taken in a preview only, its age not asked. */
+  /** A snapshot that holds no links/state.json (made before the index wrote it): it draws no tie, and a board that would
+   *  draws none says so (0.4.2, (A)). The keeper's database never has it: its states are worked out as the index's. */
+  noLinkStates?: true
   sample?: true
   /** The same reader, the accounts named said to be tests wherever their names are, and how many of them it does not hold. */
   withTests?: (dids: readonly string[]) => { reader: IndexReader; missing: number }
