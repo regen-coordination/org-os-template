@@ -6,7 +6,7 @@
       "did": "did:plc:samplekelpaaaaaaaaaaaaaa",
       "value": {
         "subject": "did:plc:samplebrineaaaaaaaaaaaaa",
-        "relation": "peer",
+        "relation": "peerOf",
         "createdAt": "2026-11-25T00:00:00Z"
       }
     },
@@ -15,7 +15,7 @@
       "did": "did:plc:samplebrineaaaaaaaaaaaaa",
       "value": {
         "subject": "did:plc:samplekelpaaaaaaaaaaaaaa",
-        "relation": "peer",
+        "relation": "peerOf",
         "createdAt": "2026-11-25T00:00:00Z"
       }
     },
@@ -24,7 +24,7 @@
       "did": "did:plc:samplereedaaaaaaaaaaaaaa",
       "value": {
         "subject": "did:plc:samplemarshaaaaaaaaaaaaa",
-        "relation": "peer",
+        "relation": "peerOf",
         "createdAt": "2026-11-25T00:00:00Z"
       }
     }

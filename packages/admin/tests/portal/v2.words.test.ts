@@ -16,6 +16,7 @@ import { writeHead } from '../../server/portal/site.ts'
 import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN } from '../../../show-rule/src/caveat.mjs'
 import { NETWORK } from '../../../show-rule/src/index.mjs'
 import { mkdtempSync } from './made.ts'
+import { writeStates } from './states.ts'
 
 /** The language step's three conditions (p7D, 16 Dec 2026, 01:53 UTC). The membrane writes a page's words into what it admits,
  *  and the wall and the page read them back: (1) always in the one words object they were written in, never against an English
@@ -125,9 +126,10 @@ function reading(): string {
   }
   mkdirSync(join(dir, 'records'))
   put('n', 'xyz.example.kb.resource', [[A, 'Soil one', 'soil'], [B, 'Soil two', 'soil'], [A, 'Seed one', 'seed']].map(([did, title, domain], i) => ({ did: did!, value: { title, domain, public_use: i ? 'ok-with-caveat' : 'reviewed-for-explanation', createdAt: `2026-11-2${i}T00:00:00Z` } })))
-  put('l', `${NETWORK}.link`, [{ did: A, value: { subject: B, relation: 'peerOf' } }, { did: B, value: { subject: A, relation: 'peerOf' } }, { did: C, value: { subject: A, network: 'Delta', relation: 'memberOf' } }])
+  const at = '2026-11-20T00:00:00Z'
+  put(`${NETWORK}.link`, `${NETWORK}.link`, [{ did: A, value: { subject: B, relation: 'peerOf', createdAt: at } }, { did: B, value: { subject: A, relation: 'peerOf', createdAt: at } }, { did: C, value: { subject: A, network: 'Delta', relation: 'memberOf', createdAt: at } }])
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Alder', did: A }, { name: 'Birch', did: B }, { name: 'Cedar', did: C }], files }))
-  return dir
+  return writeStates(dir)
 }
 const KINDS = ['latest', 'collections', 'members', 'libraries', 'knows', 'map'] as const
 const NET = parseWallConfig(`portal: 2\nstarter: network\ntheme: atlas\ncopy: { title: T, headline: H. }\nboards:\n  - { kind: collections, source: { index: { subjects: 2, limit: 2 } } }\n  - { kind: map, source: { index: {} } }\n  - { kind: members, source: { index: {} } }\n`, 'x')

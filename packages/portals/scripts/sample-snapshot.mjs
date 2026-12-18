@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// the index's own function: the sample's links/state.json is made as the index makes one (0.4.2, one membership rule)
+import { networkLinks } from '../src/sources/link-state.js'
 
 const NETWORK = 'org.orgosnetwork'
 const READ_AT = '2026-12-17T00:00:00.000Z'
@@ -30,8 +32,10 @@ export function sampleFiles() {
     'records/profiles.json': { collection: `${NETWORK}.profile`, records: GROUPS.map(g => ({ uri: `at://${did(g.k)}/${NETWORK}.profile/self`, did: did(g.k), value: { name: g.name, createdAt: '2026-11-20T00:00:00Z' } })) },
     'records/needs.json': { collection: `${NETWORK}.need`, records: [{ uri: `at://${did('marsh')}/${NETWORK}.need/1`, did: did('marsh'), value: { status: 'open', title: 'A dry room for seed jars', createdAt: '2026-12-05T00:00:00Z' } }] },
     'records/offers.json': { collection: `${NETWORK}.offer`, records: [{ uri: `at://${did('reed')}/${NETWORK}.offer/1`, did: did('reed'), value: { status: 'open', title: 'Two seed presses to lend', createdAt: '2026-12-06T00:00:00Z' } }] },
-    'records/links.json': { collection: `${NETWORK}.link`, records: [['kelp', 'brine'], ['brine', 'kelp'], ['reed', 'marsh']].map(([a, b], i) => ({ uri: `at://${did(a)}/${NETWORK}.link/${i}`, did: did(a), value: { subject: did(b), relation: 'peer', createdAt: '2026-11-25T00:00:00Z' } })) },
+    'records/links.json': { collection: `${NETWORK}.link`, records: [['kelp', 'brine'], ['brine', 'kelp'], ['reed', 'marsh']].map(([a, b], i) => ({ uri: `at://${did(a)}/${NETWORK}.link/${i}`, did: did(a), value: { subject: did(b), relation: 'peerOf', createdAt: '2026-11-25T00:00:00Z' } })) },
   }
+  const links = files['records/links.json'].records
+  files['links/state.json'] = { readAt: READ_AT, links: networkLinks(new Map(GROUPS.map(g => [did(g.k), { records: links.filter(r => r.did === did(g.k)), readAt: READ_AT }]))) }
   const text = Object.fromEntries(Object.entries(files).map(([p, v]) => [p, JSON.stringify(v, null, 2) + '\n']))
   const sums = Object.fromEntries(Object.entries(text).map(([p, t]) => [p, createHash('sha256').update(t).digest('hex')]))
   text['snapshot.json'] = JSON.stringify({ sample: true, readAt: READ_AT, accounts: GROUPS.map(g => ({ name: g.name, did: did(g.k) })), files: sums }, null, 2) + '\n'

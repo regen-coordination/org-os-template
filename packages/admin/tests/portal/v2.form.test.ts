@@ -13,6 +13,7 @@ import { layTies } from '@org-os/portals/page/ties'
 import { openIndex } from '@org-os/portals/sources/index'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+import { writeStates } from './states.ts'
 /** Nobody has asked to be left off: an empty list is a list (0.4.0, swarm C1 F1: a build for anyone needs one). */
 const NOBODY = { dids: [] as string[], sites: [] as string[] }
 
@@ -29,8 +30,9 @@ function reading(o: { rec?: object; readAt?: string; certAt?: string; links?: Li
   put('certified/groups.json', { readAt: o.certAt ?? '2026-11-28T00:00:00Z', groups: names.map(([did, name]) => ({ did, name, types: ['nonprofit'], place: {}, short: { link: `https://certified.app/${did}` } })) })
   put('certified/updates.json', { readAt: o.certAt ?? '2026-11-28T00:00:00Z', updates: (o.updates ?? [[A, '2026-11-27'], [B, '2026-11-02'], [A, '2026-10-30']]).map(([did, d], i) => ({ did, short: { date: `${d}T10:00:00Z`, link: `https://certified.app/${did}/activity/${i}` } })) })
   put('records/n.json', { collection: NOTE, records: (o.notes ?? [[B, 'How a seed room works', '2026-11-20'], [B, 'Nobody read this one', '2026-11-25', 'source-linked-unreviewed']]).map(([did, title, d, use], i) => ({ uri: `at://n/${i}`, did, value: { title, domain: 'soil', public_use: use ?? 'ok-with-caveat', createdAt: `${d}T00:00:00Z`, ...o.rec } })) })
-  put('records/l.json', { collection: 'org.orgosnetwork.link', records: (o.links ?? []).map(([a, b], i) => ({ uri: `at://l/${i}`, did: a, value: { subject: b, relation: 'peerOf' } })) })
+  put('records/l.json', { collection: 'org.orgosnetwork.link', records: (o.links ?? []).map(([a, b], i) => ({ uri: `at://${a}/org.orgosnetwork.link/${i}`, did: a, value: { subject: b, relation: 'peerOf', createdAt: '2026-11-20T00:00:00Z' } })) })
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: o.readAt ?? new Date().toISOString(), accounts: names.map(([did, name]) => ({ name, did })), files }))
+  writeStates(dir)
   return openIndex(dir, o.off || o.list ? { leaveOff: { dids: o.off ?? [], sites: [] } } : {})
 }
 const offline = (() => { throw new Error('no fetch') }) as unknown as typeof fetch

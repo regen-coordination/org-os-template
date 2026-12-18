@@ -7,4 +7,4 @@ export const SAMPLE_SAID = "to see the page before the network's members publish
 /** The sha256 of the shipped sample's snapshot.json (samples/snapshot/, made by scripts/sample-snapshot.mjs): its age is
  *  not asked only when its file is this one. A snapshot marked `sample: true` by hand is held to 14 days as any
  *  (swarm F3, ruled 17 Dec 2026). A test holds it equal to the file. */
-export const SAMPLE_SNAPSHOT_SHA256 = 'a3f5dd86ca615e9a9836131831d8950094ffd778ec026c78b475ea9c7745dde3'
+export const SAMPLE_SNAPSHOT_SHA256 = 'ac8c52bf73f3bd2f2f947897f95bb4bd554df67d1be24b1a4d1d02c3f492bec8'

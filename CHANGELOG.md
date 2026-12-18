@@ -6,6 +6,28 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.2
+
+Changed on a page:
+
+- **Ties between groups are the index's own: one membership rule.** A map board and a networks board drew a tie from the
+  link records again, as said by both wherever each group published any link to the other, whatever each link said, and
+  a networks board said a group was a member of a network from the group's own record alone. Both now draw from the
+  state the index wrote (`links/state.json`), made by the index's own function, which the engine carries byte for byte
+  (`src/sources/link-state.js`, its sha256 held to the index's file by a test): `mutual` is drawn as said by both;
+  `claimed` as one side's saying, from the side that states it, and on a networks board as "says it is a member (the
+  network does not say so)" where the group alone states it (where only the network states it, not drawn); `unknown` and
+  `withdrawn` are not drawn. Two sides each claiming a different link between them are two ties, each one side's. A
+  snapshot without `links/state.json` draws no tie. Read from the index folder (the keeper's SQLite file), the same
+  states are made by the same function, an account with no address counting as never read and nothing said to be
+  withdrawn. A link the index's rule does not read (no `createdAt`, a relation it does not know, a network that is not
+  text, a DID it does not take) is no tie. On a networks board the network's name is the words of the side whose own
+  record names it, for the amount rule. Ties and networks are in the roster's order and the index's, where they were in
+  the order the records were read.
+- **The shipped sample** (`samples/snapshot`) now holds `links/state.json`, and its links say `peerOf`, a relation the
+  index reads (they said `peer`, which it does not): its preview draws its two ties as the index would. Its sha256 changes
+  with it.
+
 ### The portals engine 0.4.1
 
 Changed for callers (four changes a caller of the engine makes; a portal file changes nothing):

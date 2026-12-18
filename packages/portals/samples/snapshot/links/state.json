@@ -1,0 +1,45 @@
+{
+  "readAt": "2026-12-17T00:00:00.000Z",
+  "links": [
+    {
+      "a": "did:plc:samplebrineaaaaaaaaaaaaa",
+      "b": "did:plc:samplekelpaaaaaaaaaaaaaa",
+      "relation": "peerOf",
+      "network": null,
+      "state": "mutual",
+      "by": [
+        "did:plc:samplebrineaaaaaaaaaaaaa",
+        "did:plc:samplekelpaaaaaaaaaaaaaa"
+      ],
+      "withdrawnBy": [],
+      "since": "2026-11-25T00:00:00Z",
+      "uris": {
+        "did:plc:samplebrineaaaaaaaaaaaaa": [
+          "at://did:plc:samplebrineaaaaaaaaaaaaa/org.orgosnetwork.link/1"
+        ],
+        "did:plc:samplekelpaaaaaaaaaaaaaa": [
+          "at://did:plc:samplekelpaaaaaaaaaaaaaa/org.orgosnetwork.link/0"
+        ]
+      },
+      "reason": null
+    },
+    {
+      "a": "did:plc:samplemarshaaaaaaaaaaaaa",
+      "b": "did:plc:samplereedaaaaaaaaaaaaaa",
+      "relation": "peerOf",
+      "network": null,
+      "state": "claimed",
+      "by": [
+        "did:plc:samplereedaaaaaaaaaaaaaa"
+      ],
+      "withdrawnBy": [],
+      "since": "2026-11-25T00:00:00Z",
+      "uris": {
+        "did:plc:samplereedaaaaaaaaaaaaaa": [
+          "at://did:plc:samplereedaaaaaaaaaaaaaa/org.orgosnetwork.link/2"
+        ]
+      },
+      "reason": null
+    }
+  ]
+}

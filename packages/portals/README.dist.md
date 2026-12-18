@@ -47,8 +47,14 @@ instance (`--repo <folder>`). `--index` takes the network's index folder or a sn
 
 A snapshot is a folder: `snapshot.json` (when the network was read, its accounts, and a sha256 for each other file),
 `records/` (each collection's records), and where it was read, `certified/` (groups and their updates) and
-`libraries/`. Every file is checked against its sum before anything is read. A snapshot older than 14 days is refused,
+`libraries/`, and `links/state.json` where the index follows links. Every file is checked against its sum before anything is read. A snapshot older than 14 days is refused,
 in a preview too: a group that asked to be left off after it was read would still be on it; read the network again.
+Ties between groups are the index's own: a map board and a networks board draw them from `links/state.json`, never from
+the link records again. A tie the index says both sides state (`mutual`) is drawn as said by both; one it says one side
+states (`claimed`) as that side's saying, from it: on a networks board, "says it is a member (the network does not say
+so)"; one whose other side could not be read (`unknown`), or that no side states any more (`withdrawn`), is not drawn.
+A snapshot without `links/state.json` draws no tie. Read from the network's index folder instead, the same states are
+made by the same function the index writes them with (an account the index has no address for counts as never read).
 This package ships an invented one, `samples/snapshot` (every group, record and address in it made up, on `.example`
 names), marked `sample: true`: to see the page before the network's members publish, this package's `samples/snapshot`
 folder builds a preview (--preview); its age is not asked, and a public build refuses it. Only this package's own file

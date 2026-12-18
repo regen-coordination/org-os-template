@@ -71,6 +71,10 @@ describe('the sample snapshot', () => {
     expect(all(join(d, 'out', 'site'))).toContain('Kelp Commons')
     expect(all(join(d, 'out', 'site'))).not.toContain('Marsh Hall')
   })
+  it('its ties are the index\'s states, as the index writes them (0.4.2): two groups both name each other, one names another alone', () => {
+    const ties = openIndex(SAMPLE, { now: Date.parse('2026-12-18T00:00:00Z') })('map', { limit: 50 }).filter(i => i.caption === 'edge').map(i => [i.title, i.text, i.meta])
+    expect(ties).toEqual([['Kelp Commons', 'Brine Co-op', 'both published'], ['Reed Library', 'Marsh Hall', 'one side published']])
+  })
   it('the exemption is the shipped sample\'s alone, by the sha256 of its snapshot.json (SWARM F3, RULED)', () => {
     expect(createHash('sha256').update(readFileSync(join(SAMPLE, 'snapshot.json'))).digest('hex')).toBe(SAMPLE_SNAPSHOT_SHA256)
   })

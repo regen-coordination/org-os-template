@@ -7,7 +7,8 @@ import { openIndex } from '@org-os/portals/sources/index'
 import { mkdtempSync } from './made.ts'
 
 const M = 'PRIVATE-MARKER'
-const A = 'did:plc:aaa', B = 'did:plc:bbb', C = 'did:plc:ccc'
+// DIDs of the length the index reads (0.4.2: ties are the index's states, and its rule reads a did:plc of 24 characters)
+const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', C = 'did:plc:cccccccccccccccccccccccc'
 /** An index folder as the network repository keeps one: members.json (the roster) and data/index.sqlite. */
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'portal-index-dir-'))

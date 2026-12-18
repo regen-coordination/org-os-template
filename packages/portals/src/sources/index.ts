@@ -15,6 +15,8 @@ import { inFileNames } from '../showRule.ts'
 import { leaveOffJudge as leaveOffOf, listCanonical } from '../leaveOffJudge.ts'
 import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, wordsWrittenBy, type RawRecord } from '../membrane.ts'
+// the index's own function, byte for byte (tests/v2/v2.membership.test.ts holds its sha256 to portals index/src/link-state.mjs)
+import { networkLinks } from './link-state.js'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first
@@ -46,6 +48,15 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
 export type { LeaveOff }
 const DID = /^did:(plc|web):[a-zA-Z0-9.:%-]+$/
 interface Member { name: string; did: string; connect?: boolean }
+/** One line of links/state.json, as the index writes it (portals index/docs/SNAPSHOT.md): a link between two accounts,
+ *  told from `a`, with the state the index's one rule gave it. */
+export interface LinkState { a: string; b: string; relation: 'memberOf' | 'hasMember' | 'peerOf'; network: string | null; state: 'mutual' | 'claimed' | 'unknown' | 'withdrawn'; by: string[] }
+const STATES = ['mutual', 'claimed', 'unknown', 'withdrawn'], RELATIONS = ['memberOf', 'hasMember', 'peerOf']
+/** The lines of a state file that are lines of one; anything else is not read. */
+const linesOf = (v: unknown): LinkState[] => (Array.isArray(v) ? v : []).filter((l): l is LinkState => l !== null && typeof l === 'object'
+  && typeof l.a === 'string' && typeof l.b === 'string' && RELATIONS.includes(l.relation) && STATES.includes(l.state)
+  && (l.network === null || l.network === undefined || typeof l.network === 'string') && Array.isArray(l.by) && l.by.every((d: unknown) => typeof d === 'string'))
+  .map(l => ({ a: l.a, b: l.b, relation: l.relation, network: l.network ?? null, state: l.state, by: l.by }))
 
 const words = (s: string) => s.replace(/[-_]+/g, ' ').trim()
 const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
@@ -61,7 +72,7 @@ function readSnapshot(dir: string) {
     if (rel.includes('..') || rel.startsWith('/')) throw new PortalConfigError(`snapshot ${dir}: ${rel} is not a file inside it`)
     const text = readFileSync(join(dir, rel), 'utf8')
     if (createHash('sha256').update(text).digest('hex') !== sum) throw new PortalConfigError(`snapshot ${dir}: ${rel} does not match its sum in snapshot.json; read the network again rather than keep this copy`)
-    if (/^(certified|libraries)\/[a-z0-9-]+\.json$/.test(rel)) more[rel] = JSON.parse(text)
+    if (/^(certified|libraries)\/[a-z0-9-]+\.json$/.test(rel) || rel === 'links/state.json') more[rel] = JSON.parse(text)
     if (!rel.startsWith('records/')) continue
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
@@ -137,7 +148,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
     const s = readSnapshot(path), off = everyWay(listed, s.roster, s.rows, s.more['certified/groups.json']?.groups)
     const make = (tests: readonly string[], W: Words): IndexReader => {
     const { fresh, ...reads } = readsOf(s.more, s.reading.readAt, opts.now ?? Date.now(), off, s.roster.filter(a => a.did && !off.did(a.did)).length, tests, W, s.sample, s.handMarked)
-    const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W)
+    const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W, linesOf(s.more['links/state.json']?.links))
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
     return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, reads), off)
@@ -153,15 +164,23 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   const db = new DatabaseSync(dbPath, { readOnly: true })
   let rosterRows: { name: string; did: string | null; connect?: boolean }[]
   let rows: { uri: string; did: string; collection: string; record_json: string }[]
+  let table: { name: string; did: string | null; pds?: string | null }[]
   try {
-    const table = db.prepare('SELECT name, did FROM members ORDER BY rowid').all() as { name: string; did: string | null }[]
+    table = db.prepare('SELECT * FROM members ORDER BY rowid').all() as { name: string; did: string | null; pds?: string | null }[]
     rosterRows = dir && existsSync(join(dir, 'members.json'))
       ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(m.connect === false || saysNobody(m) ? { connect: false } : {}) }))
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
   const off = everyWay(listed, rosterRows, rows)
-  const make = (tests: readonly string[], W: Words): IndexReader => mark(readerOf(...without(off, rosterRows, rows), undefined, tests, W), off)
+  const [kept, keptRows] = without(off, rosterRows, rows)
+  // the keeper's database holds no states: they are made here by the index's own function, as its snapshot makes them (an
+  // account the index has no address for was never read; no earlier reading, so nothing is said to be withdrawn)
+  const pds = new Map(table.map(m => [m.did, m.pds]))
+  const valueOf = (t: string): unknown => { try { return JSON.parse(t) } catch { return null } }
+  const readings = new Map(kept.filter(m => m.did && m.connect !== false).map(m => [m.did!, pds.get(m.did) ? { records: keptRows.filter(r => r.did === m.did).map(r => ({ uri: r.uri, value: valueOf(r.record_json) })), readAt: '' } : null]))
+  const links = linesOf(networkLinks(readings))
+  const make = (tests: readonly string[], W: Words): IndexReader => mark(readerOf(kept, keptRows, undefined, tests, W, links), off)
   return withBoth(make, opts.words ?? WORDS.en, [], dids => dids.filter(d => !rosterRows.some(m => m.did === d)).length)
 }
 /** A reader that can be made again with the test accounts named, or in other words, each keeping the other. */
@@ -202,7 +221,7 @@ function without<M extends { did: string | null }>(off: Off, roster: M[], rows: 
   return [roster.filter(m => !off.did(m.did)), rows.filter(r => !off.did(r.did) && !points(r))]
 }
 
-function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading?: { readAt: string; firstReading: boolean }, tests: readonly string[] = [], W: Words = WORDS.en): IndexReader {
+function readerOf(rosterRows: { name: string; did: string | null; connect?: boolean }[], rows: { uri: string; did: string; collection: string; record_json: string }[], reading: { readAt: string; firstReading: boolean } | undefined, tests: readonly string[], W: Words, links: readonly LinkState[]): IndexReader {
   // the roster in its order; a member without an account is listed with an empty DID and reads nothing
   const roster: Member[] = rosterRows.map(m => ({ name: m.did && tests.includes(m.did) ? m.name + W.fromATest : m.name, did: m.did ?? '', ...(m.connect === false ? { connect: false } : {}) }))
   const byDid = new Map(roster.filter(m => m.did).map(m => [m.did, m]))
@@ -217,6 +236,9 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
     .filter(({ raw }) => isNote(raw.collection) && (!spec.subject || raw.record.domain === spec.subject) && (!spec.member || raw.member?.did === spec.member) && dateOfRecord(raw.record))
     .sort((x, y) => { const a = dateOfRecord(x.raw.record)!, b = dateOfRecord(y.raw.record)!; return a < b ? 1 : a > b ? -1 : x.raw.uri.localeCompare(y.raw.uri) })
   const visible = roster.filter(m => m.connect !== false)
+  // the ties are the index's states (0.4.2, one membership rule): between two accounts on the roster this page may show
+  const shown = (d: string) => { const m = byDid.get(d); return m && m.connect !== false ? m : undefined }
+  const ties = links.filter(l => l.a !== l.b && shown(l.a) && shown(l.b))
 
   const read: IndexReader = (kind, spec) => {
     if (kind === 'collections') return notes({ limit: Infinity }).map(n => admit('a note of a collection', n.raw, W)).filter(ok)
@@ -237,20 +259,19 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
       // what a group publishes, which the drawing shows (10 Dec 2026): notes, something else, or nothing yet (only named)
       const says = (m: Member) => { const own = admitted.filter(({ raw }) => raw.member === m); return own.some(({ raw }) => isNote(raw.collection)) ? W.says.notes : own.length ? W.says.some : W.says.none }
       const nodes = visible.map(m => synth(m, 'node', { title: m.name, caption: 'node', meta: says(m) }))
-      const said = new Set<string>()
-      for (const { raw } of admitted) {
-        if (raw.collection !== `${NETWORK}.link`) continue
-        const other = byDid.get(String(raw.record.subject ?? ''))
-        if (raw.member && other && other.connect !== false && other !== raw.member) said.add(`${raw.member.did}>${other.did}`)
+      // 'mutual' is a tie said by both; 'claimed' one side's saying, from the side that states it; 'unknown' and 'withdrawn' are not ties
+      const pairs = new Map<string, { a: Member; b: Member; both: boolean; from: Set<string> }>()
+      for (const l of ties) {
+        if (l.state !== 'mutual' && l.state !== 'claimed') continue
+        const [a, b] = roster.indexOf(byDid.get(l.a)!) < roster.indexOf(byDid.get(l.b)!) ? [byDid.get(l.a)!, byDid.get(l.b)!] : [byDid.get(l.b)!, byDid.get(l.a)!]
+        const p = pairs.get(`${a.did}|${b.did}`) ?? { a, b, both: false, from: new Set<string>() }
+        if (l.state === 'mutual') p.both = true
+        else for (const d of l.by) if (d === a.did || d === b.did) p.from.add(d)
+        pairs.set(`${a.did}|${b.did}`, p)
       }
-      const pairs = new Map<string, { a: Member; b: Member; both: boolean }>()
-      for (const k of said) {
-        const [x, y] = k.split('>') as [string, string]
-        const [a, b] = roster.indexOf(byDid.get(x)!) < roster.indexOf(byDid.get(y)!) ? [byDid.get(x)!, byDid.get(y)!] : [byDid.get(y)!, byDid.get(x)!]
-        pairs.set(`${a.did}|${b.did}`, { a, b, both: said.has(`${y}>${x}`) })
-      }
-      // a tie one side published runs from the group that says it
-      const edges = [...pairs.values()].map(p => { const [x, y] = p.both || said.has(`${p.a.did}>${p.b.did}`) ? [p.a, p.b] : [p.b, p.a]; return synth(index, 'edge', { title: x.name, text: y.name, caption: 'edge', meta: p.both ? W.edge.both : W.edge.one }) })
+      const edges = [...pairs.values()].sort((p, q) => roster.indexOf(p.a) - roster.indexOf(q.a) || roster.indexOf(p.b) - roster.indexOf(q.b))
+        .flatMap(p => (p.both ? [[p.a, p.b, W.edge.both] as const] : [p.a, p.b].filter(m => p.from.has(m.did)).map(m => (m === p.a ? [p.a, p.b, W.edge.one] as const : [p.b, p.a, W.edge.one] as const))))
+        .map(([x, y, meta]) => synth(index, 'edge', { title: x.name, text: y.name, caption: 'edge', meta }))
       return [...nodes, ...edges].filter(ok)
     }
     if (kind === 'knows') {
@@ -270,8 +291,19 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
         .map(([m, n]) => synth(m, 'library', { title: m.name, text: W.inCollection(n) })).filter(ok)
     }
     if (kind === 'networks') {
-      return admitted.filter(({ raw }) => raw.collection === `${NETWORK}.link` && raw.member?.did === spec.member && raw.record.relation === 'memberOf')
-        .map(({ raw }) => { const a = synth(raw.member!, 'network', { title: String(raw.record.network ?? raw.record.subject ?? ''), text: W.memberOf }); if (a) wordsWrittenBy(a, raw.member!.did, [a.title]); return a }).filter(ok).slice(0, spec.limit)
+      // the member's memberOf, told from it: 'member of' where the index says both state it; the group's own saying where it
+      // alone states it; where only the network states it, or the state is unknown or withdrawn, not drawn as membership
+      const me = spec.member, m = me ? shown(me) : undefined
+      if (!me || !m) return []
+      return ties.filter(l => (l.a === me ? l.relation === 'memberOf' : l.b === me && l.relation === 'hasMember') && (l.state === 'mutual' || (l.state === 'claimed' && l.by.includes(me))))
+        .map(l => {
+          const other = l.a === me ? l.b : l.a
+          // the network's name is the words of the side whose own record names it: the member's, else the other side's
+          const writer = l.network === null || records.some(r => r.member === m && r.collection === `${NETWORK}.link` && r.record.subject === other && r.record.network === l.network) ? me : other
+          const a = synth(m, 'network', { title: l.network ?? other, text: l.state === 'mutual' ? W.memberOf : W.memberOfOwnWord })
+          if (a) wordsWrittenBy(a, writer, [a.title])
+          return a
+        }).filter(ok).slice(0, spec.limit)
     }
     // cites: the lines where one group cites another need the commons' citation records, not read yet
     return []

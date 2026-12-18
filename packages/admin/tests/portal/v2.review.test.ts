@@ -11,6 +11,7 @@ import { openIndex } from '@org-os/portals/sources/index'
 import { stageGithubPages } from '../../server/portal/v2/targets/githubPages.ts'
 import { buildWall } from '../../server/portal/v2/wall.ts'
 import { mkdtempSync } from './made.ts'
+import { writeStates } from './states.ts'
 
 /** The independent read of 28 Nov 2026 (f7b63abf..300c9d93), each finding as a test. Every name and place is invented. */
 const M = 'PRIVATE-MARKER', A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb'
@@ -91,9 +92,10 @@ describe('A3: the account source', () => {
 })
 
 describe('B1: the leave-off list', () => {
-  const full = () => snap({ accounts: [{ name: 'Seed Library', did: A }, { name: `${M} River`, did: B }], library: { home: 'https://www.left.example/lib', notes: [{ publicUse: 'reviewed-for-explanation', short: { link: 'https://left.example/1', group: M, date: '2026-11-20', title: M }, asPublished: { title: M } }, { publicUse: 'reviewed-for-explanation', short: { link: 'https://elsewhere.example/2', group: M, date: '2026-11-21', title: M }, asPublished: { title: M } }] },
+  // 0.4.2 (one membership rule): the network a link names is an account on the roster, and the links are records the index reads, so it has a state for each
+  const full = () => writeStates(snap({ accounts: [{ name: 'Seed Library', did: A }, { name: `${M} River`, did: B }, { name: 'Dogwood Network', did: 'did:plc:dddddddddddddddddddddddd' }], library: { home: 'https://www.left.example/lib', notes: [{ publicUse: 'reviewed-for-explanation', short: { link: 'https://left.example/1', group: M, date: '2026-11-20', title: M }, asPublished: { title: M } }, { publicUse: 'reviewed-for-explanation', short: { link: 'https://elsewhere.example/2', group: M, date: '2026-11-21', title: M }, asPublished: { title: M } }] },
     groups: [{ did: A, name: 'Seed Library', short: { link: LINK } }, { did: B, name: `${M} River`, short: { link: `https://certified.app/${B}` } }, { did: 'did:plc:cccccccccccccccccccccccc', name: `${M} by site`, site: 'https://left.example/about', short: { link: 'https://certified.app/c' } }],
-    records: { [KB]: [{ uri: 'at://b/1', did: B, value: note({ title: M }) }], 'org.orgosnetwork.link': [{ uri: 'at://a/1', did: A, value: { subject: B, relation: 'peerOf', network: M } }, { uri: 'at://a/2', did: A, value: { subject: B, relation: 'memberOf', network: M } }, { uri: 'at://a/3', did: A, value: { subject: 'did:plc:dddddddddddddddddddddddd', relation: 'memberOf', network: 'A network not on the list' } }] } })
+    records: { [KB]: [{ uri: 'at://b/1', did: B, value: note({ title: M }) }], 'org.orgosnetwork.link': [{ uri: `at://${A}/org.orgosnetwork.link/1`, did: A, value: { subject: B, relation: 'peerOf', network: M, createdAt: '2026-11-20T00:00:00Z' } }, { uri: `at://${A}/org.orgosnetwork.link/2`, did: A, value: { subject: B, relation: 'memberOf', network: M, createdAt: '2026-11-20T00:00:00Z' } }, { uri: `at://${A}/org.orgosnetwork.link/3`, did: A, value: { subject: 'did:plc:dddddddddddddddddddddddd', relation: 'memberOf', network: 'A network not on the list', createdAt: '2026-11-20T00:00:00Z' } }] } }))
   const read = () => openIndex(full(), { leaveOff: { dids: [B], sites: ['https://left.example/lib', 'https://left.example/about'] } })
   it('holds everywhere a snapshot is read', () => {
     const r = read()

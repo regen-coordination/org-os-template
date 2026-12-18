@@ -7,6 +7,7 @@ import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall } from '@org-os/portals/wall'
 import { openIndex } from '../../src/sources/index.ts'
 import { drawWall } from '../../src/page/draw.ts'
+import { networkLinks } from '../../src/sources/link-state.js'
 import { mkdtempSync } from './made.ts'
 
 /** The amount rule on index boards (ruled by p7D, 18 Dec 2026, (a), before 0.4.1): it keys on whose record it is. What an
@@ -17,12 +18,20 @@ import { mkdtempSync } from './made.ts'
  *  Every account, name and record here is invented. */
 const OWN = `did:plc:${'indexamountsown'.padEnd(24, 'a')}`, TIDE = `did:plc:${'indexamountstide'.padEnd(24, 'b')}`, MARSH = `did:plc:${'indexamountsmarsh'.padEnd(24, 'c')}`
 const REED = `did:plc:${'indexamountsreed'.padEnd(24, 'd')}`, FEN = `did:plc:${'indexamountsfen'.padEnd(24, 'e')}`
+// the network the links name: an account on the roster, so the index has a state for each link (0.4.2, one membership rule)
+const NET = `did:plc:${'indexamountsnet'.padEnd(24, 'f')}`, AT = '2026-12-01T00:00:00Z'
 const N = 'org.orgosnetwork'
 const rec = (did: string, coll: string, n: number, value: object) => ({ uri: `at://${did}/${N}.${coll}/${n}`, did, value })
 function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'indexamounts-')); mkdirSync(join(dir, 'records'))
   const files: Record<string, string> = {}
   const put = (name: string, coll: string, records: object[]) => { const t = JSON.stringify({ collection: coll.includes('.') ? coll : `${N}.${coll}`, records }); writeFileSync(join(dir, 'records', name), t); files[`records/${name}`] = createHash('sha256').update(t).digest('hex') }
+  const links = [
+    rec(TIDE, 'link', 9, { subject: NET, network: 'A pool of $5,000', relation: 'memberOf', createdAt: AT }),
+    rec(TIDE, 'link', 10, { subject: NET, network: 'Kelp Network', relation: 'memberOf', createdAt: AT }),
+    rec(OWN, 'link', 11, { subject: NET, network: 'The €300 circle', relation: 'memberOf', createdAt: AT }),
+    ...(more.links ?? []),
+  ] as { uri: string; did: string; value: unknown }[]
   put('needs.json', 'need', [
     rec(TIDE, 'need', 1, { title: 'Kiln repair fund: €4,000', status: 'open', createdAt: '2026-12-03T00:00:00Z' }),
     rec(TIDE, 'need', 2, { title: 'A second kiln', status: 'open', createdAt: '2026-12-02T00:00:00Z' }),
@@ -38,14 +47,14 @@ function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } 
     rec(OWN, 'profile', 8, { name: 'Seed Library €1', description: 'Its own words.' }),
   ])
   put('links.json', 'link', [
-    rec(TIDE, 'link', 9, { network: 'A pool of $5,000', relation: 'memberOf' }),
-    rec(TIDE, 'link', 10, { network: 'Kelp Network', relation: 'memberOf' }),
-    rec(OWN, 'link', 11, { network: 'The €300 circle', relation: 'memberOf' }),
-    ...(more.links ?? []),
+    ...links,
   ])
+  // links/state.json as the index writes it, by its own function: every account read
+  const st = JSON.stringify({ readAt: AT, links: networkLinks(new Map([OWN, TIDE, MARSH, NET].map(d => [d, { records: links.filter(r => r.did === d), readAt: AT }]))) })
+  mkdirSync(join(dir, 'links')); writeFileSync(join(dir, 'links', 'state.json'), st); files['links/state.json'] = createHash('sha256').update(st).digest('hex')
   if (more.orgs) put('orgs.json', 'app.certified.actor.organization', more.orgs)
   if (more.notes) put('notes.json', 'xyz.example.kb.encyclopediaEntry', more.notes)
-  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: OWN }, { name: 'Tide Works', did: TIDE }, { name: 'Marsh Group', did: MARSH }, ...(more.orgs ? [{ name: 'Reed Group', did: REED }, { name: 'Fen Group', did: FEN }] : [])], files }))
+  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: OWN }, { name: 'Tide Works', did: TIDE }, { name: 'Marsh Group', did: MARSH }, { name: 'Kelp Group', did: NET }, ...(more.orgs ? [{ name: 'Reed Group', did: REED }, { name: 'Fen Group', did: FEN }] : [])], files }))
   return dir
 }
 const wall = (boards: string, about = OWN) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'indexamounts')
@@ -111,12 +120,14 @@ describe('the amount rule on index boards keys on whose record it is', () => {
     const { shown } = await build(`  - kind: asks\n    heading: Asks\n    source: { index: { limit: 10 } }\n`)
     expect(shown).toContain('Our kiln costs €900')
   })
-  it('a network named as a list is drawn as text, and checked as that text', async () => {
+  // 0.4.2 (one membership rule): a network named as a list is no link by the index's rule, so it has no state and is not drawn
+  // at all; the count is of the one link that is drawn's place (was 2 in 0.4.1, the list counted with it)
+  it('a network named as a list is no link by the index\'s rule: not drawn, and nothing of it counted', async () => {
     const { shown, page, said } = await build(`  - kind: networks\n    heading: Its networks\n    source: { index: { limit: 10, member: "${TIDE}" } }\n`, OWN, { links: [rec(TIDE, 'link', 12, { network: ['A purse of £9,000'], relation: 'memberOf' })] })
     expect(shown).not.toContain('£9,000')
     expect(page).not.toContain('£9,000')
     expect(shown).toContain('Kelp Network')
-    expect(said).toContain('board 1: 2 records another group wrote are not drawn: their words state an amount of money')
+    expect(said).toContain('board 1: 1 record another group wrote is not drawn: its words state an amount of money')
   })
   it('a Certified organisation is checked by the name it is drawn under, not by both of its names', async () => {
     const orgs = [rec(REED, 'org', 13, { displayName: 'Reed Collective', name: 'Reed Fund €3,000' }), rec(FEN, 'org', 14, { displayName: 'Fen €7,000 Circle', name: 'Fen' })]

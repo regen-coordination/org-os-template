@@ -26,6 +26,7 @@
     "records/profiles.json": "f5150ac68101093c4c70a763caacc0bfd5e26f928891ffa32cd4be2ead939536",
     "records/needs.json": "e842826b209596cc03f75923d50c2f719817ad5f56fed77953b7c7307d246afc",
     "records/offers.json": "084662078f27349788438798071cd3ac03ec46163371bb0cba9ee6cb1851cf76",
-    "records/links.json": "33fb091af0f5343db183314d439f5c7635d3e204af677c2a2e9d9624de08587f"
+    "records/links.json": "aa87837c35ab058184d46f42d229f59c79996dfb82705faaa46547c9f6a88071",
+    "links/state.json": "38a0ae566bf824c2bbe8855274b21f96555871d16bfadcc001e48abcb81ba730"
   }
 }
