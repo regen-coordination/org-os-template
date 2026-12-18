@@ -19,7 +19,7 @@ const OWN = `did:plc:${'indexamountsown'.padEnd(24, 'a')}`, TIDE = `did:plc:${'i
 const REED = `did:plc:${'indexamountsreed'.padEnd(24, 'd')}`, FEN = `did:plc:${'indexamountsfen'.padEnd(24, 'e')}`
 const N = 'org.orgosnetwork'
 const rec = (did: string, coll: string, n: number, value: object) => ({ uri: `at://${did}/${N}.${coll}/${n}`, did, value })
-function snapshot(more: { links?: object[]; orgs?: object[] } = {}) {
+function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'indexamounts-')); mkdirSync(join(dir, 'records'))
   const files: Record<string, string> = {}
   const put = (name: string, coll: string, records: object[]) => { const t = JSON.stringify({ collection: coll.includes('.') ? coll : `${N}.${coll}`, records }); writeFileSync(join(dir, 'records', name), t); files[`records/${name}`] = createHash('sha256').update(t).digest('hex') }
@@ -44,6 +44,7 @@ function snapshot(more: { links?: object[]; orgs?: object[] } = {}) {
     ...(more.links ?? []),
   ])
   if (more.orgs) put('orgs.json', 'app.certified.actor.organization', more.orgs)
+  if (more.notes) put('notes.json', 'xyz.example.kb.encyclopediaEntry', more.notes)
   writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: OWN }, { name: 'Tide Works', did: TIDE }, { name: 'Marsh Group', did: MARSH }, ...(more.orgs ? [{ name: 'Reed Group', did: REED }, { name: 'Fen Group', did: FEN }] : [])], files }))
   return dir
 }
@@ -132,5 +133,20 @@ describe('the amount rule on index boards keys on whose record it is', () => {
       expect(text, st).toContain('about: organization/{{name}}\n# about: "did:plc:…" (your group\'s own account) draws on index boards the records that account published as written;\n# with the about above the page names no account of its own, and a record read from the index stating an amount of money is left out\n')
       expect(text, st).not.toContain('another group')
     }
+  })
+  it('the README\'s sentence on the page\'s own records holds: drawn as written on an asks board; on a notes board an own note stating an amount is left out unless the board\'s member is the page\'s own account', async () => {
+    const readme = readFileSync(new URL('../../README.dist.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+    expect(readme).toContain('The page\'s own account\'s records are drawn as written on needs, asks, networks and members boards; on notes, latest and collections boards a note whose title states an amount is left out whoever wrote it, unless the board\'s member is the page\'s own account.')
+    const asks = await build(`  - kind: asks\n    heading: Asks\n    source: { index: { limit: 10 } }\n`)
+    expect(asks.shown).toContain('Our kiln costs €900')
+    const n = (title: string, i: number) => ({ ...rec(OWN, 'x', i, { title, domain: 'kilns', createdAt: `2026-12-0${i - 20}T00:00:00Z`, public_use: 'ok-with-caveat' }), uri: `at://${OWN}/xyz.example.kb.encyclopediaEntry/${i}` })
+    const notes = [n('Our kiln fund of €700', 21), n('How a kiln is fired', 22)]
+    const open = await build(`  - kind: notes\n    heading: Notes\n    source: { index: { limit: 10 } }\n`, OWN, { notes })
+    expect(open.shown).not.toContain('€700')
+    expect(open.shown).toContain('How a kiln is fired')
+    expect(open.notes).toEqual(['board 1: 1'])
+    const mine = await build(`  - kind: notes\n    heading: Our notes\n    source: { index: { limit: 10, member: "${OWN}" } }\n`, OWN, { notes })
+    expect(mine.shown).toContain('Our kiln fund of €700')
+    expect(mine.notes).toEqual([])
   })
 })

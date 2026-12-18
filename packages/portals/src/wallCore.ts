@@ -485,9 +485,11 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const base = { kind: b.kind, heading: b.heading ?? H[b.kind], variant: b.variant ?? variantsOf(b.kind, config.theme)[0]!, ...(look ? { from: fromOf(W, b.source, deps.index), ...(b.way ? { way: b.way } : {}) } : {}), ...(b.lead ? { lead: b.lead } : {}) }
     const s = b.source
     let board: BoardModel
-    // no page shows an amount but the note's own group's (a holding default, 29 Nov 2026): what states one is kept out before
-    // a board's limit is counted, so that it takes no other note's place
-    // the page's own account is the one the file states as its about (round 2h, 18 Dec 2026), never a board's member filter
+    // the page's own account is the one the file's about names as a did: (round 2h, 18 Dec 2026). Its records are drawn as
+    // written on needs, asks, networks and members boards; on notes, latest and collections boards a note whose title
+    // states an amount is left out whoever wrote it, unless the board's member is the page's own account (29 Nov 2026),
+    // kept out before the board's limit is counted so that it takes no other note's place. The own library and the
+    // account board are the page's own.
     const own = config.about?.startsWith('did:') ? config.about : undefined
     const ours = ('library' in s && 'own' in s.library) || 'account' in s || ('index' in s && own !== undefined && s.index.member === own)
     let paid = 0

@@ -163,13 +163,17 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   compatibility letters, or split by a character nobody sees, such as a zero-width space, a soft hyphen, a direction mark
   or a control character; a name is found whether a symbol is read as a gap or as the letters it stands for) is left out
   and counted;
-- what a board read from the index draws of another group's own words (a need's or an offer's title, the network a link
-  names, a member's name as it is drawn) where it states an amount of money: left out, the board filled from what is
-  left, and counted by the board's place, never named. Another group is any account but the one the file's `about`
-  names as a `did:`, whose records are drawn as written; where `about` names no account, as the group and network
-  starters write it, every record read from the index is held to this rule, the page's own included, and the build's
-  line says so. A member's description, and words the index makes from records (a topic from a note's domain, a
-  library's or a map's names), are not checked in this version;
+- the words a board read from the index draws from another account's own record, where they state an amount of money:
+  a need's or an offer's title, the network a link names, and the name a profile or a Certified organisation is drawn
+  under. These are left out, the board filled from what is left, and counted by the board's place, never named.
+  Nothing else a board reads from the index is checked for an amount in this version: not a member's description, not
+  what the index makes from records (a topic, a library's or a map's names), and not the names on the network's own
+  roster wherever a board prints them (a member's card made where a group published no profile, a map's nodes and
+  ties, the group named beside a need). Another account is any but the one the file's `about` names as a `did:`. The page's own account's records
+  are drawn as written on needs, asks, networks and members boards; on notes, latest and collections boards a note
+  whose title states an amount is left out whoever wrote it, unless the board's member is the page's own account.
+  Where `about` names no account, as the group and network starters write it, every record read from the index is
+  held to these rules, the page's own included, and the build's line says so;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
 - a members' portal: this command builds the public view only;

@@ -30,17 +30,21 @@ Changed for callers (four changes a caller of the engine makes; a portal file ch
 Fixed:
 
 - The amount rule on boards read from the index keys on whose record it is. A needs, asks or networks board, and a
-  members board, drew another group's own words as written, an amount of money in them included: a need's or an offer's
-  title, the network a link names, a member's name. What states an amount is now left out, the board read in full and
-  cut to its limit after, and the build says, by the board's place and never naming it, how many records another group
-  wrote are not drawn. The words checked are the words drawn: a network given as a list is checked as the text it is
-  drawn as, a Certified organisation by the one name it is drawn under. The page's own records, those of the account
-  the file's `about` names as a `did:`, are drawn as before (a group's own amounts on its own page), whatever a
-  board's member filter says; where `about` names no account, as the group and network starters write it, every
-  record read from the index is held to the rule, and the build's line says that in its own words, and the two
-  starters say so beside their `about`. In every released version before this one. Known, not changed: a member's
-  description is drawn as written and not checked for an amount, and words the index makes from records (a topic
-  from a note's domain, a library's or a map's names) are not checked; a check of long text is 0.6.0's.
+  members board, drew another group's own words as written, an amount of money in them included. What is checked now
+  is exactly the words a board draws from another account's own record: a need's or an offer's title, the network a
+  link names, and the name a profile or a Certified organisation is drawn under. What states an amount is left out, the
+  board read in full and cut to its limit after, and the build says, by the board's place and never naming it, how many
+  records are not drawn. The words checked are the words drawn: a network given as a list is checked as the text it is
+  drawn as, a Certified organisation by the one name it is drawn under. The page's own account is the one the file's
+  `about` names as a `did:`. Its records are drawn as written on needs, asks, networks and members boards; on notes,
+  latest and collections boards a note whose title states an amount is left out whoever wrote it, unless the board's
+  member is the page's own account (as since 29 Nov). Where `about` names no account, as the group and network
+  starters write it, every record read from the index is held to these rules, the page's own included, and the
+  build's line says that in its own words, and the two starters say so beside their `about`. In every released version before this one. Known, not changed: nothing else a
+  board reads from the index is checked for an amount: not a member's description, not what the index makes from
+  records (a topic, a library's or a map's names), and not the names on the network's own roster wherever a board
+  prints them (a member's card made where a group published no profile, a map's nodes and ties, the group named beside
+  a need); a check of long text is 0.6.0's.
 - The one matcher (the show rule's) drops what cannot be seen before it compares: a format character, a default-ignorable
   one (a zero-width space or joiner, a soft hyphen, a bidi mark, a filler, a tag, a variation selector) and a control
   character but tab, line feed and carriage return, which stay gaps between words; and it folds compatibility forms
