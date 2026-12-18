@@ -1,3 +1,9 @@
+# NEVER MERGE: the install proof for portals 0.4.1 at 198f32d4 (-33, product architect 18 Dec 2026 02:04Z, 'ROUND 2h,
+# RULED'): the show rule 0.2.0 is PUBLISHED (portals repository, release show-rule-v0.2.0), so it is NOT packed here:
+# its published file is downloaded and refused unless its sha256 is
+# 203fc285020c1945cf52e92f8d7133a2cdd7e252ca9a29a47121a87053215a17. The engine is packed at the tip; the core's 0.1.0 as
+# published. Every other step is -32's, unchanged.
+#
 # NEVER MERGE: the install proof for portals 0.4.1 at 6128b0c9 (-30, product architect 17 Dec 2026 11:50Z, 'THE MATCHER
 # DOES NOT FOLD WHAT CANNOT BE SEEN'): the show rule's matcher changed, so its 0.2.0 file is PACKED HERE AGAIN at the
 # tip, as -24 packed it (DIST_COMMIT the tip), and is no longer -24's 9aa97b02...: this run gives new sha256 for the
@@ -118,18 +124,20 @@ jobs:
           sed -i "s/n.toLocaleString('en-GB')/(n + 1).toLocaleString('en-GB')/" "$f"
           grep -n "(n + 1).toLocaleString" "$f"
 
-      - name: Pack the engine and the show rule at the tip; the core's 0.1.0 file as published, by its sha256; the three sha256
+      - name: Pack the engine at the tip; the show rule's 0.2.0 and the core's 0.1.0 files as published, by their sha256; the three sha256
         run: |
           T="$RUNNER_TEMP/tarballs"; mkdir -p "$T"
           npm pack ./packages/portals/dist --pack-destination "$T"
-          npm pack ./packages/show-rule/dist --pack-destination "$T"
           cd "$T"
+          S=https://github.com/luizfernandosg/portals/releases/download/show-rule-v0.2.0
+          curl -fsSL --retry 3 -o org-os-show-rule-0.2.0.tgz "$S/org-os-show-rule-0.2.0.tgz"
+          printf '%s  %s\n' 203fc285020c1945cf52e92f8d7133a2cdd7e252ca9a29a47121a87053215a17 org-os-show-rule-0.2.0.tgz | sha256sum -c
           R=https://github.com/luizfernandosg/portals/releases/download/portals-v0.1.0
           curl -fsSL --retry 3 -o org-os-atproto-core-0.1.0.tgz "$R/org-os-atproto-core-0.1.0.tgz"
           printf '%s  %s\n' 2b82788c11161c21c89e2dc97687ef8c9bd8c68aa219c98b925741b2ba605988 org-os-atproto-core-0.1.0.tgz | sha256sum -c
           sha256sum *.tgz | tee SHA256SUMS
           for t in *.tgz; do echo "== $t"; tar -tzf "$t" | sort; done
-          # The engine is 0.4.1 and asks for the show rule at ^0.2.0 (the file packed above) and the core at ^0.1.0.
+          # The engine is 0.4.1 and asks for the show rule at ^0.2.0 (the published file above) and the core at ^0.1.0.
           tar -xzOf org-os-show-rule-0.2.0.tgz package/package.json | node -e "
             const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
             if (p.version !== '0.2.0') throw new Error('the show rule is ' + p.version); console.log(p.name, p.version);"
