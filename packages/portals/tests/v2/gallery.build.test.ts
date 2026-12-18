@@ -119,7 +119,7 @@ describe('the gallery', () => {
     expect(readdirSync(join(at, 'drawn', 'linen', 'previews'))).toEqual([`${garden}.png`])
     // and the gallery the world builds on its own carries no such address anywhere
     for (const f of files(out)) expect(readFileSync(f, 'latin1').toLowerCase().includes('heronmere'), f).toBe(false)
-  })
+  }, 60_000) // a build inside the test: CI's machine took past the 5 s default (run 50196369098)
 
   it('names every place in gallery.json from the gallery\'s own root, and each look\'s files are where it says', () => {
     const g = JSON.parse(readFileSync(join(out, 'gallery.json'), 'utf8')) as GalleryJson
@@ -138,19 +138,19 @@ describe('the gallery', () => {
     await expect(buildGallery({ out: gone, looks: ['linen'], library: broken })).rejects.toThrow(/boards\[0\]\.source\.list\[0\]\.image/) // 0.4.1 names the place in the file
     expect(existsSync(gone)).toBe(false)
     expect(readdirSync(dirname(gone))).toEqual(before)
-  })
+  }, 60_000)
 
   it('puts its own pages and gallery.json through the one gate: a name on the list there refuses the whole gallery', async () => {
     const gone = join(fresh(), 'gallery')
     const named = readFileSync(join(import.meta.dirname, '../../gallery/boards.yaml'), 'utf8').replace('says: "a picture the portal file names, inside the group\'s folder"', 'says: "a picture Nobody Listed Here took"')
     await expect(buildGallery({ out: gone, looks: ['linen'], library: named })).rejects.toThrow(/^gallery: (boards\/picture\.html|gallery\.json) would name somebody on the names list$/)
     expect(existsSync(gone)).toBe(false)
-  })
+  }, 60_000)
 
   it('builds the same bytes on another day', async () => {
     const again = fresh()
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2031-06-01T08:00:00Z') })
     try { await buildGallery({ out: again, looks: [...LOOKS] }) } finally { vi.useRealTimers() }
     expect(sums(again)).toEqual(sums(out))
-  })
+  }, 60_000)
 })
