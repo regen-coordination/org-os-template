@@ -90,3 +90,45 @@ describe('a group\'s own amount titles, preview only (own_amounts: preview)', ()
     }
   })
 })
+
+/** The cold read's F1 on 0.4.2 (p7D, 18 Dec 2026, 'THE COLD READ ON 0.4.2, RULED'): an account board of the page's own
+ *  account that names a note collection drew its own amount titles in a public build with the key, uncounted. Both of
+ *  the account board's ways are held here: naming a collection, and reading every note collection the account holds. */
+describe('own_amounts on an account board of the page\'s own account', () => {
+  const COLL = 'xyz.example.kb.encyclopediaEntry'
+  const recs = NOTES.map((x, i) => ({ uri: `at://${OWN}/${COLL}/${i}`, value: { title: x.own.title, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: x.own.last_reviewed, createdAt: `${x.own.last_reviewed}T00:00:00Z` } }))
+  const account: AccountReader = {
+    pageLimit: 100, listMaxBytes: 1 << 20,
+    resolveDid: async () => ({ pds: 'https://pds.example.org' }),
+    json: async url => {
+      const u = new URL(url), c = u.searchParams.get('collection') ?? ''
+      if (u.pathname.endsWith('describeRepo')) return { json: { did: OWN, collections: [COLL] } }
+      if (c.endsWith('.profile')) return { json: { records: [{ uri: `at://${OWN}/${c}/self`, value: { name: 'Seed Library' } }] } }
+      return { json: { records: c === COLL ? recs.slice(0, Number(u.searchParams.get('limit'))) : [] } }
+    },
+  }
+  const NAMING = `  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${OWN}", collection: ${COLL}, limit: 3 } }\n`
+  const EVERY = `  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${OWN}", limit: 3 } }\n`
+  for (const [what, board] of [['naming a note collection', NAMING], ['reading every note collection', EVERY]] as const) {
+    it(`${what}: a public build with the key leaves the amount titles out, read whole and cut after, counted by the board's place`, async () => {
+      const r = await build(KEY, board, { reader: account })
+      expect(r.shown).not.toMatch(/€5,000|\$300/)
+      // an account's note shows its kind as its title and the note's own title beside it: the three kept fill the board
+      expect(r.titles).toHaveLength(3)
+      for (const t of ['A seed room', 'Soil notes', 'A tool library']) expect(r.shown).toContain(t)
+      expect(r.counted).toEqual(['board 1: 2'])
+      expect(r.said.join('\n')).not.toMatch(/seed fund|kiln/i)
+    })
+    it(`${what}: a preview with the key draws them`, async () => {
+      const r = await build(KEY, board, { reader: account, preview: true })
+      expect(r.shown).toContain('A seed fund of €5,000')
+      expect(r.counted).toEqual([])
+    })
+    it(`${what}: without the key, as released`, async () => {
+      const r = await build('', board, { reader: account })
+      expect(r.shown).toContain('A seed fund of €5,000')
+      expect(r.counted).toEqual([])
+    })
+  }
+})
+
