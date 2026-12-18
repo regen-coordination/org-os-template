@@ -3,6 +3,7 @@
 // its NFKC form only, so one zero-width space, soft hyphen or tag inside a sum or its currency hid it. Now each pattern is
 // asked of the title as written AND of the title without UNSEEN (withoutUnseen): found if either finds it, so the fix never
 // loses an answer 0.2.0 gave. One red test per pattern. Every title is invented.
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AMOUNTS, statesAmount, withoutUnseen } from '../src/private-fields.mjs';
@@ -80,4 +81,10 @@ test('known, not read in 0.2.1: digits of other scripts (NFKD does not fold them
   assert.equal('USD \u0663\u0660\u0660'.normalize('NFKD'), 'USD \u0663\u0660\u0660');
   assert.equal(statesAmount('USD \u0663\u0660\u0660'), false);
   assert.equal(statesAmount('USD \u0969\u0966\u0966'), false);
+});
+
+test('the README says what 0.2.1 reads, and that digits of other scripts are not read (Known)', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.match(readme, /read as written and without the characters that cannot be seen/);
+  assert.match(readme, /Known, not changed in 0\.2\.1: digits of other scripts \(Arabic-Indic, Devanagari and the like\) are not read as digits/);
 });

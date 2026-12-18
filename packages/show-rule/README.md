@@ -7,6 +7,14 @@ file's own names, through the toolkit's one map (`packages/toolkit-framework/src
 
 Tests: `npm test` here (node's runner, under the toolkit's no-network setup).
 
+## The amount check (0.2.1)
+
+`statesAmount(title)` says whether a title states an amount of money, by the patterns exported read only as `AMOUNTS`. A
+title is read as written and without the characters that cannot be seen (`withoutUnseen`), each also in its NFKC form, and
+states an amount if any reading does. Known, not changed in 0.2.1: digits of other scripts (Arabic-Indic, Devanagari and
+the like) are not read as digits, since NFKC does not fold them (full-width and mathematical digits it does fold, and they
+are read); currency words are a closed list.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
