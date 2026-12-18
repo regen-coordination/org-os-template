@@ -68,6 +68,8 @@ export type SourceSpec =
 export interface Waits { text: string; href?: string; link?: string }
 export interface BoardSpec { /** Drawn only in a preview: a public build leaves it out before its source is read (item J). */ preview?: true; /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
+  /** 0.4.2 item 3's key: the type stub only, for the red-first run (never merge). */
+  ownAmounts?: 'preview'
   shape: 2; file: string; name: string
   starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
   /** the half of a look theme it is drawn in, where not the theme's own (wall6, 8 Dec 2026) */
