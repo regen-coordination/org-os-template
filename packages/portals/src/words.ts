@@ -128,7 +128,7 @@ export interface Words {
   caveatMark: string; caveatWritten: string; caveatUnwritten: string
   unwrittenOn: (n: number, of: number) => string | undefined
   noAccount: string; publishingNoWords: string; accountNothing: string
-  notesN: (n: number) => string; inCollection: (n: number) => string; memberOf: string; theIndex: string
+  notesN: (n: number) => string; inCollection: (n: number) => string; memberOf: string; memberOfOwnWord: string; theIndex: string
   /** A dataset's card: where its link leads (line e, phase B). */
   toMetadata: string
   /** A Datasets board that read as many of the account's records as a page reads, and was told there are more. */
@@ -265,7 +265,7 @@ const en: Words = {
   caveatMark: CAVEAT_MARK, caveatWritten: CAVEAT_WRITTEN, caveatUnwritten: CAVEAT_UNWRITTEN,
   unwrittenOn: (n, of) => unwrittenOn(n, of),
   noAccount: 'no account yet', publishingNoWords: 'publishing · nothing in its own words yet', accountNothing: 'account · nothing published yet',
-  notesN: n => counted(n, 'note'), inCollection: n => `${counted(n, 'note')} in this collection`, memberOf: 'member of', theIndex: 'the index',
+  notesN: n => counted(n, 'note'), inCollection: n => `${counted(n, 'note')} in this collection`, memberOf: 'member of', memberOfOwnWord: 'says it is a member (the network does not say so)', theIndex: 'the index',
   toMetadata: 'The link leads to this dataset\'s metadata.',
   newestOfRead: read => `The newest of the first ${number(read)} datasets read from the account: it holds more than were read.`,
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',

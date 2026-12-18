@@ -269,7 +269,8 @@ are a later step.
 | `accountNothing` | “account · nothing published yet” | a member with an account and nothing on it |
 | `notesN` | `notesN(1)` → “1 note”<br>`notesN(5)` → “5 notes” | a subject of a What they know board |
 | `inCollection` | `inCollection(1)` → “1 note in this collection”<br>`inCollection(5)` → “5 notes in this collection” | a library of a collection |
-| `memberOf` | “member of” | a network a group is a member of |
+| `memberOf` | “member of” | a network a group is a member of, where the index says both sides state it |
+| `memberOfOwnWord` | “says it is a member (the network does not say so)” | a network a group says it is a member of, where the index says only the group states it |
 | `theIndex` | “the index” | not drawn: the name the index goes by |
 | `toMetadata` | “The link leads to this dataset's metadata.” | a dataset's card on a Datasets board: where its link goes, since a dataset's record gives no page for people |
 | `newestOfRead` | `newestOfRead(1000)` → “The newest of the first 1,000 datasets read from the account: it holds more than were read.” | once on a Datasets board, where the account holds more datasets than a page reads: never all, never a total |
