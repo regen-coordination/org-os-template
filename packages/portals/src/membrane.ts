@@ -334,12 +334,11 @@ export function admit(why: Why, raw: unknown, W: Words = WORDS.en): object | nul
     if (caveat && 'tile' in caveat && !said) rowMarks.set(out, caveat.tile || caveat.row)
   }
   if (why === 'published to the index' && (raw as RawRecord).made !== MADE && !titles.has(out)) {
-    const { member, collection, record } = raw as RawRecord
-    const said = collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` ? [record.title]
-      : collection === `${NETWORK}.profile` ? [record.name]
-        : collection === 'app.certified.actor.organization' ? [record.displayName, record.name]
-          : collection === `${NETWORK}.link` ? [record.network, record.subject] : []
-    if (member?.did) wordsWrittenBy(out, member.did, said)
+    const { member, collection } = raw as RawRecord, o = out as WallItem
+    // the words marked are the words drawn (round 2h, 18 Dec 2026): read from the item as made, never from the record again
+    const drawn = collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` || collection === `${NETWORK}.link` ? [o.text]
+      : collection === `${NETWORK}.profile` || collection === 'app.certified.actor.organization' ? [o.title] : []
+    if (member?.did) wordsWrittenBy(out, member.did, drawn)
   }
   return out
 }

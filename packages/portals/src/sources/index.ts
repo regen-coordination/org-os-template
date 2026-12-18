@@ -271,7 +271,7 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
     }
     if (kind === 'networks') {
       return admitted.filter(({ raw }) => raw.collection === `${NETWORK}.link` && raw.member?.did === spec.member && raw.record.relation === 'memberOf')
-        .map(({ raw }) => { const a = synth(raw.member!, 'network', { title: String(raw.record.network ?? raw.record.subject ?? ''), text: W.memberOf }); if (a) wordsWrittenBy(a, raw.member!.did, [raw.record.network ?? raw.record.subject]); return a }).filter(ok).slice(0, spec.limit)
+        .map(({ raw }) => { const a = synth(raw.member!, 'network', { title: String(raw.record.network ?? raw.record.subject ?? ''), text: W.memberOf }); if (a) wordsWrittenBy(a, raw.member!.did, [a.title]); return a }).filter(ok).slice(0, spec.limit)
     }
     // cites: the lines where one group cites another need the commons' citation records, not read yet
     return []

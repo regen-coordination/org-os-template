@@ -487,7 +487,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     let board: BoardModel
     // no page shows an amount but the note's own group's (a holding default, 29 Nov 2026): what states one is kept out before
     // a board's limit is counted, so that it takes no other note's place
-    const ours = ('library' in s && 'own' in s.library) || 'account' in s || ('index' in s && s.index.member !== undefined && s.index.member === config.about)
+    // the page's own account is the one the file states as its about (round 2h, 18 Dec 2026), never a board's member filter
+    const own = config.about?.startsWith('did:') ? config.about : undefined
+    const ours = ('library' in s && 'own' in s.library) || 'account' in s || ('index' in s && own !== undefined && s.index.member === own)
     let paid = 0
     const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
     // a folder with no project record: the standing board has nothing to show, and is left out, said (0.1.1)
@@ -505,8 +507,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       // the amount rule keys on whose record it is (p7D, 18 Dec 2026): what a board draws of another group's own words is left
       // out where it states an amount, read unbounded and cut after where the board has a limit, and counted by its place
       const cut = b.kind === 'needs' || b.kind === 'asks' || b.kind === 'networks'
-      const another = (i: Admitted<WallItem>) => { const w = ownWordsOf(i); return w !== undefined && w.by !== config.about && w.words.some(x => statesAmount(x)) }
-      const theirs = (items: Admitted<WallItem>[]) => { const kept = items.filter(i => !another(i)), n = items.length - kept.length; if (n > 0) deps.say?.(`${place}: ${some(n, 'record')} another group wrote ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money`); return cut ? kept.slice(0, s.index.limit) : kept }
+      const another = (i: Admitted<WallItem>) => { const w = ownWordsOf(i); return w !== undefined && w.by !== own && w.words.some(x => statesAmount(x)) }
+      const theirs = (items: Admitted<WallItem>[]) => { const kept = items.filter(i => !another(i)), n = items.length - kept.length; if (n > 0) deps.say?.(own ? `${place}: ${some(n, 'record')} another group wrote ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money` : `${place}: ${some(n, 'record')} read from the index ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money, and this file's about names no account (a did:), so none is read as the page's own`); return cut ? kept.slice(0, s.index.limit) : kept }
       board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? theirs(deps.index(b.kind, cut ? { ...s.index, limit: Infinity } : s.index)) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }

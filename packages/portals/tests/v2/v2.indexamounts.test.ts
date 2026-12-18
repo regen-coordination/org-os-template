@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -16,12 +16,13 @@ import { mkdtempSync } from './made.ts'
  *  A member's description is not checked in 0.4.1 (ruled: drawn as today; a windowed check for long text is 0.6.0's).
  *  Every account, name and record here is invented. */
 const OWN = `did:plc:${'indexamountsown'.padEnd(24, 'a')}`, TIDE = `did:plc:${'indexamountstide'.padEnd(24, 'b')}`, MARSH = `did:plc:${'indexamountsmarsh'.padEnd(24, 'c')}`
+const REED = `did:plc:${'indexamountsreed'.padEnd(24, 'd')}`, FEN = `did:plc:${'indexamountsfen'.padEnd(24, 'e')}`
 const N = 'org.orgosnetwork'
 const rec = (did: string, coll: string, n: number, value: object) => ({ uri: `at://${did}/${N}.${coll}/${n}`, did, value })
-function snapshot() {
+function snapshot(more: { links?: object[]; orgs?: object[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'indexamounts-')); mkdirSync(join(dir, 'records'))
   const files: Record<string, string> = {}
-  const put = (name: string, coll: string, records: object[]) => { const t = JSON.stringify({ collection: `${N}.${coll}`, records }); writeFileSync(join(dir, 'records', name), t); files[`records/${name}`] = createHash('sha256').update(t).digest('hex') }
+  const put = (name: string, coll: string, records: object[]) => { const t = JSON.stringify({ collection: coll.includes('.') ? coll : `${N}.${coll}`, records }); writeFileSync(join(dir, 'records', name), t); files[`records/${name}`] = createHash('sha256').update(t).digest('hex') }
   put('needs.json', 'need', [
     rec(TIDE, 'need', 1, { title: 'Kiln repair fund: €4,000', status: 'open', createdAt: '2026-12-03T00:00:00Z' }),
     rec(TIDE, 'need', 2, { title: 'A second kiln', status: 'open', createdAt: '2026-12-02T00:00:00Z' }),
@@ -40,16 +41,18 @@ function snapshot() {
     rec(TIDE, 'link', 9, { network: 'A pool of $5,000', relation: 'memberOf' }),
     rec(TIDE, 'link', 10, { network: 'Kelp Network', relation: 'memberOf' }),
     rec(OWN, 'link', 11, { network: 'The €300 circle', relation: 'memberOf' }),
+    ...(more.links ?? []),
   ])
-  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: OWN }, { name: 'Tide Works', did: TIDE }, { name: 'Marsh Group', did: MARSH }], files }))
+  if (more.orgs) put('orgs.json', 'app.certified.actor.organization', more.orgs)
+  writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [{ name: 'Seed Library', did: OWN }, { name: 'Tide Works', did: TIDE }, { name: 'Marsh Group', did: MARSH }, ...(more.orgs ? [{ name: 'Reed Group', did: REED }, { name: 'Fen Group', did: FEN }] : [])], files }))
   return dir
 }
-const wall = (boards: string) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${OWN}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'indexamounts')
-const build = async (boards: string) => {
+const wall = (boards: string, about = OWN) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'indexamounts')
+const build = async (boards: string, about = OWN, more: Parameters<typeof snapshot>[0] = {}) => {
   const said: string[] = [], notes: string[] = []
-  const model = await buildWall(mkdtempSync(join(tmpdir(), 'indexamounts-r-')), wall(boards), {
+  const model = await buildWall(mkdtempSync(join(tmpdir(), 'indexamounts-r-')), wall(boards, about), {
     fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names: () => () => true,
-    index: openIndex(snapshot()), say: s => said.push(s), amounts: (h, n) => notes.push(`${h}: ${n}`),
+    index: openIndex(snapshot(more)), say: s => said.push(s), amounts: (h, n) => notes.push(`${h}: ${n}`),
   })
   return { model, shown: JSON.stringify(model), page: drawWall(model), said, notes }
 }
@@ -92,5 +95,42 @@ describe('the amount rule on index boards keys on whose record it is', () => {
     const { shown, said } = await build(`  - kind: needs\n    heading: Our needs\n    source: { index: { limit: 10, member: "${OWN}" } }\n`)
     expect(shown).toContain('Our kiln costs €900')
     expect(said.join('\n')).not.toContain('another group wrote')
+  })
+
+  // round 2h, ruled by p7D (18 Dec 2026): (1) whose page is decided by an account the file states, never by a board's
+  // member filter; (3)+(4) the words marked are the words drawn
+  it('a file whose about names no account: a board filtered to the group\'s own account does not make its records the page\'s own, and the line says only what is true', async () => {
+    const { shown, page, said } = await build(`  - kind: needs\n    heading: What it needs\n    source: { index: { limit: 10, member: "${OWN}" } }\n`, 'organization/Example')
+    expect(shown).not.toContain('€900')
+    expect(page).not.toContain('€900')
+    expect(said).toContain('board 1: 1 record read from the index is not drawn: its words state an amount of money, and this file\'s about names no account (a did:), so none is read as the page\'s own')
+    expect(said.join('\n')).not.toContain('another group')
+  })
+  it('a file whose about is the group\'s account: its own records are drawn on a board with no member filter too', async () => {
+    const { shown } = await build(`  - kind: asks\n    heading: Asks\n    source: { index: { limit: 10 } }\n`)
+    expect(shown).toContain('Our kiln costs €900')
+  })
+  it('a network named as a list is drawn as text, and checked as that text', async () => {
+    const { shown, page, said } = await build(`  - kind: networks\n    heading: Its networks\n    source: { index: { limit: 10, member: "${TIDE}" } }\n`, OWN, { links: [rec(TIDE, 'link', 12, { network: ['A purse of £9,000'], relation: 'memberOf' })] })
+    expect(shown).not.toContain('£9,000')
+    expect(page).not.toContain('£9,000')
+    expect(shown).toContain('Kelp Network')
+    expect(said).toContain('board 1: 2 records another group wrote are not drawn: their words state an amount of money')
+  })
+  it('a Certified organisation is checked by the name it is drawn under, not by both of its names', async () => {
+    const orgs = [rec(REED, 'org', 13, { displayName: 'Reed Collective', name: 'Reed Fund €3,000' }), rec(FEN, 'org', 14, { displayName: 'Fen €7,000 Circle', name: 'Fen' })]
+      .map(r => ({ ...r, uri: r.uri.replace(`${N}.org`, 'app.certified.actor.organization') }))
+    const { shown, said } = await build(`  - kind: members\n    heading: Members\n    source: { index: { limit: 10 } }\n`, OWN, { orgs })
+    expect(shown, 'its drawn name states no amount: drawn').toContain('Reed Collective')
+    expect(shown).not.toContain('Reed Fund')
+    expect(shown).not.toContain('€7,000')
+    expect(said).toContain('board 1: 2 records another group wrote are not drawn: their words state an amount of money')
+  })
+  it('the group and network starters, whose about names no account, say so beside it in words true for them', () => {
+    for (const st of ['group', 'network']) {
+      const text = readFileSync(new URL(`../../starters/${st}.yaml`, import.meta.url), 'utf8')
+      expect(text, st).toContain('about: organization/{{name}}\n# about: "did:plc:…" (your group\'s own account) draws on index boards the records that account published as written;\n# with the about above the page names no account of its own, and a record read from the index stating an amount of money is left out\n')
+      expect(text, st).not.toContain('another group')
+    }
   })
 })

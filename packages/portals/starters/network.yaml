@@ -5,6 +5,8 @@
 portal: 2
 starter: network
 about: organization/{{name}}
+# about: "did:plc:…" (your group's own account) draws on index boards the records that account published as written;
+# with the about above the page names no account of its own, and a record read from the index stating an amount of money is left out
 theme: atlas                          # wall6's look for this starter (7 Dec); plain stays a choice
 copy:
   title: "{{name}}"

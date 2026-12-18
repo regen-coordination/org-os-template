@@ -33,9 +33,14 @@ Fixed:
   members board, drew another group's own words as written, an amount of money in them included: a need's or an offer's
   title, the network a link names, a member's name. What states an amount is now left out, the board read in full and
   cut to its limit after, and the build says, by the board's place and never naming it, how many records another group
-  wrote are not drawn. The page's own group's records are drawn as before (a group's own amounts on its own page). In
-  every released version before this one. Known, not changed: a member's description is drawn as written and not
-  checked for an amount; a check of long text is 0.6.0's.
+  wrote are not drawn. The words checked are the words drawn: a network given as a list is checked as the text it is
+  drawn as, a Certified organisation by the one name it is drawn under. The page's own records, those of the account
+  the file's `about` names as a `did:`, are drawn as before (a group's own amounts on its own page), whatever a
+  board's member filter says; where `about` names no account, as the group and network starters write it, every
+  record read from the index is held to the rule, and the build's line says that in its own words, and the two
+  starters say so beside their `about`. In every released version before this one. Known, not changed: a member's
+  description is drawn as written and not checked for an amount, and words the index makes from records (a topic
+  from a note's domain, a library's or a map's names) are not checked; a check of long text is 0.6.0's.
 - The one matcher (the show rule's) drops what cannot be seen before it compares: a format character, a default-ignorable
   one (a zero-width space or joiner, a soft hyphen, a bidi mark, a filler, a tag, a variation selector) and a control
   character but tab, line feed and carriage return, which stay gaps between words; and it folds compatibility forms
