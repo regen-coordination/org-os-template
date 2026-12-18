@@ -518,6 +518,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       board = { ...base, items: (ours && !ownCut) || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? theirs(deps.index(b.kind, cut ? { ...s.index, limit: Infinity } : s.index)) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
+      // a snapshot made before the index wrote the link states draws no tie: the map and the networks board say so (0.4.2, (A))
+      if ((b.kind === 'map' || b.kind === 'networks') && deps.index.noLinkStates) deps.say?.(`${place}: the snapshot holds no link states (links/state.json), so it draws no tie; a snapshot made again writes them (${INDEX_MADE})`)
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
       const r = deps.index.reading
       if (b.kind === 'latest' && r?.firstReading) board.lead = [W.firstReading(W.readTime(r.readAt)), b.lead].filter(Boolean).join(' ')

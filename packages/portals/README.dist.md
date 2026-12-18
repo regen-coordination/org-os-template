@@ -55,7 +55,7 @@ Ties between groups are the index's own: a map board and a networks board draw t
 the link records again. A tie the index says both sides state (`mutual`) is drawn as said by both; one it says one side
 states (`claimed`) as that side's saying, from it: on a networks board, "says it is a member (the network does not say
 so)"; one whose other side could not be read (`unknown`), or that no side states any more (`withdrawn`), is not drawn.
-A snapshot without `links/state.json` draws no tie. Read from the network's index folder instead, the same states are
+A snapshot without `links/state.json` draws no tie, and the build says so for each map and networks board, by its place, with the command that writes them. Read from the network's index folder instead, the same states are
 made by the same function the index writes them with (an account the index has no address for counts as never read).
 This package ships an invented one, `samples/snapshot` (every group, record and address in it made up, on `.example`
 names), marked `sample: true`: to see the page before the network's members publish, this package's `samples/snapshot`

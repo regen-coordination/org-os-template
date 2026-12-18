@@ -156,7 +156,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
     const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W, linesOf(s.more['links/state.json']?.links))
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
-    return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, reads), off)
+    return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, s.more['links/state.json'] === undefined ? { noLinkStates: true as const } : {}, reads), off)
     }
     const held = new Set([...s.roster.map(a => a.did), ...(Array.isArray(s.more['certified/groups.json']?.groups) ? s.more['certified/groups.json'].groups.map((g: any) => g?.did) : [])])
     return withBoth(make, opts.words ?? WORDS.en, [], dids => dids.filter(d => !held.has(d)).length)

@@ -47,6 +47,9 @@ Changed on a page:
 
 Fixed:
 
+- **A snapshot without link states says so.** A snapshot made before the index wrote `links/state.json` draws no
+  tie: its map and its networks board say it in the build's line, by the board's place, with the index command that
+  writes them (`board N: the snapshot holds no link states (links/state.json), so it draws no tie; …`).
 - **The line `new` prints quotes a `--repo` folder** where a shell would read it otherwise (a space, a quote, a dollar
   sign): run as printed, it builds from the same folder. A plain folder is written as it was.
 - **`new` with `--repo` says the path it wrote from where it ran** (`wrote <folder>/portals/<name>.yaml: nothing is
