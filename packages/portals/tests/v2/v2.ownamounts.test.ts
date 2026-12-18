@@ -132,3 +132,51 @@ describe('own_amounts on an account board of the page\'s own account', () => {
   }
 })
 
+/** Read whole, a page at a time (cold read 042c S3, ruled by p7D on 18 Dec 2026): the account answers in pages with a cursor,
+ *  so the reading runs its loop; and past READS_MAX (1,000) records of the named collection the board is drawn from the
+ *  first 1,000 and the build says so by the board's place, never silently. */
+describe('own_amounts: an account board read whole, page by page', () => {
+  const COLL = 'xyz.example.kb.encyclopediaEntry'
+  const rec = (i: number, title: string) => ({ uri: `at://${OWN}/${COLL}/${String(i).padStart(5, '0')}`, value: { title, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-12-01', createdAt: '2026-12-01T00:00:00Z' } })
+  const paged = (held: ReturnType<typeof rec>[], pageLimit: number): { reader: AccountReader; pages: number[] } => {
+    const pages: number[] = []
+    return { pages, reader: {
+      pageLimit, listMaxBytes: 1 << 22,
+      resolveDid: async () => ({ pds: 'https://pds.example.org' }),
+      json: async url => {
+        const u = new URL(url), c = u.searchParams.get('collection') ?? ''
+        if (c.endsWith('.profile')) return { json: { records: [{ uri: `at://${OWN}/${c}/self`, value: { name: 'Seed Library' } }] } }
+        const from = Number(u.searchParams.get('cursor') ?? 0), n = Number(u.searchParams.get('limit'))
+        pages.push(from)
+        const all = c === COLL ? held : []
+        return { json: { records: all.slice(from, from + n), ...(from + n < all.length ? { cursor: String(from + n) } : {}) } }
+      },
+    } }
+  }
+  const NAMING = `  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${OWN}", collection: ${COLL}, limit: 3 } }\n`
+  it('five notes two to a page: three pages read, the two amount titles left out and counted, three drawn', async () => {
+    const { reader, pages } = paged(NOTES.map((x, i) => rec(i, x.own.title)), 2)
+    const r = await build(KEY, NAMING, { reader })
+    expect(pages).toEqual([0, 2, 4])
+    expect(r.shown).not.toMatch(/€5,000|\$300/)
+    for (const t of ['A seed room', 'Soil notes', 'A tool library']) expect(r.shown).toContain(t)
+    expect(r.counted).toEqual(['board 1: 2'])
+    expect(r.said.join('\n')).not.toContain('more than')
+  })
+  it('past 1,000 records the board is drawn from the first 1,000, and the build says so by its place', async () => {
+    const many = [rec(0, 'A seed fund of €5,000'), ...Array.from({ length: 1002 }, (_, i) => rec(i + 1, `A plain note ${i + 1}`))]
+    const { reader, pages } = paged(many, 100)
+    const r = await build(KEY, NAMING, { reader })
+    expect(pages).toHaveLength(10)
+    expect(r.said).toContain(`board 1: the account holds more than 1,000 records of ${COLL}, the most a board reads whole to leave its own amount titles out: it is drawn from the first 1,000`)
+    expect(r.counted).toEqual(['board 1: 1'])
+    expect(r.said.join('\n')).not.toMatch(/seed fund/i)
+  })
+  it('without the key, one page of the board\'s limit is read, as released, and nothing is said', async () => {
+    const { reader, pages } = paged(NOTES.map((x, i) => rec(i, x.own.title)), 2)
+    const r = await build('', NAMING, { reader })
+    expect(pages).toEqual([0])
+    expect(r.said.join('\n')).not.toContain('more than')
+  })
+})
+
