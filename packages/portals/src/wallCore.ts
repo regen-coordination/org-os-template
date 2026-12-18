@@ -2,7 +2,7 @@
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
-import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, type RawRecord } from './membrane.ts'
+import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type Shelf, type WallConfig } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
@@ -502,7 +502,12 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     else if ('portals' in s) board = { ...base, items: disk!.readPortals(repo, s.portals, config.name) }
     else if ('index' in s) {
       if (!deps.index) { if (unindexed) { leftUnindexed.push(place); continue } throw new PortalConfigError(deps.noIndex ?? `${config.file}: a ${b.kind} board reads the index; build with --index <the network's index folder> (${INDEX_MADE}; ${SAMPLE_SAID})`) }
-      board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? deps.index(b.kind, s.index) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
+      // the amount rule keys on whose record it is (p7D, 18 Dec 2026): what a board draws of another group's own words is left
+      // out where it states an amount, read unbounded and cut after where the board has a limit, and counted by its place
+      const cut = b.kind === 'needs' || b.kind === 'asks' || b.kind === 'networks'
+      const another = (i: Admitted<WallItem>) => { const w = ownWordsOf(i); return w !== undefined && w.by !== config.about && w.words.some(x => statesAmount(x)) }
+      const theirs = (items: Admitted<WallItem>[]) => { const kept = items.filter(i => !another(i)), n = items.length - kept.length; if (n > 0) deps.say?.(`${place}: ${some(n, 'record')} another group wrote ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money`); return cut ? kept.slice(0, s.index.limit) : kept }
+      board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? theirs(deps.index(b.kind, cut ? { ...s.index, limit: Infinity } : s.index)) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)

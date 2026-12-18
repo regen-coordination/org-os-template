@@ -14,7 +14,7 @@ import { PortalConfigError } from '../errors.ts'
 import { inFileNames } from '../showRule.ts'
 import { leaveOffJudge as leaveOffOf, listCanonical } from '../leaveOffJudge.ts'
 import type { LeaveOff } from '../leaveOff.ts'
-import { admit, dateOfRecord, isNote, MADE, NETWORK, type RawRecord } from '../membrane.ts'
+import { admit, dateOfRecord, isNote, MADE, NETWORK, wordsWrittenBy, type RawRecord } from '../membrane.ts'
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first
@@ -271,7 +271,7 @@ function readerOf(rosterRows: { name: string; did: string | null; connect?: bool
     }
     if (kind === 'networks') {
       return admitted.filter(({ raw }) => raw.collection === `${NETWORK}.link` && raw.member?.did === spec.member && raw.record.relation === 'memberOf')
-        .map(({ raw }) => synth(raw.member!, 'network', { title: String(raw.record.network ?? raw.record.subject ?? ''), text: W.memberOf })).filter(ok).slice(0, spec.limit)
+        .map(({ raw }) => { const a = synth(raw.member!, 'network', { title: String(raw.record.network ?? raw.record.subject ?? ''), text: W.memberOf }); if (a) wordsWrittenBy(a, raw.member!.did, [raw.record.network ?? raw.record.subject]); return a }).filter(ok).slice(0, spec.limit)
     }
     // cites: the lines where one group cites another need the commons' citation records, not read yet
     return []

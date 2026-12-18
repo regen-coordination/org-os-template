@@ -163,6 +163,10 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   compatibility letters, or split by a character nobody sees, such as a zero-width space, a soft hyphen, a direction mark
   or a control character; a name is found whether a symbol is read as a gap or as the letters it stands for) is left out
   and counted;
+- what a board read from the index draws of another group's own words (a need's or an offer's title, the network a link
+  names, a member's name) where it states an amount of money: left out, the board filled from what is left, and counted
+  by the board's place, never named; the page's own group's records are drawn as written. A member's description is not
+  checked in this version;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
 - a members' portal: this command builds the public view only;

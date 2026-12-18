@@ -28,6 +28,9 @@ const links = new WeakMap<object, string[]>()
 const addresses = new WeakMap<object, string>()
 /** The admitted notes shared with a caveat their keepers have not written yet. */
 const unwritten = new WeakSet<object>()
+/** What an item draws of a group's own words, read from its record in the index, and whose they are (the amount rule on index
+ *  boards keys on whose record it is: p7D, 18 Dec 2026). A member's description is not among them in 0.4.1 (ruled). */
+const ownWords = new WeakMap<object, { by: string; words: string[] }>()
 /** What a table's row says of an admitted note's caveat: a short mark, never its words (a page quotes no note's caveat, Luiz 3 Dec). */
 const rowMarks = new WeakMap<object, string>()
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
@@ -330,8 +333,24 @@ export function admit(why: Why, raw: unknown, W: Words = WORDS.en): object | nul
     const said = caveat && 'row' in caveat && ((out as WallItem).meta ?? '').split(' · ').includes(caveat.row)
     if (caveat && 'tile' in caveat && !said) rowMarks.set(out, caveat.tile || caveat.row)
   }
+  if (why === 'published to the index' && (raw as RawRecord).made !== MADE && !titles.has(out)) {
+    const { member, collection, record } = raw as RawRecord
+    const said = collection === `${NETWORK}.need` || collection === `${NETWORK}.offer` ? [record.title]
+      : collection === `${NETWORK}.profile` ? [record.name]
+        : collection === 'app.certified.actor.organization' ? [record.displayName, record.name]
+          : collection === `${NETWORK}.link` ? [record.network, record.subject] : []
+    if (member?.did) wordsWrittenBy(out, member.did, said)
+  }
   return out
 }
+
+/** Marks what an item draws of a group's own words (an item the index made from that group's record, too): only strings. */
+export const wordsWrittenBy = (x: object, by: string, words: readonly unknown[]): void => {
+  const w = words.filter((v): v is string => typeof v === 'string' && v !== '')
+  if (by !== '' && w.length > 0) ownWords.set(x, { by, words: w })
+}
+/** What an item draws of a group's own words and whose they are, where the index read them from that group's record. */
+export const ownWordsOf = (x: object): { by: string; words: readonly string[] } | undefined => ownWords.get(x)
 
 /** Whether `admit` made it from a note shared with a caveat nobody has written: what a board counts and says once. */
 export const caveatUnwritten = (x: object): boolean => unwritten.has(x)

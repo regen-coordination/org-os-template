@@ -29,6 +29,13 @@ Changed for callers (four changes a caller of the engine makes; a portal file ch
 
 Fixed:
 
+- The amount rule on boards read from the index keys on whose record it is. A needs, asks or networks board, and a
+  members board, drew another group's own words as written, an amount of money in them included: a need's or an offer's
+  title, the network a link names, a member's name. What states an amount is now left out, the board read in full and
+  cut to its limit after, and the build says, by the board's place and never naming it, how many records another group
+  wrote are not drawn. The page's own group's records are drawn as before (a group's own amounts on its own page). In
+  every released version before this one. Known, not changed: a member's description is drawn as written and not
+  checked for an amount; a check of long text is 0.6.0's.
 - The one matcher (the show rule's) drops what cannot be seen before it compares: a format character, a default-ignorable
   one (a zero-width space or joiner, a soft hyphen, a bidi mark, a filler, a tag, a variation selector) and a control
   character but tab, line feed and carriage return, which stay gaps between words; and it folds compatibility forms
