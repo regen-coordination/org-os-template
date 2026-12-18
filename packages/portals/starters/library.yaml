@@ -6,6 +6,7 @@ portal: 2
 starter: library
 about: "{{name}}"
 theme: meadow                          # wall6's look for this starter (7 Dec); plain stays a choice
+# own_amounts: preview                # the group's own notes whose titles state an amount: drawn in a preview, left out of a public page
 copy:
   title: "{{name}}"
   eyebrow: "A library"

@@ -8,6 +8,17 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ### The portals engine 0.4.2
 
+Added:
+
+- **`own_amounts: preview`**, a key at the top of a portal file (its only value): the page's own notes whose titles state
+  an amount are drawn in a preview and left out of a public build, from every board that draws them as the page's own
+  (its own library and that library's table, its account's notes, an index board of its own account), the board read
+  whole and cut to its limit after, and counted by the board's place as another group's are, never named. Without it,
+  as released: a group's own are drawn, and a public build does not refuse. The group, library and collection starters
+  carry it as a hint line. A need's or an offer's title is a record, not a note: the page's own stay drawn as written.
+- `networkLinks`, the index's own function for the states of the links between a network's accounts, exported from
+  `@org-os/portals/sources/index` (the engine carries it byte for byte, `src/sources/link-state.js`).
+
 Changed on a page:
 
 - **Ties between groups are the index's own: one membership rule.** A map board and a networks board drew a tie from the

@@ -492,8 +492,12 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // account board are the page's own.
     const own = config.about?.startsWith('did:') ? config.about : undefined
     const ours = ('library' in s && 'own' in s.library) || 'account' in s || ('index' in s && own !== undefined && s.index.member === own)
+    // `own_amounts: preview` (0.4.2 item 3): in a public build the page's own notes are held to the amount rule too, counted the same
+    const ownCut = config.ownAmounts === 'preview' && !forMembers && deps.preview !== true
+    // the table holds every note of the library or the account: held to the same rule, already counted with the board's
+    const ownKept = (xs: Admitted<WallItem>[]) => (ownCut && ours ? xs.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))) : xs)
     let paid = 0
-    const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
+    const noAmounts = (items: Admitted<WallItem>[], limit = Infinity) => { if (ours && !ownCut) return items; const kept = items.filter(i => !isNoteItem(i) || !statesAmount(noteTitle(i))); paid += items.length - kept.length; return kept.slice(0, limit) }
     // a folder with no project record: the standing board has nothing to show, and is left out, said (0.1.1)
     // a board that reads the folder's own files, in a build that reads no folder (a browser's): left out, said (0.2.0)
     const folder = 'development' in s || 'portals' in s || ('members' in s && !deps.members) || ('library' in s && 'own' in s.library)
@@ -511,7 +515,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       const cut = b.kind === 'needs' || b.kind === 'asks' || b.kind === 'networks'
       const another = (i: Admitted<WallItem>) => { const w = ownWordsOf(i); return w !== undefined && w.by !== own && w.words.some(x => statesAmount(x)) }
       const theirs = (items: Admitted<WallItem>[]) => { const kept = items.filter(i => !another(i)), n = items.length - kept.length; if (n > 0) deps.say?.(own ? `${place}: ${some(n, 'record')} another group wrote ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money` : `${place}: ${some(n, 'record')} read from the index ${n === 1 ? 'is' : 'are'} not drawn: ${n === 1 ? 'its' : 'their'} words state an amount of money, and this file's about names no account (a did:), so none is read as the page's own`); return cut ? kept.slice(0, s.index.limit) : kept }
-      board = { ...base, items: ours || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? theirs(deps.index(b.kind, cut ? { ...s.index, limit: Infinity } : s.index)) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
+      board = { ...base, items: (ours && !ownCut) || (b.kind !== 'latest' && b.kind !== 'notes' && b.kind !== 'collections') ? theirs(deps.index(b.kind, cut ? { ...s.index, limit: Infinity } : s.index)) : noAmounts(deps.index(b.kind, { ...s.index, limit: Infinity }), b.kind === 'collections' ? Infinity : s.index.limit) }
       // in the form, the ties: only the groups a tie touches, and no board where there is none
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
@@ -520,7 +524,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     }
     else if ('members' in s) board = { ...base, items: (deps.members ?? (n => disk!.readMembers(repo, n)))(s.members) }
     else if ('library' in s && 'own' in s.library) {
-      const labels = s.library.labels, items = disk!.readOwnLibrary(repo, s.library.subjects !== undefined ? Infinity : s.library.limit, W, { preview: deps.preview === true, subjects: s.library.subjects !== undefined, ...(labels ? { labels } : {}) })
+      const labels = s.library.labels, whole = s.library.subjects !== undefined ? Infinity : s.library.limit
+      // read whole and cut to the limit after where its own amount titles are left out, so that none takes another note's place
+      const read = disk!.readOwnLibrary(repo, ownCut ? Infinity : whole, W, { preview: deps.preview === true, subjects: s.library.subjects !== undefined, ...(labels ? { labels } : {}) })
+      const items = ownCut ? noAmounts(read, whole) : read
       const out = keepSubjects(items, () => (may ??= nameCheck()), disk)
       if (out.names > 0) deps.say?.(`${place}: ${out.names} subject${out.names === 1 ? ' is' : 's are'} not drawn: the name check refused ${out.names === 1 ? 'its name' : 'their names'}`)
       if (out.empty > 0) deps.say?.(`${place}: ${out.empty} note${out.empty === 1 ? ' carries' : 's carry'} a subject of nothing but separators, which is no subject`)
@@ -544,7 +551,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)
       const { did, limit } = s.account, collection = s.account.reads === 'needs' ? `${NETWORK}.need` : s.account.collection
       board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
-        : (await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null) }
+        : noAmounts((await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null)) }
     }
     else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.reader, guard, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
     if ('certified' in s && s.certified.notes) board.items = [...board.items, ...noAmounts(deps.index!('latest', { limit: Infinity }), s.certified.notes)].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
@@ -617,7 +624,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     // what the board draws
     let here = board.items
     if (look && b.kind === 'collections') {
-      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk, deps).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items, theirs = cardsOf(W, listed, deps.index, offs)
+      const own = 'library' in s && 'own' in s.library, drawn = new Map(board.items.map((it, i) => [it, i])), listed = ownKept(own ? keptOwn(disk!.readOwnLibrary(repo, Infinity, W, { preview: deps.preview === true, subjects: 'subjects' in s.library && s.library.subjects !== undefined, ...('labels' in s.library && s.library.labels ? { labels: s.library.labels } : {}) }), () => (may ??= nameCheck()), disk, deps).filter(i => !isNoteItem(i) || noteMayShow(may ??= nameCheck(), i)) : 'account' in s ? every : board.items), theirs = cardsOf(W, listed, deps.index, offs)
       here = listed
       board = { ...board, find: own
         ? listed.map(i => ownRowOf(i, disk))

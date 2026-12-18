@@ -9,6 +9,7 @@ about: organization/{{name}}
 # about: "did:plc:…" (your group's own account) draws on index boards the records that account published as written;
 # with the about above the page names no account of its own, and a record read from the index stating an amount of money is left out
 theme: linen                          # wall6's look for this starter (7 Dec); plain stays a choice
+# own_amounts: preview                # the group's own notes whose titles state an amount: drawn in a preview, left out of a public page
 copy:
   title: "{{name}}"
   eyebrow: "What kind of group it is · since when"
