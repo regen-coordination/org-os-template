@@ -17,6 +17,8 @@ import type { LeaveOff } from '../leaveOff.ts'
 import { admit, dateOfRecord, isNote, MADE, NETWORK, wordsWrittenBy, type RawRecord } from '../membrane.ts'
 // the index's own function, byte for byte (tests/v2/v2.membership.test.ts holds its sha256 to portals index/src/link-state.mjs)
 import { networkLinks } from './link-state.js'
+/** The index's own function for the states of the links between a network's accounts, as its snapshot writes them. */
+export { networkLinks }
 
 export interface IndexSpec { limit: number; subject?: string; member?: string }
 /** Reads one board's items; `reading` says when the index was read, and whether it was the first time (a first

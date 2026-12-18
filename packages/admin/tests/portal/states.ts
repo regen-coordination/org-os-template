@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { networkLinks } from '../../../portals/src/sources/link-state.js'
+import { networkLinks } from '@org-os/portals/sources/index'
 
 export function writeStates(dir: string): string {
   const meta = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { readAt?: string; accounts?: { did?: unknown }[]; files?: Record<string, string> }
