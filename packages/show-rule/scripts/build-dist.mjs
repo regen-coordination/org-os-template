@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const SRC = join(HERE, 'src');
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));

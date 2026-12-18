@@ -78,10 +78,10 @@ test('dist: each exported path gives the names and values the source gives', asy
   }
 });
 
-test('dist: the published package file: 0.2.0 (the one matcher, portals 0.4.0), MIT, not private, no dependencies, exports to the built files and their types', () => {
+test('dist: the published package file: 0.2.1 (the amount check reads what cannot be seen out too, portals 0.4.2), MIT, not private, no dependencies, exports to the built files and their types', () => {
   const pkg = JSON.parse(read(out, 'package.json'));
   assert.equal(pkg.name, '@org-os/show-rule');
-  assert.equal(pkg.version, '0.2.0');
+  assert.equal(pkg.version, '0.2.1');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.private, undefined);

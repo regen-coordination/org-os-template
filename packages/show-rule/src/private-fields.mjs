@@ -190,7 +190,12 @@ export const statesAmount = (title) => {
   if (title === undefined) return false
   // asked before anything is read: no pattern may cost more than a title's length allows (a full-width digit is a digit)
   if (title.length > LONGEST) return true
-  const plain = title.normalize('NFKC')
-  if (plain.length > 2 * LONGEST) return true
-  return AMOUNTS.some(a => a.test(title) || (plain !== title && a.test(plain)))
+  // as written, and without what cannot be seen (0.2.1, round 2g F2): a zero-width space or a soft hyphen inside a sum must
+  // not hide it; found if either finds it, so no answer 0.2.0 gave is lost. Each also in its NFKC form (a full-width digit).
+  const seen = withoutUnseen(title)
+  return [title, ...(seen !== title ? [seen] : [])].some(t => {
+    const plain = t.normalize('NFKC')
+    if (plain.length > 2 * LONGEST) return true
+    return AMOUNTS.some(a => a.test(t) || (plain !== t && a.test(plain)))
+  })
 }

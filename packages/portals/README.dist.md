@@ -172,6 +172,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 - the words a board read from the index draws from another account's own record, where they state an amount of money:
   a need's or an offer's title, the network a link names, and the name a profile or a Certified organisation is drawn
   under. These are left out, the board filled from what is left, and counted by the board's place, never named.
+  Each is read as written and without the characters that cannot be seen (a zero-width space, a soft hyphen), and
+  states an amount if either does; digits of other scripts are not read as digits in this version.
   Nothing else a board reads from the index is checked for an amount in this version: not a member's description, not
   what the index makes from records (a topic, a library's or a map's names), and not the names on the network's own
   roster wherever a board prints them (a member's card made where a group published no profile, a map's nodes and

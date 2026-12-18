@@ -24,6 +24,12 @@ Changed on a page:
   text, a DID it does not take) is no tie. On a networks board the network's name is the words of the side whose own
   record names it, for the amount rule. Ties and networks are in the roster's order and the index's, where they were in
   the order the records were read.
+- **The amount check reads a title without what cannot be seen too** (the show rule 0.2.1, `statesAmount`): a zero-width
+  space, a soft hyphen, a tag or any other character the one matcher drops (`UNSEEN`) inside a sum or its currency hid it
+  (`100 USD` with a zero-width space after the `100`, or inside the `USD`). Each amount pattern is now asked of the title as written and of it without those
+  characters, each also in its NFKC form; found if either finds it, so no title 0.2.0 read as stating an amount is read
+  otherwise. The patterns are exported, read only, as `AMOUNTS`. Known, not changed: digits of other scripts
+  (Arabic-Indic, Devanagari) are not read as digits (NFKD does not fold them); currency words are a closed list.
 - **The shipped sample** (`samples/snapshot`) now holds `links/state.json`, and its links say `peerOf`, a relation the
   index reads (they said `peer`, which it does not): its preview draws its two ties as the index would. Its sha256 changes
   with it.

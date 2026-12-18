@@ -12,7 +12,7 @@ Tests: `npm test` here (node's runner, under the toolkit's no-network setup).
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
 is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
 folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
-JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.2.0, no dependencies, Node 22.13 or later,
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.2.1, no dependencies, Node 22.13 or later,
 the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
 
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,
