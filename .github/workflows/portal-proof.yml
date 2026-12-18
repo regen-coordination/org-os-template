@@ -1,0 +1,129 @@
+# NEVER MERGE: 0.4.2's byte proof against 0.4.1 (product architect, 18 Dec 2026, "0.4.2's GATE, RULED"). The two invented
+# pages in .github/portal-proof are built at the base named in BASE (0.4.1's e80ec40d) and at the commit under this one,
+# each from its own fresh install, and every file of the two builds is compared; the tip is built twice as a control.
+# Build only: no secret, no registry, nothing published, no address outside GitHub and npm. The one change to the input,
+# at both commits: the network fixture's links are records the index reads (uri at://<did>/org.orgosnetwork.link/<n>,
+# createdAt), each tie stated by both sides (seven one-sided links gained their other side), and links/state.json is
+# written by the index's own function (14 ties, all mutual; at e80ec40d it is sum-checked and not read). The claim:
+# where both sides confirm a tie, 0.4.2 draws what 0.4.1 drew. On the old fixture 0.4.2 draws no tie, because its link
+# records (no createdAt, uris at://l/<n>) are not ones the index reads. The claimed, unknown and withdrawn cases are in
+# 0.4.2's red-first tests, not here. Every build of the rkc page is handed the fixture's empty leave-off list (kept).
+# ONE NAMED DIFFERENCE (proof-042-1's first run, 50321497008, read): 0.4.1 drew a map's ties in the order their records
+# were read, 0.4.2 in the roster's order; .github/portal-proof/ties-order.py allows exactly that: the same ties, each
+# byte for byte, and with the ties taken out the page the same byte for byte. Nothing else is allowed.
+name: Portal proof
+
+on:
+  push:
+    branches: ["release/proof-**"]
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Which two commits
+        run: |
+          base=$(tr -d '[:space:]' < .github/portal-proof/BASE)
+          tip=$(git rev-parse HEAD~1)
+          git merge-base --is-ancestor "$base" "$tip"
+          echo "base $base"; echo "tip  $tip"
+          echo "BASE=$base" >> "$GITHUB_ENV"; echo "TIP=$tip" >> "$GITHUB_ENV"
+
+      - name: Build the two pages at each commit
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          pages() {
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc" --audience public --preview --static --leave-off "$F/rkc/leave-off.json"
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net" --audience public --preview --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+            # 0.3.1 (p7D, 16 Dec 2026): the public pair, the gate, with no allowance at all
+            npx tsx scripts/portal.ts build rkc-full --repo "$F/rkc" --out "/tmp/out/$1-rkc-pub" --audience public --static --leave-off "$F/rkc/leave-off.json"
+            npx tsx scripts/portal.ts build network-full --repo "$F/net" --out "/tmp/out/$1-net-pub" --audience public --static --index "$F/net/snapshot" --leave-off "$F/net/leave-off.json"
+          }
+          for c in "$BASE" "$TIP"; do
+            git worktree add --detach "/tmp/w-$c" "$c"
+            cd "/tmp/w-$c"
+            # the made-to-fail twin only (PROOF_FAULT set on its branch): one more word on the tip's pages, before the build
+            if [ -n "${PROOF_FAULT:-}" ] && [ "$c" = "$TIP" ]; then
+              sed -i "s/    record: 'The record', collections:/    record: 'The records', collections:/" packages/portals/src/words.ts
+              grep -q "record: 'The records'" packages/portals/src/words.ts || { echo "the fault was not made"; exit 1; }
+              echo "PROOF_FAULT: the tip's pages say 'The records'"
+            fi
+            npm ci --no-audit --no-fund
+            [ -f packages/portals/package-lock.json ] && npm ci --prefix packages/portals --no-audit --no-fund
+            npm ci --prefix packages/admin --no-audit --no-fund
+            cd packages/admin
+            npm run build
+            pages "$c"
+          done
+          pages again
+
+      - name: Compare every file's bytes, the two named differences allowed exactly
+        run: |
+          cd /tmp/out
+          bad=0
+          # 0.4.2 against 0.4.1: the allowance kept from proof-041 is exact and allows only what the source sheet changed;
+          # between e80ec40d and the tip it did not change, so it allows nothing. Kept as it was:
+          # (1) assets/wall.css changes exactly as the engine's source sheet changed between the two commits, and in nothing
+          #     else: the lines the built sheet loses and gains equal the lines packages/portals/assets/wall.css loses and gains.
+          # (2) every page names its sheet by the sheet's own hash (wall.css?v=<10 hex>), so that name changes; the tip's is
+          #     the tip sheet's own sha256, and with the name set aside every page is the same byte for byte.
+          # Every other file of all four builds (public pair, the gate, and preview pair) is compared with no allowance.
+          src() { git -C "/tmp/w-$1" show "$1:packages/portals/assets/wall.css" | grep -v '^[[:space:]]*$'; }
+          changed() { diff "$1" "$2" | grep '^[<>]' | grep -v '^[<>][[:space:]]*$' | sort; }
+          changed <(src "$BASE") <(src "$TIP") > /tmp/src.diff || true
+          echo "the source sheet changed by $(wc -l < /tmp/src.diff) lines between the two commits"
+          for p in rkc net; do
+            for k in "-pub" ""; do
+              B="$BASE-$p$k"; T="$TIP-$p$k"
+              echo "== $p${k:-, preview}: $(find "$B" -type f | wc -l) files at the base, $(find "$T" -type f | wc -l) at the tip"
+              diff -r "$T" "again-$p$k" > /dev/null || { echo "CONTROL FAILED: the tip's $p$k page differs from itself"; exit 1; }
+              diff <(cd "$B" && find . -type f | sort) <(cd "$T" && find . -type f | sort) || { echo "DIFFERENT: the $p$k page's files are not the same files"; bad=1; continue; }
+              css=$(find "$T" -path '*/assets/wall.css')
+              changed <(grep -v '^[[:space:]]*$' "${css/$T/$B}") <(grep -v '^[[:space:]]*$' "$css") > /tmp/built.diff || true
+              if diff /tmp/src.diff /tmp/built.diff > /dev/null; then echo "  wall.css: changed exactly as the source sheet, nothing else"; else echo "DIFFERENT: $p$k wall.css changed beyond the source sheet:"; diff /tmp/src.diff /tmp/built.diff | head -20; bad=1; fi
+              v=$(sha256sum "$css" | cut -c1-10)
+              for f in $(cd "$T" && find . -type f -not -path '*/assets/wall.css' | sort); do
+                if cmp -s "$B/$f" "$T/$f"; then continue; fi
+                grep -q "wall.css?v=$v\"" "$T/$f" || { echo "DIFFERENT: $p$k $f does not name the tip's sheet by its own hash ($v)"; bad=1; continue; }
+                sed -E 's/wall\.css\?v=[0-9a-f]{10}/wall.css?v=SHEET/g' "$B/$f" > /tmp/b.page; sed -E 's/wall\.css\?v=[0-9a-f]{10}/wall.css?v=SHEET/g' "$T/$f" > /tmp/t.page
+                # 0.4.2's one named difference: a map's ties in the roster's order (ties-order.py); nothing else may differ
+                if cmp -s /tmp/b.page /tmp/t.page; then echo "  $f: only the sheet's name"
+                elif said=$(python3 "$GITHUB_WORKSPACE/.github/portal-proof/ties-order.py" /tmp/b.page /tmp/t.page 2>&1); then echo "  $p$k $f: $said"
+                else echo "DIFFERENT: $p$k $f differs beyond the sheet's name and the ties' order: $said"; diff <(tr '>' '\n' < /tmp/b.page) <(tr '>' '\n' < /tmp/t.page) | head -20 | cut -c1-300; bad=1; fi
+              done
+            done
+          done
+          [ "$bad" = 0 ] || { echo "DIFFERENT: see above"; exit 1; }
+          echo "every difference is one of the two named, exactly (none, where the sheet did not change)"
+
+      - name: The gate meets a name only in the model, api/portal.json, at the tip (0.4.1, the Hub's look built in memory)
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          bash "$F/name-in-json.sh" "$F" "/tmp/w-$TIP/packages/admin" refused
+
+      - name: The design rows 1, 3, 10 and 24, drawn in Chrome at the tip (0.4.1)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/design-rows.mts
+
+      - name: A subject's tiles, drawn in Chrome at the tip (0.3.1, Catalunya 19 and 20)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/subject-tiles.mts
+
+      - name: The six starters under a path and at a root, drawn in Chrome at the tip (0.3.2)
+        run: |
+          cd "/tmp/w-$TIP/packages/admin"
+          npx tsx tests/e2e/under-a-path.mts
