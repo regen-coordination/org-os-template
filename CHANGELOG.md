@@ -12,8 +12,8 @@ Added:
 
 - **`own_amounts: preview`**, a key at the top of a portal file (its only value): the page's own notes whose titles state
   an amount are drawn in a preview and left out of a public build, from every board that draws them as the page's own
-  (its own library and that library's table, its account's notes, an index board of its own account), the board read
-  whole and cut to its limit after, and counted by the board's place as another group's are, never named. Without it,
+  (its own library and that library's table, its account's notes, whether the board names a note collection or reads
+  every one, an index board of its own account), the board read whole and cut to its limit after, and counted by the board's place as another group's are, never named. Without it,
   as released: a group's own are drawn, and a public build does not refuse. The group, library and collection starters
   carry it as a hint line. A need's or an offer's title is a record, not a note: the page's own stay drawn as written.
 - `networkLinks`, the index's own function for the states of the links between a network's accounts, exported from
@@ -39,8 +39,9 @@ Changed on a page:
   space, a soft hyphen, a tag or any other character the one matcher drops (`UNSEEN`) inside a sum or its currency hid it
   (`100 USD` with a zero-width space after the `100`, or inside the `USD`). Each amount pattern is now asked of the title as written and of it without those
   characters, each also in its NFKC form; found if either finds it, so no title 0.2.0 read as stating an amount is read
-  otherwise. The patterns are exported, read only, as `AMOUNTS`. Known, not changed: digits of other scripts
-  (Arabic-Indic, Devanagari) are not read as digits (NFKD does not fold them); currency words are a closed list.
+  otherwise. The patterns are exported, read only, as `AMOUNTS` from `@org-os/show-rule/private-fields` (not the package's
+  root). Known, not changed: digits of other scripts (Arabic-Indic, Devanagari) are not read as digits (NFKC does not
+  fold them); currency words are a closed list.
 - **The shipped sample** (`samples/snapshot`) now holds `links/state.json`, and its links say `peerOf`, a relation the
   index reads (they said `peer`, which it does not): its preview draws its two ties as the index would. Its sha256 changes
   with it.

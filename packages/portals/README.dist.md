@@ -186,8 +186,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
   held to these rules, the page's own included, and the build's line says so;
 - with `own_amounts: preview` at the top of its file (its only value), the page's own notes whose titles state an amount:
   a preview draws them; a public build leaves them out of every board that draws them as the page's own (its own
-  library and that library's table, its account's notes, an index board of its own account), fills the board from
-  the rest, and counts them by the board's place as it does another's. Without it, as before: a group's own are drawn,
+  library and that library's table, its account's notes, whether the board names a note collection or reads every
+  one, an index board of its own account), fills the board from the rest, and counts them by the board's place as it does another's. Without it, as before: a group's own are drawn,
   and a public build does not refuse;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is not one of the six (the org-os Hub's own skins are built in the Hub);

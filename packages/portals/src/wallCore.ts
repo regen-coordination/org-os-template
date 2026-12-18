@@ -8,7 +8,7 @@ import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { wordsOf, type Words } from './words.ts'
-import { NETWORK, statesAmount } from './showRule.ts'
+import { NETWORK, isNote, statesAmount } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -552,7 +552,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     else if ('account' in s) {
       // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)
       const { did, limit } = s.account, collection = s.account.reads === 'needs' ? `${NETWORK}.need` : s.account.collection
-      board = { ...base, items: collection !== undefined ? await readAccount({ did, collection, limit }, reading)
+      // with own_amounts a board naming a note collection is read whole, its own amount titles left out and counted, and cut to
+      // its limit after, as the board that reads every note collection is (0.4.2, the cold read's F1); without, as before
+      const whole = ownCut && collection !== undefined && isNote(collection)
+      board = { ...base, items: collection !== undefined ? (whole ? noAmounts(await readAccount({ did, collection, limit, whole: true }, reading), limit) : await readAccount({ did, collection, limit }, reading))
         : noAmounts((await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null)) }
     }
     else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.reader, guard, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
