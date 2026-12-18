@@ -13,7 +13,8 @@ Added:
 - **`own_amounts: preview`**, a key at the top of a portal file (its only value): the page's own notes whose titles state
   an amount are drawn in a preview and left out of a public build, from every board that draws them as the page's own
   (its own library and that library's table, its account's notes, whether the board names a note collection or reads
-  every one, an index board of its own account), the board read whole and cut to its limit after, and counted by the board's place as another group's are, never named. Without it,
+  every one, an index board of its own account), the board read whole (up to 1,000 records of a named collection; past
+  them the build says so by the board's place) and cut to its limit after, and counted by the board's place as another group's are, never named. Without it,
   as released: a group's own are drawn, and a public build does not refuse. The group, library and collection starters
   carry it as a hint line. A need's or an offer's title is a record, not a note: the page's own stay drawn as written.
 - `networkLinks`, the index's own function for the states of the links between a network's accounts, exported from
@@ -48,6 +49,11 @@ Changed on a page:
 
 Fixed:
 
+- **The Hub's save keeps every key a portal file's top holds.** `own_amounts` is written back under its own name (it was
+  written as `ownAmounts`, which the reader refuses, so a file holding it could not be saved); and the keys the screen
+  does not set (`mode`, `lang`, `listed`, `began_from`, `publication`, `own_amounts`) are held as the file's: a draft that
+  lacks one or changes it is refused in a sentence (`… is changed in the file, not on this screen`), never written
+  without it.
 - **A snapshot without link states says so.** A snapshot made before the index wrote `links/state.json` draws no
   tie: its map and its networks board say it in the build's line, by the board's place, with the index command that
   writes them (`board N: the snapshot holds no link states (links/state.json), so it draws no tie; …`).

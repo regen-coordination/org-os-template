@@ -137,9 +137,11 @@ export async function readAccountDatasets(did: string, deps: AccountDeps): Promi
 
 /** `whole`: every page, up to READS_MAX records, for a board that leaves some out and cuts to its limit after (0.4.2, the
  *  cold read's F1); without it, one page of `limit`, as before. */
-export async function readAccount(spec: { did: string; collection: string; limit: number; whole?: true }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
+export async function readAccount(spec: { did: string; collection: string; limit: number; whole?: true; /** Told when a whole read stops at READS_MAX with more held (cold read 042c S3). */ more?: () => void }, deps: AccountDeps): Promise<Admitted<WallItem>[]> {
   const { list, upTo, member } = await openAccount(spec.did, deps)
-  const { records } = spec.whole ? await upTo(spec.collection, READS_MAX) : await list(spec.collection, spec.limit)
+  const got = spec.whole ? await upTo(spec.collection, READS_MAX) : { ...(await list(spec.collection, spec.limit)), more: false }
+  if (got.more) spec.more?.()
+  const { records } = got
   return records.map(r => admit('on the account', { member, collection: spec.collection, uri: r.uri, record: r.value, own: true }, deps.words)).filter((x): x is Admitted<WallItem> => x !== null)
 }
 

@@ -555,7 +555,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       // with own_amounts a board naming a note collection is read whole, its own amount titles left out and counted, and cut to
       // its limit after, as the board that reads every note collection is (0.4.2, the cold read's F1); without, as before
       const whole = ownCut && collection !== undefined && isNote(collection)
-      board = { ...base, items: collection !== undefined ? (whole ? noAmounts(await readAccount({ did, collection, limit, whole: true }, reading), limit) : await readAccount({ did, collection, limit }, reading))
+      board = { ...base, items: collection !== undefined ? (whole ? noAmounts(await readAccount({ did, collection, limit, whole: true, more: () => deps.say?.(`${place}: the account holds more than ${READS_MAX.toLocaleString('en-GB')} records of ${collection}, the most a board reads whole to leave its own amount titles out: it is drawn from the first ${READS_MAX.toLocaleString('en-GB')}`) }, reading), limit) : await readAccount({ did, collection, limit }, reading))
         : noAmounts((await notesOf(did)).map(r => admit(b.kind === 'collections' ? 'a note of a collection' : 'on the account', r, W)).filter((x): x is Admitted<WallItem> => x !== null)) }
     }
     else { const c = typeof s.calendar === 'string' ? { url: s.calendar, limit: 10 } : s.calendar; board = { ...base, items: await readCalendar(c.url, deps.reader, guard, deps.today ? new Date(`${deps.today}T00:00:00Z`) : new Date(), c.limit) } }
