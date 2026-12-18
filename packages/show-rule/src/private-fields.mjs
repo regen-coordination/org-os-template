@@ -175,7 +175,8 @@ const CODE = '(?:USD[CT]?|cUSD|cEUR|EUR|GBP|BRL|DAI)', OF = '(?:grant|round|pool
 /** ISO 4217, apart from the codes above; and, apart from these, the ones that are also a word or a name people write before a number. */
 const ISO = 'AED|AFN|AOA|ARS|AUD|AWG|AZN|BBD|BDT|BGN|BHD|BIF|BMD|BND|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHF|CLP|CNY|CRC|CUC|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|FJD|FKP|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HRK|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LBP|LKR|LRD|LSL|LYD|MDL|MGA|MKD|MMK|MNT|MRU|MUR|MVR|MWK|MXN|MYR|MZN|NAD|NGN|NOK|NPR|NZD|OMR|PAB|PGK|PHP|PKR|PLN|PYG|QAR|RSD|RUB|RWF|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SLL|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TTD|TWD|TZS|UAH|UGX|UYU|UZS|VED|VES|VND|VUV|WST|XAF|XCD|XCG|XDR|XOF|XPF|XSU|YER|ZAR|ZMW|ZWG|ZWL'
 const WORDS = 'ALL|AMD|ANG|BAM|BOB|COP|CUP|GEL|LAK|MAD|MOP|NIO|PEN|RON|SAR|SOS|TOP|TRY'
-const AMOUNTS = [
+/** The amount patterns, in their order; each asked of a title as written and without what cannot be seen (0.2.1). Read only. */
+export const AMOUNTS = Object.freeze([
   // a sign of any currency, before or after ($EARTH and 2022 $REGEN are tokens' names)
   /\p{Sc}\s?\.?\d/u, new RegExp(`${SUM}\\p{Sc}(?![A-Za-z])`, 'u'), new RegExp(`\\b${CODE}\\s?\\d`, 'i'),
   new RegExp(`(?<![A-Za-z\\d$])(?:${ISO})\\s?\\d`), new RegExp(`(?<![A-Za-z\\d$])(?:${WORDS})\\s?${BIG}`), new RegExp(`${SUM}(?:${ISO}|${WORDS})\\b`),
@@ -183,7 +184,7 @@ const AMOUNTS = [
   new RegExp(`${SUM}(?:BREAD|GLO|MATIC|POL|OP|ARB)\\b`), /\b(?:thousand|million|billion)[- ]dollar/i,
   new RegExp(`${BIG}\\s?\\+?\\s?(?:\\(~?\\d+\\s?%\\)\\s?)?(?:in|of) (?:the|its|their|a|[\\w.-]+['’]s?) treasury`, 'i'), new RegExp(`\\btreasury of ${BIG}`, 'i'),
   new RegExp(`\\braise[sd]? (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`\\b${OF}s? of (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`${BIG}\\s?\\+? (?:\\w+ )?${OF}\\b`, 'i'),
-]
+])
 /** @param {string | undefined} title @returns {boolean} */
 export const statesAmount = (title) => {
   if (title === undefined) return false
