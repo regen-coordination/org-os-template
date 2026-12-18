@@ -114,8 +114,11 @@ const INSTANCE: Record<string, string> = {
   project: 'a project page reads an org-os instance (its data/development.yaml): give --repo <its folder>',
   group: 'a group page without --account reads an org-os instance: give --repo <its folder>, or --account <the group\'s DID> to draw it from the group\'s own account',
 }
+/** A word for a POSIX shell: as written where it holds nothing a shell reads, else in single quotes, a quote in it written
+ *  '\\'' (0.4.2 item 4: a --repo folder with a space, a quote or a dollar sign is the same folder when the line is run). */
+const shellWord = (s: string): string => (/^[A-Za-z0-9_./:@%+=,-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
 export function buildLine(name: string, starter: string, o: { account?: string; repo?: string }): { line: string; then: string[] } {
-  const parts = ['portals build', name, '--out site', '--names names.txt', ...(o.repo !== undefined ? [`--repo ${o.repo}`] : [])]
+  const parts = ['portals build', name, '--out site', '--names names.txt', ...(o.repo !== undefined ? [`--repo ${shellWord(o.repo)}`] : [])]
   const then: string[] = []
   // a collection's preview leaves out the boards that read the network's index when it has none (Catalunya 13); a network is its index
   if (starter === 'network') parts.push('--index <the index folder>')
@@ -140,7 +143,8 @@ function newCommand(rest: string[], io: Io): void {
   if (needs && f.v.repo === undefined) refuse(needs)
   const repo = resolve(io.cwd, f.v.repo ?? '.')
   const path = newPortal(repo, f.name!, f.v.starter!, f.v.account)
-  io.out(`wrote ${path}: nothing is committed`)
+  // the path from where the command ran: with --repo, inside that folder (0.4.2 item 4: the file was said by its path in the folder only)
+  io.out(`wrote ${f.v.repo !== undefined ? join(f.v.repo, path) : path}: nothing is committed`)
   io.out('Its words a page shows (the copy, each board\'s heading and lead, its lines and written items) are the starter\'s own, for the group to write over: a build says where they are still.')
   const { line, then } = buildLine(f.name!, f.v.starter!, { ...(f.v.account !== undefined ? { account: f.v.account } : {}), ...(f.v.repo !== undefined ? { repo: f.v.repo } : {}) })
   io.out('build it with:')

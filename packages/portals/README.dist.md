@@ -19,7 +19,8 @@ touch names.txt
 npx portals build our-page --out site --names names.txt --preview
 ```
 
-`new` writes the portal file, `portals/our-page.yaml`, in this folder, and prints the line that builds it. For every
+`new` writes the portal file, `portals/our-page.yaml`, in this folder (with `--repo <folder>`, in that folder: `<folder>/portals/our-page.yaml`),
+says the path it wrote and that nothing is committed, and prints the line that builds it. For every
 starter that line builds a **preview**: its page carries a mark on screen, first on the page, saying it is not
 published, and a preview is never indexed. The public build is the same line without `--preview`. The folder `--out` names must be empty or not there yet. The page lands in a `site/`
 folder inside it, as plain static files: `<out>/site/` is the folder to host, here `site/site/`, with `index.html` at
@@ -43,7 +44,8 @@ Each starter's `new` prints its own line, a preview: `library` and `collection` 
 `--index` leaves out, and says, the boards that read the network's index; a public build needs it); `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's, a network's or a group's page of an instance is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown: each of those starters carries
 the line, commented, and a public build of the group or collection starter as written is refused until `leave_off` is set; `project` needs an org-os
-instance (`--repo <folder>`). `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
+instance (`--repo <folder>`): its file is written into that folder, and its line builds from it with the same `--repo`,
+the folder quoted where a shell would read it otherwise. `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
 A snapshot is a folder: `snapshot.json` (when the network was read, its accounts, and a sha256 for each other file),
 `records/` (each collection's records), and where it was read, `certified/` (groups and their updates) and

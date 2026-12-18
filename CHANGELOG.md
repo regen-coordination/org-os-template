@@ -45,6 +45,13 @@ Changed on a page:
   index reads (they said `peer`, which it does not): its preview draws its two ties as the index would. Its sha256 changes
   with it.
 
+Fixed:
+
+- **The line `new` prints quotes a `--repo` folder** where a shell would read it otherwise (a space, a quote, a dollar
+  sign): run as printed, it builds from the same folder. A plain folder is written as it was.
+- **`new` with `--repo` says the path it wrote from where it ran** (`wrote <folder>/portals/<name>.yaml: nothing is
+  committed`); it said the path inside the folder only. The README says where a `--repo` starter's file is written.
+
 ### The portals engine 0.4.1
 
 Changed for callers (four changes a caller of the engine makes; a portal file changes nothing):
