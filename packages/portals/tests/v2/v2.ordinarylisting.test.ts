@@ -39,24 +39,25 @@ const standIn = (profiles: Record<string, object[]>) => ({ lookup: async () => [
 }) as never })
 const ORDINARY = { 'app.bsky.actor.profile': [{ displayName: 'Tidepool Gardens', description: 'Never drawn.' }] }
 const ORG = { 'app.certified.actor.organization': [{ displayName: 'Tidepool Gardens' }] }
-function dry(file: string, profiles: Record<string, object[]> | 'none-read') {
+function dry(file: string, profiles: Record<string, object[]> | 'none-read', names?: string) {
   const r = mkdtempSync(join(tmpdir(), 'portals-listing-')); mkdirSync(join(r, 'portals')); writeFileSync(join(r, 'portals', 'tidepool.yaml'), file)
   const said = { out: [] as string[], err: [] as string[] }
   const io: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd: r, ...(profiles === 'none-read' ? { reader: { fetchImpl: (() => { throw new Error('read an account') }) as never } } : { reader: standIn(profiles) }) }
-  return run(['publish', 'tidepool', '--dry-run'], io).then(code => ({ code, said, files: readdirSync(r).sort() }))
+  if (names !== undefined) writeFileSync(join(r, 'names.txt'), names)
+  return run(['publish', 'tidepool', '--dry-run', ...(names !== undefined ? ['--names', 'names.txt'] : [])], io).then(code => ({ code, said, files: readdirSync(r).filter(f => f !== 'names.txt').sort() }))
 }
 const shown = (out: string[]) => JSON.parse(out.find(l => l.startsWith('{'))!).preferences.showInDiscover
 
 describe('the dry run says which case held and why the page is or is not listed (0.4.3)', () => {
   it('an account named by its ordinary profile, the file silent: not listed, and said', async () => {
-    const r = await dry(FILE({ about: DID }), ORDINARY)
+    const r = await dry(FILE({ about: DID }), ORDINARY, '')
     expect(r.code, r.said.err.join('\n')).toBe(0)
     expect(shown(r.said.out)).toBe(false)
     expect(r.said.out).toContain(WORDS.en.listing(true, false))
     expect(r.said.out.join('\n')).not.toContain('Never drawn.')
   })
   it('the same with listed: true in the file: listed, and said', async () => {
-    const r = await dry(FILE({ about: DID, listed: true }), ORDINARY)
+    const r = await dry(FILE({ about: DID, listed: true }), ORDINARY, '')
     expect(shown(r.said.out)).toBe(true)
     expect(r.said.out).toContain(WORDS.en.listing(true, true))
   })
@@ -79,6 +80,21 @@ describe('the dry run says which case held and why the page is or is not listed 
     expect(r.code).toBe(1)
     expect(r.said.err.join('\n')).toContain(WORDS.en.noAccountName)
     expect(r.files).toEqual(['portals'])
+  })
+  it('a page named from the ordinary profile needs --names, as its public build does; the build\'s refusals are the dry run\'s (p7D\'s lead 2)', async () => {
+    const none = await dry(FILE({ about: DID }), ORDINARY)
+    expect(none.code).toBe(1)
+    expect(none.said.err.join('\n')).toContain(WORDS.en.ordinaryNeedsNames)
+    const listed = await dry(FILE({ about: DID }), ORDINARY, 'Tidepool Gardens\n')
+    expect(listed.code).toBe(1)
+    expect(listed.said.err.join('\n')).toContain(WORDS.en.ordinaryNameHeld)
+    expect(listed.said.err.join('\n')).not.toContain('Tidepool Gardens')
+    const amount = await dry(FILE({ about: DID }), { 'app.bsky.actor.profile': [{ displayName: 'Seeds fund €5,000' }] }, '')
+    expect(amount.code).toBe(1)
+    expect(amount.said.err.join('\n')).toContain(WORDS.en.ordinaryNameHeld)
+  })
+  it('an organisation\'s page needs no --names for its dry run, as before', async () => {
+    expect((await dry(FILE({ about: DID }), ORG)).code).toBe(0)
   })
   it('the two sentences say the rule', () => {
     expect(WORDS.en.listing(true, false)).toMatch(/ordinary profile/)

@@ -30,7 +30,9 @@ function account(profiles: Held) {
       const u = new URL(url), q = u.searchParams, repo = q.get('repo')!
       if (u.pathname.endsWith('describeRepo')) return { json: { did: repo, collections: Object.keys(all) } }
       const c = q.get('collection')!, from = Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
-      return { json: { records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${repo}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) } }
+      // a profile's record is at rkey self unless the stand-in says another ($rkey), as a stray second record would be
+      const key = (value: Record<string, unknown>, i: number) => typeof value.$rkey === 'string' ? value.$rkey : c.endsWith('.profile') || c.endsWith('.organization') ? 'self' : String(i)
+      return { json: { records: rows.slice(from, from + n).map((value, i) => { const { $rkey: _k, ...v } = value; return { uri: `at://${repo}/${c}/${key(value, from + i)}`, value: v } }), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) } }
     },
     pageLimit: 100, listMaxBytes: 1024 * 1024,
   }
@@ -110,6 +112,24 @@ describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () =>
     expect(p.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
     expect(p.said).toContain(LINE)
     expect(p.said).not.toContain(WORDS.en.previewNoProfile)
+  })
+  it('the ordinary profile is the record at rkey self: a stray second record never names the page (p7D\'s lead 1)', async () => {
+    const stray = { 'app.bsky.actor.profile': [{ $rkey: '3zzzzzzzzzzzz', displayName: 'A stray name' }, { displayName: 'Tidepool Gardens' }] }
+    const r = await build(stray)
+    expect(r.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
+    expect(JSON.stringify(r.model)).not.toContain('A stray name')
+    await expect(build({ 'app.bsky.actor.profile': [{ $rkey: '3zzzzzzzzzzzz', displayName: 'A stray name' }] })).rejects.toThrow(WORDS.en.noAccountName)
+  })
+  it('a name is drawn without the characters nobody sees, an organisation\'s as an ordinary one\'s (p7D\'s lead 3)', async () => {
+    const odd = 'Tide\u200bpool \u202eGardens\u2066'
+    for (const profiles of [ordinary(odd), { 'app.certified.actor.organization': [{ displayName: odd }] }]) {
+      const r = await build(profiles)
+      expect(r.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
+      expect(r.html).not.toMatch(/[\u200b\u202e\u2066]/)
+    }
+  })
+  it('an organisation\'s name of nothing but characters nobody sees is no name either: refused as one with none', async () => {
+    await expect(build({ 'app.certified.actor.organization': [{ displayName: '\u200b\u2060' }] })).rejects.toThrow(WORDS.en.noAccountName)
   })
   it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
     expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')
