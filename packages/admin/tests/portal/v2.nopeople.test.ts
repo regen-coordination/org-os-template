@@ -51,3 +51,43 @@ describe('a Hub with no people file', () => {
     expect(staged.total.files).toBeGreaterThan(0)
   })
 })
+
+/** 0.4.3, p7D's ruling 3 (19 Dec 2026, "THE GATE'S FAILURE, READ BY ME"): a preview of a page whose own account is named
+ *  from its ordinary profile, on an instance with no people file, stays refused, and the refusal is true for every case
+ *  and says what to add. With an empty people file it is drawn and named. Every account, host and note here is invented. */
+const OWN = `did:plc:${'nopeopleordinary'.padEnd(24, 'a')}`
+const ordinaryNet = (async (url: string) => {
+  const u = new URL(url), say = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
+  if (u.hostname === 'plc.directory') return say({ id: OWN, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example.org' }] })
+  if (u.pathname.endsWith('describeRepo')) return say({ did: OWN, collections: ['app.bsky.actor.profile', 'org.example.seeds.kb.resource'] })
+  if (u.pathname.endsWith('getRecord')) return say({ uri: `at://${OWN}/app.bsky.actor.profile/self`, value: { displayName: 'Tidepool Gardens' } })
+  const c = u.searchParams.get('collection') ?? ''
+  if (c === 'org.example.seeds.kb.resource') return say({ records: [{ uri: `at://${OWN}/${c}/a`, value: { id: 'a', title: 'Note a', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', domain: 'soil' } }] })
+  return say({ records: [] })
+}) as unknown as typeof fetch
+function ordinaryInstance(people?: string) {
+  const repo = mkdtempSync(join(tmpdir(), 'portal-nopeople-own-'))
+  mkdirSync(join(repo, 'portals'))
+  writeFileSync(join(repo, 'portals', 'tide.yaml'), `portal: 2\nstarter: group\nabout: "${OWN}"\ntheme: linen\ncopy: { title: Tide, headline: H. }\nboards:\n  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${OWN}", limit: 5 } }\n`)
+  if (people !== undefined) { writeFileSync(join(repo, 'kms.yaml'), 'portal:\n  people: people.yaml\n'); writeFileSync(join(repo, 'people.yaml'), people) }
+  const a = new Hono()
+  a.onError((err, c) => c.json({ error: err.message }, err instanceof HttpError ? err.status as 400 : 500))
+  mountWalls(a, { repo, appDist: mkdtempSync(join(tmpdir(), 'portal-app-')), fetch: ordinaryNet, lookup: async () => ['93.184.216.34'] })
+  return a
+}
+const NO_FILE = "a board here draws words people wrote (notes, or an account's display name), which are checked against this instance's people file (kms.yaml portal.people) before they are drawn, and it cannot be read: add the file; an empty one is a list of nobody."
+
+describe('a preview of a page named from its account\'s ordinary profile, on a Hub with no people file (0.4.3, ruling 3)', () => {
+  it('is refused, a 400 in a sentence that is true for it and says what to add, and the name is never said', async () => {
+    const r = await ordinaryInstance().request('/api/walls/tide/preview')
+    expect(r.status).toBe(400)
+    const body = await r.text()
+    expect(JSON.parse(body).error).toBe(NO_FILE)
+    expect(body).not.toContain('Tidepool')
+  })
+  it('with an empty people file it is drawn, and named by the display name', async () => {
+    const r = await ordinaryInstance('people: []\n').request('/api/walls/tide/preview')
+    expect(r.status).toBe(200)
+    expect(await r.text()).toContain('Tidepool Gardens')
+  })
+})
