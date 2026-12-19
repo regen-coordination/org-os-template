@@ -47,3 +47,19 @@ test('with finder: null names are not read here, and amounts still are', () => {
 test('the amount reason holds no amount', () => {
   assert.doesNotMatch(KEPT_AMOUNT, /\d|EUR|\$/);
 });
+
+// The ask-first caveat (L3 point 3): a caveat that asks to be asked first (caveat.mjs ASK_FIRST) keeps the record back.
+// A long caveat does not: the 280 cut is a card's, and a library's page shows its caveat whole.
+import { KEPT_ASK_FIRST } from '@org-os/show-rule';
+
+test('a caveat that asks first keeps the record back; a long one does not', () => {
+  const shared = { title: 'A field guide', public_use: 'ok-with-caveat' };
+  assert.equal(recordProblem({ ...shared, caveat: 'Ask the keepers before sharing it.' }, { finder }), KEPT_ASK_FIRST);
+  assert.equal(recordProblem({ ...shared, caveat: 'Do not publish outside the group.' }, { finder }), KEPT_ASK_FIRST);
+  assert.equal(recordProblem({ ...shared, caveat: 'Read once. '.repeat(40) }, { finder }), null, 'long, not asking');
+  assert.equal(recordProblem({ ...shared, caveat: 'Read with care.' }, { finder }), null);
+});
+
+test('the ask-first reason holds none of the caveat', () => {
+  assert.doesNotMatch(KEPT_ASK_FIRST, /keepers|outside the group/);
+});
