@@ -99,3 +99,22 @@ describe('the github-pages target, a dry run', () => {
     expect(() => stageGithubPages({ wall: wall(), site: mkdtempSync(join(tmpdir(), 'empty-')), out: out() })).toThrow('no portal.html')
   })
 })
+
+/** Explore and a page named from an ordinary profile (0.4.3, Q21 x Explore, ruled by p7D on 19 Dec 2026): the stage is told
+ *  by the build it stages which case held; for a page named from its account's ordinary profile the record's showInDiscover
+ *  is true only where the file says listed: true, and the manifest says which case held and why. */
+describe('the github-pages target and a page named from an ordinary profile (0.4.3)', () => {
+  const at = 'publish: { target: github-pages, repo: example/org-os-portal, url: "https://example.github.io/org-os-portal/" }\n'
+  it('named from the ordinary profile, the file silent: not listed, and the manifest says why', () => {
+    const o = out(), m = stageGithubPages({ wall: wall(at), site: site(), out: o, named: 'ordinary' })
+    expect(m.record!.value.preferences.showInDiscover).toBe(false)
+    expect(m.listed).toBe(WORDS.en.listing(true, false))
+    expect(readFileSync(join(o, 'manifest.md'), 'utf8')).toContain(WORDS.en.listing(true, false))
+  })
+  it('with listed: true it is listed; without the ordinary profile, as before', () => {
+    expect(stageGithubPages({ wall: wall(at + 'listed: true\n'), site: site(), out: out(), named: 'ordinary' }).record!.value.preferences.showInDiscover).toBe(true)
+    const m = stageGithubPages({ wall: wall(at), site: site(), out: out() })
+    expect(m.record!.value.preferences.showInDiscover).toBe(true)
+    expect(m.listed).toBe(WORDS.en.listing(false, true))
+  })
+})

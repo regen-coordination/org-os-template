@@ -52,7 +52,15 @@ describe('the portal file: publish with the address alone', () => {
   })
 })
 
-const io = (cwd: string) => { const said = { out: [] as string[], err: [] as string[] }; const o: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd, now: () => '2026-12-16T00:00:00.000Z' }; return { o, said } }
+/** The account the file is about, as a publish dry run reads it since 0.4.3 (which profile names it, Q21 x Explore): an
+ *  invented DID document and a PDS holding an organisation's profile, nothing else. */
+const ORG_ACCOUNT = { lookup: async () => ['93.184.216.34'], fetchImpl: (async (url: string) => {
+  const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
+  if (u.hostname === 'plc.directory') return json({ id: A, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.riverbend.example' }] })
+  const c = u.searchParams.get('collection')
+  return json({ records: c === 'app.certified.actor.organization' ? [{ uri: `at://${A}/${c}/self`, value: { displayName: 'Riverbend Commons' } }] : [] })
+}) as never }
+const io = (cwd: string) => { const said = { out: [] as string[], err: [] as string[] }; const o: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd, now: () => '2026-12-16T00:00:00.000Z', reader: ORG_ACCOUNT }; return { o, said } }
 const repo = (text: string) => { const r = mkdtempSync(join(tmpdir(), 'portals-address-')); mkdirSync(join(r, 'portals')); writeFileSync(join(r, 'portals', 'riverbend.yaml'), text); return r }
 const walk = (dir: string, rel = ''): string[] => readdirSync(join(dir, rel), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(dir, `${rel}${e.name}/`) : [`${rel}${e.name}`])
 
@@ -61,7 +69,7 @@ describe('portals publish with the address alone', () => {
     const r = repo(file(ALONE, `publication: "${MINE}"\n`)), { o, said } = io(r), before = walk(r)
     expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
     expect(said.out[0]).toBe(WORDS.en.addressOnly('https://riverbend.example'))
-    expect(JSON.parse(said.out.slice(2).join('\n')).url).toBe('https://riverbend.example')
+    expect(JSON.parse(said.out.find(l => l.startsWith('{'))!).url).toBe('https://riverbend.example')
     expect(walk(r)).toEqual(before)
   })
   it('a publish refuses with the sentence that it has nowhere to send the page', async () => {
@@ -172,7 +180,7 @@ describe('where standard.site looks for the well-known file: the domain\'s root,
     const r = repo(at('https://riverbend.example/commons/')), { o, said } = io(r)
     expect(await run(['publish', 'riverbend', '--dry-run'], o)).toBe(0)
     expect(said.out).toContain(WORDS.en.wellKnownElsewhere(`${AT}/commons`, MINE))
-    expect(JSON.parse(said.out.slice(2, -1).join('\n')).url).toBe('https://riverbend.example/commons')
+    expect(JSON.parse(said.out.find(l => l.startsWith('{'))!).url).toBe('https://riverbend.example/commons')
     const root = repo(at('https://riverbend.example/')), b = io(root)
     expect(await run(['publish', 'riverbend', '--dry-run'], b.o)).toBe(0)
     expect(b.said.out.join('\n')).not.toContain('not at its domain\'s root')

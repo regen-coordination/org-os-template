@@ -299,6 +299,7 @@ test('dist: the README says a page may be named from an ordinary profile, and th
   assert.ok(readme.includes('That display name is whatever the account\'s holder typed: it is checked by the names list and the amount rule like every word the page draws'), 'p7D\'s condition: whatever its holder typed, checked')
   assert.ok(readme.includes('no handle and no description of the ordinary profile is read.'), 'name only')
   assert.ok(!readme.includes('needs the organisation\'s profile record on the account, which org-os publishes.'), 'the old sentence is gone')
+  assert.ok(readme.includes('a page named from its account\'s ordinary profile is listed only where its file says `listed: true`, never by default'), 'Explore: listed only by the file\'s word')
 })
 
 test('dist: the README says where a subject\'s label is written, and what a preview does without an index (Catalunya 13 and 16)', () => {

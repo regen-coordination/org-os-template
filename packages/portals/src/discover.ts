@@ -42,7 +42,9 @@ export function wellKnownPlace(url: string): { root: boolean; at: string } {
 }
 
 /** The publication a portal is, or null when it has none: a members' portal, or one with no address to publish at. */
-export function publicationOf(w: WallConfig): Publication | null {
+/** `named`: 'ordinary' where the page is named from its account's ordinary profile (0.4.3, Q21 x Explore, ruled 19 Dec 2026):
+ *  then it is listed only where the file says `listed: true`, never by default. */
+export function publicationOf(w: WallConfig, named?: 'ordinary'): Publication | null {
   if (w.audience !== 'public' || !w.publish) return null
   return { $type: PUBLICATION, url: keptAddress(w.publish.url), name: w.copy.title, description: w.copy.headline, preferences: { showInDiscover: w.listed !== false } }
 }

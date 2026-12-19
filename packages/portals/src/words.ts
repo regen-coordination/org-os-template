@@ -141,6 +141,8 @@ export interface Words {
   noAccountName: string
   /** Why an ordinary profile's display name is not used: it holds a name on the list, or states an amount. It never says the name. */
   ordinaryNameHeld: string
+  /** Said by a publish dry run, and in the Hub's manifest: whether the page is listed in discovery, and why (0.4.3, Q21 x Explore). */
+  listing: (ordinary: boolean, shown: boolean) => string
   /** Said by a publish dry run of a file whose publish is an address alone (0.3.0). */
   addressOnly: (url: string) => string
   /** Said by a publish of such a file, which it refuses: there is nowhere for it to send the page. */
@@ -277,6 +279,7 @@ const en: Words = {
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
   namedOrdinary: 'This page is named from its account\'s ordinary profile, by the display name the account\'s holder set: it is not an organisation\'s own record.',
   noAccountName: 'it has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',
+  listing: (ordinary, shown) => `${shown ? 'listed' : 'not listed'} in discovery (showInDiscover: ${shown}): ${ordinary ? `the page is named from its account's ordinary profile, which is listed only where the file says listed: true, and it ${shown ? 'does' : 'does not'}` : shown ? 'the file does not say listed: false' : 'the file says listed: false'}`,
   ordinaryNameHeld: 'the display name on its ordinary profile is not used: it holds a name on the names list, or states an amount. Change the display name, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',
   addressOnly: url => `this portal gives an address only: the page is the group's to host at ${url}, and nothing is sent anywhere`,
   addressOnlyNotPublished: url => `this portal gives an address only, so a publish has nowhere to send it: the page is the group's to host at ${url}, and nothing is sent anywhere`,

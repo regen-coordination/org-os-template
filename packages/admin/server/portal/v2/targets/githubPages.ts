@@ -29,6 +29,8 @@ export interface PagesManifest {
   /** Where standard.site looks for the record's address (the domain's root, the page's path appended), whether that file
    *  leaves with these pages, and what it holds: none while the file keeps no publication (p7D, 16 Dec 2026). */
   wellKnown?: { at: string; inPages: boolean; holds: string }
+  /** Whether the page is listed in discovery, and why: the case the build it stages held (0.4.3, Q21 x Explore). */
+  listed?: string
 }
 const LIMIT = 1024 ** 3 // a published Pages site may be up to 1 GB (spec §5)
 const LEAVE_OUT: Record<string, string> = { _headers: 'GitHub Pages does not read it', 'api/portal.json': 'the page already holds what it says' }
@@ -53,7 +55,7 @@ export function relativeAddresses(rel: string, text: string, there: (rel: string
   return text.replace(/@font-face\s*\{[^}]*\}/g, rule => ([...rule.matchAll(/url\((['"]?)(\/?)([^)'"?#:]+)/g)].some(m => !there(m[2] ? m[3]! : `${dir}${m[3]!}`)) ? '' : rule)).replace(/url\((['"]?)\/(?!\/)/g, `url($1${up}`)
 }
 
-export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string; /** The instance's page check: what would leave passes the gate before any of it is staged (0.4.0). */ check?: (text: string, file: string) => void }): PagesManifest {
+export function stageGithubPages(opts: { wall: WallConfig; site: string; out: string; now?: string; /** The case the build it stages held: 'ordinary' where the page is named from its account's ordinary profile (0.4.3). */ named?: 'ordinary'; /** The instance's page check: what would leave passes the gate before any of it is staged (0.4.0). */ check?: (text: string, file: string) => void }): PagesManifest {
   const { wall, site } = opts, out = opts.out
   if (wall.audience !== 'public') throw new PortalConfigError(`${wall.file} is a members portal: GitHub Pages cannot gate, so it is never published there`)
   if (wall.publish && wall.publish.target !== 'github-pages') throw new PortalConfigError(`${wall.file}: ${wordsOf(wall.lang).addressOnly(keptAddress(wall.publish.url))}`)

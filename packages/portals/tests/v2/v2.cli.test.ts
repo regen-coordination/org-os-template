@@ -197,7 +197,7 @@ describe('portals tile and publish', () => {
     expect(await run(['publish', 'tidepool'], o)).toBe(1)
     expect(said.err[0]).toMatch(/this version does not publish/)
     expect(await run(['publish', 'tidepool', '--dry-run'], o)).toBe(0)
-    expect(JSON.parse(said.out.slice(1).join('\n'))).toEqual({ $type: 'site.standard.publication', url: 'https://tidepool.example', name: 'Tidepool Commons', description: 'What the tidepool keeps.', preferences: { showInDiscover: true } })
+    expect(JSON.parse(said.out.find(l => l.startsWith('{'))!)).toEqual({ $type: 'site.standard.publication', url: 'https://tidepool.example', name: 'Tidepool Commons', description: 'What the tidepool keeps.', preferences: { showInDiscover: true } })
     expect(await run(['publish', 'bare', '--dry-run'], o)).toBe(1)
     expect(said.err.at(-1)).toMatch(/names no address to publish at/)
     expect(walk(r)).toEqual(before)
