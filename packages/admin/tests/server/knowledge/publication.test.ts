@@ -1,5 +1,8 @@
 /** The publication as the house's operation catalogue sees it, and the review queue as the resource store sees it:
  *  the app plans and names the command; the CLI writes; what waits on a person reaches Needs you. */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { opById } from '../../../server/operations/catalogue.ts'
 import { knowledge } from '../../../server/resources/adapters/knowledge.ts'
@@ -26,7 +29,12 @@ describe('knowledge.publish — the one run this lane offers', () => {
 
   it('runs the kms this server shipped beside when the repository carries none, as the commons is read (walk I11)', () => {
     const op = opById('knowledge.publish')!
-    expect(op.unavailable({ id: 'knowledge:commons', kind: 'knowledge' } as never, '/tmp')).toBeNull()
+    // publish is offered only in a public plane (L2 item 5): a folder with no kms of its own whose library is one on its own
+    const dir = mkdtempSync(join(tmpdir(), 'kms-sibling-'))
+    try {
+      writeFileSync(join(dir, 'kms.yaml'), 'instance: bare\nadapter: repo-data\ntarget: .\nplanes: { role: public, canon: a-canon, regate: false }\n')
+      expect(op.unavailable({ id: 'knowledge:commons', kind: 'knowledge' } as never, dir)).toBeNull()
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
 

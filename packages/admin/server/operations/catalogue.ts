@@ -18,6 +18,7 @@ import { kmsSrc, vendorProblem } from '../knowledge/kms.ts'
 import { validTrunkName } from '../../lib/rules.mjs'
 import type { Kind, Resource } from '../resources/types.ts'
 import type { FetchLike } from '../systems/driver.ts'
+import { publishNotOffered } from '../knowledge/publish-offer.ts'
 
 /** True when the instance's own .gitignore names the mount (or repos/ above it): read from the file, since an adopted repo keeps its own. */
 function mountIgnored(repo: string, mount: string): boolean {
@@ -170,7 +171,8 @@ export const CATALOGUE: Operation[] = [
     // makes it a write, and the static plane it writes is declared so a surprise is a surprise.
     id: 'knowledge.publish', kinds: ['knowledge'], label: () => 'Publish the commons', effect: 'changes', network: true,
     timeoutMs: 300 * SEC, params: NO_PARAMS, refreshes: 'sources',
-    unavailable: (_r, repo) => noKms(repo),
+    // Offered only in a public plane: elsewhere the sequence, in plain words, instead of a command that ends in a refusal.
+    unavailable: (_r, repo) => noKms(repo) ?? publishNotOffered(existsSync(join(repo, 'kms.yaml')) ? readYamlObject(join(repo, 'kms.yaml')) : {}),
     plan: (_r, _p, repo) => {
       const kms = existsSync(join(repo, 'kms.yaml')) ? readYamlObject(join(repo, 'kms.yaml')) as Record<string, unknown> : {}
       const publish = (kms.publish ?? {}) as Record<string, unknown>

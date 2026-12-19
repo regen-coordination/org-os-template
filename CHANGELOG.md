@@ -32,6 +32,11 @@ Changed, on purpose (it stops a publish that worked):
   written), fail while the plane holds a `renders/preview` folder; every preview page asks once, in its head, not to be
   indexed (`<meta name="robots" content="noindex, nofollow">`) beside the band that already said it is a preview. A
   private library and a canon write their preview as before; public pages are unchanged.
+- **The Hub offers publish only in a public plane** (item 5). In a private library and a canon the knowledge place's plan,
+  its publication screen and the operations catalogue's "Publish the commons" say the sequence in plain words (name a
+  public plane, export into it, publish from it; a canon's names its plane) instead of offering a command that ends in
+  kms's refusal. The Hub reads the role as kms does (`server/knowledge/publish-offer.ts`, held equal to kms's
+  `planeRole` by a test). A canon's sentence there is now the plain one, not kms's with its commands.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

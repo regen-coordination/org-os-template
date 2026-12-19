@@ -51,9 +51,12 @@ describe('publishPlan — whether a run from here would send', () => {
   })
 })
 
+// publish is offered only in a public plane (L2 item 5): what a run would do is read in a library that is one on its own.
+const asPlane = (dir: string) => writeFileSync(join(dir, 'kms.yaml'), `${readFileSync(join(dir, 'kms.yaml'), 'utf8')}planes:\n  role: public\n  canon: example-dao\n  regate: false\n`)
+
 describe('publishPlan — what a run would do, and the command that does it', () => {
   it('counts what joins, what stays and what leaves, against the manifest', async () => {
-    instance = makeKmsInstance()
+    instance = makeKmsInstance(); asPlane(instance.dir)
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.ok).toBe(true)
     expect(plan.refused).toBeNull()
@@ -84,7 +87,7 @@ describe('publishPlan — what a run would do, and the command that does it', ()
   })
 
   it('refuses where kms refuses: the record of what is published is another account’s', async () => {
-    instance = makeKmsInstance()
+    instance = makeKmsInstance(); asPlane(instance.dir)
     const kms = join(instance.dir, 'kms.yaml')
     writeFileSync(kms, readFileSync(kms, 'utf8').replaceAll('did:plc:exampledao', 'did:plc:othername'))
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
@@ -99,8 +102,8 @@ describe('publishPlan — what a run would do, and the command that does it', ()
     appendFileSync(`${instance.dir}/kms.yaml`, 'planes:\n  public:\n    instance: example-dao-public\n')
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.ok).toBe(false)
-    expect(plan.refused).toContain('this instance is a canon')
-    expect(plan.refused).toContain('example-dao-public')
+    // the sequence in plain words, not kms's sentence with its commands (L2 item 5)
+    expect(plan.refused).toBe('This library is a canon, so it is not published from here. To publish it, export it into its public plane (example-dao-public), then publish from the plane.')
   })
 })
 
