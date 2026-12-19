@@ -120,3 +120,21 @@ test('who carries a review: a maturity, ai_assisted, or one of the six note kind
   assert.equal(isNoteKind('organization'), false);
   assert.equal(isNoteKind('option-entry'), true);
 });
+
+// Lead A (p7D, 19 Dec 2026, 'THE MATCHER AT e9588955'): names are read in EVERY string of what will be shown, nested and
+// keys too, never in three fields only. The caller hands what goes out as `shown`; what is not shown is not read for names.
+test('every string of what is shown is read for names: any field, nested, in a list, and keys', () => {
+  const record = { title: 'A walk' };
+  for (const shown of [{ title: 'A walk', summary_en: 'with Marisol Quintero' }, { title: 'A walk', caveat: 'Shared by @mquintero.' }, { title: 'A walk', provenance: { origin: { note: 'from Marisol Quintero' } } },
+    { title: 'A walk', serves: ['farmers', 'Marisol Quintero'] }, { title: 'A walk', locator: { 'Marisol Quintero': 'x' } }]) {
+    assert.equal(recordProblem(record, { finder, shown }), KEPT_NAMED, JSON.stringify(Object.keys(shown)));
+  }
+});
+
+test('what is not shown is not read for names', () => {
+  assert.equal(recordProblem({ title: 'A walk', reviewed_by: 'Marisol Quintero' }, { finder, shown: { title: 'A walk' } }), null);
+});
+
+test('a finder handed without what is shown throws: nobody can tell what goes out', () => {
+  assert.throws(() => recordProblem({ title: 'A walk' }, { finder }), /shown/);
+});
