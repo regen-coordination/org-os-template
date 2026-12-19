@@ -21,6 +21,9 @@ import { assertInsideCommons } from "./safe-write.mjs";
 import { loadCommonsPolicy } from "./kms-config.mjs";
 import { resolvePublicPlane } from "./paths.mjs";
 import { cmp } from "./constants.mjs";
+import { loadConfig } from "../framework.mjs";
+import { loadInstanceGate, buildGateContext, applyGate } from "../gate.mjs";
+import { unreviewedFloor } from "../unreviewed.mjs";
 
 /** Refuse, loudly, to write anywhere that is not the commons instance. */
 export function assertCommonsTarget(root, outDir, commonsInstance = resolvePublicPlane({ root }).instance) {
@@ -99,8 +102,12 @@ export function assertCommonsTarget(root, outDir, commonsInstance = resolvePubli
   }
 }
 
-export function exportCommons({ root, outDir, instance, uuid } = {}) {
+export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
   if (!root) throw new Error("export-commons: root (the canon directory) is required");
+  // What leaves a canon is what the canon's own rules pass (L2 item 10): its publish.gate, loaded by exportFromCanon
+  // (an import cannot be made here), and publish.unreviewed. Refused before anything is minted or written.
+  const canonConfig = loadConfig(root) ?? {};
+  if (canonConfig.publish?.gate && typeof gate !== "function") throw new Error(EXPORT_GATE_NOT_LOADED);
   // The public plane is the canon's declaration (kms.yaml planes.public), never a constant here.
   // Resolved only for what the caller did not pass: an explicit outDir still has to prove, by its
   // own kms.yaml, that it is the instance the canon names.
@@ -153,7 +160,19 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
     if (!verdict.ok && !isCard) skipped.push({ key, reason: verdict.reason });
   }
   skipped.sort((a, b) => cmp(a.key, b.key));
-  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig });
+  // The canon gate's editorial step passes publish: true or maturity reviewed; the unreviewed floor is asked in full
+  // after it, and refuses only what that step let through (publish: true unreviewed, an agent's entry that names no
+  // reviewer and day). The canon's publish.gate comes last, as in selectPublic, and can only narrow.
+  let gateCtx;
+  const narrow = (it, listing) => {
+    const floor = unreviewedFloor(it.object, it.schema, canonConfig);
+    if (!floor.ok) return floor.reason;
+    if (!gate) return null;
+    gateCtx ??= buildGateContext(listing);
+    const { rejected } = applyGate(gate, [it], gateCtx);
+    return rejected.length ? `the canon's publish.gate: ${rejected[0].reason}` : null;
+  };
+  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig, narrow });
   const pub = writePublishedKb({ selected: sel.selected, outDir, fields });
   const floorRejected = [...sel.floorRejected].sort((a, b) =>
     cmp(a.key, b.key),
@@ -192,8 +211,14 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
   };
 }
 
-export const EXPORT_GATE_NOT_LOADED = 'stub';
-export async function exportFromCanon(args) { return exportCommons(args); }
+export const EXPORT_GATE_NOT_LOADED = "This canon names a publish.gate, and this export was called without it loaded, so nothing was exported: call exportFromCanon (org-os-kms export does).";
+
+/** Export with the canon's own publish.gate loaded: what `org-os-kms export` runs. */
+export async function exportFromCanon({ root, ...rest } = {}) {
+  if (!root) throw new Error("export-commons: root (the canon directory) is required");
+  const gate = await loadInstanceGate(root, loadConfig(root) ?? {});
+  return exportCommons({ root, ...rest, ...(gate ? { gate } : {}) });
+}
 
 /** What the report says of a source card or a public-use boundary: control data, which no export publishes. */
 export const CONTROL_DATA = "control data, never published";

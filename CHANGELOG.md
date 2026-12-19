@@ -49,6 +49,11 @@ Changed, on purpose (it stops a publish that worked):
 - **`.well-known/knowledge.json` lists only selected source cards** (item 9). Its `sources` are built from what the
   surface selected (the floors and the instance gate), not from the whole store: a card the gate refuses, or a held
   one, is in no public file.
+- **Export runs the canon's own rules** (item 10). What leaves a canon passes its `publish.gate` and, with
+  `publish.unreviewed: marked`, the unreviewed floor: the canon gate's editorial step (`publish: true` or `maturity:
+  reviewed`) let through an entry nobody reviewed flagged `publish: true`, and a reviewed entry an agent wrote that
+  names no reviewer and day. Each stays home, counted by its reason. `exportFromCanon` loads the gate (`org-os-kms
+  export` calls it); `exportCommons` called without it on a canon that names one refuses before anything is written.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

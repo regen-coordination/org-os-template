@@ -12,7 +12,7 @@ import { buildMap } from './map.mjs';
 import { loadDrawing, MissingMapPackage } from './drawing.mjs';
 import { fetchFrontier } from './frontier.mjs';
 import { OPS } from './ops.mjs';
-import { exportCommons } from './planes/export-commons.mjs';
+import { exportFromCanon } from './planes/export-commons.mjs';
 import { validateCommons } from './planes/validate-commons.mjs';
 import * as fw from './framework.mjs';
 import { fileURLToPath } from 'node:url';
@@ -103,7 +103,7 @@ export function dispatch(argv, opts = {}) {
     case 'ingest':    return OPS['ingest.pull'].run({ dir, flags: { dry: flags.dry === true, connector: flags.connector } });
     // The two planes: `export` projects the canon (dir) through the publication gate into the public plane
     // named by kms.yaml planes.public; `validate` re-gates what is published there against the live canon.
-    case 'export':    return { ok: true, ...exportCommons({ root: resolve(dir) }) };
+    case 'export':    return exportFromCanon({ root: resolve(dir) }).then((r) => ({ ok: true, ...r }));
     case 'validate':  return validateCommons({ root: resolve(dir) });
   }
 }

@@ -82,6 +82,9 @@ Everything else stays home. The report adds up: `counts` gives the canon's total
 `stays` lists what stays by kind and reason (source cards and public-use boundaries as control data, never
 published), never by title.
 
+What goes has passed the canon's own rules too: its `publish.gate`, if `kms.yaml` names one, and
+`publish.unreviewed: marked`, if set, so the plane never receives what the canon would not publish itself.
+
 Then check what was written against the canon, still in the canon:
 
 ```
