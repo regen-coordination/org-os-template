@@ -39,6 +39,9 @@ async function drawing(name, what, run) {
   return run(mod);
 }
 
+// ITEM (J), red: the flags each writing verb takes (stub).
+export function flagsFor(verb, sub, flags) { return { flags }; }
+
 export function dispatch(argv, opts = {}) {
   const [verb, ...rest] = argv;
   const { args, flags } = parseFlags(rest);
