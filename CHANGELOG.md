@@ -39,6 +39,9 @@ Changed, on purpose (it stops a publish that worked):
   `planeRole` by a test). A canon's sentence there is now the plain one, not kms's with its commands.
 - **A piped report is never cut** (item 7). The `org-os-kms` command sets its exit code and lets its output drain:
   before, a failing run's report read through a pipe (as the Hub's operations read it) stopped at 65,536 bytes.
+- **Export's report adds up** (item 6). It gains `counts` (`canon`, `goes`, `stays`, and `goes + stays = canon`, or
+  export refuses) and `stays`: what stays home, by kind and reason, never by title; source cards and public-use
+  boundaries are counted as control data, never published. Before, they were in no list.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

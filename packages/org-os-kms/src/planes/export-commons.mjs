@@ -167,6 +167,19 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
       ),
     ),
   ].sort(cmp);
+  // The report adds up to the canon's total (LIBRARY.md, L2 item 6): every entry goes or stays, and what stays is
+  // counted by kind and reason, never by title. Source cards and boundaries are control data and never published.
+  const kindOf = (key) => key.slice(0, key.indexOf(":"));
+  const tally = new Map();
+  const stay = (kind, reason) => { const k = `${kind}\u0000${reason}`; tally.set(k, (tally.get(k) ?? 0) + 1); };
+  for (const obj of Object.values(kb.objects)) if (obj.type === "source-system" || obj.type === "public-use-boundary") stay(obj.type, CONTROL_DATA);
+  for (const s of skipped) stay(kindOf(s.key), s.reason);
+  for (const s of floorRejected) stay(kindOf(s.key), s.reason);
+  const stays = [...tally].map(([k, count]) => { const [kind, reason] = k.split("\u0000"); return { kind, reason, count }; })
+    .sort((a, b) => cmp(a.kind, b.kind) || cmp(a.reason, b.reason));
+  const counts = { canon: Object.keys(kb.objects).length, goes: sel.selected.length, stays: stays.reduce((t, s) => t + s.count, 0) };
+  if (counts.goes + counts.stays !== counts.canon)
+    throw new Error(`export-commons: the report does not add up: ${counts.canon} in the canon, ${counts.goes} going, ${counts.stays} staying`);
   return {
     written: pub.written,
     publicFields: pub.publicFields,
@@ -174,5 +187,10 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
     skipped,
     floorRejected,
     mintedFiles,
+    counts,
+    stays,
   };
 }
+
+/** What the report says of a source card or a public-use boundary: control data, which no export publishes. */
+export const CONTROL_DATA = "control data, never published";

@@ -73,9 +73,9 @@ org-os-kms export
 ```
 
 It writes the plane's `data/kb/` only: one file per kind that may be published, each entry cut to its public fields.
-Everything else stays home. The report's `floorRejected` counts the entries a floor kept back, with the reason; kinds
-the framework never publishes at all (for example `source-system` and `public-use-boundary`) are not in it, so the
-report's numbers do not add up to the canon's total.
+Everything else stays home. The report adds up: `counts` gives the canon's total, what goes and what stays, and
+`stays` lists what stays by kind and reason (source cards and public-use boundaries as control data, never
+published), never by title.
 
 Then check what was written against the canon, still in the canon:
 
