@@ -49,7 +49,9 @@ grep -qF '"url": "https://riverbend.example"' dry.out || fail "the dry run's rec
 test "$pub" = 1 || fail "publish exited $pub"
 grep -qF "so a publish has nowhere to send it: the page is the group's to host at $KEPT," pub.err || fail "publish did not refuse with its sentence"
 after=$(find . -type f ! -name 'dry.*' ! -name 'pub.*' | sort | xargs sha256sum)
-test "$before" = "$after" || fail "a publish wrote something"
+# DIAGNOSIS ONLY (p7D 19 Dec 2026, "find WHICH file changed and who wrote it"): -40 unchanged but for this line, which
+# names every file whose sum differs before it fails
+test "$before" = "$after" || { echo "== the files whose sums differ (< before, > after):"; diff <(echo "$before") <(echo "$after"); echo "== stand-in log: $STAND_IN_LOG"; cat "$STAND_IN_LOG"; fail "a publish wrote something"; }
 # the sentences name the address in its one kept form, no trailing slash (p7D, 16 Dec 2026, on the swarm's read J)
 # an address with a path (p7D, 16 Dec 2026): standard.site asks at the domain's root with the path appended, outside the
 # page's folder: the build writes no file and says the exact address; so does the dry run
