@@ -6,6 +6,25 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The show rule 0.3.0 — 2026-12-19
+
+The show rule's package (`@org-os/show-rule`), released on its own before the library's file that asks for it by name.
+The portals engine still asks for 0.2.1, unchanged.
+
+#### Added
+
+- **The one verdict on a library's record.** `recordProblem` and its six reasons (`KEPT_NAMED`, `KEPT_AMOUNT`,
+  `KEPT_ASK_FIRST`, `KEPT_LEFT_OFF`, `KEPT_ASK_LEFT_OFF`, `KEPT_NOT_TEXT`), with `namesIn`, `fromElsewhere` and
+  `reviewMarkOf`, from the index. Pure: it reads no file; a reason never says what it found; a review is a mark, never
+  a reason.
+- **`isNoteKind` and `NOTE_KINDS`**: the six note kinds, as a record's collection names them or as a library's schema
+  does.
+
+#### Changed
+
+- **The leave-off rule reads a host's trailing dot as the same host** (`example.org.` is `example.org`); a port still
+  counts, as before.
+
 ### The library (org-os-kms): one way out, first step (L2, item 1)
 
 Changed, on purpose (it stops a publish that worked):
