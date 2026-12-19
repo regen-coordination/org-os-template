@@ -95,3 +95,36 @@ describe('the public build says what the one matcher keeps back, by reason', () 
     expect(JSON.parse(await (await app.request('/api/portal')).text()).keptBack).toBeUndefined()
   })
 })
+
+// LIB5 K7 as narrowed (p7D accepted): there is one people file, kms.yaml portal.people. A portal's public build that draws
+// the library's entries where the library names none refuses (nothing was read for names), nothing written; a preview
+// draws; an empty people file named is a list.
+import { existsSync } from 'node:fs'
+import { parseDocument } from 'yaml'
+const noPeople = (dir: string, empty = false) => {
+  const k = join(dir, 'kms.yaml'), doc = parseDocument(readFileSync(k, 'utf8'))
+  if (empty) { writeFileSync(join(dir, 'data', 'private', 'none.yaml'), 'people: []\n'); doc.setIn(['portal', 'people'], 'data/private/none.yaml') }
+  else doc.deleteIn(['portal', 'people'])
+  writeFileSync(k, doc.toString())
+  return dir
+}
+describe('a public portal build where the library names no people list', () => {
+  it('refuses, nothing written', async () => {
+    const dir = noPeople(fresh(false))
+    const out = join(mkdtempSync(join(tmpdir(), 'ko-out-')), 'site')
+    const err = await buildPortalSite({ repo: dir, config: CONFIG, audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW }).then(() => null, e => e as Error)
+    expect(err?.message).toMatch(/names no people list/)
+    expect(existsSync(out)).toBe(false)
+  })
+  it('a preview draws', async () => {
+    const dir = noPeople(fresh(false))
+    const out = join(mkdtempSync(join(tmpdir(), 'ko-out-')), 'site')
+    const err = await buildPortalSite({ repo: dir, config: CONFIG, audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW, preview: true }).then(() => null, e => e as Error)
+    expect(err).toBeNull()
+  })
+  it('an empty people file named is a list: it builds', async () => {
+    const dir = noPeople(fresh(false), true)
+    const { r } = await site(dir)
+    expect(r.warnings.join(' ')).not.toMatch(/names no people list/)
+  })
+})
