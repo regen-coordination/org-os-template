@@ -8,6 +8,13 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ### The portals engine 0.4.3
 
+Changed for callers:
+
+- **A publish dry run of a file about an account asks that account which profile names it**: one request more,
+  nothing written. Offline, or where the account cannot be read, it fails with a sentence; it does not guess. A page
+  named from an ordinary profile needs `--names <file>` for its dry run, as for its build, and the dry run refuses
+  what the build would.
+
 Changed:
 
 - **A public page from an account's ordinary profile** (Q21). A page whose own account (its file's `about`, a `did:`)
@@ -16,7 +23,11 @@ Changed:
   are read. The display name is whatever the account's holder typed: it passes the names list and the amount rule first,
   and one that holds a listed name or states an amount is not used (refused, the name never said). The build and the page
   say once that the page is named from the ordinary profile. A page of an organisation's account is byte for byte as in
-  0.4.2, and asks nothing of the ordinary profile.
+  0.4.2, and asks nothing of the ordinary profile. Only the ordinary profile's record at `self` is read: a stray second
+  record never names a page.
+- **A name is drawn without the characters nobody sees**, an organisation's as an ordinary profile's: an account's name
+  is drawn without zero-width, joining and direction-turning characters, and a name of nothing else is no name. A page
+  moves only where its account's name holds one.
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
   before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
   the page without it. The line `new --starter group --account` prints says both ways.

@@ -28,12 +28,13 @@ import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
 import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
 import { profileKindOf } from './sources/account.ts'
+import { statesAmount } from './showRule.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
        portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>]
        portals tile <build folder> --out <empty folder> --name <name> [--description <text>]
-       portals publish <name> --dry-run [--repo <folder>]`
+       portals publish <name> --dry-run [--repo <folder>] [--names <file>]`
 
 /** What the command writes to: its two streams, the folder it was run in, and, for tests, how the reader connects. */
 export interface Io { out: (line: string) => void; err: (line: string) => void; cwd: string; reader?: ReaderDeps; fetch?: typeof fetch; now?: () => string }
@@ -160,7 +161,7 @@ async function tile(rest: string[], io: Io): Promise<void> {
 }
 
 async function publish(rest: string[], io: Io): Promise<void> {
-  const f = flags(rest, { 'dry-run': 'switch', repo: 'value' })
+  const f = flags(rest, { 'dry-run': 'switch', repo: 'value', names: 'value' })
   if (f.name === undefined) refuse('publish needs a portal name')
   const notYet = 'this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record'
   // a publish reads the file only to say whose to host a page with an address alone is: a file it cannot read gets the refusal it always got
@@ -174,8 +175,13 @@ async function publish(rest: string[], io: Io): Promise<void> {
   // which profile names the page's own account, as its build reads it: a page named from an ordinary profile is listed only
   // where the file says listed: true (0.4.3, Q21 x Explore); one named by neither is refused, as its public build is
   const W = wordsOf(wall.lang), own = wall.about?.startsWith('did:') ? wall.about : undefined
-  const kind = own ? await profileKindOf(own, { fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), words: W }) : 'organisation'
+  // the display name passes what its build would pass: the amount rule, and the names list where one is given (p7D's lead 2)
+  const people: PeopleFile | undefined = f.v.names !== undefined ? readNames(resolve(io.cwd, f.v.names)) : undefined
+  const rule = people ? titleRuleOf(people) : undefined
+  const kind = own ? await profileKindOf(own, { fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), words: W, nameOk: t => !statesAmount(t) && (!rule || rule(t)) }) : 'organisation'
   if (kind === 'none') throw new Error(`account ${own}: ${W.noAccountName}`)
+  if (kind === 'held') throw new Error(`account ${own}: ${W.ordinaryNameHeld}`)
+  if (kind === 'ordinary' && !people) throw new Error(W.ordinaryNeedsNames)
   const record = publicationOf(wall, kind === 'ordinary' ? 'ordinary' : undefined)!
   io.out(`the ${PUBLICATION} record a publish would write to the group's account (nothing is written):`)
   io.out(JSON.stringify(record, null, 2))

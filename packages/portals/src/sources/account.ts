@@ -102,7 +102,8 @@ async function openAccount(did: string, deps: AccountDeps) {
     return { records, ...(typeof body.cursor === 'string' && body.cursor !== '' ? { cursor: body.cursor } : {}) }
   }
   // only an organisation's account, under the name its own record gives: a person's account and any handle stay off the page
-  const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && x.trim() !== '')?.trim() }
+  // a name of nothing but characters nobody sees is no name, an organisation's as an ordinary one's (0.4.3, p7D's lead 3)
+  const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && withoutUnseen(x).trim() !== '')?.trim() }
   const organisation = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
   let name = organisation
   // the page's own account with no organisation's profile: the display name of its ordinary profile, and nothing else of it (no
@@ -110,7 +111,8 @@ async function openAccount(did: string, deps: AccountDeps) {
   const W = deps.words ?? WORDS.en
   let held = false, ordinaryNamed = false
   if (!name && deps.own === did) {
-    const shown = (await list('app.bsky.actor.profile', 1)).records[0]?.value.displayName
+    // the profile is the record at rkey self: a stray second record never names the page (p7D's lead 1)
+    const shown = (await list('app.bsky.actor.profile', reader.pageLimit)).records.find(r => r.uri === `at://${did}/app.bsky.actor.profile/self`)?.value.displayName
     const d = typeof shown === 'string' ? shown.trim() : ''
     if (withoutUnseen(d).trim() !== '') { if (deps.nameOk && !deps.nameOk(d)) held = true; else { name = d; ordinaryNamed = true; deps.ordinary?.() } }
   }
@@ -132,13 +134,14 @@ async function openAccount(did: string, deps: AccountDeps) {
     } while (cursor && out.length < max)
     return { records: out.slice(0, max), more: cursor !== undefined }
   }
-  const kind: 'organisation' | 'ordinary' | 'none' = organisation ? 'organisation' : ordinaryNamed ? 'ordinary' : 'none'
-  return { bad, host, ask, list, upTo, reader, member: { name, did }, kind }
+  const kind: 'organisation' | 'ordinary' | 'held' | 'none' = organisation ? 'organisation' : ordinaryNamed ? 'ordinary' : held ? 'held' : 'none'
+  // drawn without the characters nobody sees, which can turn or hide what is around them (p7D's lead 3)
+  return { bad, host, ask, list, upTo, reader, member: { name: withoutUnseen(name).trim(), did }, kind }
 }
 
 /** Which profile names the account, read as a build of its own page reads it (0.4.3, Q21 x Explore): an organisation's, its
  *  ordinary profile's display name, or none. Nothing else of the account is read; a publish dry run asks it. */
-export async function profileKindOf(did: string, deps: AccountDeps): Promise<'organisation' | 'ordinary' | 'none'> {
+export async function profileKindOf(did: string, deps: AccountDeps): Promise<'organisation' | 'ordinary' | 'held' | 'none'> {
   return (await openAccount(did, { ...deps, own: did, named: { name: '', say: () => {} } })).kind
 }
 

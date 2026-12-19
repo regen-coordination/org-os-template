@@ -28,7 +28,8 @@ its top; nothing else is written into `<out>/`. A group's public build needs a n
 the display name on the account's ordinary profile (`app.bsky.actor.profile`). That display name is whatever the account's
 holder typed: it is checked by the names list and the amount rule like every word the page draws, and the page and the
 build say, once, that it is named from it. Where both are there, the organisation's profile names the page; no handle
-and no description of the ordinary profile is read.
+and no description of the ordinary profile is read, and only its record at `self`. A name, either kind's, is drawn
+without the characters nobody sees, and one made of nothing else is no name.
 
 `names.txt` holds one name or @handle a line that nothing the build writes may show. It stays on this machine and is never
 copied into the build. A group with no people file writes it by hand: the names of the people its notes or pages
@@ -74,7 +75,7 @@ names the pages were checked against. And `portals publish <name> --dry-run` sho
 For a file whose `about` is an account, the dry run first reads which profile names it (nothing else, and nothing is
 written), and says whether the page is listed in discovery and why: a page named from its account's ordinary profile is
 listed only where its file says `listed: true`, never by default; any other page is listed unless the file says
-`listed: false`.
+`listed: false`. Such a page's dry run takes `--names <file>`, as its build does, and refuses what its build would.
 
 A calendar board draws what is coming from the day it is built (`portals build` builds on today): ten events, or as
 many as `source: { calendar: { url: <address>, limit: <1 to 50> } }` says.
