@@ -56,6 +56,14 @@ const MAX = { text: 5000, boards: 40, items: 200, body: 400_000 }
 /** A body larger than this is not a portal: refused before it is parsed. */
 export const BODY_MAX = MAX.body
 
+/** What a save says against the file it changes (0.4.3, the first lead of cold read 042d): the screen may change the page
+ *  where a group asks not to be shown, and lets a light or dark mode go with a theme that is not one of the looks. */
+export const SAID = {
+  leaveOffRemoved: 'The page where a group asks not to be shown (leave_off) is taken out of the file: a public build or a publish of a page that shows other groups is refused without it.',
+  leaveOffChanged: 'The page where a group asks not to be shown (leave_off) is changed from what the file says.',
+  modeLeftOut: `The light or dark mode is left out of the file: only the six looks (${LOOK_THEMES.join(', ')}) take one.`,
+} as const
+
 function bounded(v: unknown, depth = 0): void {
   if (typeof v === 'string' && v.length > MAX.text) bad(`a text in it is too long (${MAX.text} characters at most)`)
   if (depth > 12) bad('it is nested too much')

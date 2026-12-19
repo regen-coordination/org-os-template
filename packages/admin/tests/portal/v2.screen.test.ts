@@ -5,6 +5,7 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { HttpError } from '../../server/errors.ts'
 import { mountWalls } from '../../server/portal/v2/hubRoutes.ts'
+import { SAID } from '../../server/portal/v2/screen.ts'
 import { starterText } from '@org-os/portals/new'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { wallText } from '@org-os/portals/write'
@@ -89,6 +90,18 @@ describe('what the screen does not change', () => {
   const FULL = 'portal: 2\nstarter: network\nabout: project/x\ntheme: atlas\ncopy: { title: T, headline: "One two." }\nleave_off: "https://example.org/leave"\npublish: { target: github-pages, repo: a/b, url: "https://a.github.io/b/" }\nshelves: [{ name: S, notes: [{ title: N, library: L, how: site, read: "2026-11-28", href: "https://l.example/1" }] }]\nboards:\n  - { kind: links, source: { list: [{ title: One, href: "https://o.example", read: "2026-11-28" }, { title: Two, image: img/two.png }] } }\n  - { kind: record, source: { shelves: true } }\n  - { kind: list, layer: member, heading: D, source: { members: decisions } }\n'
   const to = async (edit: (w: any) => void) => { const h = hub({ x: FULL }), { wall } = await open(h); edit(wall); return h.call('POST', '/api/walls/x/check', { wall }) } // eslint-disable-line @typescript-eslint/no-explicit-any
   it('as it is, it passes', async () => { expect((await to(() => {})).status).toBe(200) })
+  // 0.4.3, the first lead of cold read 042d: the screen may change the leave-off page, and the answer says so against the file
+  it('as it is, the answer says nothing more', async () => { expect((await to(() => {})).json.said).toEqual([]) })
+  it('the leave-off page taken out: saved, and the answer says it in one sentence, against the file', async () => {
+    const r = await to(w => { delete w.leaveOff }); expect(r.status).toBe(200); expect(r.json.said).toEqual([SAID.leaveOffRemoved]); expect(r.json.text).not.toContain('leave_off')
+  })
+  it('the leave-off page changed: saved, and the answer says it, never the address', async () => {
+    const r = await to(w => { w.leaveOff = 'https://example.org/other' }); expect(r.status).toBe(200); expect(r.json.said).toEqual([SAID.leaveOffChanged]); expect(JSON.stringify(r.json.said)).not.toMatch(/example\.org/)
+  })
+  it('a light or dark mode let go with a theme that is not one of the six looks is said too', async () => {
+    const h = hub({ x: FULL.replace('theme: atlas\n', 'theme: atlas\nmode: dark\n') }), { wall } = await open(h); wall.theme = 'plain'
+    const r = await h.call('POST', '/api/walls/x/check', { wall, fit: true }); expect(r.status).toBe(200); expect(r.json.said).toEqual([SAID.modeLeftOut]); expect(r.json.text).not.toContain('mode:')
+  })
   it.each<[string, (w: any) => void]>([ // eslint-disable-line @typescript-eslint/no-explicit-any
     ['what it is about', w => { w.about = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa' }], ['where it goes', w => { w.publish.repo = 'other/place' }], ['where it goes, taken out', w => { delete w.publish }], ['who it is for', w => { w.audience = 'members' }], ['its starter', w => { w.starter = 'group' }],
     ['a subject’s notes', w => { w.shelves[0].notes[0].library = 'Another' }], ['a test account', w => { w.testAccounts = ['did:plc:aaaaaaaaaaaaaaaaaaaaaaaa'] }], ['a members’ board made public', w => { delete w.boards[2].layer }], ['a members’ board’s file', w => { w.boards[2].source.members = 'calls' }],
