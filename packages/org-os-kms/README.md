@@ -78,4 +78,5 @@ canon publication gate, the one `export` runs (`src/planes/canon-gate.mjs`), whe
 is canon-shaped (a source card that claims or holds corpus paths, or a public-use boundary);
 malformed cards or boundaries make the preview and kms-admin call nothing public, and closing names
 them as a failure. A public plane that sets `planes.regate: false` publishes without asking a canon,
-and every run says so in its report. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).
+and every run says so in its report. It reads no people file either: names were read at export, and the plane's own
+`.well-known/knowledge.json` and `.well-known/dao.json` are not read for names there, which its report says too. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).

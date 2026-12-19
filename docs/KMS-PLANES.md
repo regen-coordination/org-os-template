@@ -202,7 +202,7 @@ and exits 1. `lifecycle close` in a canon reports its `publish.plan` step as not
 - `clean`: proceed.
 - `failed`: refused in every mode with `this public plane holds something its canon would not publish today — run `validate` in the canon`. Verified: adding a `held_prefixes` entry in the canon after an export made the next plane `publish --dry` refuse, naming `held prefix: …`.
 - `canon-not-found`: `--dry` and plan mode proceed; `--apply` is refused with `this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.`
-- `disabled`: `planes.regate: false`; reported as such, with the line `published without re-gating against a canon: planes.regate is false` in every run's report, dry included. It is the one way to publish without a canon beside the plane.
+- `disabled`: `planes.regate: false`; reported as such, with the line `published without re-gating against a canon: planes.regate is false` in every run's report, dry included. It is the one way to publish without a canon beside the plane. Such a plane reads no people file: names were read at export, and its own `.well-known/knowledge.json` and `.well-known/dao.json` are not read for names; its report's `names` line says both.
 
 Then the ordinary `publish` runs from the plane's `kms.yaml`: the framework floor and an optional `publish.gate` module, AT Protocol records, the static surface, the manifest. See [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). `ingest` in a plane returns `{ ok: false, report: { refused: "public-plane", error: "this instance is a public plane: it receives only what its canon exports. Ingest in the canon." } }`.
 

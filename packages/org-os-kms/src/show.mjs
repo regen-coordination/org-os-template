@@ -18,7 +18,7 @@ import { planeRole, findCanon } from './planes/role.mjs';
 /** Export refuses a canon that names no people file: an empty file is a list of nobody. */
 export const EXPORT_NO_PEOPLE = 'This canon names no people file (kms.yaml portal.people), so nothing was exported: what goes out is read for the names of the people in it first. An empty file is a list of nobody.';
 /** A plane that does not re-gate never reads its canon's people file at publish. */
-export const NAMES_AT_EXPORT_ONLY = 'names were read at export only: this plane does not re-gate (planes.regate is false), so it never reads its canon\'s people file';
+export const NAMES_AT_EXPORT_ONLY = 'names were read at export only: this plane does not re-gate (planes.regate is false), so it never reads its canon\'s people file, and its own .well-known/knowledge.json and .well-known/dao.json are not read for names';
 
 /** The finder over a people file as the library read it ({ people, never }). */
 /** Said where no leave-off list was read and none is needed. */
