@@ -93,5 +93,9 @@ export async function selectPublic({ dir, config, all }) {
   const kept = []; const candidates = [];
   for (const it of gated.passed) { const why = mayShow(it.object, show); if (why) kept.push({ slug: slugFromRef(it.ref), reason: why }); else candidates.push(it); }
   const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
-  return { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
+  const result = { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
+  // The finder goes with the selection for what is written from it (the two .well-known files, L3 point 7), and never
+  // into a report: not enumerable.
+  Object.defineProperty(result, 'finder', { value: show.finder ?? null, enumerable: false });
+  return result;
 }

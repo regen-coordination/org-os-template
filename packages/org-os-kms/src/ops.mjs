@@ -20,7 +20,7 @@ import { createClient as defaultCreateClient } from './atproto/client.mjs';
 import { authorsNamedIn, documentAddresses, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
 import { holdsPreview, PLANE_HOLDS_PREVIEW } from './planes/preview-folder.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
-import { writeStaticSurface } from './static/surface.mjs';
+import { writeStaticSurface, wellKnownProblem } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
 import { privateFieldCount } from './show.mjs';
 import { asShown } from './unreviewed.mjs';
@@ -149,6 +149,8 @@ export const OPS = {
     if (sel.names) report.names = sel.names;
     // A private field is stripped, the rest published, and counted here by field (L3 point 6).
     { const pf = privateFieldCount(candidates.map((c) => c.object)); if (Object.keys(pf).length) report.private_fields = pf; }
+    // The two .well-known files pass the matcher as text before anything is put or written (L3 point 7).
+    if (config.publish?.static !== false) { const wk = wellKnownProblem({ dir, items: candidates, config, finder: sel.finder }); if (wk) return { ok: false, report: { dry, refused: 'well-known', reason: wk } }; }
     if (sel.leave_off) report.leave_off = sel.leave_off;
     if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims || sel.withheld?.unreviewed) report.withheld = { ...(sel.withheld.unreviewed ? { unreviewed: sel.withheld.unreviewed } : {}), ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
     if (sel.gated) {
@@ -279,7 +281,7 @@ export const OPS = {
     }
     if (config.publish?.static === false) report.static = 'disabled';
     else if (!dry) {
-      try { report.static = await writeStaticSurface({ dir, outDir: config.publish?.static_dir || 'public', items: surfaceItems, allItems: all, manifest: next, config }); }
+      try { report.static = await writeStaticSurface({ dir, outDir: config.publish?.static_dir || 'public', items: surfaceItems, allItems: all, manifest: next, config, finder: sel.finder }); }
       catch (e) { report.static = { status: 'failed', error: e.message }; }
       // The publication's verification file (standard.site: /.well-known/site.standard.publication returns the record's AT-URI).
       const pubUri = at?.standard_site?.enabled === true && next.standardSite?.publication?.atUri;

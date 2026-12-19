@@ -18,17 +18,62 @@ const WELL_KNOWN_ALLOW = ['dao.json'];
 const GEO_PUBLIC = new Set(['network', 'space', 'parent_space']);
 const publicGeo = (g) => { if (!g || typeof g !== 'object') return undefined; const out = Object.fromEntries(Object.entries(g).filter(([k]) => GEO_PUBLIC.has(k))); return Object.keys(out).length ? out : undefined; };
 
+// knowledge.json's known keys (L3 point 7): what the surface writes, and the manifest's own words. Any other key in the
+// plane's own file stays home.
+export const KNOWLEDGE_KEYS = Object.freeze(['@context', 'type', 'name', 'description', 'domains', 'sources', 'did', 'geo', 'exchange']);
+
+/** The .well-known/knowledge.json this surface writes for these items: the plane's own file (its known keys only), its
+ *  did and public geo, the domains it publishes, and the source cards the surface selected. One composer, read by the
+ *  write and by the check below. */
+export function knowledgeManifestOf({ dir, items, config }) {
+  const rootKm = join(dir, '.well-known', 'knowledge.json');
+  const own = existsSync(rootKm) ? JSON.parse(readFileSync(rootKm, 'utf8')) : { '@context': 'https://www.daostar.org/schemas', type: 'KnowledgeManifest', domains: [], sources: [] };
+  const km = Object.fromEntries(Object.entries(own && typeof own === 'object' && !Array.isArray(own) ? own : {}).filter(([k]) => KNOWLEDGE_KEYS.includes(k)));
+  const schemas = [...new Set(items.map((i) => i.schema))].sort();
+  const stewards = stewardsFor(config, items);
+  const authority = config.atproto?.nsid_authority;
+  // Who this instance reads (peer DIDs / source base_urls) is disclosed only on an explicit `publish.disclose_subscriptions: true`.
+  const subscribed = config.publish?.disclose_subscriptions !== true ? [] : (config.connectors || []).flatMap((c) => c.name === 'atproto' ? (c.config?.peers || []) : c.config?.base_url ? [c.config.base_url] : []);
+  // The cards come from what the surface selected (items), never the whole store (L2 item 9): a card the instance gate
+  // refused, or a held one, is in no public file. A claim-marked card would put its steward, a person, here: same floor.
+  const cards = items.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config, i.schema))
+    .map((i) => publicProjectionOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
+    // F8 and F9 here too: a source whose steward names a person, or nobody who goes out, is not listed.
+    .filter((p) => !withheldReason(p, 'source-system', config.publish?.require_caveat === true))
+    .map(({ view }) => ({ title: view.title, url: view.url, steward: view.steward }));
+  // What the instance's own file lists stays; a steward in it is judged as any other.
+  const listed = (km.sources || []).map((s) => { if (!s || typeof s !== 'object' || s.steward === undefined || fw.stewardAllowed(s.steward, stewards)) return s; const { steward: _home, ...rest } = s; return rest; });
+  const sources = [...listed];
+  for (const c of cards) if (!sources.some((s) => s.title === c.title)) sources.push(c);
+  return { ...km, did: config.atproto?.did ?? km.did, geo: publicGeo(config.geo ?? km.geo), exchange: { published_domains: authority ? schemas.map((s) => fw.nsidFor(s, authority)) : [], subscribed_domains: subscribed }, sources };
+}
+
+/** The two .well-known files as text, through the one matcher (L3 point 7): knowledge.json as it would be written and
+ *  dao.json as it is copied. A hit is a sentence naming the file, never what it found; null where neither holds one, or
+ *  where no people file is read here (the run's report says so). */
+export function wellKnownProblem({ dir, items, config, finder }) {
+  if (typeof finder !== 'function') return null;
+  const texts = [['.well-known/knowledge.json', JSON.stringify(knowledgeManifestOf({ dir, items, config }), null, 2)]];
+  const dao = join(dir, '.well-known', 'dao.json');
+  if (existsSync(dao)) texts.push(['.well-known/dao.json', readFileSync(dao, 'utf8')]);
+  for (const [file, text] of texts) if (finder(text)) return `${file} would carry a name on this library's people list, or a word it must never show, so nothing was published: take it out of the library's own ${file}, or out of the entry it lists`;
+  return null;
+}
+
 // `keep`: fields no schema declares that the caller lets into these plain files. Only the articles path passes it (authors, where the
 // group's own file says as-written: LD-2026-062); the private fields stay home whatever it holds.
 // Async: with publish.pages: true it loads the pages (and through them the map package) first, before anything is
 // written, so a missing map package fails the surface plainly and leaves the output folder as it was (R-38).
-export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config, keep = [] }) {
+export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config, keep = [], finder = null }) {
   const problem = siteAddressProblem(config.publish?.base_url);
   if (problem) throw new Error(problem);
   const baseUrl = config.publish.base_url.replace(/\/$/, '');
   if (typeof outDir !== 'string' || !outDir || isAbsolute(outDir)) throw new Error('outDir must be a relative path inside dir');
   const rel = relative(resolve(dir), resolve(dir, outDir));
   if (!rel || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) throw new Error('outDir must be a relative path inside dir');
+  // The two .well-known files pass the matcher as text before anything is written (L3 point 7); publish asked first.
+  const wellKnown = wellKnownProblem({ dir, items, config, finder });
+  if (wellKnown) throw Object.assign(new Error(wellKnown), { code: 'WELL_KNOWN' });
   const pages = config.publish?.pages === true ? await loadDrawing('pages', 'publish.pages') : null;
   const CONTEXT = `${baseUrl}/api/context.jsonld`;
   const out = join(dir, outDir); const files = [];
@@ -58,23 +103,7 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
     access: { readOnly: true, authentication: 'none' },
   });
 
-  const rootKm = join(dir, '.well-known', 'knowledge.json');
-  const km = existsSync(rootKm) ? JSON.parse(readFileSync(rootKm, 'utf8')) : { '@context': 'https://www.daostar.org/schemas', type: 'KnowledgeManifest', domains: [], sources: [] };
-  const authority = config.atproto?.nsid_authority;
-  // Who this instance reads (peer DIDs / source base_urls) is disclosed only on an explicit `publish.disclose_subscriptions: true`.
-  const subscribed = config.publish?.disclose_subscriptions !== true ? [] : (config.connectors || []).flatMap((c) => c.name === 'atproto' ? (c.config?.peers || []) : c.config?.base_url ? [c.config.base_url] : []);
-  // The cards come from what the surface selected (items), never the whole store (L2 item 9): a card the instance gate
-  // refused, or a held one, is in no public file. A claim-marked card would put its steward, a person, here: same floor.
-  const cards = items.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config, i.schema))
-    .map((i) => publicProjectionOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
-    // F8 and F9 here too: a source whose steward names a person, or nobody who goes out, is not listed.
-    .filter((p) => !withheldReason(p, 'source-system', config.publish?.require_caveat === true))
-    .map(({ view }) => ({ title: view.title, url: view.url, steward: view.steward }));
-  // What the instance's own file lists stays; a steward in it is judged as any other.
-  const listed = (km.sources || []).map((s) => { if (!s || typeof s !== 'object' || s.steward === undefined || fw.stewardAllowed(s.steward, stewards)) return s; const { steward: _home, ...rest } = s; return rest; });
-  const sources = [...listed];
-  for (const c of cards) if (!sources.some((s) => s.title === c.title)) sources.push(c);
-  write('.well-known/knowledge.json', { ...km, did: config.atproto?.did ?? km.did, geo: publicGeo(config.geo ?? km.geo), exchange: { published_domains: authority ? schemas.map((s) => fw.nsidFor(s, authority)) : [], subscribed_domains: subscribed }, sources });
+  write('.well-known/knowledge.json', knowledgeManifestOf({ dir, items, config }));
 
   // Extension packs: publish this instance's Layer-B set (type names + maps_to_core only — no instance data) so a peer can
   // run federateCheck({ extensionsPath }) against it. Keyed on THIS instance's packs, never on the process-wide registry,

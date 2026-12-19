@@ -95,6 +95,13 @@ Changed, on purpose (it stops a publish that worked):
   `PRIVATE_FIELDS`, which every surface strips) is still stripped, and now counted: `publish` and `export` reports carry
   `private_fields`, by field, how many of the entries that go carried it; never which entry and never the value, and
   nothing where none did (`privateFieldCount`, `src/show.mjs`).
+- **The one matcher, the two `.well-known` files** (L3). `knowledge.json` as it would be written and `dao.json` as it is
+  copied pass the matcher as text (`wellKnownProblem`, `src/static/surface.mjs`) before anything is put or written, in
+  `--dry` too: a hit refuses the run (`refused: well-known`) and names the file, never what it found. Where no people file
+  is read (a plane with `planes.regate: false`) they are not checked, and the report already says names were read at export
+  only. **Changed for callers:** only `knowledge.json`'s known keys (`KNOWLEDGE_KEYS`: `@context`, `type`, `name`,
+  `description`, `domains`, `sources`, `did`, `geo`, `exchange`) are carried from the library's own file; any other key
+  stays home. On the two copies counted, neither file had another key.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
