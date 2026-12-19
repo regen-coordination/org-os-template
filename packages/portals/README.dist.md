@@ -24,8 +24,11 @@ says the path it wrote and that nothing is committed, and prints the line that b
 starter that line builds a **preview**: its page carries a mark on screen, first on the page, saying it is not
 published, and a preview is never indexed. The public build is the same line without `--preview`. The folder `--out` names must be empty or not there yet. The page lands in a `site/`
 folder inside it, as plain static files: `<out>/site/` is the folder to host, here `site/site/`, with `index.html` at
-its top; nothing else is written into `<out>/`. A group's public build needs the organisation's profile record on the
-account, which org-os publishes.
+its top; nothing else is written into `<out>/`. A group's public build needs a name on its account: the organisation's profile record, which org-os publishes, or else
+the display name on the account's ordinary profile (`app.bsky.actor.profile`). That display name is whatever the account's
+holder typed: it is checked by the names list and the amount rule like every word the page draws, and the page and the
+build say, once, that it is named from it. Where both are there, the organisation's profile names the page; no handle
+and no description of the ordinary profile is read.
 
 `names.txt` holds one name or @handle a line that nothing the build writes may show. It stays on this machine and is never
 copied into the build. A group with no people file writes it by hand: the names of the people its notes or pages

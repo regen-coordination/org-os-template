@@ -9,7 +9,7 @@
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../model.ts'
-import { inFileNames } from '../showRule.ts'
+import { inFileNames, withoutUnseen } from '../showRule.ts'
 import { PortalConfigError } from '../errors.ts'
 import { hostRefusal } from '../browserReader.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
@@ -47,6 +47,12 @@ export type AccountDeps = {
   named?: { name: string; say: (sentence: string) => void }
   /** The words of the page it is read for (words.ts), written into what is admitted. English where none are given. */
   words?: Words
+  /** The page's own account (its file's about, a did:), the one account that may be named by its ordinary profile's display
+   *  name where it has no organisation's profile (0.4.3, Q21); `nameOk` is the names list and the amount rule that name passes
+   *  first, and `ordinary` is told when it was so named. */
+  own?: string
+  nameOk?: (name: string) => boolean
+  ordinary?: () => void
 }
 
 /** The most notes a page reads from one account, the most it reads of them in all, and in one answer of a hundred. Past any
@@ -98,10 +104,19 @@ async function openAccount(did: string, deps: AccountDeps) {
   // only an organisation's account, under the name its own record gives: a person's account and any handle stay off the page
   const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && x.trim() !== '')?.trim() }
   let name = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
+  // the page's own account with no organisation's profile: the display name of its ordinary profile, and nothing else of it (no
+  // handle, no description: 0.4.3, Q21, ruled 19 Dec 2026); a name of nothing but characters nobody sees is no name
+  const W = deps.words ?? WORDS.en
+  let held = false
+  if (!name && deps.own === did) {
+    const shown = (await list('app.bsky.actor.profile', 1)).records[0]?.value.displayName
+    const d = typeof shown === 'string' ? shown.trim() : ''
+    if (withoutUnseen(d).trim() !== '') { if (deps.nameOk && !deps.nameOk(d)) held = true; else { name = d; deps.ordinary?.() } }
+  }
   if (!name) {
-    if (!deps.named) return bad('it is not an organisation\'s account: it has no profile record that names one. A public page needs the organisation\'s profile record on the account, which org-os publishes; --preview builds the page without it')
+    if (!deps.named) return bad(deps.own === did ? (held ? W.ordinaryNameHeld : W.noAccountName) : 'it is not an organisation\'s account: it has no profile record that names one. A public page needs the organisation\'s profile record on the account, which org-os publishes; --preview builds the page without it')
     name = deps.named.name
-    deps.named.say((deps.words ?? WORDS.en).previewNoProfile)
+    deps.named.say(W.previewNoProfile)
   }
   // every page of one kind, up to `max` records: what was read, and whether the account holds more
   const upTo = async (collection: string, max: number): Promise<{ records: Listed[]; more: boolean }> => {

@@ -6,6 +6,21 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.3
+
+Changed:
+
+- **A public page from an account's ordinary profile** (Q21). A page whose own account (its file's `about`, a `did:`)
+  has no organisation's profile is named by the display name of its ordinary profile (`app.bsky.actor.profile`), read
+  after the two organisation kinds; where both are there the organisation's names it, whole. No handle and no description
+  are read. The display name is whatever the account's holder typed: it passes the names list and the amount rule first,
+  and one that holds a listed name or states an amount is not used (refused, the name never said). The build and the page
+  say once that the page is named from the ordinary profile. A page of an organisation's account is byte for byte as in
+  0.4.2, and asks nothing of the ordinary profile.
+- **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
+  before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
+  the page without it. The line `new --starter group --account` prints says both ways.
+
 ### The portals engine 0.4.2 — 2026-12-19
 
 It asks for the show rule at 0.2.1 (released as `show-rule-v0.2.1`); the core stays at 0.1.0.

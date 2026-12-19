@@ -50,6 +50,7 @@ function Wall({ model }: { model: WallModel }) {
           {boards.map((b, i) => (
             <WallBoard key={boardId(i)} id={boardId(i)} no={String(i + 1).padStart(2, '0')} board={b} theme={model.theme} shelvesAt={shelvesAt} />
           ))}
+          {model.namedFrom === 'ordinary' && <p className="wall-leave" data-named="ordinary">{W.namedOrdinary}</p>}
           {model.leaveOff && <LeaveLine href={model.leaveOff} words={model.leaveOffWords} />}
         </main>
         {model.foot && (

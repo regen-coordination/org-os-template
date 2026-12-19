@@ -127,7 +127,7 @@ export function buildLine(name: string, starter: string, o: { account?: string; 
   // a collection draws other groups' notes from the index as a network does, so it is published under the same ask (p7D, 16 Dec 2026)
   // a group page of an instance reads the network's index too, so it is published under the same ask (p89, ruled 17 Dec 2026)
   if (starter === 'collection' || starter === 'network' || (starter === 'group' && o.account === undefined)) then.push('Before it is published, give leave_off in the file the address of a page where a group can ask not to be shown.')
-  if (starter === 'group' && o.account !== undefined) then.push('A public build needs the organisation\'s profile record on the account, which org-os publishes; until then, --preview builds the page.')
+  if (starter === 'group' && o.account !== undefined) then.push('A public build needs a name on the account: the organisation\'s profile record, which org-os publishes, or else a display name on its ordinary profile; until then, --preview builds the page.')
   if (starter === 'project') then.push('Name the project\'s public repository in the file\'s repository board before you build.')
   // every starter's first build is a preview, marked on its page; the public build is asked for by leaving --preview out (0.3.1, item G)
   parts.push('--preview')

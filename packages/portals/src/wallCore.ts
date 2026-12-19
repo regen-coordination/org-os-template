@@ -389,8 +389,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // English is made again in them where the file names a language
   const W = deps.words ?? wordsOf(config.lang), H = W.headings
   if ((deps.words !== undefined || config.lang !== undefined) && deps.index?.withWords) deps = { ...deps, index: deps.index.withWords(W) }
-  let told = false
-  const reading: AccountDeps = { words: W, fetch: deps.fetch, reader: deps.reader, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
+  let told = false, namedFrom: 'ordinary' | undefined
+  const pageOwn = config.about?.startsWith('did:') ? config.about : undefined
+  const ownName = { ...(pageOwn ? { own: pageOwn } : {}), nameOk: (t: string) => !statesAmount(t) && (!deps.names || deps.names()(t)), ordinary: () => { if (namedFrom) return; namedFrom = 'ordinary'; deps.say?.(W.namedOrdinary) } }
+  const reading: AccountDeps = { ...ownName, words: W, fetch: deps.fetch, reader: deps.reader, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
   const notesOf = (did: string) => { const had = accounts.get(did); if (had) return had; const now = readAccountNotes(did, reading); accounts.set(did, now); return now }
   const boards: BoardModel[] = [], ofShelves = new Set<BoardModel>() // the record of subjects is not counted again
   const forMembers = deps.audience === 'members', look = isLook(config.theme)
@@ -655,5 +657,5 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   }
   if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
   const opening = config.opening === 'reads' && !noCounts ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
-  return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
+  return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), ...(namedFrom ? { namedFrom } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }
