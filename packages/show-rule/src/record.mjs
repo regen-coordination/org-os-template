@@ -83,7 +83,7 @@ export function namesIn(value, finder, seen = new Set()) {
 export function recordProblem(record, ctx = {}) {
   if (typeof ctx.finder !== 'function' && ctx.finder !== null) throw new TypeError('recordProblem needs the people list\'s finder (nameFinder), or null where names were read elsewhere: without it nothing can be told');
   // A title or summary that is not plain text is read by neither rule below (lead F).
-  for (const k of ['title', 'summary']) { const v = record?.[k]; if (v !== undefined && v !== null && typeof v !== 'string') return KEPT_NOT_TEXT; }
+  // PLANTED OUT (never-merge proof of lead F)
   if (ctx.finder) {
     if (!ctx.shown || typeof ctx.shown !== 'object') throw new TypeError('recordProblem needs what will be shown (shown) with the finder: names are read in every string that goes out, and without it nobody can tell what goes out');
     if (namesIn(ctx.shown, ctx.finder)) return KEPT_NAMED;
