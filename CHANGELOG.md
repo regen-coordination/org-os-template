@@ -174,6 +174,11 @@ Changed, on purpose (it stops a publish that worked):
   run that writes the static files, and `publish --aply` as one too. `--dry-run` is now the same as `--dry` on every
   command with a dry mode, and `--dry`, `--apply` and `--preview` refuse a value. `promote` reads `--dir` as the folder
   it compares from when no `--from` is given (it was taken and not read). `validate` writes nothing and is unchanged.
+- **A portal's public build refuses entries from elsewhere with no leave-off list** (the Hub, LIB5 K1). The library's
+  check reads the same list the engine's public build does (`ORG_OS_NETWORK_LEAVE_OFF` first, else
+  `publish.leave_off`), whatever the library's role. With no list and an entry from another group drawn, the portal's
+  public build now refuses in the library's sentence, as a plane's publish does; a preview draws and says no list was
+  read. The Hub's own screen still draws. A list the keeper keeps on the Hub's screen is not one of the two places yet.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

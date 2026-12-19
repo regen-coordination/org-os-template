@@ -96,7 +96,9 @@ export async function selectPublic({ dir, config, all, names }) {
   // Names are read in every string of what publish can carry: the entry without its private fields (lead A).
   for (const it of gated.passed) { const why = mayShow(it.object, show, stripPrivateDeep(fw.publicView(it.object, { schema: it.schema }))); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
   const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
-  const result = { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
+  // Outside a public plane the leave-off problem is not refused here: a caller whose output leaves (the Hub's portal build)
+  // reads it and refuses there (LIB5 K1); a preview says it.
+  const result = { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown, ...(show.leaveOffProblem ? { leave_off_problem: show.leaveOffProblem } : {}) };
   // The finder goes with the selection for what is written from it (the two .well-known files, L3 point 7), and never
   // into a report: not enumerable.
   Object.defineProperty(result, 'finder', { value: show.finder ?? null, enumerable: false });

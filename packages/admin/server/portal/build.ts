@@ -242,6 +242,16 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   let selected: any[] = all
   /** Entries the one matcher keeps back for a name (kms reads every string of what goes out since lead A). */
   let held: any[] = []
+  /** Why a public build of this portal would not go out, where the leave-off list is missing for entries from elsewhere
+   *  (LIB5 K1): read by site.ts, which refuses a public build for it; the Hub's own screen still draws. */
+  let leaveOffProblem: string | undefined
+  /** What a preview says (LIB5 K1): never part of the model or of a written file. */
+  const said: string[] = []
+  if (opts.view === 'public' && preview) {
+    // A preview draws everything, as before, and is never refused; it says where no leave-off list was read.
+    const sel: any = await k.selectPublic({ dir: repo, config, all }).catch(() => null)
+    if (sel && typeof sel.leave_off_none === 'number' && sel.leave_off_none > 0 && k.previewLeaveOffNote) said.push(k.previewLeaveOffNote(sel.leave_off_none))
+  }
   if (opts.view === 'public' && !preview) {
     let sel: any
     // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
@@ -250,6 +260,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
     }
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')
+    if (typeof sel.leave_off_problem === 'string') leaveOffProblem = sel.leave_off_problem
     selected = (sel.candidates ?? []).filter((it: any) => !PORTAL_TYPES.has(String(it.schema)) || reviewed(String(it.schema), asObject(it.object)))
     // A people-free portal refuses its build for them, by path, rather than drop them unsaid (site.ts asks heldForNames).
     // `withHeld` puts them back, in their place, for that check alone: the site build never returns or writes that model.
@@ -605,6 +616,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   const out = shown.portal ? (({ portal: own, ...rest }) => ({ ...rest, portal: own }))(shown) : shown
   // How many entries the matcher kept back for a name: not a key of the model (never drawn or written), read by site.ts.
   Object.defineProperty(out, 'heldForNames', { value: held.length, enumerable: false })
+  Object.defineProperty(out, 'leaveOffProblem', { value: leaveOffProblem, enumerable: false })
+  Object.defineProperty(out, 'said', { value: said, enumerable: false })
   return out
 }
 

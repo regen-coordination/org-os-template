@@ -302,6 +302,10 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
   // that never shows) refuses every public build, people-free or not, never a drop (HELD ENTRIES IN A PORTAL BUILD, RULED):
   // by path first, the model with them put back (never returned or written) through the model check and the written-file
   // check, so the report names every hit; where those find nothing, by the count.
+  // No leave-off list and entries from elsewhere drawn: a public build refuses, as a plane's publish and the engine's own
+  // public build do (LIB5 K1); the sentence is the library's (how many, never which).
+  const leaveOffProblem = (model as { leaveOffProblem?: string }).leaveOffProblem
+  if (audience === 'public' && !preview && leaveOffProblem) throw new Error(leaveOffProblem)
   const held = (model as { heldForNames?: number }).heldForNames ?? 0
   if (audience === 'public' && held > 0) {
     const allowDeny = resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}
@@ -364,6 +368,6 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
   if (audience === 'members' && !preview) sealMembers(opts.out)
   const files = listFiles(opts.out).sort()
   // the line-length warnings (R2) are for the builder's console: never part of the published files
-  const warnings = portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })
+  const warnings = [...((model as { said?: string[] }).said ?? []), ...portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })]
   return { out: opts.out, files, stats, preview, config: typeof portal === 'object' ? portal : null, warnings, ...(resolved ? { names: { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } } : {}) }
 }
