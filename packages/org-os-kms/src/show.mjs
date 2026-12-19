@@ -43,8 +43,8 @@ export function exportShowContext(root, canonConfig) {
   return { finder: finderOf(read.file) };
 }
 
-/** Why `object` stays home, or null. Without a finder (no file read here) nothing is asked: the caller says why. */
+/** Why `object` stays home, or null. Without a finder here (no people file read) names are not asked, and the caller
+ *  says why; every other point is asked all the same. */
 export function mayShow(object, ctx) {
-  if (!ctx?.finder) return null;
-  return recordProblem(object, { finder: ctx.finder });
+  return recordProblem(object, { finder: ctx?.finder ?? null });
 }

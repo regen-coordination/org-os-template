@@ -15,6 +15,7 @@ import { createAtprotoConnector } from '../src/atproto/connector.mjs';
 import { SOLO_PLANE } from './planes/helpers.mjs';
 import { selectPublic } from '../src/gate.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
+import { KEPT_AMOUNT } from '../../show-rule/src/record.mjs';
 import { getAdapter } from '../src/framework.mjs';
 const AUTH = 'example.invented.kb'; const DID = 'did:plc:inventedlibrary000000000'; const PEER = 'did:plc:inventedpeer000000000000'; const FAR = 'did:plc:inventedorigin0000000000';
 const CID = 'bafyinventedhash0000000000000001'; const CID2 = 'bafyinventedhash0000000000000002';
@@ -187,7 +188,10 @@ test('A14: a publish that is refused names every entry that does not pass, at on
   const dir = library({ resource: { long: entry({ title: 'a'.repeat(301) }), good: bare, odd: entry({ url: 'not an address', last_reviewed: 'in spring' }) } });
   const run = () => OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: () => { throw new Error('a dry run asks no account'); }, env, now: () => NOW } });
   const refused = await run(); assert.equal(refused.ok, false);
-  assert.deepEqual(refused.report.errors.map((e) => [e.slug, e.errors.map((x) => x.split(' ')[0]).sort()]).sort(), [['long', ['title']], ['odd', ['lastReviewed', 'url']]]);
+  // L3 point 2: a title too long to read for an amount is kept back by the one matcher (counted), before the record's
+  // own rule could refuse it, so only the odd one is named here
+  assert.deepEqual(refused.report.errors.map((e) => [e.slug, e.errors.map((x) => x.split(' ')[0]).sort()]).sort(), [['odd', ['lastReviewed', 'url']]]);
+  assert.deepEqual(refused.report.kept_back, { [KEPT_AMOUNT]: 1 });
   const at = join(dir, 'data', 'kb', 'resource.yaml'); const file = yaml.load(readFileSync(at, 'utf8')); writeFileSync(at, yaml.dump({ entries: { good: file.entries.good } }));
   const res = await run(); assert.equal(res.ok, true, JSON.stringify(res.report)); assert.equal(res.report.atproto.created, 1);
 });
