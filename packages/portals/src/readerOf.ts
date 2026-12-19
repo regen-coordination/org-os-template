@@ -13,7 +13,7 @@ export const PLC_DIRECTORY = 'https://plc.directory'
 export const TIMEOUT_MS = 10_000
 
 /** What one read answers: the core's shapes, a refusal with its reason and a sentence that names the host, never a path. */
-export type Read = { json: unknown } | { text: string } | { bytes: Uint8Array; type: string | null } | { problem: string; reason: string }
+export type Read = { json: unknown } | { text: string } | { bytes: Uint8Array; type: string | null } | { problem: string; reason: string; status?: number }
 export type ReadOne = (url: string, opts: { maxBytes: number; signal?: AbortSignal; as: 'json' | 'bytes' }) => Promise<Read>
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -50,7 +50,8 @@ export function readerOver(read: ReadOne, publicHttps: (address: string) => bool
       const got = await read(url, { ...opts, as: 'json' })
       if ('json' in got) return { json: got.json }
       if ('text' in got) return { text: got.text }
-      return said(got)
+      // the answer's status where the problem is one, so a record that is not there is told from a read that failed (0.4.3)
+      return { ...said(got), ...('status' in got && typeof got.status === 'number' ? { status: got.status } : {}) }
     },
     async bytes(url, _guard, opts) {
       const got = await read(url, { ...opts, as: 'bytes' })

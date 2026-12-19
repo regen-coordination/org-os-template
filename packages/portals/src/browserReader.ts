@@ -77,7 +77,7 @@ function readOne(o: BrowserReaderOptions) {
       } catch { return ac.signal.aborted ? interrupted() : { problem: `${label} could not be reached`, reason: 'unreachable' } }
       const letGo = () => { res.body?.cancel().catch(() => {}) }
       if ((res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect') { letGo(); return { problem: `${label} answered a redirect, which is not followed`, reason: 'redirect' } }
-      if (!res.ok) { letGo(); return { problem: `${label} answered ${res.status}`, reason: 'status' } }
+      if (!res.ok) { letGo(); return { problem: `${label} answered ${res.status}`, reason: 'status', status: res.status } }
       const tooBig: Read = { problem: `${label} sent more than ${opts.maxBytes} bytes`, reason: 'too-big' }
       const said = Number(res.headers.get('content-length'))
       if (Number.isFinite(said) && said > opts.maxBytes) { letGo(); return tooBig }

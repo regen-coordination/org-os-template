@@ -111,8 +111,18 @@ async function openAccount(did: string, deps: AccountDeps) {
   const W = deps.words ?? WORDS.en
   let held = false, ordinaryNamed = false
   if (!name && deps.own === did) {
-    // the profile is the record at rkey self: a stray second record never names the page (p7D's lead 1)
-    const shown = (await list('app.bsky.actor.profile', reader.pageLimit)).records.find(r => r.uri === `at://${did}/app.bsky.actor.profile/self`)?.value.displayName
+    // the profile is the record at rkey self, asked for directly (p7D's lead 1; 043 ruling 1): a stray record never names the
+    // page, and one past a list's first page is still found. A PDS answers 400 (or 404) where there is none: no display
+    // name; any other failure is the server's, said in its words
+    const self = `at://${did}/app.bsky.actor.profile/self`
+    const one = await reader.json(`${at.pds}/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: 'app.bsky.actor.profile', rkey: 'self' })}`, guard, { maxBytes: reader.listMaxBytes, ...(deps.signal ? { signal: deps.signal } : {}) })
+    let shown: unknown
+    if ('problem' in one) { if (one.status !== 400 && one.status !== 404) return bad(toldProblem(one.problem)) }
+    else {
+      const body = 'json' in one && isObj(one.json) ? one.json : {}
+      if (typeof body.uri === 'string' && body.uri !== self) return bad(`Not read: ${host} answered for another record.`)
+      shown = body.uri === self && isObj(body.value) ? body.value.displayName : undefined
+    }
     const d = typeof shown === 'string' ? shown.trim() : ''
     if (withoutUnseen(d).trim() !== '') { if (deps.nameOk && !deps.nameOk(d)) held = true; else { name = d; ordinaryNamed = true; deps.ordinary?.() } }
   }

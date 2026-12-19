@@ -36,6 +36,9 @@ export interface GuardDeps {
 }
 export interface GuardOptions {
   maxBytes: number
+  /** Keep the answer's HTTP status on a refusal that is one (0.4.3: the account reader tells a record that is not there
+   *  from a read that failed). Off by default: every other caller's answer is as before. */
+  keepStatus?: boolean
   /** The Accept header. Default: application/json (text mode: text/plain). */
   accept?: string
   /** `json` (default) parses the body after the size check; `text` returns it as it came. */
@@ -43,7 +46,7 @@ export interface GuardOptions {
   /** The job's signal: aborting it cancels the read. */
   signal?: AbortSignal
 }
-export type Guarded = { json: unknown } | { text: string } | { problem: string }
+export type Guarded = { json: unknown } | { text: string } | { problem: string; /** The answer's HTTP status, where the refusal is one (0.4.3). */ status?: number }
 
 const kb = (bytes: number): number => Math.max(1, Math.round(bytes / 1024))
 
@@ -70,7 +73,8 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
   }) as Exclude<Read, { bytes: Uint8Array }>
   if ('json' in r) return { json: r.json }
   if ('text' in r) return { text: r.text }
-  return { problem: refusal(r, label, opts.maxBytes) }
+  // the answer's status where the refusal is one, so a record that is not there is told from a read that failed (0.4.3)
+  return { problem: refusal(r, label, opts.maxBytes), ...(opts.keepStatus && 'status' in r && typeof r.status === 'number' ? { status: r.status } : {}) }
 }
 
 /** GET `url` as bytes under the same guards: a picture (line e, phase B), its bytes as they came and the type its answer

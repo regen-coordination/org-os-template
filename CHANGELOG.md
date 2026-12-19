@@ -34,8 +34,11 @@ Changed:
   are read. The display name is whatever the account's holder typed: it passes the names list and the amount rule first,
   and one that holds a listed name or states an amount is not used (refused, the name never said). The build and the page
   say once that the page is named from the ordinary profile. A page of an organisation's account is byte for byte as in
-  0.4.2, and asks nothing of the ordinary profile. Only the ordinary profile's record at `self` is read: a stray second
-  record never names a page.
+  0.4.2, and asks nothing of the ordinary profile. Only the ordinary profile's record at `self` is read, asked for by its
+  key (`com.atproto.repo.getRecord`, not a list): a stray second record never names a page, and the account's server
+  answering that there is none (400 or 404) is the one way to have no display name; any other failure of that read is
+  refused in the server's words. An account reader given to the engine may say an answer's HTTP status beside its
+  problem (`status`); the command's, the browser's and the Hub's readers do.
 - **A name is drawn without the characters that turn or hide what is around them**, an organisation's as an ordinary
   profile's: an account's name is drawn without direction-turning and control characters (joiners and selectors, which
   scripts and emoji need, are kept), and a name of nothing seen is no name. A page
