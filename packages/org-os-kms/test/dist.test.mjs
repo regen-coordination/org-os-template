@@ -1,0 +1,145 @@
+// packages/org-os-kms/test/dist.test.mjs — the published library as its dist build writes it (L4; p7D's 'THE L4 LINE,
+// RULED' and "L4's BUILD-DIST, RULED", 19 Dec 2026). The build runs once into a new folder under the system's temporary
+// folder. Its own files are the source's, but for the paths that reached a sibling; the carried packages are the commit's,
+// byte for byte, each with its LICENSE and a CARRIED.md; nothing it ships names a module outside it other than node:*,
+// js-yaml and the two companions; a pack it does not carry refuses in one sentence; and, run from the built folder with the
+// carried pack, a need's contact_route is in no file it writes. Invented names and hosts only.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import yaml from 'js-yaml';
+import { ASKS, PACK, VERSION, namesIn } from '../scripts/build-dist.mjs';
+
+const HERE = fileURLToPath(new URL('../', import.meta.url));
+const PACKAGES = resolve(HERE, '..');
+const ROOT = resolve(PACKAGES, '..');
+const COMMIT = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: HERE, encoding: 'utf8' }).trim();
+const BUILD = join(HERE, 'scripts', 'build-dist.mjs');
+
+let base, out;
+before(() => {
+  base = mkdtempSync(join(tmpdir(), 'kms-dist-'));
+  out = join(base, 'dist');
+  execFileSync(process.execPath, [BUILD, out], { stdio: 'pipe', env: { ...process.env, DIST_COMMIT: '' } });
+  // What an install gives the built folder by name, here from the tree: the two companions and js-yaml.
+  mkdirSync(join(base, 'node_modules', '@org-os'), { recursive: true });
+  symlinkSync(join(PACKAGES, 'show-rule'), join(base, 'node_modules', '@org-os', 'show-rule'));
+  symlinkSync(join(PACKAGES, 'atproto-core'), join(base, 'node_modules', '@org-os', 'atproto-core'));
+  symlinkSync(dirname(fileURLToPath(import.meta.resolve('js-yaml/package.json'))), join(base, 'node_modules', 'js-yaml'));
+});
+after(() => rmSync(base, { recursive: true, force: true }));
+
+const files = (dir) => readdirSync(dir, { recursive: true }).map(String).filter((f) => statSync(join(dir, f)).isFile()).sort();
+const load = (rel) => import(pathToFileURL(join(out, rel)).href);
+
+test('dist: the published package file: @org-os/kms 0.3.0, MIT, not private, its bin, asking the show rule ^0.3.0, the core ^0.1.0 and js-yaml by name', () => {
+  const pkg = JSON.parse(readFileSync(join(out, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, '@org-os/kms');
+  assert.equal(pkg.version, VERSION);
+  assert.equal(VERSION, '0.3.0');
+  assert.equal(pkg.license, 'MIT');
+  assert.equal(pkg.private, undefined);
+  assert.equal(pkg.type, 'module');
+  assert.deepEqual(pkg.bin, { 'org-os-kms': './src/cli.mjs' });
+  assert.deepEqual(pkg.dependencies, { '@org-os/show-rule': '^0.3.0', '@org-os/atproto-core': '^0.1.0', 'js-yaml': '^4.1.0' });
+  assert.deepEqual(pkg.dependencies, ASKS);
+  assert.deepEqual(pkg.files, ['src/', 'profile/', 'assets/', 'carried/']);
+  assert.ok(readFileSync(join(out, 'LICENSE'), 'utf8').startsWith('MIT License'));
+  assert.match(readFileSync(join(out, 'README.md'), 'utf8'), new RegExp(`Built from org-os commit \`${COMMIT}\``));
+});
+
+test('dist: nothing it ships names a module outside it, other than node:*, js-yaml and the two companions', () => {
+  const allowed = (s) => s.startsWith('node:') || Object.keys(ASKS).includes(s) || s === '@org-os/show-rule/leave-off' || s === '@org-os/show-rule/private-fields';
+  const bad = [];
+  for (const f of files(out).filter((f) => f.endsWith('.mjs'))) {
+    for (const s of namesIn(readFileSync(join(out, f), 'utf8'))) {
+      if (!s.startsWith('.')) { if (!allowed(s)) bad.push(`${f}: ${s}`); continue; }
+      const to = resolve(dirname(join(out, f)), s);
+      if (!to.startsWith(out + sep)) bad.push(`${f}: ${s}`);
+      else try { statSync(to); } catch { bad.push(`${f}: ${s} (missing)`); }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('dist: the library\'s own files are the source\'s, but for the paths that reached a sibling', () => {
+  const src = files(join(HERE, 'src'));
+  assert.deepEqual(files(join(out, 'src')), src);
+  for (const dir of ['profile', 'assets']) for (const f of files(join(HERE, dir))) assert.ok(readFileSync(join(out, dir, f)).equals(readFileSync(join(HERE, dir, f))), `${dir}/${f}`);
+  let changed = 0;
+  for (const f of src) {
+    const a = readFileSync(join(HERE, 'src', f), 'utf8'); const b = readFileSync(join(out, 'src', f), 'utf8');
+    if (a === b) continue;
+    changed += 1;
+    // A changed file differs only where it names a module or a path beside itself (and extensions.mjs's three exact lines).
+    const strip = (t) => t.replace(/(['"])[^'"\n]*\1/g, '""');
+    if (f !== 'extensions.mjs') assert.equal(strip(b), strip(a), `src/${f} changes only its specifiers`);
+  }
+  assert.ok(changed >= 10, `the files that reached a sibling were rewritten (${changed})`);
+});
+
+test('dist: the carried packages are the commit\'s, byte for byte, each with the LICENSE and a CARRIED.md naming the commit', () => {
+  const carried = { 'toolkit-framework': ['src', 'schemas'], 'org-os-federation-map': ['src'], [`packs/${PACK}`]: ['lexicons', 'profile', 'schemas', 'src', 'pack.yaml', 'README.md'] };
+  assert.deepEqual(readdirSync(join(out, 'carried')).sort(), ['org-os-federation-map', 'packs', 'toolkit-framework']);
+  assert.deepEqual(readdirSync(join(out, 'carried', 'packs')), [PACK], 'one pack, and not org-os-territory');
+  for (const [to, trees] of Object.entries(carried)) {
+    const from = join(PACKAGES, to.replace(/^packs\//, ''));
+    for (const t of trees) {
+      const abs = join(from, t);
+      for (const f of statSync(abs).isDirectory() ? files(abs).map((f) => join(t, f)) : [t]) {
+        const path = relative(ROOT, join(from, f)).split(sep).join('/');
+        const atCommit = execFileSync('git', ['show', `${COMMIT}:${path}`], { cwd: ROOT, maxBuffer: 1 << 28 });
+        assert.ok(readFileSync(join(out, 'carried', to, f)).equals(atCommit), `${to}/${f}`);
+      }
+    }
+    assert.ok(readFileSync(join(out, 'carried', to, 'LICENSE'), 'utf8').startsWith('MIT License'), `${to}: LICENSE`);
+    assert.match(readFileSync(join(out, 'carried', to, 'CARRIED.md'), 'utf8'), new RegExp(`from org-os commit \`${COMMIT}\``), `${to}: CARRIED.md`);
+  }
+  assert.ok(!readFileSync(join(out, 'README.md'), 'utf8').includes('territory'), 'org-os-territory is not named');
+});
+
+test('dist: the build refuses a commit its files are not (a carried file differs from the commit named)', () => {
+  // d518d99b's library source is not this tree's: the build must not name it.
+  const other = execFileSync('git', ['rev-parse', 'd518d99b'], { cwd: HERE, encoding: 'utf8' }).trim();
+  const tried = mkdtempSync(join(tmpdir(), 'kms-dist-refused-'));
+  try {
+    assert.throws(() => execFileSync(process.execPath, [BUILD, join(tried, 'dist')], { stdio: 'pipe', env: { ...process.env, DIST_COMMIT: other } }),
+      (e) => /differs from d518d99b/.test(String(e.stderr)));
+  } finally { rmSync(tried, { recursive: true, force: true }); }
+});
+
+test('dist: the carried pack loads from the file; a pack it does not carry refuses in one sentence', async () => {
+  const { loadExtensions } = await load('src/extensions.mjs');
+  const [pack] = loadExtensions({ extensions: [PACK] });
+  assert.equal(pack.name, PACK);
+  assert.throws(() => loadExtensions({ extensions: ['org-os-territory'] }),
+    { message: `extension pack "org-os-territory" is not carried: the published library carries one pack, ${PACK} (in carried/packs/), and reads no other` });
+});
+
+test('dist: run from the built folder with the carried pack, a need\'s contact_route is in no file it writes', async () => {
+  const { loadKmsConfig } = await load('src/config.mjs');
+  const { writeStaticSurface } = await load('src/static/surface.mjs');
+  const { planPublish } = await load('src/atproto/publish.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'kms-dist-need-'));
+  try {
+    mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
+    writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'dist-need', type: 'PersonalNode' }, peers: [] }));
+    writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 'dist-need', adapter: 'repo-data', target: '.', extensions: [PACK], publish: { base_url: 'https://dist-need.example', types_opt_in: ['need'] } }));
+    const ROUTE = 'ask at the Bluehollow market stall';
+    const need = { id: 'n1', type: 'need', title: 'A need', public_use: 'ok-with-caveat', maturity: 'reviewed', subject: 'seeds', category: 'materials', text: 'Seeds for the spring.', status: 'open', visibility: 'public', contact_route: ROUTE };
+    const items = [{ schema: 'need', ref: 'data/kb/need.yaml#n1', object: need }];
+    const config = loadKmsConfig(dir);
+    const surface = join(dir, 'surface');
+    await writeStaticSurface({ finder: null, dir: surface, items, manifest: { version: 1, objects: {} }, config });
+    const written = files(surface);
+    assert.ok(written.some((f) => f.endsWith(join('need', 'n1.json'))), `the need was written (${written.join(', ')})`);
+    for (const f of written) assert.ok(!readFileSync(join(surface, f), 'utf8').includes(ROUTE), `contact_route in ${f}`);
+    const plan = planPublish({ items, manifest: { version: 1, objects: {} }, did: 'did:plc:distneed', authority: 'dist-need.example.kb' });
+    assert.equal(plan.ok, true, JSON.stringify(plan.errors));
+    assert.ok(!JSON.stringify(plan.create).includes(ROUTE), 'contact_route in the AT record');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
