@@ -84,6 +84,10 @@ Plus `ai_assisted`, `source_lineage`, a `provenance` block, `id` (minted at firs
 
 ## The commands
 
+Every command that can write refuses a flag it does not know, naming the flag, before anything runs, and
+`--dry-run` is the same as `--dry` wherever there is a dry mode; `--dry`, `--apply` and `--preview` take no value.
+`promote` reads `--dir` as the folder it compares from, when no `--from` is given.
+
 | Command | What it does |
 |---|---|
 | `init [--name N] [--adapter A] [--target T]` | Create the store and `kms.yaml` and the self card. |

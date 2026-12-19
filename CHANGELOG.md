@@ -168,6 +168,12 @@ Changed, on purpose (it stops a publish that worked):
   its canon would not publish today, or that cannot find its canon, is refused on the screen in the library's own
   sentence, and Close and publish refuses it (409) before any copy is made. Before, the screen offered it and closing then
   stopped (503). The two sentences are the library's (`REGATE_FAILED`, `REGATE_CANON_NOT_FOUND`), one place.
+- **Every library command that can write refuses a flag it does not know** (item J). `publish`, `export`, `bridge`,
+  `render`, `lifecycle`, `federate`, `promote`, `init`, `ingest`, `claims` and `certified` now refuse an unknown flag,
+  naming it, exit 1, before anything runs, as `articles` already did. Before, `publish --dry-run` was taken as a plan
+  run that writes the static files, and `publish --aply` as one too. `--dry-run` is now the same as `--dry` on every
+  command with a dry mode, and `--dry`, `--apply` and `--preview` refuse a value. `promote` reads `--dir` as the folder
+  it compares from when no `--from` is given (it was taken and not read). `validate` writes nothing and is unchanged.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

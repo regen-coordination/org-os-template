@@ -39,14 +39,46 @@ async function drawing(name, what, run) {
   return run(mod);
 }
 
-// ITEM (J), red: the flags each writing verb takes (stub).
-export function flagsFor(verb, sub, flags) { return { flags }; }
+// The flags each verb that can write takes, by subcommand where they differ (ITEM (J)): a flag a verb does not know is
+// refused, naming the flag only, before anything runs, so a misspelt --aply or --dry-run never passes for a run that
+// writes. --dry-run is --dry wherever there is a dry mode. A flag that takes no value refuses one (--dry yes would
+// otherwise be a run that writes). validate writes nothing and is not asked.
+const TAKES = {
+  lifecycle: { '*': ['dir'] },
+  bridge: { '*': ['dir'] },
+  render: { map: ['dir', 'out', 'surface'], 'map html': ['dir', 'out'], pages: ['dir', 'preview'], '*': ['dir'] },
+  federate: { add: ['dir', 'card'], contribute: ['dir', 'peer'], '*': ['dir'] },
+  promote: { '*': ['dir', 'from', 'to'] },
+  init: { '*': ['dir', 'name', 'adapter', 'target'] },
+  publish: { '*': ['dir', 'dry', 'apply'] },
+  ingest: { '*': ['dir', 'dry', 'connector'] },
+  claims: { reconcile: ['dir', 'dry'], '*': ['dir'] },
+  certified: { '*': ['dir'] },
+  export: { '*': ['dir'] },
+  articles: { '*': ['dir', 'out', 'config', 'dry'] },
+};
+const NO_VALUE = new Set(['dry', 'apply', 'preview']);
+export function flagsFor(verb, sub, flags) {
+  const table = TAKES[verb];
+  if (!table) return { flags };
+  const takes = table[sub] ?? table['*'];
+  const out = { ...flags };
+  if ('dry-run' in out && takes.includes('dry')) { out.dry = out['dry-run']; delete out['dry-run']; }
+  for (const k of Object.keys(out)) {
+    if (!takes.includes(k)) return { error: `${verb}: unknown flag --${k}` };
+    if (NO_VALUE.has(k) && out[k] !== true) return { error: `${verb}: --${k} takes no value` };
+  }
+  return { flags: out };
+}
 
 export function dispatch(argv, opts = {}) {
   const [verb, ...rest] = argv;
-  const { args, flags } = parseFlags(rest);
+  const { args, flags: given } = parseFlags(rest);
   if (!VERBS.has(verb)) return { error: `unknown verb: ${verb}` };
-  if (opts.dry) return { verb, args, flags };
+  if (opts.dry) return { verb, args, flags: given };
+  const checked = flagsFor(verb, verb === 'render' && args[0] === 'map' && args[1] === 'html' ? 'map html' : args[0], given);
+  if (checked.error) return { error: checked.error };
+  const { flags } = checked;
 
   const dir = flags.dir || '.';
   switch (verb) {
@@ -86,7 +118,8 @@ export function dispatch(argv, opts = {}) {
       if (args[0] === 'frontier') return fetchFrontier({ dir });
       return { error: `federate: unknown subcommand ${args[0]}` };
     }
-    case 'promote':   return promote({ from: flags.from || '.', to: flags.to });
+    // --dir is the instance it promotes from, as every verb's --dir is its instance (ITEM (J): it was taken and not read)
+    case 'promote':   return promote({ from: flags.from || dir, to: flags.to });
     case 'init':      return fw.initInstance({ dir, name: flags.name, adapter: flags.adapter || 'repo-data', target: flags.target || '.' });
     case 'publish':   return OPS.publish.run({ dir, flags: { dry: flags.dry === true, apply: flags.apply === true } });
     case 'articles': {
