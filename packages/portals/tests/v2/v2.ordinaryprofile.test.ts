@@ -120,16 +120,18 @@ describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () =>
     expect(JSON.stringify(r.model)).not.toContain('A stray name')
     await expect(build({ 'app.bsky.actor.profile': [{ $rkey: '3zzzzzzzzzzzz', displayName: 'A stray name' }] })).rejects.toThrow(WORDS.en.noAccountName)
   })
-  it('a name is drawn without the characters nobody sees, an organisation\'s as an ordinary one\'s (p7D\'s lead 3)', async () => {
-    const odd = 'Tide\u200bpool \u202eGardens\u2066'
+  it('a name is drawn without the characters that turn or hide what is around them, joiners kept, an organisation\'s as an ordinary one\'s (p7D\'s lead 3, corrected)', async () => {
+    const odd = 'Tide\u200cpool \u202eGardens\u2066'
     for (const profiles of [ordinary(odd), { 'app.certified.actor.organization': [{ displayName: odd }] }]) {
       const r = await build(profiles)
-      expect(r.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
-      expect(r.html).not.toMatch(/[\u200b\u202e\u2066]/)
+      // a zero-width non-joiner is how some scripts are written: drawn; the override and the isolate are not
+      expect(r.meta.every(m => m === 'Tide\u200cpool Gardens')).toBe(true)
+      expect(r.html).not.toMatch(/[\u202e\u2066]/)
     }
   })
-  it('an organisation\'s name of nothing but characters nobody sees is no name either: refused as one with none', async () => {
-    await expect(build({ 'app.certified.actor.organization': [{ displayName: '\u200b\u2060' }] })).rejects.toThrow(WORDS.en.noAccountName)
+  it('a name of joiners only is no name, either kind: refused as one with none', async () => {
+    await expect(build({ 'app.certified.actor.organization': [{ displayName: '\u200d\u200c' }] })).rejects.toThrow(WORDS.en.noAccountName)
+    await expect(build(ordinary('\u200d\u200c'))).rejects.toThrow(WORDS.en.noAccountName)
   })
   it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
     expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')

@@ -49,15 +49,15 @@ describe('the index source', () => {
     expect(items[0]!.text).toBe('publishing · nothing in its own words yet')
     expect(items[2]!.text).toBe('no account yet')
   })
-  it('a member\'s name from its own profile is drawn without the characters nobody sees, either kind of profile (0.4.3, p7D: the same item as the page\'s own)', () => {
+  it('a member\'s name from its own profile is drawn without the characters that turn or hide what is around them, joiners kept, either kind of profile (0.4.3, p7D: the same item as the page\'s own)', () => {
     for (const kind of ['org.orgosnetwork.profile', 'app.certified.actor.organization'] as const) {
-      const items = all(fixture('River\u200bbend \u202eSeed Library\u2066', kind), 'members')
-      expect(items[1]!.title).toBe('Riverbend Seed Library')
+      const items = all(fixture('River\u200cbend \u202eSeed Library\u2066', kind), 'members')
+      expect(items[1]!.title).toBe('River\u200cbend Seed Library')
     }
   })
-  it('a member\'s name of nothing but characters nobody sees is treated as no name: the roster\'s name is drawn, as for a profile with none', () => {
+  it('a member\'s name of nothing seen (joiners, marks) is treated as no name: the roster\'s name is drawn, as for a profile with none', () => {
     for (const kind of ['org.orgosnetwork.profile', 'app.certified.actor.organization'] as const) {
-      const items = all(fixture('\u200b\u2060 \u202e', kind), 'members')
+      const items = all(fixture('\u200d\u200c \u202e', kind), 'members')
       expect(items[1]!.title).toBe('Riverbend Seeds')
     }
   })
