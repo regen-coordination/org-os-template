@@ -1,0 +1,151 @@
+# .github/workflows/kms-install-proof.yml — never merged: the library's install proof (L4; p7D's 'THE L4 LINE, RULED'
+# and "L4's BUILD-DIST, RULED", 19 Dec 2026). It proves the tip it sits on (the nearest commit whose subject does not
+# begin NEVER):
+#   1. build the library's dist folder (@org-os/kms 0.3.0) and the show rule's (0.3.0, not yet released, so packed here
+#      and named by its sha256, as -35 did for 0.2.1) with DIST_COMMIT the tip; download the AT Proto core's 0.1.0 file
+#      as published and refuse unless its sha256 is the published one; pack js-yaml and its one dependency, argparse,
+#      from the checkout's own install; the five tarballs and their sha256 are this run's artefact;
+#   2. install the five in an empty folder with npm --offline: nothing is fetched, from npm's registry or anywhere; one
+#      copy of each, each from its file;
+#   3. the GATE: every carried file in the installed library is the tip's, byte for byte, and each carried folder has its
+#      LICENSE and a CARRIED.md naming the tip;
+#   4. with the network blocked for every run (NODE_OPTIONS loads the toolkit's no-network setup: a fetch or an http(s)
+#      request beyond this machine is refused and fails the run): every module of the installed library loads from the
+#      empty folder (every file but the two cli.mjs), and the installed command, through its bin, makes a library,
+#      reads the carried pack, and refuses a pack it does not carry, in one sentence.
+# The two starters' quickstarts join this proof when the starters are built (p7D's order).
+# PROOF_FAULT, empty here, is set on the made-to-fail twin's branch only: 'carried-byte' changes one byte in one carried
+# file of the built library before it is packed, and this job must then fail at the gate (3). Build only: no secret,
+# nothing published; the network only for the checkout's own npm ci and the core's public download address.
+name: Library install proof
+
+on:
+  push:
+    branches: ["release/proof-kms-**"]
+
+env:
+  PROOF_FAULT: ""
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Which commit this proves
+        run: |
+          tip=$(git log --format='%H %s' HEAD | awk '$2 != "NEVER" { print $1; exit }')
+          test -n "$tip"
+          git log --format='%h %s' "$tip~1..HEAD"
+          git diff --quiet "$tip" HEAD -- packages/ || { echo "A PROOF COMMIT CHANGES packages/:"; git diff --stat "$tip" HEAD -- packages/; exit 1; }
+          echo "the tip this proves: $tip"
+          echo "PROOF_TIP=$tip" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the checkout (root)
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the library's and the show rule's dist folders at the tip
+        run: |
+          DIST_COMMIT="$PROOF_TIP" npm run build:dist --prefix packages/org-os-kms
+          DIST_COMMIT="$PROOF_TIP" npm run build:dist --prefix packages/show-rule
+
+      # The made-to-fail twin only: one byte changed in one carried file of the built library, after the build and before
+      # the package is made. The gate (every carried file is the tip's) must turn red.
+      - name: The twin's fault
+        if: env.PROOF_FAULT == 'carried-byte'
+        run: |
+          f=packages/org-os-kms/dist/carried/toolkit-framework/src/index.mjs
+          head -c 60 "$f"; echo
+          sed -i '1s/programmatic/Programmatic/' "$f"
+          head -c 60 "$f"; echo
+          ! cmp -s "$f" packages/toolkit-framework/src/index.mjs
+
+      - name: Pack the library and the show rule at the tip; the core's 0.1.0 file as published, by its sha256; js-yaml and argparse from the checkout; the five sha256
+        run: |
+          T="$RUNNER_TEMP/tarballs"; mkdir -p "$T"
+          npm pack ./packages/org-os-kms/dist --pack-destination "$T"
+          npm pack ./packages/show-rule/dist --pack-destination "$T"
+          npm pack ./node_modules/js-yaml ./node_modules/argparse --pack-destination "$T"
+          cd "$T"
+          R=https://github.com/luizfernandosg/portals/releases/download/portals-v0.1.0
+          curl -fsSL --retry 3 -o org-os-atproto-core-0.1.0.tgz "$R/org-os-atproto-core-0.1.0.tgz"
+          printf '%s  %s\n' 2b82788c11161c21c89e2dc97687ef8c9bd8c68aa219c98b925741b2ba605988 org-os-atproto-core-0.1.0.tgz | sha256sum -c
+          sha256sum *.tgz | tee SHA256SUMS
+          for t in org-os-*.tgz; do echo "== $t"; tar -tzf "$t" | sort; done
+          tar -xzOf org-os-show-rule-0.3.0.tgz package/package.json | node -e "
+            const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            if (p.version !== '0.3.0') throw new Error('the show rule is ' + p.version); console.log(p.name, p.version);"
+          tar -xzOf org-os-kms-0.3.0.tgz package/package.json | node -e "
+            const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            if (p.version !== '0.3.0') throw new Error('the library is ' + p.version);
+            const want = { '@org-os/show-rule': '^0.3.0', '@org-os/atproto-core': '^0.1.0', 'js-yaml': '^4.1.0' };
+            if (JSON.stringify(p.dependencies) !== JSON.stringify(want)) throw new Error('asks ' + JSON.stringify(p.dependencies));
+            console.log(p.name, p.version, JSON.stringify(p.dependencies));"
+
+      - name: Keep the five tarballs as this run's artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kms-0.3.0-tarballs
+          path: ${{ runner.temp }}/tarballs/
+          if-no-files-found: error
+
+      - name: Install the five tarballs in an empty folder, offline
+        run: |
+          node --version; npm --version
+          G="$RUNNER_TEMP/group"; T="$RUNNER_TEMP/tarballs"; mkdir "$G"; cd "$G"
+          printf '{ "name": "a-group", "private": true }\n' > package.json
+          npm install --offline --no-audit --no-fund "$T"/argparse-*.tgz "$T"/js-yaml-*.tgz "$T/org-os-atproto-core-0.1.0.tgz" "$T/org-os-show-rule-0.3.0.tgz" "$T/org-os-kms-0.3.0.tgz"
+          npm ls --all
+          for p in @org-os/atproto-core @org-os/show-rule @org-os/kms js-yaml argparse; do
+            test "$(find node_modules -path "*/$p/package.json" -not -path "*/carried/*" | wc -l | tr -d ' ')" = 1
+            node -e "const l=require('./package-lock.json').packages['node_modules/$p']; if(!l.resolved.startsWith('file:')) throw new Error('$p from '+l.resolved); console.log('$p', l.version, l.resolved)"
+          done
+          ls -l node_modules/.bin/org-os-kms
+
+      - name: The gate - every carried file in the installed library is the tip's, byte for byte
+        run: |
+          K="$RUNNER_TEMP/group/node_modules/@org-os/kms/carried"
+          n=0
+          for d in toolkit-framework org-os-federation-map packs/org-os-needs-offers; do
+            from="packages/${d#packs/}"
+            grep -qF "from org-os commit \`$PROOF_TIP\`" "$K/$d/CARRIED.md"
+            head -1 "$K/$d/LICENSE" | grep -qx 'MIT License'
+            while IFS= read -r f; do
+              case "$f" in LICENSE|CARRIED.md|package.json) continue ;; esac
+              git show "$PROOF_TIP:$from/$f" | cmp -s - "$K/$d/$f" || { echo "CARRIED FILE IS NOT THE TIP'S: $d/$f"; exit 1; }
+              n=$((n + 1))
+            done < <(cd "$K/$d" && find . -type f | sed 's#^\./##' | sort)
+          done
+          echo "$n carried files, each the tip's"
+
+      - name: With the network blocked, every installed module loads from the empty folder, and the command makes a library, reads the carried pack and refuses another
+        run: |
+          export NODE_OPTIONS="--import $GITHUB_WORKSPACE/packages/toolkit-framework/scripts/no-network-setup.mjs"
+          G="$RUNNER_TEMP/group"; cd "$G"
+          node --input-type=module -e "
+            import { readdirSync } from 'node:fs'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
+            const K = resolve('node_modules/@org-os/kms');
+            const files = readdirSync(K, { recursive: true }).map(String).filter((f) => f.endsWith('.mjs') && !f.endsWith('cli.mjs'));
+            for (const f of files) await import(pathToFileURL(join(K, f)).href);
+            console.log(files.length + ' modules of the installed library loaded');"
+          npx --no-install org-os-kms init --dir "$G/lib" --name a-library
+          test -f "$G/lib/kms.yaml"
+          # federate check reads kms.yaml (and its packs) first and writes nothing: the carried pack is read, another refused.
+          printf 'extensions: [org-os-needs-offers]\n' >> "$G/lib/kms.yaml"
+          npx --no-install org-os-kms federate check --dir "$G/lib"
+          sed -i '/^extensions:/d' "$G/lib/kms.yaml"
+          printf 'extensions: [org-os-territory]\n' >> "$G/lib/kms.yaml"
+          ! npx --no-install org-os-kms federate check --dir "$G/lib" > "$RUNNER_TEMP/refused.txt" 2>&1
+          cat "$RUNNER_TEMP/refused.txt"
+          grep -qF 'extension pack "org-os-territory" is not carried: the published library carries one pack, org-os-needs-offers (in carried/packs/), and reads no other' "$RUNNER_TEMP/refused.txt"
