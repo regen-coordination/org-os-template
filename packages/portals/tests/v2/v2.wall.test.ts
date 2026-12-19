@@ -117,9 +117,9 @@ describe('the engine\'s wall and its account reader', () => {
     await expect(buildWall(repo(), file(NOTES), deps({ reader: a.reader, names: () => noAda }))).rejects.toThrow(`account ${DID}: Not read: the example directory has no such account.`)
   })
 
-  it('an account with no organisation\'s profile is refused; a preview takes the file\'s name, and says so once', async () => {
+  it('an account with no organisation\'s profile and no display name is refused (0.4.3: what to do said); a preview takes the file\'s name, and says so once', async () => {
     const bare = () => account(HELD, { profile: false }).reader
-    await expect(buildWall(repo(), file(NOTES), deps({ reader: bare(), names: () => noAda }))).rejects.toThrow('not an organisation\'s account')
+    await expect(buildWall(repo(), file(NOTES), deps({ reader: bare(), names: () => noAda }))).rejects.toThrow(`account ${DID}: ${WORDS.en.noAccountName}`)
     const said: string[] = []
     await buildWall(repo(), file(SUBJECTS() + NOTES), deps({ reader: bare(), names: () => noAda, preview: true, say: s => { said.push(s) } }))
     expect(said.filter(s => s.startsWith('no profile on the account yet'))).toHaveLength(1)

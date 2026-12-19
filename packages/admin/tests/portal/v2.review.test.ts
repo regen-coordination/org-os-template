@@ -64,6 +64,8 @@ describe('A3: the account source', () => {
     if (u.startsWith('https://plc.directory/')) return j({ id: A, alsoKnownAs: [`at://${M}.example`], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] })
     if (u.includes('collection=org.orgosnetwork.profile')) return j({ records: profile.map(r => ({ uri: `at://${A}/org.orgosnetwork.profile/self`, ...r })) })
     if (u.includes('collection=app.certified.actor.organization')) return j({ records: cert.map(r => ({ uri: `at://${A}/app.certified.actor.organization/self`, ...r })) })
+    // the ordinary profile, read for the page's own account where it has no organisation's (0.4.3, Q21): none here
+    if (u.includes('collection=app.bsky.actor.profile')) return j({ records: [] })
     return j({ records: [{ uri: `at://${A}/org.orgosnetwork.need/1`, value: { status: 'open', title: 'Seeds', createdAt: '2026-11-20T00:00:00Z' } }] })
   }) as unknown as typeof fetch
   const board = (did: string, c = 'org.orgosnetwork.need') => `boards:\n  - kind: needs\n    source: { account: { did: "${did}", collection: ${c} } }\n`
@@ -84,9 +86,10 @@ describe('A3: the account source', () => {
   })
   it('an account with no organisation record is refused, its handle not repeated', async () => {
     const said = await build(net([])).then(() => 'built', e => String(e.message))
-    expect(said).toContain('not an organisation')
+    // 0.4.3 (Q21): the page's own account with neither profile is refused in a sentence saying what to do, its handle never said
+    expect(said).toContain('has no organisation\'s profile, and its ordinary profile has no display name')
     expect(said.includes(M)).toBe(false)
-    await expect(build(net([{ value: {} }]))).rejects.toThrow('not an organisation')
+    await expect(build(net([{ value: {} }]))).rejects.toThrow('has no organisation\'s profile, and its ordinary profile has no display name')
     expect((await build(net([], [{ value: { displayName: 'By Certified' } }]))).boards[0]!.items[0]!.meta).toBe('By Certified')
   })
 })

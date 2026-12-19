@@ -293,6 +293,14 @@ test('dist: the README says truly what the one form accepts and what it refuses 
   assert.ok(readme.includes('an address a browser writes otherwise (an accented path, a host not in ASCII, an empty port) is refused with its one form to write'), 'what is refused')
 })
 
+test('dist: the README says a page may be named from an ordinary profile, and that the name is whatever its holder typed, checked (0.4.3, Q21)', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(readme.includes('or else the display name on the account\'s ordinary profile (`app.bsky.actor.profile`).'), 'the ordinary profile names the page')
+  assert.ok(readme.includes('That display name is whatever the account\'s holder typed: it is checked by the names list and the amount rule like every word the page draws'), 'p7D\'s condition: whatever its holder typed, checked')
+  assert.ok(readme.includes('no handle and no description of the ordinary profile is read.'), 'name only')
+  assert.ok(!readme.includes('needs the organisation\'s profile record on the account, which org-os publishes.'), 'the old sentence is gone')
+})
+
 test('dist: the README says where a subject\'s label is written, and what a preview does without an index (Catalunya 13 and 16)', () => {
   const readme = readFileSync(join(out, 'README.md'), 'utf8').replace(/\s+/g, ' ')
   assert.ok(readme.includes('A subject is drawn by its label where the portal file gives one, on the board\'s source: `library: { own: true, subjects: 12, labels: { baix-llobregat: Baix Llobregat } }`'), 'where a label is written')

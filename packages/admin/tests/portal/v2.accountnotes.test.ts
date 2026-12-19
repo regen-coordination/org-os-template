@@ -19,8 +19,9 @@ const note = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_
 type Held = Record<string, Record<string, unknown>[]>
 interface Pds { fetch: typeof fetch; asked: string[]; lookup: (h: string) => Promise<string[]>; reader: typeof ACCOUNT_READER }
 /** An account's PDS that answers as one does: what the account holds, and each collection a page of `limit` at a time. */
-function pds(held: Held, o: { profile?: boolean; repeat?: boolean } = {}): Pds {
-  const all: Held = { 'app.bsky.actor.profile': [{ displayName: 'PRIVATE-MARKER' }], ...(o.profile === false ? {} : { 'app.certified.actor.organization': [{ displayName: 'Riverbend Seed Library' }] }), ...held }, asked: string[] = []
+function pds(held: Held, o: { profile?: boolean; ordinary?: boolean; repeat?: boolean } = {}): Pds {
+  // the ordinary profile's display name: read only for an account with no organisation's profile (0.4.3, Q21), so with one it is never drawn
+  const all: Held = { ...(o.ordinary === false ? {} : { 'app.bsky.actor.profile': [{ displayName: 'PRIVATE-MARKER' }] }), ...(o.profile === false ? {} : { 'app.certified.actor.organization': [{ displayName: 'Riverbend Seed Library' }] }), ...held }, asked: string[] = []
   const fetch = (async (url: string) => {
     asked.push(url)
     const u = new URL(url), q = u.searchParams, say = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
@@ -156,9 +157,14 @@ describe('a page from one account', () => {
   })
 
   it('in a preview the page\'s title names the group, said once; a build for anyone is refused', async () => {
-    const said: string[] = [], text = file(SUBJECTS(1, 1) + NOTES(1)), bare = () => pds(LIBRARY, { profile: false })
+    const said: string[] = [], text = file(SUBJECTS(1, 1) + NOTES(1)), bare = () => pds(LIBRARY, { profile: false, ordinary: false })
+    // with an organisation's profile the ordinary one is never asked for, so its display name is in nothing built (0.4.3, Q21)
+    const org = pds(LIBRARY)
+    expect(JSON.stringify(await build(text, org))).not.toContain('PRIVATE-MARKER')
+    expect(org.asked.some(u => u.includes('app.bsky.actor.profile'))).toBe(false)
     expect((await build(text, bare(), { preview: true, say: (s: string) => said.push(s) })).boards[0]!.shelves![0]!.libraries[0]!.name).toBe('Riverbend'); expect(said.filter(s => s.startsWith('no profile on the account yet'))).toHaveLength(1)
-    await expect(build(text, bare())).rejects.toThrow('not an organisation\'s account')
+    // 0.4.3 (Q21): the page's own account with neither profile is refused in a sentence saying what to do
+    await expect(build(text, bare())).rejects.toThrow('has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account')
   })
 })
 

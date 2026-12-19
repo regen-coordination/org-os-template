@@ -135,6 +135,12 @@ export interface Words {
   newestOfRead: (read: number) => string
   /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
   previewNoProfile: string
+  /** Said once by the build, and once on the page, of a page whose own account is named by its ordinary profile (0.4.3, Q21). */
+  namedOrdinary: string
+  /** Why a public page of an account with neither an organisation's profile nor a display name is not built, and what to do. */
+  noAccountName: string
+  /** Why an ordinary profile's display name is not used: it holds a name on the list, or states an amount. It never says the name. */
+  ordinaryNameHeld: string
   /** Said by a publish dry run of a file whose publish is an address alone (0.3.0). */
   addressOnly: (url: string) => string
   /** Said by a publish of such a file, which it refuses: there is nowhere for it to send the page. */
@@ -269,6 +275,9 @@ const en: Words = {
   toMetadata: 'The link leads to this dataset\'s metadata.',
   newestOfRead: read => `The newest of the first ${number(read)} datasets read from the account: it holds more than were read.`,
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
+  namedOrdinary: 'This page is named from its account\'s ordinary profile, by the display name the account\'s holder set: it is not an organisation\'s own record.',
+  noAccountName: 'it has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',
+  ordinaryNameHeld: 'the display name on its ordinary profile is not used: it holds a name on the names list, or states an amount. Change the display name, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',
   addressOnly: url => `this portal gives an address only: the page is the group's to host at ${url}, and nothing is sent anywhere`,
   addressOnlyNotPublished: url => `this portal gives an address only, so a publish has nowhere to send it: the page is the group's to host at ${url}, and nothing is sent anywhere`,
   wellKnownElsewhere: (at, record) => `this page is not at its domain's root, so the file that ties it to its record is not in this folder: it must be served at ${at}, outside this folder, by whoever holds the domain's root, as plain text holding ${record ?? 'the record\'s at:// address, once a publish has written it'}`,

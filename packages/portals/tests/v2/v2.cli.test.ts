@@ -420,10 +420,10 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const d = empty(), { code, said, line } = await quick(d, ['new', 'tidepool', '--starter', 'group', '--account', DID], {}, { reader: account })
     expect(line).toBe('portals build tidepool --out site --names names.txt --preview')
     expect(code, said.err.join('\n')).toBe(0)
-    expect(said.out.some(l => l.startsWith('A public build needs the organisation\'s profile record'))).toBe(true)
+    expect(said.out.some(l => l.startsWith('A public build needs a name on the account: the organisation\'s profile record, which org-os publishes, or else a display name on its ordinary profile'))).toBe(true)
     const { io: o, said: s2 } = io(d); o.reader = account
     expect(await run(['build', 'tidepool', '--out', 'public', '--names', 'names.txt'], o)).toBe(1)
-    expect(s2.err[0]).toMatch(/no profile record that names one\. A public page needs the organisation's profile record on the account, which org-os publishes; --preview builds the page without it/)
+    expect(s2.err[0]).toContain('set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it')
   })
   it('network: a preview without --index is built, its index boards and its opening left out and said; a public build refuses (Catalunya 13)', async () => {
     const d = empty(), { io: o, said } = io(d)

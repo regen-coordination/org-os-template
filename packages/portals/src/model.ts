@@ -122,6 +122,8 @@ export interface WallModel {
   lang?: string
   /** A preview build: its page carries a mark on screen, before its boards (0.3.1, item F). A public build never sets it. */
   preview?: true
+  /** The page's own account is named by its ordinary profile's display name (0.4.3, Q21): the page says so, once. */
+  namedFrom?: 'ordinary'
   /** The page where a group asks not to be shown: there when the wall draws groups it read and its file gives one. */
   leaveOff?: string
   /** The line in the file's own words, and the words in it that carry the link (shape.ts `leave_off_words`). */

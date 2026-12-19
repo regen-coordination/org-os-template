@@ -1,0 +1,117 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { buildWall, type NameCheck, type WallDeps } from '@org-os/portals/wall'
+import { drawWall } from '@org-os/portals/page/draw'
+import type { AccountReader } from '@org-os/portals/sources/account'
+import { WORDS } from '../../src/words.ts'
+import { mkdtempSync } from './made.ts'
+
+/** A public page from an account's ordinary profile (0.4.3, Q21; ruled by p7D on 19 Dec 2026, 'THE TWO POINTS RULED'): with no
+ *  organisation's profile, the page's own account is named by the display name of its ordinary profile (app.bsky.actor.profile),
+ *  read after the two organisation kinds; the organisation's wins whole where both are there. No handle and no description are
+ *  read. A display name empty, or of nothing but characters nobody sees, is no name: refused as before, in a sentence saying
+ *  what to do. The name passes the names list and the amount rule as every drawn word does. The page and the build say once
+ *  that it is named from the ordinary profile. Another account than the page's own stays refused without an organisation's
+ *  profile. Every account, host, note and name here is invented; nothing is fetched. */
+const DID = `did:plc:${'ordinaryprofile'.padEnd(24, 'a')}`, OTHER = `did:plc:${'anotheraccount'.padEnd(24, 'a')}`, PDS = 'https://pds.example.org'
+const KB = 'org.example.seeds.kb'
+const note = (id: string) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', domain: 'soil' })
+type Held = Record<string, Record<string, unknown>[]>
+const ORG = { 'app.certified.actor.organization': [{ displayName: 'Example Seed Library' }] }
+const ordinary = (displayName?: unknown) => ({ 'app.bsky.actor.profile': [{ ...(displayName === undefined ? {} : { displayName }), description: 'A description nobody draws.' }] })
+function account(profiles: Held) {
+  const all: Held = { ...profiles, [`${KB}.resource`]: [note('a'), note('b')] }, asked: string[] = []
+  const reader: AccountReader = {
+    async resolveDid(did) { asked.push(`resolve ${did}`); return did === DID || did === OTHER ? { pds: PDS } : { problem: 'Not read: no such account.' } },
+    async json(url) {
+      asked.push(url)
+      const u = new URL(url), q = u.searchParams, repo = q.get('repo')!
+      if (u.pathname.endsWith('describeRepo')) return { json: { did: repo, collections: Object.keys(all) } }
+      const c = q.get('collection')!, from = Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
+      return { json: { records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${repo}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) } }
+    },
+    pageLimit: 100, listMaxBytes: 1024 * 1024,
+  }
+  return { reader, asked }
+}
+const noAda: NameCheck = t => !/quillfeather/i.test(t ?? '')
+const offline = (() => { throw new Error('fetched') }) as unknown as typeof fetch
+const repo = () => mkdtempSync(join(tmpdir(), 'portals-ordinary-'))
+const page = (did = DID, about = DID) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: From the file, headline: H. }\nboards:\n  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${did}", limit: 10 } }\n`, 'x')
+const build = async (profiles: Held, o: Partial<WallDeps> & { config?: ReturnType<typeof page> } = {}) => {
+  const said: string[] = [], { reader, asked } = account(profiles)
+  const { config, ...rest } = o
+  const model = await buildWall(repo(), config ?? page(), { fetch: offline, reader, names: () => noAda, say: s => { said.push(s) }, ...rest })
+  return { model, said, asked, html: drawWall(model), meta: model.boards.flatMap(b => b.items.map(i => i.meta)) }
+}
+const LINE = WORDS.en.namedOrdinary
+
+describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () => {
+  it('with only the ordinary profile, a public page is built and its account is named by the display name', async () => {
+    const r = await build(ordinary('Tidepool Gardens'))
+    expect(r.meta.length).toBeGreaterThan(0)
+    expect(r.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
+  })
+  it('the build says once, and the page says once, that it is named from the ordinary profile', async () => {
+    const r = await build(ordinary('Tidepool Gardens'))
+    expect(r.said.filter(s => s === LINE)).toHaveLength(1)
+    expect(r.html.split(LINE.replace(/'/g, '&#x27;')).length - 1).toBe(1)
+    expect(r.model.namedFrom).toBe('ordinary')
+  })
+  it('no handle and no description are read: the description is in no drawn byte, and nothing is asked of a handle', async () => {
+    const r = await build(ordinary('Tidepool Gardens'))
+    expect(r.html).not.toContain('A description nobody draws.')
+    expect(JSON.stringify(r.model)).not.toContain('A description nobody draws.')
+    expect(r.asked.some(u => /resolveHandle|getProfile/.test(u))).toBe(false)
+  })
+  it('where both are there the organisation\'s wins whole: its name, no line, and the page byte for byte as without the ordinary one', async () => {
+    const both = await build({ ...ORG, ...ordinary('Tidepool Gardens') }), org = await build(ORG)
+    expect(both.meta.every(m => m === 'Example Seed Library')).toBe(true)
+    expect(both.said).not.toContain(LINE)
+    expect(both.model.namedFrom).toBeUndefined()
+    expect(both.html).toBe(org.html)
+    expect(JSON.stringify(both.model)).toBe(JSON.stringify(org.model))
+  })
+  it('an organisation\'s page asks nothing of the ordinary profile', async () => {
+    const r = await build(ORG)
+    expect(r.asked.some(u => u.includes('app.bsky.actor.profile'))).toBe(false)
+  })
+  for (const [why, name] of [['no display name', undefined], ['an empty one', '   '], ['one of nothing but characters nobody sees', '​⁠‍'], ['one that is not text', 7]] as const) {
+    it(`${why}: a public build is refused in a sentence saying what to do; a preview takes the file's name, as before`, async () => {
+      await expect(build(ordinary(name))).rejects.toThrow(`account ${DID}: ${WORDS.en.noAccountName}`)
+      const p = await build(ordinary(name), { preview: true })
+      expect(p.meta.every(m => m === 'From the file')).toBe(true)
+      expect(p.said).toContain(WORDS.en.previewNoProfile)
+      expect(p.said).not.toContain(LINE)
+    })
+  }
+  it('the refusal says what to do: set a display name on the account, or publish an organisation\'s profile', () => {
+    expect(WORDS.en.noAccountName).toMatch(/set a display name on the account/)
+    expect(WORDS.en.noAccountName).toMatch(/publish an organisation's profile/)
+    expect(WORDS.en.noAccountName).toMatch(/--preview builds the page without it/)
+  })
+  it('a display name holding a listed name is not used: refused, and the name is in no sentence said', async () => {
+    const e = await build(ordinary('Ada Quillfeather')).then(() => '', (x: Error) => x.message)
+    expect(e).toBe(`account ${DID}: ${WORDS.en.ordinaryNameHeld}`)
+    expect(e).not.toMatch(/quillfeather/i)
+  })
+  it('a display name stating an amount is not used: refused in the same sentence', async () => {
+    await expect(build(ordinary('Seeds fund €5,000'))).rejects.toThrow(`account ${DID}: ${WORDS.en.ordinaryNameHeld}`)
+  })
+  it('an organisation\'s page draws no line of it', async () => {
+    const r = await build(ORG)
+    expect(r.html).not.toContain('data-named')
+    expect(r.html).not.toContain(LINE.replace(/'/g, '&#x27;'))
+  })
+  it('a preview with a display name takes it, and says the line', async () => {
+    const p = await build(ordinary('Tidepool Gardens'), { preview: true })
+    expect(p.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
+    expect(p.said).toContain(LINE)
+    expect(p.said).not.toContain(WORDS.en.previewNoProfile)
+  })
+  it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
+    expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')
+  })
+})
