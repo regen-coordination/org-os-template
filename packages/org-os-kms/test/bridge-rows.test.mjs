@@ -11,9 +11,9 @@ import { bridge, ROWS_NO_SELECTION } from "../src/registry-bridge.mjs";
 import { loadKmsConfig } from "../src/config.mjs";
 import { SOLO_PLANE } from "./planes/helpers.mjs";
 
-const GOES = { title: "A Field Guide", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", url: "https://guide.example", notes: "kept at home" };
-const INSIDE = { title: "Kept Inside", type: "resource", public_use: "internal-only", maturity: "reviewed", url: "https://inside.example" };
-const GATED = { title: "Gated Out", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", url: "https://gated.example" };
+const GOES = { title: "A Field Guide", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", url: "https://guide.example", notes: "kept at home" };
+const INSIDE = { title: "Kept Inside", type: "resource", public_use: "internal-only", maturity: "reviewed", last_reviewed: "2026-01-10", url: "https://inside.example" };
+const GATED = { title: "Gated Out", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", url: "https://gated.example" };
 
 function library(planes) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kms-bridge-rows-"));

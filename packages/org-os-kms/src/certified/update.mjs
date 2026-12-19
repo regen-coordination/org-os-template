@@ -38,7 +38,7 @@ export function buildUpdateRecord(signal, { subject, createdAt }) {
 
 /** → { eligible: true } or { eligible: false, reason }. The signal is the node's own update, with the node's yes or the node's own authorship. */
 function eligibility(object, config) {
-  if (!shownUnmarked(object, config)) return { reason: 'not reviewed: a Certified update has no place for the mark' };
+  if (!shownUnmarked(object, config, 'signal')) return { reason: 'not reviewed: a Certified update has no place for the mark' };
   if (!fw.isPublishable(object, { schema: 'signal', types: ['signal'] })) return { reason: `public_use is ${object.public_use ?? 'missing'} or the signal is held: not publishable` };
   if (!present(object.certified_subject)) return { reason: 'no certified_subject: the AT-URI of the node\'s activity, collection or profile' };
   if (!String(object.certified_subject).startsWith('at://')) return { reason: 'certified_subject is not an AT-URI' };

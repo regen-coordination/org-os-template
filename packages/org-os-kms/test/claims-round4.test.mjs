@@ -45,7 +45,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { loadKmsConfig } from '../src/config.mjs';
 
 const SUBJECT = 'at://did:plc:nodeaaaaaaaaaaaaaaaaaaaa/org.hypercerts.claim.activity/3abc';
-const sig = (extra) => ({ title: 'A claimed update', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat', update_text: 'The node planted seedlings.', certified_subject: SUBJECT,
+const sig = (extra) => ({ title: 'A claimed update', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat', maturity: 'reviewed', last_reviewed: '2026-01-10', update_text: 'The node planted seedlings.', certified_subject: SUBJECT,
   claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19', ...extra });
 function certInstance(signals, publish = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-r4c-'));

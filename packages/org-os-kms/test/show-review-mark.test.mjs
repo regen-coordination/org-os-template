@@ -1,7 +1,7 @@
 // The review mark in the library (L3 point 5): an entry that carries a review (a maturity written, ai_assisted, or one of
 // the six note kinds) and has no real one is drawn Unreviewed on the library's pages, setting or not; the surfaces that
 // draw no mark (standard.site documents, Certified updates, knowledge.json's sources, the bridge's site pages) take only
-// an entry with a real review, and never one said reviewed and drafted with AI. Cards and organizations are as they were.
+// an entry with a real review (one an agent drafted and a person reviewed is one). Cards and organizations are as they were.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -17,7 +17,7 @@ const reviewed = { title: "A field guide", maturity: "reviewed", last_reviewed: 
 const draft = { title: "A rough note", maturity: "draft", public_use: "ok-with-caveat" };
 const archived = { ...reviewed, title: "An old guide", maturity: "archived" };
 const noMaturity = { title: "A bare note", public_use: "ok-with-caveat" };
-const both = { ...reviewed, title: "A helped guide", ai_assisted: true };
+const both = { ...reviewed, title: "A helped guide", ai_assisted: true, reviewed_by: "steward-a" }; // outside a public plane an agent's note names who reviewed it
 const card = { title: "A card", public_use: "ok-with-caveat" };
 const config = {}; // no publish.unreviewed setting
 
@@ -26,7 +26,7 @@ test("a surface that draws no mark takes only a real review, setting or not; a c
   assert.equal(shownUnmarked(draft, config, "resource"), false);
   assert.equal(shownUnmarked(archived, config, "resource"), false);
   assert.equal(shownUnmarked(noMaturity, config, "resource"), false, "a note kind with no maturity written");
-  assert.equal(shownUnmarked(both, config, "resource"), false, "never reviewed alone when drafted with AI");
+  assert.equal(shownUnmarked(both, config, "resource"), true, "reviewed by a person and drafted with AI: a real review, as under the setting");
   assert.equal(shownUnmarked(card, config, "source-system"), true);
 });
 

@@ -13,14 +13,14 @@ import { stewardsFor } from '../src/stewards.mjs';
 import { SOLO_PLANE } from './planes/helpers.mjs';
 const PERSON = 'Zelda Quillfeather', ALIAS = 'Zel Quill', ORG = 'Example Seed Cooperative', ROLE = 'Field steward';
 const PEOPLE = { people: [{ handle: 'zq-invented', title: 'Z. Quillfeather', full_name: PERSON, aliases: [ALIAS] }] };
-const entry = (title, steward) => ({ title, type: 'encyclopedia-entry', page_type: 'concept', public_use: 'reviewed-for-explanation', maturity: 'reviewed', steward });
-const source = (title, steward) => ({ title, type: 'blog', public_use: 'reviewed-for-explanation', maturity: 'reviewed', url: `https://${title.toLowerCase().replace(/ /g, '-')}.example`, return_path: 'r', steward });
+const entry = (title, steward) => ({ title, type: 'encyclopedia-entry', page_type: 'concept', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-01-10', steward });
+const source = (title, steward) => ({ title, type: 'blog', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-01-10', url: `https://${title.toLowerCase().replace(/ /g, '-')}.example`, return_path: 'r', steward });
 
 /** A library that lists the person as a steward, by name and by alias, beside a real role. */
 function library({ people = PEOPLE, at = false, named = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-steward-'));
   const put = (f, v) => { mkdirSync(join(dir, f, '..'), { recursive: true }); writeFileSync(join(dir, f), typeof v === 'string' ? v : yaml.dump(v)); };
-  put('data/kb/organization.yaml', { entries: { coop: { title: ORG, type: 'organization', public_use: 'reviewed-for-explanation', maturity: 'reviewed' } } });
+  put('data/kb/organization.yaml', { entries: { coop: { title: ORG, type: 'organization', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-01-10' } } });
   put('data/kb/encyclopedia-entry.yaml', { entries: { a: entry('By a person', PERSON), b: entry('By a role', ROLE), c: entry('By an organisation', ORG), d: entry('By an alias', ALIAS.toUpperCase()) } });
   put('data/kb/source-system.yaml', { entries: { p: source('Person source', PERSON), r: source('Role source', ROLE) } });
   if (people) put('data/private/people.yaml', people);

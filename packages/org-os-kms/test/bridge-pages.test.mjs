@@ -12,9 +12,9 @@ import { SOLO_PLANE } from "./planes/helpers.mjs";
 
 const PRIVATE_PAGES = "This library is private: it writes no site page. Its pages are written in its public plane, from what that plane publishes.";
 const CANON_PAGES = "This instance is a canon: it writes no site page. Its pages are written in its public plane, from what that plane publishes.";
-const ENTRY = { title: "Soil Commons", type: "encyclopedia-entry", public_use: "reviewed-for-explanation", maturity: "reviewed", summary: "What a soil commons is.", scratch_note: "kept at home" };
-const LEFT = { title: "Left Out", type: "encyclopedia-entry", public_use: "reviewed-for-explanation", maturity: "reviewed", summary: "An instance gate refuses this one." };
-const ROW = { title: "A Field Guide", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", url: "https://guide.example" };
+const ENTRY = { title: "Soil Commons", type: "encyclopedia-entry", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", summary: "What a soil commons is.", scratch_note: "kept at home" };
+const LEFT = { title: "Left Out", type: "encyclopedia-entry", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", summary: "An instance gate refuses this one." };
+const ROW = { title: "A Field Guide", type: "resource", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", url: "https://guide.example" };
 
 function library(planes) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kms-bridge-pages-"));

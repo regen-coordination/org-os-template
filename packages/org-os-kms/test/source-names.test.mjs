@@ -14,7 +14,7 @@ import { publicEntryFor } from '../src/planes/public-fields.mjs';
 
 import { SOLO_PLANE } from './planes/helpers.mjs';
 const PATH = 'sources/call with Ana about money.md', NAME = 'Ana';
-const note = (title, type, more = {}) => ({ title, type, maturity: 'reviewed', public_use: 'reviewed-for-explanation', source_lineage: PATH, provenance: { origin: PATH, transformation: 'synthesized', authorship: 'ai-assisted' }, ...more });
+const note = (title, type, more = {}) => ({ title, type, maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'reviewed-for-explanation', source_lineage: PATH, provenance: { origin: PATH, transformation: 'synthesized', authorship: 'ai-assisted' }, ...more });
 function library(settings = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-names-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });

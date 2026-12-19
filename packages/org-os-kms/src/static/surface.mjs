@@ -65,7 +65,7 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
   const subscribed = config.publish?.disclose_subscriptions !== true ? [] : (config.connectors || []).flatMap((c) => c.name === 'atproto' ? (c.config?.peers || []) : c.config?.base_url ? [c.config.base_url] : []);
   // The cards come from what the surface selected (items), never the whole store (L2 item 9): a card the instance gate
   // refused, or a held one, is in no public file. A claim-marked card would put its steward, a person, here: same floor.
-  const cards = items.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config))
+  const cards = items.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config, i.schema))
     .map((i) => publicProjectionOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
     // F8 and F9 here too: a source whose steward names a person, or nobody who goes out, is not listed.
     .filter((p) => !withheldReason(p, 'source-system', config.publish?.require_caveat === true))

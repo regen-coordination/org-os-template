@@ -9,7 +9,7 @@ import yaml from "js-yaml";
 import { OPS } from "../src/ops.mjs";
 import { SOLO_PLANE } from "./planes/helpers.mjs";
 
-const card = (title, more = {}) => ({ title, type: "source-system", url: `https://${title.toLowerCase().replace(/ /g, "-")}.example`, steward: "Tidepool Library", public_use: "reviewed-for-explanation", maturity: "reviewed", ...more });
+const card = (title, more = {}) => ({ title, type: "source-system", url: `https://${title.toLowerCase().replace(/ /g, "-")}.example`, steward: "Tidepool Library", public_use: "reviewed-for-explanation", maturity: "reviewed", last_reviewed: "2026-01-10", ...more });
 
 function plane() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kms-wellknown-"));

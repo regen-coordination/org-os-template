@@ -4,9 +4,10 @@
 // the library hands it the people list's finder (private-fields.mjs nameFinder). A reason never says what it found.
 import { statesAmount } from './private-fields.mjs';
 import { caveatOf } from './caveat.mjs';
+import { hasReview, markOf } from './drafts.mjs';
+import { isNoteKind } from './members.mjs';
 
 /** Why: a name on the people list, a handle or a never-show word, in the title, the summary or the body. */
-export const reviewMarkOf = () => null; // stub (L3 point 5, red)
 export const KEPT_NAMED = 'it names somebody on the people list, a handle or a word that must never show';
 
 /** Why: an amount in the title (statesAmount, the one amount rule; a title too long to read counts as one). */
@@ -33,6 +34,17 @@ export function thingOf(record) {
   for (const k of SITE_KEYS) each(record?.[k], (s) => { const m = AT.exec(s); if (m) dids.push(m[1]); else if (WEB.test(s)) sites.push(s); });
   for (const k of DID_KEYS) each(record?.[k], (s) => dids.push(s));
   return { sites, dids };
+}
+
+/** What a record says of its review, where it carries one: a maturity written, `ai_assisted: true`, or one of the six note
+ *  kinds (isNoteKind), whose maturity left out is no review. 'unreviewed', UNCLEAR (reviewed and drafted with AI), or
+ *  undefined (reviewed: a review maturity and a real past day; archived and deprecated are none); null where the record
+ *  carries no review (a card, an organization). A mark, never a reason to keep back: recordProblem does not ask it.
+ *  @param {Record<string, unknown>} record @param {unknown} [kind] */
+export function reviewMarkOf(record, kind) {
+  const ai = record?.ai_assisted === true;
+  if (record?.maturity === undefined && !ai && !isNoteKind(kind)) return null;
+  return markOf(record?.public_use, ai, hasReview(record ?? {}));
 }
 
 /** The texts of a record that are read, in their order. */

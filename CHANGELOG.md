@@ -77,6 +77,17 @@ Changed, on purpose (it stops a publish that worked):
   (`{"dids": []}`) is enough. Where every entry is the library's own, the report says no list was read. A private library's
   selection (the steward's preview) draws without a list, and closing says its publish step did not run. Where no list
   was read, the preview's index says so, and how many entries are from other groups.
+- **The one matcher, the review mark** (L3). Review is a mark, never a reason to keep back: the show rule's
+  `reviewMarkOf(record, kind)` says what an entry says of its review where it carries one (a maturity written,
+  `ai_assisted: true`, or one of the six note kinds a portal draws, `isNoteKind`, whose maturity left out is no review);
+  a review is a review maturity and a real past day (archived and deprecated are none). **Changed for callers:** the
+  library's pages, lists and search draw Unreviewed wherever an entry carries a review and has no real one, with or
+  without `publish.unreviewed: marked` (a deprecated entry still says Deprecated; an entry whose public use already says
+  not yet reviewed keeps those words beside the mark). The surfaces that draw no mark (standard.site documents, Certified
+  updates, `knowledge.json`'s sources, the bridge's site pages and `data/*.yaml` rows) take such an entry only with a real
+  review, setting or not; one a person reviewed and an agent drafted goes, as it did under the setting. A review maturity
+  with no day is now no review. A new library's own card (raw, drafted by init) stays off those surfaces until reviewed.
+  Cards, organizations and other kinds with no maturity written are as they were.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

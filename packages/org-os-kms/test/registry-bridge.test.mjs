@@ -17,7 +17,7 @@ function seed() {
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-'));
   const a = fw.getAdapter('repo-data');
   a.store(dir, [
-    { schema: 'resource', object: { id: 'r1', title: 'Res One', maturity: 'raw', ai_assisted: true } },
+    { schema: 'resource', object: { id: 'r1', title: 'Res One', maturity: 'reviewed', last_reviewed: '2026-01-10' } },
     { schema: 'source-system', object: { id: 's1', title: 'Src One', type: 'wiki', steward: 'S', return_path: 'PRs' } },
   ]);
   return dir;
@@ -56,7 +56,7 @@ test('non-destructive: pre-existing registry entries survive', () => {
 test('encyclopedia-entry writes a markdown doc, not a registry row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-md-'));
   fw.getAdapter('repo-data').store(dir, [
-    { schema: 'encyclopedia-entry', object: { id: 'topic-x', title: 'Topic X', body: 'Hello.', public_use: 'ok-with-caveat' } },
+    { schema: 'encyclopedia-entry', object: { id: 'topic-x', title: 'Topic X', body: 'Hello.', public_use: 'ok-with-caveat', maturity: 'reviewed', last_reviewed: '2026-01-10' } },
   ]);
   await bridgeAsync({ dir, config: { ...PLANE, publish: { public_fields: { 'encyclopedia-entry': ['body'] } } } }); // the plane names body public
   const p = join(dir, 'src/content/docs/kb/topic-x.md');
@@ -92,7 +92,7 @@ test('bridge does not line-fold long scalars (diff-clean YAML, lineWidth:-1)', (
   // (A no-space run like 'x'.repeat(200) can't be folded, so it wouldn't exercise the guard.)
   const longVal = Array(40).fill('word').join(' ');
   fw.getAdapter('repo-data').store(dir, [
-    { schema: 'resource', object: { id: 'long-1', title: 'Long', summary: longVal } },
+    { schema: 'resource', object: { id: 'long-1', title: 'Long', summary: longVal, maturity: 'reviewed', last_reviewed: '2026-01-10' } },
   ]);
   bridge({ dir, config: { adapter: 'repo-data', target: '.' } });
   const raw = readFileSync(join(dir, 'data/resources.yaml'), 'utf8');
@@ -103,7 +103,7 @@ test('minted id migrates the slug-keyed registry row in place (no duplicate row)
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-mint-'));
   const a = fw.getAdapter('repo-data');
   // First bridge: the object has NO id yet, so its registry row is keyed by the title slug.
-  a.store(dir, [{ schema: 'resource', object: { title: 'Res One', maturity: 'raw' } }]);
+  a.store(dir, [{ schema: 'resource', object: { title: 'Res One', maturity: 'reviewed', last_reviewed: '2026-01-10' } }]);
   mkdirSync(join(dir, 'data'), { recursive: true });
   writeFileSync(join(dir, 'data/resources.yaml'), yaml.dump({ resources: [{ id: 'instance-only', title: 'Instance Only' }] }));
   const ctx = { dir, config: { adapter: 'repo-data', target: '.' } };
@@ -111,7 +111,7 @@ test('minted id migrates the slug-keyed registry row in place (no duplicate row)
   let doc = yaml.load(readFileSync(join(dir, 'data/resources.yaml'), 'utf8'));
   assert.ok(doc.resources.some((e) => e.id === 'res-one'), 'first bridge keys the row by slug');
   // Publish mints a UUID id for the same object; bridging again must reuse the slug row.
-  a.store(dir, [{ schema: 'resource', object: { id: 'uuid-1', title: 'Res One', maturity: 'raw' } }]);
+  a.store(dir, [{ schema: 'resource', object: { id: 'uuid-1', title: 'Res One', maturity: 'reviewed', last_reviewed: '2026-01-10' } }]);
   bridge(ctx);
   doc = yaml.load(readFileSync(join(dir, 'data/resources.yaml'), 'utf8'));
   const rows = doc.resources.filter((e) => e.title === 'Res One');
@@ -147,7 +147,7 @@ for (const [label, fields, reason] of [
 
 test('encyclopedia-entry that clears the floor gets its page; one that declares no public_use is not in the publish selection, so it gets none', async () => {
   const { dir, out } = await bridgeEntries([
-    { id: 'p1', title: 'Public One', public_use: 'ok-with-caveat' },
+    { id: 'p1', title: 'Public One', public_use: 'ok-with-caveat', maturity: 'reviewed', last_reviewed: '2026-01-10' },
     { id: 'p2', title: 'Undeclared Two' },
     { id: 'p3', title: 'Pulled Three', public_use: 'not-public-yet' },
   ]);
@@ -159,7 +159,7 @@ test('encyclopedia-entry that clears the floor gets its page; one that declares 
 
 test('registry rows are unaffected: a not-public-yet resource still bridges into data/resources.yaml', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-rows-'));
-  fw.getAdapter('repo-data').store(dir, [{ schema: 'resource', object: { id: 'r9', title: 'Pulled Res', public_use: 'not-public-yet' } }]);
+  fw.getAdapter('repo-data').store(dir, [{ schema: 'resource', object: { id: 'r9', title: 'Pulled Res', public_use: 'not-public-yet', maturity: 'reviewed', last_reviewed: '2026-01-10' } }]);
   const out = bridge({ dir, config: { adapter: 'repo-data', target: '.' } });
   assert.deepEqual(out.report.withheld, []);
   const doc = yaml.load(readFileSync(join(dir, 'data/resources.yaml'), 'utf8'));
@@ -168,7 +168,7 @@ test('registry rows are unaffected: a not-public-yet resource still bridges into
 
 // F1 (seat-7 fixes): the bridge writes tracked data/*.yaml and, for encyclopedia-entry, a page under the public site.
 // A claim about a node therefore needs the same claim floor here as at publish: consent date, publish.claims on, a publisher.
-const claimFields = { claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19' };
+const claimFields = { claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19', maturity: 'reviewed', last_reviewed: '2026-01-10' };
 const CLAIM_ON = { adapter: 'repo-data', target: '.', publish: { claims: true, claim_publisher: 'ReFi DAO' } };
 const CLAIM_OFF = { adapter: 'repo-data', target: '.' };
 function seedClaims(extra = {}) {

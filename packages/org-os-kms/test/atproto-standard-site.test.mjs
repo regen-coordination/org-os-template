@@ -9,7 +9,7 @@ const AUTH = 'xyz.regencoordination.kb'; const DID = 'did:plc:me';
 const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/;
 const empty = { version: 1, objects: {} };
 const item = (slug, extra = {}, schema = 'encyclopedia-entry') => ({ schema, ref: `data/kb/${schema}.yaml#${slug}`,
-  object: { title: slug, type: 'entry', page_type: 'concept', public_use: 'ok-with-caveat', id: `id-${slug}`, ...extra } });
+  object: { title: slug, type: 'entry', page_type: 'concept', public_use: 'ok-with-caveat', id: `id-${slug}`, maturity: 'reviewed', last_reviewed: '2026-01-10', ...extra } });
 const config = (ss = {}, publish = {}) => ({ publish, atproto: { did: DID, nsid_authority: AUTH,
   standard_site: { enabled: true, title: 'Brasil Regenerativo', description: 'Comum de conhecimento sobre regeneração.', url: 'https://brasilregenerativo.example/', language: 'pt-BR', paths: { default: '/kb/{slug}' }, ...ss } } });
 const plans = (items, manifest = empty, cfg = config()) => {

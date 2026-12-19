@@ -6,6 +6,7 @@ import * as fw from './framework.mjs';
 import { packPublishRules } from './pack-publish.mjs';
 import { planeRole } from './planes/role.mjs';
 import { isRiskFlagged } from './planes/publication-gate.mjs';
+import { reviewMarkOf } from '../../show-rule/src/record.mjs';
 
 /** The one public use that says, wherever the entry is drawn, that nobody has reviewed it. */
 export const MARKED = 'source-linked-unreviewed';
@@ -102,5 +103,12 @@ export function unreviewedFloor(object, schema, config, rulesOf = packPublishRul
 }
 
 /** The same question for a surface that cannot draw the mark at all (a standard.site document, a Certified draft, the
- *  sources in knowledge.json, a site page): only a reviewed entry goes there. */
-export const shownUnmarked = (object, config) => !markedOnly(config) || (isReviewed(object, config) && object.public_use !== MARKED);
+ *  sources in knowledge.json, a site page): an entry that carries a review (the show rule's reviewMarkOf: a maturity
+ *  written, ai_assisted, or one of the six note kinds) goes there only with a real one, setting or not (L3 point 5). One
+ *  a person reviewed and an agent drafted has a real review and goes, as it did under the setting; one that carries none
+ *  (a card, an organization) is as it was. */
+export function shownUnmarked(object, config, schema) {
+  const mark = reviewMarkOf(object, schema);
+  if (mark === null) return !markedOnly(config) || (isReviewed(object, config) && object.public_use !== MARKED);
+  return mark !== 'unreviewed' && isReviewed(object, config);
+}

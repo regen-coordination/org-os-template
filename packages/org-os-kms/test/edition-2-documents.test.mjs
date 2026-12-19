@@ -12,7 +12,7 @@ import { DOCUMENT, documentAddresses, tidFor, toDocument } from '../src/atproto/
 import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'example.invented.kb'; const DID = 'did:plc:inventedlibrary000000000'; const ENTRY = `${AUTH}.encyclopediaEntry`;
 const env = { ATPROTO_APP_PASSWORD: 'pw' };
-const entry = (extra = {}) => ({ title: 'Seed keeping', type: 'encyclopedia-entry', page_type: 'concept', public_use: 'ok-with-caveat', caveat: 'Read once.', summary: 'How seed is kept.', ...extra });
+const entry = (extra = {}) => ({ title: 'Seed keeping', type: 'encyclopedia-entry', page_type: 'concept', public_use: 'ok-with-caveat', caveat: 'Read once.', summary: 'How seed is kept.', maturity: 'reviewed', last_reviewed: '2026-01-10', ...extra });
 function library({ entries = { a: entry({ id: 'id-a' }) }, site = {}, edition = 2 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-edition-2-docs-')); mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   const write = (file, doc) => writeFileSync(join(dir, file), yaml.dump(doc));

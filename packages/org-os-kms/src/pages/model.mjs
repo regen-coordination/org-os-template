@@ -10,6 +10,8 @@ import { FIELD_MAP, configuredFields } from '../atproto/standard-site.mjs';
 import { stewardsFor } from '../stewards.mjs';
 import { REF_ARRAY_FIELDS } from '../refs.mjs';
 import { slugFromRef } from '../manifest.mjs';
+import { reviewMarkOf } from '../../../show-rule/src/record.mjs';
+import { UNCLEAR } from '../../../show-rule/src/drafts.mjs';
 import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown, bothWord, hasOpenLink, markedOnly } from '../unreviewed.mjs';
 import { labelFor, kindLabel, MATURITY_MARK, CAVEATS, glyphFor, publicUseWord } from './labels.mjs';
 // the map's age words ("10 min", "2 h", "3 d"): one clock vocabulary across the house. This module is loaded only
@@ -81,11 +83,16 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     const sourceless = marked && !hasOpenLink(it.object, it.schema);
     // What an agent drafted is never said to be reviewed alone: with a review's day it says both, without one it is unreviewed.
     const said = agentsReview(o);
-    const unreviewed = marked || said === 'unreviewed';
-    const both = !unreviewed && said === 'both';
+    // The show rule's review mark (L3 point 5): wherever an entry that carries a review has no real one, setting or not. A
+    // deprecated entry's page says Deprecated in place of the mark, as under the setting (unreviewed.mjs unreviewedFloor);
+    // a surface that draws no mark still leaves it out (shownUnmarked).
+    const mark = reviewMarkOf(o, schema);
+    const unreviewed = marked || said === 'unreviewed' || (mark === 'unreviewed' && o.maturity !== 'deprecated');
+    const both = !unreviewed && (said === 'both' || mark === UNCLEAR);
     const base = MATURITY_MARK[o.maturity] ?? null;
     const mat = unreviewed ? { shape: 'aged', word: UNREVIEWED } : both ? { ...base, word: bothWord(base.word) } : base;
-    const caveat = sourceless ? NO_SOURCE : unreviewed && !marked ? UNREVIEWED_CAVEAT : both ? `${mat.word}. ${CAVEATS[o.public_use] ?? ''}`.trim() : CAVEATS[o.public_use] ?? null;
+    // An entry whose own public use already says not yet reviewed keeps those words beside the mark.
+    const caveat = sourceless ? NO_SOURCE : unreviewed && !marked && o.public_use !== MARKED ? UNREVIEWED_CAVEAT : both ? `${mat.word}. ${CAVEATS[o.public_use] ?? ''}`.trim() : CAVEATS[o.public_use] ?? null;
     const atUri = manifest?.objects?.[id]?.atUri ?? null;
     const updated = typeof (o.updated ?? o.last_reviewed) === 'string' ? (o.updated ?? o.last_reviewed).slice(0, 10) : null;
     const e = {
