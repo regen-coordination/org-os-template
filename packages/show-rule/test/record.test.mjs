@@ -166,3 +166,29 @@ test('an ask-first caveat keeps the record back whatever its public_use', () => 
   assert.equal(recordProblem({ title: 'A rain garden', public_use: 'reviewed-for-explanation', caveat: 'Read with care.' }, { finder: null }), null);
   assert.equal(caveatOf({ title: 'A rain garden', public_use: 'reviewed-for-explanation', caveat: 'Ask the keepers first.' }), null, 'caveatOf unchanged');
 });
+
+// LIB4 (4) / lead H (p7D, 'LIB4, RULED'): from elsewhere is one test in the show rule, beside thingOf: sourceUri, viaUri,
+// did or account naming an account or record that is not the library's own. A url or a web-address lineage alone does not.
+import { fromElsewhere } from '@org-os/show-rule';
+
+test('from elsewhere: sourceUri, viaUri, did or account naming an account or record that is not the library\'s own', () => {
+  const OWN = 'did:plc:ourownlibrary00000000000', OTHER = 'did:plc:anothergroup000000000000';
+  const cases = [
+    [{ sourceUri: `at://${OTHER}/org.example.note/1` }, true],
+    [{ sourceUri: `at://${OWN}/org.example.note/1` }, false],
+    [{ sourceUri: 'https://elsewhere.example/n/1' }, true],
+    [{ viaUri: `at://${OTHER}/org.example.note/1` }, true],
+    [{ viaUri: `at://${OWN}/org.example.note/1` }, false],
+    [{ did: OTHER }, true],
+    [{ did: OWN }, false],
+    [{ account: OTHER }, true],
+    [{ account: [OWN, OTHER] }, true],
+    [{ url: 'https://elsewhere.example/n/1' }, false],
+    [{ source_lineage: 'https://elsewhere.example/n/1' }, false],
+    [{ source_lineage: 'repos/Notes/x.md' }, false],
+    [{ sourceUri: '', did: '' }, false],
+    [{}, false],
+  ];
+  for (const [record, expected] of cases) assert.equal(fromElsewhere(record, OWN), expected, JSON.stringify(record));
+  assert.equal(fromElsewhere({ did: OTHER }, null), true, 'no own account: any account is another');
+});

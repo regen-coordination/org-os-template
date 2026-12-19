@@ -39,6 +39,8 @@ export function thingOf(record) {
   return { sites, dids };
 }
 
+export const fromElsewhere = (_r, _own) => false; // (lead H, red)
+
 /** What a record says of its review, where it carries one: a maturity written, `ai_assisted: true`, or one of the six note
  *  kinds (isNoteKind), whose maturity left out is no review. 'unreviewed', UNCLEAR (reviewed and drafted with AI), or
  *  undefined (reviewed: a review maturity and a real past day; archived and deprecated are none); null where the record
