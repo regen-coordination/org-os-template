@@ -27,6 +27,7 @@ import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
 import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
+import { profileKindOf } from './sources/account.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
@@ -158,7 +159,7 @@ async function tile(rest: string[], io: Io): Promise<void> {
   for (const l of await writeTile({ ...t, build: resolve(io.cwd, t.build), out, ...(t.names !== undefined ? { names: resolve(io.cwd, t.names) } : {}) }, io.now?.())) io.out(l.replace(out, t.out))
 }
 
-function publish(rest: string[], io: Io): void {
+async function publish(rest: string[], io: Io): Promise<void> {
   const f = flags(rest, { 'dry-run': 'switch', repo: 'value' })
   if (f.name === undefined) refuse('publish needs a portal name')
   const notYet = 'this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record'
@@ -169,10 +170,16 @@ function publish(rest: string[], io: Io): void {
   if (alone !== undefined && !f.on.has('dry-run')) throw new Error(wordsOf(wall.lang).addressOnlyNotPublished(alone))
   if (!f.on.has('dry-run')) refuse(notYet)
   if (alone !== undefined) io.out(wordsOf(wall.lang).addressOnly(alone))
-  const record = publicationOf(wall)
-  if (record === null) refuse(wall.audience !== 'public' ? `${wall.file} is a members portal: it is not published` : `${wall.file} names no address to publish at: add publish: { url: https://… }`)
+  if (publicationOf(wall) === null) refuse(wall.audience !== 'public' ? `${wall.file} is a members portal: it is not published` : `${wall.file} names no address to publish at: add publish: { url: https://… }`)
+  // which profile names the page's own account, as its build reads it: a page named from an ordinary profile is listed only
+  // where the file says listed: true (0.4.3, Q21 x Explore); one named by neither is refused, as its public build is
+  const W = wordsOf(wall.lang), own = wall.about?.startsWith('did:') ? wall.about : undefined
+  const kind = own ? await profileKindOf(own, { fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), words: W }) : 'organisation'
+  if (kind === 'none') throw new Error(`account ${own}: ${W.noAccountName}`)
+  const record = publicationOf(wall, kind === 'ordinary' ? 'ordinary' : undefined)!
   io.out(`the ${PUBLICATION} record a publish would write to the group's account (nothing is written):`)
   io.out(JSON.stringify(record, null, 2))
+  io.out(W.listing(kind === 'ordinary', record.preferences.showInDiscover))
   if (wall.audience === 'public' && wall.publish !== undefined) { const place = wellKnownPlace(wall.publish.url); if (!place.root) io.out(wordsOf(wall.lang).wellKnownElsewhere(place.at, wall.publication)) }
 }
 
@@ -183,7 +190,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (verb === 'build') await build(rest, io)
     else if (verb === 'new') newCommand(rest, io)
     else if (verb === 'tile') await tile(rest, io)
-    else if (verb === 'publish') publish(rest, io)
+    else if (verb === 'publish') await publish(rest, io)
     else if (verb === undefined || verb === '--help' || verb === 'help') { io.out(USAGE); return verb === undefined ? 2 : 0 }
     else { io.err(`no command "${verb}"\n${USAGE}`); return 2 }
     return 0

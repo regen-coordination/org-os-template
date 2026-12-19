@@ -71,6 +71,10 @@ as a tile and publishes it nowhere. It always needs `--names <file>`, an empty f
 it, and without one it is refused before anything is read. Every file it packs that is text and its own record are read
 first; a file that is not text, a picture or a font, is not read but counted, and its lines say how many, and how many
 names the pages were checked against. And `portals publish <name> --dry-run` shows the record readers would find the page by.
+For a file whose `about` is an account, the dry run first reads which profile names it (nothing else, and nothing is
+written), and says whether the page is listed in discovery and why: a page named from its account's ordinary profile is
+listed only where its file says `listed: true`, never by default; any other page is listed unless the file says
+`listed: false`.
 
 A calendar board draws what is coming from the day it is built (`portals build` builds on today): ten events, or as
 many as `source: { calendar: { url: <address>, limit: <1 to 50> } }` says.
@@ -213,6 +217,8 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 - `publish` without `--dry-run`: this version publishes nothing.
 - `publish` of a file that names an address only: the page is the group's to host there.
 - `publish --dry-run` of a members' portal, or of a file that names no address (add `publish: { url: https://… }`).
+- `publish --dry-run` of a file about an account named by neither an organisation's profile nor a display name, as its
+  public build is.
 - a `publish` address with a query, a fragment, a login, a backslash, a `.` or `..` segment, a doubled slash, a host
   ending in a dot, a port that is not one, or a file name at its end, one of twelve endings (`.html`, `.htm`, `.xhtml`,
   `.php`, `.asp`, `.aspx`, `.jsp`, `.json`, `.xml`, `.txt`, `.md`, `.pdf`; any other dotted name, `my.site` or `v2.0`, is

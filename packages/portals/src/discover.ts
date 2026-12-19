@@ -46,7 +46,7 @@ export function wellKnownPlace(url: string): { root: boolean; at: string } {
  *  then it is listed only where the file says `listed: true`, never by default. */
 export function publicationOf(w: WallConfig, named?: 'ordinary'): Publication | null {
   if (w.audience !== 'public' || !w.publish) return null
-  return { $type: PUBLICATION, url: keptAddress(w.publish.url), name: w.copy.title, description: w.copy.headline, preferences: { showInDiscover: w.listed !== false } }
+  return { $type: PUBLICATION, url: keptAddress(w.publish.url), name: w.copy.title, description: w.copy.headline, preferences: { showInDiscover: named === 'ordinary' ? w.listed === true : w.listed !== false } }
 }
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

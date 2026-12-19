@@ -20,6 +20,11 @@ Changed:
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
   before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
   the page without it. The line `new --starter group --account` prints says both ways.
+- **Explore lists a page named from an ordinary profile only where its file says `listed: true`** (Q21 x Explore): the
+  publication record's `showInDiscover` for such a page is never true by default. `portals publish --dry-run` of a file
+  about an account now reads which profile names it (a read, nothing written), says after the record whether the page
+  is listed and why, and refuses an account named by neither, as its public build does. The Hub's GitHub Pages dry run
+  takes the case from the build it stages, and its manifest says it. The command's dry-run output gains that one line.
 
 ### The portals engine 0.4.2 — 2026-12-19
 

@@ -22,5 +22,6 @@ export async function dryRunWall(opts: { repo: string; name: string; appDist: st
   opts.warnings?.(built.warnings)
   // what the stage would push passes the gate too, against the same people file (0.4.0)
   const check = pageCheckOf(readPeople(opts.repo, peoplePath(opts.repo)))
-  return stageGithubPages({ wall: read.wall, site: join(build, 'site'), out: join(opts.out, 'dry'), check: (t, f) => check(t, f) })
+  // the case the build held goes with it: a page named from its account's ordinary profile is listed only where the file says so (0.4.3)
+  return stageGithubPages({ wall: read.wall, site: join(build, 'site'), out: join(opts.out, 'dry'), ...(built.namedFrom ? { named: built.namedFrom } : {}), check: (t, f) => check(t, f) })
 }

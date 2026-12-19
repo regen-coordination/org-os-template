@@ -59,7 +59,7 @@ export function picturesOf(reader: WallDeps['reader'], guard: { fetch: typeof fe
 }
 
 /** Builds the wall's site into its folder and returns what it was told along the way. */
-export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
+export async function buildSite(b: SiteBuild): Promise<{ warnings: string[]; /** Set where the page is named from its account's ordinary profile (0.4.3). */ namedFrom?: 'ordinary' }> {
   const { repo, wall, audience, writer } = b
   // only the static build has pictures; a reader that cannot read bytes gives none
   const pictures = b.static ? picturesOf(b.reader, { fetch: b.fetch }) : undefined
@@ -87,5 +87,5 @@ export async function buildSite(b: SiteBuild): Promise<{ warnings: string[] }> {
     writer.check(html, p.file); folder.write(`site/${p.file}`, html)
   }
   writer.finish()
-  return { warnings: warningsOf(wall, bare) }
+  return { warnings: warningsOf(wall, bare), ...(model.namedFrom ? { namedFrom: model.namedFrom } : {}) }
 }
