@@ -298,13 +298,19 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
   const strict = preview || resolved?.settings.people === 'none'
   if (model.peopleMode === 'none' && !strict) throw new Error('the model is people-free but the portal config that says so could not be resolved: the name check cannot run')
   const peopleFile = readPeople(repo, people)
-  // A people-free portal refuses a person's name, by path. Since kms reads every string for names (lead A), an entry naming
-  // somebody on the list is kept back before it reaches this model; it refuses the build as before, never dropped unsaid.
+  // What the one matcher still holds after the portal's own allow and deny (an entry naming somebody on the list, or a word
+  // that never shows) refuses every public build, people-free or not, never a drop (HELD ENTRIES IN A PORTAL BUILD, RULED):
+  // by path first, the model with them put back (never returned or written) through the model check and the written-file
+  // check, so the report names every hit; where those find nothing, by the count.
   const held = (model as { heldForNames?: number }).heldForNames ?? 0
-  if (strict && held > 0) {
+  if (audience === 'public' && held > 0) {
+    const allowDeny = resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}
     const whole = await buildPortalModel(repo, { view: audience, ...(preview ? { preview } : {}), ...(opts.now ? { now: opts.now } : {}), ...(portal !== undefined ? { portal } : {}), withHeld: true })
-    if (whole) sanitise(whole, peopleFile, { peopleNone: true, ...(resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}) })
-    throw new SanitiseError([`a person's name in ${held} ${held === 1 ? 'entry' : 'entries'} the people list keeps back`])
+    if (whole) {
+      const checked = sanitise(whole, peopleFile, { ...(strict ? { peopleNone: true } : {}), ...allowDeny })
+      pageCheckOf(peopleFile, allowDeny)(checked.json, 'site/api/portal.json')
+    }
+    throw new SanitiseError([`a person's name, or a word that never shows, in ${held} ${held === 1 ? 'entry' : 'entries'} the people list keeps back`])
   }
   const { json, stats } = sanitise(model, peopleFile, { ...(strict ? { peopleNone: true } : {}), ...(resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}) })
   // the head: only for a portal that names a skin or its own title; its files are checked before anything is written

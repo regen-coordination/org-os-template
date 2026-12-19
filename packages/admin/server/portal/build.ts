@@ -244,7 +244,9 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   let held: any[] = []
   if (opts.view === 'public' && !preview) {
     let sel: any
-    try { sel = await k.selectPublic({ dir: repo, config, all }) } catch (err) {
+    // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
+    const names = portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : undefined
+    try { sel = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }) } catch (err) {
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
     }
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')

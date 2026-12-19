@@ -23,7 +23,10 @@ export function mountPortal(app: Hono, { repo, now = () => new Date().toISOStrin
     try { model = await buildPortalModel(repo, { view: 'public', now: now(), ...portalOf(c.req.query('portal')) }) } catch (err) {
       throw new HttpError(err instanceof HttpError ? err.status : 500, PUBLIC_FAILURE)
     }
-    return c.json(model ?? { configured: false })
+    // The count of entries the people list kept back (HELD ENTRIES IN A PORTAL BUILD, RULED, Q1): a key here only, for the
+    // screen to say; never in a written file. None of a held entry is in the model.
+    const held = (model as { heldForNames?: number } | null)?.heldForNames ?? 0
+    return c.json(model ? (held > 0 ? { ...model, heldForNames: held } : model) : { configured: false })
   })
   app.get('/api/portal/members', async c => c.json(await buildPortalModel(repo, { view: 'members', now: now(), ...portalOf(c.req.query('portal')) }) ?? { configured: false }))
 }

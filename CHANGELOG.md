@@ -158,10 +158,12 @@ Changed, on purpose (it stops a publish that worked):
   somebody on the people list, whose title states an amount, whose caveat asks first or whose group asked to be left off
   is not written; the run counts what it kept back by reason (`kept_back`), never names it. With no people file the drafts
   are written and the run says names were not read (`names`). Posting a draft stays a person's act.
-- **A people-free portal refuses a listed name again, rather than drop its entry** (the Hub). Since the library reads names
-  in every string of what goes out (L3 lead A), an entry naming somebody on the people list was kept back before the
-  portal's model was made, so a people-free portal built without it, unsaid, where it used to refuse. The model now
-  counts such entries (not drawn or written), and a people-free build refuses for them by path, as before.
+- **What the people list keeps back refuses a portal's public build, never a drop** (the Hub). Since the library reads
+  names in every string of what goes out (L3 lead A), an entry naming somebody on the people list was kept back before
+  the portal's model was made, so a portal built without it, unsaid. Now a portal's own `allow` and `deny` go to the
+  library's check for that portal's build (a name the portal allows is drawn, as before), and whatever is still held
+  refuses every public build, people-free or not: by where it sits where the Hub's checks find it, else by how many. No
+  held entry is written. The Hub's portal screen says how many entries were kept back for a name.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

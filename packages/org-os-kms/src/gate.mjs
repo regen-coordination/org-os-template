@@ -49,7 +49,7 @@ export function applyGate(gate, items, ctx) {
  * CanonControlError (code 'CANON_CONTROL_DATA'), so nothing is called public. A canon or a public plane gets no `canonGate`.
  * → { candidates, rejected, gated, withheld, canonGate? } (gated: an instance gate ran; candidates are what passed)
  */
-export async function selectPublic({ dir, config, all }) {
+export async function selectPublic({ dir, config, all, names }) {
   const types = fw.publishableTypes(config);
   const eligible = all.filter(({ schema, object }) => fw.isPublishable(object, { schema, types }));
   const declared = (schema) => { const r = packPublishRules(schema); return !r || Boolean(r.publish_requires && r.public_fields); };
@@ -85,7 +85,8 @@ export async function selectPublic({ dir, config, all }) {
   const gated = gate ? applyGate(gate, floor, buildGateContext(all)) : { passed: floor, rejected: [] };
   // The one matcher, asked last (src/show.mjs): what it keeps back is counted in `kept` by reason; `names` says where no
   // people file was read here. A people file named and not read refuses: nobody could tell what it would keep back.
-  const show = showContextFor(dir, config, all.map((it) => it.object));
+  // `names`: a portal's own allow and deny, from the Hub's portal build alone; every other caller passes none.
+  const show = showContextFor(dir, config, all.map((it) => it.object), names ?? {});
   if (show.problem) throw Object.assign(new Error(show.problem), { code: 'PEOPLE_FILE' });
   // The leave-off list refuses where things leave: in a public plane (its publish, and the bridge's pages and rows that read
   // this selection). A canon or a private library publishes nothing; its preview is the steward's own view, which draws

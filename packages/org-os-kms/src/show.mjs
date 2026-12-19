@@ -95,17 +95,19 @@ export function privateFieldCount(objects) {
   for (const o of objects) for (const k of PRIVATE_FIELDS) if (o && Object.hasOwn(o, k)) by[k] = (by[k] ?? 0) + 1;
   return Object.fromEntries(Object.entries(by).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
-export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
+/** `portal`: a portal's own names.allow and names.deny, handed by the Hub for that portal's build only (HELD ENTRIES IN A
+ *  PORTAL BUILD, RULED); publish, export, bridge and articles pass none. */
+export const finderOf = (file, portal = {}) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: [...(file.never ?? []), ...(portal.deny ?? [])], allow: portal.allow ?? [] });
 
 /** The show context of one library directory and its config, for selectPublic: a canon or a private library reads its own
  *  people file; a plane reads its canon's, where it finds its canon, and with regate: false reads none and says so.
  *  → { finder } | { finder: null, line? } | { problem } */
-export function showContextFor(dir, config, objects = []) {
-  const names = namesContextFor(dir, config);
+export function showContextFor(dir, config, objects = [], portal = {}) {
+  const names = namesContextFor(dir, config, portal);
   const lo = leaveOffFor(dir, config, objects, 'published');
   return { ...names, ...(lo.problem ? { leaveOffProblem: lo.problem } : { leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) }), ...(lo.none !== undefined ? { leaveOffNone: lo.none } : {}) };
 }
-function namesContextFor(dir, config) {
+function namesContextFor(dir, config, portal = {}) {
   let home = dir, homeConfig = config;
   if (planeRole(config) === 'public') {
     if (config.planes?.regate === false) return { finder: null, line: NAMES_AT_EXPORT_ONLY };
@@ -118,7 +120,7 @@ function namesContextFor(dir, config) {
   const read = readPeopleFile(home, homeConfig);
   if (!read) return { finder: null };
   if (read.problem) return { problem: read.problem };
-  return { finder: finderOf(read.file) };
+  return { finder: finderOf(read.file, portal) };
 }
 
 /** For export: the canon's own people file, required. Throws EXPORT_NO_PEOPLE where none is named. */
