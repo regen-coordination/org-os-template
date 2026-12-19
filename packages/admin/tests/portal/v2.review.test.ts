@@ -64,7 +64,9 @@ describe('A3: the account source', () => {
     if (u.startsWith('https://plc.directory/')) return j({ id: A, alsoKnownAs: [`at://${M}.example`], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example' }] })
     if (u.includes('collection=org.orgosnetwork.profile')) return j({ records: profile.map(r => ({ uri: `at://${A}/org.orgosnetwork.profile/self`, ...r })) })
     if (u.includes('collection=app.certified.actor.organization')) return j({ records: cert.map(r => ({ uri: `at://${A}/app.certified.actor.organization/self`, ...r })) })
-    // the ordinary profile, read for the page's own account where it has no organisation's (0.4.3, Q21): none here
+    // the ordinary profile, read for the page's own account where it has no organisation's (0.4.3, Q21): none here, so
+    // its server answers the ask for the record at self with 400, as a PDS does (seat 043b)
+    if (u.includes('com.atproto.repo.getRecord')) return new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400 })
     if (u.includes('collection=app.bsky.actor.profile')) return j({ records: [] })
     return j({ records: [{ uri: `at://${A}/org.orgosnetwork.need/1`, value: { status: 'open', title: 'Seeds', createdAt: '2026-11-20T00:00:00Z' } }] })
   }) as unknown as typeof fetch

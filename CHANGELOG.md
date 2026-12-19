@@ -10,6 +10,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 Changed for callers:
 
+- **A reader's refusal carries the answer's HTTP status.** The engine's exported readers (the command's, the browser's)
+  now say `status` beside `problem` and `reason` on a refusal of an answer that was not 2xx; nothing draws it. An
+  account reader handed to the engine may say it too: the engine reads it only to tell a profile that is not there
+  (400, 404) from a read that failed.
 - **A publish dry run of a file about an account asks that account which profile names it**: one request more,
   nothing written. Offline, or where the account cannot be read, it fails with a sentence; it does not guess. A page
   named from an ordinary profile needs `--names <file>` for its dry run, as for its build, and the dry run refuses
@@ -38,8 +42,9 @@ Changed:
   0.4.2, and asks nothing of the ordinary profile. Only the ordinary profile's record at `self` is read, asked for by its
   key (`com.atproto.repo.getRecord`, not a list): a stray second record never names a page, and the account's server
   answering that there is none (400 or 404) is the one way to have no display name; any other failure of that read is
-  refused in the server's words. An account reader given to the engine may say an answer's HTTP status beside its
-  problem (`status`); the command's, the browser's and the Hub's readers do.
+  refused in the server's words, as is an answer that is not the record (it is never taken for no display name). An
+  account reader given to the engine may say an answer's HTTP status beside its problem (`status`); the command's, the
+  browser's and the Hub's readers do.
 - **A name is drawn without the characters that turn or hide what is around them**, an organisation's as an ordinary
   profile's: an account's name is drawn without direction-turning and control characters (joiners and selectors, which
   scripts and emoji need, are kept), and a name of nothing seen is no name. A page

@@ -24,6 +24,8 @@ function account(held: Held = HELD, o: { profile?: boolean; problem?: string } =
       asked.push(url)
       const u = new URL(url), q = u.searchParams
       if (u.pathname.endsWith('describeRepo')) return { json: { did: DID, collections: Object.keys(all) } }
+      // one record by its key, as a PDS answers it: the record, or 400 where there is none (0.4.3, seat 043b)
+      if (u.pathname.endsWith('getRecord')) { const v = (all[q.get('collection')!] ?? [])[0]; return v ? { json: { uri: `at://${DID}/${q.get('collection')}/self`, value: v } } : { problem: 'Not read: pds.example.org answered 400.', status: 400 } }
       const c = q.get('collection')!, from = Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
       return { json: { records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${DID}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) } }
     },

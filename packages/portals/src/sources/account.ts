@@ -119,9 +119,10 @@ async function openAccount(did: string, deps: AccountDeps) {
     let shown: unknown
     if ('problem' in one) { if (one.status !== 400 && one.status !== 404) return bad(toldProblem(one.problem)) }
     else {
-      const body = 'json' in one && isObj(one.json) ? one.json : {}
-      if (typeof body.uri === 'string' && body.uri !== self) return bad(`Not read: ${host} answered for another record.`)
-      shown = body.uri === self && isObj(body.value) ? body.value.displayName : undefined
+      // a 200 that is not the record asked for is the server's fault, never 'no display name' (seat 043b, ruled)
+      const body = 'json' in one && isObj(one.json) ? one.json : undefined
+      if (!body || body.uri !== self || !isObj(body.value)) return bad(`Not read: ${host} answered something that is not the record.`)
+      shown = body.value.displayName
     }
     const d = typeof shown === 'string' ? shown.trim() : ''
     if (withoutUnseen(d).trim() !== '') { if (deps.nameOk && !deps.nameOk(d)) held = true; else { name = d; ordinaryNamed = true; deps.ordinary?.() } }

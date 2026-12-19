@@ -280,6 +280,8 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
     if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })
     if (u.pathname.endsWith('describeRepo')) return json({ did: DID, collections: [] })
+    // one record by its key, as a PDS answers it: none here, so 400 (0.4.3, seat 043b)
+    if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })
     return json({ records: [] })
   }) as never }
   const quick = async (d: string, argvNew: string[], give: Record<string, string> = {}, more: Partial<Io> = {}) => {
@@ -352,6 +354,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
       if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })
       if (u.hostname === 'img.tidepool.example') return new Response(PNG, { status: 200, headers: { 'content-type': 'image/png' } })
       if (u.pathname.endsWith('describeRepo')) return json({ did: DID, collections: ['cx.vmx.matadisco'] })
+      if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })
       if (u.searchParams.get('collection') === 'cx.vmx.matadisco') return json({ records: [{ uri: `at://${DID}/cx.vmx.matadisco/0`, value: { $type: 'cx.vmx.matadisco', resource: 'https://data.tidepool.example/seeds.json', publishedAt: '2026-11-20T09:30:00Z', preview: { mimeType: 'image/png', url: 'https://img.tidepool.example/seeds.png' } } }] })
       return json({ records: [] })
     }) as never }

@@ -13,6 +13,8 @@ const account = { lookup: async () => ['93.184.216.34'], fetchImpl: (async (url:
   const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })
   if (u.pathname.endsWith('describeRepo')) return json({ did: DID, collections: [] })
+  // one record by its key, as a PDS answers it: none here, so 400 (0.4.3, seat 043b)
+  if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } })
   return json({ records: [] })
 }) as never }
 const github = (async (url: string) => { const u = new URL(url); return u.pathname === '/repos/owner/tidepool' ? new Response(JSON.stringify({ private: false, html_url: 'https://github.com/owner/tidepool', full_name: 'owner/tidepool', license: { spdx_id: 'MIT' } }), { status: 200, headers: { 'content-type': 'application/json' } }) : new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }) }) as unknown as typeof fetch
