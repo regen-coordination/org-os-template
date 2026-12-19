@@ -25,7 +25,7 @@ function site({ people = MARISOL, planes, posts = { soil: post("Soil first"), wa
   fs.mkdirSync(path.join(dir, "posts"));
   for (const [slug, body] of Object.entries(posts)) fs.writeFileSync(path.join(dir, "posts", `${slug}.md`), body);
   fs.writeFileSync(path.join(dir, "articles.yaml"), JSON.stringify({ name: "A group", base_url: "https://group.example", articles: "posts", page: "https://group.example/{slug}/", include: { status: "published" }, authors: "as-written" }));
-  fs.writeFileSync(path.join(dir, "kms.yaml"), yaml.dump({ instance: "tidepool-public", adapter: "repo-data", target: ".", planes: planes ?? { role: "public", canon_dir: root } }));
+  fs.writeFileSync(path.join(dir, "kms.yaml"), yaml.dump({ instance: "regenerant-catalunya-commons", adapter: "repo-data", target: ".", planes: planes ?? { role: "public", canon_dir: root } }));
   return dir;
 }
 const titles = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "dist", "api", "resource.json"), "utf8")).items.map((i) => i.title).sort();

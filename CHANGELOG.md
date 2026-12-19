@@ -102,6 +102,12 @@ Changed, on purpose (it stops a publish that worked):
   only. **Changed for callers:** only `knowledge.json`'s known keys (`KNOWLEDGE_KEYS`: `@context`, `type`, `name`,
   `description`, `domains`, `sources`, `did`, `geo`, `exchange`) are carried from the library's own file; any other key
   stays home. On the two copies counted, neither file had another key.
+- **The one matcher, articles** (L3). `articles` is a publish and asks the one matcher for each article (its title and
+  summary; never its authors, which go as written where the group set that). What it keeps back is counted in the
+  report's `kept_back` by reason, never named, and written nowhere; if every article is kept back, nothing is written. A
+  people file named and unreadable refuses. **Changed for callers:** a plane that reads no people file (`planes.regate:
+  false`, or a canon not found) still asks the rest, and its report says `names` were not read (`ARTICLES_NAMES_NOT_READ`):
+  articles are written in the plane, never exported from a canon, so nobody read them for names.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
