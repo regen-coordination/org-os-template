@@ -1,3 +1,7 @@
+# NEVER MERGE: -43 = -41/-42 with one more named change (6): stand-in.mjs answers the ask for one record by its key
+# (getRecord) on pds.tidepool.example as a PDS does where there is none, 400 RecordNotFound, not 200 { records: [] }.
+# -42 (50442069417) failed at the starters step: group --account's preview refused 'answered something that is not the
+# record', which 0.4.3 (a573bb77) rules the server's fault. No check of any step changes.
 # NEVER MERGE: -41 = -40 with one more named change (5): address-only.sh keeps the stand-in's own log OUTSIDE the folder
 # whose files it sums (the check stays as strict, no exclusion), and checks that the dry run read the account through the
 # stand-in. -40 (50436045302) failed there; proof-portals-diag-40 (50437976733) named the one file: ./stand-in.log, empty

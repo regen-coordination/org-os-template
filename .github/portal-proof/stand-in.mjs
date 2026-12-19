@@ -50,6 +50,10 @@ function answer(host, path) {
   }
   if (host === 'pds.seeds.example.org') return seeds(path);
   if (host === 'img.seeds.example.org') return path === '/seeds.png' ? { status: 200, body: PNG, type: 'image/png' } : json(404, {});
+  // -43: the ask for one record by its key (com.atproto.repo.getRecord) is answered as a PDS does where there is none: 400
+  // RecordNotFound (atproto lexicon com.atproto.repo.getRecord errors; packages/pds getRecord.ts throws InvalidRequestError,
+  // which xrpc answers 400). Before, it was answered 200 { records: [] }, which 0.4.3 rightly refuses as not the record
+  if (host === 'pds.tidepool.example' && path.includes('com.atproto.repo.getRecord')) return json(400, { error: 'RecordNotFound', message: 'Could not locate record' });
   if (host === 'pds.tidepool.example') return path.includes('describeRepo') ? json(200, { did: DID, collections: [] }) : json(200, { records: [] });
   if (host === 'api.github.com') {
     return path === '/repos/example-org/tidepool'
