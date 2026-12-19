@@ -135,6 +135,9 @@ Changed, on purpose (it stops a publish that worked):
   read no people file. The Hub now finds the canon from the library itself, as the screen does, and names its real path
   in `ORG_OS_KMS_CANON` for the copy's two kms runs only (closing and publish). What the screen shows and what Close and
   publish writes are the same selection.
+- **A title or summary that is not plain text stays home** (L3, LIB4 lead F). A list, a map or a number as an entry's title
+  or summary was read by neither the name rule nor the amount rule, and export wrote it as it was. The show rule keeps it
+  back with its own reason (`KEPT_NOT_TEXT`), at export and at publish.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

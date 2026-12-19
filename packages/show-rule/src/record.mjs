@@ -8,7 +8,9 @@ import { hasReview, markOf } from './drafts.mjs';
 import { isNoteKind } from './members.mjs';
 
 /** Why: a name on the people list, a handle or a never-show word, in the title, the summary or the body. */
-export const KEPT_NOT_TEXT = 'stub'; // (lead F, red)
+/** A title or summary that is not plain text (a list, a map, a number): neither the name rule nor the amount rule can read
+ *  it, and drawn as a page draws it, it could say anything (LIB4 lead F). */
+export const KEPT_NOT_TEXT = 'its title or summary is not plain text, so it cannot be read for names or amounts';
 export const KEPT_NAMED = 'it names somebody on the people list, a handle or a word that must never show';
 
 /** Why: an amount in the title (statesAmount, the one amount rule; a title too long to read counts as one). */
@@ -68,6 +70,8 @@ function namesIn(value, finder, seen = new Set()) {
  *  @returns {string | null} */
 export function recordProblem(record, ctx = {}) {
   if (typeof ctx.finder !== 'function' && ctx.finder !== null) throw new TypeError('recordProblem needs the people list\'s finder (nameFinder), or null where names were read elsewhere: without it nothing can be told');
+  // A title or summary that is not plain text is read by neither rule below (lead F).
+  for (const k of ['title', 'summary']) { const v = record?.[k]; if (v !== undefined && v !== null && typeof v !== 'string') return KEPT_NOT_TEXT; }
   if (ctx.finder) {
     if (!ctx.shown || typeof ctx.shown !== 'object') throw new TypeError('recordProblem needs what will be shown (shown) with the finder: names are read in every string that goes out, and without it nobody can tell what goes out');
     if (namesIn(ctx.shown, ctx.finder)) return KEPT_NAMED;
