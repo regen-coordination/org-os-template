@@ -45,6 +45,13 @@ describe('/portal from the instance', () => {
     expect(notice()).toBeNull()
   })
 
+  // HELD ENTRIES IN A PORTAL BUILD, RULED (p7D, Q1): the screen's public view says how many entries the people list kept back.
+  it('says how many entries were kept back for a name', async () => {
+    fetchRoutes({ ...baseRoutes(), 'GET /api/portal': { ...named('Instance Network'), heldForNames: 2 } })
+    renderAt(<App />, '/portal')
+    await waitFor(() => expect(notice()).toBe('2 entries kept back for a name.'))
+  })
+
   it('falls back to fixtures on configured:false', async () => {
     fetchRoutes({ ...baseRoutes(), 'GET /api/portal': { configured: false } })
     renderAt(<App />, '/portal')
