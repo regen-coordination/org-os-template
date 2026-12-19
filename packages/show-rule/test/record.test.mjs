@@ -92,3 +92,31 @@ test('the leave-off reasons hold no address and no account', () => {
   for (const r of [KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF]) assert.doesNotMatch(r, /did:|https?:|\.example/);
   assert.notEqual(KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF);
 });
+
+// The review mark (L3 point 5): review is a mark, never a reason to keep back. reviewMarkOf says what a record says of
+// its review where it carries one: one with a maturity written, one that says ai_assisted, or one of the six note kinds a
+// portal draws (its maturity left out is no review). 'unreviewed', UNCLEAR (reviewed and drafted with AI), undefined
+// (reviewed: a review maturity and a real past day; archived and deprecated are none), or null (it carries no review).
+import { reviewMarkOf, UNCLEAR, isNoteKind } from '@org-os/show-rule';
+
+test('the review mark: a real review, a draft, archived, a day to come, AI, the unreviewed use', () => {
+  const day = '2026-01-10';
+  assert.equal(reviewMarkOf({ maturity: 'reviewed', last_reviewed: day }, 'resource'), undefined);
+  assert.equal(reviewMarkOf({ maturity: 'draft' }, 'resource'), 'unreviewed');
+  assert.equal(reviewMarkOf({ maturity: 'archived', last_reviewed: day }, 'resource'), 'unreviewed', 'archived is no review');
+  assert.equal(reviewMarkOf({ maturity: 'reviewed', last_reviewed: '2999-01-01' }, 'resource'), 'unreviewed', 'a day to come');
+  assert.equal(reviewMarkOf({ maturity: 'reviewed' }, 'resource'), 'unreviewed', 'no day');
+  assert.equal(reviewMarkOf({ maturity: 'reviewed', last_reviewed: day, ai_assisted: true }, 'resource'), UNCLEAR);
+  assert.equal(reviewMarkOf({ maturity: 'reviewed', last_reviewed: day, public_use: 'source-linked-unreviewed' }, 'resource'), 'unreviewed');
+});
+
+test('who carries a review: a maturity, ai_assisted, or one of the six note kinds; cards and organizations do not', () => {
+  assert.equal(reviewMarkOf({ title: 'A group' }, 'organization'), null);
+  assert.equal(reviewMarkOf({ title: 'A card' }, 'source-system'), null);
+  assert.equal(reviewMarkOf({ title: 'A group', maturity: 'draft' }, 'organization'), 'unreviewed', 'a maturity written');
+  assert.equal(reviewMarkOf({ title: 'A group', ai_assisted: true }, 'organization'), 'unreviewed', 'drafted with AI');
+  for (const kind of ['encyclopedia-entry', 'claim-evidence', 'concept-lineage', 'resource', 'signal', 'option-entry', 'encyclopediaEntry'])
+    assert.equal(reviewMarkOf({ title: 'A note' }, kind), 'unreviewed', `${kind} with no maturity written`);
+  assert.equal(isNoteKind('organization'), false);
+  assert.equal(isNoteKind('option-entry'), true);
+});

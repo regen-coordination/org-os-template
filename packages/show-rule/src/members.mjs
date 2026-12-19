@@ -12,6 +12,8 @@ const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvide
 const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
 /** @param {string} collection @returns {boolean} */
 export const isNote = (collection) => NOTE.test(collection)
+/** stub (L3 point 5, red) */
+export const isNoteKind = () => false
 /** @param {string} collection @returns {boolean} */
 export const mayDraw = (collection) => ONE.has(collection) || isNote(collection)
 /** What a members' board may draw from a space (8 Dec 2026): needs, offers and notes. Never a profile, a tie between groups, a
