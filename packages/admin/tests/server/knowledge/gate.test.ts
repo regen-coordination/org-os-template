@@ -96,6 +96,16 @@ describe('publishPlan — what a run would do, and the command that does it', ()
     expect(plan.refused).toContain('did:plc:othername')
   })
 
+  // L3 point 4: the fixture holds a record of a peer's; a plane naming no leave-off list is refused in kms's own sentence,
+  // as a refusal of the plan, never as a rule that could not be read.
+  it('refuses where kms refuses: a plane holding a peer\'s record and naming no leave-off list', async () => {
+    instance = makeKmsInstance(); asPlane(instance.dir)
+    const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
+    expect(plan.ok).toBe(false)
+    expect(plan.refused).toMatch(/names no leave-off list/)
+    expect(plan.refused).not.toMatch(/publish\.gate/)
+  })
+
   it('refuses where kms refuses: a canon publishes nothing itself', async () => {
     instance = makeKmsInstance()
     const { appendFileSync } = await import('node:fs')
