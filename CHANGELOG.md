@@ -6,6 +6,14 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The library's published file, @org-os/kms 0.3.0 (L4, not released)
+
+- **`npm run build:dist` in `packages/org-os-kms`** writes the library a reader can install, `@org-os/kms` 0.3.0: it asks
+  for the show rule (^0.3.0), the AT Proto core (^0.1.0) and js-yaml by name, and carries the toolkit framework, the
+  federation map and one extension pack, `org-os-needs-offers`, unchanged under `carried/`, each with its LICENSE and the
+  commit it was copied at. A `kms.yaml` that names another pack is refused in one sentence. The build refuses a shipped
+  file that names a module outside the package, and a carried file that is not the commit's. Nothing in the source moves.
+
 ### The show rule 0.3.0 — 2026-12-19
 
 The show rule's package (`@org-os/show-rule`), released on its own before the library's file that asks for it by name.
