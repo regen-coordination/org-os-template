@@ -48,6 +48,15 @@ export function findCanon(dir, config) {
  * plane, is exactly what this catches.
  * @returns {{ status: 'clean' } | { status: 'failed', errors: string[] } | { status: 'canon-not-found' } | { status: 'disabled' }}
  */
+/** Publish's two re-gate refusals, one sentence each, asked by the Hub's screen too (item I). */
+export const REGATE_FAILED = 'this public plane holds something its canon would not publish today — run `validate` in the canon';
+export const REGATE_CANON_NOT_FOUND = 'this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.';
+/** Why a public plane will not write, by its re-gate, or null: what publish refuses on a run that writes. */
+export function regateRefusal(dir, config) {
+  const r = regatePublicPlane(dir, config);
+  return r.status === 'failed' ? REGATE_FAILED : r.status === 'canon-not-found' ? REGATE_CANON_NOT_FOUND : null;
+}
+
 export function regatePublicPlane(dir, config) {
   if (config.planes?.regate === false) return { status: 'disabled' };
   const canon = findCanon(dir, config);

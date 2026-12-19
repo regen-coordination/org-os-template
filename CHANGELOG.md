@@ -164,6 +164,10 @@ Changed, on purpose (it stops a publish that worked):
   library's check for that portal's build (a name the portal allows is drawn, as before), and whatever is still held
   refuses every public build, people-free or not: by where it sits where the Hub's checks find it, else by how many. No
   held entry is written. The Hub's portal screen says how many entries were kept back for a name.
+- **The Hub's publication screen asks the re-gate, as Close and publish does** (item I). A public plane holding something
+  its canon would not publish today, or that cannot find its canon, is refused on the screen in the library's own
+  sentence, and Close and publish refuses it (409) before any copy is made. Before, the screen offered it and closing then
+  stopped (503). The two sentences are the library's (`REGATE_FAILED`, `REGATE_CANON_NOT_FOUND`), one place.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

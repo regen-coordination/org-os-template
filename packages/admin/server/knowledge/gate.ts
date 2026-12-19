@@ -131,7 +131,7 @@ export async function publishPlan(repo: string, opts: { now?: string } = {}): Pr
   // Only a public plane publishes: a private library and a canon are told the sequence in plain words (L2 item 5).
   const refused = role !== 'public'
     ? publishNotOffered(config)
-    : refusal || k.peopleProblem?.(config) || (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
+    : refusal || k.peopleProblem?.(config) || k.regateRefusal?.(repo, config) || (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
   const calls = [
     { n: 1, what: 'One index, and a page per kind', where: `${plane}/index.html · ${plane}/k/` },
     { n: 2, what: 'A page and an API object per selected entry', where: `${plane}/k/ · ${plane}/api/` },

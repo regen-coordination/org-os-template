@@ -94,6 +94,8 @@ export interface Kms {
   planeRole: (config: any) => string | null
   /** The show rule's reason for an entry kept back for a name. An older kms has no matcher and no such word. */
   keptNamed?: string
+  /** Why a public plane will not write, by its re-gate (publish's own sentence), or null. An older kms has no such check. */
+  regateRefusal?: (dir: string, config: any) => string | null
   slugFromRef: (ref: string) => string
   glyphFor: (schema: string, entities?: any) => string
   kindLabel: (schema: string) => string
@@ -165,6 +167,7 @@ export async function kms(repo: string): Promise<KmsLoad> {
         peopleProblem: people.peopleProblem,
         planeRole: role.planeRole,
         keptNamed: typeof show.KEPT_NAMED === 'string' ? show.KEPT_NAMED : undefined,
+        regateRefusal: role.regateRefusal,
         slugFromRef: manifest.slugFromRef,
         glyphFor: icons.glyphFor,
         kindLabel: labels.kindLabel,

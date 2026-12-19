@@ -19,7 +19,7 @@ import { planPublish, applyPublish } from './atproto/publish.mjs';
 import { createClient as defaultCreateClient } from './atproto/client.mjs';
 import { authorsNamedIn, documentAddresses, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
 import { holdsPreview, PLANE_HOLDS_PREVIEW } from './planes/preview-folder.mjs';
-import { planeRole, regatePublicPlane } from './planes/role.mjs';
+import { planeRole, regatePublicPlane, REGATE_FAILED, REGATE_CANON_NOT_FOUND } from './planes/role.mjs';
 import { writeStaticSurface, wellKnownProblem } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
 import { privateFieldCount } from './show.mjs';
@@ -108,10 +108,10 @@ export const OPS = {
       regate = regatePublicPlane(dir, config);
       // The one door left: a plane that does not re-gate says so in every run's report, dry included.
       if (regate.status === 'disabled') regate = { ...regate, line: REGATE_OFF };
-      if (regate.status === 'failed') return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane holds something its canon would not publish today — run `validate` in the canon' } };
+      if (regate.status === 'failed') return { ok: false, report: { dry, refused: 'regate', regate, reason: REGATE_FAILED } };
       // Every run that writes, not only --apply: names would go unread (lead E). A dry run plans and says so (show.mjs).
       if (regate.status === 'canon-not-found' && !dry) {
-        return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.' } };
+        return { ok: false, report: { dry, refused: 'regate', regate, reason: REGATE_CANON_NOT_FOUND } };
       }
     }
     // A people file that is named and cannot be read: refused, dry or not, before anything is listed, minted or written.
