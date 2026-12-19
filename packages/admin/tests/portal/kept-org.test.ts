@@ -68,3 +68,30 @@ describe('an organisation the one matcher keeps back is named nowhere', () => {
     expect(r.warnings.join(' ')).not.toMatch(/Home B|home-b/)
   })
 })
+
+// LIB5 K6 (p7D, 'LIB5, RULED'): the portal's public build says, by reason, how many entries the one matcher keeps back
+// for an amount, ask-first, leave-off or not-text: in the build's report and on the Hub's screen (/api/portal). Said, not
+// refused; counts only, never a name; never a key of the model.
+import { Hono } from 'hono'
+import { mountPortal } from '../../server/portal/routes.ts'
+const AMOUNT_LINE = 'Kept back from the public site, 1 entry: its title states an amount of money.'
+describe('the public build says what the one matcher keeps back, by reason', () => {
+  it('in the build report and in /api/portal, by count only; never in the model or a written file', async () => {
+    const dir = fresh(true)
+    const m = (await buildPortalModel(dir, { view: 'public', now: PORTAL_NOW }))!
+    expect(JSON.stringify(m)).not.toMatch(/Kept back from the public site|keptBack/)
+    const { r, out } = await site(dir)
+    expect(r.warnings).toContain(AMOUNT_LINE)
+    expect(everyFile(out)).not.toMatch(/Kept back from the public site/)
+    const app = new Hono(); mountPortal(app, { repo: dir, now: () => PORTAL_NOW })
+    const body = JSON.parse(await (await app.request('/api/portal')).text())
+    expect(body.keptBack).toEqual([AMOUNT_LINE])
+  })
+  it('nothing kept back: no line, no key', async () => {
+    const dir = fresh(false)
+    const { r } = await site(dir)
+    expect(r.warnings.join(' ')).not.toMatch(/Kept back from the public site/)
+    const app = new Hono(); mountPortal(app, { repo: dir, now: () => PORTAL_NOW })
+    expect(JSON.parse(await (await app.request('/api/portal')).text()).keptBack).toBeUndefined()
+  })
+})
