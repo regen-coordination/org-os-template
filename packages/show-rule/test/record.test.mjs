@@ -153,3 +153,16 @@ test('a title or summary that is not plain text keeps the record back, with its 
   assert.equal(recordProblem({ title: 'A walk' }, { finder: null }), null, 'no summary is no problem');
   assert.notEqual(KEPT_NOT_TEXT, KEPT_NAMED);
 });
+
+// LIB4 (3) / lead G (p7D, 'LIB4, RULED'): an ask-first caveat keeps the record back whatever its public_use; caveatOf (what
+// a portal draws) is not changed.
+import { caveatOf } from '@org-os/show-rule';
+
+test('an ask-first caveat keeps the record back whatever its public_use', () => {
+  for (const public_use of ['reviewed-for-explanation', 'source-linked-unreviewed', undefined]) {
+    const record = { title: 'A rain garden', public_use, caveat: 'Ask the keepers before sharing the courtyard address.' };
+    assert.equal(recordProblem(record, { finder: null }), KEPT_ASK_FIRST, String(public_use));
+  }
+  assert.equal(recordProblem({ title: 'A rain garden', public_use: 'reviewed-for-explanation', caveat: 'Read with care.' }, { finder: null }), null);
+  assert.equal(caveatOf({ title: 'A rain garden', public_use: 'reviewed-for-explanation', caveat: 'Ask the keepers first.' }), null, 'caveatOf unchanged');
+});
