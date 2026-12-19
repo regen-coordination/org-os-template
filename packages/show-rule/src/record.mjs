@@ -4,6 +4,7 @@
 // the library hands it the people list's finder (private-fields.mjs nameFinder). A reason never says what it found.
 
 /** Why: a name on the people list, a handle or a never-show word, in the title, the summary or the body. */
+export const KEPT_AMOUNT = 'stub';
 export const KEPT_NAMED = 'it names somebody on the people list, a handle or a word that must never show';
 
 /** The texts of a record that are read, in their order. */

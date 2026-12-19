@@ -26,3 +26,24 @@ test('the reason never holds the words it found', () => {
 test('without the people list\'s finder there is no verdict: it throws, never passes', () => {
   assert.throws(() => recordProblem({ title: 'A walk' }, {}), /finder/);
 });
+
+// Amounts (L3 point 2): an amount in the title keeps the record back (statesAmount, the show rule's one amount rule). Read
+// in every plane, so the verdict is asked with `finder: null` where names were read elsewhere (the caller says so); only a
+// finder left out entirely throws.
+import { KEPT_AMOUNT } from '@org-os/show-rule';
+
+test('an amount in the title keeps the record back', () => {
+  assert.equal(recordProblem({ title: 'A 50,000 EUR grant for the commons' }, { finder }), KEPT_AMOUNT);
+  assert.equal(recordProblem({ title: 'Raised $12k for seeds' }, { finder }), KEPT_AMOUNT);
+  assert.equal(recordProblem({ title: 'A field guide', summary: 'It cost 300 EUR to print.' }, { finder }), null, 'the rule reads titles');
+});
+
+test('with finder: null names are not read here, and amounts still are', () => {
+  assert.doesNotThrow(() => recordProblem({ title: 'With Marisol Quintero' }, { finder: null }));
+  assert.equal(recordProblem({ title: 'With Marisol Quintero' }, { finder: null }), null);
+  assert.equal(recordProblem({ title: 'A 50,000 EUR grant' }, { finder: null }), KEPT_AMOUNT);
+});
+
+test('the amount reason holds no amount', () => {
+  assert.doesNotMatch(KEPT_AMOUNT, /\d|EUR|\$/);
+});
