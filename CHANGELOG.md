@@ -42,6 +42,10 @@ Changed, on purpose (it stops a publish that worked):
 - **Export's report adds up** (item 6). It gains `counts` (`canon`, `goes`, `stays`, and `goes + stays = canon`, or
   export refuses) and `stays`: what stays home, by kind and reason, never by title; source cards and public-use
   boundaries are counted as control data, never published. Before, they were in no list.
+- **A plane's rows follow its publish selection** (item 8). In a public plane `data/*.yaml` is a public repository's
+  file, so the bridge writes a row only for what `publish` selects, cut to the plane's public fields, as its pages; the
+  plain `bridge()` handed no selection writes no row and says so (`report.rows`). In a private library and a canon
+  rows are written as before.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

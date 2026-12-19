@@ -26,7 +26,7 @@ import { selectPublic } from './gate.mjs';
 // passes, cut to the plane's public fields. Elsewhere the page branch writes nothing and says why, once; rows are unchanged.
 export const PAGES_PRIVATE = 'This library is private: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
 export const PAGES_CANON = 'This instance is a canon: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
-export const ROWS_NO_SELECTION = 'stub';
+export const ROWS_NO_SELECTION = 'No row was written: in a public plane a row in data/*.yaml is written only for what the publish selection passes, which the bridge command asks (org-os-kms bridge).';
 export const PAGES_NO_SELECTION = 'No site page was written: in a public plane a page is written only for what the publish selection passes, which the bridge command asks (org-os-kms bridge).';
 
 // Upsert many objects into one registry file: read once, upsert each by id, write once.
@@ -157,6 +157,14 @@ export function bridge(ctx) {
     }
     // A consented claim is ReFi DAO's record about a node: cut to its allow-list, never the whole object (contact, claimed_by,
     // notes, the consent date and superseded_by stay home). Same cut as the record, the static API and the pages.
+    // In a public plane a row is a publish too (L2 item 8): data/*.yaml is a public repository's file, so a row is written
+    // only for what the publish selection passes, cut to the plane's public fields. Asked last, as on the page branch, so a
+    // more particular reason (not reviewed, visibility) is the one said. Elsewhere rows are as they were.
+    if (role === 'public') {
+      if (!(ctx.selected instanceof Set)) { report.rows = ROWS_NO_SELECTION; continue; }
+      if (!ctx.selected.has(ref)) { report.withheld.push({ schema, title: object.title, reason: 'not in the publish selection' }); continue; }
+      row = carryClaim(object, publicEntryFor(schema, row, policy));
+    }
     if (isClaim(object)) row = claimView(row, config.publish?.claim_publisher, schema);
     if (!byRegistry.has(registry)) byRegistry.set(registry, []);
     byRegistry.get(registry).push({ schema, object: row, ref, registry });

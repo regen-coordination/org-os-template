@@ -53,7 +53,9 @@ test('NO PACK: publish produces the core surface and nothing else; pack types ar
 
 test('PACK, NOT OPTED IN: the pack loads and bridges, but its types do not publish', async () => {
   const dir = instance({ extensions: ['org-os-territory'] }); const log = [];
-  const b = await OPS.bridge.run({ dir, config: (await import('../src/config.mjs')).loadKmsConfig(dir) });
+  // L2 item 8: in a plane rows follow the publish selection, which leaves out a pack type not opted in; the rows of every
+  // bound type are written where the library keeps them all, as a private library (or its canon) does.
+  const b = await OPS.bridge.run({ dir, config: { ...(await import('../src/config.mjs')).loadKmsConfig(dir), planes: undefined } });
   assert.equal(b.ok, true, JSON.stringify(b.report));
   assert.match(readFileSync(join(dir, 'data', 'territorial-units.yaml'), 'utf8'), /Plana de Vic/);
   assert.match(readFileSync(join(dir, 'data', 'data-streams.yaml'), 'utf8'), /Unitats de paisatge/);

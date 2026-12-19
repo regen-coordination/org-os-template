@@ -129,7 +129,8 @@ test('closing writes a site page only for a reviewed entry that may be shown, an
   assert.deepEqual(report.errors, []);
   assert.deepEqual(pages(dir), ['reviewed']);
   assert.deepEqual(Object.fromEntries(step(report, 'bridge').report.withheld.map((w) => [w.title, w.reason])),
-    { Drafted: 'not reviewed', Marked: 'not reviewed', Silent: 'no public use that is published', Inside: 'internal-only' });
+    // L2 item 8: in a plane a row follows the publish selection, so the library's own card (not opted in) is left too
+    { Drafted: 'not reviewed', Marked: 'not reviewed', Silent: 'no public use that is published', Inside: 'internal-only', probe: 'not in the publish selection' });
 });
 
 test('a page already there is left as it is: closing deletes nothing and rewrites no unreviewed one', async () => {

@@ -1,6 +1,6 @@
 // A site page the bridge writes is a publish (LIBRARY.md section 3, row 1): only in a public plane, and only for what the
 // publish selection (selectPublic) passes, cut to the plane's public fields. In a private library and in a canon the page
-// branch writes nothing and says why; the rows in data/*.yaml are written as before in every role.
+// branch writes nothing and says why; there its rows in data/*.yaml are written as before (in a plane they follow the selection too: bridge-rows.test.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -58,5 +58,7 @@ test("a public plane through the plain bridge function, with no selection handed
   const res = bridge({ dir, config: (await import("../src/config.mjs")).loadKmsConfig(dir) });
   assert.deepEqual(pages(dir), []);
   assert.match(res.report.pages, /publish selection/);
-  assert.deepEqual(rows(dir).map((r) => r.title), ["A Field Guide"]);
+  // L2 item 8: in a plane a row is a publish too, so with no selection none is written either
+  assert.equal(fs.existsSync(path.join(dir, "data", "resources.yaml")), false);
+  assert.match(res.report.rows, /publish selection/);
 });

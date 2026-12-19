@@ -192,8 +192,11 @@ test('a public resource whose related names a matching-only and a private need l
   const api = JSON.parse(readFileSync(join(dir, 'public', 'api', 'resource.json'), 'utf8'));
   assert.equal('related' in api.items[0], false);
   assert.deepEqual(api.items[0].related_concepts, kept);
+  // L2 item 8: in a plane the row is cut to the plane's public fields (publicEntryFor), as its pages are; neither ref field
+  // is among them, so the row carries no ref at all (the file check above holds that no slug reached any file).
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
-  assert.deepEqual(rows[0].related, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
+  assert.equal('related' in rows[0], false);
+  assert.equal('related_concepts' in rows[0], false);
 });
 
 // Round 3: the scrub is by VALUE. A field nobody listed (superseded_by, supersedes, parent, see_also, a nested object) reaches toRecord,
