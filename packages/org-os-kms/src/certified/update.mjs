@@ -36,6 +36,8 @@ export function buildUpdateRecord(signal, { subject, createdAt }) {
   return record;
 }
 
+export const CERTIFIED_NAMES_NOT_READ = 'stub'; // (S3, red)
+
 /** → { eligible: true } or { eligible: false, reason }. The signal is the node's own update, with the node's yes or the node's own authorship. */
 function eligibility(object, config) {
   if (!shownUnmarked(object, config, 'signal')) return { reason: 'not reviewed: a Certified update has no place for the mark' };
