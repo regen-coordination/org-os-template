@@ -130,6 +130,11 @@ Changed, on purpose (it stops a publish that worked):
   the bridge, `BRIDGE_CANON_NOT_FOUND`); a dry run plans and says names were not read. `ORG_OS_KMS_CANON` names a canon's
   real path for a copy of a plane that sits where `planes.canon_dir` cannot reach it (the Hub sets it for the one run in
   its copy); the canon must still name the plane, and the report's `regate.canon` says the variable named it.
+- **The Hub's Close and publish reads the plane's canon, as its screen does** (LIB4 lead E). Close and publish runs kms in a
+  copy of the library in the Hub's own folder, where a plane's relative `planes.canon_dir` reaches no canon, so the copy
+  read no people file. The Hub now finds the canon from the library itself, as the screen does, and names its real path
+  in `ORG_OS_KMS_CANON` for the copy's two kms runs only (closing and publish). What the screen shows and what Close and
+  publish writes are the same selection.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

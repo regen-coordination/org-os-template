@@ -3,7 +3,7 @@
  *  run, so what the publication screen SHOWS and what Close and publish WRITES are the same selection: here a people list,
  *  named after the export, keeps one entry back in both. Real clone, temporary folders, no network; invented names only. */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { parseDocument, stringify } from 'yaml'
@@ -40,6 +40,8 @@ beforeEach(async () => {
   writeFileSync(join(canon, 'data', 'kb', 'resource.yaml'), stringify({ entries: { guide: ok, walk: named } }))
   { const k = parseDocument(readFileSync(join(dir, 'kms.yaml'), 'utf8')); k.setIn(['planes'], { role: 'public', canon_dir: relative(dir, canon) }); writeFileSync(join(dir, 'kms.yaml'), k.toString()) }
   people([{ title: 'Somebody Else' }])
+  // The plane holds what the export writes and nothing else: the scaffold's own library files go first.
+  for (const f of readdirSync(join(dir, 'data', 'kb')).filter(f => f.endsWith('.yaml'))) rmSync(join(dir, 'data', 'kb', f))
   try { execFileSync(process.execPath, [join(REAL_REPO, 'packages/org-os-kms/src/cli.mjs'), 'export', '--dir', canon], { cwd: canon, stdio: 'pipe' }) }
   catch (e: any) { throw new Error(`export stopped: ${String(e.stdout ?? '').slice(0, 1500)} ${String(e.stderr ?? '').slice(0, 500)}`) } // eslint-disable-line @typescript-eslint/no-explicit-any
   // Named after the export: the plane holds the entry, and the canon's list now keeps it back.
