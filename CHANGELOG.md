@@ -46,6 +46,9 @@ Changed, on purpose (it stops a publish that worked):
   file, so the bridge writes a row only for what `publish` selects, cut to the plane's public fields, as its pages; the
   plain `bridge()` handed no selection writes no row and says so (`report.rows`). In a private library and a canon
   rows are written as before.
+- **`.well-known/knowledge.json` lists only selected source cards** (item 9). Its `sources` are built from what the
+  surface selected (the floors and the instance gate), not from the whole store: a card the gate refuses, or a held
+  one, is in no public file.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

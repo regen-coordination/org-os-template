@@ -32,7 +32,8 @@ test('projected entries, absolute @context, merged knowledge.json, allowlisted .
   assert.ok(pub('api/index.json').endpoints.some((e) => e.path === 'https://kc.example/api/resource.json'));
   const km = pub('.well-known/knowledge.json');
   assert.deepEqual(km.domains, [{ id: 'd1', name: 'D' }], 'generate:schemas shape preserved');
-  assert.deepEqual(km.sources.map((s) => s.title), ['Existing', 'S']);
+  // L2 item 9: a card is listed only when the surface selected it (items); S is only in the store, so it is not
+  assert.deepEqual(km.sources.map((s) => s.title), ['Existing']);
   assert.equal(km.did, 'did:plc:me');
   assert.deepEqual(km.exchange, { published_domains: ['xyz.regencoordination.kb.resource'], subscribed_domains: [] }, 'who this instance reads is not disclosed by default');
   assert.ok(existsSync(join(dir, 'public', '.well-known', 'dao.json')));
