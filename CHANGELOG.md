@@ -24,6 +24,9 @@ Changed, on purpose (it stops a publish that worked):
   public plane it writes a page only for what `publish` selects (the floors and the instance gate), cut to the plane's
   public fields: a field nobody declared public, `notes` and the like stay home, and an entry's `body` is on the page
   only where the plane names it in `publish.public_fields`. An entry with no `public_use` no longer gets a page.
+- **`articles` runs only in a public plane** (item 3). In a folder with no `kms.yaml`, in a private library and in a canon
+  it is refused, dry or not, before anything is read or written, in one sentence. A site that called it from its own
+  build adds a `kms.yaml` that says `planes: { role: public }` (with `instance`, `adapter: repo-data` and `target: .`).
 
 ### The portals engine 0.4.3 — 2026-12-19
 

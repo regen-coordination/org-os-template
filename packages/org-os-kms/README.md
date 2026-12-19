@@ -43,8 +43,10 @@ Every page kms writes for people speaks the house element set (tokens generated 
 
 ## A group's finished articles, as they are
 
-A site that already has articles can offer them to a commons without a library and without redrafting: `org-os-kms articles --out dist`, called by the site's own build, writes the plain
-files for them (`src/articles/articles.mjs`). An article goes out as its title, its summary, its subject and the address of its page; its text stays there. The group says the rest in `articles.yaml`:
+A site that already has articles can offer them to a commons without redrafting: `org-os-kms articles --out dist`, called by the site's own build, writes the plain
+files for them (`src/articles/articles.mjs`). It writes public files, so it runs only in a public plane: the site's folder says so in a `kms.yaml` of its own
+(`instance: <name>`, `adapter: repo-data`, `target: .`, `planes: { role: public }`). In a folder with no `kms.yaml`, in a private library and in a canon it is
+refused, dry or not, in one sentence, and writes nothing. An article goes out as its title, its summary, its subject and the address of its page; its text stays there. The group says the rest in `articles.yaml`:
 
 ```yaml
 name: A group's articles

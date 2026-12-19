@@ -9,6 +9,7 @@ import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
 import { siteAddressProblem } from '../static/site-address.mjs';
 import { writeStaticSurface } from '../static/surface.mjs';
+import { planeRole } from '../planes/role.mjs';
 
 const BY = 'org-os-kms articles';
 const LIST = 'api/written-by.json';
@@ -188,8 +189,25 @@ function outputOf(dir, outDir) {
 
 /** Write a group's articles as the plain files a commons reads.
  *  → { ok, refused: [a sentence each], report: { written, reviewed, unreviewed, reviewWithoutDay, leftOut, licences } } */
+// articles writes public files, so it runs only in a public plane (LIBRARY.md section 2): elsewhere it is refused, dry or not,
+// before anything is read or written.
+export const ARTICLES_NO_LIBRARY = "articles writes public files, which only a library's public plane does: this folder has no kms.yaml. Run it in the public plane (its kms.yaml says planes.role: public).";
+export const ARTICLES_PRIVATE = 'This library is private: it publishes nothing itself, articles included. Run articles in its public plane (its kms.yaml says planes.role: public).';
+function notAPlane(dir) {
+  const file = join(dir, 'kms.yaml');
+  if (!existsSync(file)) return ARTICLES_NO_LIBRARY;
+  let cfg;
+  try { cfg = yaml.load(readFileSync(file, 'utf8')); } catch { return 'kms.yaml cannot be read as YAML, so this folder is not known to be a public plane: articles writes nothing.'; }
+  let role;
+  try { role = planeRole(cfg); } catch (e) { return `${e.message}: articles writes nothing.`; }
+  if (role === 'public') return null;
+  return role === 'canon' ? `This instance is a canon: it publishes nothing itself, articles included. Run articles in its public plane (${cfg.planes.public.instance}).` : ARTICLES_PRIVATE;
+}
+
 export async function writeArticles({ dir = '.', outDir, config: name = 'articles.yaml', dry = false } = {}) {
   const refuse = (...refused) => ({ ok: false, refused, report: null });
+  const outside = notAPlane(dir);
+  if (outside) return refuse(outside);
   const { config: c, problems } = configOf(dir, name);
   const output = outputOf(dir, outDir);
   if (output.problem) problems.push(output.problem);

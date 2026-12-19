@@ -21,12 +21,13 @@ const ONE = post(['title: Soil first', 'description: Why soil comes first.', 'st
 const made = [];
 const folder = (name) => { const dir = mkdtempSync(join(tmpdir(), name)); made.push(dir); return dir; };
 after(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
-/** A folder with articles.yaml (JSON is YAML) and posts. */
+/** A folder with articles.yaml (JSON is YAML), a kms.yaml that makes it a public plane, and posts. */
 function site(posts = { 'soil.md': ONE }, config = {}, more = {}) {
   const dir = folder('kms-articles-');
   const all = { ...BASE, ...config };
   for (const k of Object.keys(all)) if (all[k] === undefined) delete all[k];
-  put(dir, { 'articles.yaml': JSON.stringify(all), ...Object.fromEntries(Object.entries(posts).map(([p, t]) => [`posts/${p}`, t])), ...more });
+  // articles runs only in a public plane (LIBRARY.md section 2): the folder is one on its own, unless a test writes its own kms.yaml.
+  put(dir, { 'articles.yaml': JSON.stringify(all), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', planes: SOLO_PLANE }), ...Object.fromEntries(Object.entries(posts).map(([p, t]) => [`posts/${p}`, t])), ...more });
   return dir;
 }
 const run = (dir, o = {}) => writeArticles({ dir, outDir: 'dist', ...o });
