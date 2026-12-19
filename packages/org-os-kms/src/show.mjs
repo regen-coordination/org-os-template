@@ -115,8 +115,9 @@ export function exportShowContext(root, canonConfig, objects = []) {
 }
 
 /** Why `object` stays home, or null. `shown` is what will go out of it (the caller's strip and field cut): names are read
- *  in every string of it (lead A). Without a finder here (no people file read) names are not asked, and the caller says
- *  why; every other point is asked all the same. */
+ *  in every string of it (lead A). The finder is handed as given (lead B): a context with `finder: null` (no people file
+ *  read, said by the caller) passes names and asks the rest; no context, or one that names no finder, throws. */
 export function mayShow(object, ctx, shown) {
-  return recordProblem(object, { finder: ctx?.finder ?? null, shown, leaveOff: ctx?.leaveOff ?? null });
+  if (!ctx || typeof ctx !== 'object') throw new TypeError('mayShow needs the show context (showContextFor or exportShowContext), with its finder or finder: null');
+  return recordProblem(object, { finder: ctx.finder, shown, leaveOff: ctx.leaveOff ?? null });
 }
