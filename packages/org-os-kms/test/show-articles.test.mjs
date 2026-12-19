@@ -83,3 +83,24 @@ test("an author as written goes, except a word the people file says never shows:
   assert.deepEqual(titles(dir), ["Seed keeping"]);
   assert.doesNotMatch(JSON.stringify(r), /Bluehollow|Reed beds/);
 });
+
+// LIB5 K5 (p7D, 'LIB5, RULED'), as lead E did for publish and the bridge: a plane that names a canon it cannot find
+// refuses a writing articles run (names would go unread); a dry run plans and says so; only planes.regate: false writes
+// with names unread, and says so.
+test("a plane whose canon is not found refuses a writing articles run, nothing written; dry says names were not read", async () => {
+  const dir = site({ planes: { role: "public", canon_dir: "../no-such-canon-here" } });
+  const r = await writeArticles({ dir, outDir: "dist" });
+  assert.equal(r.ok, false);
+  assert.match(r.refused.join(" "), /cannot find its canon/);
+  assert.equal(fs.existsSync(path.join(dir, "dist")), false);
+  const dry = await writeArticles({ dir, outDir: "dist", dry: true });
+  assert.equal(dry.ok, true, JSON.stringify(dry));
+  assert.equal(dry.report.names, ARTICLES_NAMES_NOT_READ);
+});
+test("planes.regate: false writes with names unread, and says so", async () => {
+  const dir = site({ planes: SOLO_PLANE });
+  const r = await writeArticles({ dir, outDir: "dist" });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.report.names, ARTICLES_NAMES_NOT_READ);
+  assert.equal(fs.existsSync(path.join(dir, "dist")), true);
+});
