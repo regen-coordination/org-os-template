@@ -6,6 +6,7 @@ import { statesAmount } from './private-fields.mjs';
 import { caveatOf } from './caveat.mjs';
 
 /** Why: a name on the people list, a handle or a never-show word, in the title, the summary or the body. */
+export const reviewMarkOf = () => null; // stub (L3 point 5, red)
 export const KEPT_NAMED = 'it names somebody on the people list, a handle or a word that must never show';
 
 /** Why: an amount in the title (statesAmount, the one amount rule; a title too long to read counts as one). */
