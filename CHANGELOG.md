@@ -15,7 +15,7 @@ The portals engine still asks for 0.2.1, unchanged.
 
 - **The one verdict on a library's record.** `recordProblem` and its six reasons (`KEPT_NAMED`, `KEPT_AMOUNT`,
   `KEPT_ASK_FIRST`, `KEPT_LEFT_OFF`, `KEPT_ASK_LEFT_OFF`, `KEPT_NOT_TEXT`), with `namesIn`, `fromElsewhere` and
-  `reviewMarkOf`, from the index. Pure: it reads no file; a reason never says what it found; a review is a mark, never
+  `reviewMarkOf` and `thingOf` (a record's addresses and accounts, as the leave-off rule reads them), from the index. Pure: it reads no file; a reason never says what it found; a review is a mark, never
   a reason.
 - **`isNoteKind` and `NOTE_KINDS`**: the six note kinds, as a record's collection names them or as a library's schema
   does.

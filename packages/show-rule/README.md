@@ -21,8 +21,8 @@ are read); currency words are a closed list.
 public plane, or null: a name on the people list, a handle or a word that must never show (`KEPT_NAMED`); a title stating
 an amount (`KEPT_AMOUNT`); a caveat that asks to be asked first (`KEPT_ASK_FIRST`); a group that asked to be left off, or
 may have (`KEPT_LEFT_OFF`, `KEPT_ASK_LEFT_OFF`); a title or summary that is not plain text (`KEPT_NOT_TEXT`). A reason
-never says what it found. It reads no file: the library hands it the people list's finder (`nameFinder`). Whether an
-entry was reviewed is a second answer, a mark (`reviewMarkOf`), never a reason to keep it back. `isNoteKind` and
+never says what it found. It reads no file: the library hands it the people list's finder (`nameFinder`). `thingOf` gives a record's addresses and
+accounts as the leave-off rule reads them. Whether an entry was reviewed is a second answer, a mark (`reviewMarkOf`), never a reason to keep it back. `isNoteKind` and
 `NOTE_KINDS` name the six note kinds in either edition's spelling. The leave-off rule reads a host's trailing dot as the
 same host; a port still counts. All of it from the index; the names exported by path are as in 0.2.1.
 
