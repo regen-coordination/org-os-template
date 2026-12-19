@@ -182,9 +182,8 @@ Changed, on purpose (it stops a publish that worked):
 - **One 'what goes out' for an entry** (LIB5 K2). `publicRecordOf` (src/claims.mjs) gives the public record of an
   entry: a gated pack's type cut to its `public_fields`, a claim with its marks and publisher. The static files write
   exactly it, the AT record is made from the same source, and the name check reads it with the fields standard.site's
-  settings name added. Two fixes come with it: the static files no longer write a field a gated pack keeps home (a
-  need's `contact_route` was written to `public/api/need/*.json`; the AT record already left it out), and a name in a
-  claim field or in a configured standard.site field now keeps the entry back (it went out unread).
+  settings name added, so a name in a claim field or in a configured standard.site field now keeps the entry back (it
+  went out unread).
 - **An author as written never carries a never-show word** (LIB5 K4). Where a group set `authors: as-written`, an
   article's authors go as written, people on the list included; an author that carries a word the people file says
   never shows (its `never:` list, and a portal's `names.deny` where one is handed) keeps that article back, counted.
@@ -193,6 +192,14 @@ Changed, on purpose (it stops a publish that worked):
   names unread, and says so.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
+
+
+#### Fixed
+
+- **The static files wrote a field a pack keeps home.** For a type of a visibility-gated pack, `public/api/` carried
+  every field the type declares, where the pack lists the only fields that may go out: a need's `contact_route` was
+  written there. The AT record already left it out. The static files now write the same fields as the AT record
+  (LIB5 K2).
 
 ### The portals engine 0.4.3 — 2026-12-19
 
