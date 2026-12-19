@@ -91,6 +91,10 @@ Changed, on purpose (it stops a publish that worked):
   one practice's public plane, 0 of 500 entries newly marked or held; one network library's canon, 419 newly marked
   Unreviewed and held from the mark-less surfaces (42 of them say a review maturity with no day); notes of the six kinds
   with no maturity written, 0 on both.
+- **The one matcher, the private-field count** (L3). A private field on an entry that goes (the floor's
+  `PRIVATE_FIELDS`, which every surface strips) is still stripped, and now counted: `publish` and `export` reports carry
+  `private_fields`, by field, how many of the entries that go carried it; never which entry and never the value, and
+  nothing where none did (`privateFieldCount`, `src/show.mjs`).
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

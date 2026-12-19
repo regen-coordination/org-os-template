@@ -24,7 +24,7 @@ import { cmp } from "./constants.mjs";
 import { loadConfig } from "../framework.mjs";
 import { loadInstanceGate, buildGateContext, applyGate } from "../gate.mjs";
 import { unreviewedFloor } from "../unreviewed.mjs";
-import { exportShowContext, mayShow } from "../show.mjs";
+import { exportShowContext, mayShow, privateFieldCount } from "../show.mjs";
 
 /** Refuse, loudly, to write anywhere that is not the commons instance. */
 export function assertCommonsTarget(root, outDir, commonsInstance = resolvePublicPlane({ root }).instance) {
@@ -203,6 +203,7 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
   for (const s of floorRejected) stay(kindOf(s.key), s.reason);
   const stays = [...tally].map(([k, count]) => { const [kind, reason] = k.split("\u0000"); return { kind, reason, count }; })
     .sort((a, b) => cmp(a.kind, b.kind) || cmp(a.reason, b.reason));
+  const privateFields = privateFieldCount(sel.selected.map((s) => s.object));
   const counts = { canon: Object.keys(kb.objects).length, goes: sel.selected.length, stays: stays.reduce((t, s) => t + s.count, 0) };
   if (counts.goes + counts.stays !== counts.canon)
     throw new Error(`export-commons: the report does not add up: ${counts.canon} in the canon, ${counts.goes} going, ${counts.stays} staying`);
@@ -216,6 +217,8 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
     counts,
     stays,
     ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}),
+    // A private field is stripped, the rest exported, and counted here by field (L3 point 6).
+    ...(Object.keys(privateFields).length ? { private_fields: privateFields } : {}),
   };
 }
 

@@ -22,6 +22,7 @@ import { holdsPreview, PLANE_HOLDS_PREVIEW } from './planes/preview-folder.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
+import { privateFieldCount } from './show.mjs';
 import { asShown } from './unreviewed.mjs';
 import { loadSharedLexicons, cutToPublicFields } from './pack-publish.mjs';
 import { scrubUnpublishedRefs } from './visibility.mjs';
@@ -146,6 +147,8 @@ export const OPS = {
     // The one matcher (src/show.mjs): how many it kept back, by reason, never which; and where names were not read here.
     if (sel.kept?.length) { const by = {}; for (const k of sel.kept) by[k.reason] = (by[k.reason] || 0) + 1; report.kept_back = by; }
     if (sel.names) report.names = sel.names;
+    // A private field is stripped, the rest published, and counted here by field (L3 point 6).
+    { const pf = privateFieldCount(candidates.map((c) => c.object)); if (Object.keys(pf).length) report.private_fields = pf; }
     if (sel.leave_off) report.leave_off = sel.leave_off;
     if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims || sel.withheld?.unreviewed) report.withheld = { ...(sel.withheld.unreviewed ? { unreviewed: sel.withheld.unreviewed } : {}), ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
     if (sel.gated) {

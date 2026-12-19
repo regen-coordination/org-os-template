@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { recordProblem } from '../../show-rule/src/record.mjs';
 import { leaveOffOf } from '../../show-rule/src/leave-off.mjs';
+import { PRIVATE_FIELDS } from '../../show-rule/src/floor.mjs';
 import { fromElsewhere } from './origin.mjs';
 import { nameFinder, namesOf, handlesOf } from '../../show-rule/src/private-fields.mjs';
 import { loadConfig } from './framework.mjs';
@@ -63,7 +64,13 @@ export const previewLeaveOffNote = (n) => n === 0
   ? 'No leave-off list was read. Every entry here is the library\'s own.'
   : `No leave-off list was read. ${n} ${n === 1 ? 'entry here is' : 'entries here are'} from other groups: publishing or exporting ${n === 1 ? 'it' : 'them'} needs one named (kms.yaml publish.leave_off).`;
 
-export const privateFieldCount = () => ({}); // stub (L3 point 6, red)
+/** The private-field count (L3 point 6): by field, how many of these entries carry one of the floor's private fields
+ *  (the show rule's PRIVATE_FIELDS), which every surface strips. Never which entry, never the value; {} where none do. */
+export function privateFieldCount(objects) {
+  const by = {};
+  for (const o of objects) for (const k of PRIVATE_FIELDS) if (o && Object.hasOwn(o, k)) by[k] = (by[k] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(by).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
 export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
 
 /** The show context of one library directory and its config, for selectPublic: a canon or a private library reads its own
