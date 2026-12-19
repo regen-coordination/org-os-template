@@ -29,7 +29,8 @@ the display name on the account's ordinary profile (`app.bsky.actor.profile`). T
 holder typed: it is checked by the names list and the amount rule like every word the page draws, and the page and the
 build say, once, that it is named from it. Where both are there, the organisation's profile names the page; no handle
 and no description of the ordinary profile is read, and only its record at `self`. A name, either kind's, is drawn
-without the characters nobody sees, and one made of nothing else is no name.
+without the characters that turn or hide what is around them (joiners kept), and
+one of nothing seen is no name.
 
 `names.txt` holds one name or @handle a line that nothing the build writes may show. It stays on this machine and is never
 copied into the build. A group with no people file writes it by hand: the names of the people its notes or pages

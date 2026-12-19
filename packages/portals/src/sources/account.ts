@@ -9,7 +9,7 @@
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../model.ts'
-import { inFileNames, withoutUnseen } from '../showRule.ts'
+import { inFileNames, withoutReorders, withoutUnseen } from '../showRule.ts'
 import { PortalConfigError } from '../errors.ts'
 import { hostRefusal } from '../browserReader.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
@@ -102,7 +102,7 @@ async function openAccount(did: string, deps: AccountDeps) {
     return { records, ...(typeof body.cursor === 'string' && body.cursor !== '' ? { cursor: body.cursor } : {}) }
   }
   // only an organisation's account, under the name its own record gives: a person's account and any handle stay off the page
-  // a name of nothing but characters nobody sees is no name, an organisation's as an ordinary one's (0.4.3, p7D's lead 3)
+  // a name of nothing seen (withoutUnseen) is no name, an organisation's as an ordinary one's (0.4.3, p7D's lead 3)
   const named = async (collection: string, keys: string[]) => { const v = (await list(collection, 1)).records[0]?.value; return keys.map(k => v?.[k]).find((x): x is string => typeof x === 'string' && withoutUnseen(x).trim() !== '')?.trim() }
   const organisation = await named(`${NETWORK}.profile`, ['name']) ?? await named('app.certified.actor.organization', ['displayName', 'name'])
   let name = organisation
@@ -135,8 +135,8 @@ async function openAccount(did: string, deps: AccountDeps) {
     return { records: out.slice(0, max), more: cursor !== undefined }
   }
   const kind: 'organisation' | 'ordinary' | 'held' | 'none' = organisation ? 'organisation' : ordinaryNamed ? 'ordinary' : held ? 'held' : 'none'
-  // drawn without the characters nobody sees, which can turn or hide what is around them (p7D's lead 3)
-  return { bad, host, ask, list, upTo, reader, member: { name: withoutUnseen(name).trim(), did }, kind }
+  // drawn without the characters that turn or hide what is around them, joiners kept (p7D's lead 3, corrected)
+  return { bad, host, ask, list, upTo, reader, member: { name: withoutReorders(name).trim(), did }, kind }
 }
 
 /** Which profile names the account, read as a build of its own page reads it (0.4.3, Q21 x Explore): an organisation's, its

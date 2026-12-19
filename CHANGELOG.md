@@ -25,8 +25,9 @@ Changed:
   say once that the page is named from the ordinary profile. A page of an organisation's account is byte for byte as in
   0.4.2, and asks nothing of the ordinary profile. Only the ordinary profile's record at `self` is read: a stray second
   record never names a page.
-- **A name is drawn without the characters nobody sees**, an organisation's as an ordinary profile's: an account's name
-  is drawn without zero-width, joining and direction-turning characters, and a name of nothing else is no name. A page
+- **A name is drawn without the characters that turn or hide what is around them**, an organisation's as an ordinary
+  profile's: an account's name is drawn without direction-turning and control characters (joiners and selectors, which
+  scripts and emoji need, are kept), and a name of nothing seen is no name. A page
   moves only where its account's name holds one. The same holds for the members' names an index draws from their own
   profiles, org-os's or a Certified organisation's: one of nothing else is no name, and the roster's name is drawn.
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
