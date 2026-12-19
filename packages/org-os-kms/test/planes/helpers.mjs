@@ -59,3 +59,14 @@ export function readTree(dir, base = dir, out = {}) {
 // A public plane publishing on its own (planes.regate: false): the setting of the tests about how publishing works, since a
 // library with no plane role publishes nothing itself (LIBRARY.md section 2). Every run of it says so in its report.
 export const SOLO_PLANE = { role: 'public', canon: 'a-canon', regate: false };
+
+/** Names an empty leave-off list (a list of nobody) for a library that holds entries from elsewhere and is not testing the
+ *  list (L3 point 4: such a library publishes and exports only with one named). The file sits outside the library's folder,
+ *  as a public plane's must. Returns `dir`. */
+export function withEmptyLeaveOff(dir) {
+  const list = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'leave-off-')), 'leave-off.json');
+  fs.writeFileSync(list, JSON.stringify({ dids: [] }));
+  const p = path.join(dir, 'kms.yaml'); const c = yaml.load(fs.readFileSync(p, 'utf8'));
+  fs.writeFileSync(p, yaml.dump({ ...c, publish: { ...(c.publish ?? {}), leave_off: list } }));
+  return dir;
+}

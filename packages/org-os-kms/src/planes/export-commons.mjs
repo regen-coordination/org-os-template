@@ -109,8 +109,9 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
   // (an import cannot be made here), and publish.unreviewed. Refused before anything is minted or written.
   const canonConfig = loadConfig(root) ?? {};
   if (canonConfig.publish?.gate && typeof gate !== "function") throw new Error(EXPORT_GATE_NOT_LOADED);
-  // The one matcher reads the canon's own people file; an export with none named is refused (src/show.mjs).
-  const show = exportShowContext(root, canonConfig);
+  // The one matcher reads the canon's own people file; an export with none named is refused, and so is one from a canon
+  // holding entries from elsewhere with no leave-off list named (src/show.mjs). Read only: nothing is minted yet.
+  const show = exportShowContext(root, canonConfig, Object.values(loadKb(path.join(root, "data", "kb")).objects));
   // The public plane is the canon's declaration (kms.yaml planes.public), never a constant here.
   // Resolved only for what the caller did not pass: an explicit outDir still has to prove, by its
   // own kms.yaml, that it is the instance the canon names.
@@ -214,6 +215,7 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
     mintedFiles,
     counts,
     stays,
+    ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}),
   };
 }
 

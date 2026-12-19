@@ -137,6 +137,7 @@ export const OPS = {
     try { sel = await selectPublic({ dir, config, all }); }
     catch (e) {
       if (e?.code === 'PEOPLE_FILE') return { ok: false, report: { dry, refused: 'people-file', reason: `${e.message}. Nothing was published.` } };
+      if (e?.code === 'LEAVE_OFF') return { ok: false, report: { dry, refused: 'leave-off', reason: `${e.message}.` } };
       if (e?.code !== 'CANON_CONTROL_DATA') throw e;
       return { ok: false, report: { dry, refused: 'canon-control-data', errors: e.errors, reason: 'this knowledge base holds source-system cards or public-use boundaries that are malformed, so publish cannot tell what it may publish; fix them (the errors name each one) and run publish again.' } };
     }
@@ -145,6 +146,7 @@ export const OPS = {
     // The one matcher (src/show.mjs): how many it kept back, by reason, never which; and where names were not read here.
     if (sel.kept?.length) { const by = {}; for (const k of sel.kept) by[k.reason] = (by[k.reason] || 0) + 1; report.kept_back = by; }
     if (sel.names) report.names = sel.names;
+    if (sel.leave_off) report.leave_off = sel.leave_off;
     if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims || sel.withheld?.unreviewed) report.withheld = { ...(sel.withheld.unreviewed ? { unreviewed: sel.withheld.unreviewed } : {}), ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
     if (sel.gated) {
       const by_reason = {}; for (const r of sel.rejected) by_reason[r.reason] = (by_reason[r.reason] || 0) + 1;
@@ -293,8 +295,8 @@ export const OPS = {
   // publish.plan: what `close` runs in place of `publish`. It only plans: `publish` run dry, with publish.apply put aside and a
   // client that cannot be made, so no setting or password makes closing send. A canon or a private library has nothing to plan (neither publishes);
   // that is a step not run, with the reason, not a failure. So is one whose
-  // record of what is published is another account's, or whose people file is not on this machine: closing sends nothing, so it
-  // only says so.
+  // record of what is published is another account's, or whose people file or leave-off list is not on this machine: closing
+  // sends nothing, so it only says so.
   'publish.plan': { kind: 'exec', write: true, run: async (ctx) => {
     const dir = ctx.dir || '.';
     const config = ctx.config || (ctx.config = loadKmsConfig(dir));
@@ -306,11 +308,13 @@ export const OPS = {
     if (plan.refused === 'private-library') {
       try { await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) }); }
       catch (e) {
+        // The control data was read before the one matcher: a people file that can't be read is the step not run, as above.
+        if (e?.code === 'PEOPLE_FILE' || e?.code === 'LEAVE_OFF') return { ok: true, notRun: plan.reason };
         if (e?.code !== 'CANON_CONTROL_DATA') throw e;
         return { ok: false, report: { plan: { dry: true, refused: 'canon-control-data', errors: e.errors, reason: 'this knowledge base holds source-system cards or public-use boundaries that are malformed; fix them (the errors name each one).' } } };
       }
     }
-    if (['canon', 'private-library', 'other-account-record', 'people-file'].includes(plan.refused)) return { ok: true, notRun: plan.reason };
+    if (['canon', 'private-library', 'other-account-record', 'people-file', 'leave-off'].includes(plan.refused)) return { ok: true, notRun: plan.reason };
     if (!ok) return { ok, report: { plan } };
     const { candidates } = await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) });
     const notes = [];

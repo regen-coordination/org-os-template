@@ -67,6 +67,15 @@ Changed, on purpose (it stops a publish that worked):
 - **The one matcher, the ask-first caveat** (L3). An entry whose caveat asks to be asked first (the show rule's
   `ASK_FIRST`) stays home, counted, at export and at publish in every plane. A long caveat is no reason: a library's page
   shows its caveat whole (the 280 cut is a card's).
+- **The one matcher, the leave-off list** (L3). Who asked to be left off is read at export and at publish in every plane:
+  `ORG_OS_NETWORK_LEAVE_OFF` first, else the file `kms.yaml publish.leave_off` names (relative to the library; in a public
+  plane it must sit outside the plane's folder). An entry known by a listed account or site (its `url`, a web-address
+  `source_lineage`, `sourceUri`/`viaUri`, its `did`/`account`) stays home; one near a listed site stays home as well,
+  counted apart. A list named and unreadable refuses. **Changed for callers:** with no list named, a publish in a public
+  plane or an export from a canon whose store holds any entry from elsewhere (a `sourceUri` that is not an `at://` record
+  of the library's own account: `src/origin.mjs`, the page's "from a peer" line) is refused in one sentence; an empty list
+  (`{"dids": []}`) is enough. Where every entry is the library's own, the report says no list was read. A private library's
+  selection (the steward's preview) draws without a list, and closing says its publish step did not run.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

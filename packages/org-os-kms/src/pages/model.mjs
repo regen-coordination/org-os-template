@@ -14,6 +14,7 @@ import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown
 import { labelFor, kindLabel, MATURITY_MARK, CAVEATS, glyphFor, publicUseWord } from './labels.mjs';
 // the map's age words ("10 min", "2 h", "3 d"): one clock vocabulary across the house. This module is loaded only
 // with the pages, which draw anyway (R-38), so reaching the map package here costs nothing vendored alone.
+import { fromElsewhere, didOf } from '../origin.mjs';
 import { age } from '../house/fedmap.mjs';
 
 const BROKEN_FIX = 'No entry with this name. Fix the reference or publish the entry.';
@@ -29,7 +30,6 @@ const oneLine = (s) => { const t = s.replace(/\s+/g, ' ').trim(); return t.lengt
 const scalar = (v) => ['string', 'number', 'boolean'].includes(typeof v);
 const safeHttp = (u) => { if (typeof u !== 'string') return null; try { const p = new URL(u).protocol; return p === 'http:' || p === 'https:' ? u : null; } catch { return null; } };
 const hostOf = (u) => { try { return new URL(u).host; } catch { return null; } };
-const didOf = (uri) => uri.slice('at://'.length).split('/')[0];
 
 export function buildCommons({ items, allItems = items, manifest, config = {}, knowledge = null, reads = {}, now, mode = 'public' }) {
   const preview = mode === 'preview';
@@ -63,7 +63,7 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     });
     const url = safeHttp(o.url) ?? safeHttp(o.sourceUri);
     let origin = null;
-    if (typeof o.sourceUri === 'string' && o.sourceUri && !(o.sourceUri.startsWith('at://') && didOf(o.sourceUri) === ownDid)) {
+    if (fromElsewhere(o, config, ownDid)) {
       const did = o.sourceUri.startsWith('at://') ? didOf(o.sourceUri) : null;
       const conn = (config.connectors || []).find((c) => (did && c.config?.peers?.includes(did)) || (c.config?.base_url && o.sourceUri.startsWith(c.config.base_url)));
       const rd = reads?.[conn?.name] ?? reads?.[did] ?? null;

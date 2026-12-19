@@ -84,10 +84,14 @@ export async function selectPublic({ dir, config, all }) {
   const gated = gate ? applyGate(gate, floor, buildGateContext(all)) : { passed: floor, rejected: [] };
   // The one matcher, asked last (src/show.mjs): what it keeps back is counted in `kept` by reason; `names` says where no
   // people file was read here. A people file named and not read refuses: nobody could tell what it would keep back.
-  const show = showContextFor(dir, config);
+  const show = showContextFor(dir, config, all.map((it) => it.object));
   if (show.problem) throw Object.assign(new Error(show.problem), { code: 'PEOPLE_FILE' });
+  // The leave-off list refuses where things leave: in a public plane (its publish, and the bridge's pages and rows that read
+  // this selection). A canon or a private library publishes nothing; its preview is the steward's own view, which draws
+  // without a list, and its export reads the list itself (src/show.mjs exportShowContext).
+  if (show.leaveOffProblem && planeRole(config) === 'public') throw Object.assign(new Error(show.leaveOffProblem), { code: 'LEAVE_OFF' });
   const kept = []; const candidates = [];
   for (const it of gated.passed) { const why = mayShow(it.object, show); if (why) kept.push({ slug: slugFromRef(it.ref), reason: why }); else candidates.push(it); }
-  const shown = { kept, ...(show.line ? { names: show.line } : {}) };
+  const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}) };
   return { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
 }

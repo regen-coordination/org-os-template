@@ -4,7 +4,11 @@
 // and floor, and by articles over each article. Names are read with the canon's people file (portal.people): at export,
 // and at publish in a plane that finds its canon; the file never sits in a plane. Nothing here writes, sends or says a
 // name; a reason is the show rule's, which never says what it found.
+import fs from 'node:fs';
+import path from 'node:path';
 import { recordProblem } from '../../show-rule/src/record.mjs';
+import { leaveOffOf } from '../../show-rule/src/leave-off.mjs';
+import { fromElsewhere } from './origin.mjs';
 import { nameFinder, namesOf, handlesOf } from '../../show-rule/src/private-fields.mjs';
 import { loadConfig } from './framework.mjs';
 import { readPeopleFile } from './people.mjs';
@@ -16,13 +20,55 @@ export const EXPORT_NO_PEOPLE = 'This canon names no people file (kms.yaml porta
 export const NAMES_AT_EXPORT_ONLY = 'names were read at export only: this plane does not re-gate (planes.regate is false), so it never reads its canon\'s people file';
 
 /** The finder over a people file as the library read it ({ people, never }). */
-export const NO_LEAVE_OFF = 'stub';
+/** Said where no leave-off list was read and none is needed. */
+export const NO_LEAVE_OFF = 'no leave-off list was read: every entry here is the library\'s own';
+const LIST_MAX = 1024 * 1024;
+const unreadable = (what) => `the leave-off list can’t be read, or is not one, so nothing was ${what}`;
+const planeListInside = (what) => `a public plane's leave-off list (kms.yaml publish.leave_off) must sit outside its folder, which is a public repository, so nothing was ${what}`;
+/** Refused: the store holds entries from elsewhere and no list says who asked to be left off. */
+export const leaveOffNeeded = (n, what) => `This library holds ${n} ${n === 1 ? 'entry' : 'entries'} from other groups and names no leave-off list (kms.yaml publish.leave_off, or ORG_OS_NETWORK_LEAVE_OFF), so nothing was ${what}: what came from elsewhere is read against who asked to be left off first. A list of nobody is {"dids": []}`;
+const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
+
+/** The leave-off list in force, judged: ORG_OS_NETWORK_LEAVE_OFF first (the Hub's own, outside every repository), else the
+ *  file kms.yaml publish.leave_off names, relative to the library, which in a public plane must sit outside its folder (a
+ *  canon is private and may hold it). Named and not read, it refuses. None named: where `objects` holds any entry from
+ *  elsewhere (src/origin.mjs) it refuses; otherwise it says no list was read. `what` ends the sentences ('published',
+ *  'exported'). Returns { leaveOff, line } or { problem }. */
+export function leaveOffFor(dir, config, objects, what) {
+  const named = process.env.ORG_OS_NETWORK_LEAVE_OFF;
+  let file;
+  if (typeof named === 'string' && named !== '') file = path.resolve(named);
+  else if (config?.publish?.leave_off !== undefined) {
+    const rel = config.publish.leave_off;
+    if (typeof rel !== 'string' || rel === '') return { problem: unreadable(what) };
+    file = path.resolve(dir, rel);
+    if (planeRole(config) === 'public') {
+      const at = real(file) ?? path.join(real(path.dirname(file)) ?? path.dirname(file), path.basename(file));
+      const home = real(dir) ?? path.resolve(dir);
+      if (at === home || at.startsWith(home + path.sep)) return { problem: planeListInside(what) };
+    }
+  } else {
+    const n = objects.filter((o) => fromElsewhere(o, config)).length;
+    return n ? { problem: leaveOffNeeded(n, what) } : { leaveOff: null, line: NO_LEAVE_OFF };
+  }
+  try {
+    const st = fs.statSync(file);
+    if (st.isFile() && st.size <= LIST_MAX) { const list = leaveOffOf(JSON.parse(fs.readFileSync(file, 'utf8'))); if (list) return { leaveOff: list }; }
+  } catch { /* the one sentence below */ }
+  return { problem: unreadable(what) };
+}
+
 export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
 
 /** The show context of one library directory and its config, for selectPublic: a canon or a private library reads its own
  *  people file; a plane reads its canon's, where it finds its canon, and with regate: false reads none and says so.
  *  → { finder } | { finder: null, line? } | { problem } */
-export function showContextFor(dir, config) {
+export function showContextFor(dir, config, objects = []) {
+  const names = namesContextFor(dir, config);
+  const lo = leaveOffFor(dir, config, objects, 'published');
+  return { ...names, ...(lo.problem ? { leaveOffProblem: lo.problem } : { leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) }) };
+}
+function namesContextFor(dir, config) {
   let home = dir, homeConfig = config;
   if (planeRole(config) === 'public') {
     if (config.planes?.regate === false) return { finder: null, line: NAMES_AT_EXPORT_ONLY };
@@ -37,15 +83,17 @@ export function showContextFor(dir, config) {
 }
 
 /** For export: the canon's own people file, required. Throws EXPORT_NO_PEOPLE where none is named. */
-export function exportShowContext(root, canonConfig) {
+export function exportShowContext(root, canonConfig, objects = []) {
   const read = readPeopleFile(root, canonConfig);
   if (!read) throw new Error(EXPORT_NO_PEOPLE);
   if (read.problem) throw new Error(`${read.problem}, so nothing was exported`);
-  return { finder: finderOf(read.file) };
+  const lo = leaveOffFor(root, canonConfig, objects, 'exported');
+  if (lo.problem) throw new Error(lo.problem);
+  return { finder: finderOf(read.file), leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) };
 }
 
 /** Why `object` stays home, or null. Without a finder here (no people file read) names are not asked, and the caller
  *  says why; every other point is asked all the same. */
 export function mayShow(object, ctx) {
-  return recordProblem(object, { finder: ctx?.finder ?? null });
+  return recordProblem(object, { finder: ctx?.finder ?? null, leaveOff: ctx?.leaveOff ?? null });
 }

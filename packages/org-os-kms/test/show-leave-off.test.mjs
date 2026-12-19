@@ -11,6 +11,7 @@ import path from "node:path";
 import yaml from "js-yaml";
 import { exportCommons } from "../src/planes/export-commons.mjs";
 import { OPS } from "../src/ops.mjs";
+import { selectPublic } from "../src/gate.mjs";
 import { fromElsewhere } from "../src/origin.mjs";
 import { NO_LEAVE_OFF } from "../src/show.mjs";
 import { KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF } from "../../show-rule/src/record.mjs";
@@ -95,4 +96,18 @@ test("publish in a plane: no list and an entry from elsewhere is refused; all it
   const mine = await publish(plane({ guide: own }));
   assert.equal(mine.ok, true, JSON.stringify(mine.report));
   assert.equal(mine.report.leave_off, NO_LEAVE_OFF);
+}));
+
+// Guards written with the fix (they pass on the stub too): the refusal is where things leave. A private library's selection
+// (the steward's own preview reads it) draws without a list, and closing there says its publish step did not run.
+test("a private library holding an entry from elsewhere and no list: its selection draws, closing says not run", () => withEnv(undefined, async () => {
+  const dir = plane({ guide: own, other });
+  setKms(dir, (c) => { const { planes: _p, ...rest } = c; return rest; });
+  const config = yaml.load(fs.readFileSync(path.join(dir, "kms.yaml"), "utf8"));
+  const all = [own, other].map((object, i) => ({ schema: "resource", ref: `x#${i}`, object }));
+  const sel = await selectPublic({ dir, config, all });
+  assert.equal(sel.kept.length, 0);
+  const closing = await OPS["publish.plan"].run({ dir });
+  assert.equal(closing.ok, true, JSON.stringify(closing));
+  assert.ok(closing.notRun);
 }));

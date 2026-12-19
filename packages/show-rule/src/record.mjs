@@ -6,8 +6,6 @@ import { statesAmount } from './private-fields.mjs';
 import { caveatOf } from './caveat.mjs';
 
 /** Why: a name on the people list, a handle or a never-show word, in the title, the summary or the body. */
-export const KEPT_LEFT_OFF = 'stub-off';
-export const KEPT_ASK_LEFT_OFF = 'stub-ask';
 export const KEPT_NAMED = 'it names somebody on the people list, a handle or a word that must never show';
 
 /** Why: an amount in the title (statesAmount, the one amount rule; a title too long to read counts as one). */
@@ -16,14 +14,35 @@ export const KEPT_AMOUNT = 'its title states an amount of money';
 /** Why: its caveat asks to be asked first (caveat.mjs ASK_FIRST). A long caveat is no reason: a library's page shows it whole. */
 export const KEPT_ASK_FIRST = 'its caveat asks to be asked first';
 
+/** Why: its group asked to be left off (leave-off.mjs answers 'off'). */
+export const KEPT_LEFT_OFF = 'its group asked to be left off';
+/** Why: an address of it is near one a group asked to be left off, and which is meant cannot be told ('ask'). */
+export const KEPT_ASK_LEFT_OFF = 'it may be of a group that asked to be left off: ask before it is shown';
+
+const AT = /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)(?:\/|$)/;
+const WEB = /^https?:\/\//i;
+/** Where a record says where it is from, as an address or an at:// record; and the fields that name its account. */
+const SITE_KEYS = ['url', 'source_lineage', 'sourceUri', 'viaUri'];
+const DID_KEYS = ['did', 'account'];
+/** Everything a record is known by, for the leave-off list: its addresses (a path is none) and its accounts.
+ *  @param {Record<string, unknown>} record @returns {{ sites: string[], dids: string[] }} */
+export function thingOf(record) {
+  /** @type {string[]} */ const sites = []; /** @type {string[]} */ const dids = [];
+  const each = (/** @type {unknown} */ v, /** @type {(s: string) => void} */ f) => { for (const x of Array.isArray(v) ? v : [v]) if (typeof x === 'string') f(x); };
+  for (const k of SITE_KEYS) each(record?.[k], (s) => { const m = AT.exec(s); if (m) dids.push(m[1]); else if (WEB.test(s)) sites.push(s); });
+  for (const k of DID_KEYS) each(record?.[k], (s) => dids.push(s));
+  return { sites, dids };
+}
+
 /** The texts of a record that are read, in their order. */
 const TEXTS = /** @type {const} */ (['title', 'summary', 'body']);
 
 /** The first reason that keeps `record` back, or null, in LIBRARY.md section 4's order. `finder` is required: the people
  *  list's finder, or `null` where the caller read names elsewhere and says so (a plane that does not re-gate); left out,
- *  nothing can be told and it throws. Every other point is read whatever `finder` is.
+ *  nothing can be told and it throws. Every other point is read whatever `finder` is. `leaveOff` is a list judged by
+ *  leave-off.mjs leaveOffOf; without one that point is not asked (the caller says why).
  *  @param {Record<string, unknown>} record
- *  @param {{ finder?: ((text: string | undefined) => boolean) | null }} ctx
+ *  @param {{ finder?: ((text: string | undefined) => boolean) | null, leaveOff?: import('./leave-off.mjs').LeaveOff | null }} ctx
  *  @returns {string | null} */
 export function recordProblem(record, ctx = {}) {
   if (typeof ctx.finder !== 'function' && ctx.finder !== null) throw new TypeError('recordProblem needs the people list\'s finder (nameFinder), or null where names were read elsewhere: without it nothing can be told');
@@ -31,5 +50,10 @@ export function recordProblem(record, ctx = {}) {
   if (statesAmount(typeof record?.title === 'string' ? record.title : undefined)) return KEPT_AMOUNT;
   const caveat = caveatOf(record);
   if (caveat && 'hide' in caveat) return KEPT_ASK_FIRST;
+  if (ctx.leaveOff) {
+    const answer = ctx.leaveOff.answer(thingOf(record));
+    if (answer === 'off') return KEPT_LEFT_OFF;
+    if (answer === 'ask') return KEPT_ASK_LEFT_OFF;
+  }
   return null;
 }

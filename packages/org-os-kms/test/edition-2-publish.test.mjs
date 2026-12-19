@@ -16,6 +16,7 @@ import { SOLO_PLANE } from './planes/helpers.mjs';
 import { selectPublic } from '../src/gate.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
 import { KEPT_AMOUNT } from '../../show-rule/src/record.mjs';
+import { withEmptyLeaveOff } from './planes/helpers.mjs';
 import { getAdapter } from '../src/framework.mjs';
 const AUTH = 'example.invented.kb'; const DID = 'did:plc:inventedlibrary000000000'; const PEER = 'did:plc:inventedpeer000000000000'; const FAR = 'did:plc:inventedorigin0000000000';
 const CID = 'bafyinventedhash0000000000000001'; const CID2 = 'bafyinventedhash0000000000000002';
@@ -227,7 +228,8 @@ test('P6: a hash that is none is not kept, and the publish reads the hashes the 
   const bad = { async getLatestCommit() { return { rev: 'r1' }; }, async listAllRecords({ collection }) { return collection === `${AUTH}.resource` ? [{ uri: `at://${PEER}/${AUTH}.resource/p`, cid: 'no', value: { $type: collection, title: 'T' } }] : []; } };
   const read = await createAtprotoConnector({ createClient: () => bad }).pull({ self: DID, nsid_authority: AUTH, pds: 'https://pds.example', resolve: false, peers: [PEER], edition: 2 }, { cursor: null });
   assert.deepEqual(read.cursor[PEER].hashes, {});
-  const origin = `at://${PEER}/${AUTH}.resource/p`; const dir = library({ resource: { a: entry({ sourceUri: origin, viaUri: origin }) } });
+  // A peer's copy came from elsewhere: an empty leave-off list is named (L3 point 4); the list is not under test.
+  const origin = `at://${PEER}/${AUTH}.resource/p`; const dir = withEmptyLeaveOff(library({ resource: { a: entry({ sourceUri: origin, viaUri: origin }) } }));
   writeFileSync(join(dir, 'data', 'kms-cursors.json'), JSON.stringify({ version: 1, cursors: { atproto: { [PEER]: { rev: 'r', seen: [origin], hashes: { [origin]: CID } } } } }));
   assert.equal(knownHashes(readCursors(dir)).get(origin), CID);
   const puts = []; const res = await OPS.publish.run({ dir, flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
