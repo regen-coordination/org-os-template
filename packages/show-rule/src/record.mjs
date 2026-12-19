@@ -3,7 +3,7 @@
 // (drafts.mjs markOf), and an entry nobody reviewed is published marked, never kept back for it. Pure: it reads no file;
 // the library hands it the people list's finder (private-fields.mjs nameFinder). A reason never says what it found.
 import { statesAmount } from './private-fields.mjs';
-import { ASK_FIRST } from './caveat.mjs';
+import { caveatOf } from './caveat.mjs';
 import { hasReview, markOf } from './drafts.mjs';
 import { isNoteKind } from './members.mjs';
 
@@ -89,10 +89,8 @@ export function recordProblem(record, ctx = {}) {
     if (namesIn(ctx.shown, ctx.finder)) return KEPT_NAMED;
   }
   if (statesAmount(typeof record?.title === 'string' ? record.title : undefined)) return KEPT_AMOUNT;
-  // The ask-first words are read on ANY caveat the record carries, whatever its public_use (LIB4 lead G): the caveat goes out
-  // on eight schemas. caveatOf (what a portal draws) is not asked here and is not changed.
-  const own = typeof record?.caveat === 'string' ? record.caveat.replace(/\s+/g, ' ').trim() : '';
-  if (own !== '' && ASK_FIRST.test(own)) return KEPT_ASK_FIRST;
+  const caveat = caveatOf(record);
+  if (caveat && 'hide' in caveat) return KEPT_ASK_FIRST;
   if (ctx.leaveOff) {
     const answer = ctx.leaveOff.answer(thingOf(record));
     if (answer === 'off') return KEPT_LEFT_OFF;
