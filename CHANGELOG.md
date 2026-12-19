@@ -63,6 +63,9 @@ Changed, on purpose (it stops a publish that worked):
 - **The one matcher, amounts** (L3). An entry whose title states an amount of money (the show rule's `statesAmount`;
   a title too long to read counts as one) stays home, counted by reason: at export, and at publish in every plane, one
   with `regate: false` included. `recordProblem` takes `finder: null` where names were read elsewhere.
+- **The one matcher, the ask-first caveat** (L3). An entry whose caveat asks to be asked first (the show rule's
+  `ASK_FIRST`) stays home, counted, at export and at publish in every plane. A long caveat is no reason: a library's page
+  shows its caveat whole (the 280 cut is a card's).
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
