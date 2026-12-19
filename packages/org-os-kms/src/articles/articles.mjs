@@ -192,6 +192,7 @@ function outputOf(dir, outDir) {
 // articles writes public files, so it runs only in a public plane (LIBRARY.md section 2): elsewhere it is refused, dry or not,
 // before anything is read or written.
 export const ARTICLES_NO_LIBRARY = "articles writes public files, which only a library's public plane does: this folder has no kms.yaml. Run it in the public plane (its kms.yaml says planes.role: public).";
+export const ARTICLES_NAMES_NOT_READ = 'stub'; // (L3 point 8, red)
 export const ARTICLES_PRIVATE = 'This library is private: it publishes nothing itself, articles included. Run articles in its public plane (its kms.yaml says planes.role: public).';
 function notAPlane(dir) {
   const file = join(dir, 'kms.yaml');
