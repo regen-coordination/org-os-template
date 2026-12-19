@@ -124,6 +124,12 @@ Changed, on purpose (it stops a publish that worked):
 - **A plane that does not find its canon says names were not read** (L3, lead D). A plane that re-gates but does not find
   its canon reads no people file; every run's report now says so, and why, in `names` (`NAMES_CANON_NOT_FOUND`). A run
   that applies is refused by the re-gate, as before.
+- **A plane that cannot find its canon writes nothing** (L3, LIB4 lead E). A public plane that re-gates and does not find
+  its canon used to write its static surface on a plain `publish` (only `--apply` was refused) and its bridge pages and
+  rows, with names unread. **Changed for callers:** every run that writes is now refused there (`publish` without `--dry`,
+  the bridge, `BRIDGE_CANON_NOT_FOUND`); a dry run plans and says names were not read. `ORG_OS_KMS_CANON` names a canon's
+  real path for a copy of a plane that sits where `planes.canon_dir` cannot reach it (the Hub sets it for the one run in
+  its copy); the canon must still name the plane, and the report's `regate.canon` says the variable named it.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

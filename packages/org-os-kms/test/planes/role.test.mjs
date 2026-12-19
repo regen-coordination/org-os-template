@@ -96,11 +96,14 @@ test("a canon that has since put a hold on the source is enough to stop the plan
   assert.deepEqual(log, []);
 });
 
-test("a public plane that cannot find its canon will plan but not apply", async () => {
+test("a public plane that cannot find its canon plans a dry run, and refuses every run that writes (LIB4 lead E)", async () => {
   const { outDir } = pair({ nested: false });
-  const planned = await publish(outDir, {});
+  const planned = await publish(outDir, { dry: true });
   assert.equal(planned.ok, true, JSON.stringify(planned.report));
   assert.deepEqual(planned.report.regate, { status: "canon-not-found" });
+  const plain = await publish(outDir, {});
+  assert.equal(plain.ok, false, "a plain publish writes the static surface: refused, not only --apply");
+  assert.match(plain.report.reason, /canon/);
   const log = [];
   const applied = await publish(outDir, { apply: true }, log);
   assert.equal(applied.ok, false);

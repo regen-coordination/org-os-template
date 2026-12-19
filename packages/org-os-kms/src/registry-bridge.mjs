@@ -18,7 +18,7 @@ import { atomicWrite } from './atomic-write.mjs';
 import { isClaim, claimFloor, claimView, carryClaim } from './claims.mjs';
 import { planPublish } from './atproto/publish.mjs';
 import { slugFromRef } from './manifest.mjs';
-import { planeRole } from './planes/role.mjs';
+import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { publicEntryFor, fieldPolicy } from './planes/public-fields.mjs';
 import { selectPublic } from './gate.mjs';
 
@@ -195,9 +195,13 @@ export function bridgeNeedsSharedLexicons({ dir, config }) {
 
 /** `bridge`, with the loaded packs' shared lexicons, which the AT plan's withhold decision needs, and in a public plane the
  *  publish selection its site pages are written from. */
+export const BRIDGE_CANON_NOT_FOUND = 'this public plane cannot find its canon (planes.canon_dir), so no people file can be read and the bridge writes no page and no row. Set planes.canon_dir to the canon, or planes.regate: false to publish from the plane alone';
+
 export async function bridgeAsync(ctx) {
   const shared = await loadSharedLexicons(ctx.config?.packs ?? []);
   if (planeRole(ctx.config) !== 'public') return bridge({ ...ctx, shared });
+  // A plane that re-gates and cannot find its canon writes no page and no row: names would go unread (lead E).
+  if (regatePublicPlane(ctx.dir, ctx.config).status === 'canon-not-found') return { ok: false, report: { refused: 'regate', reason: BRIDGE_CANON_NOT_FOUND } };
   const { candidates } = await selectPublic({ dir: ctx.dir, config: ctx.config, all: fw.getAdapter(ctx.config.adapter).list(join(ctx.dir, ctx.config.target)) });
   return bridge({ ...ctx, shared, selected: new Set(candidates.map((c) => c.ref)) });
 }

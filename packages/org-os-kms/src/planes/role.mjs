@@ -23,11 +23,18 @@ export function planeRole(config) {
   return isCanon ? 'canon' : planes.role === 'public' ? 'public' : null;
 }
 
+/** What a report says where the canon was named by ORG_OS_KMS_CANON (lead E). */
+export const CANON_FROM_ENV = 'named by ORG_OS_KMS_CANON (the Hub names the canon\'s real path for its copy of the plane)';
+/** The canon's path ORG_OS_KMS_CANON names, or null. Set by the Hub for the one kms run it makes in a copy of a plane,
+ *  which sits where planes.canon_dir cannot reach the canon; nothing else reads it. */
+export const canonFromEnv = () => (typeof process.env.ORG_OS_KMS_CANON === 'string' && process.env.ORG_OS_KMS_CANON !== '' ? path.resolve(process.env.ORG_OS_KMS_CANON) : null);
+
 /** The canon a public plane belongs to, or null. Default: two levels up (<canon>/repos/<plane>), where
- *  clone-framework scaffolds it; planes.canon_dir overrides. A directory counts only if its own kms.yaml
- *  names THIS instance as its public plane — a plane cannot nominate a stranger as its canon. */
+ *  clone-framework scaffolds it; planes.canon_dir overrides, and ORG_OS_KMS_CANON overrides both (lead E). A directory
+ *  counts only if its own kms.yaml names THIS instance as its public plane — a plane cannot nominate a stranger as its
+ *  canon, and neither can the variable. */
 export function findCanon(dir, config) {
-  const candidate = path.resolve(dir, config.planes?.canon_dir || path.join('..', '..'));
+  const candidate = canonFromEnv() ?? path.resolve(dir, config.planes?.canon_dir || path.join('..', '..'));
   const file = path.join(candidate, 'kms.yaml');
   if (!fs.existsSync(file)) return null;
   let cfg;
@@ -46,5 +53,6 @@ export function regatePublicPlane(dir, config) {
   const canon = findCanon(dir, config);
   if (!canon) return { status: 'canon-not-found' };
   const v = validateCommons({ root: canon, outDir: path.resolve(dir) });
-  return v.ok ? { status: 'clean' } : { status: 'failed', errors: v.errors };
+  const from = canonFromEnv() ? { canon: CANON_FROM_ENV } : {};
+  return v.ok ? { status: 'clean', ...from } : { status: 'failed', errors: v.errors, ...from };
 }

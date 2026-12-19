@@ -109,7 +109,8 @@ export const OPS = {
       // The one door left: a plane that does not re-gate says so in every run's report, dry included.
       if (regate.status === 'disabled') regate = { ...regate, line: REGATE_OFF };
       if (regate.status === 'failed') return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane holds something its canon would not publish today — run `validate` in the canon' } };
-      if (regate.status === 'canon-not-found' && apply && !dry) {
+      // Every run that writes, not only --apply: names would go unread (lead E). A dry run plans and says so (show.mjs).
+      if (regate.status === 'canon-not-found' && !dry) {
         return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.' } };
       }
     }
