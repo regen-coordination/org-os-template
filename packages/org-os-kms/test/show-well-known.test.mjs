@@ -75,3 +75,16 @@ test("control: two files with nothing listed in them are written as before", asy
   assert.equal(JSON.parse(fs.readFileSync(written(dir, "dao.json"), "utf8")).name, "A seed library");
   assert.deepEqual(JSON.parse(fs.readFileSync(written(dir, "knowledge.json"), "utf8")).sources.map((s) => s.title), ["A shared wiki"]);
 });
+
+// LIB4 S1 (p7D, 'LIB4, RULED'): the two files are read as parsed values through the one walker, not as escaped text, so a
+// name written with JSON escapes, or split by an escaped quote, is still found.
+test("dao.json naming somebody with JSON escapes refuses the run as plainly as one written out", async () => {
+  for (const text of ['{ "name": "A seed library", "contact": "Marisol Qu\\u0069ntero" }', '{ "name": "A seed library", "contact": "\\"Marisol Quintero\\"" }']) {
+    const dir = pair();
+    put(dir, "dao.json", text);
+    const r = await publish(dir, { dry: true });
+    assert.equal(r.ok, false, text);
+    assert.equal(r.report.refused, "well-known", text);
+    assert.doesNotMatch(JSON.stringify(r.report), /Marisol|Quintero/);
+  }
+});
