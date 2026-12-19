@@ -27,7 +27,8 @@ Changed:
   record never names a page.
 - **A name is drawn without the characters nobody sees**, an organisation's as an ordinary profile's: an account's name
   is drawn without zero-width, joining and direction-turning characters, and a name of nothing else is no name. A page
-  moves only where its account's name holds one.
+  moves only where its account's name holds one. The same holds for the members' names an index draws from their own
+  profiles, org-os's or a Certified organisation's: one of nothing else is no name, and the roster's name is drawn.
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
   before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
   the page without it. The line `new --starter group --account` prints says both ways.

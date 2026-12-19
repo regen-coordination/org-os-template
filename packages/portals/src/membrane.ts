@@ -12,7 +12,7 @@ import { countryOf } from './place.ts'
 import type { ListItem, ShelfNote } from './shape.ts'
 // The show rule (packages/show-rule, line c): the public uses are the floor's own list, never a copy here (S1), and the
 // network's lexicon authority is one name (S2).
-import { NETWORK, PUBLIC_USE, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven } from './showRule.ts'
+import { NETWORK, PUBLIC_USE, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven, withoutUnseen } from './showRule.ts'
 
 import { WORDS, markIn, type Words } from './words.ts'
 
@@ -38,6 +38,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 export { NETWORK }
 
 const word = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+/** A group's name from its own profile, drawn without the characters nobody sees; one of nothing else is no name (0.4.3,
+ *  the same rule as the page's own account's name). */
+const nameWord = (v: unknown): string | undefined => word(typeof v === 'string' ? withoutUnseen(v) : v)
 const https = (v: unknown): string | undefined => { const s = word(v); return s && HTTPS.test(s) ? s : undefined }
 const day = dayOf
 /** Only the display fields, each a string; nothing else leaves. */
@@ -91,10 +94,10 @@ function publicRecord(raw: RawRecord, W: Words): WallItem | null {
   // fields only, the publisher still one the index reads
   if (raw.made === MADE) return item(record)
   if (!mayDraw(collection)) return null
-  if (collection === `${NETWORK}.profile`) return item({ title: word(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
+  if (collection === `${NETWORK}.profile`) return item({ title: nameWord(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
   if (collection === 'app.certified.actor.organization') {
     const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))
-    return item({ title: word(record.displayName) ?? word(record.name) ?? member.name, href: site, meta: W.certifiedProfile })
+    return item({ title: nameWord(record.displayName) ?? nameWord(record.name) ?? member.name, href: site, meta: W.certifiedProfile })
   }
   if (collection === `${NETWORK}.link`) {
     const rel = word(record.relation)
