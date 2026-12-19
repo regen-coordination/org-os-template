@@ -50,6 +50,9 @@ describe('C3: what a library vendors is as it was', () => {
     expect(namedOther("import x from '@org-os/show-rule'", '@org-os/show-rule')).toBe(false)
     expect(namedOther("import x from '@org-os/show-rule/leave-off'", '@org-os/show-rule')).toBe(false)
     expect(namedOther("import x from '@org-os/atproto-core'", '@org-os/show-rule')).toBe(true)
+    // A self-reference to a part the package does not export fails where it is used (ERR_PACKAGE_PATH_NOT_EXPORTED); flagged
+    // here first, against the package's own exports.
+    expect(namedOther("import x from '@org-os/show-rule/no-such-part'", '@org-os/show-rule', ['.', './leave-off'])).toBe(true)
     const named: string[] = []
     const ownName = (p: string): string | null => { try { return (JSON.parse(readFileSync(join(PACKAGES, p, 'package.json'), 'utf8')) as { name?: string }).name ?? null } catch { return null } }
     const walk = (dir: string, own: string | null) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p, own); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && namedOther(readFileSync(p, 'utf8'), own)) named.push(p) } }
