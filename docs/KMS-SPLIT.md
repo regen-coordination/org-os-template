@@ -1,5 +1,10 @@
 # Splitting a library into a canon and a public plane
 
+> **Read this first.** Until the matcher (the library's next step, L3) reads what a plane publishes, a split library
+> publishes everything its selection passes **as written: people's names and amounts included**. The floors keep back
+> unreviewed, internal and held entries, never a name or an amount inside one that passes. Do not publish from a plane
+> before that step lands unless every entry that passes is fit to be read by anyone.
+
 A library with no plane role is **private**: it publishes nothing itself (see [KMS-PLANES](KMS-PLANES.md)). To publish,
 split it in two:
 
