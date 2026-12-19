@@ -9,7 +9,7 @@ import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
 import { siteAddressProblem } from '../static/site-address.mjs';
 import { writeStaticSurface } from '../static/surface.mjs';
-import { planeRole } from '../planes/role.mjs';
+import { planeRole, findCanon } from '../planes/role.mjs';
 import { showContextFor, mayShow, KEPT_NAMED } from '../show.mjs';
 
 const BY = 'org-os-kms articles';
@@ -195,6 +195,7 @@ function outputOf(dir, outDir) {
 export const ARTICLES_NO_LIBRARY = "articles writes public files, which only a library's public plane does: this folder has no kms.yaml. Run it in the public plane (its kms.yaml says planes.role: public).";
 /** Where the plane reads no people file (planes.regate is false, or its canon is not found): articles are written here,
  *  never exported from a canon, so nobody read them for names. The rest of the one matcher is still asked. */
+export const ARTICLES_CANON_NOT_FOUND = 'this public plane cannot find its canon (planes.canon_dir), so no people file can be read and articles writes nothing. Set planes.canon_dir to the canon, or planes.regate: false to publish from the plane alone';
 export const ARTICLES_NAMES_NOT_READ = 'names were not read: this plane reads no people file (planes.regate is false, or its canon is not found), and articles are written here, not exported from a canon';
 export const ARTICLES_PRIVATE = 'This library is private: it publishes nothing itself, articles included. Run articles in its public plane (its kms.yaml says planes.role: public).';
 function notAPlane(dir) {
@@ -256,6 +257,10 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
     ...(Object.keys(keptBack).length ? { kept_back: Object.fromEntries(Object.entries(keptBack).sort(([a], [b]) => (a < b ? -1 : 1))) } : {}),
     ...(typeof show.finder === 'function' ? {} : { names: ARTICLES_NAMES_NOT_READ }), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}) };
   if (dry) return { ok: true, refused: [], report };
+  // A plane that names a canon it cannot find writes nothing, as publish and the bridge (lead E, LIB5 K5): names would go
+  // unread. Only planes.regate: false writes with names unread, and says so (`names` above).
+  const planeConfig = fw.loadConfig(dir) ?? {};
+  if (planeConfig.planes?.regate !== false && !findCanon(dir, planeConfig)) return refuse(ARTICLES_CANON_NOT_FOUND);
 
   // The one writer of these files writes them in a folder of its own, which holds nothing of the repository; then they are moved.
   const stage = mkdtempSync(join(tmpdir(), 'kms-articles-out-'));

@@ -188,6 +188,9 @@ Changed, on purpose (it stops a publish that worked):
 - **An author as written never carries a never-show word** (LIB5 K4). Where a group set `authors: as-written`, an
   article's authors go as written, people on the list included; an author that carries a word the people file says
   never shows (its `never:` list, and a portal's `names.deny` where one is handed) keeps that article back, counted.
+- **`articles` in a plane that cannot find its canon writes nothing** (LIB5 K5), as `publish` and `bridge` already do:
+  names would go unread. A dry run still plans and says names were not read; only `planes.regate: false` writes with
+  names unread, and says so.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
