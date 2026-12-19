@@ -185,6 +185,14 @@ const dayOf = (o: Obj): Obj => (o.last_reviewed instanceof Date && !Number.isNaN
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
+/** One line per reason the one matcher kept entries back for, by count, never a name; a name is left out (it refuses the
+ *  public build instead). LIB5 K6: the build's report and the Hub's screen say the same lines. */
+export function keptByReason(kept: readonly { reason?: unknown }[], named: unknown): string[] {
+  const by = new Map<string, number>()
+  for (const kk of kept) { const why = String(kk.reason ?? ''); if (why && why !== named) by.set(why, (by.get(why) ?? 0) + 1) }
+  return [...by].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([why, n]) => `Kept back from the public site, ${n} ${n === 1 ? 'entry' : 'entries'}: ${why}.`)
+}
+
 export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig; withHeld?: boolean }): Promise<PortalModel | null> {
   // A commons portal (`views: [commons]`) reads no canon: it needs neither kms nor the pack.
   const own = commonsConfig(repo, opts.portal)
@@ -246,6 +254,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   let held: any[] = []
   /** Organisations the one matcher keeps back, for any reason (LIB5 K3): in a public build they are named nowhere. */
   let keptOrgs = new Set<string>()
+  /** What the one matcher keeps back from the public site, by reason, names left out (a refusal): counts only (LIB5 K6). */
+  let keptLines: string[] = []
   /** Why a public build of this portal would not go out, where the leave-off list is missing for entries from elsewhere
    *  (LIB5 K1): read by site.ts, which refuses a public build for it; the Hub's own screen still draws. */
   let leaveOffProblem: string | undefined
@@ -275,6 +285,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     held = k.keptNamed === undefined ? [] : (sel.kept ?? []).filter((kk: any) => kk.reason === k.keptNamed)
     // `withHeld` draws the ones kept for a name in their place, for the names check alone (the build refuses them anyway).
     const putBack = new Set(opts.withHeld ? held.map((h: any) => `${String(h.schema)}|${String(h.slug)}`) : [])
+    keptLines = keptByReason(sel.kept ?? [], k.keptNamed)
     keptOrgs = new Set((sel.kept ?? []).filter((kk: any) => String(kk.schema) === 'organization' && !putBack.has(`organization|${String(kk.slug)}`)).map((kk: any) => String(kk.slug)))
     if (opts.withHeld && held.length) {
       const key = (schema: unknown, slug: string) => `${String(schema)}|${slug}`
@@ -631,13 +642,15 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   if (settings?.skin === 'rc') shown = { ...shown, facts: rcFacts(shown) }
   // the steps above add keys after the spread; `portal` stays the model's last key
   const out = shown.portal ? (({ portal: own, ...rest }) => ({ ...rest, portal: own }))(shown) : shown
-  // LIB5 K3: what the public build leaves unnamed, by count only.
+  // LIB5 K6 and K3: what the public build keeps back and leaves unnamed, by count only.
+  said.push(...keptLines)
   if (isPublic && keptOrgs.size) said.push(keptOrgs.size === 1 ? '1 organisation is kept back, so it is named nowhere: its projects are drawn without a home.' : `${keptOrgs.size} organisations are kept back, so they are named nowhere: their projects are drawn without a home.`)
   if (isPublic && notDrawnForOrg) said.push(notDrawnForOrg === 1 ? '1 idea or call is not drawn: the organisation it belongs to is kept back.' : `${notDrawnForOrg} ideas or calls are not drawn: the organisation they belong to is kept back.`)
   // How many entries the matcher kept back for a name: not a key of the model (never drawn or written), read by site.ts.
   Object.defineProperty(out, 'heldForNames', { value: held.length, enumerable: false })
   Object.defineProperty(out, 'leaveOffProblem', { value: leaveOffProblem, enumerable: false })
   Object.defineProperty(out, 'said', { value: said, enumerable: false })
+  Object.defineProperty(out, 'keptBack', { value: keptLines, enumerable: false })
   return out
 }
 

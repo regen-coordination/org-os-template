@@ -197,6 +197,9 @@ Changed, on purpose (it stops a publish that worked):
   board frame "Home not shown"); an idea or a call whose home or host it is is not drawn; the build says both counts.
   For callers: `PortalProject.home` gains that third shape; `homeRefOf` and `homeWords` (app/src/portal/portal.ts)
   read it.
+- **A portal's public build says what it keeps back, by reason** (LIB5 K6). One line per reason the name check kept
+  entries back for (an amount, ask first, left off, not plain text), with a count and never a name: in the build's
+  report and on the Hub's portal screen (`/api/portal` gives `keptBack`). Said, not refused; a name is still a refusal.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
