@@ -58,7 +58,8 @@ Changed, on purpose (it stops a publish that worked):
   (show rule 0.3.0), of every entry, last. An entry whose title, summary or body names somebody on the people list, a
   handle or a never-show word stays home, counted by reason (`stays` at export, `kept_back` at publish), never named.
   Names are read with the canon's `portal.people`: at export, which a canon naming no people file is refused (an empty
-  file is a list of nobody), and at publish in a plane that finds its canon. A plane with `regate: false` never reads it,
+  file is a list of nobody; the clone, and so every new library the Hub opens, scaffolds one in the canon: a comment and
+  no person, named in its `kms.yaml`, never in the plane), and at publish in a plane that finds its canon. A plane with `regate: false` never reads it,
   and its report says so (`names`). A people file named and not read refuses publish. The file never sits in a plane.
 - **The one matcher, amounts** (L3). An entry whose title states an amount of money (the show rule's `statesAmount`;
   a title too long to read counts as one) stays home, counted by reason: at export, and at publish in every plane, one

@@ -972,6 +972,17 @@ if (kmsConfig) {
     kms.publish = { ...kms.publish, unreviewed: "marked" };
     // A new library has no site of its own: closing writes no page and no index for one. Its public files are in public/.
     kms.render = { ...kms.render, site: false };
+    // The people whose names this library never publishes (LIBRARY.md section 6; the one matcher reads them at export and
+    // at publish): an empty list, a comment and no person, in the canon only. A plane is a public repository and never
+    // holds one. An export from a canon that names none is refused, so every new library starts with this file.
+    writeFileSync(path.join(target, "people.yaml"), [
+      "# The people whose names this library never publishes (kms.yaml portal.people). Private: it stays in this library,",
+      "# never in a public plane. Add a person as:  - title: \"First Last\"  (full_name, aliases and handle may be added).",
+      "# A word that must never show goes under  never: [word]. Empty, it is a list of nobody.",
+      "people: []",
+      "",
+    ].join("\n"));
+    kms.portal = { ...(kms.portal || {}), people: "people.yaml" };
     // The public plane, when asked for: named in the canon's kms.yaml, and scaffolded as an
     // instance of its own under repos/ (gitignored by the canon — it is a separate repository).
     // It carries the same packs, so the types it opts into are known to it, and no gate.

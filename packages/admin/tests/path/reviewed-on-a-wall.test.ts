@@ -64,7 +64,9 @@ beforeAll(async () => {
   await write([{ op: 'update', record: record(DRAFT), set: { public_use: 'ok-with-caveat' } }, { op: 'update', record: record(MARKED), set: { public_use: 'source-linked-unreviewed' } }])
   const done = await publish()
   expect(done.ok, JSON.stringify(done.report)).toBe(true)
-  const kms = join(repo, 'kms.yaml'); writeFileSync(kms, `${readFileSync(kms, 'utf8').trimEnd()}\nportal: { people: private/people.yaml }\n`)
+  // The clone names an empty people file of its own (portal.people): this library's is moved under private/, as before.
+  const kms = join(repo, 'kms.yaml'); const was = readFileSync(kms, 'utf8'); const now = was.replace(/^portal:\n  people: people\.yaml$/m, 'portal: { people: private/people.yaml }')
+  expect(now).not.toBe(was); writeFileSync(kms, now)
   mkdirSync(join(repo, 'private'), { recursive: true }); writeFileSync(join(repo, 'private/people.yaml'), 'people: []\n')
 }, 180_000)
 afterAll(async () => { await server?.close(); vi.unstubAllEnvs(); if (root) rmSync(root, { recursive: true, force: true }) })
