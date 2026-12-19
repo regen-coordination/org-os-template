@@ -83,7 +83,7 @@ function LeaveLine({ href, words: own }: { href: string; words?: { text: string;
 export function BoardPage({ lang, words, ...props }: { lang?: string; words?: Words } & BoardProps) {
   return <WordsOf.Provider value={words ?? wordsOf(lang)}><Board1 {...props} /></WordsOf.Provider>
 }
-type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }; preview?: true }; back: string }
+type BoardProps = { title: string; part: { title: string; lead?: string; at: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }; preview?: true; namedFrom?: 'ordinary' }; back: string }
 function Board1({ title, part, back }: BoardProps) {
   const W = useWords(), { board } = part, own = !board.cards && board.find?.length === board.items.length ? board.find : undefined, notes = own !== undefined || board.items.every((it, i) => board.cards?.[i] || noteIn(it))
   // a library's own notes (a subject's page, item J) are drawn as the library's table draws them, never as updates (Catalunya 14)
@@ -107,6 +107,7 @@ function Board1({ title, part, back }: BoardProps) {
           <table className="wall-table"><thead><tr>{W.boardHeads.map((h, k) => shown[k] && <th scope="col" key={h}>{h}</th>)}</tr></thead>
             <tbody>{rows.map((r, i) => <tr key={i}>{[<td key={0}>{r.href ? <a href={r.href}>{r.what}</a> : r.what}</td>, <td key={1}>{r.whose}</td>, <td key={2}>{r.subject}</td>, <td key={3}>{r.kind}</td>, <td key={4}>{r.date && W.day(r.date)}</td>, <td key={5}>{r.says}</td>].filter((_c, k) => shown[k])}</tr>)}</tbody></table>
         </div>
+        {part.namedFrom === 'ordinary' && <p className="wall-leave" data-named="ordinary">{W.namedOrdinary}</p>}
         {part.leaveOff && <LeaveLine href={part.leaveOff} words={part.leaveOffWords} />}
       </main></div>
     </div>

@@ -227,6 +227,8 @@ function ownRowOf(i: WallItem, disk: DiskSources | undefined): WallFind {
 /** A board's own page (spec §11): everything it reads, under every rule of the page: the same wall, of that board alone and with no
  *  limit. Only a public build in one of the six themes has one, and only where there is more than the board draws. */
 export interface WallPart { file: string; at: string; title: string; lead?: string; board: BoardModel; leaveOff?: string; leaveOffWords?: { text: string; link: string }
+  /** It draws the page's own account named from its ordinary profile: it says so, as the page does (0.4.3, 043 ruling 2). */
+  namedFrom?: 'ordinary'
   /** A page of a preview: it carries the preview's mark as the page does (0.3.1, item F). */
   preview?: true }
 export async function buildParts(repo: string, config: WallConfig, model: WallModel, deps: WallDeps): Promise<WallPart[]> {
@@ -240,9 +242,10 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     const all = { ...v, limit: Infinity, ...('subjects' in v ? { subjects: Infinity } : {}), ...('notes' in v ? { notes: Infinity } : {}) }
     const { opening: _o, ...rest } = config, { page: _p, ...board } = b
     const { amounts: _a, empty: _e, say: _s, ...quiet } = deps
-    const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { [k]: all } as typeof b.source }] }, quiet)).boards[0]
+    // a page that draws the account's name from its ordinary profile says so, as the page does (0.4.3, 043 ruling 2)
+    const read = await buildWall(repo, { ...rest, boards: [{ ...board, source: { [k]: all } as typeof b.source }] }, quiet), whole = read.boards[0]
     if (!whole || whole.items.length <= model.boards[i]!.items.length) continue
-    out.push({ ...(model.preview ? { preview: true as const } : {}), file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+    out.push({ ...(model.preview ? { preview: true as const } : {}), ...(read.namedFrom ? { namedFrom: read.namedFrom } : {}), file: `board-${i + 1}.html`, at: `board-${i + 1}`, title: heading, ...(b.lead ? { lead: b.lead } : {}), board: whole, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     model.boards[i]!.all = { href: `board-${i + 1}.html`, n: whole.items.length }
   }
   // a subject drawn as a tile opens its own page: all of that subject's notes, under every rule of the page (item J); its
@@ -251,7 +254,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
     const heading = b.heading ?? W.headings[b.kind], i = model.boards.findIndex(x => x.kind === b.kind && x.heading === heading && x.subjectTiles)
     if (i < 0 || !('library' in b.source)) continue
     const { opening: _o, ...rest } = config, { page: _p, ...board } = b, { amounts: _a, empty: _e, say: _s, ...quiet } = deps
-    const whole = (await buildWall(repo, { ...rest, boards: [{ ...board, source: { library: { ...b.source.library, limit: Infinity, subjects: 50 } } as typeof b.source }] }, quiet)).boards[0]
+    const read = await buildWall(repo, { ...rest, boards: [{ ...board, source: { library: { ...b.source.library, limit: Infinity, subjects: 50 } } as typeof b.source }] }, quiet), whole = read.boards[0]
     if (!whole) continue
     const shelves = model.boards[i]!.shelves ?? []
     shelves.forEach((s, n) => {
@@ -260,7 +263,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
       const file = `board-${i + 1}-${n + 1}.html`
       s.href = file
       const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
-      out.push({ ...(model.preview ? { preview: true as const } : {}), file, at: `board-${i + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+      out.push({ ...(model.preview ? { preview: true as const } : {}), ...(read.namedFrom ? { namedFrom: read.namedFrom } : {}), file, at: `board-${i + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     })
   }
   return out

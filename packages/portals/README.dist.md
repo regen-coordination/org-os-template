@@ -27,7 +27,7 @@ folder inside it, as plain static files: `<out>/site/` is the folder to host, he
 its top; nothing else is written into `<out>/`. A group's public build needs a name on its account: the organisation's profile record, which org-os publishes, or else
 the display name on the account's ordinary profile (`app.bsky.actor.profile`). That display name is whatever the account's
 holder typed: it is checked by the names list and the amount rule like every word the page draws, and the page and the
-build say, once, that it is named from it. Where both are there, the organisation's profile names the page; no handle
+build say, once, that it is named from it, as does every board's own page that draws it. Where both are there, the organisation's profile names the page; no handle
 and no description of the ordinary profile is read, and only its record at `self`. A name, either kind's, is drawn
 without the characters that turn or hide what is around them (joiners kept), and
 one of nothing seen is no name.
