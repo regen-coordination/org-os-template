@@ -26,6 +26,7 @@ import { selectPublic } from './gate.mjs';
 // passes, cut to the plane's public fields. Elsewhere the page branch writes nothing and says why, once; rows are unchanged.
 export const PAGES_PRIVATE = 'This library is private: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
 export const PAGES_CANON = 'This instance is a canon: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
+export const ROWS_NO_SELECTION = 'stub';
 export const PAGES_NO_SELECTION = 'No site page was written: in a public plane a page is written only for what the publish selection passes, which the bridge command asks (org-os-kms bridge).';
 
 // Upsert many objects into one registry file: read once, upsert each by id, write once.
