@@ -43,10 +43,17 @@ describe('C2: one React in the Hub’s bundle', () => {
 })
 
 describe('C3: what a library vendors is as it was', () => {
+  // Another package's name, not its own: a package naming itself resolves through its own package.json "exports" (node's
+  // self-reference), which a copied folder carries; the show rule's export test does so by design.
+  const namedOther = (text: string, own: string | null) => [...text.matchAll(/(?:from|import|require)\s*\(?\s*['"](@(?:org-os|regen-commons)\/[^/'"]+)/g)].some(m => m[1] !== own)
   it('none of its packages imports another by name: a copied folder has no install to find it in', () => {
+    expect(namedOther("import x from '@org-os/show-rule'", '@org-os/show-rule')).toBe(false)
+    expect(namedOther("import x from '@org-os/show-rule/leave-off'", '@org-os/show-rule')).toBe(false)
+    expect(namedOther("import x from '@org-os/atproto-core'", '@org-os/show-rule')).toBe(true)
     const named: string[] = []
-    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && /(?:from|import|require)\s*\(?\s*['"]@(?:org-os|regen-commons)\//.test(readFileSync(p, 'utf8'))) named.push(p) } }
-    for (const p of LIBRARY_PACKAGES) walk(join(PACKAGES, p))
+    const ownName = (p: string): string | null => { try { return (JSON.parse(readFileSync(join(PACKAGES, p, 'package.json'), 'utf8')) as { name?: string }).name ?? null } catch { return null } }
+    const walk = (dir: string, own: string | null) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p, own); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && namedOther(readFileSync(p, 'utf8'), own)) named.push(p) } }
+    for (const p of LIBRARY_PACKAGES) walk(join(PACKAGES, p), ownName(p))
     expect(LIBRARY_PACKAGES.length).toBeGreaterThan(3); expect(named).toEqual([])
   })
 })
