@@ -8,7 +8,8 @@
 const DID = /^did:[a-z]+:[A-Za-z0-9._:%-]+$/
 const FILES = /\/(index\.html?|\.well-known\/knowledge\.json|api\/[^?]*\.json)$/
 
-/** An address as two people can write it, or null. Scheme, www., case, a last slash, a fragment and kms's own files don't count.
+/** An address as two people can write it, or null. Scheme, www., a host's trailing dot, case, a last slash, a fragment and kms's
+ *  own files don't count.
  *  @param {unknown} s */
 function addressOf(s) {
   if (typeof s !== 'string') return null
@@ -17,7 +18,9 @@ function addressOf(s) {
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
   let path = u.pathname
   try { path = decodeURIComponent(path) } catch { /* as it is */ }
-  return { host: u.host.replace(/^www\./, ''), path: path.toLowerCase().replace(FILES, '').replace(/\/+$/, ''), query: u.search }
+  // A host's trailing dot (the root) names the same host (LIB4 S2); the port stays.
+  const host = u.hostname.replace(/\.$/, '').replace(/^www\./, '') + (u.port ? `:${u.port}` : '')
+  return { host, path: path.toLowerCase().replace(FILES, '').replace(/\/+$/, ''), query: u.search }
 }
 /** @typedef {NonNullable<ReturnType<typeof addressOf>>} Address */
 const same = (/** @type {Address} */ a, /** @type {Address} */ b) => a.host === b.host && a.path === b.path && a.query === b.query

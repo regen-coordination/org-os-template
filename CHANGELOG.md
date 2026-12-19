@@ -151,6 +151,9 @@ Changed, on purpose (it stops a publish that worked):
 - **The two `.well-known` files are read for names as values** (L3, LIB4 S1). `dao.json` was read as its raw text, so a
   name written with a JSON escape was not found. Both files are now parsed and read through the show rule's own walker
   (`namesIn`, now exported), as entries are; a `dao.json` that does not parse is still read as its text.
+- **A host written with a trailing dot is the same address** (show rule, LIB4 S2). `group.example.` and `group.example`
+  name one host, but the leave-off list compared them as two, so a group that asked to be left off was shown under its
+  dotted address. The dot is dropped before comparing; the port stays.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
