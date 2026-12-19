@@ -63,6 +63,7 @@ export const previewLeaveOffNote = (n) => n === 0
   ? 'No leave-off list was read. Every entry here is the library\'s own.'
   : `No leave-off list was read. ${n} ${n === 1 ? 'entry here is' : 'entries here are'} from other groups: publishing or exporting ${n === 1 ? 'it' : 'them'} needs one named (kms.yaml publish.leave_off).`;
 
+export const privateFieldCount = () => ({}); // stub (L3 point 6, red)
 export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
 
 /** The show context of one library directory and its config, for selectPublic: a canon or a private library reads its own
