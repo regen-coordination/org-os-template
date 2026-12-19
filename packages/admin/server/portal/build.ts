@@ -183,7 +183,7 @@ const dayOf = (o: Obj): Obj => (o.last_reviewed instanceof Date && !Number.isNaN
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
-export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig }): Promise<PortalModel | null> {
+export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig; withHeld?: boolean }): Promise<PortalModel | null> {
   // A commons portal (`views: [commons]`) reads no canon: it needs neither kms nor the pack.
   const own = commonsConfig(repo, opts.portal)
   const unread = own instanceof HttpError ? own : null
@@ -240,6 +240,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // instance gate the floor alone would let an entry out with no one's yes, so an unset gate is an error, as is a gate
   // that cannot be read: never "nothing to hide".
   let selected: any[] = all
+  /** Entries the one matcher keeps back for a name (kms reads every string of what goes out since lead A). */
+  let held: any[] = []
   if (opts.view === 'public' && !preview) {
     let sel: any
     try { sel = await k.selectPublic({ dir: repo, config, all }) } catch (err) {
@@ -247,6 +249,14 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     }
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')
     selected = (sel.candidates ?? []).filter((it: any) => !PORTAL_TYPES.has(String(it.schema)) || reviewed(String(it.schema), asObject(it.object)))
+    // A people-free portal refuses its build for them, by path, rather than drop them unsaid (site.ts asks heldForNames).
+    // `withHeld` puts them back, in their place, for that check alone: the site build never returns or writes that model.
+    held = k.keptNamed === undefined ? [] : (sel.kept ?? []).filter((kk: any) => kk.reason === k.keptNamed)
+    if (opts.withHeld && held.length) {
+      const key = (schema: unknown, slug: string) => `${String(schema)}|${slug}`
+      const keep = new Set([...selected.map((it: any) => key(it.schema, k.slugFromRef(String(it.ref)))), ...held.map((h: any) => key(h.schema, String(h.slug)))])
+      selected = all.filter((it: any) => keep.has(key(it.schema, k.slugFromRef(String(it.ref)))))
+    }
   }
   // What the portal's config asks of the model beyond today's (spec 2026-11-12 §6.2–§6.4); a config that sets none of
   // these keys (the RKC's) builds today's model, exactly.
@@ -590,8 +600,10 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   if (peopleNone) shown = withoutPeople(shown)
   if (settings?.skin === 'rc') shown = { ...shown, facts: rcFacts(shown) }
   // the steps above add keys after the spread; `portal` stays the model's last key
-  if (shown.portal) { const { portal: own, ...rest } = shown; return { ...rest, portal: own } }
-  return shown
+  const out = shown.portal ? (({ portal: own, ...rest }) => ({ ...rest, portal: own }))(shown) : shown
+  // How many entries the matcher kept back for a name: not a key of the model (never drawn or written), read by site.ts.
+  Object.defineProperty(out, 'heldForNames', { value: held.length, enumerable: false })
+  return out
 }
 
 /** The tools (spec 2026-11-12 §6.2), in order: the shown projects marked `tool: true` (built here), then the `tool`

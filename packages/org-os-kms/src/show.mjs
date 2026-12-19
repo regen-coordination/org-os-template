@@ -7,6 +7,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { recordProblem, thingOf } from '../../show-rule/src/record.mjs';
+/** Why an entry is kept back for a name (the show rule's own word), for a caller that refuses rather than drops (the Hub's
+ *  people-free portal). */
+export { KEPT_NAMED } from '../../show-rule/src/record.mjs';
 import { leaveOffOf } from '../../show-rule/src/leave-off.mjs';
 import { PRIVATE_FIELDS } from '../../show-rule/src/floor.mjs';
 import { fromElsewhere } from './origin.mjs';
