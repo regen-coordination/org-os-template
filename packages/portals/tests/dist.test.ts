@@ -101,14 +101,14 @@ test('dist: nothing built names a \'.ts\' file or a path leaving the package; ev
 test('dist: the published package file', () => {
   const pkg = json(join(out, 'package.json')) as Record<string, any>
   assert.equal(pkg.name, '@org-os/portals')
-  assert.equal(pkg.version, '0.4.2')
+  assert.equal(pkg.version, '0.4.3')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.private, undefined)
   assert.equal(pkg.publishConfig, undefined)
   assert.deepEqual(pkg.engines, { node: '>=22.13.0' })
   assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'samples/', 'WORDS.md'])
-  // 0.4.2: the show rule at 0.2.1 (the amount check without what cannot be seen; 0.2.0 since 0.4.0), the core still at 0.1.0
+  // 0.4.2 and 0.4.3: the show rule at 0.2.1 (the amount check without what cannot be seen; 0.2.0 since 0.4.0), the core still at 0.1.0
   assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, n === '@org-os/show-rule' ? '^0.2.1' : '^0.1.0'])), yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
   assert.deepEqual(Object.keys(pkg.exports), Object.keys(source.exports))

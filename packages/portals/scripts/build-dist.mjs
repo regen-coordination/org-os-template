@@ -25,7 +25,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.4.2';
+const VERSION = '0.4.3';
 // each companion at the version the engine asks for it by: the show rule at 0.2.1 since the engine's 0.4.2 (the amount
 // check reads a title without what cannot be seen; 0.2.0 since 0.4.0, the one
 // matcher), the core still at its published 0.1.0
