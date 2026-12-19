@@ -5,7 +5,7 @@
 > unreviewed, internal and held entries, never a name or an amount inside one that passes. Do not publish from a plane
 > before that step lands unless every entry that passes is fit to be read by anyone.
 
-A library with no plane role is **private**: it publishes nothing itself (see [KMS-PLANES](KMS-PLANES.md)). To publish,
+A library with no plane role is **private**: it publishes nothing itself (see [KMS-PLANES](KMS-PLANES.md)). 'Private' names the library's role, not its repository: a library with no public side publishes nothing itself, but kept in a public repository its entries are files anyone can read there, and the command cannot know which kind of repository it is in. To publish,
 split it in two:
 
 - the **canon**: the library you have now, unchanged, which keeps everything;
