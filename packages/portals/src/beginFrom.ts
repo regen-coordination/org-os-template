@@ -5,10 +5,10 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PORTALS_DIR, PortalConfigError, PortalExists } from './config.ts'
-import { parseWallConfig } from './shape.ts'
-import { ARRANGEMENT_FILE, arrangementText } from './arrangement.ts'
+import { arrangementAddress, beginFromText, pageOf } from './arrangement.ts'
 
-export { ARRANGEMENT_FILE, arrangementText, carriesArrangement, publishedArrangement, YOUR_DID } from './arrangement.ts'
+// what is pure lives in ./arrangement, which a browser reads (0.4.3); kept here for the callers that import it from here
+export { ARRANGEMENT_FILE, arrangementAddress, arrangementText, beginFromText, carriesArrangement, pageOf, publishedArrangement, YOUR_DID } from './arrangement.ts'
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
 /** Writes `portals/<name>.yaml` begun from the portal file `fromText` (called `fromName`); never over a portal. */
@@ -16,8 +16,7 @@ export function beginFrom(repo: string, name: string, fromText: string, fromName
   if (!NAME.test(name)) throw new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)
   const path = `${PORTALS_DIR}/${name}.yaml`
   if (existsSync(join(repo, path))) throw new PortalExists(`${path} is already there: beginning from another never writes over a portal`)
-  const from = parseWallConfig(fromText, NAME.test(fromName) ? fromName : 'from', `${fromName}.yaml`)
-  const { text, left } = arrangementText(from, name, beganFrom)
+  const { text, left } = beginFromText(name, fromText, fromName, beganFrom)
   mkdirSync(join(repo, PORTALS_DIR), { recursive: true })
   writeFileSync(join(repo, path), text, { flag: 'wx' })
   return { path, left }
@@ -27,19 +26,6 @@ export function beginFrom(repo: string, name: string, fromText: string, fromName
  *  page does not show and none of its content; what it began from stays its own. */
 const ARRANGEMENT_MAX = 64 * 1024
 
-
-/** The page an address names, as the folder it is served from: `…/`, without `index.html`, `portal.html` or a fragment. */
-export function pageOf(address: string): string {
-  let u: URL
-  try { u = new URL(address) } catch { throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`) }
-  if (u.protocol !== 'https:') throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`)
-  u.hash = ''; u.search = ''
-  u.pathname = u.pathname.replace(/(?:index|portal)\.html$/, '')
-  if (!u.pathname.endsWith('/')) u.pathname += '/'
-  return u.href
-}
-
-export const arrangementAddress = (address: string): string => `${pageOf(address)}${ARRANGEMENT_FILE}`
 
 /** `portal new <name> --from <page address>`: reads the arrangement beside the page, once, and begins from it; the
  *  new file names the page it began from (or `beganFrom`, when given). */

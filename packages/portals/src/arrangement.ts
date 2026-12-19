@@ -3,6 +3,7 @@
  *  (0.2.0, item 7), so a page built in memory carries the same file; this module reaches nothing of Node. */
 import { stringify } from 'yaml'
 import { publicationOf } from './discover.ts'
+import { PortalConfigError } from './errors.ts'
 import { parseWallConfig, type BoardSpec, type SourceSpec, type WallConfig } from './shape.ts'
 
 export const YOUR_DID = 'did:plc:yourgroupsdid'
@@ -73,3 +74,30 @@ export function publishedArrangement(w: WallConfig): string {
 
 /** Whether a build writes the arrangement: a public page with an address, the same pages a publication is made for. */
 export const carriesArrangement = (w: WallConfig): boolean => publicationOf(w) !== null
+
+/** Where a portal's file lives in an instance; config.ts holds the same word for the Node side. */
+const PORTALS = 'portals'
+const NAME = /^[a-z0-9][a-z0-9-]*$/
+const nameRefusal = (name: string) => new PortalConfigError(`a portal's name must be lowercase letters, digits and hyphens, not ${JSON.stringify(name)}`)
+
+/** A new portal's file begun from another's (Begin from, LD-2026-077 point 6), as text: what beginFrom writes on disk,
+ *  without touching a disk, so a browser makes the same file (0.4.3, the website's export ask). */
+export function beginFromText(name: string, fromText: string, fromName: string, beganFrom?: string): { path: string; text: string; left: string[] } {
+  if (!NAME.test(name)) throw nameRefusal(name)
+  const from = parseWallConfig(fromText, NAME.test(fromName) ? fromName : 'from', `${fromName}.yaml`)
+  return { path: `${PORTALS}/${name}.yaml`, ...arrangementText(from, name, beganFrom) }
+}
+
+/** The page an address names, as the folder it is served from: `…/`, without `index.html`, `portal.html` or a fragment. */
+export function pageOf(address: string): string {
+  let u: URL
+  try { u = new URL(address) } catch { throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`) }
+  if (u.protocol !== 'https:') throw new PortalConfigError(`begin from an https page's address, not ${JSON.stringify(address)}`)
+  u.hash = ''; u.search = ''
+  u.pathname = u.pathname.replace(/(?:index|portal)\.html$/, '')
+  if (!u.pathname.endsWith('/')) u.pathname += '/'
+  return u.href
+}
+
+/** Where a public page's arrangement is published beside it. */
+export const arrangementAddress = (address: string): string => `${pageOf(address)}${ARRANGEMENT_FILE}`

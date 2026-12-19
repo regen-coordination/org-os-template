@@ -15,6 +15,13 @@ Changed for callers:
   named from an ordinary profile needs `--names <file>` for its dry run, as for its build, and the dry run refuses
   what the build would.
 
+Added:
+
+- **Begin from, in a browser** (the website's export ask): `@org-os/portals/arrangement` is exported and reaches
+  nothing of Node, and the browser entry gains `ARRANGEMENT_FILE`, `arrangementAddress`, `arrangementText`,
+  `pageOf` and `beginFromText`, which gives a new portal's file begun from another's as text, the same text
+  `beginFrom` writes on disk. `@org-os/portals/beginFrom` keeps the file writes and re-exports the rest.
+
 Changed:
 
 - **A public page from an account's ordinary profile** (Q21). A page whose own account (its file's `about`, a `did:`)

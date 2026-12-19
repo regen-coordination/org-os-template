@@ -15,3 +15,5 @@ export { browserReader, hostRefusal, type BrowserReaderOptions } from './browser
 export { DID_DOC_MAX_BYTES, LIST_MAX_BYTES, PAGE_LIMIT, TIMEOUT_MS, didDocUrl } from './readerOf.ts'
 export type { WallModel } from './model.ts'
 export { buildInMemory, sha256, type MemoryBuild } from './memory.ts'
+// Begin from, in a browser (0.4.3, the website's export ask): the arrangement and a new file's text, no disk
+export { ARRANGEMENT_FILE, arrangementAddress, arrangementText, beginFromText, pageOf } from './arrangement.ts'

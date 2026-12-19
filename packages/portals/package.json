@@ -28,6 +28,7 @@
     "./write": "./src/write.ts",
     "./discover": "./src/discover.ts",
     "./beginFrom": "./src/beginFrom.ts",
+    "./arrangement": "./src/arrangement.ts",
     "./new": "./src/new.ts",
     "./names": "./src/names.ts",
     "./wall": "./src/wall.ts",
