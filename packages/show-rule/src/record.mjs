@@ -61,9 +61,8 @@ export function reviewMarkOf(record, kind) {
   return markOf(record?.public_use, ai, hasReview(record ?? {}));
 }
 
-/** Does `finder` find a name in any string of `value`: every string, nested in lists and objects, and every key. The one
- *  walker: the library reads its two .well-known files through it too (LIB4 S1). */
-export function namesIn(value, finder, seen = new Set()) {
+/** Does `finder` find a name in any string of `value`: every string, nested in lists and objects, and every key. */
+function namesIn(value, finder, seen = new Set()) {
   if (typeof value === 'string') return finder(value);
   if (!value || typeof value !== 'object' || seen.has(value)) return false;
   seen.add(value);

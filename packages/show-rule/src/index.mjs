@@ -23,5 +23,5 @@ export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, c
 /** A library's record, whichever edition of the types it is, in the names a page reads. */
 export { inFileNames } from './edition.mjs';
 export { MEMBERS_ONLY, isNote, isNoteKind, mayDraw, mayDrawForMembers } from './members.mjs';
-export { KEPT_AMOUNT, KEPT_ASK_FIRST, KEPT_ASK_LEFT_OFF, KEPT_LEFT_OFF, KEPT_NAMED, KEPT_NOT_TEXT, fromElsewhere, namesIn, recordProblem, reviewMarkOf } from './record.mjs';
+export { KEPT_AMOUNT, KEPT_ASK_FIRST, KEPT_ASK_LEFT_OFF, KEPT_LEFT_OFF, KEPT_NAMED, KEPT_NOT_TEXT, fromElsewhere, recordProblem, reviewMarkOf } from './record.mjs';
 export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, REORDERS, UNSEEN, withoutReorders, withoutUnseen } from './private-fields.mjs';

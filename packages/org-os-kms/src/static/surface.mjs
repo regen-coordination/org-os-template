@@ -1,5 +1,4 @@
 // packages/org-os-kms/src/static/surface.mjs — the non-AT-Proto publication target. Projected, allowlisted, absolute URLs, merged manifest.
-import { namesIn } from '../../../show-rule/src/record.mjs';
 import { shownUnmarked } from '../unreviewed.mjs';
 import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
@@ -49,16 +48,15 @@ export function knowledgeManifestOf({ dir, items, config }) {
   return { ...km, did: config.atproto?.did ?? km.did, geo: publicGeo(config.geo ?? km.geo), exchange: { published_domains: authority ? schemas.map((s) => fw.nsidFor(s, authority)) : [], subscribed_domains: subscribed }, sources };
 }
 
-/** The two .well-known files through the one matcher (L3 point 7), read as values through the show rule's walker (LIB4 S1):
- *  knowledge.json as it would be written and dao.json as it is copied, parsed, so an escaped name is still found; a dao.json
- *  that does not parse is read as its text. A hit is a sentence naming the file, never what it found; null where neither holds one, or
+/** The two .well-known files as text, through the one matcher (L3 point 7): knowledge.json as it would be written and
+ *  dao.json as it is copied. A hit is a sentence naming the file, never what it found; null where neither holds one, or
  *  where no people file is read here (the run's report says so). */
 export function wellKnownProblem({ dir, items, config, finder }) {
   if (typeof finder !== 'function') return null;
-  const values = [['.well-known/knowledge.json', knowledgeManifestOf({ dir, items, config })]];
+  const texts = [['.well-known/knowledge.json', JSON.stringify(knowledgeManifestOf({ dir, items, config }), null, 2)]];
   const dao = join(dir, '.well-known', 'dao.json');
-  if (existsSync(dao)) { const text = readFileSync(dao, 'utf8'); let v; try { v = JSON.parse(text); } catch { v = text; } values.push(['.well-known/dao.json', v]); }
-  for (const [file, value] of values) if (namesIn(value, finder)) return `${file} would carry a name on this library's people list, or a word it must never show, so nothing was published: take it out of the library's own ${file}, or out of the entry it lists`;
+  if (existsSync(dao)) texts.push(['.well-known/dao.json', readFileSync(dao, 'utf8')]);
+  for (const [file, text] of texts) if (finder(text)) return `${file} would carry a name on this library's people list, or a word it must never show, so nothing was published: take it out of the library's own ${file}, or out of the entry it lists`;
   return null;
 }
 
