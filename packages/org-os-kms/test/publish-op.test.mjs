@@ -8,6 +8,7 @@ import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 import { LIFECYCLE_BINDINGS } from '../src/bind.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 function instance({ atproto = true, gate = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-pub-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
@@ -17,7 +18,7 @@ function instance({ atproto = true, gate = false } = {}) {
     i: { title: 'I', type: 'resource', public_use: 'internal-only' } } }));
   writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), yaml.dump({ entries: { card: { title: 'Card', type: 'blog', public_use: 'ok-with-caveat', steward: 's', return_path: 'r' } } }));
   if (gate) writeFileSync(join(dir, 'gate.mjs'), 'export function isPublishable(o){ return o.maturity === "reviewed" ? { ok: true } : { ok: false, reason: "not reviewed" }; }');
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     publish: { base_url: 'https://t.example', ...(gate ? { gate: 'gate.mjs' } : {}) },
     ...(atproto ? { atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.regencoordination.kb' } } : {}) }));
   return dir;
@@ -238,7 +239,7 @@ function noAccount(publish = {}) {
   writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), yaml.dump({ entries: {
     role: { title: 'Kept by a role', type: 'blog', public_use: 'reviewed-for-guidance', steward: 'Field steward', return_path: 'r' },
     name: { title: 'Kept by a name', type: 'blog', public_use: 'reviewed-for-guidance', steward: 'SECRET Name', return_path: 'r' } } }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], stewards: ['Field steward'], ...publish } }));
   return dir;
 }

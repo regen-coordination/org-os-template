@@ -12,7 +12,7 @@ import { resetRegistryBindings } from '../src/bind.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
 import { buildMap } from '../src/map.mjs';
 import { exportCommons } from '../src/planes/export-commons.mjs';
-import { makeCanon, makeCommons, readTree } from './planes/helpers.mjs';
+import { makeCanon, makeCommons, readTree, SOLO_PLANE } from './planes/helpers.mjs';
 
 const AUTH = 'xyz.example.kb';
 const SENTINEL = 'SENTINEL-MATCHING-ONLY-7f3a';
@@ -28,7 +28,7 @@ function instance(entries, resource = { title: 'A resource', type: 'resource', p
   writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { r: resource } }));
   writeFileSync(join(dir, 'data', 'kb', 'need.yaml'), yaml.dump({ entries }));
   writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'egress-os', type: 'PersonalNode' }, peers: [] }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['org-os-needs-offers'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['org-os-needs-offers'],
     publish: { base_url: 'https://t.example', types_opt_in: ['need'] },
     atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
   return dir;

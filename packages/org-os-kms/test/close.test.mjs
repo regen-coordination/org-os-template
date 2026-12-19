@@ -14,16 +14,17 @@ import yaml from 'js-yaml';
 import { runLifecycle } from '../src/executor.mjs';
 import { initInstance } from '../src/framework.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const CLI = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 const ATPROTO = { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.regencoordination.kb' };
 const REVIEWED = { title: 'Reviewed', type: 'resource', public_use: 'reviewed-for-explanation', maturity: 'reviewed' };
 
-/** A new library, as `init` leaves it, with more settings and entries. */
+/** A new library, as `init` leaves it, with more settings and entries; a public plane on its own unless settings say otherwise. */
 function library(settings = {}, kb = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-close-'));
   initInstance({ dir, name: 'probe', adapter: 'repo-data', target: '.' });
   const p = join(dir, 'kms.yaml');
-  writeFileSync(p, yaml.dump({ ...yaml.load(readFileSync(p, 'utf8')), ...settings }));
+  writeFileSync(p, yaml.dump({ ...yaml.load(readFileSync(p, 'utf8')), planes: SOLO_PLANE, ...settings }));
   for (const [schema, entries] of Object.entries(kb)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));
   return dir;
 }
@@ -98,7 +99,7 @@ test('a real failure exits 1 and is named: no settings, a registry that cannot b
   assert.equal(b.status, 1);
   assert.match(b.stdout, /bridge: reported failure/);
 
-  const control = library({}, { 'source-system': { c: { title: 'C', origin_prefixes: ['nonsense'], public_use: 'ok-with-caveat' } } });
+  const control = library({ planes: null }, { 'source-system': { c: { title: 'C', origin_prefixes: ['nonsense'], public_use: 'ok-with-caveat' } } });
   const c = cli(control, 'lifecycle', 'close');
   assert.equal(c.status, 1);
   assert.match(c.stdout, /publish\.plan: reported failure/);

@@ -12,6 +12,7 @@ import { writeStaticSurface } from '../src/static/surface.mjs';
 import { toDocument } from '../src/atproto/standard-site.mjs';
 import { buildCommons } from '../src/pages/model.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const BASE = { name: 'A group', base_url: 'https://group.example', articles: 'posts', page: 'https://group.example/{slug}/', include: { status: 'published' } };
 const put = (dir, files) => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } };
 const post = (lines, body = 'The article itself.') => `---\n${lines.join('\n')}\n---\n\n${body}\n`;
@@ -222,7 +223,7 @@ async function written() {
 test('a note outside the articles path loses its authors, with the same articles.yaml beside it', async () => {
   const item = await written();
   const dir = folder('kms-articles-library-');
-  put(dir, { 'articles.yaml': JSON.stringify({ ...BASE, authors: 'as-written' }), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', publish: { base_url: 'https://group.example' } }), 'data/kb/resource.yaml': JSON.stringify({ schema_version: '1.0', entries: { a: item.object } }) });
+  put(dir, { 'articles.yaml': JSON.stringify({ ...BASE, authors: 'as-written' }), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://group.example' } }), 'data/kb/resource.yaml': JSON.stringify({ schema_version: '1.0', entries: { a: item.object } }) });
   const r = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
   assert.notEqual(r?.ok, false, JSON.stringify(r));
   assert.equal(json2(dir, 'public/api/resource.json').items[0].title, 'Soil', 'the note itself goes out');

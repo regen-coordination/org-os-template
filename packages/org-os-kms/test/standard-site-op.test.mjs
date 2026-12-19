@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.regencoordination.kb'; const DID = 'did:plc:me';
 const PUB = 'site.standard.publication'; const DOC = 'site.standard.document';
 const SS = { enabled: true, title: 'Brasil Regenerativo', description: 'Comum de conhecimento.', language: 'pt-BR', paths: { default: '/kb/{slug}' } };
@@ -19,7 +20,7 @@ function instance({ standardSite, entries = ENTRIES } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-ss-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'encyclopedia-entry.yaml'), yaml.dump({ entries }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://br.example' },
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://br.example' },
     atproto: { did: DID, handle: 'kc.test', pds: 'https://pds.test', nsid_authority: AUTH, ...(standardSite ? { standard_site: standardSite } : {}) } }));
   return dir;
 }

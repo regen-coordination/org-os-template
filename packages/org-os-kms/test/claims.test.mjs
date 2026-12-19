@@ -15,6 +15,7 @@ import { claimFloor, reconcileClaims, normalizeUrl, isDate } from '../src/claims
 import { planPublish } from '../src/atproto/publish.mjs';
 import { dispatch } from '../src/cli.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.example.kb';
 const NODE_DID = 'did:plc:nodeaaaaaaaaaaaaaaaaaaaa';
 const OTHER_DID = 'did:plc:otherbbbbbbbbbbbbbbbbbbb';
@@ -40,7 +41,8 @@ const fakeClient = (log) => () => ({
   async deleteRecord(op) { log.push(['del', op.collection, op.rkey]); },
 });
 const deps = (log) => ({ createClient: fakeClient(log), env: { ATPROTO_APP_PASSWORD: 'pw' } });
-const publish = (dir, log, flags = { apply: true }) => OPS.publish.run({ dir, flags, deps: deps(log) });
+// The store is a private library (reconcile runs there); publish reads it as a public plane on its own, as after an export.
+const publish = (dir, log, flags = { apply: true }) => OPS.publish.run({ dir, config: { ...loadKmsConfig(dir), planes: SOLO_PLANE }, flags, deps: deps(log) });
 const puts = (log) => log.filter((l) => l[0] === 'put');
 
 // An ingested record of the node itself: what a connector stores (sourceUri names the origin record).

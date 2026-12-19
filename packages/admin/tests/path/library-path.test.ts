@@ -107,13 +107,16 @@ describe('the library path', () => {
     const { runLifecycle } = kmsReq('./executor.mjs')
     const { OPS } = kmsReq('./ops.mjs')
     const deps = { createClient: () => { reached.push('client'); throw new Error('no client') } }
+    // A library with no plane role publishes nothing itself (LIBRARY.md section 2): these publishes read the clone as a public plane
+    // on its own (planes.regate: false), as after an export; the real canon, export and plane is L5's first case.
+    const asPlane = () => ({ ...kmsReq('./config.mjs').loadKmsConfig(repo), planes: { role: 'public', canon: 'a-canon', regate: false } })
     const closed = await runLifecycle('close', { dir: repo, deps })
     expect(closed.errors).toEqual([]); expect(existsSync(join(repo, 'public'))).toBe(false)
     const k = join(repo, 'kms.yaml'); const kms = parse(readFileSync(k, 'utf8')); writeFileSync(k, stringify({ ...kms, publish: { ...kms.publish, base_url: 'http://127.0.0.1:1' } }))
-    expect((await OPS.publish.run({ dir: repo, flags: {}, deps })).ok).toBe(false) // a loopback address: refused, nothing written
+    expect((await OPS.publish.run({ dir: repo, config: asPlane(), flags: {}, deps })).ok).toBe(false) // a loopback address: refused, nothing written
     expect(existsSync(join(repo, 'public'))).toBe(false)
     writeFileSync(k, stringify({ ...kms, publish: { ...kms.publish, base_url: 'https://walk-test-library.example' } }))
-    expect((await OPS.publish.run({ dir: repo, flags: {}, deps })).ok).toBe(true)
+    expect((await OPS.publish.run({ dir: repo, config: asPlane(), flags: {}, deps })).ok).toBe(true)
     const files = readdirSync(join(repo, 'public'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => readFileSync(join(f.parentPath, f.name), 'utf8')).join('\n')
     expect(files).toContain('Read and held')
     for (const no of ['Only a draft', 'Nobody read it', ME, 'reviewed_by', 'work_order']) expect(files, no).not.toContain(no)

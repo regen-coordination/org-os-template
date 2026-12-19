@@ -33,6 +33,10 @@ import { floorReport } from './floor-report.mjs';
 import { peopleProblem } from './people.mjs';
 import { exportUpdateDrafts } from './certified/update.mjs';
 
+// What publish says in a private library (no plane role), and what a public plane that does not re-gate says of itself.
+export const PRIVATE_LIBRARY = 'This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane.';
+export const REGATE_OFF = 'published without re-gating against a canon: planes.regate is false';
+
 export const OPS = {
   // write:true here = CRITICAL/fail-hard: if kms.yaml can't load, no downstream op can run.
   'config.load': { kind: 'exec', write: true, run: (ctx) => {
@@ -76,8 +80,8 @@ export const OPS = {
   ) },
 
   // publish: plan mode by default (`close` runs publish.plan, below, which is dry); real PDS writes only with --apply
-  // (flags.apply) or publish.apply:true in kms.yaml. Framework gate is the floor; the canon gate
-  // (no role, canon-shaped knowledge base) and the instance gate can only narrow (selectPublic, src/gate.mjs).
+  // (flags.apply) or publish.apply:true in kms.yaml. Only a public plane publishes: a canon and a private library (no role)
+  // are refused first, in every mode. Framework gate is the floor; the instance gate can only narrow (selectPublic, src/gate.mjs).
   // Manifest is written only when applyPublish ran (right after it).
   'publish': { kind: 'exec', write: true, run: async (ctx) => {
     const dir = ctx.dir || '.';
@@ -92,9 +96,13 @@ export const OPS = {
     if (role === 'canon') {
       return { ok: false, report: { dry, refused: 'canon', reason: `this instance is a canon: it publishes nothing itself. Run \`export\` here, then \`publish\` in its public plane (${config.planes.public.instance}).` } };
     }
+    // A private library (no role) is refused the same way, and no setting turns that off (LIBRARY.md section 2).
+    if (role === null) return { ok: false, report: { dry, refused: 'private-library', reason: PRIVATE_LIBRARY } };
     let regate;
     if (role === 'public') {
       regate = regatePublicPlane(dir, config);
+      // The one door left: a plane that does not re-gate says so in every run's report, dry included.
+      if (regate.status === 'disabled') regate = { ...regate, line: REGATE_OFF };
       if (regate.status === 'failed') return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane holds something its canon would not publish today — run `validate` in the canon' } };
       if (regate.status === 'canon-not-found' && apply && !dry) {
         return { ok: false, report: { dry, refused: 'regate', regate, reason: 'this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.' } };
@@ -119,8 +127,8 @@ export const OPS = {
     if (addressProblem) return { ok: false, report: { ...report, static: { status: 'failed', error: addressProblem } } };
 
     const all = adapter.list(target);
-    // No role, but a canon-shaped knowledge base: selectPublic runs the canon gate too (src/planes/canon-gate.mjs), so a draft cannot
-    // leave on the framework floor alone. Malformed control data refuses before anything is minted or written.
+    // selectPublic runs the canon gate only where there is no role (the steward's preview, closing's check), which publish refused above;
+    // the catch stays so malformed control data could never be published past. It refuses before anything is minted or written.
     let sel;
     try { sel = await selectPublic({ dir, config, all }); }
     catch (e) {
@@ -275,7 +283,7 @@ export const OPS = {
   } },
 
   // publish.plan: what `close` runs in place of `publish`. It only plans: `publish` run dry, with publish.apply put aside and a
-  // client that cannot be made, so no setting or password makes closing send. A canon has nothing to plan (it never publishes);
+  // client that cannot be made, so no setting or password makes closing send. A canon or a private library has nothing to plan (neither publishes);
   // that is a step not run, with the reason, not a failure. So is one whose
   // record of what is published is another account's, or whose people file is not on this machine: closing sends nothing, so it
   // only says so.
@@ -285,7 +293,16 @@ export const OPS = {
     const { publish = {} } = config;
     const deps = { ...(ctx.deps || {}), createClient: () => { throw new Error('closing never sends'); } };
     const { ok, report: plan } = await OPS.publish.run({ dir, config: { ...config, publish: { ...publish, apply: false } }, deps, flags: { dry: true, apply: false } });
-    if (['canon', 'other-account-record', 'people-file'].includes(plan.refused)) return { ok: true, notRun: plan.reason };
+    // A private library has nothing to plan, but its control data is still read here, so closing names malformed cards as it
+    // did when this step planned (the selection its preview uses throws on them).
+    if (plan.refused === 'private-library') {
+      try { await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) }); }
+      catch (e) {
+        if (e?.code !== 'CANON_CONTROL_DATA') throw e;
+        return { ok: false, report: { plan: { dry: true, refused: 'canon-control-data', errors: e.errors, reason: 'this knowledge base holds source-system cards or public-use boundaries that are malformed; fix them (the errors name each one).' } } };
+      }
+    }
+    if (['canon', 'private-library', 'other-account-record', 'people-file'].includes(plan.refused)) return { ok: true, notRun: plan.reason };
     if (!ok) return { ok, report: { plan } };
     const { candidates } = await selectPublic({ dir, config, all: fw.getAdapter(config.adapter).list(join(dir, config.target)) });
     const notes = [];

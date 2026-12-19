@@ -11,6 +11,7 @@ import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 import { siteAddressProblem } from '../src/static/site-address.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const GOOD = ['https://t.example', 'https://t.example/', 'https://library.example.org/notes'];
 const BAD = ['https://example.org:8443', 'https://nas.lan', '', '   ', undefined, null, 5, 'example.org', 'http://example.org', 'ftp://example.org', 'https://', 'https://user:pass@example.org', 'https://example.org?x=1', 'https://example.org#x',
   'http://127.0.0.1:4799', 'https://127.0.0.1', 'https://127.1', 'https://2130706433', 'https://[::1]', 'https://0.0.0.0', 'https://10.0.0.5', 'https://192.168.1.4', 'https://8.8.8.8',
@@ -25,7 +26,7 @@ function library(publish) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-address-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { a: { title: 'A', type: 'resource', maturity: 'reviewed', public_use: 'reviewed-for-explanation' } } }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish }));
   return dir;
 }
 const publish = (dir, flags = {}) => OPS.publish.run({ dir, flags, deps: { env: {}, createClient: () => { throw new Error('no client'); } } });

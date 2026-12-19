@@ -12,6 +12,7 @@ import { runLifecycle } from '../src/executor.mjs';
 import { planPublish } from '../src/atproto/publish.mjs';
 import { publicEntryFor } from '../src/planes/public-fields.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const PATH = 'sources/call with Ana about money.md', NAME = 'Ana';
 const note = (title, type, more = {}) => ({ title, type, maturity: 'reviewed', public_use: 'reviewed-for-explanation', source_lineage: PATH, provenance: { origin: PATH, transformation: 'synthesized', authorship: 'ai-assisted' }, ...more });
 function library(settings = {}) {
@@ -19,7 +20,7 @@ function library(settings = {}) {
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   const kb = { 'claim-evidence': { a: note('Beds rest', 'claim-evidence', { claim: 'They do.' }) }, 'encyclopedia-entry': { e: note('Resting', 'encyclopedia-entry', { page_type: 'concept', summary: 'S.' }) } };
   for (const [k, entries] of Object.entries(kb)) writeFileSync(join(dir, 'data/kb', `${k}.yaml`), yaml.dump({ entries }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', pages: true }, render: { fonts: 'system' }, ...settings }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://t.example', pages: true }, render: { fonts: 'system' }, ...settings }));
   return dir;
 }
 const texts = (at) => readdirSync(at, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), 'utf8')).join('\n');

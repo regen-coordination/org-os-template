@@ -69,9 +69,11 @@ run and nothing changes. Authors' names are written only with `authors: as-writt
 and claims floors), then narrows it with any instance gate (`publish.gate`). That selection is
 `selectPublic` (`src/gate.mjs`), which the steward's preview and kms-admin read too. A canon never
 publishes, and a public plane re-gates itself against its canon first. An instance with no plane
-role whose knowledge base is canon-shaped (a source card that claims or holds corpus paths, or a
-public-use boundary) also runs the canon publication gate, the one `export` runs
-(`src/planes/canon-gate.mjs`), in plan mode, `--dry` and `--apply`: a draft entry is neither minted
-an id nor written. Malformed cards or boundaries refuse the publish before anything is minted or
-written, and the preview and kms-admin call nothing public until they are fixed. Without such data,
-publish behaves as it always did. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).
+role is a private library: it publishes nothing itself either, in plan mode, `--dry` and `--apply`,
+before anything is listed, minted or written, and says what to do in one sentence: "This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane."
+No setting turns that off. There the selection (what the steward's preview draws) still runs the
+canon publication gate, the one `export` runs (`src/planes/canon-gate.mjs`), where the knowledge base
+is canon-shaped (a source card that claims or holds corpus paths, or a public-use boundary);
+malformed cards or boundaries make the preview and kms-admin call nothing public, and closing names
+them as a failure. A public plane that sets `planes.regate: false` publishes without asking a canon,
+and every run says so in its report. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).

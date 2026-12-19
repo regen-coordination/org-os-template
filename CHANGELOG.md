@@ -6,6 +6,20 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The library (org-os-kms): one way out, first step (L2, item 1)
+
+Changed, on purpose (it stops a publish that worked):
+
+- **An instance with no plane role is a private library and publishes nothing itself**, in plan mode, `--dry` and
+  `--apply`, before anything is listed, minted or written (`refused: private-library`), with one sentence: "This
+  library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then
+  `publish` in the plane." No setting turns it off. `lifecycle close` reports its `publish.plan` step as not run there,
+  with the same sentence, and still names malformed source-system cards or public-use boundaries as a failure. Any
+  instance that publishes today with no role stops publishing until it is split into a canon and a plane.
+- **A public plane that sets `planes.regate: false` says so in every run's report** (`regate.line`, dry included):
+  "published without re-gating against a canon: planes.regate is false". It is the one way left to publish without a
+  canon beside the plane.
+
 ### The portals engine 0.4.3 — 2026-12-19
 
 It asks for the show rule at 0.2.1, as 0.4.2 did (its source has not moved since); the core stays at 0.1.0.

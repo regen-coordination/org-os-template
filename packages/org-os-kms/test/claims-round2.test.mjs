@@ -56,7 +56,7 @@ function instance(entries, { standard = false, pages = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-op-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   for (const [schema, rows] of Object.entries(entries)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries: rows }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     publish: { base_url: 'https://t.example', claims: true, claim_publisher: 'ReFi DAO', pages, types_opt_in: ['signal'] },
     atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.example.kb', ...(standard ? { standard_site: { enabled: true, title: 'T', url: 'https://t.example', paths: { default: '/k/{slug}' } } } : {}) } }));
   return dir;
@@ -103,6 +103,7 @@ test('C standard.site: a claim already published as a document is deleted (not k
 import { writeStaticSurface } from '../src/static/surface.mjs';
 import { buildCommons } from '../src/pages/model.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const NAMED = { provenance: { origin: 'Interview with Pat Quill', transformation: 'summarized', authorship: 'Pat Quill' }, source_lineage: 'Interview with Pat Quill, 2026-11-18' };
 const dConfig = { instance: 't', publish: { base_url: 'https://t.example', pages: false, claims: true, claim_publisher: 'ReFi DAO' }, atproto: { did: 'did:plc:me', nsid_authority: 'xyz.example.kb' } };
 

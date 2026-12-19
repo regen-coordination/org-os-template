@@ -53,3 +53,7 @@ export function readTree(dir, base = dir, out = {}) {
   }
   return out;
 }
+
+// A public plane publishing on its own (planes.regate: false): the setting of the tests about how publishing works, since a
+// library with no plane role publishes nothing itself (LIBRARY.md section 2). Every run of it says so in its report.
+export const SOLO_PLANE = { role: 'public', canon: 'a-canon', regate: false };

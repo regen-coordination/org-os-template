@@ -9,6 +9,7 @@ import * as fw from '../src/framework.mjs';
 import { OPS } from '../src/ops.mjs';
 import { resetRegistryBindings } from '../src/bind.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'cat.regenerant.kb';
 function instance({ extensions, optIn = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-packs-'));
@@ -20,7 +21,7 @@ function instance({ extensions, optIn = [] } = {}) {
     writeFileSync(join(dir, 'data', 'kb', 'data-stream.yaml'), yaml.dump({ entries: {
       'unitats-de-paisatge': { title: 'Unitats de paisatge (shp)', type: 'data-stream', source_system: 'observatori-del-paisatge', access: 'download', trust: 'official', public_use: 'not-public-yet' } } }));
   }
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     ...(extensions ? { extensions } : {}),
     publish: { base_url: 'https://t.example', ...(optIn.length ? { types_opt_in: optIn } : {}) },
     atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: AUTH } }));

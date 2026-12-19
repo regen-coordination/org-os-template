@@ -73,7 +73,7 @@ function instance(entries, { standard = false, pages = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-r3-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   for (const [schema, rows] of Object.entries(entries)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries: rows }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     publish: { base_url: 'https://t.example', claims: true, claim_publisher: 'ReFi DAO', pages, types_opt_in: ['signal'] },
     atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.example.kb', ...(standard ? { standard_site: { enabled: true, title: 'T', url: 'https://t.example', paths: { default: '/k/{slug}' } } } : {}) } }));
   return dir;
@@ -128,6 +128,7 @@ test('F2 bridge: a contribution-record claim (and a relationship-record one, whi
 import { bridgeAsync } from '../src/registry-bridge.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const claimNeed = { title: 'Node A needs tools', type: 'need', category: 'Tools and tech', text: 'a plain public text', contact_route: 'PUBLIC', intro_wanted: true,
   public_use: 'ok-with-caveat', visibility: 'public', claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19' };
 function needInstance({ atproto = true } = {}) {
@@ -135,7 +136,7 @@ function needInstance({ atproto = true } = {}) {
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'need.yaml'), yaml.dump({ entries: { 'node-a-need': claimNeed, 'plain-need': { ...claimNeed, title: 'A plain need', claim_for: undefined, claim_status: undefined, consent_atproto: undefined } } }));
   writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'claims-os', type: 'PersonalNode' }, peers: [] }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['org-os-needs-offers'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['org-os-needs-offers'],
     publish: { base_url: 'https://t.example', types_opt_in: ['need'], claims: true, claim_publisher: 'ReFi DAO' },
     ...(atproto ? { atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: 'xyz.example.kb' } } : {}) }));
   return dir;

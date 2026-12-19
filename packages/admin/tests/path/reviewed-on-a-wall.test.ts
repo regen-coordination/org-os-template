@@ -32,7 +32,11 @@ async function write(ops: unknown[]): Promise<void> {
   const staged = await call('POST', '/api/changes/ops', { ops }); expect(staged.status, JSON.stringify(staged.body)).toBe(200)
   const applied = await call('POST', '/api/changes/apply', {}); expect(applied.status, JSON.stringify(applied.body)).toBe(200)
 }
-const publish = () => createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs'))('./ops.mjs').OPS.publish.run({ dir: repo, flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
+// A library with no plane role publishes nothing itself (LIBRARY.md section 2): these publishes read the clone as a public plane
+// on its own (planes.regate: false), as after an export; the real canon, export and plane is L5's first case.
+const kmsReq = () => createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs'))
+const asPlane = () => ({ ...kmsReq()('./config.mjs').loadKmsConfig(repo), planes: { role: 'public', canon: 'a-canon', regate: false } })
+const publish = () => kmsReq()('./ops.mjs').OPS.publish.run({ dir: repo, config: asPlane(), flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
 const home = (): Record<string, Note> => parse(readFileSync(join(repo, `data/kb/${KIND}.yaml`), 'utf8')).entries
 
 beforeAll(async () => {

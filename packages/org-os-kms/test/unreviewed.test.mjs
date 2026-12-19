@@ -5,7 +5,7 @@ import { publicEntryFor } from '../src/planes/public-fields.mjs';
 // in a fresh temp directory; none runs git or reaches a network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
@@ -20,6 +20,8 @@ import { isRiskFlagged } from '../src/planes/publication-gate.mjs';
 import { exportUpdateDrafts } from '../src/certified/update.mjs';
 import { bridge } from '../src/registry-bridge.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
+import { writePreview } from '../src/pages/write.mjs';
 const ON = { publish: { unreviewed: 'marked' } };
 const ATPROTO = { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.regencoordination.kb' };
 const r = (title, more) => ({ title, type: 'resource', ...more });
@@ -35,7 +37,7 @@ function library(publish, kb = KB, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-unreviewed-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   for (const [schema, entries] of Object.entries(kb)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', ...publish }, ...more }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://t.example', ...publish }, ...more }));
   return dir;
 }
 async function select(dir) {
@@ -259,9 +261,13 @@ test('an agent’s note that a person reviewed goes out as reviewed, and says it
   const both = { maturity: 'reviewed', ai_assisted: true, reviewed_by: 'steward-a', last_reviewed: '2026-11-29', public_use: 'reviewed-for-explanation' };
   const kb = { resource: { both: r('Both', both), own: r('Own', { ...both, ai_assisted: false }), unnamed: r('Unnamed', { ...both, reviewed_by: undefined }), undated: r('Undated', { ...both, last_reviewed: undefined }) } };
   for (const x of Object.values(kb.resource)) for (const k of Object.keys(x)) if (x[k] === undefined) delete x[k];
+  // A private library's selection (what its preview draws) keeps back the one with no reviewer named and the one with no day.
+  // It publishes nothing itself; the plane it publishes from holds no names, for the export took them out, so there the day is
+  // enough and only the undated one stays home.
+  assert.deepEqual((await select(library(PAGES, kb, { planes: null }))).slugs, ['both', 'own']);
   const p = await published(PAGES, kb);
   const items = Object.fromEntries(JSON.parse(p.read('api/resource.json')).items.map((x) => [x.title, x]));
-  assert.deepEqual(Object.keys(items).sort(), ['Both', 'Own']);
+  assert.deepEqual(Object.keys(items).sort(), ['Both', 'Own', 'Unnamed']);
   assert.equal(items.Both.maturity, 'reviewed'); assert.equal(items.Both.ai_assisted, true); assert.equal('reviewed_by' in items.Both, false);
   // Never reviewed alone, anywhere it is drawn: the index, its kind's page, a related row, its own page (LD-2026-066's words).
   const both2 = /Its record says reviewed and drafted with AI/;
@@ -276,13 +282,18 @@ test('an agent’s note that a person reviewed goes out as reviewed, and says it
   const rel = rowsOf(related.page('own'), 'Both'); assert.ok(rel.length > 0); for (const row of rel) assert.match(row, both2);
 });
 
-test('in any library, an agent’s note without who or day is unreviewed wherever it is drawn, and its copy has no day for a reader to take', async () => {
+test('in a private library, an agent’s note without who or day is unreviewed wherever its preview draws it', async () => {
   for (const maturity of ['reviewed', 'field-informed', 'pattern-generating']) for (const half of [{}, { reviewed_by: 'steward-a' }, { last_reviewed: '2026-11-29' }, { reviewed_by: 'steward-a', last_reviewed: '2999-01-01' }]) {
-    const p = await published({ pages: true }, { resource: { a: r('Alpha', { maturity, ai_assisted: true, public_use: 'ok-with-caveat', ...half }) } });
-    const item = JSON.parse(p.read('api/resource.json')).items[0];
-    assert.equal('last_reviewed' in item, false, JSON.stringify(half)); assert.equal(item.ai_assisted, true);
-    assert.match(text(p.page('a')), /Maturity Unreviewed/);
-    for (const t of rowsOf(p.read('index.html'), 'Alpha')) { assert.match(t, /Unreviewed/, t); assert.doesNotMatch(t, /Its record says/); }
+    const dir = library({ pages: true }, { resource: { a: r('Alpha', { maturity, ai_assisted: true, public_use: 'ok-with-caveat', ...half }) } }, { planes: null, render: { fonts: 'system' } });
+    const report = await writePreview({ dir });
+    assert.equal(report.ok, true, JSON.stringify(report));
+    const out = join(dir, 'renders', 'preview'); const read = (f) => readFileSync(join(out, f), 'utf8');
+    const own = readdirSync(join(out, 'k', 'resource')).filter((f) => f !== 'index.html');
+    assert.equal(own.length, 1, JSON.stringify(half));
+    assert.match(text(read(join('k', 'resource', own[0]))), /Maturity Unreviewed/, JSON.stringify(half));
+    const rows = rowsOf(read('index.html'), 'Alpha'); assert.ok(rows.length > 0);
+    // the preview's own list of what awaits a review names it as awaiting; every other row says Unreviewed
+    for (const t of rows) { assert.match(t, /Unreviewed|Awaiting review/, t); assert.doesNotMatch(t, /Its record says/); }
   }
 });
 test('in any library, one with both says so in each of the three maturities, and a person’s own is as it was', async () => {
