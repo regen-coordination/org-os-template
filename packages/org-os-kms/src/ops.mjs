@@ -71,7 +71,8 @@ export const OPS = {
 
   // Synchronous, unless the canon holds a claim of a shared-lexicon type: only then does the AT plan's withhold decision need the
   // async lexicon loader. (The executor and the CLI await whatever an op returns.)
-  'bridge': { kind: 'exec', write: true, run: (ctx) => (ctx.config && bridgeNeedsSharedLexicons({ dir: ctx.dir, config: ctx.config }) ? bridgeAsync(ctx) : bridge(ctx)) },
+  // In a public plane always through bridgeAsync: its site pages are written from the publish selection, which it asks.
+  'bridge': { kind: 'exec', write: true, run: (ctx) => (ctx.config && (planeRole(ctx.config) === 'public' || bridgeNeedsSharedLexicons({ dir: ctx.dir, config: ctx.config })) ? bridgeAsync(ctx) : bridge(ctx)) },
 
   'federate.check': { kind: 'exec', write: false, run: (ctx) => checkPeers(ctx) },
 

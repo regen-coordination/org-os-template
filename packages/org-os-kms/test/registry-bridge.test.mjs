@@ -4,7 +4,12 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
-import { bridge } from '../src/registry-bridge.mjs';
+import { bridge, bridgeAsync } from '../src/registry-bridge.mjs';
+import { SOLO_PLANE } from './planes/helpers.mjs';
+
+// A site page is written only in a public plane, from what publish selects (LIBRARY.md section 3, row 1): the page tests read the
+// library as a plane on its own, through bridgeAsync, which asks that selection. Rows are written as before in every role.
+const PLANE = { adapter: 'repo-data', target: '.', planes: SOLO_PLANE };
 import * as fw from '../src/framework.mjs';
 
 // Seed a temp instance's framework KB (<dir>/data/kb/) via the repo-data adapter, then bridge.
@@ -48,12 +53,12 @@ test('non-destructive: pre-existing registry entries survive', () => {
   assert.ok(resDoc.resources.some(e => e.id === 'r1'));
 });
 
-test('encyclopedia-entry writes a markdown doc, not a registry row', () => {
+test('encyclopedia-entry writes a markdown doc, not a registry row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-md-'));
   fw.getAdapter('repo-data').store(dir, [
-    { schema: 'encyclopedia-entry', object: { id: 'topic-x', title: 'Topic X', body: 'Hello.' } },
+    { schema: 'encyclopedia-entry', object: { id: 'topic-x', title: 'Topic X', body: 'Hello.', public_use: 'ok-with-caveat' } },
   ]);
-  bridge({ dir, config: { adapter: 'repo-data', target: '.' } });
+  await bridgeAsync({ dir, config: { ...PLANE, publish: { public_fields: { 'encyclopedia-entry': ['body'] } } } }); // the plane names body public
   const p = join(dir, 'src/content/docs/kb/topic-x.md');
   assert.ok(existsSync(p));
   assert.match(readFileSync(p, 'utf8'), /^---\n[\s\S]*title: Topic X[\s\S]*---\n\nHello\./);
@@ -120,10 +125,10 @@ test('minted id migrates the slug-keyed registry row in place (no duplicate row)
 // i.e. on the built site. A pulled (not-public-yet) peer object, or one that is held/internal-only, must
 // never get a page. The org-os registry rows are internal state and stay as before.
 const mdPath = (dir, slug) => join(dir, 'src/content/docs/kb', `${slug}.md`);
-const bridgeEntries = (objects) => {
+const bridgeEntries = async (objects) => {
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-withhold-'));
   fw.getAdapter('repo-data').store(dir, objects.map((object) => ({ schema: 'encyclopedia-entry', object: { body: 'B.', ...object } })));
-  return { dir, out: bridge({ dir, config: { adapter: 'repo-data', target: '.' } }) };
+  return { dir, out: await bridgeAsync({ dir, config: PLANE }) };
 };
 
 for (const [label, fields, reason] of [
@@ -131,8 +136,8 @@ for (const [label, fields, reason] of [
   ['public_use internal-only', { public_use: 'internal-only' }, 'internal-only'],
   ['maturity held (retracted at origin)', { public_use: 'ok-with-caveat', maturity: 'held' }, 'held'],
 ]) {
-  test(`encyclopedia-entry with ${label} gets no markdown page and is reported as withheld`, () => {
-    const { dir, out } = bridgeEntries([{ id: 'w1', title: 'Withheld One', notes: 'internal only', ...fields }]);
+  test(`encyclopedia-entry with ${label} gets no markdown page and is reported as withheld`, async () => {
+    const { dir, out } = await bridgeEntries([{ id: 'w1', title: 'Withheld One', notes: 'internal only', ...fields }]);
     assert.equal(out.ok, true);
     assert.equal(existsSync(mdPath(dir, 'withheld-one')), false);
     assert.deepEqual(out.report.withheld, [{ schema: 'encyclopedia-entry', title: 'Withheld One', reason }]);
@@ -140,16 +145,16 @@ for (const [label, fields, reason] of [
   });
 }
 
-test('encyclopedia-entry that clears the floor (or declares no public_use) still gets its page; only the withheld one is skipped', () => {
-  const { dir, out } = bridgeEntries([
+test('encyclopedia-entry that clears the floor gets its page; one that declares no public_use is not in the publish selection, so it gets none', async () => {
+  const { dir, out } = await bridgeEntries([
     { id: 'p1', title: 'Public One', public_use: 'ok-with-caveat' },
     { id: 'p2', title: 'Undeclared Two' },
     { id: 'p3', title: 'Pulled Three', public_use: 'not-public-yet' },
   ]);
   assert.equal(existsSync(mdPath(dir, 'public-one')), true);
-  assert.equal(existsSync(mdPath(dir, 'undeclared-two')), true, 'no public_use declared: behaves as before');
+  assert.equal(existsSync(mdPath(dir, 'undeclared-two')), false, 'no public_use declared: publish would not select it, so no page');
   assert.equal(existsSync(mdPath(dir, 'pulled-three')), false);
-  assert.deepEqual(out.report.withheld.map((w) => w.title), ['Pulled Three']);
+  assert.deepEqual(out.report.withheld.map((w) => w.title), ['Undeclared Two', 'Pulled Three']);
 });
 
 test('registry rows are unaffected: a not-public-yet resource still bridges into data/resources.yaml', () => {
@@ -196,9 +201,9 @@ test('bridge: a claim is withheld while publish.claims is off, even with consent
   assert.ok(out.report.withheld.every((w) => /publish\.claims/.test(w.reason)));
 });
 
-test('bridge: a consented claim with the floor met is bridged (the floor is not a blanket ban)', () => {
+test('bridge: a consented claim with the floor met is bridged (the floor is not a blanket ban)', async () => {
   const dir = seedClaims();
-  const out = bridge({ dir, config: CLAIM_ON });
+  const out = await bridgeAsync({ dir, config: { ...CLAIM_ON, planes: SOLO_PLANE } });
   assert.equal(out.report.withheld.length, 0, JSON.stringify(out.report.withheld));
   assert.ok(existsSync(join(dir, 'src/content/docs/kb/entry-claim.md')));
 });
@@ -206,14 +211,14 @@ test('bridge: a consented claim with the floor met is bridged (the floor is not 
 // Round 2, fix A: a CONSENTED claim is cut to its allow-list (claimView) before a row or a page is written. data/*.yaml are tracked
 // and the markdown page is the public site: a contact, who raised the claim, notes, an unknown field, the consent date and
 // superseded_by stay home.
-test('bridge: a consented claim writes its allow-list into the row and the page, never the contact, claimed_by, notes, an unknown field, the consent date or superseded_by', () => {
+test('bridge: a consented claim writes its allow-list into the row and the page, never the contact, claimed_by, notes, an unknown field, the consent date or superseded_by', async () => {
   const home = { contact_email: 'pat@node-a.example', contact_name: 'Pat Quill', claimed_by: 'Operator Sam', notes: 'private note', internal_ref: 'zzz-internal', superseded_by: 'at://did:plc:x/y/z' };
   const dir = mkdtempSync(join(tmpdir(), 'kms-bridge-claim-cut-'));
   fw.getAdapter('repo-data').store(dir, [
     { schema: 'signal', object: { id: 'sg1', title: 'Signal Claim', signal_type: 'content', public_use: 'ok-with-caveat', ...claimFields, ...home } },
     { schema: 'encyclopedia-entry', object: { id: 'en1', title: 'Entry Claim', type: 'encyclopedia-entry', page_type: 'concept', summary: 'What the node does.', body: 'Operator-only body.', public_use: 'ok-with-caveat', ...claimFields, ...home } },
   ]);
-  const out = bridge({ dir, config: CLAIM_ON });
+  const out = await bridgeAsync({ dir, config: { ...CLAIM_ON, planes: SOLO_PLANE } });
   assert.equal(out.ok, true, JSON.stringify(out.report));
   assert.equal(out.report.withheld.length, 0, JSON.stringify(out.report.withheld));
   const row = readFileSync(join(dir, 'data/signals.yaml'), 'utf8');

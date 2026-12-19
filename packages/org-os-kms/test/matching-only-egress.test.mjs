@@ -46,7 +46,7 @@ test('the sentinel reaches no record, no output file and no map: it stays in the
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   assert.equal(JSON.stringify(puts).includes(SENTINEL), false, 'a captured putRecord carries the sentinel');
   assert.deepEqual(filesWith(dir, SENTINEL), ['data/kb/need.yaml']);
@@ -88,7 +88,7 @@ test('a need downgraded to matching-only or private is deleted from the SHARED c
 
 test('the registry bridge skips a non-public need and never writes a canon-only field into a row', async () => {
   const dir = instance({ 'm-need': matching, 'p-need': pub }); const config = loadKmsConfig(dir);
-  const r = OPS.bridge.run({ dir, config });
+  const r = await OPS.bridge.run({ dir, config });
   assert.equal(r.ok, true, JSON.stringify(r.report));
   const rows = yaml.load(readFileSync(join(dir, 'data', 'needs.yaml'), 'utf8')).needs;
   assert.deepEqual(rows.map((x) => x.title), ['A public need']);
@@ -174,7 +174,7 @@ test('a public resource whose related names a matching-only and a private need l
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');
@@ -210,7 +210,7 @@ test('an unlisted field naming a matching-only or private need (slug, id, type:s
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');
@@ -247,7 +247,7 @@ test('round 4: vocabulary fields outside their list, padded / newlined / upper-c
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');

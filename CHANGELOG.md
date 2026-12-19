@@ -19,6 +19,11 @@ Changed, on purpose (it stops a publish that worked):
 - **A public plane that sets `planes.regate: false` says so in every run's report** (`regate.line`, dry included):
   "published without re-gating against a canon: planes.regate is false". It is the one way left to publish without a
   canon beside the plane.
+- **The bridge's site pages are a publish** (`src/content/docs/kb/<slug>.md`, item 2). In a private library and in a
+  canon `bridge` writes no page and says why once (`report.pages`); its `data/*.yaml` rows are written as before. In a
+  public plane it writes a page only for what `publish` selects (the floors and the instance gate), cut to the plane's
+  public fields: a field nobody declared public, `notes` and the like stay home, and an entry's `body` is on the page
+  only where the plane names it in `publish.public_fields`. An entry with no `public_use` no longer gets a page.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

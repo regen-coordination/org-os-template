@@ -18,7 +18,7 @@ import * as unreviewedRules from '../src/unreviewed.mjs';
 const { isReviewed, markedOnly, unreviewedFloor, hasOpenLink, asShown } = unreviewedRules;
 import { isRiskFlagged } from '../src/planes/publication-gate.mjs';
 import { exportUpdateDrafts } from '../src/certified/update.mjs';
-import { bridge } from '../src/registry-bridge.mjs';
+import { bridge, bridgeAsync } from '../src/registry-bridge.mjs';
 
 import { SOLO_PLANE } from './planes/helpers.mjs';
 import { writePreview } from '../src/pages/write.mjs';
@@ -173,12 +173,13 @@ test('knowledge.json names only the sources a person reviewed', async () => {
   assert.deepEqual(await sources({ unreviewed: 'marked' }), ['Reviewed card']);
 });
 
-test('the bridge verb writes no site page for an unreviewed entry, and says so', () => {
+test('the bridge verb writes no site page for an unreviewed entry, and says so', async () => {
   const entry = (title, more) => ({ title, type: 'encyclopedia-entry', page_type: 'concept', ...more });
   const kb = { 'encyclopedia-entry': { a: entry('A', { maturity: 'reviewed', public_use: 'ok-with-caveat' }), b: entry('B', { maturity: 'raw', ai_assisted: true, public_use: 'source-linked-unreviewed' }), c: entry('C', { maturity: 'draft' }) } };
-  const run = (publish) => { const dir = library(publish, kb); return bridge({ dir, config: loadKmsConfig(dir) }).report; };
-  assert.equal(run({}).docs.length, 3);
-  const on = run({ unreviewed: 'marked' });
+  const run = async (publish) => { const dir = library(publish, kb); return (await bridgeAsync({ dir, config: loadKmsConfig(dir) })).report; };
+  // a page is written only for what publish selects (LIBRARY.md section 3, row 1): C has no public use, so it has none
+  assert.deepEqual((await run({})).docs.map((d) => d.split('/').at(-1)), ['a.md', 'b.md']);
+  const on = await run({ unreviewed: 'marked' });
   assert.deepEqual(on.docs.map((d) => d.split('/').at(-1)), ['a.md']);
   assert.deepEqual(on.withheld.map((w) => [w.title, w.reason]), [['B', 'not reviewed'], ['C', 'not reviewed']]);
 });

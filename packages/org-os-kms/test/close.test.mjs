@@ -140,10 +140,10 @@ test('a page already there is left as it is: closing deletes nothing and rewrite
   assert.equal(readFileSync(join(dir, PAGES, 'drafted.md'), 'utf8'), 'hand kept\n');
 });
 
-test('the bridge verb is as it was', () => {
+test('the bridge verb writes a page for what publish selects: not for an entry with no public use that is published', () => {
   const dir = library({}, ENTRIES);
   assert.equal(cli(dir, 'bridge').status, 0);
-  assert.deepEqual(pages(dir), ['reviewed', 'drafted', 'marked', 'silent']);
+  assert.deepEqual(pages(dir), ['reviewed', 'drafted', 'marked']);
 });
 
 // The no-developer round, L3: what closing leaves in files git keeps.

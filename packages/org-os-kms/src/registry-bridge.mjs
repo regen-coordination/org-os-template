@@ -18,6 +18,15 @@ import { atomicWrite } from './atomic-write.mjs';
 import { isClaim, claimFloor, claimView, carryClaim } from './claims.mjs';
 import { planPublish } from './atproto/publish.mjs';
 import { slugFromRef } from './manifest.mjs';
+import { planeRole } from './planes/role.mjs';
+import { publicEntryFor, fieldPolicy } from './planes/public-fields.mjs';
+import { selectPublic } from './gate.mjs';
+
+// A site page is a publish (LIBRARY.md section 3, row 1): it is written only in a public plane, for what the publish selection
+// passes, cut to the plane's public fields. Elsewhere the page branch writes nothing and says why, once; rows are unchanged.
+export const PAGES_PRIVATE = 'This library is private: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
+export const PAGES_CANON = 'This instance is a canon: it writes no site page. Its pages are written in its public plane, from what that plane publishes.';
+export const PAGES_NO_SELECTION = 'No site page was written: in a public plane a page is written only for what the publish selection passes, which the bridge command asks (org-os-kms bridge).';
 
 // Upsert many objects into one registry file: read once, upsert each by id, write once.
 function upsertRegistryMany(absPath, stem, objects) {
@@ -50,7 +59,7 @@ function writeMarkdownDoc(absPath, obj) {
   return { doc: absPath };
 }
 
-// Markdown pages are the public site (frontmatter carries the object's fields). Never write one for an
+// Markdown pages are the public site (frontmatter carries the object's public fields, in a public plane only: see PAGES_*). Never write one for an
 // object the publication floor would refuse for these reasons: still `not-public-yet` (e.g. freshly pulled
 // from a peer), `internal-only`, or `held` (retracted at origin / withheld). No declared public_use keeps the
 // old behavior. Registry rows are internal state and are not gated. Existing pages are never deleted.
@@ -105,6 +114,9 @@ export function bridge(ctx) {
   const byRegistry = new Map(); // registryPath -> [{ schema, object, ref }]
   const bindings = registryBindings();
   const planWithheld = planWithheldClaims({ items, bindings, config, shared: ctx.shared ?? {} });
+  const role = planeRole(config);
+  const pagesRefused = role === null ? PAGES_PRIVATE : role === 'canon' ? PAGES_CANON : ctx.selected instanceof Set ? null : PAGES_NO_SELECTION;
+  const policy = role === 'public' ? fieldPolicy(config.publish) : null;
 
   for (const { schema, object, ref } of items) {
     const registry = bindings[schema];
@@ -119,12 +131,15 @@ export function bridge(ctx) {
     const byPlan = isClaim(object) ? planWithheld.get(`${schema}|${slugFromRef(ref)}`) : undefined;
     if (byPlan) { report.withheld.push({ schema, title: object.title, reason: byPlan }); continue; }
     if (registry.endsWith('/')) {
+      if (pagesRefused) { report.pages = pagesRefused; continue; }
       // publish.unreviewed: marked — a page here is the site's own to draw, so it may drop the mark: reviewed entries only.
       const reason = (config.render?.site === false ? 'this library has no site of its own' : null) ?? withholdReason(object) ?? (shownUnmarked(object, config) ? null : 'not reviewed') ?? (ctx.event === 'close' ? closingWithholds(object) : null);
       if (reason) { report.withheld.push({ schema, title: object.title, reason }); continue; }
+      if (!ctx.selected.has(ref)) { report.withheld.push({ schema, title: object.title, reason: 'not in the publish selection' }); continue; }
       try {
         const slug = fw.slugify(object.title || 'untitled');
-        report.docs.push(writeMarkdownDoc(join(dir, registry, `${slug}.md`), isClaim(object) ? claimView(object, config.publish?.claim_publisher, schema) : object).doc);
+        const shown = publicEntryFor(schema, object, policy); // the plane's public fields, as publish writes them
+        report.docs.push(writeMarkdownDoc(join(dir, registry, `${slug}.md`), isClaim(object) ? claimView(carryClaim(object, shown), config.publish?.claim_publisher, schema) : shown).doc);
       } catch (e) { report.errors.push(`${schema}: ${e.message}`); }
       continue;
     }
@@ -169,7 +184,11 @@ export function bridgeNeedsSharedLexicons({ dir, config }) {
   return fw.getAdapter(config.adapter).list(join(dir, config.target)).some(({ schema, object }) => shared.has(schema) && isClaim(object));
 }
 
-/** `bridge`, with the loaded packs' shared lexicons, which the AT plan's withhold decision needs. */
+/** `bridge`, with the loaded packs' shared lexicons, which the AT plan's withhold decision needs, and in a public plane the
+ *  publish selection its site pages are written from. */
 export async function bridgeAsync(ctx) {
-  return bridge({ ...ctx, shared: await loadSharedLexicons(ctx.config?.packs ?? []) });
+  const shared = await loadSharedLexicons(ctx.config?.packs ?? []);
+  if (planeRole(ctx.config) !== 'public') return bridge({ ...ctx, shared });
+  const { candidates } = await selectPublic({ dir: ctx.dir, config: ctx.config, all: fw.getAdapter(ctx.config.adapter).list(join(ctx.dir, ctx.config.target)) });
+  return bridge({ ...ctx, shared, selected: new Set(candidates.map((c) => c.ref)) });
 }

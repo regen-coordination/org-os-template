@@ -53,7 +53,7 @@ test('NO PACK: publish produces the core surface and nothing else; pack types ar
 
 test('PACK, NOT OPTED IN: the pack loads and bridges, but its types do not publish', async () => {
   const dir = instance({ extensions: ['org-os-territory'] }); const log = [];
-  const b = OPS.bridge.run({ dir, config: (await import('../src/config.mjs')).loadKmsConfig(dir) });
+  const b = await OPS.bridge.run({ dir, config: (await import('../src/config.mjs')).loadKmsConfig(dir) });
   assert.equal(b.ok, true, JSON.stringify(b.report));
   assert.match(readFileSync(join(dir, 'data', 'territorial-units.yaml'), 'utf8'), /Plana de Vic/);
   assert.match(readFileSync(join(dir, 'data', 'data-streams.yaml'), 'utf8'), /Unitats de paisatge/);
