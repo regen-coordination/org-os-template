@@ -87,7 +87,10 @@ Changed, on purpose (it stops a publish that worked):
   updates, `knowledge.json`'s sources, the bridge's site pages and `data/*.yaml` rows) take such an entry only with a real
   review, setting or not; one a person reviewed and an agent drafted goes, as it did under the setting. A review maturity
   with no day is now no review. A new library's own card (raw, drafted by init) stays off those surfaces until reviewed.
-  Cards, organizations and other kinds with no maturity written are as they were.
+  Cards, organizations and other kinds with no maturity written are as they were. On the copies counted (counts only):
+  one practice's public plane, 0 of 500 entries newly marked or held; one network library's canon, 419 newly marked
+  Unreviewed and held from the mark-less surfaces (42 of them say a review maturity with no day); notes of the six kinds
+  with no maturity written, 0 on both.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
