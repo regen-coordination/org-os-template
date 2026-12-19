@@ -48,6 +48,10 @@ Changed:
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
   before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
   the page without it. The line `new --starter group --account` prints says both ways.
+- **The Hub's refusal with no people file is true for every case and says what to add.** A Hub preview or build of a
+  board that draws words people wrote (notes, or an account's display name), on an instance with no people file, is
+  refused as before, now saying so and ending: add the file; an empty one is a list of nobody. Before, the sentence spoke
+  of library notes only.
 - **Explore lists a page named from an ordinary profile only where its file says `listed: true`** (Q21 x Explore): the
   publication record's `showInDiscover` for such a page is never true by default. `portals publish --dry-run` of a file
   about an account now reads which profile names it (a read, nothing written), says after the record whether the page
