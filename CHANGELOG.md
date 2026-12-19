@@ -121,6 +121,9 @@ Changed, on purpose (it stops a publish that worked):
   names no people file (`portal.people`), used to publish with no names read and say nothing. Export requires the file, so
   its absence now refuses publish (dry runs too) and articles, in one sentence (`PLANE_CANON_NO_PEOPLE`); an empty file is
   a list of nobody. **Changed for callers:** such a plane's `showContextFor` gives `{ problem }`.
+- **A plane that does not find its canon says names were not read** (L3, lead D). A plane that re-gates but does not find
+  its canon reads no people file; every run's report now says so, and why, in `names` (`NAMES_CANON_NOT_FOUND`). A run
+  that applies is refused by the re-gate, as before.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
