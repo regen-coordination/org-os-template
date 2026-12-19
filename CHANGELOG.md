@@ -148,6 +148,9 @@ Changed, on purpose (it stops a publish that worked):
   without a leave-off list. A `url` or a web-address lineage alone still does not count: a library's own note links out.
   Where no list was read, the run now says how many entries carry a web address that no list was asked about (a source
   card's `url` counts). A page still draws its "from a peer" line from the entry's `sourceUri` only.
+- **The two `.well-known` files are read for names as values** (L3, LIB4 S1). `dao.json` was read as its raw text, so a
+  name written with a JSON escape was not found. Both files are now parsed and read through the show rule's own walker
+  (`namesIn`, now exported), as entries are; a `dao.json` that does not parse is still read as its text.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
