@@ -69,7 +69,7 @@ test("a need's contact_route is in none of four places: the plane's file, its re
   // 1. the plane's file
   assert.ok(!fs.readFileSync(path.join(plane, "data", "kb", "need.yaml"), "utf8").includes(ROUTE), "the plane's file");
   // 2. its records, as publish would make them from the plane
-  const object = planeNeed(plane);
+  const object = { ...planeNeed(plane), type: "need" }; // as the store loader gives it (the file keeps no type)
   const items = [{ schema: "need", ref: "data/kb/need.yaml#shelves", object }];
   const p = planPublish({ items, manifest: { version: 1, objects: {} }, did: "did:plc:planeexample", authority: "plane.example.kb" });
   assert.equal(p.ok, true, JSON.stringify(p.errors));

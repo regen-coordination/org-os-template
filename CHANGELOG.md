@@ -13,6 +13,11 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   federation map and one extension pack, `org-os-needs-offers`, unchanged under `carried/`, each with its LICENSE and the
   commit it was copied at. A `kms.yaml` that names another pack is refused in one sentence. The build refuses a shipped
   file that names a module outside the package, and a carried file that is not the commit's. Nothing in the source moves.
+- **A pack's own list decides what of its types goes to a public plane.** The canon-to-plane projection and the plane's
+  re-gate read a loaded gated pack's `public_fields` (for `org-os-needs-offers`: a need's subject, category, text, when,
+  status and visibility), the list a record is already cut by. A field of the pack's type that is not on its list
+  (`contact_route`, `intro_wanted`) stays home with no re-gate error. Before, a need went to the plane with its title and
+  review state only, and the re-gate refused it; a plane cannot widen the pack's list with its own `publish.public_fields`.
 - **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
   run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
 
