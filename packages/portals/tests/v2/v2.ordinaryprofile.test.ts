@@ -2,8 +2,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
-import { buildWall, type NameCheck, type WallDeps } from '@org-os/portals/wall'
-import { drawWall } from '@org-os/portals/page/draw'
+import { buildParts, buildWall, type NameCheck, type WallDeps } from '@org-os/portals/wall'
+import { drawBoard, drawWall } from '@org-os/portals/page/draw'
 import type { AccountReader } from '@org-os/portals/sources/account'
 import { WORDS } from '../../src/words.ts'
 import { mkdtempSync } from './made.ts'
@@ -150,6 +150,21 @@ describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () =>
   it('a server that fails that ask is refused in its own words, never as an account with no display name', async () => {
     const e = await build(ordinary('Tidepool Gardens'), { selfFails: 500 }).then(() => null, (x: Error) => x.message)
     expect(e).toContain('answered 500'); expect(e).not.toContain(WORDS.en.noAccountName)
+  })
+  it('a board\'s own page that draws that name says it too, once; an organisation\'s board page does not (p7D, 043 ruling 2)', async () => {
+    const one = (did: string) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: From the file, headline: H. }\nboards:\n  - kind: notes\n    heading: Its notes\n    page: true\n    source: { account: { did: "${did}", limit: 1 } }\n`, 'x')
+    const parts = async (profiles: Held, config = one(DID)) => {
+      const { reader } = account(profiles), deps: WallDeps = { fetch: offline, reader, names: () => noAda }
+      const r = repo(), model = await buildWall(r, config, deps)
+      return (await buildParts(r, config, model, deps)).map(p => drawBoard({ title: 'From the file', part: p, back: 'portal.html' }))
+    }
+    const ordinaryPages = await parts(ordinary('Tidepool Gardens'))
+    expect(ordinaryPages.length).toBe(1)
+    expect(ordinaryPages[0]!.split(LINE.replace(/'/g, '&#x27;')).length - 1).toBe(1)
+    expect(ordinaryPages[0]).toContain('data-named="ordinary"')
+    const orgPages = await parts(ORG)
+    expect(orgPages.length).toBe(1)
+    expect(orgPages[0]).not.toContain(LINE.replace(/'/g, '&#x27;')); expect(orgPages[0]).not.toContain('data-named')
   })
   it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
     expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')
