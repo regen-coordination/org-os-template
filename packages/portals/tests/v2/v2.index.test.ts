@@ -10,7 +10,7 @@ const M = 'PRIVATE-MARKER'
 // DIDs of the length the index reads (0.4.2: ties are the index's states, and its rule reads a did:plc of 24 characters)
 const A = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa', B = 'did:plc:bbbbbbbbbbbbbbbbbbbbbbbb', C = 'did:plc:cccccccccccccccccccccccc'
 /** An index folder as the network repository keeps one: members.json (the roster) and data/index.sqlite. */
-function fixture() {
+function fixture(riverbend = 'Riverbend Seed Library', kind: 'org.orgosnetwork.profile' | 'app.certified.actor.organization' = 'org.orgosnetwork.profile') {
   const dir = mkdtempSync(join(tmpdir(), 'portal-index-dir-'))
   mkdirSync(join(dir, 'data'))
   writeFileSync(join(dir, 'members.json'), JSON.stringify({ members: [
@@ -25,7 +25,7 @@ function fixture() {
   const put = db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?)')
   let k = 0
   const rec = (did: string, collection: string, record: object) => put.run(`at://${did}/${collection}/${++k}`, did, collection, String(k), JSON.stringify(record))
-  rec(B, 'org.orgosnetwork.profile', { name: 'Riverbend Seed Library', description: 'We keep and lend seed.', homepage: 'https://riverbend.example', membranes: [M] })
+  rec(B, kind, kind === 'org.orgosnetwork.profile' ? { name: riverbend, description: 'We keep and lend seed.', homepage: 'https://riverbend.example', membranes: [M] } : { displayName: riverbend, name: riverbend })
   rec(A, 'org.orgosnetwork.link', { subject: B, relation: 'hasMember', network: 'Valley Commons', createdAt: '2026-11-22T10:00:00Z' })
   rec(B, 'org.orgosnetwork.link', { subject: A, relation: 'memberOf', network: 'Valley Commons', createdAt: '2026-11-22T10:05:00Z' })
   rec(A, 'org.orgosnetwork.link', { subject: C, relation: 'hasMember', network: 'Valley Commons', createdAt: '2026-11-22T10:06:00Z' })
@@ -48,6 +48,18 @@ describe('the index source', () => {
     expect(items[1]).toMatchObject({ text: 'We keep and lend seed.', href: 'https://riverbend.example' })
     expect(items[0]!.text).toBe('publishing · nothing in its own words yet')
     expect(items[2]!.text).toBe('no account yet')
+  })
+  it('a member\'s name from its own profile is drawn without the characters nobody sees, either kind of profile (0.4.3, p7D: the same item as the page\'s own)', () => {
+    for (const kind of ['org.orgosnetwork.profile', 'app.certified.actor.organization'] as const) {
+      const items = all(fixture('River\u200bbend \u202eSeed Library\u2066', kind), 'members')
+      expect(items[1]!.title).toBe('Riverbend Seed Library')
+    }
+  })
+  it('a member\'s name of nothing but characters nobody sees is treated as no name: the roster\'s name is drawn, as for a profile with none', () => {
+    for (const kind of ['org.orgosnetwork.profile', 'app.certified.actor.organization'] as const) {
+      const items = all(fixture('\u200b\u2060 \u202e', kind), 'members')
+      expect(items[1]!.title).toBe('Riverbend Seeds')
+    }
   })
   it('the map: a link both sides published is solid, one side faint; none to a group that asked not to be connected', () => {
     const items = all(fixture(), 'map')
