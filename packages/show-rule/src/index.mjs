@@ -23,4 +23,5 @@ export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, c
 /** A library's record, whichever edition of the types it is, in the names a page reads. */
 export { inFileNames } from './edition.mjs';
 export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs';
+export { KEPT_NAMED, recordProblem } from './record.mjs';
 export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, REORDERS, UNSEEN, withoutReorders, withoutUnseen } from './private-fields.mjs';
