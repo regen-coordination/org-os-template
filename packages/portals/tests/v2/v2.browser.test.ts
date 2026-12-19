@@ -57,3 +57,47 @@ describe('what a page needs that is not code, through the exports (items 6 and 8
     expect(() => fileOf('poster')).toThrow()
   })
 })
+
+/** 0.4.3, the website's export ask (p70, 19 Dec 2026; ruled by p7D): 'Begin from this' and 'Open yours' in a browser need
+ *  the arrangement without node:fs. ./arrangement is exported and reaches nothing of Node; the browser entry gains the
+ *  arrangement and the one function that makes a new file's text from another's, exactly these five names. */
+describe('begin from, in a browser (0.4.3, the export ask)', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { exports: Record<string, string> }
+  const BEFORE = ['DID_DOC_MAX_BYTES', 'LANGS', 'LIST_MAX_BYTES', 'PAGE_LIMIT', 'PortalConfigError', 'TIMEOUT_MS', 'WORDS', 'WRITTEN', 'browserReader', 'buildInMemory', 'buildParts', 'buildWall', 'didDocUrl', 'drawBoard', 'drawWall', 'fillStarter', 'hostRefusal', 'isWallFile', 'pageProblemsOf', 'parseWallConfig', 'peopleOfNames', 'sha256', 'starterFileOf', 'titleRuleOf', 'wordsOf', 'wouldHoldBack']
+  const ADDED = ['ARRANGEMENT_FILE', 'arrangementAddress', 'arrangementText', 'beginFromText', 'pageOf']
+
+  it('./arrangement is in the exports map, and it reaches nothing of Node', () => {
+    expect(pkg.exports['./arrangement']).toBe('./src/arrangement.ts')
+    const { reached, tainted } = nodeReached(ROOT, ['src/arrangement.ts'])
+    expect(tainted).toEqual([])
+    expect(reached).not.toContain('src/beginFrom.ts')
+  })
+
+  it('the browser entry gains exactly the five names, and still reaches nothing of Node', async () => {
+    const names = Object.keys(await import('../../src/browser.ts')).sort()
+    expect(names).toEqual([...BEFORE, ...ADDED].sort())
+    expect(names.length - BEFORE.length).toBe(ADDED.length)
+    expect(nodeReached(ROOT, ['src/browser.ts']).tainted).toEqual([])
+  })
+
+  it('a new file\'s text begun in a browser is the text beginFrom writes on disk, with what is left said the same', async () => {
+    const browser = await import('../../src/browser.ts') as Record<string, unknown>
+    const text = browser.beginFromText as (name: string, fromText: string, fromName: string, beganFrom?: string) => { path: string; text: string; left: string[] }
+    const { beginFrom } = await import('../../src/beginFrom.ts')
+    const repo = mkdtempSync(join(tmpdir(), 'begin-')), from = starterText(repo, 'seed', 'network').text
+    const made = text('tide-pool', from, 'seed', 'https://seed.example/')
+    const wrote = beginFrom(repo, 'tide-pool', from, 'seed', 'https://seed.example/')
+    expect(made.path).toBe(wrote.path)
+    expect(made.text).toBe(readFileSync(join(repo, wrote.path), 'utf8'))
+    expect(made.left).toEqual(wrote.left)
+    expect(() => text('Tide Pool', from, 'seed')).toThrow(/lowercase letters, digits and hyphens/)
+  })
+
+  it('the arrangement\'s address is the page\'s, as the command reads it', async () => {
+    const browser = await import('../../src/browser.ts') as Record<string, unknown>
+    const at = browser.arrangementAddress as (a: string) => string, page = browser.pageOf as (a: string) => string
+    expect(page('https://seed.example/p/portal.html#x')).toBe('https://seed.example/p/')
+    expect(at('https://seed.example/p/')).toBe(`https://seed.example/p/${browser.ARRANGEMENT_FILE as string}`)
+    expect(() => page('http://seed.example/')).toThrow(/https/)
+  })
+})
