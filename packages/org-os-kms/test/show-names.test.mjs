@@ -77,4 +77,6 @@ test("publish in a plane with regate: false: the report says names were read at 
   const res = await OPS.publish.run({ dir: outDir, flags: { dry: true }, deps: { env: {} } });
   assert.equal(res.ok, true, JSON.stringify(res.report));
   assert.equal(res.report.names, NAMES_AT_EXPORT_ONLY);
+  // L3 point 7's gap, said (p7D): the plane's own two .well-known files are not read for names here.
+  assert.match(res.report.names, /\.well-known\/knowledge\.json and \.well-known\/dao\.json are not read for names/);
 });
