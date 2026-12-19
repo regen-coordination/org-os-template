@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dryRead, previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
-import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
+import { FIXTURE_NOW, makeKmsInstance, withEmptyLeaveOff, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
 afterEach(() => { instance?.cleanup(); instance = null })
@@ -56,7 +56,7 @@ const asPlane = (dir: string) => writeFileSync(join(dir, 'kms.yaml'), `${readFil
 
 describe('publishPlan — what a run would do, and the command that does it', () => {
   it('counts what joins, what stays and what leaves, against the manifest', async () => {
-    instance = makeKmsInstance(); asPlane(instance.dir)
+    instance = makeKmsInstance(); asPlane(instance.dir); withEmptyLeaveOff(instance.dir)
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.ok).toBe(true)
     expect(plan.refused).toBeNull()
@@ -87,7 +87,7 @@ describe('publishPlan — what a run would do, and the command that does it', ()
   })
 
   it('refuses where kms refuses: the record of what is published is another account’s', async () => {
-    instance = makeKmsInstance(); asPlane(instance.dir)
+    instance = makeKmsInstance(); asPlane(instance.dir); withEmptyLeaveOff(instance.dir)
     const kms = join(instance.dir, 'kms.yaml')
     writeFileSync(kms, readFileSync(kms, 'utf8').replaceAll('did:plc:exampledao', 'did:plc:othername'))
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })

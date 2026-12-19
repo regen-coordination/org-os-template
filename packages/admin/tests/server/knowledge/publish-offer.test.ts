@@ -9,7 +9,7 @@ import { publishPlan } from '../../../server/knowledge/gate.ts'
 import { opById } from '../../../server/operations/catalogue.ts'
 import { offerRole, PRIVATE_SEQUENCE, canonSequence } from '../../../server/knowledge/publish-offer.ts'
 import { REAL_REPO } from '../../fixtures.ts'
-import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
+import { FIXTURE_NOW, makeKmsInstance, withEmptyLeaveOff, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
 afterEach(() => { instance?.cleanup(); instance = null })
@@ -39,6 +39,7 @@ describe('publish is offered only in a public plane', () => {
   it('a public plane: publish is offered', async () => {
     instance = makeKmsInstance()
     appendFileSync(join(instance.dir, 'kms.yaml'), 'planes:\n  role: public\n  canon: example-dao\n  regate: false\n')
+    withEmptyLeaveOff(instance.dir) // the fixture holds a peer's record (L3 point 4); the list is not under test
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.refused).toBeNull()
     expect(plan.ok).toBe(true)

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { stringify } from 'yaml'
+import { parse, stringify } from 'yaml'
 
 export interface FixtureInstance {
   dir: string
@@ -149,4 +149,13 @@ export function asGitRepo(i: FixtureInstance, email = 'test@local'): FixtureInst
   git('add', '-A')
   git('commit', '-q', '-m', 'the canon as it was')
   return i
+}
+
+/** Names an empty leave-off list (a list of nobody) in `dir`'s kms.yaml, from a file outside it: the fixture holds a peer's
+ *  record, and a public plane holding one publishes only with a list named (kms, L3 point 4). For tests not about the list. */
+export function withEmptyLeaveOff(dir: string): void {
+  const list = join(mkdtempSync(join(tmpdir(), 'leave-off-')), 'leave-off.json')
+  writeFileSync(list, JSON.stringify({ dids: [] }))
+  const file = join(dir, 'kms.yaml'); const c = parse(readFileSync(file, 'utf8')) as Record<string, any>
+  writeFileSync(file, stringify({ ...c, publish: { ...(c.publish ?? {}), leave_off: list } }))
 }
