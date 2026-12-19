@@ -41,7 +41,10 @@ beforeEach(async () => {
   writeFileSync(join(dir, `data/kb/${KIND}.yaml`), `# kept by hand\n${text}`)
   writeFileSync(join(dir, 'data/kb/signal.yaml'), (appendEntry(null, 'raw-signal', { title: 'A raw signal', type: 'signal', signal_type: 'implementation', maturity: 'raw', ai_assisted: true, public_use: 'not-public-yet' }) as { text: string }).text)
   const members = join(dir, 'data/members.yaml'); writeFileSync(members, `${readFileSync(members, 'utf8').trimEnd()}\n    handles: { git: ["${ME}"] }\n`)
-  git('add', 'data'); git('commit', '-qm', 'notes')
+  // A library with no plane role publishes nothing itself (LIBRARY.md section 2): the screen's library is a public plane on its
+  // own (planes.regate: false), as after an export. What the screen offers a private library is L2 item (5).
+  { const k = parseDocument(read('kms.yaml')); k.setIn(['planes'], { role: 'public', canon: 'alder-canon', regate: false }); writeFileSync(join(dir, 'kms.yaml'), k.toString()) }
+  git('add', 'data', 'kms.yaml'); git('commit', '-qm', 'notes')
 }, 120_000)
 afterEach(() => { vi.unstubAllEnvs(); rmSync(root, { recursive: true, force: true }) })
 
