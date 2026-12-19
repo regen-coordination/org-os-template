@@ -192,5 +192,8 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
   };
 }
 
+export const EXPORT_GATE_NOT_LOADED = 'stub';
+export async function exportFromCanon(args) { return exportCommons(args); }
+
 /** What the report says of a source card or a public-use boundary: control data, which no export publishes. */
 export const CONTROL_DATA = "control data, never published";
