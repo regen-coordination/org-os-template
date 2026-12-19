@@ -3,7 +3,7 @@
  *  run, so what the publication screen SHOWS and what Close and publish WRITES are the same selection: here a people list,
  *  named after the export, keeps one entry back in both. Real clone, temporary folders, no network; invented names only. */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { parseDocument, stringify } from 'yaml'
@@ -63,4 +63,20 @@ it('what the screen shows and what Close and publish writes are the same selecti
   const written = (JSON.parse(readFileSync(join(dir, 'public/api/resource.json'), 'utf8')).items as { title: string }[]).map(i => i.title).sort()
   expect(written).toEqual(shown)
   expect(readFileSync(join(dir, 'public/api/resource.json'), 'utf8')).not.toMatch(/Marisol|Quintero|A walk/)
+})
+
+// (I) (p7D, 'THE GATE'S FAILURE' and '(E) accepted'): the screen asks the re-gate as Close and publish does, so it never offers
+// what closing will refuse. A plane holding an entry its canon would not publish: refused on the screen, in kms's sentence,
+// and Close and publish refuses it before any copy is made.
+it('a plane holding what its canon would not publish is refused on the screen, before Close and publish', async () => {
+  const f = join(dir, 'data', 'kb', 'resource.yaml')
+  const doc = parseDocument(readFileSync(f, 'utf8'))
+  doc.setIn(['entries', 'stray'], { title: 'A stray note', summary: 'Not from the canon.' })
+  writeFileSync(f, doc.toString()); git('commit', '-qam', 'a stray entry')
+  const view = await (await app().request(P)).json() as any // eslint-disable-line @typescript-eslint/no-explicit-any
+  expect(view.refused).toMatch(/holds something its canon would not publish today/)
+  const r = await app().request(P, { method: 'POST', body: JSON.stringify({ seen: view.seen }), headers: { 'content-type': 'application/json' } })
+  expect(r.status).toBe(409)
+  expect(await r.text()).toMatch(/holds something its canon would not publish today/)
+  expect(existsSync(join(dir, 'public'))).toBe(false)
 })
