@@ -18,6 +18,7 @@ import { planeRole, findCanon } from './planes/role.mjs';
 /** Export refuses a canon that names no people file: an empty file is a list of nobody. */
 /** A plane that finds its canon, whose canon names no people file (lead C): export required one, so its absence now is a
  *  refusal, never a silent pass. Said without a final stop: the caller ends the sentence with what it did not do. */
+export const NAMES_CANON_NOT_FOUND = 'stub'; // (lead D, red)
 export const PLANE_CANON_NO_PEOPLE = 'This plane\'s canon names no people file (kms.yaml portal.people), so no names could be read: what goes out is read for the names of the people in it first. An empty file is a list of nobody';
 export const EXPORT_NO_PEOPLE = 'This canon names no people file (kms.yaml portal.people), so nothing was exported: what goes out is read for the names of the people in it first. An empty file is a list of nobody.';
 /** A plane that does not re-gate never reads its canon's people file at publish. */
