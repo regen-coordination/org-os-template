@@ -389,7 +389,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   // English is made again in them where the file names a language
   const W = deps.words ?? wordsOf(config.lang), H = W.headings
   if ((deps.words !== undefined || config.lang !== undefined) && deps.index?.withWords) deps = { ...deps, index: deps.index.withWords(W) }
-  let told = false, namedFrom: 'ordinary' | undefined
+  let told = false, namedFrom: 'ordinary' | undefined, olderSaid = false
   const pageOwn = config.about?.startsWith('did:') ? config.about : undefined
   const ownName = { ...(pageOwn ? { own: pageOwn } : {}), nameOk: (t: string) => !statesAmount(t) && (!deps.names || deps.names()(t)), ordinary: () => { if (namedFrom) return; namedFrom = 'ordinary'; deps.say?.(W.namedOrdinary) } }
   const reading: AccountDeps = { ...ownName, words: W, fetch: deps.fetch, reader: deps.reader, ...(deps.lookup ? { lookup: deps.lookup } : {}), ...(deps.preview ? { named: { name: config.copy.title, say: s => { if (!told) deps.say?.(s); told = true } } } : {}) }
@@ -522,6 +522,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       if (b.kind === 'map' && look) { const tied = new Set(board.items.filter(i => i.caption === 'edge').flatMap(i => [i.title, i.text])); board.items = board.items.filter(i => i.caption === 'edge' || tied.has(i.title)) }
       // a snapshot made before the index wrote the link states draws no tie: the map and the networks board say so (0.4.2, (A))
       if ((b.kind === 'map' || b.kind === 'networks') && deps.index.noLinkStates) deps.say?.(`${place}: the snapshot holds no link states (links/state.json), so it draws no tie; a snapshot made again writes them (${INDEX_MADE})`)
+      // the older word, still heard (0.4.3, p7D 19 Dec 2026): said once, by count and never by name, with the word to write
+      const older = deps.index.olderWord
+      if (older && !olderSaid) { olderSaid = true; deps.say?.(`the index says connect: false for ${older} ${older === 1 ? 'entry' : 'entries'}, an older word no index writes now: each is left off as one saying connecting: "nobody", which is the word to write`) }
       // a first reading knows nothing of the order things were published in: the board says so (spec §3.7)
       const r = deps.index.reading
       if (b.kind === 'latest' && r?.firstReading) board.lead = [W.firstReading(W.readTime(r.readAt)), b.lead].filter(Boolean).join(' ')

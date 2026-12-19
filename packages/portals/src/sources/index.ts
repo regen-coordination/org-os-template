@@ -1,6 +1,7 @@
 /** The `index` source (spec 2026-11-27 §3.3, §4 Network and Shelf, §3.7): what the network index read from its
  *  members' accounts, opened read-only. Every record goes through the membrane's rule for "published to the index"
- *  (only members the index reads; never one that says `connecting: "nobody"` (the field `connect` is not read: no writer writes it); needs and offers while open;
+ *  (only members the index reads; never one that says `connecting: "nobody"`, nor one whose entry says `connect: false`, an older word no writer writes now but
+ *  a file may still hold, counted and said; needs and offers while open;
  *  a commons record only with a public_use the commons gives for the open). What a board counts or joins (a member's
  *  card, a topic, an edge) is built only from records the rule admitted. Nothing is copied but titles, dates, counts
  *  and links. */
@@ -84,8 +85,10 @@ function readSnapshot(dir: string) {
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
-  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(saysNobody(a) ? { connect: false } : {}) }))
-  return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, ...sampleOf(meta.sample === true, createHash('sha256').update(raw).digest('hex')) }
+  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false || saysNobody(a) ? { connect: false } : {}) }))
+  // the older word, still heard (p7D, 19 Dec 2026): counted so the build can say it, never by name
+  const olderWord = (meta.accounts ?? []).filter((a: any) => a?.connect === false).length
+  return { roster, rows, olderWord, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, ...sampleOf(meta.sample === true, createHash('sha256').update(raw).digest('hex')) }
 }
 /** A snapshot marked a sample is the shipped sample only when its file is that one, by its sha256; marked and not it, it
  *  is held to the age rule as any, and the refusal says why (swarm F3, ruled 17 Dec 2026). */
@@ -158,7 +161,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
     const all = readerOf(...without(off, s.roster, s.rows), s.reading, tests, W, linesOf(s.more['links/state.json']?.links))
     // past its days a snapshot shows nothing: a group that asked after it was read would still be on it
     const read: IndexReader = (kind, spec) => { fresh(); return all(kind, spec) }
-    return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, s.more['links/state.json'] === undefined ? { noLinkStates: true as const } : {}, reads), off)
+    return mark(Object.assign(read, { reading: s.reading }, s.sample ? { sample: true as const } : {}, s.more['links/state.json'] === undefined ? { noLinkStates: true as const } : {}, s.olderWord > 0 ? { olderWord: s.olderWord } : {}, reads), off)
     }
     const held = new Set([...s.roster.map(a => a.did), ...(Array.isArray(s.more['certified/groups.json']?.groups) ? s.more['certified/groups.json'].groups.map((g: any) => g?.did) : [])])
     return withBoth(make, opts.words ?? WORDS.en, [], dids => dids.filter(d => !held.has(d)).length)
@@ -175,7 +178,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   try {
     table = db.prepare('SELECT * FROM members ORDER BY rowid').all() as { name: string; did: string | null; pds?: string | null }[]
     rosterRows = dir && existsSync(join(dir, 'members.json'))
-      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(saysNobody(m) ? { connect: false } : {}) }))
+      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(m.connect === false || saysNobody(m) ? { connect: false } : {}) }))
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }
@@ -187,7 +190,8 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   const valueOf = (t: string): unknown => { try { return JSON.parse(t) } catch { return null } }
   const readings = new Map(kept.filter(m => m.did && m.connect !== false).map(m => [m.did!, pds.get(m.did) ? { records: keptRows.filter(r => r.did === m.did).map(r => ({ uri: r.uri, value: valueOf(r.record_json) })), readAt: '' } : null]))
   const links = linesOf(networkLinks(readings))
-  const make = (tests: readonly string[], W: Words): IndexReader => mark(readerOf(kept, keptRows, undefined, tests, W, links), off)
+  const olderWord = dir && existsSync(join(dir, 'members.json')) ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).filter((m: any) => m?.connect === false).length : 0
+  const make = (tests: readonly string[], W: Words): IndexReader => mark(Object.assign(readerOf(kept, keptRows, undefined, tests, W, links), olderWord > 0 ? { olderWord } : {}), off)
   return withBoth(make, opts.words ?? WORDS.en, [], dids => dids.filter(d => !rosterRows.some(m => m.did === d)).length)
 }
 /** A reader that can be made again with the test accounts named, or in other words, each keeping the other. */
