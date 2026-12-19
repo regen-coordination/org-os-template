@@ -1,7 +1,7 @@
 import { FieldRow, FieldTable } from '../design/FieldRow.tsx'
 import { GroupHead } from './GroupHead.tsx'
 import { RefName } from './Organisations.tsx'
-import type { DocumentKind, PortalDocument, PortalOrganisation, PortalProject } from './portal.ts'
+import { homeRefOf, type DocumentKind, type PortalDocument, type PortalOrganisation, type PortalProject } from './portal.ts'
 import { RecordRow, RecordRows, useOpenFromHash } from './RecordRow.tsx'
 
 const slugOf = (id: string) => id.slice(id.indexOf('/') + 1)
@@ -31,7 +31,7 @@ interface Group { kind: DocumentKind; name: string; documents: PortalDocument[] 
  *  projects' (a project homed in it or in its own list), in `first`'s order; then the rest A–Z by the title of what they
  *  are of, then those of nothing; in the model's order within each. */
 export function docGroups(documents: PortalDocument[], projects: PortalProject[] = [], organisations: PortalOrganisation[] = [], first: readonly string[] = []): Group[] {
-  const homes = new Map(projects.map(p => [p.id, 'independent' in p.home ? null : p.home.id]))
+  const homes = new Map(projects.map(p => [p.id, homeRefOf(p.home)?.id ?? null]))
   const listed = (org: string, id: string) => organisations.find(o => o.id === org)?.projects.includes(id) ?? false
   const ofOrg = (org: string, id: string) => id === org || homes.get(id) === org || listed(org, id)
   const rest = first.length

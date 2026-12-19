@@ -1,4 +1,4 @@
-import { CONNECTION_LABEL, confirmedOnly, type PortalModel, type PortalPerson, type PortalProject } from '../../../portal/portal.ts'
+import { CONNECTION_LABEL, confirmedOnly, homeWords, type PortalModel, type PortalPerson, type PortalProject } from '../../../portal/portal.ts'
 import type { PortalSettings } from '../../../portal/settings.ts'
 import type { MapNodeData } from '../../../map/HouseNode.tsx'
 import { PORTAL_PUBLIC } from './portal.ts'
@@ -147,8 +147,8 @@ export const BOARD_PROJECTS: PortalProject[] = [
   project('willow', { name: 'Willow', status: 'early', confirmed: false }),
 ]
 const boardNode = (p: PortalProject): MapNodeData => ({
-  item: { id: p.id, kind: 'project', name: p.name, section: 'projects', group: 'independent' in p.home ? 'Independent' : p.home.name },
-  facts: `${p.home.name} · ${p.status}`, states: [], href: `#project-${p.slug}`,
+  item: { id: p.id, kind: 'project', name: p.name, section: 'projects', group: 'independent' in p.home ? 'Independent' : homeWords(p.home) },
+  facts: `${homeWords(p.home)} · ${p.status}`, states: [], href: `#project-${p.slug}`,
 })
 const shownIds = new Set(BOARD_PROJECTS.map(p => p.id))
 export const PORTAL_BOARD_MEMBERS: PortalModel = {

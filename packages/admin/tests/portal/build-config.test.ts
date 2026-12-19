@@ -80,7 +80,7 @@ describe('buildPortalModel with a portal config', () => {
       writePortal(dir, 'test', 'centre: organization/home-a\ninclude:\n  depth: 1\n')
       const m = await build(dir, view, 'test')
       expect(m.projects?.length, view).toBeGreaterThan(0)
-      for (const p of m.projects ?? []) expect('independent' in p.home ? 'independent' : p.home.id, `${view} ${p.id}`).toBe('organization/home-a')
+      for (const p of m.projects ?? []) expect('id' in p.home ? p.home.id : 'independent', `${view} ${p.id}`).toBe('organization/home-a')
     }
   })
 

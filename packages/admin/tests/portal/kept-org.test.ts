@@ -45,7 +45,7 @@ describe('an organisation the one matcher keeps back is named nowhere', () => {
   it('the control: Home B passes, and is named as the home, the host, the part and the container', async () => {
     const dir = fresh(false)
     const m = (await buildPortalModel(dir, { view: 'public', now: PORTAL_NOW }))!
-    expect(m.projects.find(p => p.id === 'project/beta')!.home).toEqual({ id: 'organization/home-b', name: 'Home B', linked: true })
+    expect(m.projects!.find(p => p.id === 'project/beta')!.home).toEqual({ id: 'organization/home-b', name: 'Home B', linked: true })
     expect(m.ideas?.some(i => i.id === 'idea/quiet-idea')).toBe(true)
     expect(m.calls?.some(c => c.id === 'call/ask-call')).toBe(true)
     const { r, out } = await site(dir)
@@ -55,8 +55,8 @@ describe('an organisation the one matcher keeps back is named nowhere', () => {
   it('kept back for an amount: its title and slug nowhere in the model or in any drawn page; its project drawn without a home; its idea and call not drawn; both counted', async () => {
     const dir = fresh(true)
     const m = (await buildPortalModel(dir, { view: 'public', now: PORTAL_NOW }))!
-    expect(m.organisations.some(o => o.id === 'organization/home-b')).toBe(false)
-    expect(m.projects.find(p => p.id === 'project/beta')!.home).toEqual({ withheld: true })
+    expect(m.organisations!.some(o => o.id === 'organization/home-b')).toBe(false)
+    expect(m.projects!.find(p => p.id === 'project/beta')!.home).toEqual({ withheld: true })
     expect(m.ideas?.some(i => i.id === 'idea/quiet-idea')).toBe(false)
     expect(m.calls?.some(c => c.id === 'call/ask-call')).toBe(false)
     expect(JSON.stringify(m)).not.toMatch(/Home B|home-b|5,000/)

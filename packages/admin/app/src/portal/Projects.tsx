@@ -3,7 +3,7 @@ import { FieldRow, FieldTable } from '../design/FieldRow.tsx'
 import { Icon, type IconName } from '../design/Icon.tsx'
 import { StatusMark, type Mark } from '../design/StatusMark.tsx'
 import { RADIAL, RADIAL_POINT } from '../record/MiniMap.tsx'
-import { CONNECTION_LABEL, portalDate, type PortalPerson, type PortalProject, type PortalRef, type ProjectStatus } from './portal.ts'
+import { CONNECTION_LABEL, homeRefOf, homeWords, portalDate, type PortalPerson, type PortalProject, type PortalRef, type ProjectStatus } from './portal.ts'
 import { PORTAL_GLYPH } from './glyphs.ts'
 import { RefName, orgAnchor, projectAnchor } from './Organisations.tsx'
 import { RecordRow, rowMark } from './RecordRow.tsx'
@@ -93,7 +93,8 @@ function ProjectMiniMap({ p, view }: { p: PortalProject; view: ProjectsView }) {
     if (!x) return
     out.push({ key: `person-${i}`, name: x.name, icon: PORTAL_GLYPH.person, dashed: view.members && (!x.confirmed || x.withdrawn === true) })
   }
-  if (!('independent' in p.home)) ref(p.home)
+  const homeRef = homeRefOf(p.home)
+  if (homeRef) ref(homeRef)
   ref(p.cameFrom)
   ref(p.movingTo)
   for (const c of p.connections) ref(c.to)
@@ -135,7 +136,7 @@ function ProjectRecord({ p, view }: { p: PortalProject; view: ProjectsView }) {
         <div className="rh-top">
           <span className="rh-id">{p.id}</span>
           {statusMark(p.status)}
-          <span className="rh-route">{p.home.name}</span>
+          {homeWords(p.home) && <span className="rh-route">{homeWords(p.home)}</span>}
           {view.members && !p.confirmed && <StatusMark mark="draft" label="not yet confirmed by its lead" />}
         </div>
         {p.line && <p className="portal-rec-line">{p.line}</p>}
@@ -147,7 +148,7 @@ function ProjectRecord({ p, view }: { p: PortalProject; view: ProjectsView }) {
       </div>
       <div className="portal-rec-cols">
         <FieldTable label={`${p.name}, its record`}>
-          <FieldRow label="Home">{'independent' in p.home ? p.home.name : <RefName to={p.home} anchors={view.anchors} />}</FieldRow>
+          {homeWords(p.home) && <FieldRow label="Home">{(r => (r ? <RefName to={r} anchors={view.anchors} /> : homeWords(p.home)))(homeRefOf(p.home))}</FieldRow>}
           {p.cameFrom && <FieldRow label="Came from" help={cameFromHelp(p)}><RefName to={p.cameFrom} anchors={view.anchors} /></FieldRow>}
           {p.movingTo && <FieldRow label="Moving to"><RefName to={p.movingTo} anchors={view.anchors} /></FieldRow>}
           <FieldRow label="Lead">{p.lead ? <PersonName person={p.lead} members={view.members} /> : <span className="portal-faint">no lead named</span>}</FieldRow>

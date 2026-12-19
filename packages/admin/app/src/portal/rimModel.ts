@@ -22,6 +22,8 @@ import {
   ORG_LINK_LABEL, jointRows, type OrgLinkKind, type PortalMember, type PortalModel,
   type PortalProject, type PortalProposal, type ProjectStatus,
   showsUnconfirmed,
+  homeRefOf,
+  homeWords,
 } from './portal.ts'
 import { centreOrganisation, portalSettings } from './settings.ts'
 
@@ -130,7 +132,7 @@ function context(model: PortalModel) {
   const centreOrg = centreOrganisation(model)
   // the settings' centre stands in when the model does not list it (its projects still name it as their home)
   const centreId = centreOrg?.id ?? model.portal?.centre ?? ''
-  const homeOf = (p: PortalProject) => ('independent' in p.home ? null : p.home.id)
+  const homeOf = (p: PortalProject) => homeRefOf(p.home)?.id ?? null
   const inside = (p: PortalProject) => homeOf(p) === centreId || (centreOrg?.projects.includes(p.id) ?? false)
   const projectsOf = (orgId: string) => projects.filter(p => homeOf(p) === orgId || (orgById.get(orgId)?.projects.includes(p.id) ?? false))
   return { orgs, orgById, projects, centreOrg, centreId, homeOf, inside, projectsOf }
@@ -173,8 +175,9 @@ export function personHoldings(model: PortalModel, personId: string): PersonHold
     const r = role(p.id)
     if (!r) continue
     if (c.inside(p)) { inside.push({ project: p, role: r }); continue }
-    const key = c.homeOf(p) ?? 'independent'
-    const g = groups.get(key) ?? { id: key, name: p.home.name, items: [] }
+    // a home kept back (LIB5 K3) is a frame of its own, named by no organisation
+    const key = c.homeOf(p) ?? ('withheld' in p.home ? 'no-home' : 'independent')
+    const g = groups.get(key) ?? { id: key, name: homeWords(p.home) || 'Home not shown', items: [] }
     g.items.push({ project: p, role: r })
     groups.set(key, g)
   }

@@ -191,6 +191,12 @@ Changed, on purpose (it stops a publish that worked):
 - **`articles` in a plane that cannot find its canon writes nothing** (LIB5 K5), as `publish` and `bridge` already do:
   names would go unread. A dry run still plans and says names were not read; only `planes.regate: false` writes with
   names unread, and says so.
+- **An organisation the name check keeps back is named nowhere** (LIB5 K3). In a portal's public build, an
+  organisation the one matcher keeps back, for any reason, is no longer drawn as plain text where it is a home, a host,
+  a part or a container. Its projects are drawn with no home (`home: { withheld: true }`: no Home row, no route text, a
+  board frame "Home not shown"); an idea or a call whose home or host it is is not drawn; the build says both counts.
+  For callers: `PortalProject.home` gains that third shape; `homeRefOf` and `homeWords` (app/src/portal/portal.ts)
+  read it.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

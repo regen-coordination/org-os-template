@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { FieldRow, FieldTable } from '../design/FieldRow.tsx'
 import { Icon } from '../design/Icon.tsx'
 import { StatusMark } from '../design/StatusMark.tsx'
-import { CONNECTION_LABEL, portalDate, showsUnconfirmed, toCheck, type PortalModel, type PortalProject } from './portal.ts'
+import { CONNECTION_LABEL, homeRefOf, homeWords, portalDate, showsUnconfirmed, toCheck, type PortalModel, type PortalProject } from './portal.ts'
 import { PORTAL_GLYPH } from './glyphs.ts'
 import { RefName, projectAnchor } from './Organisations.tsx'
 import { contactHref, statusMark } from './Projects.tsx'
@@ -20,7 +20,7 @@ export function Checked({ date, model }: { date: string | undefined; model: Port
 /** Where "Correct this →" goes: the home organisation's own channel (`contact`, a URL or an address), else the portal's
  *  link named Forum; null when there is neither (nothing is drawn). Never a person. */
 export function correctHref(p: PortalProject, model: PortalModel): string | null {
-  const homeId = 'independent' in p.home ? undefined : p.home.id
+  const homeId = homeRefOf(p.home)?.id
   const home = homeId === undefined ? undefined : (model.organisations ?? []).find(o => o.id === homeId)
   const own = home?.contact ? contactHref(home.contact) : null
   return own ?? model.links?.find(l => l.name === 'Forum')?.href ?? null
@@ -42,7 +42,7 @@ export function ProjectRows({ model, anchors }: { model: PortalModel; anchors: S
         const correct = correctHref(p, model)
         return (
           <RecordRow key={p.id} id={projectAnchor(p.slug)} kind="project" title={p.name}
-            sub={<span>{p.home.name} · {p.status}{p.tool && <> · <Icon name={PORTAL_GLYPH.tool} size="xs" /> tool</>}</span>}
+            sub={<span>{homeWords(p.home) && <>{homeWords(p.home)} · </>}{p.status}{p.tool && <> · <Icon name={PORTAL_GLYPH.tool} size="xs" /> tool</>}</span>}
             mark={projectMark(members, p, model)}
             end={<Checked date={p.lastChecked} model={model} />}>
             <div className="portal-rec">
@@ -50,7 +50,7 @@ export function ProjectRows({ model, anchors }: { model: PortalModel; anchors: S
                 <div className="rh-top">
                   <span className="rh-id">{p.id}</span>
                   {statusMark(p.status)}
-                  <span className="rh-route">{p.home.name}</span>
+                  {homeWords(p.home) && <span className="rh-route">{homeWords(p.home)}</span>}
                 </div>
                 {p.line && <p className="portal-rec-line">{p.line}</p>}
                 <div className="rh-meta">
@@ -59,7 +59,7 @@ export function ProjectRows({ model, anchors }: { model: PortalModel; anchors: S
                 </div>
               </div>
               <FieldTable label={`${p.name}, its record`}>
-                <FieldRow label="Home">{'independent' in p.home ? p.home.name : <RefName to={p.home} anchors={anchors} />}</FieldRow>
+                {homeWords(p.home) && <FieldRow label="Home">{(r => (r ? <RefName to={r} anchors={anchors} /> : homeWords(p.home)))(homeRefOf(p.home))}</FieldRow>}
                 <FieldRow label="Status">{statusMark(p.status)}</FieldRow>
                 {p.links.length > 0 && <FieldRow label="Links">{joined(p.links.map(l => <a href={l.href}>{l.label}</a>))}</FieldRow>}
                 {p.connections.length > 0 && (

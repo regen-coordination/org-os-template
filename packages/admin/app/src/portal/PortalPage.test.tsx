@@ -483,6 +483,15 @@ describe('the network sections (the rim radial, then Funding, Docs & artifacts a
     expect(within(field(row('orb-kit'), 'Home')!).getByRole('link', { name: 'Reeds Cooperations', hidden: true }).getAttribute('href')).toBe('#org-reeds-cooperations')
   })
 
+  it('draws nothing for a home the public build kept back (LIB5 K3): no Home row, no route text, no name', () => {
+    const withheld = (m: PortalModel): PortalModel => ({ ...m, projects: m.projects!.map(p => (p.slug === 'kof' ? { ...p, home: { withheld: true } } : p)) })
+    portal(withheld(PORTAL_NETWORK_MEMBERS))
+    expect(field(row('kof'), 'Home')).toBeNull()
+    expect(row('kof').querySelector('.rh-route')).toBeNull()
+    expect(row('kof').textContent).not.toContain('Meadow Lab')
+    expect(field(row('orb-kit'), 'Home')).not.toBeNull()
+  })
+
   it('shows last checked, sources and a correct-this link on each record', () => {
     members()
     for (const p of NETWORK_PROJECTS) {

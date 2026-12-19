@@ -70,7 +70,7 @@ export const RIM_PROJECTS: PortalProject[] = [
   project('toolkit-writing-bench', 'Toolkit writing bench', RHC, { lead: as(HANA, 'lead'), status: 'paused' }),
 ]
 
-const homed = (org: PortalRef) => RIM_PROJECTS.filter(x => !('independent' in x.home) && x.home.id === org.id).map(x => x.id)
+const homed = (org: PortalRef) => RIM_PROJECTS.filter(x => 'id' in x.home && x.home.id === org.id).map(x => x.id)
 const org = (r: PortalRef, line: string, extra: Partial<NonNullable<PortalModel['organisations']>[number]> = {}) =>
   ({ id: r.id, name: r.name, line, projects: homed(r), site: `https://${r.id.slice(13)}.example.org`, ...extra })
 
