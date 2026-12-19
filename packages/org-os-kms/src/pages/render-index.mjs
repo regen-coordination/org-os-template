@@ -267,6 +267,7 @@ export function renderIndex(commons, { kind = null, preview = false, fonts = 'ho
   return page({
     title, groups: ['base', 'atoms', 'rows'], extraCss: [FRAME_CSS()], ...fontOpts(fonts, up),
     icons: ['file', 'x', 'search', 'list', 'map', ...kinds.map((k) => k.glyph)], body: bodyHtml, script: `(${client})();`,
+    noindex: Boolean(preview), // a preview asks not to be indexed (LIBRARY.md section 3, row 2)
   });
 }
 

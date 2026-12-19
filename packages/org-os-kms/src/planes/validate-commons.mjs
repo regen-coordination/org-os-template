@@ -6,6 +6,7 @@ import { validatePublishedKb } from './validate-published-kb.mjs';
 import { loadKb } from './kb-loader.mjs';
 import { loadCommonsPolicy } from './kms-config.mjs';
 import { resolvePublicPlane } from './paths.mjs';
+import { holdsPreview, PLANE_HOLDS_PREVIEW } from './preview-folder.mjs';
 
 /**
  * @param {{ root: string, outDir?: string }} opts root = the canon; outDir = the public plane (resolved from the canon when omitted)
@@ -22,6 +23,7 @@ export function validateCommons({ root, outDir = resolvePublicPlane({ root }).di
   const cfgFile = path.join(outDir, 'kms.yaml');
   const { types, fields } = fs.existsSync(cfgFile) ? loadCommonsPolicy({ commonsDir: outDir }) : {};
   const errors = validatePublishedKb({ publishedDir, kb: loadKb(path.join(root, 'data', 'kb')), types, fields });
+  if (holdsPreview(outDir)) errors.push(PLANE_HOLDS_PREVIEW);
   if (errors.length) return { ok: false, errors, message: errors.join('\n') };
   const message = fs.existsSync(publishedDir)
     ? 'commons published store valid'

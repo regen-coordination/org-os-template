@@ -14,6 +14,8 @@ import { ensureIds } from '../identity.mjs';
 import { readManifest } from '../manifest.mjs';
 import { readReads } from '../reads.mjs';
 import { OWNED, MARKER, removePublicPages } from './owned.mjs';
+import { planeRole } from '../planes/role.mjs';
+import { PREVIEW_FOLDER } from '../planes/preview-folder.mjs';
 
 export { removePublicPages };
 
@@ -47,7 +49,7 @@ export function writePublicPages({ out, items, allItems = items, manifest, confi
 }
 
 // The steward's preview lives here and nowhere else: not configurable, so a static_dir can never receive it.
-const PREVIEW_DIR = join('renders', 'preview');
+const PREVIEW_DIR = PREVIEW_FOLDER;
 const MAP_FILE = join('renders', 'federation-map.html');
 
 /**
@@ -56,8 +58,12 @@ const MAP_FILE = join('renders', 'federation-map.html');
  * their fix, the review queue, "couldn't read" from the reads sidecar. The folder is replaced on each run.
  * "Public" is decided by selectPublic (gate.mjs), the one selection `publish` uses too.
  */
+export const PREVIEW_IN_PLANE = 'This library is a public plane: it writes no preview, which holds what it does not publish. Write the preview in the canon or the private library it comes from.';
+
 export async function writePreview({ dir, now = new Date().toISOString() }) {
   const config = loadKmsConfig(dir);
+  // The preview holds the whole library, internal titles included: never in a public plane (LIBRARY.md section 3, row 2).
+  if (planeRole(config) === 'public') return { ok: false, report: { refused: 'public-plane', reason: PREVIEW_IN_PLANE } };
   const target = join(dir, config.target);
   const all = fw.getAdapter(config.adapter).list(target);
   const { candidates } = await selectPublic({ dir, config, all });

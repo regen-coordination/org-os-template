@@ -68,7 +68,8 @@ export function dispatch(argv, opts = {}) {
       }
       if (args[0] === 'pages') {
         if (flags.preview !== true) return { error: "render pages writes the steward's preview only (--preview); public pages are written by publish when publish.pages is true" };
-        return drawing('pages', 'render pages --preview', ({ writePreview }) => writePreview({ dir }));
+        // refused in a public plane: the command fails, it does not only say so (LIBRARY.md section 3, row 2)
+        return drawing('pages', 'render pages --preview', ({ writePreview }) => writePreview({ dir })).then((r) => (r?.report?.refused === 'public-plane' ? { error: r.report.reason } : r));
       }
       const cfg = loadKmsConfig(dir);
       if (args[0] === 'site') return renderSiteData({ dir, target: cfg.target, outPath: (cfg.render && cfg.render.site_data) || 'src/data/kms-index.json' });

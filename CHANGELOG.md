@@ -27,6 +27,11 @@ Changed, on purpose (it stops a publish that worked):
 - **`articles` runs only in a public plane** (item 3). In a folder with no `kms.yaml`, in a private library and in a canon
   it is refused, dry or not, before anything is read or written, in one sentence. A site that called it from its own
   build adds a `kms.yaml` that says `planes: { role: public }` (with `instance`, `adapter: repo-data` and `target: .`).
+- **The preview never sits where a plane publishes from** (item 4). `render pages --preview` is refused in a public
+  plane (the command fails); `validate`, run in the canon, and `publish`, run in the plane (every mode, before anything is
+  written), fail while the plane holds a `renders/preview` folder; every preview page asks once, in its head, not to be
+  indexed (`<meta name="robots" content="noindex, nofollow">`) beside the band that already said it is a preview. A
+  private library and a canon write their preview as before; public pages are unchanged.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

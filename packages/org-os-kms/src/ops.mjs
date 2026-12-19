@@ -18,6 +18,7 @@ import { otherAccountReason, readManifest, writeManifest } from './manifest.mjs'
 import { planPublish, applyPublish } from './atproto/publish.mjs';
 import { createClient as defaultCreateClient } from './atproto/client.mjs';
 import { authorsNamedIn, documentAddresses, planStandardSite, applyStandardSite, wellKnownPath } from './atproto/standard-site.mjs';
+import { holdsPreview, PLANE_HOLDS_PREVIEW } from './planes/preview-folder.mjs';
 import { planeRole, regatePublicPlane } from './planes/role.mjs';
 import { writeStaticSurface } from './static/surface.mjs';
 import { selectPublic } from './gate.mjs';
@@ -99,6 +100,8 @@ export const OPS = {
     }
     // A private library (no role) is refused the same way, and no setting turns that off (LIBRARY.md section 2).
     if (role === null) return { ok: false, report: { dry, refused: 'private-library', reason: PRIVATE_LIBRARY } };
+    // A plane that holds the steward's preview folder is refused too: the preview holds what it does not publish (row 2).
+    if (role === 'public' && holdsPreview(dir)) return { ok: false, report: { dry, refused: 'preview-in-plane', reason: PLANE_HOLDS_PREVIEW } };
     let regate;
     if (role === 'public') {
       regate = regatePublicPlane(dir, config);

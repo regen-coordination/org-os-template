@@ -140,7 +140,7 @@ git add -A && git commit                                       # ids, indexes, r
 | `data/kms-published.json` | Manifest: which `id` is on the AT Protocol server at which `at://` address, with hashes. Includes the standard.site section | `publish --apply` |
 | `data/kms-cursors.json` | Ingest cursors, one per connector (`kms.yaml` is never rewritten) | `ingest` |
 | `renders/certified-updates/<slug>.json` | Certified update drafts for a node to post | `certified draft` |
-| `renders/preview/` | The steward's preview of the whole canon, internal titles included: gitignore it, never publish it | `render pages --preview` |
+| `renders/preview/` | The steward's preview of the whole canon, internal titles included: gitignore it, never publish it. A public plane refuses to write it, and `validate` and `publish` fail while a plane holds it | `render pages --preview` (in the canon or a private library) |
 | `public/` (or `publish.static_dir`) | Static JSON surface: `api/**`, `.well-known/knowledge.json` | `publish` (the whole `api/` subtree is wiped and rewritten) |
 | `src/data/kms-index.json` (or `render.site_data`) | Index copy for a site | `render site`, `lifecycle initialize` |
 | `data/resources.yaml` and other registries | Rows bridged from the store | `bridge` |

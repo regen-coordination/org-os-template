@@ -240,6 +240,7 @@ export function renderEntry(e, commons, { preview = false, fonts = 'house', now 
     extraCss: [FRAME_CSS(), mapCss(), PAGE_CSS()], ...fontOpts(fonts, UP),
     icons: ['file', 'x', 'search', 'list', 'map', ...kinds.map((k) => k.glyph)], body: bodyHtml,
     script: `(${client})();(${copyClient})();`,
+    noindex: Boolean(preview), // a preview asks not to be indexed (LIBRARY.md section 3, row 2)
   });
 }
 
