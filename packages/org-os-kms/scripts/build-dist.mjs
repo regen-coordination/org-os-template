@@ -67,9 +67,15 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 const walk = (abs) => (statSync(abs).isDirectory() ? readdirSync(abs, { recursive: true }).map(String).filter((f) => statSync(join(abs, f)).isFile()).map((f) => join(abs, f)) : [abs]);
 const treeFiles = (pkg, trees) => trees.map((t) => join(PACKAGES, pkg, t)).filter((p) => existsSync(p)).flatMap(walk).filter((f) => !f.split(sep).includes('node_modules'));
 
+const trees = (list) => list.flatMap((c) => c.trees.map((t) => `packages/${c.from}/${t}`)).filter((p) => existsSync(join(ROOT, p)));
+/** Every path the build carries (from the repository's root), held to the commit it names. */
+export const carriedPathsOf = () => trees(CARRIED).concat(CARRIED.filter((c) => c.pkg).map((c) => `packages/${c.from}/package.json`));
+
 export function build(dist = join(HERE, 'dist')) {
   // 1. The commit: DIST_COMMIT, held to this tree, or HEAD with nothing it carries left uncommitted.
-  const held = [OWN, ...CARRIED].flatMap((c) => c.trees.map((t) => `packages/${c.from}/${t}`)).concat(CARRIED.filter((c) => c.pkg).map((c) => `packages/${c.from}/package.json`)).filter((p) => existsSync(join(ROOT, p)));
+  // As the show rule's build: the carried packages are always held to the commit named (their copies say so); the
+  // library's own files too when DIST_COMMIT names one (a proof), not on a working build from HEAD.
+  const carriedPaths = carriedPathsOf();
   const given = process.env.DIST_COMMIT;
   let COMMIT;
   if (given) {
@@ -77,8 +83,12 @@ export function build(dist = join(HERE, 'dist')) {
     try { git('cat-file', '-e', `${given}^{commit}`); } catch { fail(`DIST_COMMIT ${given} is not a commit here`); }
     COMMIT = given;
   } else COMMIT = git('rev-parse', 'HEAD');
-  if (git('status', '--porcelain', '--', ...held) !== '') fail(`files under ${held.join(', ')} are not committed: commit them first, so the commit named is what is shipped`);
-  try { git('diff', '--quiet', COMMIT, '--', ...held); } catch { fail(`the library's source or a carried package differs from ${COMMIT}: it is not the commit this build names`); }
+  const hold = (paths, what) => {
+    if (git('status', '--porcelain', '--', ...paths) !== '') fail(`${what} has files not committed (${paths.join(', ')}): commit them first, so the commit named is what is shipped`);
+    try { git('diff', '--quiet', COMMIT, '--', ...paths); } catch { fail(`${what} differs from ${COMMIT}: it is not the commit this build names`); }
+  };
+  hold(carriedPaths, 'a carried package');
+  if (given) hold(trees([OWN]), "the library's source");
 
   // 2. The folder.
   if (dist !== join(HERE, 'dist')) { if (existsSync(dist) && readdirSync(dist).length > 0) fail(`${dist} is not empty`); }

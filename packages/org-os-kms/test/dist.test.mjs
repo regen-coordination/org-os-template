@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import yaml from 'js-yaml';
-import { ASKS, PACK, VERSION, namesIn } from '../scripts/build-dist.mjs';
+import { ASKS, PACK, VERSION, carriedPathsOf, namesIn } from '../scripts/build-dist.mjs';
 
 const HERE = fileURLToPath(new URL('../', import.meta.url));
 const PACKAGES = resolve(HERE, '..');
@@ -102,13 +102,14 @@ test('dist: the carried packages are the commit\'s, byte for byte, each with the
   assert.ok(!readFileSync(join(out, 'README.md'), 'utf8').includes('territory'), 'org-os-territory is not named');
 });
 
-test('dist: the build refuses a commit its files are not (a carried file differs from the commit named)', () => {
-  // d518d99b's library source is not this tree's: the build must not name it.
-  const other = execFileSync('git', ['rev-parse', 'd518d99b'], { cwd: HERE, encoding: 'utf8' }).trim();
+test('dist: the build refuses a commit its carried files are not', () => {
+  // The commit before the carried packages last changed: one of their files differs there, so the build must not name it.
+  const last = execFileSync('git', ['log', '-1', '--format=%H', '--', ...carriedPathsOf()], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const other = execFileSync('git', ['rev-parse', `${last}^`], { cwd: ROOT, encoding: 'utf8' }).trim();
   const tried = mkdtempSync(join(tmpdir(), 'kms-dist-refused-'));
   try {
     assert.throws(() => execFileSync(process.execPath, [BUILD, join(tried, 'dist')], { stdio: 'pipe', env: { ...process.env, DIST_COMMIT: other } }),
-      (e) => /differs from d518d99b/.test(String(e.stderr)));
+      (e) => String(e.stderr).includes(`a carried package differs from ${other}`));
   } finally { rmSync(tried, { recursive: true, force: true }); }
 });
 
