@@ -75,7 +75,8 @@ Changed, on purpose (it stops a publish that worked):
   plane or an export from a canon whose store holds any entry from elsewhere (a `sourceUri` that is not an `at://` record
   of the library's own account: `src/origin.mjs`, the page's "from a peer" line) is refused in one sentence; an empty list
   (`{"dids": []}`) is enough. Where every entry is the library's own, the report says no list was read. A private library's
-  selection (the steward's preview) draws without a list, and closing says its publish step did not run.
+  selection (the steward's preview) draws without a list, and closing says its publish step did not run. Where no list
+  was read, the preview's index says so, and how many entries are from other groups.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

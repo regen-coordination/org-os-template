@@ -49,7 +49,7 @@ export function leaveOffFor(dir, config, objects, what) {
     }
   } else {
     const n = objects.filter((o) => fromElsewhere(o, config)).length;
-    return n ? { problem: leaveOffNeeded(n, what) } : { leaveOff: null, line: NO_LEAVE_OFF };
+    return n ? { problem: leaveOffNeeded(n, what), none: n } : { leaveOff: null, line: NO_LEAVE_OFF, none: 0 };
   }
   try {
     const st = fs.statSync(file);
@@ -57,6 +57,11 @@ export function leaveOffFor(dir, config, objects, what) {
   } catch { /* the one sentence below */ }
   return { problem: unreadable(what) };
 }
+
+/** What the steward's preview says on its index where no leave-off list was read: how many entries are from other groups. */
+export const previewLeaveOffNote = (n) => n === 0
+  ? 'No leave-off list was read. Every entry here is the library\'s own.'
+  : `No leave-off list was read. ${n} ${n === 1 ? 'entry here is' : 'entries here are'} from other groups: publishing or exporting ${n === 1 ? 'it' : 'them'} needs one named (kms.yaml publish.leave_off).`;
 
 export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
 
@@ -66,7 +71,7 @@ export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: ha
 export function showContextFor(dir, config, objects = []) {
   const names = namesContextFor(dir, config);
   const lo = leaveOffFor(dir, config, objects, 'published');
-  return { ...names, ...(lo.problem ? { leaveOffProblem: lo.problem } : { leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) }) };
+  return { ...names, ...(lo.problem ? { leaveOffProblem: lo.problem } : { leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) }), ...(lo.none !== undefined ? { leaveOffNone: lo.none } : {}) };
 }
 function namesContextFor(dir, config) {
   let home = dir, homeConfig = config;

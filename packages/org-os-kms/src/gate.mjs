@@ -92,6 +92,6 @@ export async function selectPublic({ dir, config, all }) {
   if (show.leaveOffProblem && planeRole(config) === 'public') throw Object.assign(new Error(show.leaveOffProblem), { code: 'LEAVE_OFF' });
   const kept = []; const candidates = [];
   for (const it of gated.passed) { const why = mayShow(it.object, show); if (why) kept.push({ slug: slugFromRef(it.ref), reason: why }); else candidates.push(it); }
-  const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}) };
+  const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
   return { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
 }

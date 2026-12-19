@@ -35,7 +35,7 @@ test("no list read: the preview's index says so, and how many entries are from o
 test("no list read and all its own: the index says that; a list read: it says nothing of it", () => withoutEnv(async () => {
   const mine = library({ guide: own });
   await writePreview({ dir: mine, now: "2026-12-19T00:00:00Z" });
-  assert.match(index(mine), /No leave-off list was read\. Every entry here is the library.s own\./);
+  assert.match(index(mine), /No leave-off list was read\. Every entry here is the library(?:'|&#39;|&#x27;)s own\./);
   const list = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "lo-")), "leave-off.json");
   fs.writeFileSync(list, JSON.stringify({ dids: [] }));
   const listed = library({ guide: own, a: theirs(1) }, { publish: { leave_off: list } });
