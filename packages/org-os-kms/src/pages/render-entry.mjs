@@ -132,6 +132,8 @@ export function renderEntry(e, commons, { preview = false, fonts = 'house', now 
     const i = e.caveat.indexOf('. ');
     note = callout({ cls: 'caveat', html: i > 0 ? `<b>${esc(e.caveat.slice(0, i + 1))}</b> ${esc(e.caveat.slice(i + 2))}` : esc(e.caveat) });
   }
+  // The steward's preview says why the one matcher keeps this entry back (L3 correction iii); the public side never draws it.
+  if (preview && e.keptBack) note = callout({ cls: 'kept', glyph: 'lock', html: `<b>Kept back from publishing.</b> ${esc(e.keptBack)}` }) + note;
 
   // ── the body fields, in FIELD_MAP order, headed by their labels ───────────
   const fields = (e.body ?? []).map((b) => `<h2 class="fh" id="f-${esc(b.field)}">${esc(b.label)}</h2>${prose(b.text)}`).join('');

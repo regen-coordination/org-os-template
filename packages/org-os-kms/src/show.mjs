@@ -60,6 +60,15 @@ export function leaveOffFor(dir, config, objects, what) {
 }
 
 /** What the steward's preview says on its index where no leave-off list was read: how many entries are from other groups. */
+/** What the steward's preview index says of what the one matcher keeps back (L3 correction iii): how many, by reason;
+ *  null where it keeps nothing. @param {Record<string, number>} by */
+export function previewKeptNote(by) {
+  const parts = Object.entries(by).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (!parts.length) return null;
+  const n = parts.reduce((t, [, c]) => t + c, 0);
+  return `Kept back from publishing by the one matcher: ${n} ${n === 1 ? 'entry' : 'entries'} (${parts.map(([why, c]) => `${c} · ${why}`).join('; ')}). Each one's page says why.`;
+}
+
 export const previewLeaveOffNote = (n) => n === 0
   ? 'No leave-off list was read. Every entry here is the library\'s own.'
   : `No leave-off list was read. ${n} ${n === 1 ? 'entry here is' : 'entries here are'} from other groups: publishing or exporting ${n === 1 ? 'it' : 'them'} needs one named (kms.yaml publish.leave_off).`;

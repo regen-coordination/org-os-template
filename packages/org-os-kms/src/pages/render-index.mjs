@@ -182,7 +182,7 @@ export function frame({ instance, did, kinds, total, up, current = null, preview
     + `<script type="application/json" id="kms-pal">${json(cfg)}</script>`;
 
   return `<a class="skip" href="#main">${esc(skip)}</a>`
-    + `<div class="hf">${side}<div class="mainc">${top}${ptop}${preview ? band({ html: BAND }) : ''}${preview && note ? band({ html: esc(note) }) : ''}`
+    + `<div class="hf">${side}<div class="mainc">${top}${ptop}${preview ? band({ html: BAND }) : ''}${preview ? [].concat(note ?? []).filter(Boolean).map((n) => band({ html: esc(n) })).join('') : ''}`
     + `${main}`
     + `</div></div>${sheet}<p class="sr-only" id="live" aria-live="polite"></p>${pal}`;
 }
@@ -260,7 +260,7 @@ export function renderIndex(commons, { kind = null, preview = false, fonts = 'ho
   const bodyHtml = frame({
     instance, did: commons.did, kinds, total: entries.length, up, current: kind, preview, map, crumbs, where, api: withApi,
     // The steward's own view says what the leave-off list did, on the index only (src/show.mjs previewLeaveOffNote).
-    note: preview && !kind ? commons.leaveOffNote ?? null : null,
+    note: preview && !kind ? [commons.leaveOffNote, commons.keptNote].filter(Boolean) : null,
     tools: now ? `Updated ${time(now, now)}` : '', skip: 'Skip to the entries',
     main: `<main id="main"><div class="content">${head}<section class="idx" aria-labelledby="h-entries"><h2 class="sr-only" id="h-entries">Entries</h2>${views}</section></div></main>`,
   });

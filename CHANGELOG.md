@@ -108,6 +108,9 @@ Changed, on purpose (it stops a publish that worked):
   people file named and unreadable refuses. **Changed for callers:** a plane that reads no people file (`planes.regate:
   false`, or a canon not found) still asks the rest, and its report says `names` were not read (`ARTICLES_NAMES_NOT_READ`):
   articles are written in the plane, never exported from a canon, so nobody read them for names.
+- **The one matcher, in the steward's preview** (L3). The preview, the steward's own view, says what the one matcher
+  keeps back: its index counts them by reason ("Kept back from publishing by the one matcher: …", `previewKeptNote`),
+  and each kept entry's own page says why. Nothing kept back, nothing said. The public side never draws a kept entry.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
