@@ -39,7 +39,16 @@ export function thingOf(record) {
   return { sites, dids };
 }
 
-export const fromElsewhere = (_r, _own) => false; // (lead H, red)
+/** Whether a record came from elsewhere, the one test (LIB4 lead H): its sourceUri or viaUri is set and is not an at:// record
+ *  of `ownDid`, or its did or account names an account that is not `ownDid`. A url or a lineage alone, a web address
+ *  included, does not make it so: a library's own note links out. `ownDid`: the library's own account, where it has one.
+ *  @param {Record<string, unknown>} record @param {string | null} [ownDid] */
+export function fromElsewhere(record, ownDid = null) {
+  const each = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === 'string' && x !== '');
+  for (const k of ['sourceUri', 'viaUri']) for (const s of each(record?.[k])) { const m = AT.exec(s); if (!m || m[1] !== ownDid) return true; }
+  for (const k of DID_KEYS) for (const s of each(record?.[k])) if (s !== ownDid) return true;
+  return false;
+}
 
 /** What a record says of its review, where it carries one: a maturity written, `ai_assisted: true`, or one of the six note
  *  kinds (isNoteKind), whose maturity left out is no review. 'unreviewed', UNCLEAR (reviewed and drafted with AI), or

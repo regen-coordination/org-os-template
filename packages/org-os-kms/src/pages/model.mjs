@@ -65,7 +65,9 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     });
     const url = safeHttp(o.url) ?? safeHttp(o.sourceUri);
     let origin = null;
-    if (fromElsewhere(o, config, ownDid)) {
+    // The page's line says where it came from by its sourceUri: an entry from elsewhere only by its did, account or viaUri
+    // (the one test, LIB4 lead H) draws no line, as before.
+    if (fromElsewhere(o, config, ownDid) && typeof o.sourceUri === 'string' && o.sourceUri !== '') {
       const did = o.sourceUri.startsWith('at://') ? didOf(o.sourceUri) : null;
       const conn = (config.connectors || []).find((c) => (did && c.config?.peers?.includes(did)) || (c.config?.base_url && o.sourceUri.startsWith(c.config.base_url)));
       const rd = reads?.[conn?.name] ?? reads?.[did] ?? null;

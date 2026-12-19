@@ -6,7 +6,7 @@
 // name; a reason is the show rule's, which never says what it found.
 import fs from 'node:fs';
 import path from 'node:path';
-import { recordProblem } from '../../show-rule/src/record.mjs';
+import { recordProblem, thingOf } from '../../show-rule/src/record.mjs';
 import { leaveOffOf } from '../../show-rule/src/leave-off.mjs';
 import { PRIVATE_FIELDS } from '../../show-rule/src/floor.mjs';
 import { fromElsewhere } from './origin.mjs';
@@ -30,6 +30,8 @@ export const NAMES_AT_EXPORT_ONLY = 'names were read at export only: this plane 
 /** The finder over a people file as the library read it ({ people, never }). */
 /** Said where no leave-off list was read and none is needed. */
 export const NO_LEAVE_OFF = 'no leave-off list was read: every entry here is the library\'s own';
+/** The same, where some entries carry a web address no list was asked about (LIB4 lead H): how many. */
+export const noLeaveOffWeb = (k) => `${NO_LEAVE_OFF}; ${k} ${k === 1 ? 'entry carries' : 'entries carry'} a web address that no list was asked about`;
 const LIST_MAX = 1024 * 1024;
 const unreadable = (what) => `the leave-off list can’t be read, or is not one, so nothing was ${what}`;
 const planeListInside = (what) => `a public plane's leave-off list (kms.yaml publish.leave_off) must sit outside its folder, which is a public repository, so nothing was ${what}`;
@@ -57,7 +59,10 @@ export function leaveOffFor(dir, config, objects, what) {
     }
   } else {
     const n = objects.filter((o) => fromElsewhere(o, config)).length;
-    return n ? { problem: leaveOffNeeded(n, what), none: n } : { leaveOff: null, line: NO_LEAVE_OFF, none: 0 };
+    if (n) return { problem: leaveOffNeeded(n, what), none: n };
+    // A web address alone is no sign of elsewhere (lead H), but no list was asked about it: say how many carry one.
+    const web = objects.filter((o) => thingOf(o ?? {}).sites.length > 0).length;
+    return { leaveOff: null, line: web ? noLeaveOffWeb(web) : NO_LEAVE_OFF, none: 0, web };
   }
   try {
     const st = fs.statSync(file);

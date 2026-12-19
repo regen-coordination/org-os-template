@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import { exportCommons } from "../src/planes/export-commons.mjs";
-import { NO_LEAVE_OFF } from "../src/show.mjs";
+import { NO_LEAVE_OFF, leaveOffFor, noLeaveOffWeb } from "../src/show.mjs";
 import { makeCanon, makeCommons } from "./planes/helpers.mjs";
 
 const OWN = "did:plc:ourownlibrary00000000000", OTHER = "did:plc:anothergroup000000000000";
@@ -27,7 +27,9 @@ for (const [field, value] of [["did", OTHER], ["account", OTHER], ["viaUri", `at
 test("export: the library's own account and a web address alone are its own; the run counts the web addresses", () => noEnv(() => {
   const root = withOwn(makeCanon({ resource: { guide: own, mine: { ...own, title: "Our note", did: OWN }, linked: { ...own, title: "A linked note", url: "https://elsewhere.example/n/1" } } }));
   const r = exportCommons({ root, outDir: makeCommons(), uuid });
-  assert.equal(r.leave_off, `${NO_LEAVE_OFF}; 1 entry carries a web address that no list was asked about`);
-  const plain = exportCommons({ root: withOwn(makeCanon({ resource: { guide: own } })), outDir: makeCommons(), uuid });
-  assert.equal(plain.leave_off, NO_LEAVE_OFF, "no web address: the line as before");
+  // Two: the linked note, and the canon's source card (its url), which a list, had one been read, would also be asked about.
+  assert.equal(r.leave_off, `${NO_LEAVE_OFF}; 2 entries carry a web address that no list was asked about`);
+  assert.equal(noLeaveOffWeb(1), `${NO_LEAVE_OFF}; 1 entry carries a web address that no list was asked about`);
+  const plain = leaveOffFor(makeCommons(), { atproto: { did: OWN } }, [own, { ...own, did: OWN }], "exported");
+  assert.equal(plain.line, NO_LEAVE_OFF, "no web address: the line as before");
 }));

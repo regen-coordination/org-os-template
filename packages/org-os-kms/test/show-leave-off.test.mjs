@@ -13,7 +13,7 @@ import { exportCommons } from "../src/planes/export-commons.mjs";
 import { OPS } from "../src/ops.mjs";
 import { selectPublic } from "../src/gate.mjs";
 import { fromElsewhere } from "../src/origin.mjs";
-import { NO_LEAVE_OFF } from "../src/show.mjs";
+import { NO_LEAVE_OFF, noLeaveOffWeb } from "../src/show.mjs";
 import { KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF } from "../../show-rule/src/record.mjs";
 import { makeCanon, makeCommons } from "./planes/helpers.mjs";
 
@@ -61,7 +61,9 @@ test("export: no list named and an entry from elsewhere: refused, nothing writte
   assert.deepEqual(titles(outDir), []);
   const mine = makeCanon({ resource: { guide: own } });
   const r = exportCommons({ root: mine, outDir: makeCommons(), uuid });
-  assert.equal(r.leave_off, NO_LEAVE_OFF);
+  // LIB4 lead H: the canon's source card carries a url, which no list was asked about, and the line now counts it.
+  assert.equal(r.leave_off, noLeaveOffWeb(1));
+  assert.ok(r.leave_off.startsWith(NO_LEAVE_OFF));
 }));
 
 test("export: a list named and unreadable refuses", () => withEnv(undefined, () => {

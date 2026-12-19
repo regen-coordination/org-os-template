@@ -142,6 +142,12 @@ Changed, on purpose (it stops a publish that worked):
   where `public_use` is `ok-with-caveat`, while a caveat is exported and published on eight schemas whatever it is. The
   show rule's verdict now reads them on any caveat an entry carries. `caveatOf`, what a portal draws, is unchanged: the
   portals engine takes `caveatOf` and `ASK_FIRST` and never the verdict, so no portal's bytes move.
+- **From elsewhere is one test, in the show rule** (L3, LIB4 lead H). An entry is from elsewhere when its `sourceUri` or
+  `viaUri` is not a record of the library's own account, or its `did` or `account` names another account. Before, only
+  `sourceUri` was asked, so a library holding an entry that names another group by `did`, `account` or `viaUri` published
+  without a leave-off list. A `url` or a web-address lineage alone still does not count: a library's own note links out.
+  Where no list was read, the run now says how many entries carry a web address that no list was asked about (a source
+  card's `url` counts). A page still draws its "from a peer" line from the entry's `sourceUri` only.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
