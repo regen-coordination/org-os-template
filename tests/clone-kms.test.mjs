@@ -163,20 +163,19 @@ test("a kms.public_plane block yields a canon that names its public plane, and t
   }
 });
 
-test("a freshly cloned pair: export asks for a people file first; named, it exports and re-gates cleanly, nothing wrong", () => {
+test("a freshly cloned pair exports and re-gates cleanly: nothing to publish, nothing wrong", () => {
   const v = withPlane();
   const { dst, r } = clone(v.file);
   try {
     assert.equal(r.status, 0, r.stderr);
     const run = (verb) => spawnSync("node", [cli, verb, "--dir", dst], { encoding: "utf-8" });
-    // The one matcher (L3): an export reads the canon's people file first, and the clone names none: that is the keeper's
-    // to write, so the first export is refused in one sentence; an empty file (a list of nobody) is enough to go on.
-    const first = run("export");
-    assert.equal(first.status, 1);
-    assert.match(first.stderr + first.stdout, /names no people file \(kms\.yaml portal\.people\)/);
-    writeFileSync(path.join(dst, "people.yaml"), yaml.dump({ people: [] }));
-    const kmsFile = path.join(dst, "kms.yaml");
-    writeFileSync(kmsFile, yaml.dump({ ...yaml.load(readFileSync(kmsFile, "utf-8")), portal: { people: "people.yaml" } }));
+    // The one matcher (L3) reads the canon's people file at export: the clone scaffolds an empty one in the canon, named in
+    // its kms.yaml, and none in the plane's folder (a plane is a public repository).
+    assert.equal(yaml.load(readFileSync(path.join(dst, "kms.yaml"), "utf-8")).portal.people, "people.yaml");
+    assert.deepEqual(yaml.load(readFileSync(path.join(dst, "people.yaml"), "utf-8")), { people: [] });
+    const planeDir = path.join(dst, "repos", "test-commons-publico");
+    assert.equal(existsSync(path.join(planeDir, "people.yaml")), false);
+    assert.equal(yaml.load(readFileSync(path.join(planeDir, "kms.yaml"), "utf-8")).portal, undefined);
     const exported = run("export");
     assert.equal(exported.status, 0, exported.stderr + exported.stdout);
     assert.deepEqual(JSON.parse(exported.stdout).written, []);
