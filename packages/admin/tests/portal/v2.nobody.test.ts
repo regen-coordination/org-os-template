@@ -68,9 +68,16 @@ describe('a group that says nobody', () => {
     const dir = sqlite(RECORDS), db = new DatabaseSync(join(dir, 'data', 'index.sqlite')); db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?)').run(`at://${QUIET}/${PROFILE}/self`, QUIET, PROFILE, 'self', `{ "connecting": ${M}`); db.close()
     const m = JSON.stringify(await wall(dir, BOARDS)); expect(m).not.toContain(M); expect(m).toContain('Open note')
   })
-  it('the older word is no longer read: no writer writes connect, and only connecting says it (0.4.3, the index contract (4))', async () => {
-    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false }), RECORDS)))).toContain(M)
-    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false, connecting: 'nobody' }), RECORDS)))).not.toContain(M)
+  it('the older word is still heard', async () => {
+    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false }), RECORDS)))).not.toContain(M)
+  })
+  it('the build says once, by count and never by name, that the older word is used, and what to write (0.4.3, p7D: THE READER SIDE AT 2ccbddcc)', async () => {
+    const heard = async (o: object) => { const said: string[] = []; await buildWall(people(), parseWallConfig(`portal: 2\nstarter: network\ntheme: atlas\ncopy: { title: T, headline: H. }\nboards:\n${BOARDS}`, 'x'), { fetch: (() => { throw new Error('no fetch') }) as unknown as typeof fetch, index: openIndex(snapshot(ACCOUNTS(o), RECORDS), { leaveOff: { dids: [], sites: [] } }), say: (l: string) => { said.push(l) } }); return said.filter(l => l.includes('connect: false')) }
+    const older = await heard({ connect: false })
+    expect(older).toHaveLength(1)
+    expect(older[0]).toContain('1 entry'); expect(older[0]).toContain('connecting: "nobody"'); expect(older[0]).not.toContain(M)
+    expect(await heard({ connecting: 'nobody' })).toEqual([])
+    expect(await heard({})).toEqual([])
   })
   it('one group saying it takes no other away', async () => {
     const m = await wall(snapshot([account(OPEN, 'Open Group', { connecting: 'anyone' }), account(QUIET, M, { connecting: 'nobody' })], RECORDS)); expect(JSON.stringify(m)).toContain('Open Group')

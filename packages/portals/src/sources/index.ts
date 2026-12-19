@@ -38,6 +38,8 @@ export type IndexReader = ((kind: BoardKind, spec: IndexSpec) => Admitted<WallIt
   /** A snapshot that holds no links/state.json (made before the index wrote it): it draws no tie, and a board that would
    *  draws none says so (0.4.2, (A)). The keeper's database never has it: its states are worked out as the index's. */
   noLinkStates?: true
+  /** How many of its entries say `connect: false`, the older word no index writes now: each is still left off (0.4.3). */
+  olderWord?: number
   sample?: true
   /** The same reader, the accounts named said to be tests wherever their names are, and how many of them it does not hold. */
   withTests?: (dids: readonly string[]) => { reader: IndexReader; missing: number }

@@ -61,12 +61,13 @@ describe('the index source', () => {
       expect(items[1]!.title).toBe('Riverbend Seeds')
     }
   })
-  it('a field no writer writes is not read: an entry saying only connect: false is drawn as any other (0.4.3, the index contract (4))', () => {
+  it('an entry saying only connect: false, the older word, is still left off, and the reader counts it (0.4.3, p7D: THE READER SIDE AT 2ccbddcc)', () => {
     const dir = fixture(), f = join(dir, 'members.json'), roster = JSON.parse(readFileSync(f, 'utf8')) as { members: Record<string, unknown>[] }
     roster.members[2] = { name: 'Quiet Group', did: C, handle: 'quiet.example', connect: false }
     writeFileSync(f, JSON.stringify(roster))
-    expect(all(dir, 'members').map(i => i.title)).toContain('Quiet Group')
-    expect(all(fixture(), 'members').map(i => i.title)).not.toContain('Quiet Group')
+    expect(all(dir, 'members').map(i => i.title)).not.toContain('Quiet Group')
+    expect(openIndex(dir, { leaveOff: { dids: [], sites: [] } }).olderWord).toBe(1)
+    expect(openIndex(fixture(), { leaveOff: { dids: [], sites: [] } }).olderWord).toBeUndefined()
   })
   it('the map: a link both sides published is solid, one side faint; none to a group that asked not to be connected', () => {
     const items = all(fixture(), 'map')
