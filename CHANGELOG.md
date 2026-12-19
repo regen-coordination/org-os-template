@@ -29,7 +29,7 @@ Changed:
   profile's: an account's name is drawn without direction-turning and control characters (joiners and selectors, which
   scripts and emoji need, are kept), and a name of nothing seen is no name. A page
   moves only where its account's name holds one. The same holds for the members' names an index draws from their own
-  profiles, org-os's or a Certified organisation's: one of nothing else is no name, and the roster's name is drawn.
+  profiles, org-os's or a Certified organisation's: one of nothing seen is no name, and the roster's name is drawn.
 - **The refusal says what to do.** An account with neither an organisation's profile nor a display name is refused as
   before, now saying: set a display name on the account, or publish an organisation's profile record; `--preview` builds
   the page without it. The line `new --starter group --account` prints says both ways.
@@ -38,6 +38,11 @@ Changed:
   about an account now reads which profile names it (a read, nothing written), says after the record whether the page
   is listed and why, and refuses an account named by neither, as its public build does. The Hub's GitHub Pages dry run
   takes the case from the build it stages, and its manifest says it. The command's dry-run output gains that one line.
+- **The Hub's save says what it lets go against the file** (cold read 042d's lead): when a save from a portal's screen
+  takes the page where a group asks not to be shown (`leave_off`) out of the file, or changes it, the answer says so in
+  one sentence, never the address, and the screen shows it beside where the file is staged; a light or dark mode let go
+  with a theme that is not one of the six looks is said too. What is saved is as before: a page that shows other groups
+  is still refused at its public build and its publish without the leave-off page.
 
 ### The portals engine 0.4.2 — 2026-12-19
 

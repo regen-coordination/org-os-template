@@ -142,7 +142,7 @@ export function mountWalls(app: Hono, deps: WallRoutesDeps): void {
   app.get('/api/walls/:name/draft', c => { try { return c.json(openDraft(repo, c.req.param('name'))) } catch (e) { return asHttp(e) } })
   app.post('/api/walls/:name/check', async c => {
     const { wall, fit } = await given(c)
-    try { const r = checkDraft(repo, c.req.param('name'), wall, { fit }); return c.json({ path: r.path, text: r.text, readsGroups: drawsReadGroups(r.wall), ...(fit ? { wall: r.wall } : {}) }) } catch (e) { return asHttp(e) }
+    try { const r = checkDraft(repo, c.req.param('name'), wall, { fit }); return c.json({ path: r.path, text: r.text, said: r.said, readsGroups: drawsReadGroups(r.wall), ...(fit ? { wall: r.wall } : {}) }) } catch (e) { return asHttp(e) }
   })
   app.post('/api/walls/:name/see', async c => {
     const { wall } = await given(c)

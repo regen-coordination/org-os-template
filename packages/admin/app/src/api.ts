@@ -393,7 +393,7 @@ export const api = {
   // The screen for making one (server/portal/v2/screen.ts): a draft opened, checked and drawn; what a build needs, and a build.
   wallDraft: (name: string) => fetchJSON<WallDraft>(`/api/walls/${enc(name)}/draft`),
   wallNewDraft: (name: string, starter: string) => fetchJSON<WallDraft>(`/api/walls/new/draft?name=${enc(name)}&starter=${enc(starter)}`),
-  wallCheck: (name: string, wall: WallEdit) => fetchJSON<{ path: string; text: string; wall: WallEdit; readsGroups: boolean }>(`/api/walls/${enc(name)}/check`, json('POST', { wall, fit: true })),
+  wallCheck: (name: string, wall: WallEdit) => fetchJSON<{ path: string; text: string; said?: string[]; wall: WallEdit; readsGroups: boolean }>(`/api/walls/${enc(name)}/check`, json('POST', { wall, fit: true })),
   wallSee: (name: string, wall: WallEdit) => fetchText(`/api/walls/${enc(name)}/see`, json('POST', { wall })),
   wallNeeds: (name: string) => fetchJSON<{ needs: WallNeed[] }>(`/api/walls/${enc(name)}/needs`),
   wallBuild: (name: string) => fetchJSON<WallBuilt>(`/api/walls/${enc(name)}/build`, json('POST', {})),

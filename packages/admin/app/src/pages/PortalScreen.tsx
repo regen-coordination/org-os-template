@@ -68,7 +68,7 @@ function Screen({ name, draft }: { name: string; draft: WallDraft }) {
     try {
       const r = await api.wallCheck(name, now)
       await changes.stage([{ op: 'file', path: r.path, text: r.text, base: saved.base }])
-      setReads(r.readsGroups); setSaved(s => ({ ...s, wall: now })); setDone(`${r.path} is staged in your change: apply it or propose it from the tray, under your group’s rules.`)
+      setReads(r.readsGroups); setSaved(s => ({ ...s, wall: now })); setDone([`${r.path} is staged in your change: apply it or propose it from the tray, under your group’s rules.`, ...(r.said ?? [])].join(' '))
     } catch (e) { setProblem(said(e)) } finally { setBusy(false) }
   }
   const copy = (k: keyof WallEdit['copy'], label: string, help?: string) => (

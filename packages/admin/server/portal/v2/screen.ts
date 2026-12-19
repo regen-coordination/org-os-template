@@ -105,7 +105,7 @@ function held(draft: WallConfig, before: WallConfig): void {
 }
 
 /** A draft as the engine reads it, and its file: refused in the engine's words, or in the screen's where it is the screen's rule. */
-export function checkDraft(repo: string, name: string, given: unknown, opts: { fit?: boolean } = {}): { wall: WallConfig; path: string; text: string } {
+export function checkDraft(repo: string, name: string, given: unknown, opts: { fit?: boolean } = {}): { wall: WallConfig; path: string; text: string; said: string[] } {
   if (!isObject(given)) bad('that is not a portal’s draft')
   const g = given as Record<string, unknown>
   if (Array.isArray(g.boards) && g.boards.length > MAX.boards) bad(`there are too many boards (${MAX.boards} at most)`)
@@ -116,7 +116,12 @@ export function checkDraft(repo: string, name: string, given: unknown, opts: { f
   let wall = g as unknown as WallConfig
   held(wall, before)
   if (opts.fit) wall = inTheme(wall, wall.theme)
-  return { wall, path: `${PORTALS_DIR}/${name}.yaml`, text: wallText(wall) }
+  // what the save lets go against the file, in a sentence each; a new file has nothing to be said against
+  const said: string[] = []
+  if (existing && existing.wall.leaveOff !== undefined && wall.leaveOff === undefined) said.push(SAID.leaveOffRemoved)
+  else if (existing && existing.wall.leaveOff !== undefined && wall.leaveOff !== existing.wall.leaveOff) said.push(SAID.leaveOffChanged)
+  if (before.mode !== undefined && wall.mode === undefined) said.push(SAID.modeLeftOut)
+  return { wall, path: `${PORTALS_DIR}/${name}.yaml`, text: wallText(wall), said }
 }
 
 /** The page a draft would be, its own members' boards never read: checked for names as a build is, before it is answered. */
