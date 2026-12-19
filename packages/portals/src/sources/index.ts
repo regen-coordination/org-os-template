@@ -1,6 +1,6 @@
 /** The `index` source (spec 2026-11-27 §3.3, §4 Network and Shelf, §3.7): what the network index read from its
  *  members' accounts, opened read-only. Every record goes through the membrane's rule for "published to the index"
- *  (only members the index reads; never one whose roster entry says `connect: false`; needs and offers while open;
+ *  (only members the index reads; never one that says `connecting: "nobody"` (the field `connect` is not read: no writer writes it); needs and offers while open;
  *  a commons record only with a public_use the commons gives for the open). What a board counts or joins (a member's
  *  card, a topic, an edge) is built only from records the rule admitted. Nothing is copied but titles, dates, counts
  *  and links. */
@@ -82,7 +82,7 @@ function readSnapshot(dir: string) {
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }
     for (const r of f.records ?? []) rows.push({ uri: r.uri, did: r.did, collection: f.collection ?? String((r.value as any)?.$type ?? ''), record_json: JSON.stringify(r.value ?? {}) })
   }
-  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(a.connect === false || saysNobody(a) ? { connect: false } : {}) }))
+  const roster = (meta.accounts ?? []).map((a: any) => ({ name: String(a.name), did: typeof a.did === 'string' ? a.did : null, ...(saysNobody(a) ? { connect: false } : {}) }))
   return { roster, rows, reading: { readAt: String(meta.readAt ?? ''), firstReading: meta.firstReading === true }, more, ...sampleOf(meta.sample === true, createHash('sha256').update(raw).digest('hex')) }
 }
 /** A snapshot marked a sample is the shipped sample only when its file is that one, by its sha256; marked and not it, it
@@ -173,7 +173,7 @@ export function openIndex(path: string, opts: { now?: number; leaveOff?: LeaveOf
   try {
     table = db.prepare('SELECT * FROM members ORDER BY rowid').all() as { name: string; did: string | null; pds?: string | null }[]
     rosterRows = dir && existsSync(join(dir, 'members.json'))
-      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(m.connect === false || saysNobody(m) ? { connect: false } : {}) }))
+      ? ((JSON.parse(readFileSync(join(dir, 'members.json'), 'utf8')) as { members?: unknown[] }).members ?? []).map((m: any) => ({ name: String(m.name), did: typeof m.did === 'string' ? m.did : null, ...(saysNobody(m) ? { connect: false } : {}) }))
       : table
     rows = db.prepare('SELECT uri, did, collection, record_json FROM records').all() as typeof rows
   } finally { db.close() }

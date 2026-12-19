@@ -14,6 +14,11 @@ Changed for callers:
   nothing written. Offline, or where the account cannot be read, it fails with a sentence; it does not guess. A page
   named from an ordinary profile needs `--names <file>` for its dry run, as for its build, and the dry run refuses
   what the build would.
+- **An index's `connect` is no longer read** (the index contract, point 4: a field no writer writes is not read).
+  A group is off where it says `connecting: "nobody"` on its profile or its snapshot's account, or is on the leave-off
+  list; an entry carrying only `connect: false`, which no index writer writes, is read as any other. A library whose
+  file carries a DID (the index writes it) is left off by that DID as by its site; the reader's check was there, and
+  tests now hold it.
 
 Added:
 
