@@ -185,6 +185,9 @@ Changed, on purpose (it stops a publish that worked):
   settings name added. Two fixes come with it: the static files no longer write a field a gated pack keeps home (a
   need's `contact_route` was written to `public/api/need/*.json`; the AT record already left it out), and a name in a
   claim field or in a configured standard.site field now keeps the entry back (it went out unread).
+- **An author as written never carries a never-show word** (LIB5 K4). Where a group set `authors: as-written`, an
+  article's authors go as written, people on the list included; an author that carries a word the people file says
+  never shows (its `never:` list, and a portal's `names.deny` where one is handed) keeps that article back, counted.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

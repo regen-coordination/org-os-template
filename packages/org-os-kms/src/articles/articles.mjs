@@ -10,7 +10,7 @@ import * as fw from '../framework.mjs';
 import { siteAddressProblem } from '../static/site-address.mjs';
 import { writeStaticSurface } from '../static/surface.mjs';
 import { planeRole } from '../planes/role.mjs';
-import { showContextFor, mayShow } from '../show.mjs';
+import { showContextFor, mayShow, KEPT_NAMED } from '../show.mjs';
 
 const BY = 'org-os-kms articles';
 const LIST = 'api/written-by.json';
@@ -244,7 +244,9 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
   // Names are read in every string of the article as written (lead A), its authors left out: as written, they go where
   // the group set that.
   const shownOf = ({ authors, ...rest }) => rest;
-  for (let i = notes.length - 1; i >= 0; i--) { const why = mayShow(notes[i].object, show, shownOf(notes[i].object)); if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; notes.splice(i, 1); } }
+  // An author as written still never carries a word the people file says never shows (LIB5 K4): that article is kept back.
+  const neverIn = (o) => typeof show.neverFinder === 'function' && (Array.isArray(o.authors) ? o.authors : []).some((a) => typeof a === 'string' && show.neverFinder(a));
+  for (let i = notes.length - 1; i >= 0; i--) { const why = mayShow(notes[i].object, show, shownOf(notes[i].object)) ?? (neverIn(notes[i].object) ? KEPT_NAMED : null); if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; notes.splice(i, 1); } }
   if (notes.length === 0) return refuse('there is no article to publish: an empty library would withdraw everything');
 
   notes.sort((a, b) => (a.object.id < b.object.id ? -1 : 1));

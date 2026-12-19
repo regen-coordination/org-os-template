@@ -120,7 +120,8 @@ function namesContextFor(dir, config, portal = {}) {
   const read = readPeopleFile(home, homeConfig);
   if (!read) return { finder: null };
   if (read.problem) return { problem: read.problem };
-  return { finder: finderOf(read.file, portal) };
+  // The never-show words alone, for what goes out as written where a group set that (an article's authors, LIB5 K4).
+  return { finder: finderOf(read.file, portal), neverFinder: nameFinder({ names: [], handles: [], never: [...(read.file.never ?? []), ...(portal.deny ?? [])] }) };
 }
 
 /** For export: the canon's own people file, required. Throws EXPORT_NO_PEOPLE where none is named. */
