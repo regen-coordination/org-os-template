@@ -10,6 +10,7 @@ import { unreviewedFloor } from './unreviewed.mjs';
 import { planeRole } from './planes/role.mjs';
 import { canonControl, applyCanonGate, CanonControlError } from './planes/canon-gate.mjs';
 import { showContextFor, mayShow } from './show.mjs';
+import { stripPrivateDeep } from './planes/write-published-kb.mjs';
 
 export async function loadInstanceGate(dir, config) {
   const rel = config.publish?.gate;
@@ -91,7 +92,8 @@ export async function selectPublic({ dir, config, all }) {
   // without a list, and its export reads the list itself (src/show.mjs exportShowContext).
   if (show.leaveOffProblem && planeRole(config) === 'public') throw Object.assign(new Error(show.leaveOffProblem), { code: 'LEAVE_OFF' });
   const kept = []; const candidates = [];
-  for (const it of gated.passed) { const why = mayShow(it.object, show); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
+  // Names are read in every string of what publish can carry: the entry without its private fields (lead A).
+  for (const it of gated.passed) { const why = mayShow(it.object, show, stripPrivateDeep(fw.publicView(it.object, { schema: it.schema }))); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
   const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
   const result = { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
   // The finder goes with the selection for what is written from it (the two .well-known files, L3 point 7), and never

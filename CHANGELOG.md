@@ -111,6 +111,12 @@ Changed, on purpose (it stops a publish that worked):
 - **The one matcher, in the steward's preview** (L3). The preview, the steward's own view, says what the one matcher
   keeps back: its index counts them by reason ("Kept back from publishing by the one matcher: …", `previewKeptNote`),
   and each kept entry's own page says why. Nothing kept back, nothing said. The public side never draws a kept entry.
+- **The one matcher reads names in everything that goes out** (L3, lead A). Names were read in an entry's title, summary and
+  body only; now in every string of what goes out, nested and keys too: export reads the entry as the plane will carry it,
+  publish reads it without its private fields, articles reads the article as written (its authors left out where the
+  group set `authors: as-written`). A name in a private field, which never leaves, keeps nothing back. **Changed for
+  callers:** the show rule's `recordProblem` takes `shown`, what will go out, beside the finder, and throws without it;
+  the library's `mayShow(object, ctx, shown)` hands it.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

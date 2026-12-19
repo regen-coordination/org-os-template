@@ -47,19 +47,30 @@ export function reviewMarkOf(record, kind) {
   return markOf(record?.public_use, ai, hasReview(record ?? {}));
 }
 
-/** The texts of a record that are read, in their order. */
-const TEXTS = /** @type {const} */ (['title', 'summary', 'body']);
+/** Does `finder` find a name in any string of `value`: every string, nested in lists and objects, and every key. */
+function namesIn(value, finder, seen = new Set()) {
+  if (typeof value === 'string') return finder(value);
+  if (!value || typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) return value.some((v) => namesIn(v, finder, seen));
+  return Object.entries(value).some(([k, v]) => finder(k) || namesIn(v, finder, seen));
+}
 
 /** The first reason that keeps `record` back, or null, in LIBRARY.md section 4's order. `finder` is required: the people
  *  list's finder, or `null` where the caller read names elsewhere and says so (a plane that does not re-gate); left out,
- *  nothing can be told and it throws. Every other point is read whatever `finder` is. `leaveOff` is a list judged by
+ *  nothing can be told and it throws. Names are read in EVERY string of `shown`, what will go out of `record` (after
+ *  the caller's strip and field cut), nested and keys too; a finder handed without `shown` throws, since nobody could
+ *  tell what goes out. What is not shown is not read for names. Every other point reads `record` whatever `finder` is. `leaveOff` is a list judged by
  *  leave-off.mjs leaveOffOf; without one that point is not asked (the caller says why).
  *  @param {Record<string, unknown>} record
- *  @param {{ finder?: ((text: string | undefined) => boolean) | null, leaveOff?: import('./leave-off.mjs').LeaveOff | null }} ctx
+ *  @param {{ finder?: ((text: string | undefined) => boolean) | null, shown?: unknown, leaveOff?: import('./leave-off.mjs').LeaveOff | null }} ctx
  *  @returns {string | null} */
 export function recordProblem(record, ctx = {}) {
   if (typeof ctx.finder !== 'function' && ctx.finder !== null) throw new TypeError('recordProblem needs the people list\'s finder (nameFinder), or null where names were read elsewhere: without it nothing can be told');
-  if (ctx.finder) for (const k of TEXTS) { const v = record?.[k]; if (typeof v === 'string' && ctx.finder(v)) return KEPT_NAMED; }
+  if (ctx.finder) {
+    if (!ctx.shown || typeof ctx.shown !== 'object') throw new TypeError('recordProblem needs what will be shown (shown) with the finder: names are read in every string that goes out, and without it nobody can tell what goes out');
+    if (namesIn(ctx.shown, ctx.finder)) return KEPT_NAMED;
+  }
   if (statesAmount(typeof record?.title === 'string' ? record.title : undefined)) return KEPT_AMOUNT;
   const caveat = caveatOf(record);
   if (caveat && 'hide' in caveat) return KEPT_ASK_FIRST;

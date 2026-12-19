@@ -6,17 +6,19 @@ import assert from 'node:assert/strict';
 import { nameFinder, recordProblem, KEPT_NAMED } from '@org-os/show-rule';
 
 const finder = nameFinder({ names: ['Marisol Quintero'], handles: ['@mquintero'], never: ['tidewater'] });
+// The tests written before lead A hand the record itself as what is shown (lead A: names read in what goes out).
+const asShown = (record, ctx) => recordProblem(record, { shown: record, ...ctx });
 
 test('a name, a handle or a never-show word in the title, the summary or the body keeps the record back', () => {
   for (const field of ['title', 'summary', 'body']) {
-    assert.equal(recordProblem({ title: 'A walk', [field]: 'with Marisol Quintero' }, { finder }), KEPT_NAMED, field);
-    assert.equal(recordProblem({ title: 'A walk', [field]: 'ask @mquintero' }, { finder }), KEPT_NAMED, `${field}, a handle`);
-    assert.equal(recordProblem({ title: 'A walk', [field]: 'the Tidewater plan' }, { finder }), KEPT_NAMED, `${field}, a never-show word`);
+    assert.equal(asShown({ title: 'A walk', [field]: 'with Marisol Quintero' }, { finder }), KEPT_NAMED, field);
+    assert.equal(asShown({ title: 'A walk', [field]: 'ask @mquintero' }, { finder }), KEPT_NAMED, `${field}, a handle`);
+    assert.equal(asShown({ title: 'A walk', [field]: 'the Tidewater plan' }, { finder }), KEPT_NAMED, `${field}, a never-show word`);
   }
 });
 
 test('a record that names nobody has no problem', () => {
-  assert.equal(recordProblem({ title: 'A field guide', summary: 'How soil is read.', body: 'Plain words.' }, { finder }), null);
+  assert.equal(asShown({ title: 'A field guide', summary: 'How soil is read.', body: 'Plain words.' }, { finder }), null);
 });
 
 test('the reason never holds the words it found', () => {
@@ -33,9 +35,9 @@ test('without the people list\'s finder there is no verdict: it throws, never pa
 import { KEPT_AMOUNT } from '@org-os/show-rule';
 
 test('an amount in the title keeps the record back', () => {
-  assert.equal(recordProblem({ title: 'A 50,000 EUR grant for the commons' }, { finder }), KEPT_AMOUNT);
-  assert.equal(recordProblem({ title: 'Raised $12k for seeds' }, { finder }), KEPT_AMOUNT);
-  assert.equal(recordProblem({ title: 'A field guide', summary: 'It cost 300 EUR to print.' }, { finder }), null, 'the rule reads titles');
+  assert.equal(asShown({ title: 'A 50,000 EUR grant for the commons' }, { finder }), KEPT_AMOUNT);
+  assert.equal(asShown({ title: 'Raised $12k for seeds' }, { finder }), KEPT_AMOUNT);
+  assert.equal(asShown({ title: 'A field guide', summary: 'It cost 300 EUR to print.' }, { finder }), null, 'the rule reads titles');
 });
 
 test('with finder: null names are not read here, and amounts still are', () => {
@@ -54,10 +56,10 @@ import { KEPT_ASK_FIRST } from '@org-os/show-rule';
 
 test('a caveat that asks first keeps the record back; a long one does not', () => {
   const shared = { title: 'A field guide', public_use: 'ok-with-caveat' };
-  assert.equal(recordProblem({ ...shared, caveat: 'Ask the keepers before sharing it.' }, { finder }), KEPT_ASK_FIRST);
-  assert.equal(recordProblem({ ...shared, caveat: 'Do not publish outside the group.' }, { finder }), KEPT_ASK_FIRST);
-  assert.equal(recordProblem({ ...shared, caveat: 'Read once. '.repeat(40) }, { finder }), null, 'long, not asking');
-  assert.equal(recordProblem({ ...shared, caveat: 'Read with care.' }, { finder }), null);
+  assert.equal(asShown({ ...shared, caveat: 'Ask the keepers before sharing it.' }, { finder }), KEPT_ASK_FIRST);
+  assert.equal(asShown({ ...shared, caveat: 'Do not publish outside the group.' }, { finder }), KEPT_ASK_FIRST);
+  assert.equal(asShown({ ...shared, caveat: 'Read once. '.repeat(40) }, { finder }), null, 'long, not asking');
+  assert.equal(asShown({ ...shared, caveat: 'Read with care.' }, { finder }), null);
 });
 
 test('the ask-first reason holds none of the caveat', () => {
@@ -75,17 +77,17 @@ const base = { title: 'A field guide' };
 
 test('a listed account or site keeps the entry back; a near one is asked, counted apart', () => {
   const ctx = { finder, leaveOff: list };
-  assert.equal(recordProblem({ ...base, sourceUri: 'at://did:plc:leftoffgroup0000000000/org.example.note/1' }, ctx), KEPT_LEFT_OFF);
-  assert.equal(recordProblem({ ...base, did: 'did:plc:leftoffgroup0000000000' }, ctx), KEPT_LEFT_OFF);
-  assert.equal(recordProblem({ ...base, url: 'https://www.grove.example/notes/' }, ctx), KEPT_LEFT_OFF);
-  assert.equal(recordProblem({ ...base, source_lineage: 'https://grove.example/notes' }, ctx), KEPT_LEFT_OFF);
-  assert.equal(recordProblem({ ...base, url: 'https://grove.example/notes/soil' }, ctx), KEPT_ASK_LEFT_OFF);
-  assert.equal(recordProblem({ ...base, url: 'https://elsewhere.example/notes' }, ctx), null);
-  assert.equal(recordProblem({ ...base, source_lineage: 'repos/grove/notes/x.md' }, ctx), null, 'a path is no address');
+  assert.equal(asShown({ ...base, sourceUri: 'at://did:plc:leftoffgroup0000000000/org.example.note/1' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(asShown({ ...base, did: 'did:plc:leftoffgroup0000000000' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(asShown({ ...base, url: 'https://www.grove.example/notes/' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(asShown({ ...base, source_lineage: 'https://grove.example/notes' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(asShown({ ...base, url: 'https://grove.example/notes/soil' }, ctx), KEPT_ASK_LEFT_OFF);
+  assert.equal(asShown({ ...base, url: 'https://elsewhere.example/notes' }, ctx), null);
+  assert.equal(asShown({ ...base, source_lineage: 'repos/grove/notes/x.md' }, ctx), null, 'a path is no address');
 });
 
 test('without a list the leave-off point is not asked', () => {
-  assert.equal(recordProblem({ ...base, did: 'did:plc:leftoffgroup0000000000' }, { finder }), null);
+  assert.equal(asShown({ ...base, did: 'did:plc:leftoffgroup0000000000' }, { finder }), null);
 });
 
 test('the leave-off reasons hold no address and no account', () => {

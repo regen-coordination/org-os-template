@@ -241,7 +241,10 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
   if (show.problem) return refuse(`${show.problem}. Nothing was written.`);
   if (show.leaveOffProblem) return refuse(show.leaveOffProblem);
   const keptBack = {};
-  for (let i = notes.length - 1; i >= 0; i--) { const why = mayShow(notes[i].object, show); if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; notes.splice(i, 1); } }
+  // Names are read in every string of the article as written (lead A), its authors left out: as written, they go where
+  // the group set that.
+  const shownOf = ({ authors, ...rest }) => rest;
+  for (let i = notes.length - 1; i >= 0; i--) { const why = mayShow(notes[i].object, show, shownOf(notes[i].object)); if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; notes.splice(i, 1); } }
   if (notes.length === 0) return refuse('there is no article to publish: an empty library would withdraw everything');
 
   notes.sort((a, b) => (a.object.id < b.object.id ? -1 : 1));

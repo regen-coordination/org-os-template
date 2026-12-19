@@ -114,8 +114,9 @@ export function exportShowContext(root, canonConfig, objects = []) {
   return { finder: finderOf(read.file), leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) };
 }
 
-/** Why `object` stays home, or null. Without a finder here (no people file read) names are not asked, and the caller
- *  says why; every other point is asked all the same. */
-export function mayShow(object, ctx) {
-  return recordProblem(object, { finder: ctx?.finder ?? null, leaveOff: ctx?.leaveOff ?? null });
+/** Why `object` stays home, or null. `shown` is what will go out of it (the caller's strip and field cut): names are read
+ *  in every string of it (lead A). Without a finder here (no people file read) names are not asked, and the caller says
+ *  why; every other point is asked all the same. */
+export function mayShow(object, ctx, shown) {
+  return recordProblem(object, { finder: ctx?.finder ?? null, shown, leaveOff: ctx?.leaveOff ?? null });
 }

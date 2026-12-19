@@ -16,7 +16,7 @@ import {
   validateBoundaries,
 } from "./publication-gate.mjs";
 import { selectForPublication } from "./select-for-publication.mjs";
-import { writePublishedKb } from "./write-published-kb.mjs";
+import { writePublishedKb, expectedPublishedEntry } from "./write-published-kb.mjs";
 import { assertInsideCommons } from "./safe-write.mjs";
 import { loadCommonsPolicy } from "./kms-config.mjs";
 import { resolvePublicPlane } from "./paths.mjs";
@@ -178,7 +178,8 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
     return null;
   };
   // Asked last of all (the one matcher, src/show.mjs): what the show rule keeps back stays home, counted by its reason.
-  const narrowed = (it, listing) => narrow(it, listing) ?? mayShow(it.object, show);
+  // Names are read in every string of the entry as the plane will carry it (lead A): the same cut the writer makes.
+  const narrowed = (it, listing) => narrow(it, listing) ?? mayShow(it.object, show, expectedPublishedEntry(it.schema, it.object, fields));
   const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig, narrow: narrowed });
   const pub = writePublishedKb({ selected: sel.selected, outDir, fields });
   const floorRejected = [...sel.floorRejected].sort((a, b) =>
