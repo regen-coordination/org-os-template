@@ -306,6 +306,8 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
   // public build do (LIB5 K1); the sentence is the library's (how many, never which).
   const leaveOffProblem = (model as { leaveOffProblem?: string }).leaveOffProblem
   if (audience === 'public' && !preview && leaveOffProblem) throw new Error(leaveOffProblem)
+  const noPeopleProblem = (model as { noPeopleProblem?: string }).noPeopleProblem
+  if (audience === 'public' && !preview && noPeopleProblem) throw new Error(noPeopleProblem)
   const held = (model as { heldForNames?: number }).heldForNames ?? 0
   if (audience === 'public' && held > 0) {
     const allowDeny = resolved ? { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } : {}

@@ -200,6 +200,10 @@ Changed, on purpose (it stops a publish that worked):
 - **A portal's public build says what it keeps back, by reason** (LIB5 K6). One line per reason the name check kept
   entries back for (an amount, ask first, left off, not plain text), with a count and never a name: in the build's
   report and on the Hub's portal screen (`/api/portal` gives `keptBack`). Said, not refused; a name is still a refusal.
+- **A portal's public build refuses where the library names no people list** (LIB5 K7). The one people file is
+  `kms.yaml` `portal.people`; with none named, nothing was read for names, so a public build that draws the library's
+  entries is refused, nothing written. A preview and the Hub's own screen still draw. An empty people file named is a
+  list.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

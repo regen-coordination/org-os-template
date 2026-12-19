@@ -185,6 +185,9 @@ const dayOf = (o: Obj): Obj => (o.last_reviewed instanceof Date && !Number.isNaN
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
+/** LIB5 K7: what a portal's public build says where the library names no people list. */
+export const NO_PEOPLE_LIST = "This portal draws the library's entries, and the library names no people list (kms.yaml portal.people), so nothing was read for names: the public build is refused. Name the people file; an empty one is a list."
+
 /** One line per reason the one matcher kept entries back for, by count, never a name; a name is left out (it refuses the
  *  public build instead). LIB5 K6: the build's report and the Hub's screen say the same lines. */
 export function keptByReason(kept: readonly { reason?: unknown }[], named: unknown): string[] {
@@ -259,6 +262,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   /** Why a public build of this portal would not go out, where the leave-off list is missing for entries from elsewhere
    *  (LIB5 K1): read by site.ts, which refuses a public build for it; the Hub's own screen still draws. */
   let leaveOffProblem: string | undefined
+  /** Why a public build would not go out where the library names no people list (LIB5 K7): read by site.ts. */
+  let noPeopleProblem: string | undefined
   /** The keeper's own leave-off list, where the engine's public build from this Hub reads it (serve.ts: leaveOffList.ts
    *  listFile, the one named for the Hub first, else the one kept on its screen): joined to the library's own by kms. */
   const named = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
@@ -279,6 +284,9 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     }
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')
     if (typeof sel.leave_off_problem === 'string') leaveOffProblem = sel.leave_off_problem
+    // LIB5 K7: the one people file is kms.yaml portal.people; with none named nothing was read for names, so a public
+    // build that draws the library's entries refuses (an empty file named is a list). The Hub's own screen still draws.
+    if (!peoplePathOf(config) && (sel.candidates ?? []).length) noPeopleProblem = NO_PEOPLE_LIST
     selected = (sel.candidates ?? []).filter((it: any) => !PORTAL_TYPES.has(String(it.schema)) || reviewed(String(it.schema), asObject(it.object)))
     // A people-free portal refuses its build for them, by path, rather than drop them unsaid (site.ts asks heldForNames).
     // `withHeld` puts them back, in their place, for that check alone: the site build never returns or writes that model.
@@ -649,6 +657,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // How many entries the matcher kept back for a name: not a key of the model (never drawn or written), read by site.ts.
   Object.defineProperty(out, 'heldForNames', { value: held.length, enumerable: false })
   Object.defineProperty(out, 'leaveOffProblem', { value: leaveOffProblem, enumerable: false })
+  Object.defineProperty(out, 'noPeopleProblem', { value: noPeopleProblem, enumerable: false })
   Object.defineProperty(out, 'said', { value: said, enumerable: false })
   Object.defineProperty(out, 'keptBack', { value: keptLines, enumerable: false })
   return out
