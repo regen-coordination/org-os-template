@@ -179,6 +179,12 @@ Changed, on purpose (it stops a publish that worked):
   `publish.leave_off`), whatever the library's role. With no list and an entry from another group drawn, the portal's
   public build now refuses in the library's sentence, as a plane's publish does; a preview draws and says no list was
   read. The Hub's own screen still draws. A list the keeper keeps on the Hub's screen is not one of the two places yet.
+- **One 'what goes out' for an entry** (LIB5 K2). `publicRecordOf` (src/claims.mjs) gives the public record of an
+  entry: a gated pack's type cut to its `public_fields`, a claim with its marks and publisher. The static files write
+  exactly it, the AT record is made from the same source, and the name check reads it with the fields standard.site's
+  settings name added. Two fixes come with it: the static files no longer write a field a gated pack keeps home (a
+  need's `contact_route` was written to `public/api/need/*.json`; the AT record already left it out), and a name in a
+  claim field or in a configured standard.site field now keeps the entry back (it went out unread).
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 

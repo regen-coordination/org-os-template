@@ -5,7 +5,9 @@ import { slugFromRef } from './manifest.mjs';
 import * as fw from './framework.mjs';
 import { packPublishRules } from './pack-publish.mjs';
 import { visibilityFloor } from './visibility.mjs';
-import { claimFloor } from './claims.mjs';
+import { claimFloor, publicRecordOf } from './claims.mjs';
+import { configuredFields } from './atproto/standard-site.mjs';
+import { stewardsFor } from './stewards.mjs';
 import { unreviewedFloor } from './unreviewed.mjs';
 import { planeRole } from './planes/role.mjs';
 import { canonControl, applyCanonGate, CanonControlError } from './planes/canon-gate.mjs';
@@ -93,8 +95,11 @@ export async function selectPublic({ dir, config, all, names }) {
   // without a list, and its export reads the list itself (src/show.mjs exportShowContext).
   if (show.leaveOffProblem && planeRole(config) === 'public') throw Object.assign(new Error(show.leaveOffProblem), { code: 'LEAVE_OFF' });
   const kept = []; const candidates = [];
-  // Names are read in every string of what publish can carry: the entry without its private fields (lead A).
-  for (const it of gated.passed) { const why = mayShow(it.object, show, stripPrivateDeep(fw.publicView(it.object, { schema: it.schema }))); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
+  // Names are read in every string of what goes out (lead A): the one 'what goes out' (LIB5 K2, publicRecordOf), with the
+  // fields standard.site's settings name added (its documents and the pages carry them), without private fields.
+  const stewards = stewardsFor(config, all);
+  const goesOut = (it) => stripPrivateDeep(publicRecordOf(it.object, { schema: it.schema, publisher: config.publish?.claim_publisher, keep: configuredFields(it.schema, config.atproto?.standard_site), stewards }).view);
+  for (const it of gated.passed) { const why = mayShow(it.object, show, goesOut(it)); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
   const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
   // Outside a public plane the leave-off problem is not refused here: a caller whose output leaves (the Hub's portal build)
   // reads it and refuses there (LIB5 K1); a preview says it.

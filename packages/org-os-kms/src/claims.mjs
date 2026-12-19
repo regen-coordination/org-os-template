@@ -156,8 +156,25 @@ export function claimView(object, publisher, schema = object?.type) {
 
 /** An object as the static API, the pages and standard.site show it: the framework's public view; for a claim, its allow-list cut (claimView). */
 export function publicViewOf(object, opts) { return publicProjectionOf(object, opts).view; }
-// LIB5 K2, red: one 'what goes out' (stub: the static surface's projection as it is).
-export function publicRecordOf(object, opts) { return publicProjectionOf(object, opts); }
+/** What goes out of an entry, before the floor's projection (LIB5 K2): a gated pack's type cut to its public_fields, a
+ *  claim marked (its marks and the publisher), and the fields the projection must keep for them. The AT record's plan
+ *  calls this on its own (address-rewritten) copy; publicRecordOf below is it with the projection. */
+export function publicSourceOf(object, { schema = object?.type, publisher, claim = isClaim(object) } = {}) {
+  const rules = packPublishRules(schema);
+  let source = rules ? Object.fromEntries(Object.entries(object ?? {}).filter(([k]) => (rules.public_fields ?? []).includes(k))) : object;
+  if (claim) {
+    const marked = claimView(source, publisher, schema);
+    source = rules ? { ...source, ...Object.fromEntries(CLAIM_RECORD_FIELDS.filter((k) => marked[k] !== undefined).map((k) => [k, marked[k]])) } : marked;
+  }
+  return { source, keep: [...(rules?.public_fields ?? []), ...(claim ? CLAIM_RECORD_FIELDS : [])] };
+}
+/** The one 'what goes out' of an entry (LIB5 K2): `{ view, dropped, caveat_missing }`. The static surface writes its view,
+ *  the AT record is made from the same source and keep, and the one matcher reads its view with the configured keep
+ *  (standard.site's fields, which go out in its documents and on the pages) added. `keep`: a caller's own fields. */
+export function publicRecordOf(object, { schema = object?.type, publisher, keep = [], stewards } = {}) {
+  const { source, keep: own } = publicSourceOf(object, { schema, publisher });
+  return fw.publicProjection(source, { schema, keep: [...own, ...keep], stewards });
+}
 /** The same view with what it left out (`{ view, dropped, caveat_missing }`): the floor's projection. */
 export function publicProjectionOf(object, { schema, publisher, keep = [], stewards } = {}) {
   if (!isClaim(object)) return fw.publicProjection(object, { schema, keep, stewards });

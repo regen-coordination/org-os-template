@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, rmSyn
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
-import { publicProjectionOf, publicViewOf, claimFloor } from '../claims.mjs';
+import { publicRecordOf, claimFloor } from '../claims.mjs';
 import { withheldReason } from '../floor-report.mjs';
 import { stewardsFor } from '../stewards.mjs';
 import { removePublicPages } from '../pages/owned.mjs';
@@ -38,7 +38,7 @@ export function knowledgeManifestOf({ dir, items, config }) {
   // The cards come from what the surface selected (items), never the whole store (L2 item 9): a card the instance gate
   // refused, or a held one, is in no public file. A claim-marked card would put its steward, a person, here: same floor.
   const cards = items.filter((i) => fw.publishableTypes(config).includes('source-system') && i.schema === 'source-system' && fw.PUBLISHABLE_PUBLIC_USE.includes(i.object.public_use) && claimFloor(i.object, config, i.schema).ok && shownUnmarked(i.object, config, i.schema))
-    .map((i) => publicProjectionOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
+    .map((i) => publicRecordOf(i.object, { schema: i.schema, publisher: config.publish?.claim_publisher, stewards }))
     // F8 and F9 here too: a source whose steward names a person, or nobody who goes out, is not listed.
     .filter((p) => !withheldReason(p, 'source-system', config.publish?.require_caveat === true))
     .map(({ view }) => ({ title: view.title, url: view.url, steward: view.steward }));
@@ -88,7 +88,7 @@ export async function writeStaticSurface({ dir, outDir = 'public', items, allIte
   const stewards = stewardsFor(config, items); // F8: a steward goes out only as an organisation that goes out or a listed role
   for (const { schema, object } of items) {
     const m = manifest.objects[object.id];
-    const entry = { ...publicViewOf(object, { schema, publisher: config.publish?.claim_publisher, keep, stewards }), '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
+    const entry = { ...publicRecordOf(object, { schema, publisher: config.publish?.claim_publisher, keep, stewards }).view, '@context': CONTEXT, ...(m ? { atUri: m.atUri, cid: m.cid } : {}) }; // @context last: an object's own can never override the absolute URL
     if (!bySchema.has(schema)) bySchema.set(schema, []);
     bySchema.get(schema).push(entry);
   }
