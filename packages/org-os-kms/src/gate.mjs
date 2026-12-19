@@ -9,6 +9,7 @@ import { claimFloor } from './claims.mjs';
 import { unreviewedFloor } from './unreviewed.mjs';
 import { planeRole } from './planes/role.mjs';
 import { canonControl, applyCanonGate, CanonControlError } from './planes/canon-gate.mjs';
+import { showContextFor, mayShow } from './show.mjs';
 
 export async function loadInstanceGate(dir, config) {
   const rel = config.publish?.gate;
@@ -80,7 +81,13 @@ export async function selectPublic({ dir, config, all }) {
   }
   const extra = canonGate ? { canonGate } : {};
   const gate = await loadInstanceGate(dir, config);
-  if (!gate) return { candidates: floor, rejected: unreviewed, gated: false, withheld, ...extra };
-  const { passed, rejected } = applyGate(gate, floor, buildGateContext(all));
-  return { candidates: passed, rejected: [...unreviewed, ...rejected], gated: true, withheld, ...extra };
+  const gated = gate ? applyGate(gate, floor, buildGateContext(all)) : { passed: floor, rejected: [] };
+  // The one matcher, asked last (src/show.mjs): what it keeps back is counted in `kept` by reason; `names` says where no
+  // people file was read here. A people file named and not read refuses: nobody could tell what it would keep back.
+  const show = showContextFor(dir, config);
+  if (show.problem) throw Object.assign(new Error(show.problem), { code: 'PEOPLE_FILE' });
+  const kept = []; const candidates = [];
+  for (const it of gated.passed) { const why = mayShow(it.object, show); if (why) kept.push({ slug: slugFromRef(it.ref), reason: why }); else candidates.push(it); }
+  const shown = { kept, ...(show.line ? { names: show.line } : {}) };
+  return { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown };
 }

@@ -19,7 +19,9 @@ export const SOURCE_CARDS = {
 export function makeCanon(entriesBySchema = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canon-'));
   fs.mkdirSync(path.join(root, 'data', 'kb'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'kms.yaml'), yaml.dump({ instance: 'lf-work', adapter: 'repo-data', target: '.', planes: { public: { instance: 'regenerant-catalunya-commons' } } }));
+  // An export reads the canon's people file first (the one matcher, src/show.mjs): an empty one, a list of nobody.
+  fs.writeFileSync(path.join(root, 'people.yaml'), yaml.dump({ people: [] }));
+  fs.writeFileSync(path.join(root, 'kms.yaml'), yaml.dump({ instance: 'lf-work', adapter: 'repo-data', target: '.', planes: { public: { instance: 'regenerant-catalunya-commons' } }, portal: { people: 'people.yaml' } }));
   const all = { 'source-system': SOURCE_CARDS, ...entriesBySchema };
   for (const [schema, entries] of Object.entries(all)) {
     fs.writeFileSync(path.join(root, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));

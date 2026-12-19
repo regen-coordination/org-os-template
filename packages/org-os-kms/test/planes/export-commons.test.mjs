@@ -242,7 +242,8 @@ test("production layout — commons nested at <root>/repos/<instance> is accepte
   );
   // Nothing was written anywhere in the canon other than under repos/ (where the commons lives) and
   // the canon's own pre-existing data/ (minting rewrites the canon's own source file in place).
-  assert.deepEqual(fs.readdirSync(root).sort(), ["data", "kms.yaml", "repos"]);
+  // the helper's canon holds its people file (an export reads it first, src/show.mjs)
+  assert.deepEqual(fs.readdirSync(root).sort(), ["data", "kms.yaml", "people.yaml", "repos"]);
 });
 
 test("symlink attack is still refused when the commons is legitimately nested under repos/", () => {

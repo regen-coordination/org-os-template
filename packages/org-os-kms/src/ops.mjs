@@ -136,11 +136,15 @@ export const OPS = {
     let sel;
     try { sel = await selectPublic({ dir, config, all }); }
     catch (e) {
+      if (e?.code === 'PEOPLE_FILE') return { ok: false, report: { dry, refused: 'people-file', reason: `${e.message}. Nothing was published.` } };
       if (e?.code !== 'CANON_CONTROL_DATA') throw e;
       return { ok: false, report: { dry, refused: 'canon-control-data', errors: e.errors, reason: 'this knowledge base holds source-system cards or public-use boundaries that are malformed, so publish cannot tell what it may publish; fix them (the errors name each one) and run publish again.' } };
     }
     const candidates = sel.candidates;
     if (sel.canonGate) report.canonGate = sel.canonGate;
+    // The one matcher (src/show.mjs): how many it kept back, by reason, never which; and where names were not read here.
+    if (sel.kept?.length) { const by = {}; for (const k of sel.kept) by[k.reason] = (by[k.reason] || 0) + 1; report.kept_back = by; }
+    if (sel.names) report.names = sel.names;
     if (sel.withheld?.undeclared || sel.withheld?.visibility || sel.withheld?.claims || sel.withheld?.unreviewed) report.withheld = { ...(sel.withheld.unreviewed ? { unreviewed: sel.withheld.unreviewed } : {}), ...(sel.withheld.undeclared ? { undeclared: sel.withheld.undeclared } : {}), ...(sel.withheld.visibility ? { visibility: sel.withheld.visibility } : {}), ...(sel.withheld.claims ? { claims: sel.withheld.claims } : {}) };
     if (sel.gated) {
       const by_reason = {}; for (const r of sel.rejected) by_reason[r.reason] = (by_reason[r.reason] || 0) + 1;

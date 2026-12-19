@@ -54,6 +54,14 @@ Changed, on purpose (it stops a publish that worked):
   reviewed`) let through an entry nobody reviewed flagged `publish: true`, and a reviewed entry an agent wrote that
   names no reviewer and day. Each stays home, counted by its reason. `exportFromCanon` loads the gate (`org-os-kms
   export` calls it); `exportCommons` called without it on a canon that names one refuses before anything is written.
+- **The one matcher, names** (L3, LIBRARY.md section 4). The library asks the show rule's one verdict, `recordProblem`
+  (show rule 0.3.0), of every entry, last. An entry whose title, summary or body names somebody on the people list, a
+  handle or a never-show word stays home, counted by reason (`stays` at export, `kept_back` at publish), never named.
+  Names are read with the canon's `portal.people`: at export, which a canon naming no people file is refused (an empty
+  file is a list of nobody), and at publish in a plane that finds its canon. A plane with `regate: false` never reads it,
+  and its report says so (`names`). A people file named and not read refuses publish. The file never sits in a plane.
+- **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
+  instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

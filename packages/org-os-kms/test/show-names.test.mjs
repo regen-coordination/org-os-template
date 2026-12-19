@@ -47,6 +47,8 @@ test("export: an entry that names somebody on the canon's people list stays home
 
 test("export: a canon that names no people file is refused, and nothing is written", () => {
   const root = makeCanon({ resource: { guide: ok } });
+  const p = path.join(root, "kms.yaml"); const { portal, ...rest } = yaml.load(fs.readFileSync(p, "utf8"));
+  assert.ok(portal, "control: the helper's canon names one"); fs.writeFileSync(p, yaml.dump(rest));
   const outDir = makeCommons();
   assert.throws(() => exportCommons({ root, outDir, uuid }), (e) => e.message === EXPORT_NO_PEOPLE);
   assert.deepEqual(exported(outDir), []);

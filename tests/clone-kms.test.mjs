@@ -163,12 +163,20 @@ test("a kms.public_plane block yields a canon that names its public plane, and t
   }
 });
 
-test("a freshly cloned pair exports and re-gates cleanly: nothing to publish, nothing wrong", () => {
+test("a freshly cloned pair: export asks for a people file first; named, it exports and re-gates cleanly, nothing wrong", () => {
   const v = withPlane();
   const { dst, r } = clone(v.file);
   try {
     assert.equal(r.status, 0, r.stderr);
     const run = (verb) => spawnSync("node", [cli, verb, "--dir", dst], { encoding: "utf-8" });
+    // The one matcher (L3): an export reads the canon's people file first, and the clone names none: that is the keeper's
+    // to write, so the first export is refused in one sentence; an empty file (a list of nobody) is enough to go on.
+    const first = run("export");
+    assert.equal(first.status, 1);
+    assert.match(first.stderr + first.stdout, /names no people file \(kms\.yaml portal\.people\)/);
+    writeFileSync(path.join(dst, "people.yaml"), yaml.dump({ people: [] }));
+    const kmsFile = path.join(dst, "kms.yaml");
+    writeFileSync(kmsFile, yaml.dump({ ...yaml.load(readFileSync(kmsFile, "utf-8")), portal: { people: "people.yaml" } }));
     const exported = run("export");
     assert.equal(exported.status, 0, exported.stderr + exported.stdout);
     assert.deepEqual(JSON.parse(exported.stdout).written, []);

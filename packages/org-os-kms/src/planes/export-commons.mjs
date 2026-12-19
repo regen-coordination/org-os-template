@@ -24,6 +24,7 @@ import { cmp } from "./constants.mjs";
 import { loadConfig } from "../framework.mjs";
 import { loadInstanceGate, buildGateContext, applyGate } from "../gate.mjs";
 import { unreviewedFloor } from "../unreviewed.mjs";
+import { exportShowContext, mayShow } from "../show.mjs";
 
 /** Refuse, loudly, to write anywhere that is not the commons instance. */
 export function assertCommonsTarget(root, outDir, commonsInstance = resolvePublicPlane({ root }).instance) {
@@ -108,6 +109,8 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
   // (an import cannot be made here), and publish.unreviewed. Refused before anything is minted or written.
   const canonConfig = loadConfig(root) ?? {};
   if (canonConfig.publish?.gate && typeof gate !== "function") throw new Error(EXPORT_GATE_NOT_LOADED);
+  // The one matcher reads the canon's own people file; an export with none named is refused (src/show.mjs).
+  const show = exportShowContext(root, canonConfig);
   // The public plane is the canon's declaration (kms.yaml planes.public), never a constant here.
   // Resolved only for what the caller did not pass: an explicit outDir still has to prove, by its
   // own kms.yaml, that it is the instance the canon names.
@@ -170,9 +173,12 @@ export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
     if (!gate) return null;
     gateCtx ??= buildGateContext(listing);
     const { rejected } = applyGate(gate, [it], gateCtx);
-    return rejected.length ? `the canon's publish.gate: ${rejected[0].reason}` : null;
+    if (rejected.length) return `the canon's publish.gate: ${rejected[0].reason}`;
+    return null;
   };
-  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig, narrow });
+  // Asked last of all (the one matcher, src/show.mjs): what the show rule keeps back stays home, counted by its reason.
+  const narrowed = (it, listing) => narrow(it, listing) ?? mayShow(it.object, show);
+  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig, narrow: narrowed });
   const pub = writePublishedKb({ selected: sel.selected, outDir, fields });
   const floorRejected = [...sel.floorRejected].sort((a, b) =>
     cmp(a.key, b.key),
