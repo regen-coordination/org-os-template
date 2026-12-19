@@ -233,7 +233,7 @@ test('a note outside the articles path loses its authors, with the same articles
 test('what is private stays home even where a caller keeps it', async () => {
   const { object } = await written(); const dir = folder('kms-articles-keep-');
   const homeOnly = Object.fromEntries(fw.PRIVATE_FIELDS.map((k) => [k, `HOME ${k}`]));
-  await writeStaticSurface({ dir, items: [{ schema: 'resource', ref: 'x#a', object: { ...object, ...homeOnly } }], allItems: [], manifest: { objects: {} }, config: { instance: 'g', publish: { base_url: 'https://group.example' } }, keep: ['authors', ...fw.PRIVATE_FIELDS] });
+  await writeStaticSurface({ finder: null, dir, items: [{ schema: 'resource', ref: 'x#a', object: { ...object, ...homeOnly } }], allItems: [], manifest: { objects: {} }, config: { instance: 'g', publish: { base_url: 'https://group.example' } }, keep: ['authors', ...fw.PRIVATE_FIELDS] });
   assert.deepEqual(json2(dir, 'public/api/resource.json').items[0].authors, ['Invented Person']);
   assert.doesNotMatch(everyFile(dir, 'public'), /HOME /);
 });

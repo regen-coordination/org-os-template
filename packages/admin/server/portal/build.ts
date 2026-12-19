@@ -270,15 +270,22 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   const keeper = listFile({ state: stateDir(repo), ...(named ? { named } : {}) })
   /** What a preview says (LIB5 K1): never part of the model or of a written file. */
   const said: string[] = []
+  // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
+  const names = portal || keeper ? { ...(portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : {}), ...(keeper ? { leaveOff: keeper } : {}) } : undefined
   if (opts.view === 'public' && preview) {
-    // A preview draws everything, as before, and is never refused; it says where no leave-off list was read.
-    const sel: any = await k.selectPublic({ dir: repo, config, all, ...(keeper ? { names: { leaveOff: keeper } } : {}) }).catch(() => null)
+    // A preview draws everything, as before, and is never refused; it says where no leave-off list was read, and what a
+    // public build would hold back, by reason, counts only (LIB5 K8).
+    const sel: any = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }).catch(() => null)
     if (sel && typeof sel.leave_off_none === 'number' && sel.leave_off_none > 0 && k.previewLeaveOffNote) said.push(k.previewLeaveOffNote(sel.leave_off_none))
+    if (sel) {
+      said.push(...keptByReason(sel.kept ?? [], k.keptNamed).map(l => `In a public build: ${l}`))
+      const named = k.keptNamed === undefined ? 0 : (sel.kept ?? []).filter((kk: any) => kk.reason === k.keptNamed).length
+      if (named) said.push(`In a public build: refused, for ${named} ${named === 1 ? 'entry' : 'entries'} with a name on the people list or a word that must never show.`)
+      if (!peoplePathOf(config) && (sel.candidates ?? []).length) said.push(`In a public build: refused. ${NO_PEOPLE_LIST}`)
+    }
   }
   if (opts.view === 'public' && !preview) {
     let sel: any
-    // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
-    const names = portal || keeper ? { ...(portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : {}), ...(keeper ? { leaveOff: keeper } : {}) } : undefined
     try { sel = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }) } catch (err) {
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
     }

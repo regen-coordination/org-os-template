@@ -39,7 +39,7 @@ test("the static surface and the AT record write exactly publicRecordOf's view (
     const view = publicRecordOf(object, { schema, publisher: PUBLISHER, stewards: { named: [], people: [] } }).view;
     if (schema === "need") assert.equal("contact_route" in view, false, "a gated pack's field list keeps it home");
     const out = mkdtempSync(join(tmpdir(), "k2-surface-"));
-    await writeStaticSurface({ dir: out, items: [item(schema, object)], manifest: { version: 1, objects: {} }, config });
+    await writeStaticSurface({ finder: null, dir: out, items: [item(schema, object)], manifest: { version: 1, objects: {} }, config });
     const written = JSON.parse(readFileSync(join(out, "public", "api", schema, `${object.id}.json`), "utf8"));
     assert.deepEqual(without(written, ["@context", "atUri", "cid"]), view, `${schema}: the static surface`);
     const p = planPublish({ items: [item(schema, object)], manifest: { version: 1, objects: {} }, did: "did:plc:me", authority: "k2.example.kb", publishClaims: true, claimPublisher: PUBLISHER });

@@ -334,7 +334,7 @@ test('the canon’s export asks for the name: without it the copy has no day, wi
 test('files written straight (a group’s finished articles): no name is asked for', async () => {
   const dir = library({}); const { writeStaticSurface } = await import('../src/static/surface.mjs');
   const o = { id: 'a1', title: 'Article', type: 'resource', maturity: 'reviewed', ai_assisted: true, last_reviewed: '2026-11-29', public_use: 'ok-with-caveat' };
-  await writeStaticSurface({ dir, items: [{ schema: 'resource', ref: 'x#article', object: o }], manifest: { objects: {} }, config: loadKmsConfig(dir) });
+  await writeStaticSurface({ finder: null, dir, items: [{ schema: 'resource', ref: 'x#article', object: o }], manifest: { objects: {} }, config: loadKmsConfig(dir) });
   assert.equal(JSON.parse(readFileSync(join(dir, 'public/api/resource.json'), 'utf8')).items[0].last_reviewed, '2026-11-29');
 });
 

@@ -24,7 +24,7 @@ const config = { instance: 't', publish: { base_url: 'https://kc.example', types
 
 test('projected entries, absolute @context, merged knowledge.json, allowlisted .well-known', async () => {
   const dir = setup();
-  const { files } = await writeStaticSurface({ dir, items, allItems, manifest, config });
+  const { files } = await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config });
   const pub = (p) => JSON.parse(readFileSync(join(dir, 'public', p), 'utf8'));
   const one = pub('api/resource/id-a.json');
   assert.equal(one['@context'], 'https://kc.example/api/context.jsonld');
@@ -43,12 +43,12 @@ test('projected entries, absolute @context, merged knowledge.json, allowlisted .
 
 test('base_url is required', async () => {
   const dir = setup();
-  await assert.rejects(writeStaticSurface({ dir, items, allItems, manifest, config: { ...config, publish: {} } }), /base_url/);
+  await assert.rejects(writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: { ...config, publish: {} } }), /base_url/);
 });
 
 test('source-system cards honor the opt-in type gate', async () => {
   const dir = setup();
-  await writeStaticSurface({ dir, items, allItems, manifest, config: { ...config, publish: { base_url: 'https://kc.example' } } });
+  await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: { ...config, publish: { base_url: 'https://kc.example' } } });
   const km = JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8'));
   assert.deepEqual(km.sources.map((s) => s.title), ['Existing']);
 });
@@ -56,12 +56,12 @@ test('source-system cards honor the opt-in type gate', async () => {
 test('re-running removes api/ files for objects/schemas no longer published', async () => {
   const dir = setup();
   const two = [...items, { schema: 'resource', ref: 'r#b', object: { title: 'B', type: 'resource', public_use: 'ok-with-caveat', id: 'id-b' } }];
-  await writeStaticSurface({ dir, items: two, allItems: two, manifest, config });
+  await writeStaticSurface({ finder: null, dir, items: two, allItems: two, manifest, config });
   assert.ok(existsSync(join(dir, 'public', 'api', 'resource', 'id-b.json')));
-  await writeStaticSurface({ dir, items, allItems: items, manifest, config });
+  await writeStaticSurface({ finder: null, dir, items, allItems: items, manifest, config });
   assert.ok(!existsSync(join(dir, 'public', 'api', 'resource', 'id-b.json')), 'dropped object removed');
   assert.ok(existsSync(join(dir, 'public', 'api', 'resource', 'id-a.json')), 'kept object present');
-  await writeStaticSurface({ dir, items: [], allItems: [], manifest, config });
+  await writeStaticSurface({ finder: null, dir, items: [], allItems: [], manifest, config });
   assert.ok(!existsSync(join(dir, 'public', 'api', 'resource.json')), 'emptied schema index removed');
   assert.ok(!existsSync(join(dir, 'public', 'api', 'resource', 'id-a.json')));
 });
@@ -69,14 +69,14 @@ test('re-running removes api/ files for objects/schemas no longer published', as
 test('outDir must be a non-empty relative path inside dir', async () => {
   for (const outDir of ['../escape', '/abs', '']) {
     const dir = setup();
-    await assert.rejects(writeStaticSurface({ dir, outDir, items, allItems, manifest, config }), /outDir/, `outDir=${JSON.stringify(outDir)}`);
+    await assert.rejects(writeStaticSurface({ finder: null, dir, outDir, items, allItems, manifest, config }), /outDir/, `outDir=${JSON.stringify(outDir)}`);
   }
 });
 
 test('an object carrying its own @context cannot override the entry @context', async () => {
   const dir = setup();
   const evil = [{ schema: 'resource', ref: 'r#e', object: { title: 'E', type: 'resource', public_use: 'ok-with-caveat', id: 'id-e', '@context': 'https://evil.example/ctx' } }];
-  await writeStaticSurface({ dir, items: evil, allItems: evil, manifest: { version: 1, objects: {} }, config });
+  await writeStaticSurface({ finder: null, dir, items: evil, allItems: evil, manifest: { version: 1, objects: {} }, config });
   const pub = (p) => JSON.parse(readFileSync(join(dir, 'public', p), 'utf8'));
   assert.equal(pub('api/resource/id-e.json')['@context'], 'https://kc.example/api/context.jsonld');
   assert.equal(pub('api/resource.json').items[0]['@context'], 'https://kc.example/api/context.jsonld');
@@ -86,11 +86,11 @@ test('a root-authored did/geo survives when the config sets neither; config stil
   const dir = setup();
   writeFileSync(join(dir, '.well-known', 'knowledge.json'), JSON.stringify({ '@context': 'https://www.daostar.org/schemas', type: 'KnowledgeManifest', domains: [], sources: [], did: 'did:plc:root', geo: { space: 'root-space' } }));
   const bare = { instance: 't', publish: { base_url: 'https://kc.example' } };
-  await writeStaticSurface({ dir, items, allItems, manifest, config: bare });
+  await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: bare });
   const pub = (p) => JSON.parse(readFileSync(join(dir, 'public', p), 'utf8'));
   assert.equal(pub('.well-known/knowledge.json').did, 'did:plc:root');
   assert.deepEqual(pub('.well-known/knowledge.json').geo, { space: 'root-space' });
-  await writeStaticSurface({ dir, items, allItems, manifest, config });
+  await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config });
   assert.equal(pub('.well-known/knowledge.json').did, 'did:plc:me');
   assert.deepEqual(pub('.well-known/knowledge.json').geo, { parent_space: 'p', space: null });
 });
@@ -99,7 +99,7 @@ test('publish.disclose_subscriptions: true lists the atproto peer DIDs and stati
   const dir = setup();
   const cfg = { ...config, publish: { ...config.publish, disclose_subscriptions: true },
     connectors: [{ name: 'atproto', config: { peers: ['did:plc:peer'] } }, { name: 'static-json', config: { base_url: 'https://haven.example' } }] };
-  await writeStaticSurface({ dir, items, allItems, manifest, config: cfg });
+  await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: cfg });
   const km = JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8'));
   assert.deepEqual(km.exchange.subscribed_domains, ['did:plc:peer', 'https://haven.example']);
 });
@@ -107,7 +107,7 @@ test('publish.disclose_subscriptions: true lists the atproto peer DIDs and stati
 test('only an explicit true discloses: false, absent, or a truthy non-boolean does not', async () => {
   for (const v of [false, undefined, 'yes', 1]) {
     const dir = setup();
-    await writeStaticSurface({ dir, items, allItems, manifest, config: { ...config, publish: { ...config.publish, disclose_subscriptions: v } } });
+    await writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: { ...config, publish: { ...config.publish, disclose_subscriptions: v } } });
     const km = JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8'));
     assert.deepEqual(km.exchange.subscribed_domains, [], String(v));
   }
@@ -116,17 +116,17 @@ test('only an explicit true discloses: false, absent, or a truthy non-boolean do
 test('geo: only the public pointers (network, space, parent_space) reach knowledge.json — apply-only fields never do', () => {
   const geo = { parent_space: 'p', space: 's', space_kind: 'dao', author_space: 'personal', network: 'testnet', url_property: 'u', types: {}, vocabularies: [{ path: 'v.json', type_id: 't' }] };
   const dir = setup();
-  writeStaticSurface({ dir, items, allItems, manifest, config: { ...config, geo } });
+  writeStaticSurface({ finder: null, dir, items, allItems, manifest, config: { ...config, geo } });
   const km = JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8'));
   assert.deepEqual(km.geo, { parent_space: 'p', space: 's', network: 'testnet' });
   // a root-authored manifest gets the same filter
   const dir2 = setup();
   writeFileSync(join(dir2, '.well-known', 'knowledge.json'), JSON.stringify({ '@context': 'https://www.daostar.org/schemas', type: 'KnowledgeManifest', domains: [], sources: [], geo }));
-  writeStaticSurface({ dir: dir2, items, allItems, manifest, config: { instance: 't', publish: { base_url: 'https://kc.example' } } });
+  writeStaticSurface({ finder: null, dir: dir2, items, allItems, manifest, config: { instance: 't', publish: { base_url: 'https://kc.example' } } });
   const km2 = JSON.parse(readFileSync(join(dir2, 'public', '.well-known', 'knowledge.json'), 'utf8'));
   assert.deepEqual(km2.geo, { parent_space: 'p', space: 's', network: 'testnet' });
   // nothing public → no geo key at all
   const dir3 = setup();
-  writeStaticSurface({ dir: dir3, items, allItems, manifest, config: { ...config, geo: { author_space: 'personal' } } });
+  writeStaticSurface({ finder: null, dir: dir3, items, allItems, manifest, config: { ...config, geo: { author_space: 'personal' } } });
   assert.equal('geo' in JSON.parse(readFileSync(join(dir3, 'public', '.well-known', 'knowledge.json'), 'utf8')), false);
 });

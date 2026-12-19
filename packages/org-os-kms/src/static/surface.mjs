@@ -66,7 +66,9 @@ export function wellKnownProblem({ dir, items, config, finder }) {
 // group's own file says as-written: LD-2026-062); the private fields stay home whatever it holds.
 // Async: with publish.pages: true it loads the pages (and through them the map package) first, before anything is
 // written, so a missing map package fails the surface plainly and leaves the output folder as it was (R-38).
-export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config, keep = [], finder = null }) {
+export async function writeStaticSurface({ dir, outDir = 'public', items, allItems = items, manifest, config, keep = [], finder }) {
+  // No default finder (LIB5 K8, as the wrapper since lead B): a caller says what it read, its finder or null outright.
+  if (finder === undefined) throw new TypeError('writeStaticSurface needs the show context: its finder, or null where no people file is read. Nothing was written.');
   const problem = siteAddressProblem(config.publish?.base_url);
   if (problem) throw new Error(problem);
   const baseUrl = config.publish.base_url.replace(/\/$/, '');

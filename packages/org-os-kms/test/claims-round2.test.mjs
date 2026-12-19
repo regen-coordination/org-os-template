@@ -125,7 +125,7 @@ test('D a name in provenance (origin or authorship) reaches no surface of a clai
   assert.equal(p.ok, true, JSON.stringify(p.errors));
   assert.ok(!JSON.stringify(p.create[0].record).includes('Pat Quill'));
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-d-')); mkdirSync(join(dir, '.well-known'));
-  await writeStaticSurface({ dir, items: [it('organization', object)], manifest, config: dConfig });
+  await writeStaticSurface({ finder: null, dir, items: [it('organization', object)], manifest, config: dConfig });
   assert.ok(!readFileSync(join(dir, 'public', 'api', 'organization', 'claim-organization.json'), 'utf8').includes('Pat Quill'));
   assert.ok(!JSON.stringify(buildCommons({ items: [it('organization', object)], manifest, config: dConfig, now: '2026-11-20T00:00:00Z', mode: 'public' })).includes('Pat Quill'));
 });

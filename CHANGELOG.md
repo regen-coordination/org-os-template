@@ -204,6 +204,11 @@ Changed, on purpose (it stops a publish that worked):
   `kms.yaml` `portal.people`; with none named, nothing was read for names, so a public build that draws the library's
   entries is refused, nothing written. A preview and the Hub's own screen still draw. An empty people file named is a
   list.
+- **A portal's preview says what a public build would hold back** (LIB5 K8). The preview still draws everything and is
+  never refused; its build report now says, by reason and by count, what a public build would keep back, and whether
+  one would be refused (a name, or no people list).
+- **For callers: `writeStaticSurface` takes no default finder** (LIB5 K8). Pass the show context's `finder`, or `null`
+  where no people file is read; left out, it refuses before anything is written.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
