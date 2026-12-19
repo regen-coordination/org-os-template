@@ -63,3 +63,32 @@ test('a caveat that asks first keeps the record back; a long one does not', () =
 test('the ask-first reason holds none of the caveat', () => {
   assert.doesNotMatch(KEPT_ASK_FIRST, /keepers|outside the group/);
 });
+
+// The leave-off list (L3 point 4): an entry known by a listed account or site stays home ('off'); one near a listed site,
+// where it cannot be told whether the request means it, stays home as well, counted apart ('ask'). Known by its url,
+// a web-address lineage, sourceUri/viaUri (an address, or an at:// record's account) and its did/account fields.
+import { leaveOffOf } from '@org-os/show-rule/leave-off';
+import { KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF } from '@org-os/show-rule';
+
+const list = leaveOffOf({ dids: ['did:plc:leftoffgroup0000000000'], sites: ['https://grove.example/notes'] });
+const base = { title: 'A field guide' };
+
+test('a listed account or site keeps the entry back; a near one is asked, counted apart', () => {
+  const ctx = { finder, leaveOff: list };
+  assert.equal(recordProblem({ ...base, sourceUri: 'at://did:plc:leftoffgroup0000000000/org.example.note/1' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(recordProblem({ ...base, did: 'did:plc:leftoffgroup0000000000' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(recordProblem({ ...base, url: 'https://www.grove.example/notes/' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(recordProblem({ ...base, source_lineage: 'https://grove.example/notes' }, ctx), KEPT_LEFT_OFF);
+  assert.equal(recordProblem({ ...base, url: 'https://grove.example/notes/soil' }, ctx), KEPT_ASK_LEFT_OFF);
+  assert.equal(recordProblem({ ...base, url: 'https://elsewhere.example/notes' }, ctx), null);
+  assert.equal(recordProblem({ ...base, source_lineage: 'repos/grove/notes/x.md' }, ctx), null, 'a path is no address');
+});
+
+test('without a list the leave-off point is not asked', () => {
+  assert.equal(recordProblem({ ...base, did: 'did:plc:leftoffgroup0000000000' }, { finder }), null);
+});
+
+test('the leave-off reasons hold no address and no account', () => {
+  for (const r of [KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF]) assert.doesNotMatch(r, /did:|https?:|\.example/);
+  assert.notEqual(KEPT_LEFT_OFF, KEPT_ASK_LEFT_OFF);
+});

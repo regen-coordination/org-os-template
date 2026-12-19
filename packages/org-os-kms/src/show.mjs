@@ -16,6 +16,7 @@ export const EXPORT_NO_PEOPLE = 'This canon names no people file (kms.yaml porta
 export const NAMES_AT_EXPORT_ONLY = 'names were read at export only: this plane does not re-gate (planes.regate is false), so it never reads its canon\'s people file';
 
 /** The finder over a people file as the library read it ({ people, never }). */
+export const NO_LEAVE_OFF = 'stub';
 export const finderOf = (file) => nameFinder({ names: namesOf(file), handles: handlesOf(file), never: file.never ?? [] });
 
 /** The show context of one library directory and its config, for selectPublic: a canon or a private library reads its own
