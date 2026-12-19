@@ -37,6 +37,8 @@ Changed, on purpose (it stops a publish that worked):
   public plane, export into it, publish from it; a canon's names its plane) instead of offering a command that ends in
   kms's refusal. The Hub reads the role as kms does (`server/knowledge/publish-offer.ts`, held equal to kms's
   `planeRole` by a test). A canon's sentence there is now the plain one, not kms's with its commands.
+- **A piped report is never cut** (item 7). The `org-os-kms` command sets its exit code and lets its output drain:
+  before, a failing run's report read through a pipe (as the Hub's operations read it) stopped at 65,536 bytes.
 
 ### The portals engine 0.4.3 — 2026-12-19
 

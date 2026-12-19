@@ -125,10 +125,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const result = await dispatch(process.argv.slice(2));
     console.log(JSON.stringify(result, null, 2));
+    // The exit code is set, not forced: process.exit here cut a piped report at the pipe's 64 KB buffer.
     const code = exitCodeFor(process.argv[2], result); // {error} (unknown verb / bad subcommand) or publish/ingest ok:false
-    if (code) process.exit(code);
+    if (code) process.exitCode = code;
   } catch (e) {
     console.error(`✗ ${e.message}`);              // clean message, not a raw stack trace
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
