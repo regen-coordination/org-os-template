@@ -156,6 +156,8 @@ export function claimView(object, publisher, schema = object?.type) {
 
 /** An object as the static API, the pages and standard.site show it: the framework's public view; for a claim, its allow-list cut (claimView). */
 export function publicViewOf(object, opts) { return publicProjectionOf(object, opts).view; }
+// LIB5 K2, red: one 'what goes out' (stub: the static surface's projection as it is).
+export function publicRecordOf(object, opts) { return publicProjectionOf(object, opts); }
 /** The same view with what it left out (`{ view, dropped, caveat_missing }`): the floor's projection. */
 export function publicProjectionOf(object, { schema, publisher, keep = [], stewards } = {}) {
   if (!isClaim(object)) return fw.publicProjection(object, { schema, keep, stewards });
