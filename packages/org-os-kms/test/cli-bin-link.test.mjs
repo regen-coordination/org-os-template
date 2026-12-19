@@ -21,6 +21,7 @@ test('the command runs when called through a link to it, as an installed bin is'
     assert.equal(made.status, 0, made.stderr);
     assert.ok(existsSync(join(lib, 'kms.yaml')), `init through the link made no library (stdout: ${JSON.stringify(made.stdout.slice(0, 200))})`);
     const checked = spawnSync(process.execPath, [link, 'validate', '--dir', lib], { encoding: 'utf8' });
-    assert.notEqual(checked.stdout.trim(), '', 'validate through the link printed no report');
+    // validate answers, to stdout or stderr (on a library with no plane it refuses, as from its own path): it ran.
+    assert.notEqual((checked.stdout + checked.stderr).trim(), '', 'validate through the link said nothing');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

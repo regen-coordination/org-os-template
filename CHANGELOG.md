@@ -13,6 +13,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   federation map and one extension pack, `org-os-needs-offers`, unchanged under `carried/`, each with its LICENSE and the
   commit it was copied at. A `kms.yaml` that names another pack is refused in one sentence. The build refuses a shipped
   file that names a module outside the package, and a carried file that is not the commit's. Nothing in the source moves.
+- **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
+  run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
 
 ### The show rule 0.3.0 — 2026-12-19
 

@@ -17,7 +17,7 @@ import { validateCommons } from './planes/validate-commons.mjs';
 import * as fw from './framework.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve, join, dirname as pathDirname } from 'node:path';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 
 const VERBS = new Set(['lifecycle', 'bridge', 'render', 'federate', 'promote', 'init', 'publish', 'ingest', 'export', 'validate', 'claims', 'certified', 'articles']);
 
@@ -157,7 +157,9 @@ export function exitCodeFor(verb, result) {
 }
 
 // Entry point when run directly (robust to relative argv + spaces/encoding in the path).
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Called by its own path or through a link to it (npm's node_modules/.bin/org-os-kms): the link's target is this file.
+const calledAs = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+if (process.argv[1] && calledAs(process.argv[1]) === calledAs(fileURLToPath(import.meta.url))) {
   try {
     const result = await dispatch(process.argv.slice(2));
     console.log(JSON.stringify(result, null, 2));
