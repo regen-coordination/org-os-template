@@ -35,7 +35,7 @@ function instance() {
   writeFileSync(join(repo, 'portals', 'inside.yaml'), `portal: 2\nstarter: group\ntheme: plain\ncopy: { title: "${M} inside", headline: "${M} members only" }\nboards:\n  - kind: offer\n    source: { list: [{ title: A }] }\naudience: members\n`)
   // the network index: a group that asked not to be connected, a closed need, a record the commons keeps internal
   const ix = join(repo, 'index'); mkdirSync(join(ix, 'data'), { recursive: true })
-  writeFileSync(join(ix, 'members.json'), JSON.stringify({ members: [{ name: 'Open Group', did: OPEN }, { name: `${M} Quiet`, did: QUIET, connect: false }] }))
+  writeFileSync(join(ix, 'members.json'), JSON.stringify({ members: [{ name: 'Open Group', did: OPEN }, { name: `${M} Quiet`, did: QUIET, connecting: 'nobody' }] }))
   const db = new DatabaseSync(join(ix, 'data', 'index.sqlite'))
   db.exec('CREATE TABLE members (name TEXT, did TEXT, handle TEXT, pds TEXT); CREATE TABLE records (uri TEXT PRIMARY KEY, did TEXT, collection TEXT, rkey TEXT, record_json TEXT)')
   db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run('Open Group', OPEN, null, 'https://pds.example')

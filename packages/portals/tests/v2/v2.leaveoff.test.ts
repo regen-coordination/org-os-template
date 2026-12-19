@@ -19,6 +19,26 @@ function index(homes: Record<string, string>, sites: string[], checked?: string[
 }
 const SHARED = { one: 'https://shared.example/one', two: 'https://shared.example/two', three: 'https://shared.example/one-more' }
 
+describe('a library left off by its DID (0.4.3, the index contract (4): the index writes it, the reader keeps the check)', () => {
+  const lib = (did?: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'portal-lo-did-')); mkdirSync(join(dir, 'libraries'))
+    const t = JSON.stringify({ name: 'one', home: 'https://one.example', ...(did ? { did } : {}), notes: [note('https://one.example', 'one')] })
+    writeFileSync(join(dir, 'libraries', 'one.json'), t)
+    writeFileSync(join(dir, 'snapshot.json'), JSON.stringify({ readAt: new Date().toISOString(), accounts: [], files: { 'libraries/one.json': createHash('sha256').update(t).digest('hex') } }))
+    return dir
+  }
+  const D = 'did:plc:onelibraryexample0000000', OTHER = 'did:plc:anotherexample0000000000'
+  it('a library whose file carries a DID on the list is left off, notes and count', () => {
+    const ix = openIndex(lib(D), { leaveOff: { dids: [D], sites: [] } as never })
+    expect(ix.library!('one', 10)).toEqual([])
+    expect(ix.counts!(() => true).libraries).toBe(0)
+  })
+  it('another DID on the list, or a file with no DID, leaves it as it was', () => {
+    expect(openIndex(lib(D), { leaveOff: { dids: [OTHER], sites: [] } as never }).library!('one', 10)).toHaveLength(1)
+    expect(openIndex(lib(), { leaveOff: { dids: [D], sites: [] } as never }).library!('one', 10)).toHaveLength(1)
+  })
+})
+
 describe('leaving off one library at a host that others share', () => {
   it('takes that library away, and no other', () => { expect(index(SHARED, ['https://shared.example/one'])).toEqual(['two', 'three']) })
   it('however it is written: a slash at the end, capitals in the host', () => { for (const s of ['https://shared.example/one/', 'https://SHARED.example/one']) expect(index(SHARED, [s]), s).toEqual(['two', 'three']) })

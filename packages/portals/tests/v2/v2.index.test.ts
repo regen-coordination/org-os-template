@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -16,7 +16,7 @@ function fixture(riverbend = 'Riverbend Seed Library', kind: 'org.orgosnetwork.p
   writeFileSync(join(dir, 'members.json'), JSON.stringify({ members: [
     { name: 'Valley Commons', did: A, handle: 'valley.example', source: M },
     { name: 'Riverbend Seeds', did: B, handle: 'riverbend.example' },
-    { name: 'Quiet Group', did: C, handle: 'quiet.example', connect: false },
+    { name: 'Quiet Group', did: C, handle: 'quiet.example', connecting: 'nobody' },
     { name: 'No Account Yet', did: null, handle: null },
   ] }))
   const db = new DatabaseSync(join(dir, 'data', 'index.sqlite'))
@@ -60,6 +60,13 @@ describe('the index source', () => {
       const items = all(fixture('\u200d\u200c \u202e', kind), 'members')
       expect(items[1]!.title).toBe('Riverbend Seeds')
     }
+  })
+  it('a field no writer writes is not read: an entry saying only connect: false is drawn as any other (0.4.3, the index contract (4))', () => {
+    const dir = fixture(), f = join(dir, 'members.json'), roster = JSON.parse(readFileSync(f, 'utf8')) as { members: Record<string, unknown>[] }
+    roster.members[2] = { name: 'Quiet Group', did: C, handle: 'quiet.example', connect: false }
+    writeFileSync(f, JSON.stringify(roster))
+    expect(all(dir, 'members').map(i => i.title)).toContain('Quiet Group')
+    expect(all(fixture(), 'members').map(i => i.title)).not.toContain('Quiet Group')
   })
   it('the map: a link both sides published is solid, one side faint; none to a group that asked not to be connected', () => {
     const items = all(fixture(), 'map')

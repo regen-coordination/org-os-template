@@ -68,8 +68,9 @@ describe('a group that says nobody', () => {
     const dir = sqlite(RECORDS), db = new DatabaseSync(join(dir, 'data', 'index.sqlite')); db.prepare('INSERT INTO records VALUES (?, ?, ?, ?, ?)').run(`at://${QUIET}/${PROFILE}/self`, QUIET, PROFILE, 'self', `{ "connecting": ${M}`); db.close()
     const m = JSON.stringify(await wall(dir, BOARDS)); expect(m).not.toContain(M); expect(m).toContain('Open note')
   })
-  it('the older word is still heard', async () => {
-    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false }), RECORDS)))).not.toContain(M)
+  it('the older word is no longer read: no writer writes connect, and only connecting says it (0.4.3, the index contract (4))', async () => {
+    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false }), RECORDS)))).toContain(M)
+    expect(JSON.stringify(await wall(snapshot(ACCOUNTS({ connect: false, connecting: 'nobody' }), RECORDS)))).not.toContain(M)
   })
   it('one group saying it takes no other away', async () => {
     const m = await wall(snapshot([account(OPEN, 'Open Group', { connecting: 'anyone' }), account(QUIET, M, { connecting: 'nobody' })], RECORDS)); expect(JSON.stringify(m)).toContain('Open Group')
