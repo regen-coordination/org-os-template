@@ -128,3 +128,15 @@ describe('a public portal build where the library names no people list', () => {
     expect(r.warnings.join(' ')).not.toMatch(/names no people list/)
   })
 })
+
+// LIB5 K8 (p7D: S3 is the PORTAL's preview site, build.ts): the preview stays the steward's view and is not judged (it
+// draws what a public build keeps back), and says what a public build would hold back, by reason, counts only.
+describe("the portal's preview says what a public build would hold back", () => {
+  it('draws the kept organisation, and says the reason by count', async () => {
+    const dir = fresh(true)
+    const out = join(mkdtempSync(join(tmpdir(), 'ko-out-')), 'site')
+    const r = await buildPortalSite({ repo: dir, config: CONFIG, audience: 'public', appDist: fakeApp(), out, now: PORTAL_NOW, preview: true })
+    expect(everyFile(out)).toContain('Home B')
+    expect(r.warnings).toContain('In a public build: ' + AMOUNT_LINE)
+  })
+})
