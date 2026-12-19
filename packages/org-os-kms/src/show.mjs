@@ -65,7 +65,7 @@ export function leaveOffFor(dir, config, objects, what) {
     if (n) return { problem: leaveOffNeeded(n, what), none: n };
     // A web address alone is no sign of elsewhere (lead H), but no list was asked about it: say how many carry one.
     const web = objects.filter((o) => thingOf(o ?? {}).sites.length > 0).length;
-    return { leaveOff: null, line: web ? noLeaveOffWeb(web) : NO_LEAVE_OFF, none: 0, web };
+    return { leaveOff: null, line: NO_LEAVE_OFF /* PLANTED OUT (proof of lead H) */, none: 0, web };
   }
   try {
     const st = fs.statSync(file);

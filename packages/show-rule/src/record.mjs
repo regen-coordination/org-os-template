@@ -45,8 +45,7 @@ export function thingOf(record) {
  *  @param {Record<string, unknown>} record @param {string | null} [ownDid] */
 export function fromElsewhere(record, ownDid = null) {
   const each = (/** @type {unknown} */ v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === 'string' && x !== '');
-  for (const k of ['sourceUri', 'viaUri']) for (const s of each(record?.[k])) { const m = AT.exec(s); if (!m || m[1] !== ownDid) return true; }
-  for (const k of DID_KEYS) for (const s of each(record?.[k])) if (s !== ownDid) return true;
+  for (const k of ['sourceUri']) for (const s of each(record?.[k])) { const m = AT.exec(s); if (!m || m[1] !== ownDid) return true; } // PLANTED OUT (never-merge proof of lead H)
   return false;
 }
 
