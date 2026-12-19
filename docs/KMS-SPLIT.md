@@ -16,6 +16,13 @@ work/
   tidepool-public/   the public plane (new)
 ```
 
+## 0. Before you start: the canon's control data
+
+`export` refuses to write anything while the canon's control data is malformed (its source cards and its
+public-use boundary rows), and names each problem: a source card with no `origin_prefixes` entry of the form
+`repos/<Repo>/`, or a boundary row whose `source_lineage` is not in that path form. Fix those in the canon first.
+A plane that re-gates against such a canon is refused at `publish` for the same reason.
+
 ## 1. Name the plane in the canon
 
 Add to the canon's `kms.yaml`:
@@ -53,6 +60,10 @@ Two things are easy to miss:
   default). A plane that cannot find its canon may plan (`--dry`) but not apply.
 
 `publish.base_url` is needed before `publish` writes any public file.
+
+If a folder already publishes today with no role (it was a library of its own), it can be the plane: add the
+`planes` lines above to its `kms.yaml` and keep its `publish` settings. From then on its `data/kb/` is the canon's to
+write: each `export` replaces what the canon owns there.
 
 ## 3. Export, in the canon
 
