@@ -178,7 +178,8 @@ Changed, on purpose (it stops a publish that worked):
   check reads the same list the engine's public build does (`ORG_OS_NETWORK_LEAVE_OFF` first, else
   `publish.leave_off`), whatever the library's role. With no list and an entry from another group drawn, the portal's
   public build now refuses in the library's sentence, as a plane's publish does; a preview draws and says no list was
-  read. The Hub's own screen still draws. A list the keeper keeps on the Hub's screen is not one of the two places yet.
+  read. The Hub's own screen still draws. In the Hub's portal build the list the keeper keeps on the Hub's screen is
+  joined to it: off where either says off, and a list was read if either is there.
 - **One 'what goes out' for an entry** (LIB5 K2). `publicRecordOf` (src/claims.mjs) gives the public record of an
   entry: a gated pack's type cut to its `public_fields`, a claim with its marks and publisher. The static files write
   exactly it, the AT record is made from the same source, and the name check reads it with the fields standard.site's

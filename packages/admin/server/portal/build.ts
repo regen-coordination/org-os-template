@@ -29,6 +29,8 @@ import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
 import { hasReview, markOf } from '@org-os/portals/membrane'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
+import { stateDir } from '../state.ts'
+import { listFile } from './v2/leaveOffList.ts'
 import {
   CONNECTION_LABEL, confirmedOnly, ended, orgConsentOnly, rcFacts, withoutPeople,
   type Awaiting, type ConnectionKind, type DocumentKind, type FundKind, type OrgLinkKind, type PortalCall, type PortalFund, type PortalMember, type PortalOrgLink, type PortalDocument, type PortalIdea, type PortalModel, type PortalOpportunity,
@@ -245,17 +247,21 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   /** Why a public build of this portal would not go out, where the leave-off list is missing for entries from elsewhere
    *  (LIB5 K1): read by site.ts, which refuses a public build for it; the Hub's own screen still draws. */
   let leaveOffProblem: string | undefined
+  /** The keeper's own leave-off list, where the engine's public build from this Hub reads it (serve.ts: leaveOffList.ts
+   *  listFile, the one named for the Hub first, else the one kept on its screen): joined to the library's own by kms. */
+  const named = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
+  const keeper = listFile({ state: stateDir(repo), ...(named ? { named } : {}) })
   /** What a preview says (LIB5 K1): never part of the model or of a written file. */
   const said: string[] = []
   if (opts.view === 'public' && preview) {
     // A preview draws everything, as before, and is never refused; it says where no leave-off list was read.
-    const sel: any = await k.selectPublic({ dir: repo, config, all }).catch(() => null)
+    const sel: any = await k.selectPublic({ dir: repo, config, all, ...(keeper ? { names: { leaveOff: keeper } } : {}) }).catch(() => null)
     if (sel && typeof sel.leave_off_none === 'number' && sel.leave_off_none > 0 && k.previewLeaveOffNote) said.push(k.previewLeaveOffNote(sel.leave_off_none))
   }
   if (opts.view === 'public' && !preview) {
     let sel: any
     // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
-    const names = portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : undefined
+    const names = portal || keeper ? { ...(portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : {}), ...(keeper ? { leaveOff: keeper } : {}) } : undefined
     try { sel = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }) } catch (err) {
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
     }

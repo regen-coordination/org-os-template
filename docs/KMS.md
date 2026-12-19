@@ -86,7 +86,9 @@ Plus `ai_assisted`, `source_lineage`, a `provenance` block, `id` (minted at firs
 
 Every command that can write refuses a flag it does not know, naming the flag, before anything runs, and
 `--dry-run` is the same as `--dry` wherever there is a dry mode; `--dry`, `--apply` and `--preview` take no value.
-`promote` reads `--dir` as the folder it compares from, when no `--from` is given.
+`promote` reads `--dir` as the folder it compares from, when no `--from` is given. The leave-off list a keeper keeps on
+the Hub's screen is read by the Hub's portal build only: run from the command line, `publish`, `export`, `bridge` and
+`articles` read `ORG_OS_NETWORK_LEAVE_OFF`, else `publish.leave_off`, and cannot see the Hub's state folder.
 
 | Command | What it does |
 |---|---|

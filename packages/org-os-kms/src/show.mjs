@@ -47,7 +47,21 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } 
  *  canon is private and may hold it). Named and not read, it refuses. None named: where `objects` holds any entry from
  *  elsewhere (src/origin.mjs) it refuses; otherwise it says no list was read. `what` ends the sentences ('published',
  *  'exported'). Returns { leaveOff, line } or { problem }. */
-export function leaveOffFor(dir, config, objects, what) {
+/** The leave-off list in force, with `also` (a file: the keeper's own list the Hub keeps on its screen, handed by the
+ *  Hub's portal build alone, LIB5 K1 as changed) joined to the library's own: off where either says off, asked where
+ *  either asks. A list was read if either is there; the keeper's list named and unreadable refuses, as the library's. */
+export function leaveOffFor(dir, config, objects, what, also) {
+  const own = ownLeaveOffFor(dir, config, objects, what);
+  if (typeof also !== 'string' || also === '') return own;
+  let keeper = null;
+  try { const st = fs.statSync(also); if (st.isFile() && st.size <= LIST_MAX) keeper = leaveOffOf(JSON.parse(fs.readFileSync(also, 'utf8'))); } catch { /* the sentence below */ }
+  if (!keeper) return { problem: unreadable(what) };
+  if (own.leaveOff) return { leaveOff: { answer: (t) => { const a = own.leaveOff.answer(t), b = keeper.answer(t); return a === 'off' || b === 'off' ? 'off' : a === 'ask' || b === 'ask' ? 'ask' : 'no'; } } };
+  // the library's own list named and unreadable (or inside a plane): refused as before; none of its own: the keeper's is read
+  if (own.problem && own.none === undefined) return own;
+  return { leaveOff: keeper };
+}
+function ownLeaveOffFor(dir, config, objects, what) {
   const named = process.env.ORG_OS_NETWORK_LEAVE_OFF;
   let file;
   if (typeof named === 'string' && named !== '') file = path.resolve(named);
@@ -104,7 +118,7 @@ export const finderOf = (file, portal = {}) => nameFinder({ names: namesOf(file)
  *  → { finder } | { finder: null, line? } | { problem } */
 export function showContextFor(dir, config, objects = [], portal = {}) {
   const names = namesContextFor(dir, config, portal);
-  const lo = leaveOffFor(dir, config, objects, 'published');
+  const lo = leaveOffFor(dir, config, objects, 'published', portal.leaveOff);
   return { ...names, ...(lo.problem ? { leaveOffProblem: lo.problem } : { leaveOff: lo.leaveOff, ...(lo.line ? { leaveOffLine: lo.line } : {}) }), ...(lo.none !== undefined ? { leaveOffNone: lo.none } : {}) };
 }
 function namesContextFor(dir, config, portal = {}) {
