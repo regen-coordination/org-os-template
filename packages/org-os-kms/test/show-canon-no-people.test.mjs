@@ -21,7 +21,7 @@ function planeAfterExport() {
   const outDir = makeCommons();
   exportCommons({ root, outDir, uuid });
   const p = path.join(outDir, "kms.yaml");
-  fs.writeFileSync(p, yaml.dump({ ...yaml.load(fs.readFileSync(p, "utf8")), planes: { role: "public", canon_dir: root } }));
+  fs.writeFileSync(p, yaml.dump({ ...yaml.load(fs.readFileSync(p, "utf8")), planes: { role: "public", canon_dir: root }, publish: { base_url: "https://commons.example" } }));
   dropPeople(root);
   return outDir;
 }

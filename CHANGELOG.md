@@ -117,6 +117,10 @@ Changed, on purpose (it stops a publish that worked):
   group set `authors: as-written`). A name in a private field, which never leaves, keeps nothing back. **Changed for
   callers:** the show rule's `recordProblem` takes `shown`, what will go out, beside the finder, and throws without it;
   the library's `mayShow(object, ctx, shown)` hands it.
+- **A plane whose canon names no people file is refused** (L3, lead C). A public plane that finds its canon, and whose canon
+  names no people file (`portal.people`), used to publish with no names read and say nothing. Export requires the file, so
+  its absence now refuses publish (dry runs too) and articles, in one sentence (`PLANE_CANON_NO_PEOPLE`); an empty file is
+  a list of nobody. **Changed for callers:** such a plane's `showContextFor` gives `{ problem }`.
 - **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
   instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
 
