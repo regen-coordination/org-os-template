@@ -140,3 +140,16 @@ test('what is not shown is not read for names', () => {
 test('a finder handed without what is shown throws: nobody can tell what goes out', () => {
   assert.throws(() => recordProblem({ title: 'A walk' }, { finder }), /shown/);
 });
+
+// LIB4 (1) / lead F (p7D, 'LIB4, RULED'): a title or summary that is not plain text keeps the record back with its own
+// reason, since neither the name rule nor the amount rule can read it; written as the page draws it, it could say anything.
+import { KEPT_NOT_TEXT } from '@org-os/show-rule';
+
+test('a title or summary that is not plain text keeps the record back, with its own reason', () => {
+  for (const record of [{ title: ['Ana Example', 'and a 5,000 EUR grant'] }, { title: { en: 'A walk' } }, { title: 7 }, { title: 'A walk', summary: ['one', 'two'] }, { title: 'A walk', summary: { en: 'x' } }]) {
+    assert.equal(recordProblem(record, { finder: null }), KEPT_NOT_TEXT, JSON.stringify(record));
+    assert.equal(recordProblem(record, { finder, shown: record }), KEPT_NOT_TEXT, `${JSON.stringify(record)}, a finder`);
+  }
+  assert.equal(recordProblem({ title: 'A walk' }, { finder: null }), null, 'no summary is no problem');
+  assert.notEqual(KEPT_NOT_TEXT, KEPT_NAMED);
+});
