@@ -27,6 +27,8 @@ function pds(held: Held, o: { profile?: boolean; ordinary?: boolean; repeat?: bo
     const u = new URL(url), q = u.searchParams, say = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
     if (u.hostname === 'plc.directory') return say({ id: DID, alsoKnownAs: [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
     if (u.pathname.endsWith('describeRepo')) return say({ did: DID, collections: Object.keys(all) })
+    // one record by its key: none of these is at self, so a PDS answers 400 (0.4.3: the ordinary profile is asked for at self)
+    if (u.pathname.endsWith('getRecord')) return new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400 })
     const c = q.get('collection')!, from = o.repeat ? 0 : Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
     return say({ records: rows.slice(from, from + n).map((value, i) => ({ uri: `at://${DID}/${c}/${from + i}`, value })), ...(from + n < rows.length ? { cursor: String(from + n) } : {}) })
   }) as unknown as typeof globalThis.fetch

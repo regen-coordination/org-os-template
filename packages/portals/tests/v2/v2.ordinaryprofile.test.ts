@@ -21,7 +21,7 @@ const note = (id: string) => ({ id, title: `Note ${id}`, public_use: 'reviewed-f
 type Held = Record<string, Record<string, unknown>[]>
 const ORG = { 'app.certified.actor.organization': [{ displayName: 'Example Seed Library' }] }
 const ordinary = (displayName?: unknown) => ({ 'app.bsky.actor.profile': [{ ...(displayName === undefined ? {} : { displayName }), description: 'A description nobody draws.' }] })
-function account(profiles: Held) {
+function account(profiles: Held, o: { selfFails?: number } = {}) {
   const all: Held = { ...profiles, [`${KB}.resource`]: [note('a'), note('b')] }, asked: string[] = []
   const reader: AccountReader = {
     async resolveDid(did) { asked.push(`resolve ${did}`); return did === DID || did === OTHER ? { pds: PDS } : { problem: 'Not read: no such account.' } },
@@ -29,6 +29,13 @@ function account(profiles: Held) {
       asked.push(url)
       const u = new URL(url), q = u.searchParams, repo = q.get('repo')!
       if (u.pathname.endsWith('describeRepo')) return { json: { did: repo, collections: Object.keys(all) } }
+      // one record by its key, as a PDS answers it: the record, or 400 where there is none (p7D: ask for self directly)
+      if (u.pathname.endsWith('getRecord')) {
+        if (o.selfFails) return { problem: `Not read: pds.example.org answered ${o.selfFails}.`, status: o.selfFails }
+        const c = q.get('collection')!, k = q.get('rkey')!, hit = (all[c] ?? []).find(v => (typeof v.$rkey === 'string' ? v.$rkey : 'self') === k)
+        if (!hit) return { problem: 'Not read: pds.example.org answered 400.', status: 400 }
+        const { $rkey: _k, ...v } = hit; return { json: { uri: `at://${repo}/${c}/${k}`, value: v } }
+      }
       const c = q.get('collection')!, from = Number(q.get('cursor') ?? 0), n = Number(q.get('limit')), rows = all[c] ?? []
       // a profile's record is at rkey self unless the stand-in says another ($rkey), as a stray second record would be
       const key = (value: Record<string, unknown>, i: number) => typeof value.$rkey === 'string' ? value.$rkey : c.endsWith('.profile') || c.endsWith('.organization') ? 'self' : String(i)
@@ -42,9 +49,9 @@ const noAda: NameCheck = t => !/quillfeather/i.test(t ?? '')
 const offline = (() => { throw new Error('fetched') }) as unknown as typeof fetch
 const repo = () => mkdtempSync(join(tmpdir(), 'portals-ordinary-'))
 const page = (did = DID, about = DID) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: From the file, headline: H. }\nboards:\n  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${did}", limit: 10 } }\n`, 'x')
-const build = async (profiles: Held, o: Partial<WallDeps> & { config?: ReturnType<typeof page> } = {}) => {
-  const said: string[] = [], { reader, asked } = account(profiles)
-  const { config, ...rest } = o
+const build = async (profiles: Held, o: Partial<WallDeps> & { config?: ReturnType<typeof page>; selfFails?: number } = {}) => {
+  const { config, selfFails, ...rest } = o
+  const said: string[] = [], { reader, asked } = account(profiles, selfFails ? { selfFails } : {})
   const model = await buildWall(repo(), config ?? page(), { fetch: offline, reader, names: () => noAda, say: s => { said.push(s) }, ...rest })
   return { model, said, asked, html: drawWall(model), meta: model.boards.flatMap(b => b.items.map(i => i.meta)) }
 }
@@ -132,6 +139,17 @@ describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () =>
   it('a name of joiners only is no name, either kind: refused as one with none', async () => {
     await expect(build({ 'app.certified.actor.organization': [{ displayName: '\u200d\u200c' }] })).rejects.toThrow(WORDS.en.noAccountName)
     await expect(build(ordinary('\u200d\u200c'))).rejects.toThrow(WORDS.en.noAccountName)
+  })
+  it('the ordinary profile is asked for at self directly, so a self record past the first page of a list names the page (p7D, 043 ruling 1)', async () => {
+    const strays = Array.from({ length: 150 }, (_, i) => ({ $rkey: `3kstray${i}`, displayName: 'A stray name' }))
+    const r = await build({ 'app.bsky.actor.profile': [...strays, { displayName: 'Tidepool Gardens' }] })
+    expect(r.meta.every(m => m === 'Tidepool Gardens')).toBe(true)
+    expect(r.asked.some(u => u.includes('com.atproto.repo.getRecord') && u.includes('collection=app.bsky.actor.profile') && u.includes('rkey=self'))).toBe(true)
+    expect(r.asked.some(u => u.includes('listRecords') && u.includes('collection=app.bsky.actor.profile'))).toBe(false)
+  })
+  it('a server that fails that ask is refused in its own words, never as an account with no display name', async () => {
+    const e = await build(ordinary('Tidepool Gardens'), { selfFails: 500 }).then(() => null, (x: Error) => x.message)
+    expect(e).toContain('answered 500'); expect(e).not.toContain(WORDS.en.noAccountName)
   })
   it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
     expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')

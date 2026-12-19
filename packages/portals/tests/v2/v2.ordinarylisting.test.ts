@@ -35,6 +35,8 @@ const standIn = (profiles: Record<string, object[]>) => ({ lookup: async () => [
   const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
   if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })
   const c = u.searchParams.get('collection') ?? ''
+  // one record by its key: the record at self, or 400 where there is none, as a PDS answers it
+  if (u.pathname.endsWith('getRecord')) { const v = (profiles[c] ?? [])[0]; return v ? json({ uri: `at://${DID}/${c}/self`, value: v }) : new Response(JSON.stringify({ error: 'RecordNotFound' }), { status: 400, headers: { 'content-type': 'application/json' } }) }
   return json({ records: (profiles[c] ?? []).map(value => ({ uri: `at://${DID}/${c}/self`, value })) })
 }) as never })
 const ORDINARY = { 'app.bsky.actor.profile': [{ displayName: 'Tidepool Gardens', description: 'Never drawn.' }] }
