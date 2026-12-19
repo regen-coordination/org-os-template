@@ -21,7 +21,7 @@ const note = (id: string) => ({ id, title: `Note ${id}`, public_use: 'reviewed-f
 type Held = Record<string, Record<string, unknown>[]>
 const ORG = { 'app.certified.actor.organization': [{ displayName: 'Example Seed Library' }] }
 const ordinary = (displayName?: unknown) => ({ 'app.bsky.actor.profile': [{ ...(displayName === undefined ? {} : { displayName }), description: 'A description nobody draws.' }] })
-function account(profiles: Held, o: { selfFails?: number } = {}) {
+function account(profiles: Held, o: { selfFails?: number; selfAnswer?: { json: unknown } | { text: string } } = {}) {
   const all: Held = { ...profiles, [`${KB}.resource`]: [note('a'), note('b')] }, asked: string[] = []
   const reader: AccountReader = {
     async resolveDid(did) { asked.push(`resolve ${did}`); return did === DID || did === OTHER ? { pds: PDS } : { problem: 'Not read: no such account.' } },
@@ -32,6 +32,7 @@ function account(profiles: Held, o: { selfFails?: number } = {}) {
       // one record by its key, as a PDS answers it: the record, or 400 where there is none (p7D: ask for self directly)
       if (u.pathname.endsWith('getRecord')) {
         if (o.selfFails) return { problem: `Not read: pds.example.org answered ${o.selfFails}.`, status: o.selfFails }
+        if (o.selfAnswer) return o.selfAnswer
         const c = q.get('collection')!, k = q.get('rkey')!, hit = (all[c] ?? []).find(v => (typeof v.$rkey === 'string' ? v.$rkey : 'self') === k)
         if (!hit) return { problem: 'Not read: pds.example.org answered 400.', status: 400 }
         const { $rkey: _k, ...v } = hit; return { json: { uri: `at://${repo}/${c}/${k}`, value: v } }
@@ -49,9 +50,9 @@ const noAda: NameCheck = t => !/quillfeather/i.test(t ?? '')
 const offline = (() => { throw new Error('fetched') }) as unknown as typeof fetch
 const repo = () => mkdtempSync(join(tmpdir(), 'portals-ordinary-'))
 const page = (did = DID, about = DID) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: From the file, headline: H. }\nboards:\n  - kind: notes\n    heading: Its notes\n    source: { account: { did: "${did}", limit: 10 } }\n`, 'x')
-const build = async (profiles: Held, o: Partial<WallDeps> & { config?: ReturnType<typeof page>; selfFails?: number } = {}) => {
-  const { config, selfFails, ...rest } = o
-  const said: string[] = [], { reader, asked } = account(profiles, selfFails ? { selfFails } : {})
+const build = async (profiles: Held, o: Partial<WallDeps> & { config?: ReturnType<typeof page>; selfFails?: number; selfAnswer?: { json: unknown } | { text: string } } = {}) => {
+  const { config, selfFails, selfAnswer, ...rest } = o
+  const said: string[] = [], { reader, asked } = account(profiles, { ...(selfFails ? { selfFails } : {}), ...(selfAnswer ? { selfAnswer } : {}) })
   const model = await buildWall(repo(), config ?? page(), { fetch: offline, reader, names: () => noAda, say: s => { said.push(s) }, ...rest })
   return { model, said, asked, html: drawWall(model), meta: model.boards.flatMap(b => b.items.map(i => i.meta)) }
 }
@@ -165,6 +166,24 @@ describe('a public page from an account\'s ordinary profile (0.4.3, Q21)', () =>
     const orgPages = await parts(ORG)
     expect(orgPages.length).toBe(1)
     expect(orgPages[0]).not.toContain(LINE.replace(/'/g, '&#x27;')); expect(orgPages[0]).not.toContain('data-named')
+  })
+  it('a 200 answer that is not the record is refused as the server\'s, never as no display name (seat 043b, ruled)', async () => {
+    const self = `at://${DID}/app.bsky.actor.profile/self`
+    const answers: ({ json: unknown } | { text: string })[] = [
+      { json: {} }, { json: [] }, { json: 'self' }, { text: 'not json' },
+      { json: { value: { displayName: 'Tidepool Gardens' } } },
+      { json: { uri: 7, value: { displayName: 'Tidepool Gardens' } } },
+      { json: { uri: `at://${DID}/app.bsky.actor.profile/other`, value: { displayName: 'Tidepool Gardens' } } },
+      { json: { uri: self } }, { json: { uri: self, value: 'Tidepool Gardens' } }, { json: { uri: self, value: [] } },
+    ]
+    for (const selfAnswer of answers) {
+      const e = await build(ordinary('Tidepool Gardens'), { selfAnswer }).then(() => null, (x: Error) => x.message)
+      expect(e, JSON.stringify(selfAnswer)).toContain('pds.example.org answered something that is not the record')
+      expect(e).not.toContain(WORDS.en.noAccountName); expect(e).not.toContain('Tidepool')
+    }
+    // the record, with no display name in it: that is no display name, as before
+    const none = await build(ordinary(), { selfAnswer: { json: { uri: self, value: { description: 'x' } } } }).then(() => null, (x: Error) => x.message)
+    expect(none).toContain(WORDS.en.noAccountName)
   })
   it('no other account is named by it: an account board reads only the page\'s own account, as the file\'s shape already holds', () => {
     expect(() => page(OTHER, DID)).toThrow('reads only the portal\'s own account')
