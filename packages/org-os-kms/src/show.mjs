@@ -20,6 +20,7 @@ import { planeRole, findCanon } from './planes/role.mjs';
  *  refusal, never a silent pass. Said without a final stop: the caller ends the sentence with what it did not do. */
 /** A plane that re-gates but does not find its canon (lead D): it reads no people file, and every run says so; a run that
  *  applies is refused by the re-gate (canon-not-found) all the same. */
+export const CANON_FROM_ENV = 'stub'; // (lead E, red)
 export const NAMES_CANON_NOT_FOUND = 'names were not read: this plane\'s canon was not found (planes.canon_dir), so no people file was read; a run that applies is refused until the canon is found';
 export const PLANE_CANON_NO_PEOPLE = 'This plane\'s canon names no people file (kms.yaml portal.people), so no names could be read: what goes out is read for the names of the people in it first. An empty file is a list of nobody';
 export const EXPORT_NO_PEOPLE = 'This canon names no people file (kms.yaml portal.people), so nothing was exported: what goes out is read for the names of the people in it first. An empty file is a list of nobody.';
