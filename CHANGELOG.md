@@ -6,7 +6,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
-### The portals engine 0.4.2
+### The portals engine 0.4.2 — 2026-12-19
+
+It asks for the show rule at 0.2.1 (released as `show-rule-v0.2.1`); the core stays at 0.1.0.
 
 Added:
 
