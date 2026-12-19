@@ -71,3 +71,15 @@ test("a plane that reads no people file says names were not read, and still asks
   assert.deepEqual(r.report.kept_back, { [KEPT_AMOUNT]: 1 }, "the amount is still read");
   assert.equal(r.report.written, 3);
 });
+
+// LIB5 K4 (p7D, 'LIB5, RULED'): an author as written goes where the group set that, EXCEPT a name or word the people file
+// says never shows (its `never:` list), which keeps the article back, counted, never named.
+test("an author as written goes, except a word the people file says never shows: that article is kept back, counted", async () => {
+  const people = yaml.dump({ people: MARISOL, never: ["Bluehollow"] });
+  const dir = site({ people, posts: { signed: post("Seed keeping", "author: Marisol Quintero\n"), never: post("Reed beds", "author: Bluehollow Collective\n") } });
+  const r = await writeArticles({ dir, outDir: "dist" });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.report.kept_back, { [KEPT_NAMED]: 1 });
+  assert.deepEqual(titles(dir), ["Seed keeping"]);
+  assert.doesNotMatch(JSON.stringify(r), /Bluehollow|Reed beds/);
+});
