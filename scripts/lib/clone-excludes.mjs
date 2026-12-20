@@ -214,6 +214,7 @@ export const EXCLUDE_FILES = new Set([
   "tests/clone-framework.test.mjs",
   "tests/clone-framework-health.test.mjs",
   "tests/clone-kms.test.mjs",
+  "tests/kms-starters.test.mjs", // clones the library's starters from this repository; framework-only, like clone-kms
   "tests/fixtures/instance-config-kms.yaml", // consumed only by tests/clone-kms.test.mjs
   "tests/clone-locale.test.mjs",
   "tests/fixtures/instance-config-pt-br.yaml", // consumed only by tests/clone-locale.test.mjs
