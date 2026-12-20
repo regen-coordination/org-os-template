@@ -7,7 +7,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -119,6 +119,45 @@ test('dist: the carried pack loads from the file; a pack it does not carry refus
   assert.equal(pack.name, PACK);
   assert.throws(() => loadExtensions({ extensions: ['org-os-territory'] }),
     { message: `extension pack "org-os-territory" is not carried: the published library carries one pack, ${PACK} (in carried/packs/), and reads no other` });
+});
+
+// Render map (p7D, 'STAGE 7b READ BY ME', 20 Dec 2026): the map's built component, a tracked file at the commit, is carried
+// as it is, and the page is drawn from the built folder.
+test('dist: render map html runs from the built folder with the carried component', async () => {
+  const { renderMapHtml } = await load('src/render-map-html.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'kms-dist-map-'));
+  try {
+    cpSync(join(HERE, 'test', 'fixtures', 'map', 'full'), dir, { recursive: true });
+    renderMapHtml({ dir, now: '2026-12-20T00:00:00Z' });
+    const html = readFileSync(join(dir, 'renders', 'federation-map.html'), 'utf8');
+    assert.ok(html.includes(readFileSync(join(PACKAGES, 'org-os-federation-map', 'dist', 'federation-map.iife.js'), 'utf8').slice(0, 200)), 'the carried component is inlined');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Every path the library builds from its own place that climbs two or more folders (p7D: name each, and fail on a new one).
+// carried = it reaches a sibling the build carries, rewritten to carried/; inside = it stays in the package; data = it is a
+// group's own folder, not the package's.
+const CLIMBS = {
+  'src/extensions.mjs': ['carried', 'carried'], // the packs folder; the framework's version
+  'src/render-map-html.mjs': ['carried'], // the map's built component
+  'src/house/fedmap.mjs': ['carried'], // the map's stylesheet (new URL, rewritten with the imports)
+  'src/house/fonts.mjs': ['inside'], // assets/fonts
+  'src/planes/role.mjs': ['data'], // a plane's canon, two folders up from the plane
+};
+const climbsIn = (root) => {
+  const out = {};
+  for (const f of files(join(root, 'src')).filter((f) => f.endsWith('.mjs'))) {
+    const text = readFileSync(join(root, 'src', f), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+    const n = (text.match(/['"]\.\.['"]\s*,\s*['"]\.\.['"]/g) ?? []).length + (text.match(/new URL\(\s*['"](\.\.\/){2,}(?!carried\/)/g) ?? []).length; // a path rewritten into carried/ stays inside
+    if (n) out[`src/${f.split(sep).join('/')}`] = n;
+  }
+  return out;
+};
+test('dist: every path the library climbs out by is named, and in the built folder only the ones inside it or a group\'s own remain', () => {
+  assert.deepEqual(climbsIn(HERE), Object.fromEntries(Object.entries(CLIMBS).map(([f, l]) => [f, l.length])),
+    'a new path climbs out of the package: name it in CLIMBS and in build-dist (carried, rewritten) or refuse it');
+  const kept = Object.fromEntries(Object.entries(CLIMBS).map(([f, l]) => [f, l.filter((d) => d !== 'carried').length]).filter(([, n]) => n));
+  assert.deepEqual(climbsIn(out), kept);
 });
 
 // The install proof's starters step (proof-kms-2, run 50561855481) found it: a public plane's policy (export, validate, the
