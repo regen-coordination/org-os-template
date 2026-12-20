@@ -12,6 +12,7 @@ import path from "node:path";
 import yaml from "js-yaml";
 import { exportCommons } from "../../src/planes/export-commons.mjs";
 import { validateCommons } from "../../src/planes/validate-commons.mjs";
+import { regatePublicPlane } from "../../src/planes/role.mjs";
 import { unexpectedDrops, allowedKeysFor } from "../../src/planes/public-fields.mjs";
 import { resetPackPublish } from "../../src/pack-publish.mjs";
 import { loadKmsConfig } from "../../src/config.mjs";
@@ -97,4 +98,38 @@ test("a pack not loaded, or not gated, gives nothing: its types' fields are held
   assert.deepEqual(unexpectedDrops("need", NEED).sort(), ["category", "contact_route", "intro_wanted", "status", "subject", "text", "visibility"]);
   // A type of no gated pack: an unlisted field is still an alarm.
   assert.deepEqual(unexpectedDrops("resource", { title: "A guide", url: "https://guide.example", novel_field: "x" }), ["novel_field"]);
+});
+
+// A hand list must never widen a pack (p7D, "DISK 8 GB" line, the side question ruled): a plane's publish.public_fields or
+// "*" naming a field of a gated pack's type that the pack keeps home is refused at validate and at publish (its re-gate),
+// in one sentence naming the field and the pack. A hand list naming a field the pack's list already has is no widening.
+const WIDENS = (key, field, type) => `This plane's publish.public_fields.${key} names ${field}, which the ${PACK} pack keeps home for a ${type}: a hand list cannot widen a pack's type (the pack's own public_fields decide what of it goes).`;
+function withHandList(plane, list) {
+  const pp = path.join(plane, "kms.yaml"); const c = yaml.load(fs.readFileSync(pp, "utf8"));
+  fs.writeFileSync(pp, yaml.dump({ ...c, publish: { ...(c.publish ?? {}), public_fields: list } }));
+}
+
+for (const [label, list, key] of [["the pack's type named", { need: ["contact_route"] }, "need"], ['"*"', { "*": ["contact_route"] }, '"*"']]) {
+  test(`a hand list that widens a pack's type (${label}) is refused at validate and at publish, naming the field and the pack`, () => {
+    const { root, plane } = pair();
+    exportCommons({ root, outDir: plane, uuid });
+    withHandList(plane, list);
+    const sentence = WIDENS(key, "contact_route", "need");
+    const v = validateCommons({ root, outDir: plane });
+    assert.equal(v.ok, false);
+    assert.ok(v.errors.includes(sentence), JSON.stringify(v.errors));
+    const r = regatePublicPlane(plane, loadKmsConfig(plane));
+    assert.equal(r.status, "failed");
+    assert.ok(r.errors.includes(sentence), JSON.stringify(r.errors));
+    assert.ok(!fs.readFileSync(path.join(plane, "data", "kb", "need.yaml"), "utf8").includes(ROUTE), "and nothing of it went");
+  });
+}
+
+test("a hand list naming a field the pack's list already has is no widening: validate passes", () => {
+  const { root, plane } = pair();
+  exportCommons({ root, outDir: plane, uuid });
+  withHandList(plane, { need: ["text"] });
+  const v = validateCommons({ root, outDir: plane });
+  assert.deepEqual(v.errors ?? [], []);
+  assert.equal(v.ok, true);
 });
