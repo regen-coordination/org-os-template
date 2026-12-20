@@ -47,6 +47,10 @@ export function loadExtensions(config = {}, { packagesDir = PACKAGES_DIR } = {})
     const manifest = readYaml(manifestPath);
     if (manifest.name !== name) throw new Error(`extension pack "${name}": pack.yaml name "${manifest.name}" does not match its directory`);
     checkRequires(name, manifest.requires);
+    // A type given public fields that the pack does not declare in types is refused here (LIB6 F7): it would be a way to widen.
+    const declared = new Set(manifest.types || []);
+    const strange = Object.keys(manifest.public_fields ?? {}).filter((t) => !declared.has(t));
+    if (strange.length) throw new Error(`extension pack "${name}": pack.yaml public_fields names ${strange.join(', ')}, which it does not declare in types`);
     const schemaDir = join(dir, 'schemas');
     const entitiesPath = join(dir, 'extension-entities.yaml');
     const profilePath = join(dir, 'profile', 'profile.yaml');

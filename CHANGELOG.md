@@ -42,6 +42,12 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   check` and a contribute draft report is unchanged in 0.3.0.
 - **A link in the published README that would leave the package** (its `docs/`, a sibling's page) goes to the repository
   at the commit the file names; a link to a file the package holds stays as it is.
+- **Every LICENSE the published library carries is the commit's**: the build holds the repository's LICENSE with the
+  carried paths and writes each copy (the package's and each carried folder's) from the commit, never the worktree.
+- **A tree the build names that the worktree does not hold is refused**, in one sentence naming it; it was left out
+  unsaid, while CARRIED.md still listed it.
+- **A pack whose `public_fields` names a type it does not declare in `types` is refused when it loads**, in one sentence
+  naming the pack and the type.
 
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 
