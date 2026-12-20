@@ -1,0 +1,55 @@
+name: Flake loop under load (NEVER merge)
+
+# Portals 0.4.4 item 3 (p7D, "0.4.4's HELD LEADS, RULED"): two Hub tests seen failing once, run 40 times each here so a
+# failure's own message can be read before either is cured. Nothing else runs; nothing is built or published.
+on:
+  push:
+    branches: ["release/proof-flake-*"]
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - { file: tests/server/proposals.page.builds.test.ts, name: "closed while the page waited" }
+          - { file: tests/session/names.test.ts, name: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            packages/admin/package-lock.json
+            packages/portals/package-lock.json
+      - run: npm ci
+      - working-directory: packages/portals
+        run: npm ci
+      - working-directory: packages/admin
+        run: npm ci
+      - name: Ten rounds of six copies at once (load, as in a whole-suite run), every failure's message kept
+        working-directory: packages/admin
+        env:
+          FILE: ${{ matrix.case.file }}
+          NAME: ${{ matrix.case.name }}
+        run: |
+          failed=0
+          for i in $(seq 1 10); do
+            for j in 1 2 3 4 5 6; do
+              ( if [ -n "$NAME" ]; then npx vitest run "$FILE" -t "$NAME"; else npx vitest run "$FILE"; fi ) > "run-$i-$j.txt" 2>&1 &
+            done
+            for j in 1 2 3 4 5 6; do wait -n || true; done
+            wait
+            for j in 1 2 3 4 5 6; do
+              if ! grep -qE "Tests +[0-9]+ passed" "run-$i-$j.txt" || grep -qE "[0-9]+ failed" "run-$i-$j.txt"; then
+                failed=$((failed + 1))
+                echo "::group::round $i copy $j failed"; sed 's/\x1b\[[0-9;]*m//g' "run-$i-$j.txt" | grep -vE '^\s+at ' | tail -60; echo "::endgroup::"
+              fi
+            done
+          done
+          echo "FAILED $failed of 60: $FILE $NAME"
+          [ "$failed" -eq 0 ]
