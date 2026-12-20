@@ -40,6 +40,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - **The library's README, profile and its bind description say "federation"** (upstream and downstream, with
   self-qualifying adoption) without the network's working name. The namespace value that `federate add`, `federate
   check` and a contribute draft report is unchanged in 0.3.0.
+- **A link in the published README that would leave the package** (its `docs/`, a sibling's page) goes to the repository
+  at the commit the file names; a link to a file the package holds stays as it is.
 
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 

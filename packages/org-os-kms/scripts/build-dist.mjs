@@ -19,7 +19,7 @@
 // HEAD. `npm pack ./dist`, never this folder.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const VERSION = '0.3.0';
@@ -33,6 +33,8 @@ const PACKAGES = resolve(HERE, '..');
 const ROOT = resolve(PACKAGES, '..');
 const fail = (why) => { throw new Error(`kms dist: ${why}`); };
 
+/** The repository the file is built from: its package.json names it, and a README link that leaves the package goes there. */
+const REPOSITORY = 'https://github.com/regen-coordination/org-os-template';
 /** The library's own trees, and the carried ones: source folder (under packages/) → folder in dist/, and what of it goes. */
 const OWN = { from: 'org-os-kms', to: '.', trees: ['src', 'profile', 'assets'] };
 const CARRIED = [
@@ -181,6 +183,16 @@ export function build(dist = join(HERE, 'dist')) {
   let readme = readFileSync(join(HERE, 'README.md'), 'utf8').replace(/\s*$/, '\n');
   if (readme.split(FIRST_PACK).length !== 2) fail(`README.md: the sentence naming the tree's first pack was not found once: ${FIRST_PACK}`);
   readme = readme.replace(FIRST_PACK, `The published library carries one pack, \`${PACK}\` (see "This copy" below).`);
+  // A relative link that would leave the package (the source README's docs/, a sibling's page) goes to the repository at
+  // the commit this file names; one to a file the package holds stays as it is.
+  readme = readme.replace(/\]\(([^)\s]+)\)/g, (whole, target) => {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('#')) return whole;
+    const [path, anchor] = target.split('#');
+    if (existsSync(join(dist, path)) && resolve(dist, path).startsWith(dist + sep)) return whole;
+    const inRepo = posix.normalize(posix.join('packages/org-os-kms', path));
+    if (inRepo.startsWith('..')) fail(`README.md: the link ${target} leaves the repository`);
+    return `](${REPOSITORY}/blob/${COMMIT}/${inRepo}${anchor !== undefined ? `#${anchor}` : ''})`;
+  });
   writeFileSync(join(dist, 'README.md'), `${readme}\n## This copy\n\nBuilt from org-os commit \`${COMMIT}\`. It asks for the show rule (\`@org-os/show-rule\` ${ASKS['@org-os/show-rule']}), the AT Proto core (\`@org-os/atproto-core\` ${ASKS['@org-os/atproto-core']}) and js-yaml by name, and carries, unchanged and under \`carried/\`, the toolkit framework, the federation map and one extension pack, ${PACK} (\`carried/packs/\`): a kms.yaml that names any other pack is refused. Each carried folder has its LICENSE and a CARRIED.md naming that commit.\n`);
   copyFileSync(join(ROOT, 'LICENSE'), join(dist, 'LICENSE'));
   const source = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8'));
@@ -195,7 +207,7 @@ export function build(dist = join(HERE, 'dist')) {
     bin: { 'org-os-kms': './src/cli.mjs' },
     dependencies: ASKS,
     files: ['src/', 'profile/', 'assets/', 'carried/'],
-    repository: { type: 'git', url: 'git+https://github.com/regen-coordination/org-os-template.git', directory: 'packages/org-os-kms' },
+    repository: { type: 'git', url: `git+${REPOSITORY}.git`, directory: 'packages/org-os-kms' },
   };
   writeFileSync(join(dist, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
   return { dist, commit: COMMIT, pkg };
