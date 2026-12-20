@@ -38,8 +38,8 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   reads it there; before, the published library looked for it beside itself and had no map.
 
 - **The library's README, profile and its bind description say "federation"** (upstream and downstream, with
-  self-qualifying adoption) without the network's working name. The namespace value that `federate add`, `federate
-  check` and a contribute draft report is unchanged in 0.3.0.
+  self-qualifying adoption). `federate add`, `federate check` and a contribute draft still report a namespace value
+  that may be renamed; it is unchanged in 0.3.0.
 - **A link in the published README that would leave the package** (its `docs/`, a sibling's page) goes to the repository
   at the commit the file names; a link to a file the package holds stays as it is.
 - **Every LICENSE the published library carries is the commit's**: the build holds the repository's LICENSE with the
@@ -54,7 +54,8 @@ Known, not changed: validate needs a public side; a library with none is checked
 ### The show rule 0.3.0 — 2026-12-19
 
 The show rule's package (`@org-os/show-rule`), released on its own before the library's file that asks for it by name.
-The portals engine still asks for 0.2.1, unchanged.
+The portals engine 0.4.4 asks for it at ^0.3.0, because the leave-off rule it imports changed here (a host's trailing dot is
+the same host).
 
 #### Added
 
