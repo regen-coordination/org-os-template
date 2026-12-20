@@ -1,0 +1,26 @@
+name: Trailing dot under 0.2.1 (NEVER merge)
+
+# The engine's trailing-dot test with the show rule's leave-off rule as 0.2.1 holds it: must be red at that test only.
+on:
+  push:
+    branches: ["release/proof-044-red-dot"]
+
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            packages/portals/package-lock.json
+      - run: npm ci
+      - working-directory: packages/portals
+        run: npm ci
+      - name: The engine's leave-off tests, under the show rule 0.2.1's leave-off rule
+        working-directory: packages/portals
+        run: npx vitest run tests/v2/v2.leaveoff.test.ts
