@@ -71,7 +71,7 @@ const treeFiles = (pkg, trees) => trees.map((t) => join(PACKAGES, pkg, t)).filte
 
 const trees = (list) => list.flatMap((c) => c.trees.map((t) => `packages/${c.from}/${t}`)).filter((p) => existsSync(join(ROOT, p)));
 /** Every path the build carries (from the repository's root), held to the commit it names. */
-export const carriedPathsOf = () => trees(CARRIED).concat(CARRIED.filter((c) => c.pkg).map((c) => `packages/${c.from}/package.json`));
+export const carriedPathsOf = () => trees(CARRIED).concat(CARRIED.filter((c) => c.pkg).map((c) => `packages/${c.from}/package.json`), ['LICENSE']); // the root LICENSE: every copy of it is the commit's (LIB6 F3)
 
 export function build(dist = join(HERE, 'dist')) {
   // 1. The commit: DIST_COMMIT, held to this tree, or HEAD with nothing it carries left uncommitted.
@@ -90,6 +90,8 @@ export function build(dist = join(HERE, 'dist')) {
     try { git('diff', '--quiet', COMMIT, '--', ...paths); } catch { fail(`${what} differs from ${COMMIT}: it is not the commit this build names`); }
   };
   hold(carriedPaths, 'a carried package');
+  /** The repository's LICENSE as the commit holds it, held above with the carried paths: every copy the build writes is this. */
+  const LICENSE = execFileSync('git', ['show', `${COMMIT}:LICENSE`], { cwd: ROOT });
   if (given) hold(trees([OWN]), "the library's source");
 
   // 2. The folder.
@@ -164,7 +166,7 @@ export function build(dist = join(HERE, 'dist')) {
     const own = JSON.parse(readFileSync(join(PACKAGES, c.from, 'package.json'), 'utf8'));
     if (c.pkg === 'minimal') writeFileSync(join(dist, c.to, 'package.json'), `${JSON.stringify({ name: own.name, version: own.version, type: 'module', license: own.license }, null, 2)}\n`);
     if (c.pkg === 'whole') copyFileSync(join(PACKAGES, c.from, 'package.json'), join(dist, c.to, 'package.json'));
-    copyFileSync(join(ROOT, 'LICENSE'), join(dist, c.to, 'LICENSE'));
+    writeFileSync(join(dist, c.to, 'LICENSE'), LICENSE);
     writeFileSync(join(dist, c.to, 'CARRIED.md'), `# ${own.name} ${own.version}, carried\n\nCopied unchanged into @org-os/kms ${VERSION} by its dist build from org-os commit \`${COMMIT}\`, \`packages/${c.from}/\` (${c.trees.join(', ')}). Its home is that folder; it is not published on its own. MIT, LICENSE beside.\n`);
   }
 
@@ -194,7 +196,7 @@ export function build(dist = join(HERE, 'dist')) {
     return `](${REPOSITORY}/blob/${COMMIT}/${inRepo}${anchor !== undefined ? `#${anchor}` : ''})`;
   });
   writeFileSync(join(dist, 'README.md'), `${readme}\n## This copy\n\nBuilt from org-os commit \`${COMMIT}\`. It asks for the show rule (\`@org-os/show-rule\` ${ASKS['@org-os/show-rule']}), the AT Proto core (\`@org-os/atproto-core\` ${ASKS['@org-os/atproto-core']}) and js-yaml by name, and carries, unchanged and under \`carried/\`, the toolkit framework, the federation map and one extension pack, ${PACK} (\`carried/packs/\`): a kms.yaml that names any other pack is refused. Each carried folder has its LICENSE and a CARRIED.md naming that commit.\n`);
-  copyFileSync(join(ROOT, 'LICENSE'), join(dist, 'LICENSE'));
+  writeFileSync(join(dist, 'LICENSE'), LICENSE);
   const source = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8'));
   const pkg = {
     name: source.name,
