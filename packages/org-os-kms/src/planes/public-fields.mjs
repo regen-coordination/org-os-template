@@ -41,7 +41,8 @@ import { withoutSourceNames } from '../framework.mjs';
 import { withReviewDay } from '../unreviewed.mjs';
 
 import { PRIVATE_FIELDS } from "../framework.mjs";
-import { packPublishRules } from "../pack-publish.mjs";
+import { packPublishRules, gatedTypes } from "../pack-publish.mjs";
+import { schemaFields } from "../framework.mjs";
 
 /** The fields every published object carries whatever its schema — the ones that make an object
  *  citable and auditable rather than content: who wrote it, when it was reviewed, and where it came
@@ -178,6 +179,29 @@ export function allowedKeysFor(schema, policy = DEFAULT_FIELD_POLICY) {
 export function packFieldsOf(schema) {
   const rules = packPublishRules(schema);
   return rules ? (rules.public_fields ?? []) : null;
+}
+
+/** A hand list must never widen a pack: one sentence per field a plane's publish.public_fields names for a loaded gated
+ *  pack's type (under the type, or under "*" when the type declares that field) that the pack keeps home. Read with the
+ *  plane's packs loaded (validate and the re-gate); none loaded, none said. */
+export function packWideningOf(publish = {}) {
+  const extra = publish?.public_fields;
+  if (!isPlainObject(extra)) return [];
+  const out = [];
+  for (const { type, pack } of gatedTypes()) {
+    const kept = packFieldsOf(type) ?? [];
+    let declared = null;
+    for (const [key, fields] of Object.entries(extra)) {
+      if (key !== "*" && key !== type) continue;
+      if (key === "*" && declared === null) { try { declared = new Set(Object.keys(schemaFields(type) ?? {})); } catch { declared = new Set(); } }
+      for (const field of Array.isArray(fields) ? fields : []) {
+        if (typeof field !== "string" || kept.includes(field) || METADATA_FIELDS.includes(field)) continue;
+        if (key === "*" && !declared.has(field)) continue;
+        out.push(`This plane's publish.public_fields.${key === "*" ? '"*"' : key} names ${field}, which the ${pack} pack keeps home for a ${type}: a hand list cannot widen a pack's type (the pack's own public_fields decide what of it goes).`);
+      }
+    }
+  }
+  return out;
 }
 
 /** Loader bookkeeping, never part of what the writer reads from or emits. */

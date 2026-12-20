@@ -29,6 +29,9 @@ export function packPublishRules(schema) { return gated.get(schema) ?? null; }
 
 export function resetPackPublish() { gated.clear(); }
 
+/** The types of the loaded visibility-gated packs, each with its pack's name. */
+export function gatedTypes() { return [...gated].map(([type, r]) => ({ type, pack: r.pack })); }
+
 /**
  * The shared-lexicon types of the loaded packs, for planPublish: { [schema]: { doc, toRecord } }.
  * `doc` is the pack's lexicon JSON (pack.yaml `shared_lexicon`, a path inside the pack); `toRecord` is the `toSharedRecord`

@@ -17,7 +17,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   re-gate read a loaded gated pack's `public_fields` (for `org-os-needs-offers`: a need's subject, category, text, when,
   status and visibility), the list a record is already cut by. A field of the pack's type that is not on its list
   (`contact_route`, `intro_wanted`) stays home with no re-gate error. Before, a need went to the plane with its title and
-  review state only, and the re-gate refused it; a plane cannot widen the pack's list with its own `publish.public_fields`.
+  review state only, and the re-gate refused it. A hand list never widens a pack: a plane's `publish.public_fields`
+  naming a field the pack keeps home (under the type, or under `"*"`) is refused at validate and at publish, in one
+  sentence naming the field and the pack.
 - **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
   run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
 
