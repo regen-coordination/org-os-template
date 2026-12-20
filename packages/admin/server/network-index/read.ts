@@ -5,8 +5,11 @@
 // when the index is served over HTTP, `readNetworkIndex` is what changes, and its answer keeps this shape.
 //
 // The same path may name a snapshot directory instead (SNAPSHOT.md, F2): `snapshot.json` (`readAt`, `accounts`) and
-// `records/<collection>.json` (`{ records: [{ uri, did, cid, firstSeen, value }] }`), read whole from disk. The snapshot
-// read from an https address is not here yet: it would fetch, and nothing in this module fetches.
+// `records/<collection>.json` (`{ records: [{ uri, did, cid, firstSeen, value }] }`), read whole from disk through the
+// engine's own check (checkedSnapshot): every file snapshot.json lists, checked against its sum before any is read, and
+// only those; one that does not match is refused in the engine's sentence, so the window never shows what a portal build
+// refuses (the index contract, item 6; portals 0.4.4). The snapshot read from an https address is not here yet: it would
+// fetch, and nothing in this module fetches.
 //
 // Who asked to be left off is taken out here (org-os-network docs/LEAVE-OFF.md §1a), where every screen reads, so that none can
 // forget it: members' screens too. The list is the one in force (serve.ts): named by
@@ -16,7 +19,7 @@
 //
 // A library's record comes out in the file's names, whichever edition of the types it was published in (the show rule's
 // edition.mjs), so no screen asks which. One that says both editions can't be read, and is skipped.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { leaveOffOf, type LeaveOff } from '../../../show-rule/src/leave-off.mjs'
@@ -24,6 +27,8 @@ import { inFileNames } from '../../../show-rule/src/edition.mjs'
 import { readingAge } from '../../lib/federation/shelf.mjs'
 import type { IndexRecord } from '../../lib/federation/window.mjs'
 import { NETWORK } from '../../../show-rule/src/namespace.mjs'
+import { PortalConfigError } from '@org-os/portals/config'
+import { checkedSnapshot } from '@org-os/portals/sources/index'
 
 export type { IndexRecord }
 
@@ -62,6 +67,11 @@ const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typ
 /** A snapshot file larger than this is refused as unreadable rather than read into memory. */
 const SNAPSHOT_FILE_MAX = 64 * 1024 * 1024
 
+/** A file of the snapshot that is a file and not too large. */
+function fits(path: string): boolean {
+  try { const st = statSync(path); return st.isFile() && st.size <= SNAPSHOT_FILE_MAX } catch { return false }
+}
+
 /** A JSON file of the snapshot, or undefined when it is missing, too large or does not parse. */
 function readJson(path: string): unknown {
   try {
@@ -77,9 +87,18 @@ function partsOf(uri: string): { did: string; collection: string; rkey: string }
   return m ? { did: m[1]!, collection: m[2]!, rkey: m[3]! } : null
 }
 
-/** A snapshot directory, read whole. A records file or a record that does not read is skipped. */
+/** A snapshot directory, read whole through the engine's sum check; one it refuses is refused here in its sentence. A
+ *  listed records file or a record that does not read is skipped; a records file snapshot.json does not list is not read. */
 function readSnapshotDir(dir: string): { index: NetworkIndex } | { problem: string } {
-  const snapshot = readJson(join(dir, 'snapshot.json'))
+  // The Hub's own size cap stays: snapshot.json and each file it lists (inside the folder) is a file under SNAPSHOT_FILE_MAX
+  // before the engine reads any; a listed path that leaves the folder is the engine's to refuse, in its sentence.
+  const listed = readJson(join(dir, 'snapshot.json'))
+  if (!isObject(listed)) return { problem: UNREADABLE_INDEX }
+  const inside = isObject(listed.files) ? Object.keys(listed.files).filter(rel => !rel.includes('..') && !rel.startsWith('/')) : []
+  if (!inside.every(rel => fits(join(dir, rel)))) return { problem: UNREADABLE_INDEX }
+  let checked: ReturnType<typeof checkedSnapshot>
+  try { checked = checkedSnapshot(dir) } catch (e) { return { problem: e instanceof PortalConfigError ? e.message : UNREADABLE_INDEX } }
+  const snapshot: unknown = checked.meta
   if (!isObject(snapshot)) return { problem: UNREADABLE_INDEX }
   const members: IndexMember[] = (Array.isArray(snapshot.accounts) ? snapshot.accounts : []).filter(isObject)
     .filter(a => text(a.name) !== null).map(a => {
@@ -87,10 +106,10 @@ function readSnapshotDir(dir: string): { index: NetworkIndex } | { problem: stri
       return { name: String(a.name), did: text(a.did), handle: text(a.handle), ...(connecting ? { connecting } : {}) }
     })
   const records: IndexRecord[] = []
-  let files: string[] = []
-  try { files = readdirSync(join(dir, 'records')).filter(f => f.endsWith('.json')).sort() } catch { files = [] }
-  for (const f of files) {
-    const body = readJson(join(dir, 'records', f))
+  for (const [rel, written] of checked.files) {
+    if (!/^records\/[^/]+\.json$/.test(rel)) continue
+    let body: unknown
+    try { body = JSON.parse(written) } catch { continue }
     if (!isObject(body) || !Array.isArray(body.records)) continue
     for (const r of body.records) {
       if (!isObject(r) || !isObject(r.value)) continue

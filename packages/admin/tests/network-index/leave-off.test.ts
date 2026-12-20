@@ -37,8 +37,10 @@ function sqlite(more: ReturnType<typeof rec>[] = []): string {
 }
 function snapshot(more: ReturnType<typeof rec>[] = [], readAt: unknown = READ): string {
   const p = join(dir, `s${Math.random()}`); mkdirSync(join(p, 'records'), { recursive: true })
-  writeFileSync(join(p, 'snapshot.json'), JSON.stringify({ readAt, accounts: MEMBERS }))
-  writeFileSync(join(p, 'records', 'all.json'), JSON.stringify({ records: records(more) })); return p
+  // snapshot.json lists the records file's sum, as the network tab writes it (portals 0.4.4: the Hub reads only listed files)
+  const text = JSON.stringify({ records: records(more) })
+  writeFileSync(join(p, 'records', 'all.json'), text)
+  writeFileSync(join(p, 'snapshot.json'), JSON.stringify({ readAt, accounts: MEMBERS, files: { 'records/all.json': createHash('sha256').update(text).digest('hex') } })); return p
 }
 const list = (v: unknown, raw?: string): string => { const p = join(dir, `l${Math.random()}.json`); writeFileSync(p, raw ?? JSON.stringify(v)); return p }
 const off = (o: Record<string, unknown> = {}) => list({ dids: [], sites: [], checked: [], ...o })

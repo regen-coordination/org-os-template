@@ -242,8 +242,10 @@ describe('read from a snapshot directory (the network tab’s cross-check, 28 No
   const CE = 'org.riverbend.kb.claimEvidence'
   const snap = (accounts: unknown[], records: unknown[]) => {
     mkdirSync(join(dir, 'snap/records'), { recursive: true })
-    writeFileSync(join(dir, 'snap/snapshot.json'), JSON.stringify({ readAt: '2026-11-27T06:00:00.000Z', accounts }))
-    writeFileSync(join(dir, `snap/records/${CE}.json`), JSON.stringify({ records }))
+    // snapshot.json lists the records file's sum, as the network tab writes it (portals 0.4.4: the Hub reads only listed files)
+    const text = JSON.stringify({ records })
+    writeFileSync(join(dir, `snap/records/${CE}.json`), text)
+    writeFileSync(join(dir, 'snap/snapshot.json'), JSON.stringify({ readAt: '2026-11-27T06:00:00.000Z', accounts, files: { [`records/${CE}.json`]: createHash('sha256').update(text).digest('hex') } }))
     return join(dir, 'snap')
   }
   const r = (rkey: string, firstSeen: string | null, title: string) => ({ uri: `at://${RIVER}/${CE}/${rkey}`, did: RIVER, cid: `bafy-${rkey}`, firstSeen,

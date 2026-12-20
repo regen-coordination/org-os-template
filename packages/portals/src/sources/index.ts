@@ -69,17 +69,30 @@ const linesOf = (v: unknown): LinkState[] => (Array.isArray(v) ? v : []).filter(
 const words = (s: string) => s.replace(/[-_]+/g, ' ').trim()
 const ok = (x: Admitted<WallItem> | null): x is Admitted<WallItem> => x !== null
 
-/** A snapshot folder as the network tab writes one (snapshot.json: the accounts, the reading and a sha256 per
- *  file; records/<collection>.json): every file checked against its sum before anything is read. */
-function readSnapshot(dir: string) {
+/** What snapshot.json says, as written. */
+export interface SnapshotMeta { sample?: boolean; readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
+/** A snapshot folder as the network tab writes one (snapshot.json: the accounts, the reading and a sha256 per file;
+ *  records/<collection>.json), its listed files each checked against its sum before any is read, and refused in one
+ *  sentence when one is not a file inside the folder or does not match. A file snapshot.json does not list is not read.
+ *  The one check: a portal build and the Hub's window both read a snapshot through it (the index contract, item 6). */
+export function checkedSnapshot(dir: string): { raw: Buffer; meta: SnapshotMeta; files: [rel: string, text: string][] } {
   const raw = readFileSync(join(dir, 'snapshot.json'))
-  const meta = JSON.parse(raw.toString('utf8')) as { sample?: boolean; readAt?: string; firstReading?: boolean; accounts?: any[]; files?: Record<string, string> }
-  const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
-  const more: Record<string, any> = {}
-  for (const [rel, sum] of Object.entries(meta.files ?? {})) {
+  const meta = JSON.parse(raw.toString('utf8')) as SnapshotMeta
+  const files: [string, string][] = []
+  for (const [rel, sum] of Object.entries(meta?.files ?? {})) {
     if (rel.includes('..') || rel.startsWith('/')) throw new PortalConfigError(`snapshot ${dir}: ${rel} is not a file inside it`)
     const text = readFileSync(join(dir, rel), 'utf8')
     if (createHash('sha256').update(text).digest('hex') !== sum) throw new PortalConfigError(`snapshot ${dir}: ${rel} does not match its sum in snapshot.json; read the network again rather than keep this copy`)
+    files.push([rel, text])
+  }
+  return { raw, meta, files }
+}
+
+function readSnapshot(dir: string) {
+  const { raw, meta, files } = checkedSnapshot(dir)
+  const rows: { uri: string; did: string; collection: string; record_json: string }[] = []
+  const more: Record<string, any> = {}
+  for (const [rel, text] of files) {
     if (/^(certified|libraries)\/[a-z0-9-]+\.json$/.test(rel) || rel === 'links/state.json') more[rel] = JSON.parse(text)
     if (!rel.startsWith('records/')) continue
     const f = JSON.parse(text) as { collection?: string; records?: { uri: string; did: string; value: unknown }[] }

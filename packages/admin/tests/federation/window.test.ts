@@ -142,7 +142,13 @@ describe('readNetworkIndex: read-only, whole, never throws', () => {
 describe('readNetworkIndex: a snapshot directory (SNAPSHOT.md §3, the window’s reading of it)', () => {
   const RIVER = 'did:plc:riverbendeeeeeeeeeeeeeee'
   const CE = 'org.riverbend.kb.claimEvidence'
-  const writeSnapshot = (files: Record<string, string>) => {
+  // snapshot.json lists the sum of every other file written, as the network tab writes it (portals 0.4.4: the Hub reads
+  // only listed files, each checked against its sum); one that is not an object is written as given.
+  const writeSnapshot = (given: Record<string, string>) => {
+    const files = { ...given }
+    const meta = (() => { try { return JSON.parse(files['snapshot.json'] ?? '') } catch { return null } })()
+    if (meta && typeof meta === 'object' && !Array.isArray(meta) && meta.files === undefined)
+      files['snapshot.json'] = JSON.stringify({ ...meta, files: Object.fromEntries(Object.entries(given).filter(([n]) => n !== 'snapshot.json').map(([n, t]) => [n, createHash('sha256').update(t).digest('hex')])) })
     for (const [name, text] of Object.entries(files)) {
       const path = join(dir, name)
       mkdirSync(join(path, '..'), { recursive: true })

@@ -284,6 +284,17 @@ Changed, on purpose (it stops a publish that worked):
   written there. The AT record already left it out. The static files now write the same fields as the AT record
   (LIB5 K2).
 
+### The portals engine 0.4.4
+
+Changed:
+
+- **The Hub checks a snapshot's sums** (the index contract, item 6). The window reads a snapshot folder through the
+  engine's own check, `checkedSnapshot` (exported from `@org-os/portals/sources/index`), which a portal build already
+  used: every file `snapshot.json` lists is checked against its sum before any is read, and only those files are read.
+  A folder the window showed before may now be refused, in the engine's sentence: a file changed after its sum was
+  written, or a listed path that leaves the folder. A records file that `snapshot.json` does not list is no longer shown
+  in the window, as a portal build never read it. The Hub's size cap on a snapshot's files stays.
+
 ### The portals engine 0.4.3 — 2026-12-19
 
 It asks for the show rule at 0.2.1, as 0.4.2 did (its source has not moved since); the core stays at 0.1.0.
