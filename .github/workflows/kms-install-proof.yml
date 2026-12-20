@@ -32,7 +32,7 @@ on:
     branches: ["release/proof-kms-**"]
 
 env:
-  PROOF_FAULT: ""
+  PROOF_FAULT: "carried-license"
 
 jobs:
   proof:
