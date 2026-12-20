@@ -111,6 +111,19 @@ test('dist: every LICENSE it copies is held to the commit, the root\'s and each 
   for (const c of copies) assert.ok(readFileSync(join(out, c)).equals(atCommit), c);
 });
 
+// LIB6 F4 (p7D, 'LIB6, RULED'): a tree the build names, absent from the worktree, is refused in one sentence naming it,
+// never dropped (the build filtered named trees by existsSync, so CARRIED.md listed a tree it did not carry).
+test('dist: a named tree absent from the worktree is refused in one sentence naming it', async () => {
+  const { treesOf } = await import('../scripts/build-dist.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'kms-dist-trees-'));
+  try {
+    mkdirSync(join(root, 'packages', 'a-pack', 'src'), { recursive: true });
+    assert.deepEqual(treesOf([{ from: 'a-pack', trees: ['src'] }], root), ['packages/a-pack/src']);
+    assert.throws(() => treesOf([{ from: 'a-pack', trees: ['src', 'dist/built.js'] }], root),
+      (e) => /packages\/a-pack\/dist\/built\.js/.test(e.message) && /not in the worktree/.test(e.message) && !e.message.includes('\n'));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('dist: the build refuses a commit its carried files are not', () => {
   // The commit before the carried packages last changed: one of their files differs there, so the build must not name it.
   const last = execFileSync('git', ['log', '-1', '--format=%H', '--', ...carriedPathsOf()], { cwd: ROOT, encoding: 'utf8' }).trim();
