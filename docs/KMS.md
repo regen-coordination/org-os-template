@@ -25,6 +25,62 @@ How an instance gets these:
 1. **At clone time.** Add a `kms:` block to the clone config (with `toolkit-framework` and `org-os-kms` enabled under `packages:`); `npm run clone:framework` then runs `org-os-kms init` for you. The block, including `public_plane:`, is documented in [SETUP-PATHS](SETUP-PATHS.md). A `kms:` block whose packages are not enabled is refused before anything is written.
 2. **In an existing instance.** Vendor the two packages, then `node packages/org-os-kms/src/cli.mjs init --name <instance>`. `init` takes `--name`, `--adapter` (default `repo-data`), `--target` (default `.`) and `--dir`. It creates the store directory and `.workorders/`, writes `kms.yaml`, and stores the instance's own **self card**: a `source-system` object titled with the instance name, marked `maturity: raw`, `public_use` unset, with a placeholder `return_path`. Re-running `init` never renames an instance and repairs a missing or stale `self_ref` rather than duplicating the card.
 
+## Two starters
+
+Two clone configs ship in `packages/org-os-kms/starters/`: a library kept private, and a library with a public side. Each is a whole clone config with invented names: change them to your own. Neither quickstart signs in to anything.
+
+### A private library
+
+Knowledge kept for one group, published nowhere.
+
+```bash
+cp packages/org-os-kms/starters/private.yaml my-library.yaml   # change the names in it
+npm run clone:framework -- --target ../my-library --config my-library.yaml
+cd ../my-library && npm ci
+node packages/org-os-kms/src/cli.mjs render pages --preview   # its pages, for the group: renders/preview/index.html
+node packages/org-os-kms/src/cli.mjs publish --dry            # refused: a private library publishes nothing
+```
+
+The last step is refused, and says why:
+
+> This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane.
+
+When the group wants a public side, the next step is the second starter.
+
+### A library with a public side
+
+A private canon, and beside it, in its own repository under `repos/`, a public plane that publishes only what the canon exports through its gate. The starter loads one pack, `org-os-needs-offers`, and its plane publishes needs.
+
+```bash
+cp packages/org-os-kms/starters/public-side.yaml my-library.yaml   # change the names in it
+npm run clone:framework -- --target ../my-library --config my-library.yaml
+cd ../my-library && npm ci
+# In data/kb/source-system.yaml, take the "# " off the lines of the a-library-shared card.
+# Write the need below into data/kb/need.yaml.
+node packages/org-os-kms/src/cli.mjs export                                      # the need goes to the plane; its contact_route stays here
+node packages/org-os-kms/src/cli.mjs publish --dry --dir repos/a-library-public  # plans what would go, sends nothing
+```
+
+The card first, because a need goes out only from a folder a source card claims and clears: the clone writes the card for the group's own shared notes commented, so nothing of them goes until the group says so.
+
+```yaml
+entries:
+  seed-shelves:
+    title: Shelves for the seed library
+    subject: shelves
+    category: Tools and tech
+    text: Two or three sturdy shelves for the seed jars.
+    status: open
+    visibility: public
+    public_use: ok-with-caveat
+    maturity: reviewed
+    last_reviewed: "2026-12-19"
+    source_lineage: repos/a-library-shared/needs.md
+    contact_route: ask at the Thursday market stall
+```
+
+The last step re-gates the plane against its canon and plans what would go: the need, with its text and without its `contact_route`. Nothing was sent: `--dry` only plans, and the plane names no account. The one command that would send, once the plane names its account, is `node packages/org-os-kms/src/cli.mjs publish --apply --dir repos/a-library-public`. This quickstart does not run it.
+
 ## `kms.yaml`
 
 `init` writes this much:

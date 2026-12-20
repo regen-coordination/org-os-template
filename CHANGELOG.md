@@ -20,12 +20,17 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   review state only, and the re-gate refused it. A hand list never widens a pack: a plane's `publish.public_fields`
   naming a field the pack keeps home (under the type, or under `"*"`) is refused at validate and at publish, in one
   sentence naming the field and the pack.
+- **Two starters for the library**, `packages/org-os-kms/starters/private.yaml` and `public-side.yaml`, each with a
+  quickstart in `docs/KMS.md` ("Two starters") and a test that runs it to its end. The private one ends in a refused
+  publish that says why; the public-side one ends in a dry publish from its plane that sends nothing.
 - **A clone with a public plane scaffolds a card for the group's own shared notes, commented.** The canon's
   `data/kb/source-system.yaml` ends with a card `<canon>-shared` (claiming `repos/<canon>-shared/`, `public_use:
   ok-with-caveat`) and one comment saying what it is for. Until its lines are uncommented nothing under that folder goes to
   the public plane; then a need there goes with what its pack lists of it.
 - **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
   run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
+
+Known, not changed: validate needs a public side; a library with none is checked by its preview.
 
 ### The show rule 0.3.0 — 2026-12-19
 
