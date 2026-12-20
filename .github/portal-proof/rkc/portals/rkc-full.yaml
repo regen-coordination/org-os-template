@@ -1,0 +1,264 @@
+# Invented for line d's byte-for-byte proof (15 Dec 2026): the shape of a real page, every name, text and address
+# replaced. No group, person or account here exists.
+portal: 2
+starter: network
+about: organization/an-invented-commons
+theme: meadow
+copy:
+  title: An invented title 1
+  eyebrow: Every name on this page is invented
+  headline: An invented headline.
+  description: An invented description of the page and what it holds.
+  accent: headline.
+opening: boards
+leave_off: https://example.org/leave
+leave_off_words:
+  text: Invented text that says what this is, in about the length of a real one. 1 Open an invented link 1 to read more.
+  link: an invented link 1
+shelves:
+- name: An invented shelf 1
+  lead: An invented lead, a sentence or two long, about what this board holds. 1
+  notes:
+  - title: An invented title 2
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/1
+  - title: An invented title 3
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/2
+  - title: An invented title 4
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/3
+  - title: An invented title 5
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/4
+  - title: An invented title 6
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/5
+  - title: An invented title 7
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/6
+  - title: An invented title 8
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/7
+  - title: An invented title 9
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/8
+  - title: An invented title 10
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/9
+  - title: An invented title 11
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/10
+  - title: An invented title 12
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+  - title: An invented title 13
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+    caveat: an invented caveat, shown with its date
+  - title: An invented title 14
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+    caveat: an invented caveat
+- name: An invented shelf 2
+  lead: An invented lead, a sentence or two long, about what this board holds. 2
+  notes:
+  - title: An invented title 15
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/11
+  - title: An invented title 16
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/12
+  - title: An invented title 17
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/13
+  - title: An invented title 18
+    library: Invented library A
+    how: site
+    read: '2026-11-28'
+    href: https://example.org/rkc/14
+  - title: An invented title 19
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+  - title: An invented title 20
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+  - title: An invented title 21
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+  - title: An invented title 22
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+  - title: An invented title 23
+    library: Invented library B
+    how: test
+    kind: entry
+    read: '2026-11-28'
+    account: did:plc:76sxsek4jrzw4ghr37dnsyw4
+    review: unclear
+boards:
+- kind: collections
+  heading: An invented heading 1
+  lead: An invented lead, a sentence or two long, about what this board holds. 3
+  source:
+    shelves: true
+- kind: record
+  heading: An invented heading 2
+  lead: An invented lead, a sentence or two long, about what this board holds. 4
+  source:
+    shelves: true
+- kind: cards
+  heading: An invented heading 3
+  lead: An invented lead, a sentence or two long, about what this board holds. 5
+  source:
+    list:
+    - title: An invented title 24
+      text: Invented text that says what this is, in about the length of a real one. 2
+      caption: Invented caption 1
+      href: https://example.org/rkc/15
+      read: 2026-11-28
+    - title: An invented title 25
+      text: Invented text that says what this is, in about the length of a real one. 3
+      caption: Invented caption 2
+      href: https://example.org/rkc/16
+      read: 2026-11-28
+    - title: An invented title 26
+      text: Invented text that says what this is, in about the length of a real one. 4
+      caption: Invented caption 3
+      href: https://example.org/rkc/17
+      read: 2026-11-28
+    - title: An invented title 27
+      text: Invented text that says what this is, in about the length of a real one. 5
+      caption: Invented caption 4
+      href: https://example.org/rkc/18
+      read: 2026-11-28
+    - title: An invented title 28
+      text: Invented text that says what this is, in about the length of a real one. 6
+      caption: Invented caption 5
+      href: https://example.org/rkc/19
+      read: 2026-11-28
+    - title: An invented title 29
+      text: Invented text that says what this is, in about the length of a real one. 7
+      caption: Invented caption 6
+      href: https://example.org/rkc/20
+      read: 2026-11-28
+- kind: cards
+  heading: An invented heading 4
+  lead: An invented lead, a sentence or two long, about what this board holds. 6
+  source:
+    list:
+    - title: An invented title 30
+      text: Invented text that says what this is, in about the length of a real one. 8
+      caption: Invented caption 7
+      href: https://example.org/rkc/21
+      read: 2026-11-28
+    - title: An invented title 31
+      text: Invented text that says what this is, in about the length of a real one. 9
+      caption: Invented caption 8
+      href: https://example.org/rkc/22
+      read: 2026-11-28
+    - title: An invented title 32
+      text: Invented text that says what this is, in about the length of a real one. 10
+      caption: Invented caption 9
+      href: https://example.org/rkc/23
+      read: 2026-11-28
+    - title: An invented title 33
+      text: Invented text that says what this is, in about the length of a real one. 11
+      caption: Invented caption 10
+      href: https://example.org/rkc/24
+      read: 2026-11-28
+    - title: An invented title 34
+      text: Invented text that says what this is, in about the length of a real one. 12
+      caption: Invented caption 11
+      href: https://example.org/rkc/25
+      read: 2026-11-28
+    - title: An invented title 35
+      text: Invented text that says what this is, in about the length of a real one. 13
+      caption: Invented caption 12
+      href: https://example.org/rkc/26
+      read: 2026-11-28
+    - title: An invented title 36
+      text: Invented text that says what this is, in about the length of a real one. 14
+      caption: Invented caption 13
+      href: https://example.org/rkc/27
+      read: 2026-11-28
+    - title: An invented title 37
+      text: Invented text that says what this is, in about the length of a real one. 15
+      caption: Invented caption 14
+      href: https://example.org/rkc/28
+      read: 2026-11-28
+    - title: An invented title 38
+      text: Invented text that says what this is, in about the length of a real one. 16
+      caption: Invented caption 15
+      href: https://example.org/rkc/29
+      read: 2026-11-28
+- kind: fund
+  heading: An invented heading 5
+  lead: An invented lead, a sentence or two long, about what this board holds. 7
+  source:
+    list: []
+  waits:
+    text: Invented text that says what this is, in about the length of a real one. 17 Open an invented link 2 to read more.
+    href: https://example.org/rkc/30
+    link: an invented link 2
+- kind: list
+  layer: member
+  heading: An invented heading 6
+  lead: An invented lead, a sentence or two long, about what this board holds. 8
+  locked: Invented words for a members board, shown as a lock on a public page. 1
+  source:
+    members: decisions
