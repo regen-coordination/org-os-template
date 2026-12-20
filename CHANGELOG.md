@@ -33,6 +33,9 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - **A public plane's policy reads the published library's carried pack.** `src/planes/kms-config.mjs` kept its own packs
   folder, which the build did not rewrite: with the installed library, `export`, `validate` and a plane's re-gate refused
   `org-os-needs-offers` as not carried. It now asks the library's one loader's folder. Found by the install proof.
+- **`render map html` draws from the published library.** The map's built component
+  (`org-os-federation-map/dist/federation-map.iife.js`, a tracked file) is carried as the commit holds it, and the page
+  reads it there; before, the published library looked for it beside itself and had no map.
 
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 

@@ -37,7 +37,7 @@ const fail = (why) => { throw new Error(`kms dist: ${why}`); };
 const OWN = { from: 'org-os-kms', to: '.', trees: ['src', 'profile', 'assets'] };
 const CARRIED = [
   { from: 'toolkit-framework', to: 'carried/toolkit-framework', trees: ['src', 'schemas'], pkg: 'minimal' },
-  { from: 'org-os-federation-map', to: 'carried/org-os-federation-map', trees: ['src'] },
+  { from: 'org-os-federation-map', to: 'carried/org-os-federation-map', trees: ['src', 'dist/federation-map.iife.js'] }, // its built component, a tracked file
   { from: PACK, to: `carried/packs/${PACK}`, trees: ['lexicons', 'profile', 'schemas', 'src', 'pack.yaml', 'README.md'], pkg: 'whole' },
 ];
 /** A show rule file the library imports by path → the name it asks for it by (its by-name exports; else the index). */
@@ -139,6 +139,13 @@ export function build(dist = join(HERE, 'dist')) {
     extText = extText.replace(a, b);
   }
   writeFileSync(ext, extText);
+  // render map html's component, read beside the library in a checkout: the carried copy in the published library.
+  const map = join(dist, 'src', 'render-map-html.mjs');
+  const mapFrom = "'..', '..', 'org-os-federation-map', 'dist', 'federation-map.iife.js',";
+  let mapText = readFileSync(map, 'utf8');
+  const m = mapText.split(mapFrom).length - 1;
+  if (m !== 1) fail(`src/render-map-html.mjs: the text to rewrite was found ${m} times, not once: ${mapFrom}`);
+  writeFileSync(map, mapText.replace(mapFrom, "'..', 'carried', 'org-os-federation-map', 'dist', 'federation-map.iife.js',"));
 
   // 4. The carried packages: byte for byte as the commit holds them, with the LICENSE and a CARRIED.md.
   for (const c of CARRIED) {
