@@ -4,16 +4,14 @@
 // naming an unregistered type — hence packs are loaded first.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { publishableTypes, resetPacks } from '../framework.mjs';
-import { loadExtensions } from '../extensions.mjs';
+import { loadExtensions, PACKAGES_DIR } from '../extensions.mjs';
 import { resetRegistryBindings } from '../bind.mjs';
 import { fieldPolicy } from './public-fields.mjs';
 
-// fileURLToPath (not URL.pathname): the checkout path may contain spaces.
-// src/planes → src → org-os-kms → packages: the directory this package is vendored into, beside its siblings.
-const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+// The packs folder is the library's own loader's (extensions.mjs PACKAGES_DIR): in a checkout, the packages beside it; in
+// the published library, carried/packs/. A second copy of it here looked outside a published package.
 
 /**
  * @param {{ commonsDir: string, packagesDir?: string }} opts

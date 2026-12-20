@@ -30,6 +30,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 - **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
   run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
 
+- **A public plane's policy reads the published library's carried pack.** `src/planes/kms-config.mjs` kept its own packs
+  folder, which the build did not rewrite: with the installed library, `export`, `validate` and a plane's re-gate refused
+  `org-os-needs-offers` as not carried. It now asks the library's one loader's folder. Found by the install proof.
+
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 
 ### The show rule 0.3.0 — 2026-12-19
