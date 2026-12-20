@@ -1,0 +1,49 @@
+name: Flake loop (NEVER merge)
+
+# Portals 0.4.4 item 3 (p7D, "0.4.4's HELD LEADS, RULED"): two Hub tests seen failing once, run 40 times each here so a
+# failure's own message can be read before either is cured. Nothing else runs; nothing is built or published.
+on:
+  push:
+    branches: ["release/proof-flake-*"]
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - { file: tests/server/proposals.page.builds.test.ts, name: "closed while the page waited" }
+          - { file: tests/session/names.test.ts, name: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            packages/admin/package-lock.json
+            packages/portals/package-lock.json
+      - run: npm ci
+      - working-directory: packages/portals
+        run: npm ci
+      - working-directory: packages/admin
+        run: npm ci
+      - name: Forty runs, every failure's message kept
+        working-directory: packages/admin
+        env:
+          FILE: ${{ matrix.case.file }}
+          NAME: ${{ matrix.case.name }}
+        run: |
+          failed=0
+          for i in $(seq 1 40); do
+            if [ -n "$NAME" ]; then set -- -t "$NAME"; else set --; fi
+            if ! npx vitest run "$FILE" "$@" > "run-$i.txt" 2>&1; then
+              failed=$((failed + 1))
+              echo "::group::run $i failed"; sed 's/\x1b\[[0-9;]*m//g' "run-$i.txt" | grep -vE '^\s+at ' | tail -60; echo "::endgroup::"
+            fi
+          done
+          echo "FAILED $failed of 40: $FILE $NAME"
+          [ "$failed" -eq 0 ]
