@@ -135,6 +135,20 @@ test('dist: the held name is in no text the published file shows, but for the on
   assert.ok(readFileSync(join(out, 'src', 'federate.mjs'), 'utf8').includes(KEPT_VALUE), 'the value reports carry is kept for 0.3.0');
 });
 
+// Links (p7D, 'L4 GATE PART (a), RULED' F2): a relative link in the built README points at a file the package holds;
+// one that would leave it is a link to the repository at the commit the file names.
+test('dist: no relative link in the built README points at a file the package does not hold', () => {
+  const readme = readFileSync(join(out, 'README.md'), 'utf8');
+  const away = [];
+  for (const [, target] of readme.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('#')) continue;
+    const file = resolve(out, target.split('#')[0]);
+    if (!file.startsWith(out + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) away.push(target);
+  }
+  assert.deepEqual(away, []);
+  assert.ok(readme.includes(`https://github.com/regen-coordination/org-os-template/blob/${COMMIT}/packages/org-os-kms/docs/CONNECTORS.md`), 'a link that left the package goes to the repository at the commit');
+});
+
 // Render map (p7D, 'STAGE 7b READ BY ME', 20 Dec 2026): the map's built component, a tracked file at the commit, is carried
 // as it is, and the page is drawn from the built folder.
 test('dist: render map html runs from the built folder with the carried component', async () => {
