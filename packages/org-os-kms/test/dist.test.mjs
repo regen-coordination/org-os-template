@@ -121,6 +121,20 @@ test('dist: the carried pack loads from the file; a pack it does not carry refus
     { message: `extension pack "org-os-territory" is not carried: the published library carries one pack, ${PACK} (in carried/packs/), and reads no other` });
 });
 
+// The held name (p7D, 'L4 GATE PART (a), RULED', 20 Dec 2026): a release must not print it afresh. The built README, the
+// profile and every source file carry neither spelling, but for the one value reports carry, kept as it is for 0.3.0 and
+// named here: federate.mjs's NAMESPACE (printed by federate add and check, and in contribute's draft).
+const HELD = /\bregen\s?os\b/i;
+const KEPT_VALUE = "export const NAMESPACE = 'RegenOS';";
+test('dist: the held name is in no text the published file shows, but for the one value it keeps', () => {
+  const where = [];
+  for (const f of ['README.md', ...files(join(out, 'profile')).map((f) => `profile/${f}`), ...files(join(out, 'src')).filter((f) => f.endsWith('.mjs')).map((f) => `src/${f}`)]) {
+    readFileSync(join(out, f), 'utf8').split('\n').forEach((line, i) => { if (HELD.test(line) && line.trim() !== KEPT_VALUE) where.push(`${f}:${i + 1}`); });
+  }
+  assert.deepEqual(where, []);
+  assert.ok(readFileSync(join(out, 'src', 'federate.mjs'), 'utf8').includes(KEPT_VALUE), 'the value reports carry is kept for 0.3.0');
+});
+
 // Render map (p7D, 'STAGE 7b READ BY ME', 20 Dec 2026): the map's built component, a tracked file at the commit, is carried
 // as it is, and the page is drawn from the built folder.
 test('dist: render map html runs from the built folder with the carried component', async () => {
