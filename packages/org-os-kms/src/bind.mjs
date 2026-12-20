@@ -72,7 +72,7 @@ export function profileManifest() {
     schemas: listSchemas(),
     registry_bindings: registryBindings(),
     lifecycle_bindings: LIFECYCLE_BINDINGS,
-    federation: 'RegenOS — upstream/downstream + self-qualifying adoption',
+    federation: 'upstream/downstream + self-qualifying adoption',
     replaceable: true,
   };
 }

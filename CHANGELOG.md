@@ -37,6 +37,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   (`org-os-federation-map/dist/federation-map.iife.js`, a tracked file) is carried as the commit holds it, and the page
   reads it there; before, the published library looked for it beside itself and had no map.
 
+- **The library's README, profile and its bind description say "federation"** (upstream and downstream, with
+  self-qualifying adoption) without the network's working name. The namespace value that `federate add`, `federate
+  check` and a contribute draft report is unchanged in 0.3.0.
+
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 
 ### The show rule 0.3.0 — 2026-12-19

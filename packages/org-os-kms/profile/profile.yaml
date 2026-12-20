@@ -7,7 +7,7 @@ default_knowledge_system: "@regen-commons/toolkit-framework"
 description: >
   Spin up an org-os instance that is a Regen Knowledge Commons Toolkit instance out of
   the box: the framework's schemas, skills, and process are wired into the org-os
-  registries, the /initialize–/close lifecycle, and RegenOS federation.
+  registries, the /initialize–/close lifecycle, and federation.
 
 bundles:
   framework: "@regen-commons/toolkit-framework"   # pre-loaded
@@ -32,5 +32,5 @@ lifecycle_bindings:
   initialize: [config.load, index.rebuild, review.list, render.dashboard, render.site]
   close: [config.load, csis-review, bridge, emit-contributions, federate.check, index.rebuild, render.site, render.dashboard, publish.plan, sync.push]
 
-federation: RegenOS (upstream/downstream; knowledge-source + organizational; self-qualifying adoption)
+federation: upstream/downstream; knowledge-source + organizational; self-qualifying adoption
 replaceable: true             # swap this host without touching the framework
