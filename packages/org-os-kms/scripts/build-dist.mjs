@@ -67,9 +67,10 @@ const rewrite = (text, to) => places(text).sort((a, b) => b.start - a.start).red
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 const walk = (abs) => (statSync(abs).isDirectory() ? readdirSync(abs, { recursive: true }).map(String).filter((f) => statSync(join(abs, f)).isFile()).map((f) => join(abs, f)) : [abs]);
-const treeFiles = (pkg, trees) => trees.map((t) => join(PACKAGES, pkg, t)).filter((p) => existsSync(p)).flatMap(walk).filter((f) => !f.split(sep).includes('node_modules'));
-
-const trees = (list) => list.flatMap((c) => c.trees.map((t) => `packages/${c.from}/${t}`)).filter((p) => existsSync(join(ROOT, p)));
+/** The trees a list names, from the repository's root: one the worktree does not hold is refused, never dropped (LIB6 F4). */
+export const treesOf = (list, root = ROOT) => list.flatMap((c) => c.trees.map((t) => `packages/${c.from}/${t}`)).map((p) => (existsSync(join(root, p)) ? p : fail(`${p} is named as a tree the library carries but is not in the worktree: build from a checkout that holds it`)));
+const trees = (list) => treesOf(list);
+const treeFiles = (pkg, named) => trees([{ from: pkg, trees: named }]).map((p) => join(ROOT, p)).flatMap(walk).filter((f) => !f.split(sep).includes('node_modules'));
 /** Every path the build carries (from the repository's root), held to the commit it names. */
 export const carriedPathsOf = () => trees(CARRIED).concat(CARRIED.filter((c) => c.pkg).map((c) => `packages/${c.from}/package.json`), ['LICENSE']); // the root LICENSE: every copy of it is the commit's (LIB6 F3)
 
