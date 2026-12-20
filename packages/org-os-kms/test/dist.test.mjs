@@ -121,6 +121,18 @@ test('dist: the carried pack loads from the file; a pack it does not carry refus
     { message: `extension pack "org-os-territory" is not carried: the published library carries one pack, ${PACK} (in carried/packs/), and reads no other` });
 });
 
+// The install proof's starters step (proof-kms-2, run 50561855481) found it: a public plane's policy (export, validate, the
+// re-gate) looked for packs in its own folder's grandparent, not in carried/packs/, and refused the carried pack.
+test('dist: a public plane\'s policy reads the carried pack, as the library\'s own loader does', async () => {
+  const { loadCommonsPolicy } = await load('src/planes/kms-config.mjs');
+  const plane = mkdtempSync(join(tmpdir(), 'kms-dist-plane-'));
+  try {
+    writeFileSync(join(plane, 'kms.yaml'), `instance: a-plane\nadapter: repo-data\ntarget: .\nextensions: [${PACK}]\npublish:\n  types_opt_in: [need]\n`);
+    const { types } = loadCommonsPolicy({ commonsDir: plane });
+    assert.ok(types.includes('need'), JSON.stringify(types));
+  } finally { rmSync(plane, { recursive: true, force: true }); }
+});
+
 test('dist: run from the built folder with the carried pack, a need\'s contact_route is in no file it writes', async () => {
   const { loadKmsConfig } = await load('src/config.mjs');
   const { writeStaticSurface } = await load('src/static/surface.mjs');
