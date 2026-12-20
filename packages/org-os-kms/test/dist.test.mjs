@@ -102,6 +102,15 @@ test('dist: the carried packages are the commit\'s, byte for byte, each with the
   assert.ok(!readFileSync(join(out, 'README.md'), 'utf8').includes('territory'), 'org-os-territory is not named');
 });
 
+// LIB6 F3 (p7D, 'LIB6, RULED'): every LICENSE the build copies, the root's and each carried folder's, is the commit's, held
+// like the rest: the root LICENSE is among the paths the build holds, and each copy is the commit's bytes.
+test('dist: every LICENSE it copies is held to the commit, the root\'s and each carried folder\'s', () => {
+  assert.ok(carriedPathsOf().includes('LICENSE'), 'the root LICENSE is held to the commit with the carried paths');
+  const atCommit = execFileSync('git', ['show', `${COMMIT}:LICENSE`], { cwd: ROOT });
+  const copies = ['LICENSE', ...['toolkit-framework', 'org-os-federation-map', `packs/${PACK}`].map((c) => `carried/${c}/LICENSE`)];
+  for (const c of copies) assert.ok(readFileSync(join(out, c)).equals(atCommit), c);
+});
+
 test('dist: the build refuses a commit its carried files are not', () => {
   // The commit before the carried packages last changed: one of their files differs there, so the build must not name it.
   const last = execFileSync('git', ['log', '-1', '--format=%H', '--', ...carriedPathsOf()], { cwd: ROOT, encoding: 'utf8' }).trim();
