@@ -1,0 +1,113 @@
+# Invented for line d's byte-for-byte proof (15 Dec 2026): every group, text and address is invented.
+portal: 2
+starter: network
+about: project/an-invented-network
+theme: atlas
+copy:
+  title: Invented title 1
+  eyebrow: Every group on this page is invented
+  headline: An invented headline.
+  accent: headline.
+  description: Invented description 1
+opening: reads
+leave_off: https://example.org/leave
+leave_off_words:
+  text: Invented text 1 Open Invented link 1 to read more.
+  link: Invented link 1
+boards:
+- kind: record
+  way: Invented way 1
+  lead: Invented lead 1
+  source:
+    certified:
+      show: updates
+      limit: 10
+      notes: 6
+  page: true
+- kind: collections
+  way: Invented way 2
+  lead: Invented lead 2
+  variant: tiles
+  source:
+    index:
+      subjects: 6
+      limit: 6
+  page: true
+- kind: asks
+  lead: Invented lead 3
+  source:
+    index: {}
+  waits:
+    text: Invented text 2 Open Invented link 2 to read more.
+    href: https://example.org/net/1
+    link: Invented link 2
+- kind: fund
+  heading: Invented heading 1
+  lead: Invented lead 4
+  source:
+    list: []
+  waits:
+    text: Invented text 3 Open Invented link 3 to read more.
+    href: https://example.org/net/2
+    link: Invented link 3
+- kind: globe
+  way: Invented way 3
+  lead: Invented lead 5
+  source:
+    certified:
+      show: groups
+      limit: 300
+- kind: list
+  layer: member
+  heading: Invented heading 2
+  lead: Invented lead 6
+  locked: Invented locked 1
+  source:
+    members: decisions
+- kind: map
+  heading: Invented heading 3
+  lead: Invented lead 7
+  source:
+    index: {}
+- kind: runs
+  lead: Invented lead 8
+  source:
+    list:
+    - title: Invented title 2
+      text: Invented text 4
+      href: https://example.org/net/3
+    - title: Invented title 3
+      text: Invented text 5
+    - title: Invented title 4
+      text: Invented text 6
+    - title: Invented title 5
+      text: Invented text 7
+      href: https://example.org/net/4
+    - title: Invented title 6
+      text: Invented text 8
+      caption: Invented caption 1
+      href: https://example.org/net/5
+  alongside:
+  - title: Invented title 7
+    text: Invented text 9
+    href: https://example.org/net/6
+  - title: Invented title 8
+    text: Invented text 10
+    href: https://example.org/net/7
+  - title: Invented title 9
+    text: Invented text 11
+    href: https://example.org/net/8
+- kind: joining
+  heading: Invented heading 4
+  lead: Invented lead 9
+  source:
+    list:
+    - title: Invented title 10
+      text: Invented text 12
+    - title: Invented title 11
+      text: Invented text 13
+    - title: Invented title 12
+      text: Invented text 14
+      href: https://example.org/net/9
+      caption: Invented caption 2
+audience: public
