@@ -210,6 +210,42 @@ test('dist: every path the library climbs out by is named, and in the built fold
   assert.deepEqual(climbsIn(out), kept);
 });
 
+// LIB6 F1/F2 (p7D, 'LIB6, RULED'): the carried packages' code is read too. A climb that reaches its own package's root
+// (as many '..' as the file sits deep) stays inside the carried copy; one that goes further leaves it and is named or
+// refused. Today three reach their own root, and what each reaches is in the copy; none goes further.
+const CARRIED_CODE = { 'toolkit-framework': ['src'], 'org-os-federation-map': ['src', 'dist/federation-map.iife.js'], [PACK]: ['src'] };
+const carriedAt = (pkg) => (pkg === PACK ? `packs/${PACK}` : pkg);
+const CARRIED_CLIMBS = { // each stays inside its own carried package; the value is what it reaches there
+  'toolkit-framework/src/index.mjs': 'schemas', // SCHEMA_DIR = join(here, '..', 'schemas')
+  'toolkit-framework/src/cli.mjs': 'package.json', // require('../package.json'), the minimal one the build writes
+  [`${PACK}/src/shared-map.mjs`]: 'lexicons', // root = join(dirname(...), '..')
+};
+const carriedClimbsIn = (dirOf) => {
+  const found = {};
+  for (const [pkg, trees] of Object.entries(CARRIED_CODE)) for (const t of trees) {
+    const abs = join(dirOf(pkg), t);
+    for (const f of (statSync(abs).isDirectory() ? files(abs).map((f) => join(t, f)) : [t]).filter((f) => /\.(mjs|js)$/.test(f))) {
+      const depth = f.split(sep).length - 1;
+      const text = readFileSync(join(dirOf(pkg), f), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+      const ks = [...text.matchAll(/(?<=[(,]\s*)(?:['"]\.\.['"]\s*,\s*)*['"]\.\.['"](?=\s*[,)])/g)].map((m) => m[0].match(/\.\./g).length)
+        .concat([...text.matchAll(/['"`]((?:\.\.\/)+)/g)].map((m) => m[1].length / 3));
+      const reach = ks.filter((k) => k >= depth).map((k) => (k === depth ? 'inside' : 'out'));
+      if (reach.length) found[`${pkg}/${f.split(sep).join('/')}`] = reach;
+    }
+  }
+  return found;
+};
+test('dist: the carried packages climb only to their own root, the three named, and what each reaches is carried', () => {
+  const named = Object.fromEntries(Object.keys(CARRIED_CLIMBS).map((f) => [f, ['inside']]));
+  assert.deepEqual(carriedClimbsIn((pkg) => join(PACKAGES, pkg)), named,
+    'a carried file climbs to or past its package root in a way not named: name it in CARRIED_CLIMBS, carry what it reaches, or refuse it');
+  assert.deepEqual(carriedClimbsIn((pkg) => join(out, 'carried', carriedAt(pkg))), named);
+  for (const [f, reached] of Object.entries(CARRIED_CLIMBS)) {
+    const pkg = f.split('/')[0];
+    assert.ok(statSync(join(out, 'carried', carriedAt(pkg), reached), { throwIfNoEntry: false }), `${f} reaches ${reached}, which the copy holds`);
+  }
+});
+
 // The install proof's starters step (proof-kms-2, run 50561855481) found it: a public plane's policy (export, validate, the
 // re-gate) looked for packs in its own folder's grandparent, not in carried/packs/, and refused the carried pack.
 test('dist: a public plane\'s policy reads the carried pack, as the library\'s own loader does', async () => {
