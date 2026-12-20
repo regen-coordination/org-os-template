@@ -15,7 +15,8 @@ Changed:
   used: every file `snapshot.json` lists is checked against its sum before any is read, and only those files are read.
   A folder the window showed before may now be refused, in the engine's sentence: a file changed after its sum was
   written, or a listed path that leaves the folder. A records file that `snapshot.json` does not list is no longer shown
-  in the window, as a portal build never read it. The Hub's size cap on a snapshot's files stays.
+  in the window, as a portal build never read it, so a snapshot written with no sums now shows no records in the window.
+  The Hub's size cap on a snapshot's files stays.
 
 ### The portals engine 0.4.3 — 2026-12-19
 
