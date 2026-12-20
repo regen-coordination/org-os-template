@@ -20,6 +20,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   review state only, and the re-gate refused it. A hand list never widens a pack: a plane's `publish.public_fields`
   naming a field the pack keeps home (under the type, or under `"*"`) is refused at validate and at publish, in one
   sentence naming the field and the pack.
+- **A clone with a public plane scaffolds a card for the group's own shared notes, commented.** The canon's
+  `data/kb/source-system.yaml` ends with a card `<canon>-shared` (claiming `repos/<canon>-shared/`, `public_use:
+  ok-with-caveat`) and one comment saying what it is for. Until its lines are uncommented nothing under that folder goes to
+  the public plane; then a need there goes with what its pack lists of it.
 - **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
   run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
 

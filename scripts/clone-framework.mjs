@@ -1002,7 +1002,23 @@ if (kmsConfig) {
         origin_prefixes: [`repos/${instanceName}/`],
         public_use: "internal-only",
       });
-      writeFileSync(cardsPath, yaml.dump(cards));
+      // The group's own shared notes get a card of their own, COMMENTED (L4, the public-side starter): a newcomer takes
+      // the "# " off its lines rather than learning a card's shape first; until then nothing under its folder goes.
+      // `entries` is written last, so the commented lines sit inside it and an uncommented card is one of its entries.
+      const sharedSlug = `${instanceName}-shared`;
+      const sharedPrefix = `repos/${sharedSlug}/`;
+      const sharedCard = yaml.dump({ [sharedSlug]: {
+        title: str("shared_notes_title", { org: { name: config.org.name } }),
+        type: "repo",
+        steward: config.org.name,
+        return_path: str("public_plane_return_path"),
+        origin_prefixes: [sharedPrefix],
+        public_use: "ok-with-caveat",
+      } }).trimEnd().split("\n");
+      const wrap = (s) => s.match(/.{1,100}(\s|$)/g).map((l) => l.trim());
+      const commented = [...wrap(str("shared_notes_card", { prefix: sharedPrefix })), ...sharedCard].map((l) => `  # ${l}`);
+      const { entries: cardEntries, ...cardRest } = cards;
+      writeFileSync(cardsPath, yaml.dump({ ...cardRest, entries: cardEntries }) + commented.join("\n") + "\n");
 
       const planeDir = path.join(target, "repos", plane.instance);
       mkdirSync(planeDir, { recursive: true });
