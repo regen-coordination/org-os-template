@@ -21,7 +21,7 @@ toOrgOsRegistries(frameworkObjects);           // { 'data/resources.yaml': [...]
 4. `/close` runs `csis-review` + emits `contribution-record`s.
 5. Federate (upstream and downstream; self-qualifying adoption).
 
-This is the adoption vehicle for ReFi DAO / ReFi BCN / future communities (build-plan SP11 / pipeline P9–P10). See `../toolkit-framework/framework`-side docs: PLACEMENT, FEEDBACK-LOOPS.
+This is the way a community adopts the framework.
 
 ## Extension packs
 

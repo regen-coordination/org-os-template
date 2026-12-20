@@ -155,7 +155,7 @@ export function bridge(ctx) {
       row = floor.ok ? carryClaim(object, cutToPublicFields(schema, object)) : null;
       if (!row) { report.withheld.push({ schema, title: object.title, reason: floor.ok ? 'undeclared' : 'visibility' }); continue; }
     }
-    // A consented claim is ReFi DAO's record about a node: cut to its allow-list, never the whole object (contact, claimed_by,
+    // A consented claim is the instance's record about a node: cut to its allow-list, never the whole object (contact, claimed_by,
     // notes, the consent date and superseded_by stay home). Same cut as the record, the static API and the pages.
     // In a public plane a row is a publish too (L2 item 8): data/*.yaml is a public repository's file, so a row is written
     // only for what the publish selection passes, cut to the plane's public fields. Asked last, as on the page branch, so a

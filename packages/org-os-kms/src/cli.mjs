@@ -21,6 +21,27 @@ import { writeFileSync, mkdirSync, realpathSync } from 'node:fs';
 
 const VERBS = new Set(['lifecycle', 'bridge', 'render', 'federate', 'promote', 'init', 'publish', 'ingest', 'export', 'validate', 'claims', 'certified', 'articles']);
 
+// The usage --help, -h and no verb print (p7W's four leads, lead 2): each verb on its own line, and where the starters are.
+export const USAGE = `Usage: org-os-kms <verb> [subcommand] [--flag value ...]   (--dir names the library; it is . when left out)
+
+  lifecycle <event>          run a lifecycle event (initialize, close)
+  bridge                     write the library's rows for the instance's data
+  render map|pages|site      the federation map; the steward's preview (pages --preview); the site's data
+  federate add|check|contribute|frontier   a peer: add one (--card), check them, draft a contribution, the frontier
+  promote                    compare a package with its canonical home (--from, --to): a drift manifest, a draft
+  init                       make a library (--name, --adapter, --target)
+  publish                    publish a public plane's records (--dry, or --apply to send)
+  ingest                     pull from a connector (--connector, --dry)
+  export                     project the canon through the gate into its public plane
+  validate                   check the public plane against the canon
+  claims reconcile           supersede a claim once the node's own record is in (--dry)
+  certified draft            write a node's update as a draft file
+  articles                   write a site's articles (--out, --config, --dry)
+
+Two starters, a private library and a library with a public side, are clone configs in the org-os repository at
+packages/org-os-kms/starters/, used with its clone (docs/KMS.md, "Two starters"); they are not in this package.
+`;
+
 function parseFlags(argv) {
   const args = [], flags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -160,7 +181,10 @@ export function exitCodeFor(verb, result) {
 // Called by its own path or through a link to it (npm's node_modules/.bin/org-os-kms): the link's target is this file.
 const calledAs = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
 if (process.argv[1] && calledAs(process.argv[1]) === calledAs(fileURLToPath(import.meta.url))) {
-  try {
+  const first = process.argv[2];
+  if (first === '--help' || first === '-h') process.stdout.write(USAGE);
+  else if (first === undefined) { process.stderr.write(USAGE); process.exitCode = 1; }
+  else try {
     const result = await dispatch(process.argv.slice(2));
     console.log(JSON.stringify(result, null, 2));
     // The exit code is set, not forced: process.exit here cut a piped report at the pipe's 64 KB buffer.

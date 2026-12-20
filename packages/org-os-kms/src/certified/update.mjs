@@ -1,6 +1,6 @@
 // src/certified/update.mjs — a node's update, built as the exact Certified feed record and EXPORTED as a draft file (kms plan Task 9).
 // The bundle never holds a node's credentials and never logs in: it writes `renders/certified-updates/<slug>.json` for whoever holds
-// the node's own session to put (Phase 2, a refi-dao-os Hub feature). Nothing here takes a client; nothing reads `notes`.
+// the node's own session to put (Phase 2, a Hub feature). Nothing here takes a client; nothing reads `notes`.
 import { join } from 'node:path';
 import * as fw from '../framework.mjs';
 import { loadKmsConfig } from '../config.mjs';

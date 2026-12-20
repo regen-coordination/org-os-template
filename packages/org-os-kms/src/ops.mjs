@@ -392,7 +392,7 @@ export const OPS = {
     return { ok: true, report };
   } },
 
-  // claims.reconcile: CLI verb only (`org-os-kms claims reconcile`), bound to no lifecycle event. Supersedes ReFi DAO's claim of a node
+  // claims.reconcile: CLI verb only (`org-os-kms claims reconcile`), bound to no lifecycle event. Supersedes the instance's claim of a node
   // once the node's own record has been ingested; the next `publish` then removes the claim. --dry changes nothing.
   'claims.reconcile': { kind: 'exec', write: true, run: (ctx) => reconcileClaims({ dir: ctx.dir || '.', config: ctx.config, dry: ctx.flags?.dry === true }) },
 

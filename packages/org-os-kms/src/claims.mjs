@@ -1,5 +1,5 @@
 // src/claims.mjs — claim and supersede (kms plan Task 8, spec 6.3).
-// A CLAIM is an ordinary object that carries claim fields: ReFi DAO publishes it from the instance's own account, on a node's
+// A CLAIM is an ordinary object that carries claim fields: the instance publishes it from its own account, on a node's
 // behalf, so the node shows up before it has an account of its own. Nothing about a node leaves without its yes BY NAME:
 //   claim_for         what the claim is about: the node's website URL, or its DID once known
 //   claim_status      claimed | superseded
@@ -7,7 +7,7 @@
 //   claim_checked_on  the date the node checked the claim
 //   consent_atproto   the date the node said yes, by name, to publishing to the open network. Evidence kept at home: never in a record
 //   superseded_by     the AT-URI of the node's own record (set by reconcile; kept at home)
-// The record is marked publisher = the configured publisher (publish.claim_publisher, e.g. ReFi DAO), subject = claim_for.
+// The record is marked publisher = the configured publisher (publish.claim_publisher, the instance's own name), subject = claim_for.
 // Everything is off by default: publish.claims must be exactly `true`.
 import { join } from 'node:path';
 import * as fw from './framework.mjs';
@@ -129,7 +129,7 @@ function requiredFieldsOf(schemaName, seen = new Set()) {
 }
 
 /**
- * What a claim looks like as a record source, the static API entry and the page: a CUT, not a copy. A claim is ReFi DAO's record
+ * What a claim looks like as a record source, the static API entry and the page: a CUT, not a copy. A claim is the instance's record
  * about a node, and the operator keeps things beside it (a contact, who raised it, notes) that must never leave. It carries an
  * allow-list: CLAIM_CONTENT_FIELDS, the claim marks, `publisher` (stamped), the fields the schema requires, and what the commons field policy
  * (planes/public-fields.mjs, publicEntryFor) declares public for the schema. The consent date and superseded_by stay home

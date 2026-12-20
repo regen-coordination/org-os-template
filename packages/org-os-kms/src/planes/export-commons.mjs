@@ -3,7 +3,7 @@
 // in the commons repo IS the publication change feed.
 //
 // OWNERSHIP: owns <commons>/data/kb/*.yaml EXCEPT source-system.yaml (the commons' self card).
-// Writes nothing else. The Astro site renders pages from that store, so — unlike refi-dao-os —
+// Writes nothing else. The Astro site renders pages from that store, so — unlike an instance that writes markdown pages —
 // there is no markdown page projection here.
 import fs from "node:fs";
 import path from "node:path";

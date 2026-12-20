@@ -20,8 +20,10 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   review state only, and the re-gate refused it. A hand list never widens a pack: a plane's `publish.public_fields`
   naming a field the pack keeps home (under the type, or under `"*"`) is refused at validate and at publish, in one
   sentence naming the field and the pack.
-- **Two starters for the library**, `packages/org-os-kms/starters/private.yaml` and `public-side.yaml`, each with a
-  quickstart in `docs/KMS.md` ("Two starters") and a test that runs it to its end. The private one ends in a refused
+- **Two starters for the library**, `packages/org-os-kms/starters/private.yaml` and `public-side.yaml`, in the
+  repository, not inside the library's file: each is a clone config, used with the repository's clone (`npm run
+  clone:framework -- --config <it>`), with a quickstart in `docs/KMS.md` ("Two starters") and a test that runs it to its
+  end. `org-os-kms --help` says where they are. The private one ends in a refused
   publish that says why; the public-side one ends in a dry publish from its plane that sends nothing.
 - **A clone with a public plane scaffolds a card for the group's own shared notes, commented.** The canon's
   `data/kb/source-system.yaml` ends with a card `<canon>-shared` (claiming `repos/<canon>-shared/`, `public_use:
@@ -48,6 +50,11 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
   unsaid, while CARRIED.md still listed it.
 - **A pack whose `public_fields` names a type it does not declare in `types` is refused when it loads**, in one sentence
   naming the pack and the type.
+- **`org-os-kms --help` (and `-h`) prints a short usage**: each verb on its own line, and where the two starters are. With
+  no verb the command prints the same usage on standard error and exits 1; before, both were refused as an unknown verb.
+- **The library's own README and comments name no real group or network**; the README says the library is the way a
+  community adopts the framework, and its pointer to a sibling folder the file does not hold is gone. The carried
+  framework's own package name, `@regen-commons/toolkit-framework`, is unchanged.
 
 Known, not changed: validate needs a public side; a library with none is checked by its preview.
 
