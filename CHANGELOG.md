@@ -284,7 +284,12 @@ Changed, on purpose (it stops a publish that worked):
   written there. The AT record already left it out. The static files now write the same fields as the AT record
   (LIB5 K2).
 
-### The portals engine 0.4.4
+### The portals engine 0.4.4 — 2026-12-19
+
+It asks for the show rule at 0.3.0, released before it: the leave-off rule the engine imports now reads a host's trailing
+dot as the same host (`https://example.org./a` is `https://example.org/a`), so a group that asked to be left off under
+one spelling is left off under the other; the engine is tested against that rule, and installed with 0.2.1 it would not
+be. The core stays at 0.1.0.
 
 Changed:
 
