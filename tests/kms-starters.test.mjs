@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { LIBRARY_PACKAGES } from "../packages/admin/lib/library-packages.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const STARTERS = path.join(ROOT, "packages", "org-os-kms", "starters");
@@ -78,6 +79,13 @@ const said = (r) => `${r.line}\nexit ${r.status}\n${(r.stderr + r.stdout).slice(
 
 test("the starters folder holds the two starters, and no other", () => {
   assert.deepEqual(readdirSync(STARTERS).sort(), ["private.yaml", "public-side.yaml"]);
+});
+
+test("every starter lists every package a library vendors: the one list, the map package its pages are drawn with included", () => {
+  for (const file of readdirSync(STARTERS)) {
+    const { packages } = yaml.load(readFileSync(path.join(STARTERS, file), "utf-8"));
+    assert.deepEqual(LIBRARY_PACKAGES.filter((p) => packages[p] !== true), [], `${file} leaves out`);
+  }
 });
 
 test("neither quickstart signs in to anything: no --apply, no account, no password", () => {
