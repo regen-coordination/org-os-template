@@ -14,6 +14,8 @@ Fixed, in the repository; the library's published 0.3.0 file is not affected (th
   without which the clone does not start, and `starters/private.yaml` lists `org-os-federation-map`, without which
   `render pages --preview` is refused. The test now follows each quickstart line for line, from a fresh copy of the
   repository and with the library's own command; before, it ran the repository's command and passed where a reader's failed.
+- **`starters/public-side.yaml` lists `org-os-federation-map` too.** Without it `render pages --preview`, `render map html`
+  and a public plane's `publish.pages` were refused. A test holds every starter to the one list of what a library vendors.
 
 ### The library's published file, @org-os/kms 0.3.0 (L4, not released)
 
