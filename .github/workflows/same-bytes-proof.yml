@@ -1,0 +1,55 @@
+# NEVER MERGE: the byte proof for the library 0.3.1's line (p7D 21 Dec 2026, 'THE FIVE, RULED': a library release only,
+# no engine or show rule byte moves). At the commit it proves, the engine's and the show rule's files are built and packed
+# again, the show rule naming the commit its published file names (its build refuses that if its source differs), and each
+# must be the PUBLISHED file, byte for byte. PROOF_FAULT is set on the made-to-fail twin only.
+name: Same bytes proof
+on:
+  push:
+    branches: ["release/proof-same-bytes-**"]
+env:
+  PROOF_FAULT: "one-line-more"
+  RELEASED: 972e1af6b5f0818ded0b23ace4503535d160c7ff
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Which commit this proves
+        run: |
+          tip=$(git log --format='%H %s' HEAD | awk '$2 != "NEVER" { print $1; exit }')
+          git diff --quiet "$tip" HEAD -- packages/ || { echo "A PROOF COMMIT CHANGES packages/"; exit 1; }
+          echo "the tip this proves: $tip"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install (root, engine)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix packages/portals --no-audit --no-fund
+      - name: Build and pack the engine and the show rule at the tip
+        run: |
+          npm run build:dist --prefix packages/portals
+          DIST_COMMIT="$RELEASED" npm run build:dist --prefix packages/show-rule
+          if [ -n "$PROOF_FAULT" ]; then echo "// one line more" >> packages/portals/dist/src/words.js; fi
+          mkdir -p "$RUNNER_TEMP/tip" "$RUNNER_TEMP/public"
+          npm pack ./packages/portals/dist --pack-destination "$RUNNER_TEMP/tip"
+          npm pack ./packages/show-rule/dist --pack-destination "$RUNNER_TEMP/tip"
+      - name: The published files, by address
+        run: |
+          cd "$RUNNER_TEMP/public"; R=https://github.com/luizfernandosg/portals/releases/download
+          curl -fsSL --retry 3 -O "$R/portals-v0.4.4/org-os-portals-0.4.4.tgz"
+          curl -fsSL --retry 3 -O "$R/show-rule-v0.3.0/org-os-show-rule-0.3.0.tgz"
+      - name: Each packed file is the published one, byte for byte
+        run: |
+          bad=0
+          for f in org-os-show-rule-0.3.0.tgz org-os-portals-0.4.4.tgz; do
+            sha256sum "$RUNNER_TEMP/tip/$f" "$RUNNER_TEMP/public/$f"
+            if cmp "$RUNNER_TEMP/tip/$f" "$RUNNER_TEMP/public/$f"; then echo "SAME: $f"; else echo "DIFFERS: $f"; bad=1; fi
+          done
+          exit $bad
