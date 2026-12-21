@@ -2,7 +2,7 @@
 
 The instance doctor answers one question: is this instance healthy, and can it be updated from the framework safely? It has two verbs. `assess` is read-only: it runs seven checks and prints a scorecard. `sync` repairs the machinery an instance needs to update itself, copies the framework's own files over, re-assesses, and writes a receipt. It stops at the first failure.
 
-**Status:** pilot. `assess` has been run against the instances the maintainer operates, and the file-level overlay sync was accepted end to end against one of them, with the nine stages it had then (`memory/reports/overlay-acceptance-2026-08-29.md`); `declare-visibility` came after. Its suite, `tests/instance-doctor/`, has 229 test cases, and they pass in the root `npm test` run of 2026-11-25; every side effect is injected, so it needs no network. Every instance today is run by the maintainer, so nobody else has yet run `sync` against an instance they did not generate.
+**Status:** pilot. `assess` has been run against the instances the maintainer operates, and the file-level overlay sync was accepted end to end against one of them, with the nine stages it had then (`memory/reports/overlay-acceptance-2026-08-29.md`); `declare-visibility` came after. Its suite, `tests/instance-doctor/`, runs in the root `npm test`; every side effect is injected, so it needs no network. Every instance today is run by the maintainer, so nobody else has yet run `sync` against an instance they did not generate.
 
 ```bash
 npm run doctor                                    # assess the current directory

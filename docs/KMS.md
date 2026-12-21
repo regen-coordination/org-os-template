@@ -2,7 +2,7 @@
 
 `org-os-kms` is the part of org-os that turns an instance into a **knowledge commons**: a store of typed, reviewed, source-linked knowledge objects that lives in git next to the rest of the instance, can be pulled from and published to other instances, and can be shown on a site. It binds the `toolkit-framework` package (schemas, storage adapters, the review state model, the publication floor) into org-os's registries and session lifecycle. It does not replace the instance's own `data/*.yaml`; it adds a second store beside them.
 
-**Status:** `in-dev` (the vocabulary of [MODULES](MODULES.md)). The package is `org-os-kms` 0.2.0 since org-os 0.7.4, and its tests run (792, one skipped, all green on 2026-11-25); it is used by the maintainer's own instances and by no one else yet, so the operator experience beyond that is untested. Every command on this page was run against a scratch instance on this branch.
+**Status:** `in-dev` (the vocabulary of [MODULES](MODULES.md)). A published file, `@org-os/kms`, is numbered in its own `package.json`; the `package.json` in this repository is not renumbered at a release. Its tests run on every push. It is used by the maintainer's own instances and by no one else yet, so the operator experience beyond that is untested. Every command on this page was run against a scratch instance on this branch.
 
 The commands are a CLI, `packages/org-os-kms/src/cli.mjs`. `--help` prints the verbs, one line each, and exits 0; with no verb it prints the same to standard error and exits 1; an unknown verb prints `{"error": "unknown verb: …"}` and exits 1. The verbs are `lifecycle`, `bridge`, `render`, `federate`, `promote`, `init`, `publish`, `ingest`, `export`, `validate`, `articles`, and, since 0.2.0, `claims` and `certified`; each is described below or in [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). All take `--dir <instance>` (default `.`). Output is JSON on stdout.
 
@@ -14,7 +14,7 @@ node packages/org-os-kms/src/cli.mjs <verb> [subcommand] [--flag value]
 
 ## What it adds to an instance
 
-- **Packages.** `packages/toolkit-framework`, `packages/org-os-kms`, `packages/atproto-core` and `packages/show-rule`, vendored **side by side and unedited**; a library that draws pages (`render pages`, `render map html`, `publish.pages`) also has `packages/org-os-federation-map`. `org-os-kms` imports the framework through relative sibling paths (`src/framework.mjs`), so `node_modules/@org-os/kms` does not work. The one runtime dependency is `js-yaml`.
+- **Packages.** `packages/toolkit-framework`, `packages/org-os-kms`, `packages/atproto-core` and `packages/show-rule`, vendored **side by side and unedited**; a library that draws pages (`render pages`, `render map html`, `publish.pages`) also has `packages/org-os-federation-map`. `org-os-kms` imports the framework through relative sibling paths (`src/framework.mjs`), so this folder does not work from `node_modules`; the published file, which carries the framework inside it, does. The one runtime dependency is `js-yaml`.
 - **`kms.yaml`** at the instance root: the configuration (below). An instance without it is not a knowledge system; `org-os-kms` refuses it (`not an initialized instance (no kms.yaml)`).
 - **A store**, by default `data/kb/` (below).
 - **Optional extension packs**, sibling packages that add typed schemas (for example `org-os-territory`), switched on from `kms.yaml`. Extension packs have their own pages: [KMS-EXTENSION-PACKS](KMS-EXTENSION-PACKS.md) and, for the first pack, [TERRITORY-PACK](TERRITORY-PACK.md).

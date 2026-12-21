@@ -2,7 +2,7 @@
 
 `org-os-territory` is the one [extension pack](KMS-EXTENSION-PACKS.md) that exists today. It gives a knowledge instance a sense of place: bounded units of territory on named layers (a municipality, a landscape unit, a bioregion, a river basin), the datasets that describe them, and a way to say that any other object belongs to a place.
 
-**Status:** pilot, not adopted. The package has 71 tests, but `data/packages-matrix.yaml` records it as `evaluating` / `dormant` with no instance using it. The sample data in the demo and explorer is illustrative. There is no real geometry, no real overlap computation and no data for any actual territory in the package.
+**Status:** pilot, not adopted. The package has tests, but `data/packages-matrix.yaml` records it as `evaluating` / `dormant` with no instance using it. The sample data in the demo and explorer is illustrative. There is no real geometry, no real overlap computation and no data for any actual territory in the package.
 
 Read the pack mechanism first: how a pack is declared, loaded and kept from widening what you publish is on [the extension packs page](KMS-EXTENSION-PACKS.md). This page is the worked example.
 
@@ -121,7 +121,7 @@ npm run explorer    # place-centred page for non-engineers → explorer/dist/ind
 ## Tests
 
 ```bash
-cd packages/org-os-territory && node --test                                   # 71 tests
+cd packages/org-os-territory && node --test                                   # the pack itself
 cd packages/org-os-kms && node --test test/extensions.test.mjs test/packs-e2e.test.mjs   # the loader and the real pack through bridge and publish
 ```
 

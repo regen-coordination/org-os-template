@@ -20,7 +20,7 @@ Clone the framework and configure your org, and it has a brain: identity and val
 
 org-os is three things at once:
 
-- **A template** — a config-driven cloning engine (`scripts/clone-framework.mjs`, shipped, 4 automated tests, one real instance produced: bread-coop-os) generates a new organization (DAO, cooperative, nonprofit, local node, project) into a fresh directory from a YAML answer file: identity files and federation config, in hours. The walkup version of that promise — fork this repo, answer a guided interview in place — is not a working newcomer path yet. See Bootstrap status below.
+- **A template** — a config-driven cloning engine (`scripts/clone-framework.mjs`, shipped, automated tests, one real instance produced: bread-coop-os) generates a new organization (DAO, cooperative, nonprofit, local node, project) into a fresh directory from a YAML answer file: identity files and federation config, in hours. The walkup version of that promise — fork this repo, answer a guided interview in place — is not a working newcomer path yet. See Bootstrap status below.
 - **A standard** — a canonical file structure, a 14-registry data model, and EIP-4824/DAOstar-compliant machine-readable schemas, so organizations stop reinventing the same shapes and can actually interoperate.
 - **A live network hub** — the framework repo is itself a running org-os instance (self-hosting since 2026-04-24), coordinating a federation of 5 downstream instances with drift monitoring, pull-based migrations, and a skill-promotion pipeline. (`federation.yaml` declares 7 peers; 2 carry an explicit `note:` marking them non-instances — `dao-os`, a dev platform, and `openclaw`, an agent runtime — leaving 5 operational data instances.) Honest scope: today every instance is operated by the maintainer — a full-depth dogfood of the network shape. The first unaffiliated instance is the open milestone (see `DECISIONS.md` 2026-08-21 "External-validation milestone").
 
@@ -32,7 +32,7 @@ Not a SaaS product · not a central authority · not a single org's internal too
 
 ### Bootstrap status (canonical — full evidence; other mentions in this doc cite this)
 
-The config-driven cloning engine (`scripts/clone-framework.mjs`) is shipped, tested (4 automated tests), and has produced one real instance (bread-coop-os, 2026-05-16) — into a **new sibling directory**, not the forked repo itself.
+The config-driven cloning engine (`scripts/clone-framework.mjs`) is shipped, tested (automated tests), and has produced one real instance (bread-coop-os, 2026-05-16) — into a **new sibling directory**, not the forked repo itself.
 
 The walkup path a newcomer would actually reach for — fork this repo, run `npm run setup`, answer a guided interview in place — is not a working newcomer path. A 2026-08-21 clean-room test (persona: a 9-person worker co-op, docs-only) found it broken 7 Blocker-level ways: the interview asks nine undocumented prompts instead of the documented six and never touches the data registries (members, projects, channels, sources) it claims to cover; it cannot complete outside a real interactive terminal (exit 13, no diagnosable message); and — even hand-completed — its rewrite guards silently no-op against a populated fork, because this repo self-hosts and ships the maintainer's own live identity, members, projects, and RPC endpoints as the "template." A newcomer finishes "successfully" with the maintainer's data untouched, `generate:schemas` republishes it, and both `validate:schemas` and `validate:structure` report a full pass on the result. Full findings, ranked: `memory/reports/clean-room-bootstrap-2026-08-21.md`.
 
@@ -122,7 +122,7 @@ Supporting proof points for copy:
 | Data model & schemas | 14 registries, EIP-4824 generation, validators, selftest |
 | Skills system | 35 skills, promotion pipeline, cross-vendor SKILL.md format |
 | Federation protocol | federation.yaml, hub/instance sync, drift analysis, migrations |
-| Bootstrap engine | cloning engine (8-stage, non-interactive) — shipped, wired to `npm run clone:framework`, the recommended path per BOOTSTRAP.md; 4 automated tests, 1 acceptance instance (bread-coop-os, 2026-05-16). Guided interview (`npm run setup`) is a separate, in-place path — broken (7 Blockers). See Bootstrap status (§1). |
+| Bootstrap engine | cloning engine (8-stage, non-interactive) — shipped, wired to `npm run clone:framework`, the recommended path per BOOTSTRAP.md; automated tests, 1 acceptance instance (bread-coop-os, 2026-05-16). Guided interview (`npm run setup`) is a separate, in-place path — broken (7 Blockers). See Bootstrap status (§1). |
 | Vault safety | snapshots, audits, operator trunks, recovery runbook |
 
 **v0.5 constellation (from modules.yaml):**

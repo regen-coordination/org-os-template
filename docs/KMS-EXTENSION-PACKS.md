@@ -149,7 +149,7 @@ A pack has no way to change core schemas, the review axes, relationships or inva
 
 ```bash
 cd packages/org-os-kms
-node --test test/extensions.test.mjs test/packs-e2e.test.mjs   # 22 tests
+node --test test/extensions.test.mjs test/packs-e2e.test.mjs
 ```
 
 ## Not built

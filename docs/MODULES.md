@@ -59,8 +59,7 @@ it. (The maintainer's 2026-08-28 sweep of which instances could run `sync-upstre
 not reproducible from this repository.)
 
 Every check is a pure function over a snapshot and every side effect is injected, which is why
-the suite runs without a network: `tests/instance-doctor/` has 229 test cases, passing in the
-root `npm test` run of 2026-11-25.
+the suite, `tests/instance-doctor/`, runs without a network, in the root `npm test`.
 
 **Status.** `pilot` — built. The overlay sync was accepted end to end against one of the
 maintainer's instances, with the nine stages it had then
@@ -88,9 +87,9 @@ Radicle or workerd driver slots in without capability changes. All the meaning l
 wiring. Every answer carries provenance (the commit sha it was read from), and every read
 authorizes an observation before it fetches.
 
-**Status.** `pilot` — `packages/cloudflare-os-integration/` has 86 tests (`npm run
-test:cloudflare-os-integration`); on 2026-10-10 in a UTC+2 timezone 84 passed and the two
-`daysUntil` date tests failed, and all 86 passed with `TZ=UTC`. The verification against the live
+**Status.** `pilot` — `packages/cloudflare-os-integration/` has tests (`npm run
+test:cloudflare-os-integration`); on 2026-10-10 in a UTC+2 timezone the `daysUntil` date tests
+failed, and every test passed with `TZ=UTC`. The verification against the live
 GitHub API (a public hub and a private instance on a local Cloudflare OS stack) is recorded in
 [the runbook](integrations/cloudflare-os.md) and was not re-run for this page. The write path
 is not built: `proposeChange()` throws `M3 — not implemented` in both substrates, and a
@@ -380,7 +379,7 @@ by place and kind of work, with a trust tier).
 `extensions: [org-os-territory]`; its types are publish-opt-in. See [the territory
 pack](TERRITORY-PACK.md).
 
-**Status.** `pilot` — built, with 71 passing tests (`packages/org-os-territory/`), and not in
+**Status.** `pilot` — built, with tests (`packages/org-os-territory/`), and not in
 production: no instance uses it, and its demo data is illustrative.
 
 **Links:** [territory pack](TERRITORY-PACK.md) · [extension packs](KMS-EXTENSION-PACKS.md) ·

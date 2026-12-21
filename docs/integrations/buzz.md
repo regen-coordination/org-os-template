@@ -10,7 +10,7 @@ Nothing in the repository speaks Nostr. [`packages/buzz-integration/lib/buzz.mjs
 
 | Level | State |
 |---|---|
-| Built | Wrapper, three scripts and the session hooks exist; the 62 tests in `tests/buzz-integration/` pass on this branch (they use a stub binary, not a relay). |
+| Built | Wrapper, three scripts and the session hooks exist; the tests in `tests/buzz-integration/` run in the root `npm test` (they use a stub binary, not a relay). |
 | Verified against a live service | 2026-08-29, against a local relay (Block's `deploy/compose`, image `ghcr.io/block/buzz:main`) and the real `buzz` binary: `buzz:doctor` all four checks green (recorded in `HEARTBEAT.md`), `buzz:post` posted a digest, `buzz:read` read it back with its provenance trailer intact. The same day the same loop was re-verified against a Block-hosted community relay (the maintainer's), including a non-member being refused and a roster add admitting the agent. Every row of the CLI contract in `VERIFIED.md` was observed, not assumed. |
 | Not exercised | Exit codes 4 (other) and 5 (write conflict), which `buzz --help` documents. Owner delegation via `BUZZ_AUTH_TAG` (NIP-OA). A cross-machine agent join. A non-owner human joining by invite link. A post driven by a real `/close` on the second instance (its verification posts were made by hand). The hooks on the Hermes and Berd/Goose surfaces: they exist but have never fired from those tools. |
 | In production use | No. The acceptance is five consecutive real sessions where `/close` posts and `/initialize` reads with no manual intervention; the tracker in `HEARTBEAT.md` ("Buzz lane dogfood acceptance") stood at 0 of 5. |

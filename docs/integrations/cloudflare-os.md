@@ -14,7 +14,7 @@ The pieces:
 
 | Level | State |
 |---|---|
-| Built | The core, the adapter source and the gadget source. `npm run test:cloudflare-os-integration` runs 86 tests. On this branch, 84 pass and 2 fail: the two `daysUntil` tests are time-zone dependent (they pass with `TZ=UTC`). |
+| Built | The core, the adapter source and the gadget source. `npm run test:cloudflare-os-integration` runs its tests; the `daysUntil` ones are time-zone dependent (they pass with `TZ=UTC`). |
 | Verified against a live service | On a local Cloudflare OS stack (wrangler and workerd, upstream commit `1cb5e3d`, 2026-08-07), 2026-08-08 and 2026-08-09: `types:check` silent, the `GATEKEEPER_ORG_OS` binding present, `GET /gatekeeper/org-os/` returns 200, and the core read live GitHub data for a public hub (`get_registry` 13 projects, `get_page` rendered) and for a private instance (`get_registry` 27 projects, `get_federation` with 8 peers, `get_page` dashboard), each with a commit sha and `stale: false`. Separately, on 2026-08-09, a model provider was configured and its model list read live. |
 | Not verified | The workspace agent calling a capability in chat. Anything in a deployed workspace: no starter fork or deployment is recorded. The org-dashboard gadget installed in a workspace, and its `rpc.mjs` shim (see below). Exporting the gadget to a `.gadget` blueprint archive. The `NO_DEFAULT_CRED_INPUTS` and deploy-wizard behaviour for a credential-free gatekeeper on the upstream deploy path. |
 | In production use | No. |
