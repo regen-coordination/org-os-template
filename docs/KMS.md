@@ -4,7 +4,7 @@
 
 **Status:** `in-dev` (the vocabulary of [MODULES](MODULES.md)). The package is `org-os-kms` 0.2.0 since org-os 0.7.4, and its tests run (792, one skipped, all green on 2026-11-25); it is used by the maintainer's own instances and by no one else yet, so the operator experience beyond that is untested. Every command on this page was run against a scratch instance on this branch.
 
-The commands are a CLI, `packages/org-os-kms/src/cli.mjs`. It has no `--help`: an unknown verb (including `--help`) prints `{"error": "unknown verb: …"}` and exits 1. The verbs are `lifecycle`, `bridge`, `render`, `federate`, `promote`, `init`, `publish`, `ingest`, `export`, `validate`, and, since 0.2.0, `claims` and `certified`; each is described below or in [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). All take `--dir <instance>` (default `.`). Output is JSON on stdout.
+The commands are a CLI, `packages/org-os-kms/src/cli.mjs`. `--help` prints the verbs, one line each, and exits 0; with no verb it prints the same to standard error and exits 1; an unknown verb prints `{"error": "unknown verb: …"}` and exits 1. The verbs are `lifecycle`, `bridge`, `render`, `federate`, `promote`, `init`, `publish`, `ingest`, `export`, `validate`, `articles`, and, since 0.2.0, `claims` and `certified`; each is described below or in [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). All take `--dir <instance>` (default `.`). Output is JSON on stdout.
 
 ```bash
 node packages/org-os-kms/src/cli.mjs <verb> [subcommand] [--flag value]

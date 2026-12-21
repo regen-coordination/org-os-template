@@ -20,6 +20,7 @@ Fixed, in the repository; the library's published 0.3.0 file is not affected (th
   it; it lists the four a library needs, and a test clones the page's own example.
 - **`docs/KMS.md`'s steps for an existing instance work.** They said to vendor two packages, and `init` could not load; they
   name the four, and a test follows them.
+- `docs/KMS.md` says what `--help` does (it said there was none).
 
 ### The library's published file, @org-os/kms 0.3.0 (L4, not released)
 
