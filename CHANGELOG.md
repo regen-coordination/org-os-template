@@ -6,6 +6,15 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The library 0.3.1 (not released)
+
+Fixed, in the repository; the library's published 0.3.0 file is not affected (the starters and `docs/KMS.md` are not in it):
+
+- **The two starters' quickstarts run as `docs/KMS.md` writes them.** Both now begin with `npm ci` in the repository,
+  without which the clone does not start, and `starters/private.yaml` lists `org-os-federation-map`, without which
+  `render pages --preview` is refused. The test now follows each quickstart line for line, from a fresh copy of the
+  repository and with the library's own command; before, it ran the repository's command and passed where a reader's failed.
+
 ### The library's published file, @org-os/kms 0.3.0 (L4, not released)
 
 - **`npm run build:dist` in `packages/org-os-kms`** writes the library a reader can install, `@org-os/kms` 0.3.0: it asks

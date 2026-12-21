@@ -18,6 +18,7 @@ packages:
   org-os-kms: true
   atproto-core: true
   show-rule: true
+  org-os-federation-map: true   # draws the pages: render pages --preview
 
 kms:
   instance: "a-library"
