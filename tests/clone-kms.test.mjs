@@ -326,3 +326,20 @@ test("a public-side clone scaffolds a commented card for the group's shared note
     rmSync(v.dir, { recursive: true, force: true });
   }
 });
+
+// The pages' own words, tried as a reader would (p7D's 'THE FIVE, RULED', 21 Dec 2026).
+const page = (file) => readFileSync(path.resolve(__dirname, "..", "docs", file), "utf-8");
+
+test("docs/SETUP-PATHS.md's own example of a config with a kms block clones", () => {
+  const text = page("SETUP-PATHS.md").split("\n### An instance born as a knowledge system\n")[1];
+  const example = text?.match(/```yaml\n([\s\S]*?)```/);
+  assert.ok(example, "the section shows an example");
+  const { packages, kms } = yaml.load(example[1]);
+  const v = variant((c) => { c.packages = packages; c.kms = kms; });
+  const { dst, r } = clone(v.file);
+  try {
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(yaml.load(readFileSync(path.join(dst, "kms.yaml"), "utf-8")).instance, kms.instance);
+    assert.ok(existsSync(path.join(dst, "repos", kms.public_plane.instance, "kms.yaml")), "its public plane is beside it");
+  } finally { rmSync(dst, { recursive: true, force: true }); rmSync(v.dir, { recursive: true, force: true }); }
+});
