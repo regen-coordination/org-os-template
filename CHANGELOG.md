@@ -6,7 +6,7 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
-### The library 0.3.1 (not released)
+### The library's pages and starters, after 0.3.0
 
 Fixed, in the repository; the library's published 0.3.0 file is not affected (the starters and `docs/KMS.md` are not in it):
 
