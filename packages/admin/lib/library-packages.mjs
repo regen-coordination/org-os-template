@@ -4,9 +4,10 @@
 // (server/knowledge/kms.ts), and the tests lay a library out by it (tests/portal/fixture.ts). No other list is kept by
 // hand; tests/lib/library-packages.test.ts holds the four to it. Pure; no imports.
 
-/** What kms needs beside it to load: the framework it reads schemas through, and the shared AT Proto core it reads
- *  other accounts through. At line d this is kms's npm dependency list. @type {readonly string[]} */
-export const KMS_CLOSURE = Object.freeze(['toolkit-framework', 'org-os-kms', 'atproto-core'])
+/** What kms needs beside it to load: the framework it reads schemas through, the shared AT Proto core it reads other
+ *  accounts through, and the show rule its one matcher asks (src/show.mjs, from L3). At line d this is kms's npm
+ *  dependency list. @type {readonly string[]} */
+export const KMS_CLOSURE = Object.freeze(['toolkit-framework', 'org-os-kms', 'atproto-core', 'show-rule'])
 
 /** What every library vendors: kms and what it needs, and the map package its page model loads. @type {readonly string[]} */
 export const LIBRARY_PACKAGES = Object.freeze([...KMS_CLOSURE, 'org-os-federation-map'])

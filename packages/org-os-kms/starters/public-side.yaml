@@ -1,0 +1,29 @@
+# A library with a public side: a private canon, and beside it a public plane that publishes only what the canon
+# exports through its gate. Clone it with
+#   node scripts/clone-framework.mjs --target ../a-library --config packages/org-os-kms/starters/public-side.yaml
+# then follow "A library with a public side" in docs/KMS.md. Change the names below to your own.
+org:
+  name: "a-library"
+  tagline: "A library with a public side"
+  type: "PersonalNode"
+  short_description: "A group's library, private, with a public side for what it chooses to share."
+  emoji: "📚"
+  license: "MIT"
+
+operator:
+  name: "Ana Example"
+  email: "ana@example.invalid"
+
+packages:
+  toolkit-framework: true
+  org-os-kms: true
+  atproto-core: true
+  show-rule: true
+  org-os-needs-offers: true
+
+kms:
+  instance: "a-library"
+  extensions: [org-os-needs-offers]
+  public_plane:
+    instance: "a-library-public"
+    types_opt_in: [need]

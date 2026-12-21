@@ -1,0 +1,23 @@
+# A private library: knowledge kept for one group, published nowhere. Clone it with
+#   node scripts/clone-framework.mjs --target ../a-library --config packages/org-os-kms/starters/private.yaml
+# then follow "A private library" in docs/KMS.md. Change the names below to your own.
+org:
+  name: "a-library"
+  tagline: "A private library"
+  type: "PersonalNode"
+  short_description: "A group's private library: notes, sources and what they know, kept for the group."
+  emoji: "📚"
+  license: "MIT"
+
+operator:
+  name: "Ana Example"
+  email: "ana@example.invalid"
+
+packages:
+  toolkit-framework: true
+  org-os-kms: true
+  atproto-core: true
+  show-rule: true
+
+kms:
+  instance: "a-library"

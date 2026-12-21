@@ -9,6 +9,7 @@ import * as fw from '../src/framework.mjs';
 import { OPS } from '../src/ops.mjs';
 import { resetRegistryBindings } from '../src/bind.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'cat.regenerant.kb';
 function instance({ extensions, optIn = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-packs-'));
@@ -20,7 +21,7 @@ function instance({ extensions, optIn = [] } = {}) {
     writeFileSync(join(dir, 'data', 'kb', 'data-stream.yaml'), yaml.dump({ entries: {
       'unitats-de-paisatge': { title: 'Unitats de paisatge (shp)', type: 'data-stream', source_system: 'observatori-del-paisatge', access: 'download', trust: 'official', public_use: 'not-public-yet' } } }));
   }
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     ...(extensions ? { extensions } : {}),
     publish: { base_url: 'https://t.example', ...(optIn.length ? { types_opt_in: optIn } : {}) },
     atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
@@ -52,7 +53,9 @@ test('NO PACK: publish produces the core surface and nothing else; pack types ar
 
 test('PACK, NOT OPTED IN: the pack loads and bridges, but its types do not publish', async () => {
   const dir = instance({ extensions: ['org-os-territory'] }); const log = [];
-  const b = OPS.bridge.run({ dir, config: (await import('../src/config.mjs')).loadKmsConfig(dir) });
+  // L2 item 8: in a plane rows follow the publish selection, which leaves out a pack type not opted in; the rows of every
+  // bound type are written where the library keeps them all, as a private library (or its canon) does.
+  const b = await OPS.bridge.run({ dir, config: { ...(await import('../src/config.mjs')).loadKmsConfig(dir), planes: undefined } });
   assert.equal(b.ok, true, JSON.stringify(b.report));
   assert.match(readFileSync(join(dir, 'data', 'territorial-units.yaml'), 'utf8'), /Plana de Vic/);
   assert.match(readFileSync(join(dir, 'data', 'data-streams.yaml'), 'utf8'), /Unitats de paisatge/);

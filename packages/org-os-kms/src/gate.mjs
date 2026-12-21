@@ -5,10 +5,14 @@ import { slugFromRef } from './manifest.mjs';
 import * as fw from './framework.mjs';
 import { packPublishRules } from './pack-publish.mjs';
 import { visibilityFloor } from './visibility.mjs';
-import { claimFloor } from './claims.mjs';
+import { claimFloor, publicRecordOf } from './claims.mjs';
+import { configuredFields } from './atproto/standard-site.mjs';
+import { stewardsFor } from './stewards.mjs';
 import { unreviewedFloor } from './unreviewed.mjs';
 import { planeRole } from './planes/role.mjs';
 import { canonControl, applyCanonGate, CanonControlError } from './planes/canon-gate.mjs';
+import { showContextFor, mayShow } from './show.mjs';
+import { stripPrivateDeep } from './planes/write-published-kb.mjs';
 
 export async function loadInstanceGate(dir, config) {
   const rel = config.publish?.gate;
@@ -47,7 +51,7 @@ export function applyGate(gate, items, ctx) {
  * CanonControlError (code 'CANON_CONTROL_DATA'), so nothing is called public. A canon or a public plane gets no `canonGate`.
  * → { candidates, rejected, gated, withheld, canonGate? } (gated: an instance gate ran; candidates are what passed)
  */
-export async function selectPublic({ dir, config, all }) {
+export async function selectPublic({ dir, config, all, names }) {
   const types = fw.publishableTypes(config);
   const eligible = all.filter(({ schema, object }) => fw.isPublishable(object, { schema, types }));
   const declared = (schema) => { const r = packPublishRules(schema); return !r || Boolean(r.publish_requires && r.public_fields); };
@@ -80,7 +84,28 @@ export async function selectPublic({ dir, config, all }) {
   }
   const extra = canonGate ? { canonGate } : {};
   const gate = await loadInstanceGate(dir, config);
-  if (!gate) return { candidates: floor, rejected: unreviewed, gated: false, withheld, ...extra };
-  const { passed, rejected } = applyGate(gate, floor, buildGateContext(all));
-  return { candidates: passed, rejected: [...unreviewed, ...rejected], gated: true, withheld, ...extra };
+  const gated = gate ? applyGate(gate, floor, buildGateContext(all)) : { passed: floor, rejected: [] };
+  // The one matcher, asked last (src/show.mjs): what it keeps back is counted in `kept` by reason; `names` says where no
+  // people file was read here. A people file named and not read refuses: nobody could tell what it would keep back.
+  // `names`: a portal's own allow and deny, from the Hub's portal build alone; every other caller passes none.
+  const show = showContextFor(dir, config, all.map((it) => it.object), names ?? {});
+  if (show.problem) throw Object.assign(new Error(show.problem), { code: 'PEOPLE_FILE' });
+  // The leave-off list refuses where things leave: in a public plane (its publish, and the bridge's pages and rows that read
+  // this selection). A canon or a private library publishes nothing; its preview is the steward's own view, which draws
+  // without a list, and its export reads the list itself (src/show.mjs exportShowContext).
+  if (show.leaveOffProblem && planeRole(config) === 'public') throw Object.assign(new Error(show.leaveOffProblem), { code: 'LEAVE_OFF' });
+  const kept = []; const candidates = [];
+  // Names are read in every string of what goes out (lead A): the one 'what goes out' (LIB5 K2, publicRecordOf), with the
+  // fields standard.site's settings name added (its documents and the pages carry them), without private fields.
+  const stewards = stewardsFor(config, all);
+  const goesOut = (it) => stripPrivateDeep(publicRecordOf(it.object, { schema: it.schema, publisher: config.publish?.claim_publisher, keep: configuredFields(it.schema, config.atproto?.standard_site), stewards }).view);
+  for (const it of gated.passed) { const why = mayShow(it.object, show, goesOut(it)); if (why) kept.push({ slug: slugFromRef(it.ref), schema: it.schema, reason: why }); else candidates.push(it); }
+  const shown = { kept, ...(show.line ? { names: show.line } : {}), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}), ...(show.leaveOffNone !== undefined ? { leave_off_none: show.leaveOffNone } : {}) };
+  // Outside a public plane the leave-off problem is not refused here: a caller whose output leaves (the Hub's portal build)
+  // reads it and refuses there (LIB5 K1); a preview says it.
+  const result = { candidates, rejected: [...unreviewed, ...gated.rejected], gated: Boolean(gate), withheld, ...extra, ...shown, ...(show.leaveOffProblem ? { leave_off_problem: show.leaveOffProblem } : {}) };
+  // The finder goes with the selection for what is written from it (the two .well-known files, L3 point 7), and never
+  // into a report: not enumerable.
+  Object.defineProperty(result, 'finder', { value: show.finder ?? null, enumerable: false });
+  return result;
 }

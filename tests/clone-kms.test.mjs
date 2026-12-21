@@ -169,6 +169,13 @@ test("a freshly cloned pair exports and re-gates cleanly: nothing to publish, no
   try {
     assert.equal(r.status, 0, r.stderr);
     const run = (verb) => spawnSync("node", [cli, verb, "--dir", dst], { encoding: "utf-8" });
+    // The one matcher (L3) reads the canon's people file at export: the clone scaffolds an empty one in the canon, named in
+    // its kms.yaml, and none in the plane's folder (a plane is a public repository).
+    assert.equal(yaml.load(readFileSync(path.join(dst, "kms.yaml"), "utf-8")).portal.people, "people.yaml");
+    assert.deepEqual(yaml.load(readFileSync(path.join(dst, "people.yaml"), "utf-8")), { people: [] });
+    const planeDir = path.join(dst, "repos", "test-commons-publico");
+    assert.equal(existsSync(path.join(planeDir, "people.yaml")), false);
+    assert.equal(yaml.load(readFileSync(path.join(planeDir, "kms.yaml"), "utf-8")).portal, undefined);
     const exported = run("export");
     assert.equal(exported.status, 0, exported.stderr + exported.stdout);
     assert.deepEqual(JSON.parse(exported.stdout).written, []);
@@ -270,5 +277,52 @@ test("a new library leaves added files and drafts out of git; an instance with n
     assert.doesNotMatch(readFileSync(path.join(plain.dst, ".gitignore"), "utf-8"), /^\/sources\//m);
   } finally {
     for (const d of [lib.dst, plain.dst]) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+// The public-side clone scaffolds a card for the group's own shared notes, commented (L4; p7D, "THE PLANE AND A PACK'S
+// FIELDS, RULED", finding 1): the newcomer takes the "# " off a few lines instead of learning a card's shape first. Until
+// it is uncommented, nothing of the group's own goes; once it is, a need under it goes with what the pack lists of it.
+test("a public-side clone scaffolds a commented card for the group's shared notes; until it is uncommented nothing of them goes", () => {
+  const v = withPlane((c) => {
+    c.packages["org-os-needs-offers"] = true;
+    c.kms.extensions = ["org-os-needs-offers"];
+    c.kms.public_plane.types_opt_in = ["need"];
+  });
+  const { dst, r } = clone(v.file);
+  try {
+    assert.equal(r.status, 0, r.stderr);
+    const cardsPath = path.join(dst, "data", "kb", "source-system.yaml");
+    const text = readFileSync(cardsPath, "utf-8");
+    // Commented: the canon's store holds its own card only.
+    assert.deepEqual(Object.keys(yaml.load(text).entries), ["test-commons"]);
+    const lines = text.split("\n");
+    const at = lines.indexOf("  # test-commons-shared:");
+    assert.ok(at > 0, `the commented card is in the file:\n${text}`);
+    assert.ok(lines.slice(0, at).some((l) => l.startsWith("  # ") && l.includes("repos/test-commons-shared/")), "a comment above it says what it is for");
+    // A need of the group's own, under that folder.
+    writeFileSync(path.join(dst, "data", "kb", "need.yaml"), yaml.dump({ entries: { shelves: {
+      title: "Shelves for the seed library", subject: "shelves", category: "Tools and tech", text: "Two or three sturdy shelves.",
+      status: "open", visibility: "public", public_use: "ok-with-caveat", maturity: "reviewed", last_reviewed: "2026-12-19",
+      source_lineage: "repos/test-commons-shared/needs.md", contact_route: "ask at the Thursday market stall" } } }));
+    const exportOnce = () => spawnSync("node", [cli, "export", "--dir", dst], { encoding: "utf-8" });
+    const before = exportOnce();
+    assert.equal(before.status, 0, before.stderr + before.stdout);
+    assert.deepEqual(JSON.parse(before.stdout).written, [], "the card still commented: nothing of the group's own goes");
+    // Take the "# " off the card's own lines (from its name to the end of the block).
+    for (let i = at; i < lines.length && lines[i].startsWith("  # "); i++) lines[i] = "  " + lines[i].slice(4);
+    writeFileSync(cardsPath, lines.join("\n"));
+    const card = yaml.load(readFileSync(cardsPath, "utf-8")).entries["test-commons-shared"];
+    assert.equal(card.public_use, "ok-with-caveat");
+    assert.deepEqual(card.origin_prefixes, ["repos/test-commons-shared/"]);
+    const after = exportOnce();
+    assert.equal(after.status, 0, after.stderr + after.stdout);
+    assert.deepEqual(JSON.parse(after.stdout).written, ["data/kb/need.yaml"]);
+    const sent = readFileSync(path.join(dst, "repos", "test-commons-publico", "data", "kb", "need.yaml"), "utf-8");
+    assert.ok(sent.includes("Two or three sturdy shelves."), "the need's text goes");
+    assert.ok(!sent.includes("Thursday market"), "its contact_route stays home");
+  } finally {
+    rmSync(dst, { recursive: true, force: true });
+    rmSync(v.dir, { recursive: true, force: true });
   }
 });

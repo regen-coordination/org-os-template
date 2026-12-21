@@ -22,7 +22,7 @@ function instance(publish = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-r4-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), yaml.dump({ entries: rows }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], stewards: ['Plain Steward Org'], claim_publisher: 'ReFi DAO', ...publish } }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://t.example', types_opt_in: ['source-system'], stewards: ['Plain Steward Org'], claim_publisher: 'ReFi DAO', ...publish } }));
   return dir;
 }
 const sourcesOf = (dir) => JSON.parse(readFileSync(join(dir, 'public', '.well-known', 'knowledge.json'), 'utf8')).sources;
@@ -45,7 +45,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { loadKmsConfig } from '../src/config.mjs';
 
 const SUBJECT = 'at://did:plc:nodeaaaaaaaaaaaaaaaaaaaa/org.hypercerts.claim.activity/3abc';
-const sig = (extra) => ({ title: 'A claimed update', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat', update_text: 'The node planted seedlings.', certified_subject: SUBJECT,
+const sig = (extra) => ({ title: 'A claimed update', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat', maturity: 'reviewed', last_reviewed: '2026-01-10', update_text: 'The node planted seedlings.', certified_subject: SUBJECT,
   claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19', ...extra });
 function certInstance(signals, publish = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-r4c-'));
@@ -77,6 +77,7 @@ test('sweep certified drafts: with publish.claims off, or no publisher, a consen
 import { claimFloor, CLAIMABLE_SCHEMAS, claimSchemaReason } from '../src/claims.mjs';
 import { planPublish } from '../src/atproto/publish.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 test('track is not a claimable schema: the floor refuses it with a reason naming it, and a track claim with a person in audience is withheld by the plan', () => {
   assert.equal(CLAIMABLE_SCHEMAS.has('track'), false);
   const claim = { id: 'c-track', type: 'track', title: 'A track', audience: 'Pat Quill', public_use: 'ok-with-caveat', claim_for: 'https://node-a.example', claim_status: 'claimed', consent_atproto: '2026-11-19' };

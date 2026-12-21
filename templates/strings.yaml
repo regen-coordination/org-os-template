@@ -14,3 +14,5 @@ gitignore_comment: "# Untracked scratch, drafts and handoffs (instance conventio
 genesis_commit: "chore: bootstrap from org-os framework (genesis)"
 public_plane_commit: "chore: public plane scaffolded by org-os clone-framework (genesis)"
 public_plane_return_path: "unset — say where corrections go before the first publication"
+shared_notes_card: "Your group's own shared notes: what sits under {{ prefix }} goes to the public plane only under a card that clears it. To let it go, with its caveat, take the \"# \" off the start of each line of the card below. Until then nothing of it goes."
+shared_notes_title: "{{ org.name }} shared notes"

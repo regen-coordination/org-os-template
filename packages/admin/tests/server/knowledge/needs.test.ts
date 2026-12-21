@@ -1,7 +1,7 @@
 // What a library needs is brought when it is opened, not by the person (the no-developer round, L1; lf-work-os spec
 // 2026-11-29-library-no-terminal-design §3): the packages its knowledge system imports, copied from the Hub's own. No
 // network, no scripts, no tracked file, nothing that is there touched. Every test has its own git settings and folders.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,8 +57,10 @@ describe('bringing it', () => {
     expect(readFileSync(join(dir, 'package-lock.json'), 'utf8')).toBe(lock)
     expect(kmsReadSrc(dir)).toBe(join(dir, 'packages/org-os-kms/src'))
     expect((await readKnowledge(dir, { now: '2026-11-29T12:00:00Z' })).configured).toBe(true)
-    // Its own CLI, in its own process: nothing of the Hub's is in the way.
-    execFileSync(process.execPath, [join(dir, 'packages/org-os-kms/src/cli.mjs'), 'publish', '--dry'], { cwd: dir, stdio: 'pipe', env: { PATH: process.env.PATH ?? '' } })
+    // Its own CLI, in its own process: nothing of the Hub's is in the way. A new library is private and publishes nothing itself
+    // (LIBRARY.md section 2), so its own dry publish answers with that refusal, read here from its own copy.
+    const dry = spawnSync(process.execPath, [join(dir, 'packages/org-os-kms/src/cli.mjs'), 'publish', '--dry'], { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } })
+    expect(dry.stdout, dry.stderr).toContain('"refused": "private-library"')
     // Copies, not links: the Hub can be moved or updated without the library noticing. Nothing half made is left.
     for (const name of ['js-yaml', 'argparse']) expect(lstatSync(join(dir, 'node_modules', name)).isSymbolicLink()).toBe(false)
     expect(readdirSync(join(dir, 'node_modules')).sort()).toEqual(['argparse', 'js-yaml'])

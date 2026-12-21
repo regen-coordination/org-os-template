@@ -15,6 +15,8 @@ import { claimFloor, reconcileClaims, normalizeUrl, isDate } from '../src/claims
 import { planPublish } from '../src/atproto/publish.mjs';
 import { dispatch } from '../src/cli.mjs';
 
+import { withEmptyLeaveOff } from './planes/helpers.mjs';
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.example.kb';
 const NODE_DID = 'did:plc:nodeaaaaaaaaaaaaaaaaaaaa';
 const OTHER_DID = 'did:plc:otherbbbbbbbbbbbbbbbbbbb';
@@ -40,7 +42,8 @@ const fakeClient = (log) => () => ({
   async deleteRecord(op) { log.push(['del', op.collection, op.rkey]); },
 });
 const deps = (log) => ({ createClient: fakeClient(log), env: { ATPROTO_APP_PASSWORD: 'pw' } });
-const publish = (dir, log, flags = { apply: true }) => OPS.publish.run({ dir, flags, deps: deps(log) });
+// The store is a private library (reconcile runs there); publish reads it as a public plane on its own, as after an export.
+const publish = (dir, log, flags = { apply: true }) => OPS.publish.run({ dir, config: { ...loadKmsConfig(dir), planes: SOLO_PLANE }, flags, deps: deps(log) });
 const puts = (log) => log.filter((l) => l[0] === 'put');
 
 // An ingested record of the node itself: what a connector stores (sourceUri names the origin record).
@@ -209,7 +212,8 @@ test('reconcile refuses in a public plane (it holds only what its canon exported
 // ---- supersede -> publish ----
 
 test('after reconcile, publish deletes the claim from ReFi DAO\'s repo via the manifest and leaves the rest', async () => {
-  const dir = instance({ entries: { 'node-a': claimOrg({ claim_node_did: NODE_DID }), 'node-a-own': own(), plain: { title: 'Plain', type: 'organization', public_use: 'ok-with-caveat' } } });
+  // The node's own record came from its account: an empty leave-off list is named (L3 point 4); the list is not under test.
+  const dir = withEmptyLeaveOff(instance({ entries: { 'node-a': claimOrg({ claim_node_did: NODE_DID }), 'node-a-own': own(), plain: { title: 'Plain', type: 'organization', public_use: 'ok-with-caveat' } } }));
   const log = []; const first = await publish(dir, log);
   assert.equal(first.ok, true, JSON.stringify(first.report));
   assert.deepEqual(puts(log).map((p) => p[3].title).sort(), ['Node A', 'Plain']);
@@ -229,7 +233,7 @@ test('a superseded claim of a shared type is deleted from the shared collection,
 });
 
 test('mass-delete guard, op level: superseding the last published claim is refused loudly, deletes nothing, and the report names the guard', async () => {
-  const dir = instance({ entries: { 'node-a': claimOrg({ claim_node_did: NODE_DID }), 'node-a-own': own() } });
+  const dir = withEmptyLeaveOff(instance({ entries: { 'node-a': claimOrg({ claim_node_did: NODE_DID }), 'node-a-own': own() } }));
   const log = []; const first = await publish(dir, log);
   assert.equal(first.ok, true, JSON.stringify(first.report)); assert.equal(puts(log).length, 1);
   await reconcileClaims({ dir, config: loadKmsConfig(dir) });

@@ -23,7 +23,7 @@ const manifest = { version: 1, objects: {} };
 async function staticJson(object) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-claim-static-'));
   mkdirSync(join(dir, '.well-known'));
-  await writeStaticSurface({ dir, items: [item(object)], manifest, config });
+  await writeStaticSurface({ finder: null, dir, items: [item(object)], manifest, config });
   return JSON.parse(readFileSync(join(dir, 'public', 'api', 'organization', 'claim-1.json'), 'utf8'));
 }
 const model = (object) => buildCommons({ items: [item(object)], manifest, config, now: '2026-11-20T00:00:00Z', mode: 'public' });

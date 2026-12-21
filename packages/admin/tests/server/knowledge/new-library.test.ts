@@ -28,6 +28,7 @@ function ownCopy(framework: string, installed: boolean): string {
   write('packages/org-os-kms/src/framework.mjs', framework)
   write('packages/toolkit-framework/src/index.mjs', '')
   write('packages/atproto-core/src/reader.mjs', '')
+  write('packages/show-rule/src/index.mjs', '') // a library vendors the show rule (L3, KMS_CLOSURE)
   if (installed) {
     write('node_modules/js-yaml/package.json', '{ "name": "js-yaml", "version": "4.1.0", "main": "index.js" }')
     write('node_modules/js-yaml/index.js', 'module.exports = {}')

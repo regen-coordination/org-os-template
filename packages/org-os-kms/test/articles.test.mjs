@@ -12,6 +12,7 @@ import { writeStaticSurface } from '../src/static/surface.mjs';
 import { toDocument } from '../src/atproto/standard-site.mjs';
 import { buildCommons } from '../src/pages/model.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const BASE = { name: 'A group', base_url: 'https://group.example', articles: 'posts', page: 'https://group.example/{slug}/', include: { status: 'published' } };
 const put = (dir, files) => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } };
 const post = (lines, body = 'The article itself.') => `---\n${lines.join('\n')}\n---\n\n${body}\n`;
@@ -20,12 +21,13 @@ const ONE = post(['title: Soil first', 'description: Why soil comes first.', 'st
 const made = [];
 const folder = (name) => { const dir = mkdtempSync(join(tmpdir(), name)); made.push(dir); return dir; };
 after(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
-/** A folder with articles.yaml (JSON is YAML) and posts. */
+/** A folder with articles.yaml (JSON is YAML), a kms.yaml that makes it a public plane, and posts. */
 function site(posts = { 'soil.md': ONE }, config = {}, more = {}) {
   const dir = folder('kms-articles-');
   const all = { ...BASE, ...config };
   for (const k of Object.keys(all)) if (all[k] === undefined) delete all[k];
-  put(dir, { 'articles.yaml': JSON.stringify(all), ...Object.fromEntries(Object.entries(posts).map(([p, t]) => [`posts/${p}`, t])), ...more });
+  // articles runs only in a public plane (LIBRARY.md section 2): the folder is one on its own, unless a test writes its own kms.yaml.
+  put(dir, { 'articles.yaml': JSON.stringify(all), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', planes: SOLO_PLANE }), ...Object.fromEntries(Object.entries(posts).map(([p, t]) => [`posts/${p}`, t])), ...more });
   return dir;
 }
 const run = (dir, o = {}) => writeArticles({ dir, outDir: 'dist', ...o });
@@ -222,7 +224,7 @@ async function written() {
 test('a note outside the articles path loses its authors, with the same articles.yaml beside it', async () => {
   const item = await written();
   const dir = folder('kms-articles-library-');
-  put(dir, { 'articles.yaml': JSON.stringify({ ...BASE, authors: 'as-written' }), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', publish: { base_url: 'https://group.example' } }), 'data/kb/resource.yaml': JSON.stringify({ schema_version: '1.0', entries: { a: item.object } }) });
+  put(dir, { 'articles.yaml': JSON.stringify({ ...BASE, authors: 'as-written' }), 'kms.yaml': JSON.stringify({ instance: 'a-group', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://group.example' } }), 'data/kb/resource.yaml': JSON.stringify({ schema_version: '1.0', entries: { a: item.object } }) });
   const r = await OPS.publish.run({ dir, flags: {}, deps: { env: {} } });
   assert.notEqual(r?.ok, false, JSON.stringify(r));
   assert.equal(json2(dir, 'public/api/resource.json').items[0].title, 'Soil', 'the note itself goes out');
@@ -231,7 +233,7 @@ test('a note outside the articles path loses its authors, with the same articles
 test('what is private stays home even where a caller keeps it', async () => {
   const { object } = await written(); const dir = folder('kms-articles-keep-');
   const homeOnly = Object.fromEntries(fw.PRIVATE_FIELDS.map((k) => [k, `HOME ${k}`]));
-  await writeStaticSurface({ dir, items: [{ schema: 'resource', ref: 'x#a', object: { ...object, ...homeOnly } }], allItems: [], manifest: { objects: {} }, config: { instance: 'g', publish: { base_url: 'https://group.example' } }, keep: ['authors', ...fw.PRIVATE_FIELDS] });
+  await writeStaticSurface({ finder: null, dir, items: [{ schema: 'resource', ref: 'x#a', object: { ...object, ...homeOnly } }], allItems: [], manifest: { objects: {} }, config: { instance: 'g', publish: { base_url: 'https://group.example' } }, keep: ['authors', ...fw.PRIVATE_FIELDS] });
   assert.deepEqual(json2(dir, 'public/api/resource.json').items[0].authors, ['Invented Person']);
   assert.doesNotMatch(everyFile(dir, 'public'), /HOME /);
 });

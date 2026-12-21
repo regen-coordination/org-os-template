@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dryRead, previewEntry, publishPlan } from '../../../server/knowledge/gate.ts'
-import { FIXTURE_NOW, makeKmsInstance, type FixtureInstance } from './fixture.ts'
+import { FIXTURE_NOW, makeKmsInstance, withEmptyLeaveOff, type FixtureInstance } from './fixture.ts'
 
 let instance: FixtureInstance | null = null
 afterEach(() => { instance?.cleanup(); instance = null })
@@ -51,9 +51,12 @@ describe('publishPlan — whether a run from here would send', () => {
   })
 })
 
+// publish is offered only in a public plane (L2 item 5): what a run would do is read in a library that is one on its own.
+const asPlane = (dir: string) => writeFileSync(join(dir, 'kms.yaml'), `${readFileSync(join(dir, 'kms.yaml'), 'utf8')}planes:\n  role: public\n  canon: example-dao\n  regate: false\n`)
+
 describe('publishPlan — what a run would do, and the command that does it', () => {
   it('counts what joins, what stays and what leaves, against the manifest', async () => {
-    instance = makeKmsInstance()
+    instance = makeKmsInstance(); asPlane(instance.dir); withEmptyLeaveOff(instance.dir)
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.ok).toBe(true)
     expect(plan.refused).toBeNull()
@@ -84,7 +87,7 @@ describe('publishPlan — what a run would do, and the command that does it', ()
   })
 
   it('refuses where kms refuses: the record of what is published is another account’s', async () => {
-    instance = makeKmsInstance()
+    instance = makeKmsInstance(); asPlane(instance.dir); withEmptyLeaveOff(instance.dir)
     const kms = join(instance.dir, 'kms.yaml')
     writeFileSync(kms, readFileSync(kms, 'utf8').replaceAll('did:plc:exampledao', 'did:plc:othername'))
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
@@ -93,14 +96,24 @@ describe('publishPlan — what a run would do, and the command that does it', ()
     expect(plan.refused).toContain('did:plc:othername')
   })
 
+  // L3 point 4: the fixture holds a record of a peer's; a plane naming no leave-off list is refused in kms's own sentence,
+  // as a refusal of the plan, never as a rule that could not be read.
+  it('refuses where kms refuses: a plane holding a peer\'s record and naming no leave-off list', async () => {
+    instance = makeKmsInstance(); asPlane(instance.dir)
+    const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
+    expect(plan.ok).toBe(false)
+    expect(plan.refused).toMatch(/names no leave-off list/)
+    expect(plan.refused).not.toMatch(/publish\.gate/)
+  })
+
   it('refuses where kms refuses: a canon publishes nothing itself', async () => {
     instance = makeKmsInstance()
     const { appendFileSync } = await import('node:fs')
     appendFileSync(`${instance.dir}/kms.yaml`, 'planes:\n  public:\n    instance: example-dao-public\n')
     const plan = await publishPlan(instance.dir, { now: FIXTURE_NOW })
     expect(plan.ok).toBe(false)
-    expect(plan.refused).toContain('this instance is a canon')
-    expect(plan.refused).toContain('example-dao-public')
+    // the sequence in plain words, not kms's sentence with its commands (L2 item 5)
+    expect(plan.refused).toBe('This library is a canon, so it is not published from here. To publish it, export it into its public plane (example-dao-public), then publish from the plane.')
   })
 })
 

@@ -8,10 +8,15 @@ export const MEMBERS_ONLY = 'Sign in to see this: it is for members only.';
 
 /** The records a page may draw, and no others: the network's own, an organisation's Certified profile, an update, and a
  *  commons' note of the six kinds about knowledge. A collection that is not here gives nothing, whatever it holds. */
-const NOTE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.kb\.(encyclopediaEntry|claimEvidence|conceptLineage|resource|signal|optionEntry)$/
+/** The six note kinds a portal draws, as a record's collection names them. */
+export const NOTE_KINDS = Object.freeze(['encyclopediaEntry', 'claimEvidence', 'conceptLineage', 'resource', 'signal', 'optionEntry'])
+const NOTE = new RegExp(`^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*\\.kb\\.(${NOTE_KINDS.join('|')})$`)
 const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
 /** @param {string} collection @returns {boolean} */
 export const isNote = (collection) => NOTE.test(collection)
+/** One of the six note kinds, named as a record's collection names it or as a library's schema does (kebab case).
+ *  @param {unknown} kind @returns {boolean} */
+export const isNoteKind = (kind) => typeof kind === 'string' && NOTE_KINDS.includes(kind.replace(/-([a-z])/g, (_, c) => c.toUpperCase()))
 /** @param {string} collection @returns {boolean} */
 export const mayDraw = (collection) => ONE.has(collection) || isNote(collection)
 /** What a members' board may draw from a space (8 Dec 2026): needs, offers and notes. Never a profile, a tie between groups, a

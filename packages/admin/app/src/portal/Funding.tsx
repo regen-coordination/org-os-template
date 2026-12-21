@@ -4,7 +4,7 @@ import { GroupHead } from './GroupHead.tsx'
 import { RecordRow, RecordRows, rowMark, useOpenFromHash } from './RecordRow.tsx'
 import { RefName } from './Organisations.tsx'
 import { PersonName, RowName, statusMark } from './Projects.tsx'
-import { callState, jointRows, portalDate, type PortalFund, type PortalModel, type PortalOpportunity, type PortalProject, type PortalProposal } from './portal.ts'
+import { callState, homeRefOf, homeWords, jointRows, portalDate, type PortalFund, type PortalModel, type PortalOpportunity, type PortalProject, type PortalProposal } from './portal.ts'
 
 const slugOf = (id: string) => id.slice(id.indexOf('/') + 1)
 
@@ -39,20 +39,20 @@ function People({ p, members, inRow = false }: { p: PortalProposal; members: boo
  *  opened, its record in short, with its links (a summary holds no link: it is the row's own control). It sits at its own
  *  anchor (`joint-<slug>`; the project's own row is in the rim radial's panel). In the members' preview, its one mark. */
 function JointProject({ p, anchors, members }: { p: PortalProject; anchors: Set<string>; members: boolean }) {
-  const home = 'independent' in p.home ? null : p.home
+  const home = homeRefOf(p.home)
   return (
     <RecordRow id={`joint-${p.slug}`} kind="project" title={p.name}
       sub={<>
         {p.line && <span>{p.line}</span>}
         <span>{p.lead ? <>led by <RowName person={p.lead} members={members} /></> : 'no lead named'}</span>
-        <span>home: {p.home.name}</span>
+        {homeWords(p.home) && <span>home: {homeWords(p.home)}</span>}
       </>}
       mark={rowMark(members, p.confirmed, 'lead', p.lead)}
       end={statusMark(p.status)}>
       <div className="portal-rec">
         {p.line && <p className="portal-rec-line">{p.line}</p>}
         <FieldTable label={`${p.name}, its record`}>
-          <FieldRow label="Home">{home ? <RefName to={home} anchors={anchors} /> : p.home.name}</FieldRow>
+          {homeWords(p.home) && <FieldRow label="Home">{home ? <RefName to={home} anchors={anchors} /> : homeWords(p.home)}</FieldRow>}
           <FieldRow label="Lead">{p.lead ? <PersonName person={p.lead} members={members} /> : <span className="portal-faint">no lead named</span>}</FieldRow>
           <FieldRow label="Status">{statusMark(p.status)}</FieldRow>
           {(p.links.length > 0 || p.weave) && (

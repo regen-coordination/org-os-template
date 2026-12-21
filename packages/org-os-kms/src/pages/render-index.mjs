@@ -153,7 +153,7 @@ function navLinks({ up, kinds, kind, total, mapHref, apiHref, preview, did, ids 
 // (crumbs html, trailing tools html), the phone bar and menu sheet (<760), the preview band, `main` (html, holding
 // <main id="main">), the live region and the ⌘K palette. `current` is the schema whose kind link is current (null:
 // Commons). Exported for the knowledge page (render-entry.mjs), which wears the same frame.
-export function frame({ instance, did, kinds, total, up, current = null, preview, map, crumbs, tools = '', where, main, skip, api = true }) {
+export function frame({ instance, did, kinds, total, up, current = null, preview, map, crumbs, tools = '', where, main, skip, api = true, note = null }) {
   const apiHref = api ? `${up}api/index.json` : null;
   const nav = (ids) => navLinks({ up, kinds, kind: current, total, mapHref: map, apiHref, preview, did, ids });
   const side = `<nav class="side" aria-label="Commons">`
@@ -182,7 +182,7 @@ export function frame({ instance, did, kinds, total, up, current = null, preview
     + `<script type="application/json" id="kms-pal">${json(cfg)}</script>`;
 
   return `<a class="skip" href="#main">${esc(skip)}</a>`
-    + `<div class="hf">${side}<div class="mainc">${top}${ptop}${preview ? band({ html: BAND }) : ''}`
+    + `<div class="hf">${side}<div class="mainc">${top}${ptop}${preview ? band({ html: BAND }) : ''}${preview ? [].concat(note ?? []).filter(Boolean).map((n) => band({ html: esc(n) })).join('') : ''}`
     + `${main}`
     + `</div></div>${sheet}<p class="sr-only" id="live" aria-live="polite"></p>${pal}`;
 }
@@ -259,6 +259,8 @@ export function renderIndex(commons, { kind = null, preview = false, fonts = 'ho
 
   const bodyHtml = frame({
     instance, did: commons.did, kinds, total: entries.length, up, current: kind, preview, map, crumbs, where, api: withApi,
+    // The steward's own view says what the leave-off list did, on the index only (src/show.mjs previewLeaveOffNote).
+    note: preview && !kind ? [commons.leaveOffNote, commons.keptNote].filter(Boolean) : null,
     tools: now ? `Updated ${time(now, now)}` : '', skip: 'Skip to the entries',
     main: `<main id="main"><div class="content">${head}<section class="idx" aria-labelledby="h-entries"><h2 class="sr-only" id="h-entries">Entries</h2>${views}</section></div></main>`,
   });
@@ -267,6 +269,7 @@ export function renderIndex(commons, { kind = null, preview = false, fonts = 'ho
   return page({
     title, groups: ['base', 'atoms', 'rows'], extraCss: [FRAME_CSS()], ...fontOpts(fonts, up),
     icons: ['file', 'x', 'search', 'list', 'map', ...kinds.map((k) => k.glyph)], body: bodyHtml, script: `(${client})();`,
+    noindex: Boolean(preview), // a preview asks not to be indexed (LIBRARY.md section 3, row 2)
   });
 }
 

@@ -14,16 +14,17 @@ import yaml from 'js-yaml';
 import { runLifecycle } from '../src/executor.mjs';
 import { initInstance } from '../src/framework.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const CLI = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 const ATPROTO = { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.regencoordination.kb' };
-const REVIEWED = { title: 'Reviewed', type: 'resource', public_use: 'reviewed-for-explanation', maturity: 'reviewed' };
+const REVIEWED = { title: 'Reviewed', type: 'resource', public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-01-10' };
 
-/** A new library, as `init` leaves it, with more settings and entries. */
+/** A new library, as `init` leaves it, with more settings and entries; a public plane on its own unless settings say otherwise. */
 function library(settings = {}, kb = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-close-'));
   initInstance({ dir, name: 'probe', adapter: 'repo-data', target: '.' });
   const p = join(dir, 'kms.yaml');
-  writeFileSync(p, yaml.dump({ ...yaml.load(readFileSync(p, 'utf8')), ...settings }));
+  writeFileSync(p, yaml.dump({ ...yaml.load(readFileSync(p, 'utf8')), planes: SOLO_PLANE, ...settings }));
   for (const [schema, entries] of Object.entries(kb)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));
   return dir;
 }
@@ -98,7 +99,7 @@ test('a real failure exits 1 and is named: no settings, a registry that cannot b
   assert.equal(b.status, 1);
   assert.match(b.stdout, /bridge: reported failure/);
 
-  const control = library({}, { 'source-system': { c: { title: 'C', origin_prefixes: ['nonsense'], public_use: 'ok-with-caveat' } } });
+  const control = library({ planes: null }, { 'source-system': { c: { title: 'C', origin_prefixes: ['nonsense'], public_use: 'ok-with-caveat' } } });
   const c = cli(control, 'lifecycle', 'close');
   assert.equal(c.status, 1);
   assert.match(c.stdout, /publish\.plan: reported failure/);
@@ -114,11 +115,11 @@ test('initialize is as it was: its steps, and exit 0', () => {
 const PAGES = 'src/content/docs/kb';
 const entry = (title, more) => ({ title, type: 'encyclopedia-entry', page_type: 'concept', body: 'b', ...more });
 const ENTRIES = { 'encyclopedia-entry': {
-  reviewed: entry('Reviewed', { maturity: 'reviewed', public_use: 'reviewed-for-explanation' }),
+  reviewed: entry('Reviewed', { maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'reviewed-for-explanation' }),
   drafted: entry('Drafted', { maturity: 'raw', ai_assisted: true, public_use: 'ok-with-caveat' }),
   marked: entry('Marked', { maturity: 'raw', ai_assisted: true, public_use: 'source-linked-unreviewed' }),
-  silent: entry('Silent', { maturity: 'reviewed' }),
-  inside: entry('Inside', { maturity: 'reviewed', public_use: 'internal-only' }),
+  silent: entry('Silent', { maturity: 'reviewed', last_reviewed: '2026-01-10' }),
+  inside: entry('Inside', { maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'internal-only' }),
 } };
 const pages = (dir) => ['reviewed', 'drafted', 'marked', 'silent', 'inside'].filter((s) => existsSync(join(dir, PAGES, `${s}.md`)));
 
@@ -128,7 +129,8 @@ test('closing writes a site page only for a reviewed entry that may be shown, an
   assert.deepEqual(report.errors, []);
   assert.deepEqual(pages(dir), ['reviewed']);
   assert.deepEqual(Object.fromEntries(step(report, 'bridge').report.withheld.map((w) => [w.title, w.reason])),
-    { Drafted: 'not reviewed', Marked: 'not reviewed', Silent: 'no public use that is published', Inside: 'internal-only' });
+    // L2 item 8: in a plane a row follows the publish selection, so the library's own card (not opted in) is left too
+    { Drafted: 'not reviewed', Marked: 'not reviewed', Silent: 'no public use that is published', Inside: 'internal-only', probe: 'not reviewed' }); // L3 point 5: the library's own card (raw, drafted by init) carries a review and has none
 });
 
 test('a page already there is left as it is: closing deletes nothing and rewrites no unreviewed one', async () => {
@@ -139,17 +141,17 @@ test('a page already there is left as it is: closing deletes nothing and rewrite
   assert.equal(readFileSync(join(dir, PAGES, 'drafted.md'), 'utf8'), 'hand kept\n');
 });
 
-test('the bridge verb is as it was', () => {
+test('the bridge verb writes a page for what publish selects, and (L3 point 5) only for a real review, setting or not', () => {
   const dir = library({}, ENTRIES);
   assert.equal(cli(dir, 'bridge').status, 0);
-  assert.deepEqual(pages(dir), ['reviewed', 'drafted', 'marked', 'silent']);
+  assert.deepEqual(pages(dir), ['reviewed']);
 });
 
 // The no-developer round, L3: what closing leaves in files git keeps.
 const MARKS = { publish: { unreviewed: 'marked' } };
 const MIXED = {
-  signal: { raw: { title: 'A raw signal', type: 'signal', signal_type: 'implementation', maturity: 'raw', ai_assisted: true, public_use: 'ok-with-caveat' }, ok: { title: 'A reviewed signal', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', public_use: 'reviewed-for-explanation' } },
-  'encyclopedia-entry': { e: { title: 'A reviewed page', type: 'encyclopedia-entry', page_type: 'concept', maturity: 'reviewed', public_use: 'reviewed-for-explanation' } },
+  signal: { raw: { title: 'A raw signal', type: 'signal', signal_type: 'implementation', maturity: 'raw', ai_assisted: true, public_use: 'ok-with-caveat' }, ok: { title: 'A reviewed signal', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'reviewed-for-explanation' } },
+  'encyclopedia-entry': { e: { title: 'A reviewed page', type: 'encyclopedia-entry', page_type: 'concept', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'reviewed-for-explanation' } },
 };
 const kept = (dir, f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
 
@@ -169,10 +171,11 @@ test('marked to be shown unreviewed is for the surfaces that carry the mark: a r
   assert.doesNotMatch(kept(dir, 'data/signals.yaml'), /A marked signal/);
 });
 
-test('without the setting the rows are what they were', async () => {
+test('without the setting too (L3 point 5), closing copies no row nobody reviewed', async () => {
   const dir = library({}, MIXED);
   await close(dir);
-  for (const t of ['A raw signal', 'A reviewed signal']) assert.match(kept(dir, 'data/signals.yaml'), new RegExp(t));
+  assert.match(kept(dir, 'data/signals.yaml'), /A reviewed signal/);
+  assert.doesNotMatch(kept(dir, 'data/signals.yaml'), /A raw signal/);
 });
 
 test('render.site: false — a library with no site of its own: no page and no index is written for one, and closing says so', async () => {

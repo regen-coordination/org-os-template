@@ -133,3 +133,14 @@ test('editions: one that says both is not read, the two agreeing or not; nor is 
   for (const u of [WITH_CAVEAT, UNREVIEWED]) assert.equal(inFileNames(CLAIM, { ...newer, public_use: u }), null);
   for (const r of [null, 'x', []]) assert.equal(inFileNames(CLAIM, r), null);
 });
+
+// LIB4 S2 (p7D, 'LIB4, RULED'): a host with its root's trailing dot is the same address.
+test('leave-off: a host written with a trailing dot is the same address, either way round', () => {
+  const list = leaveOffOf({ dids: [], sites: ['https://group.example/notes'] });
+  assert.equal(list.answer({ dids: [], sites: ['https://group.example./notes'] }), 'off');
+  assert.equal(list.answer({ dids: [], sites: ['https://www.group.example./notes/'] }), 'off');
+  assert.equal(list.answer({ dids: [], sites: ['https://notes.group.example./x'] }), 'ask');
+  const dotted = leaveOffOf({ dids: [], sites: ['https://group.example./notes'] });
+  assert.equal(dotted.answer({ dids: [], sites: ['https://group.example/notes'] }), 'off');
+  assert.equal(dotted.answer({ dids: [], sites: ['https://other.example./notes'] }), 'no');
+});

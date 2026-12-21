@@ -18,6 +18,7 @@ import { buildMap } from '../src/map.mjs';
 import { exportUpdateDrafts } from '../src/certified/update.mjs';
 import { writePreview } from '../src/pages/write.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 beforeEach(() => { fw.resetPacks(); resetRegistryBindings(); });
 
 const SCHEMAS = ['claim-evidence', 'concept-lineage', 'contribution-record', 'deployment', 'encyclopedia-entry', 'evolution-record', 'implementation-record', 'option-entry',
@@ -54,7 +55,7 @@ function instance() {
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   for (const s of SCHEMAS) writeFileSync(join(dir, 'data', 'kb', `${s}.yaml`), yaml.dump({ entries: { [`c-${s}`]: claimOf(s) } }));
   writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'probe-os', type: 'PersonalNode' }, peers: [] }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 'probe', adapter: 'repo-data', target: '.',
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 'probe', adapter: 'repo-data', target: '.', planes: SOLO_PLANE,
     publish: { base_url: 'https://t.example', claims: true, claim_publisher: 'ReFi DAO', pages: true, certified_drafts: true, types_opt_in: ['source-system'] },
     atproto: { did: 'did:plc:me', handle: 'kc.test', pds: 'https://pds.test', nsid_authority: 'xyz.example.kb', standard_site: { enabled: true, title: 'T', url: 'https://t.example', paths: { default: '/k/{slug}' } } } }));
   return dir;

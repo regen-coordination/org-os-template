@@ -15,12 +15,23 @@ states an amount if any reading does. Known, not changed in 0.2.1: digits of oth
 the like) are not read as digits, since NFKC does not fold them (full-width and mathematical digits it does fold, and they
 are read); currency words are a closed list.
 
+## The one verdict on a library's record (0.3.0)
+
+`recordProblem(record, { finder, shown, leaveOff })` (`src/record.mjs`) says why a library's entry is kept back from a
+public plane, or null: a name on the people list, a handle or a word that must never show (`KEPT_NAMED`); a title stating
+an amount (`KEPT_AMOUNT`); a caveat that asks to be asked first (`KEPT_ASK_FIRST`); a group that asked to be left off, or
+may have (`KEPT_LEFT_OFF`, `KEPT_ASK_LEFT_OFF`); a title or summary that is not plain text (`KEPT_NOT_TEXT`). A reason
+never says what it found. It reads no file: the library hands it the people list's finder (`nameFinder`). `thingOf` gives a record's addresses and
+accounts as the leave-off rule reads them. Whether an entry was reviewed is a second answer, a mark (`reviewMarkOf`), never a reason to keep it back. `isNoteKind` and
+`NOTE_KINDS` name the six note kinds in either edition's spelling. The leave-off rule reads a host's trailing dot as the
+same host; a port still counts. All of it from the index; the names exported by path are as in 0.2.1.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
 is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
 folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
-JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.2.1, no dependencies, Node 22.13 or later,
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.3.0, no dependencies, Node 22.13 or later,
 the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
 
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,

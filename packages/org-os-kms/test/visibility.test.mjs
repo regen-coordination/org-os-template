@@ -13,6 +13,7 @@ import { visibilityFloor, publishRequires, scrubUnpublishedRefs } from '../src/v
 import { planPublish } from '../src/atproto/publish.mjs';
 import { loadSharedLexicons } from '../src/pack-publish.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.example.kb';
 const need = (visibility) => ({ id: 'n1', title: 'Need', type: 'need', category: 'Tools and tech', text: 'x', public_use: 'ok-with-caveat', ...(visibility ? { visibility } : {}) });
 
@@ -24,7 +25,7 @@ function instance({ gate = false } = {}) {
   writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { a: { title: 'A', type: 'resource', public_use: 'ok-with-caveat' } } }));
   writeFileSync(join(dir, 'data', 'kb', 'need.yaml'), yaml.dump({ entries: { 'm-need': { ...need('matching-only'), id: undefined } } }));
   if (gate) writeFileSync(join(dir, 'gate.mjs'), 'export function isPublishable(){ return { ok: true }; }');
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['org-os-needs-offers'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['org-os-needs-offers'],
     publish: { base_url: 'https://t.example', types_opt_in: ['need'], ...(gate ? { gate: 'gate.mjs' } : {}) },
     atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
   return dir;

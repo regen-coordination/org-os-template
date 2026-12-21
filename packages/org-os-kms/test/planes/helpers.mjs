@@ -19,7 +19,9 @@ export const SOURCE_CARDS = {
 export function makeCanon(entriesBySchema = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canon-'));
   fs.mkdirSync(path.join(root, 'data', 'kb'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'kms.yaml'), yaml.dump({ instance: 'lf-work', adapter: 'repo-data', target: '.', planes: { public: { instance: 'regenerant-catalunya-commons' } } }));
+  // An export reads the canon's people file first (the one matcher, src/show.mjs): an empty one, a list of nobody.
+  fs.writeFileSync(path.join(root, 'people.yaml'), yaml.dump({ people: [] }));
+  fs.writeFileSync(path.join(root, 'kms.yaml'), yaml.dump({ instance: 'lf-work', adapter: 'repo-data', target: '.', planes: { public: { instance: 'regenerant-catalunya-commons' } }, portal: { people: 'people.yaml' } }));
   const all = { 'source-system': SOURCE_CARDS, ...entriesBySchema };
   for (const [schema, entries] of Object.entries(all)) {
     fs.writeFileSync(path.join(root, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));
@@ -52,4 +54,19 @@ export function readTree(dir, base = dir, out = {}) {
     else out[path.relative(base, p)] = fs.readFileSync(p, 'utf8');
   }
   return out;
+}
+
+// A public plane publishing on its own (planes.regate: false): the setting of the tests about how publishing works, since a
+// library with no plane role publishes nothing itself (LIBRARY.md section 2). Every run of it says so in its report.
+export const SOLO_PLANE = { role: 'public', canon: 'a-canon', regate: false };
+
+/** Names an empty leave-off list (a list of nobody) for a library that holds entries from elsewhere and is not testing the
+ *  list (L3 point 4: such a library publishes and exports only with one named). The file sits outside the library's folder,
+ *  as a public plane's must. Returns `dir`. */
+export function withEmptyLeaveOff(dir) {
+  const list = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'leave-off-')), 'leave-off.json');
+  fs.writeFileSync(list, JSON.stringify({ dids: [] }));
+  const p = path.join(dir, 'kms.yaml'); const c = yaml.load(fs.readFileSync(p, 'utf8'));
+  fs.writeFileSync(p, yaml.dump({ ...c, publish: { ...(c.publish ?? {}), leave_off: list } }));
+  return dir;
 }

@@ -63,7 +63,7 @@ export function houseCss(groups = GROUPS, { extra = [] } = {}) {
 const scriptSafe = (code) => String(code).replace(/<\/(script)/gi, '<\\/$1');
 
 export function page({ title, lang = 'en', groups = GROUPS, extraCss = [], fonts = 'house', fontEmbed = 'inline', fontBase,
-  icons = [], body = '', script = '', bodyClass = '' } = {}) {
+  icons = [], body = '', script = '', bodyClass = '', noindex = false } = {}) {
   const css = houseCss(groups, { extra: [fontFaceCss({ mode: fonts, embed: fontEmbed, base: fontBase }), ...extraCss] });
   // the sprite: what the caller asked for, plus every glyph the body references
   const used = [...String(body).matchAll(/href="#i-([a-z0-9-]+)"/g)].map((m) => m[1]).filter((n) => Object.hasOwn(ICONS, n));
@@ -72,7 +72,7 @@ export function page({ title, lang = 'en', groups = GROUPS, extraCss = [], fonts
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
+${noindex ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<title>${esc(title)}</title>
 <style>
 ${css}
 </style>

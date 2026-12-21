@@ -84,9 +84,15 @@ export interface PortalPerson {
 }
 /** A reference to another entry; `linked` is false when the target is not shown. */
 export interface PortalRef { id: string; name: string; linked: boolean }
+/** A project's home as an organisation reference, or null (an independent project, or a home kept back). */
+export const homeRefOf = (h: PortalProject['home']): PortalRef | null => ('id' in h ? h : null)
+/** A project's home in words: none for a home kept back (LIB5 K3). */
+export const homeWords = (h: PortalProject['home']): string => ('withheld' in h ? '' : h.name)
 export interface PortalProject {
   id: string; slug: string; name: string; line: string
-  home: PortalRef | { independent: true; name: string }; cameFrom?: PortalRef; movingTo?: PortalRef
+  /** Its home organisation; an independent project's own words; or, in a public build, `{ withheld: true }` where the one
+   *  matcher keeps the home organisation back (LIB5 K3): no id, no name, nothing drawn for it. */
+  home: PortalRef | { independent: true; name: string } | { withheld: true }; cameFrom?: PortalRef; movingTo?: PortalRef
   /** `lead`, `participants`, `othersCount` and `linear` are a model with people's: a people-free model has none of them
    *  (`withoutPeople` deletes the keys), so read them with a default. */
   status: ProjectStatus; lead?: PortalPerson | null; contact: string
@@ -527,7 +533,7 @@ export function confirmedOnly(model: PortalModel): PortalModel {
   const droppedSlugs = new Set<string>()
   if (model.projects) {
     for (const p of model.projects) if (!p.confirmed) { dropped.add(p.id); droppedSlugs.add(p.slug) }
-    const unlinkHome = (h: PortalProject['home']): PortalProject['home'] => ('independent' in h || !dropped.has(h.id) ? h : { ...h, linked: false })
+    const unlinkHome = (h: PortalProject['home']): PortalProject['home'] => (!('id' in h) || !dropped.has(h.id) ? h : { ...h, linked: false })
     out.projects = model.projects.filter(p => p.confirmed).map(p => {
       const hidden = (p.participants ?? []).filter(x => !named(x)).length
       const { cameFrom, movingTo } = p
@@ -643,7 +649,7 @@ export function confirmedOnly(model: PortalModel): PortalModel {
 export function referredOrganisations(model: PortalModel): PortalOrganisation[] {
   const all = model.organisations ?? []
   const keep = new Set<string>(all.filter(o => o.name.trim().toLowerCase() === model.org.name.trim().toLowerCase()).map(o => o.id))
-  const add = (ref: PortalRef | { independent: true; name: string } | undefined | null) => { if (ref && 'id' in ref) addId(ref.id) }
+  const add = (ref: PortalProject['home'] | undefined | null) => { if (ref && 'id' in ref) addId(ref.id) }
   const addId = (id: string | undefined) => { if (id?.startsWith('organization/')) keep.add(id) }
   for (const p of model.projects ?? []) {
     add(p.home); add(p.cameFrom); add(p.movingTo)
@@ -684,7 +690,7 @@ function toolsOf(tools: PortalTool[], kept: (id: string) => boolean): PortalTool
  *  organisations are then narrowed again to those something kept refers to (`referredOrganisations`), as
  *  `confirmedOnly` narrows them; with no people every organisation stays listed (R14). */
 function withoutEntries(model: PortalModel, goesById: (id: string) => boolean): PortalModel {
-  const atGoneHome = new Set((model.projects ?? []).filter(p => !('independent' in p.home) && goesById(p.home.id)).map(p => p.id))
+  const atGoneHome = new Set((model.projects ?? []).filter(p => 'id' in p.home && goesById(p.home.id)).map(p => p.id))
   const goes = (id: string | undefined) => id !== undefined && (goesById(id) || atGoneHome.has(id))
   const out: PortalModel = { ...model }
   if (model.projects) {

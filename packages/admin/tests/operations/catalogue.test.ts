@@ -147,6 +147,8 @@ describe('the catalogue', () => {
   it('runs the kms the commons is read from: the sibling one when the repository carries none (walk I11)', () => {
     const bare = makeFixtureRepo()
     const sibling = fileURLToPath(new URL('../../../org-os-kms/src/cli.mjs', import.meta.url))
+    // publish is offered only in a public plane (L2 item 5): this library is one on its own, which kms runs is the question
+    writeFileSync(join(bare, 'kms.yaml'), 'instance: bare\nadapter: repo-data\ntarget: .\nplanes: { role: public, canon: a-canon, regate: false }\n')
     try {
       const r = res('knowledge:commons', 'knowledge')
       expect(opById('knowledge.publish')!.unavailable(r, bare)).toBeNull()

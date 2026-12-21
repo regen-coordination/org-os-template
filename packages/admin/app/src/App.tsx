@@ -176,6 +176,17 @@ const MEMBERS_REFUSED = 'The members’ preview is not open to you here, so this
 
 type PortalAnswer = { model: PortalModel | null; line: string | null; members: boolean; at: Date }
 
+/** What the public view says of entries the people list kept back for a name (GET /api/portal's count, never drawn). */
+const heldLine = (model: PortalModel | null): string | null => {
+  const n = (model as { heldForNames?: unknown } | null)?.heldForNames
+  return typeof n === 'number' && n > 0 ? `${n} ${n === 1 ? 'entry' : 'entries'} kept back for a name.` : null
+}
+/** What the public view says the one matcher keeps back from the public site, by reason (LIB5 K6): the build's lines. */
+const keptLine = (model: PortalModel | null): string | null => {
+  const lines = (model as { keptBack?: unknown } | null)?.keptBack
+  return Array.isArray(lines) && lines.length && lines.every(l => typeof l === 'string') ? lines.join(' ') : null
+}
+
 /** What /portal draws: with ?view=members the members' model; refused, or a Hub without the map, the public one with a
  *  line saying so. `{ configured: false }` or a failure is no model: the fixtures draw instead. */
 async function readPortal(members: boolean, portal: string | undefined): Promise<PortalAnswer> {
@@ -212,7 +223,7 @@ function PortalRoute() {
   const model = answer ? (answer.model ?? PORTAL_PUBLIC) : null
   useEffect(() => { if (model) document.title = model.org.name }, [model])
   const notice = answer
-    ? [answer.model ? answer.line : null, answer.members ? (answer.model?.commons ? COMMONS_MEMBERS_BANNER : MEMBERS_BANNER) : null, answer.model ? null : FIXTURE_NOTICE].filter(Boolean).join(' ') || undefined
+    ? [answer.model ? answer.line : null, heldLine(answer.model), keptLine(answer.model), answer.members ? (answer.model?.commons ? COMMONS_MEMBERS_BANNER : MEMBERS_BANNER) : null, answer.model ? null : FIXTURE_NOTICE].filter(Boolean).join(' ') || undefined
     : undefined
   // /portal is outside the Hub's frame (which mounts the page's live region in PanelProvider), so it carries its own:
   // the portal's Copy says "Copied 0x…" to someone (4.1.3, B4). The two are never mounted at once.

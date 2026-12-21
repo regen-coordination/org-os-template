@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
-import { OPS } from "../../src/ops.mjs";
+import { OPS, PRIVATE_LIBRARY, REGATE_OFF } from "../../src/ops.mjs";
 import { planeRole } from "../../src/planes/role.mjs";
 import { exportCommons } from "../../src/planes/export-commons.mjs";
 import { makeCanon, makeCommons, readTree } from "./helpers.mjs";
@@ -96,11 +96,14 @@ test("a canon that has since put a hold on the source is enough to stop the plan
   assert.deepEqual(log, []);
 });
 
-test("a public plane that cannot find its canon will plan but not apply", async () => {
+test("a public plane that cannot find its canon plans a dry run, and refuses every run that writes (LIB4 lead E)", async () => {
   const { outDir } = pair({ nested: false });
-  const planned = await publish(outDir, {});
+  const planned = await publish(outDir, { dry: true });
   assert.equal(planned.ok, true, JSON.stringify(planned.report));
   assert.deepEqual(planned.report.regate, { status: "canon-not-found" });
+  const plain = await publish(outDir, {});
+  assert.equal(plain.ok, false, "a plain publish writes the static surface: refused, not only --apply");
+  assert.match(plain.report.reason, /canon/);
   const log = [];
   const applied = await publish(outDir, { apply: true }, log);
   assert.equal(applied.ok, false);
@@ -127,7 +130,7 @@ test("planes.regate: false is the operator's explicit way to publish from a plan
   const { outDir } = pair({ nested: false, planes: { role: "public", canon: "lf-work", regate: false } });
   const res = await publish(outDir, { apply: true });
   assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.deepEqual(res.report.regate, { status: "disabled" });
+  assert.deepEqual(res.report.regate, { status: "disabled", line: REGATE_OFF });
   assert.equal(res.report.atproto.status, "applied");
 });
 
@@ -138,10 +141,11 @@ test("a public plane takes no ingest: it receives only what its canon exports", 
   assert.equal(res.report.refused, "public-plane");
 });
 
-test("an instance with no planes configured publishes as it always did", async () => {
+test("an instance with no planes configured is a private library: publish refuses, with the sentence", async () => {
   const { outDir } = pair({ nested: false, planes: null });
   const res = await publish(outDir, { apply: true });
-  assert.equal(res.ok, true, JSON.stringify(res.report));
+  assert.equal(res.ok, false);
+  assert.equal(res.report.refused, "private-library");
+  assert.equal(res.report.reason, PRIVATE_LIBRARY);
   assert.equal(res.report.regate, undefined);
-  assert.equal(res.report.atproto.status, "applied");
 });

@@ -5,7 +5,9 @@ import path from 'node:path';
 import { validatePublishedKb } from './validate-published-kb.mjs';
 import { loadKb } from './kb-loader.mjs';
 import { loadCommonsPolicy } from './kms-config.mjs';
+import { packWideningOf } from './public-fields.mjs';
 import { resolvePublicPlane } from './paths.mjs';
+import { holdsPreview, PLANE_HOLDS_PREVIEW } from './preview-folder.mjs';
 
 /**
  * @param {{ root: string, outDir?: string }} opts root = the canon; outDir = the public plane (resolved from the canon when omitted)
@@ -20,8 +22,11 @@ export function validateCommons({ root, outDir = resolvePublicPlane({ root }).di
   // framework's core default rather than crashing on ENOENT, since the "nothing published yet"
   // message below is the useful answer in that state.
   const cfgFile = path.join(outDir, 'kms.yaml');
-  const { types, fields } = fs.existsSync(cfgFile) ? loadCommonsPolicy({ commonsDir: outDir }) : {};
+  const { types, fields, config } = fs.existsSync(cfgFile) ? loadCommonsPolicy({ commonsDir: outDir }) : {};
   const errors = validatePublishedKb({ publishedDir, kb: loadKb(path.join(root, 'data', 'kb')), types, fields });
+  // A hand list must never widen a pack: refused here, so at validate and at the plane's re-gate (publish) alike.
+  errors.push(...packWideningOf(config?.publish));
+  if (holdsPreview(outDir)) errors.push(PLANE_HOLDS_PREVIEW);
   if (errors.length) return { ok: false, errors, message: errors.join('\n') };
   const message = fs.existsSync(publishedDir)
     ? 'commons published store valid'

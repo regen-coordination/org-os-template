@@ -10,7 +10,7 @@ import * as F from './fixtures/pages/commons.mjs';
 
 const mk = () => { const dir = mkdtempSync(join(tmpdir(), 'kms-pages-')); mkdirSync(join(dir, '.well-known')); writeFileSync(join(dir, '.well-known', 'dao.json'), '{"type":"DAO"}'); return dir; };
 const cfg = (publish = {}, render) => ({ ...F.config, ...(render ? { render } : {}), publish: { base_url: 'https://kc.example', ...publish } });
-const run = (dir, publish, o = {}) => writeStaticSurface({ dir, items: F.items, allItems: F.allItems, manifest: F.manifest, config: cfg(publish, o.render), ...(o.outDir ? { outDir: o.outDir } : {}) });
+const run = (dir, publish, o = {}) => writeStaticSurface({ finder: null, dir, items: F.items, allItems: F.allItems, manifest: F.manifest, config: cfg(publish, o.render), ...(o.outDir ? { outDir: o.outDir } : {}) });
 const snap = (root) => {
   const out = {};
   const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else out[relative(root, p)] = createHash('sha256').update(readFileSync(p)).digest('hex'); } };
@@ -57,7 +57,7 @@ test('a re-run removes pages of entries no longer published', async () => {
   const pub = join(dir, 'public');
   assert.ok(existsSync(join(pub, 'k/concept-lineage/id-cover-cropping.html')));
   const rest = F.items.filter((i) => i !== F.cover);
-  await writeStaticSurface({ dir, items: rest, allItems: rest, manifest: F.manifest, config: cfg({ pages: true }) });
+  await writeStaticSurface({ finder: null, dir, items: rest, allItems: rest, manifest: F.manifest, config: cfg({ pages: true }) });
   assert.ok(!existsSync(join(pub, 'k/concept-lineage/id-cover-cropping.html')));
   assert.ok(!existsSync(join(pub, 'k/concept-lineage')), 'emptied kind folder gone');
   assert.ok(existsSync(join(pub, 'k/encyclopedia-entry/id-living-mulch.html')));

@@ -1,16 +1,16 @@
 // packages/org-os-kms/test/publish-canon-gate.test.mjs
-// `publish` in an instance with no plane role whose knowledge base holds canon control data (a
-// source-system card that claims or holds corpus paths, or a public-use-boundary record) also runs
-// the canon publication gate (src/planes/publication-gate.mjs, via src/planes/canon-gate.mjs in selectPublic). It only
-// narrows, in every mode, and a rejected entry is never minted an id or written. Every test works in a fresh temp
-// directory; none runs git.
+// In an instance with no plane role (a private library) whose knowledge base holds canon control data (a source-system
+// card that claims or holds corpus paths, or a public-use-boundary record), the selection runs the canon publication gate
+// (src/planes/publication-gate.mjs, via src/planes/canon-gate.mjs in selectPublic): what the steward's preview draws. It
+// only narrows. Such a library publishes nothing itself, in any mode (LIBRARY.md section 2): `publish` is refused before
+// anything is minted or written, whatever its control data holds. Every test works in a fresh temp directory; none runs git.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
-import { OPS } from '../src/ops.mjs';
+import { OPS, PRIVATE_LIBRARY } from '../src/ops.mjs';
 import { selectPublic } from '../src/gate.mjs';
 import { getAdapter } from '../src/framework.mjs';
 
@@ -42,105 +42,83 @@ const published = (dir) => readFileSync(join(dir, 'public', 'api', 'resource.jso
 const snapshot = (dir) => Object.fromEntries(['resource.yaml', 'source-system.yaml', 'public-use-boundary.yaml']
   .map((f) => join(dir, 'data', 'kb', f)).filter(existsSync).map((p) => [p, readFileSync(p, 'utf8')]));
 
-test('no role + a source-system card: a draft entry under the card is not selected, minted or written (plan mode)', async () => {
+const select = (dir) => selectPublic({ dir, config: yaml.load(readFileSync(join(dir, 'kms.yaml'), 'utf8')), all: getAdapter('repo-data').list(dir) });
+const titles = (sel) => sel.candidates.map((c) => c.object.title).sort();
+/** publish in a private library: refused with the sentence; no login, no id, no file, no manifest. */
+async function refused(dir, flags = {}) {
+  const log = []; const before = snapshot(dir);
+  const res = await publish(dir, flags, log);
+  assert.equal(res.ok, false);
+  assert.equal(res.report.refused, 'private-library');
+  assert.equal(res.report.reason, PRIVATE_LIBRARY);
+  assert.equal(res.report.dry, flags.dry === true);
+  assert.deepEqual(log, [], 'no login, no PDS write');
+  assert.deepEqual(snapshot(dir), before, 'the store is byte-identical: no id minted');
+  assert.ok(!existsSync(join(dir, 'public')), 'nothing written to public/');
+  assert.ok(!existsSync(join(dir, 'data', 'kms-published.json')), 'no manifest');
+}
+
+test('no role + a source-system card: the selection keeps a draft entry under the card back; publish is refused', async () => {
   const dir = instance({ 'source-system': { 'refi-bcn-old-kb': CARD }, resource: { draft: DRAFT, reviewed: REVIEWED } });
-  const res = await publish(dir);
-  assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.deepEqual(res.report.canonGate, { status: 'applied', passed: 1, rejected: 1, by_reason: { 'maturity is draft': 1 } });
-  assert.equal(res.report.minted, 1);
-  assert.equal(res.report.atproto.created, 1);
-  const entries = disk(dir);
-  assert.equal(entries.draft.id, undefined, 'the rejected entry was not minted an id');
-  assert.ok(entries.reviewed.id, 'the passing entry was minted');
-  assert.ok(!published(dir).includes('"Draft"'), 'the rejected entry is not on the static surface');
-  assert.ok(published(dir).includes('"Reviewed"'));
+  const sel = await select(dir);
+  assert.deepEqual(sel.canonGate, { status: 'applied', passed: 1, rejected: 1, by_reason: { 'maturity is draft': 1 } });
+  assert.deepEqual(titles(sel), ['Reviewed']);
+  await refused(dir);
 });
 
-test('no role + a source-system card: the canon gate holds under --dry and --apply too', async () => {
-  const dry = instance({ 'source-system': { 'refi-bcn-old-kb': CARD }, resource: { draft: DRAFT, reviewed: REVIEWED } });
-  const d = await publish(dry, { dry: true });
-  assert.equal(d.report.canonGate.rejected, 1);
-  assert.equal(d.report.minted, 1, 'the preview mints only what passed');
-  assert.equal(d.report.atproto.created, 1);
-  assert.ok(!existsSync(join(dry, 'public')));
-
-  const app = instance({ 'source-system': { 'refi-bcn-old-kb': CARD }, resource: { draft: DRAFT, reviewed: REVIEWED } });
-  const log = [];
-  const a = await publish(app, { apply: true }, log);
-  assert.equal(a.ok, true, JSON.stringify(a.report));
-  assert.equal(a.report.canonGate.rejected, 1);
-  assert.equal(a.report.atproto.status, 'applied');
-  assert.equal(a.report.atproto.created, 1);
-  assert.equal(log.filter((e) => Array.isArray(e) && e[0] === 'put').length, 1, 'only the passing entry reaches the PDS');
-  assert.equal(disk(app).draft.id, undefined);
-  const manifest = JSON.parse(readFileSync(join(app, 'data', 'kms-published.json'), 'utf8'));
-  assert.equal(Object.keys(manifest.objects).length, 1);
+test('no role + a source-system card: publish is refused under --dry and --apply too', async () => {
+  for (const flags of [{ dry: true }, { apply: true }]) await refused(instance({ 'source-system': { 'refi-bcn-old-kb': CARD }, resource: { draft: DRAFT, reviewed: REVIEWED } }), flags);
 });
 
-test('no role + a source-system card: a reviewed entry under the card is published as before', async () => {
+test('no role + a source-system card: a reviewed entry under the card passes the selection; publish is refused', async () => {
   const dir = instance({ 'source-system': { 'refi-bcn-old-kb': CARD }, resource: { reviewed: REVIEWED } });
-  const res = await publish(dir);
-  assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.deepEqual(res.report.canonGate, { status: 'applied', passed: 1, rejected: 0, by_reason: {} });
-  assert.equal(res.report.minted, 1);
-  assert.ok(disk(dir).reviewed.id);
-  assert.ok(published(dir).includes('"Reviewed"'));
+  const sel = await select(dir);
+  assert.deepEqual(sel.canonGate, { status: 'applied', passed: 1, rejected: 0, by_reason: {} });
+  assert.deepEqual(titles(sel), ['Reviewed']);
+  await refused(dir);
 });
 
-test('no role + a held prefix or a consent boundary: the canon gate refuses those entries', async () => {
+test('no role + a held prefix or a consent boundary: the selection refuses those entries', async () => {
   const held = { ...CARD, held_prefixes: ['repos/ReFi-Barcelona/private/'] };
   const dir = instance({ 'source-system': { 'refi-bcn-old-kb': held },
     'public-use-boundary': { b: { source_lineage: 'repos/ReFi-Barcelona/notes/consent.md', tier: 'never-publish-without-consent' } },
     resource: { reviewed: REVIEWED,
       priv: { ...REVIEWED, title: 'Private', source_lineage: 'repos/ReFi-Barcelona/private/p.md' },
       consent: { ...REVIEWED, title: 'Consent', source_lineage: 'repos/ReFi-Barcelona/notes/consent.md' } } });
-  const res = await publish(dir);
-  assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.equal(res.report.canonGate.passed, 1);
-  assert.deepEqual(res.report.canonGate.by_reason, { 'held prefix: repos/ReFi-Barcelona/private/': 1, 'boundary: never-publish-without-consent': 1 });
-  const entries = disk(dir);
-  assert.ok(entries.reviewed.id && !entries.priv.id && !entries.consent.id);
+  const sel = await select(dir);
+  assert.equal(sel.canonGate.passed, 1);
+  assert.deepEqual(sel.canonGate.by_reason, { 'held prefix: repos/ReFi-Barcelona/private/': 1, 'boundary: never-publish-without-consent': 1 });
+  assert.deepEqual(titles(sel), ['Reviewed']);
+  await refused(dir);
 });
 
-test('no role, no source-system cards: behaviour unchanged — the draft entry still goes; the report says the gate was not applied', async () => {
+test('no role, no source-system cards: the selection says the gate was not applied and keeps the draft; publish is refused', async () => {
   const dir = instance({ resource: { draft: DRAFT } });
-  const res = await publish(dir);
-  assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.deepEqual(res.report.canonGate, { status: 'not-applied', reason: 'no source-system cards' });
-  assert.equal(res.report.minted, 1);
-  assert.ok(disk(dir).draft.id);
-  assert.ok(published(dir).includes('"Draft"'));
+  const sel = await select(dir);
+  assert.deepEqual(sel.canonGate, { status: 'not-applied', reason: 'no source-system cards' });
+  assert.deepEqual(titles(sel), ['Draft']);
+  await refused(dir);
 });
 
-test('no role, source-system cards that claim no corpus path (a federated peer\'s card, a self card): behaviour unchanged', async () => {
+test('no role, source-system cards that claim no corpus path (a federated peer\'s card, a self card): the gate is not applied', async () => {
   const peer = { title: 'ReFi Blog', type: 'blog', steward: 's', return_path: 'r', url: 'https://blog.refidao.com', public_use: 'ok-with-caveat' };
   const dir = instance({ 'source-system': { 'refi-blog': peer }, resource: { draft: { title: 'Draft', type: 'resource', public_use: 'ok-with-caveat' } } });
-  const res = await publish(dir);
-  assert.equal(res.ok, true, JSON.stringify(res.report));
-  assert.equal(res.report.canonGate.status, 'not-applied');
-  assert.match(res.report.canonGate.reason, /claims or holds a corpus path/);
-  assert.ok(disk(dir).draft.id);
+  const sel = await select(dir);
+  assert.equal(sel.canonGate.status, 'not-applied');
+  assert.match(sel.canonGate.reason, /claims or holds a corpus path/);
+  await refused(dir);
 });
 
 for (const flags of [{ dry: true }, {}, { apply: true }]) {
-  test(`malformed canon control data refuses the publish before anything is minted or written (${JSON.stringify(flags)})`, async () => {
+  test(`malformed canon control data: publish is refused before anything is minted or written (${JSON.stringify(flags)})`, async () => {
     for (const kb of [
       { 'source-system': { bad: { ...CARD, origin_prefixes: ['https://github.com/refibcn/ReFi-Barcelona'] } }, resource: { reviewed: REVIEWED } },
       { 'source-system': { 'refi-bcn-old-kb': { ...CARD, held_prefixes: 'repos/ReFi-Barcelona/private/' } }, resource: { reviewed: REVIEWED } },
       { 'source-system': { 'refi-bcn-old-kb': CARD }, 'public-use-boundary': { b: { source_lineage: 'https://example.org/x', tier: 'never-publish-without-consent' } }, resource: { reviewed: REVIEWED } },
     ]) {
-      const dir = instance(kb); const log = [];
-      const before = snapshot(dir);
-      const res = await publish(dir, flags, log);
-      assert.equal(res.ok, false);
-      assert.equal(res.report.refused, 'canon-control-data');
-      assert.equal(res.report.dry, flags.dry === true);
-      assert.ok(Array.isArray(res.report.errors) && res.report.errors.length > 0);
-      assert.equal(typeof res.report.reason, 'string');
-      assert.deepEqual(log, [], 'no login, no PDS write');
-      assert.deepEqual(snapshot(dir), before, 'the store is byte-identical');
-      assert.ok(!existsSync(join(dir, 'public')), 'nothing written to public/');
-      assert.ok(!existsSync(join(dir, 'data', 'kms-published.json')), 'no manifest');
+      const dir = instance(kb);
+      await assert.rejects(select(dir), (e) => e.code === 'CANON_CONTROL_DATA' && e.errors.length > 0);
+      await refused(dir, flags);
     }
   });
 }
@@ -165,13 +143,9 @@ test('selectPublic throws CANON_CONTROL_DATA on malformed control data, so the p
 test('a source-system card keyed __proto__ is malformed control data, never a card dropped unseen', async () => {
   const dir = instance({ resource: { draft: DRAFT } });
   writeFileSync(join(dir, 'data', 'kb', 'source-system.yaml'), "entries:\n  __proto__:\n    title: Old KB\n    origin_prefixes: ['repos/ReFi-Barcelona/']\n");
-  const log = [];
-  const res = await publish(dir, {}, log);
-  assert.equal(res.ok, false, JSON.stringify(res.report));
-  assert.equal(res.report.refused, 'canon-control-data');
-  assert.match(res.report.errors.join('\n'), /__proto__/);
+  await assert.rejects(select(dir), (e) => e.code === 'CANON_CONTROL_DATA' && /__proto__/.test(e.errors.join('\n')));
+  await refused(dir);
   assert.equal(disk(dir).draft.id, undefined);
-  assert.ok(!existsSync(join(dir, 'public')));
 });
 
 test('a canon-shaped instance with a plane role gets no canonGate: a canon is refused as before', async () => {

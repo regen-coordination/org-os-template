@@ -29,6 +29,8 @@ import { inScope } from './scope.ts'
 import { publicPlane } from '../knowledge/read.ts'
 import { hasReview, markOf } from '@org-os/portals/membrane'
 import { membershipsOf, peopleOn, peoplePathOf, readPeople, type PeopleFile } from './people.ts'
+import { stateDir } from '../state.ts'
+import { listFile } from './v2/leaveOffList.ts'
 import {
   CONNECTION_LABEL, confirmedOnly, ended, orgConsentOnly, rcFacts, withoutPeople,
   type Awaiting, type ConnectionKind, type DocumentKind, type FundKind, type OrgLinkKind, type PortalCall, type PortalFund, type PortalMember, type PortalOrgLink, type PortalDocument, type PortalIdea, type PortalModel, type PortalOpportunity,
@@ -183,7 +185,18 @@ const dayOf = (o: Obj): Obj => (o.last_reviewed instanceof Date && !Number.isNaN
  *  then answers `{ configured: false }` and `/portal` draws its fixtures. Anything else that goes wrong on an instance
  *  with a canon (kms cannot load, `kms.yaml` or a pack cannot be read, the gate is unset or broken, the people file is
  *  malformed) is an error, never a quiet fall back to fixtures. Reads only. */
-export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig }): Promise<PortalModel | null> {
+/** LIB5 K7: what a portal's public build says where the library names no people list. */
+export const NO_PEOPLE_LIST = "This portal draws the library's entries, and the library names no people list (kms.yaml portal.people), so nothing was read for names: the public build is refused. Name the people file; an empty one is a list."
+
+/** One line per reason the one matcher kept entries back for, by count, never a name; a name is left out (it refuses the
+ *  public build instead). LIB5 K6: the build's report and the Hub's screen say the same lines. */
+export function keptByReason(kept: readonly { reason?: unknown }[], named: unknown): string[] {
+  const by = new Map<string, number>()
+  for (const kk of kept) { const why = String(kk.reason ?? ''); if (why && why !== named) by.set(why, (by.get(why) ?? 0) + 1) }
+  return [...by].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([why, n]) => `Kept back from the public site, ${n} ${n === 1 ? 'entry' : 'entries'}: ${why}.`)
+}
+
+export async function buildPortalModel(repo: string, opts: { view: 'public' | 'members'; preview?: boolean; now?: string; portal?: string | PortalConfig; withHeld?: boolean }): Promise<PortalModel | null> {
   // A commons portal (`views: [commons]`) reads no canon: it needs neither kms nor the pack.
   const own = commonsConfig(repo, opts.portal)
   const unread = own instanceof HttpError ? own : null
@@ -240,13 +253,60 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   // instance gate the floor alone would let an entry out with no one's yes, so an unset gate is an error, as is a gate
   // that cannot be read: never "nothing to hide".
   let selected: any[] = all
+  /** Entries the one matcher keeps back for a name (kms reads every string of what goes out since lead A). */
+  let held: any[] = []
+  /** Organisations the one matcher keeps back, for any reason (LIB5 K3): in a public build they are named nowhere. */
+  let keptOrgs = new Set<string>()
+  /** What the one matcher keeps back from the public site, by reason, names left out (a refusal): counts only (LIB5 K6). */
+  let keptLines: string[] = []
+  /** Why a public build of this portal would not go out, where the leave-off list is missing for entries from elsewhere
+   *  (LIB5 K1): read by site.ts, which refuses a public build for it; the Hub's own screen still draws. */
+  let leaveOffProblem: string | undefined
+  /** Why a public build would not go out where the library names no people list (LIB5 K7): read by site.ts. */
+  let noPeopleProblem: string | undefined
+  /** The keeper's own leave-off list, where the engine's public build from this Hub reads it (serve.ts: leaveOffList.ts
+   *  listFile, the one named for the Hub first, else the one kept on its screen): joined to the library's own by kms. */
+  const named = process.env.ORG_OS_NETWORK_LEAVE_OFF?.trim()
+  const keeper = listFile({ state: stateDir(repo), ...(named ? { named } : {}) })
+  /** What a preview says (LIB5 K1): never part of the model or of a written file. */
+  const said: string[] = []
+  // The one matcher is told what this portal allows and denies (its names.allow and names.deny), and judges with them.
+  const names = portal || keeper ? { ...(portal ? { allow: portal.names.allow.map(a => a.text), deny: portal.names.deny } : {}), ...(keeper ? { leaveOff: keeper } : {}) } : undefined
+  if (opts.view === 'public' && preview) {
+    // A preview draws everything, as before, and is never refused; it says where no leave-off list was read, and what a
+    // public build would hold back, by reason, counts only (LIB5 K8).
+    const sel: any = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }).catch(() => null)
+    if (sel && typeof sel.leave_off_none === 'number' && sel.leave_off_none > 0 && k.previewLeaveOffNote) said.push(k.previewLeaveOffNote(sel.leave_off_none))
+    if (sel) {
+      said.push(...keptByReason(sel.kept ?? [], k.keptNamed).map(l => `In a public build: ${l}`))
+      const named = k.keptNamed === undefined ? 0 : (sel.kept ?? []).filter((kk: any) => kk.reason === k.keptNamed).length
+      if (named) said.push(`In a public build: refused, for ${named} ${named === 1 ? 'entry' : 'entries'} with a name on the people list or a word that must never show.`)
+      if (!peoplePathOf(config) && (sel.candidates ?? []).length) said.push(`In a public build: refused. ${NO_PEOPLE_LIST}`)
+    }
+  }
   if (opts.view === 'public' && !preview) {
     let sel: any
-    try { sel = await k.selectPublic({ dir: repo, config, all }) } catch (err) {
+    try { sel = await k.selectPublic({ dir: repo, config, all, ...(names ? { names } : {}) }) } catch (err) {
       throw new HttpError(409, `The instance's rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is public until it is fixed.`)
     }
     if (sel?.gated !== true) throw new HttpError(409, 'The instance\'s rule (publish.gate) is not set: nothing is public.')
+    if (typeof sel.leave_off_problem === 'string') leaveOffProblem = sel.leave_off_problem
+    // LIB5 K7: the one people file is kms.yaml portal.people; with none named nothing was read for names, so a public
+    // build that draws the library's entries refuses (an empty file named is a list). The Hub's own screen still draws.
+    if (!peoplePathOf(config) && (sel.candidates ?? []).length) noPeopleProblem = NO_PEOPLE_LIST
     selected = (sel.candidates ?? []).filter((it: any) => !PORTAL_TYPES.has(String(it.schema)) || reviewed(String(it.schema), asObject(it.object)))
+    // A people-free portal refuses its build for them, by path, rather than drop them unsaid (site.ts asks heldForNames).
+    // `withHeld` puts them back, in their place, for that check alone: the site build never returns or writes that model.
+    held = k.keptNamed === undefined ? [] : (sel.kept ?? []).filter((kk: any) => kk.reason === k.keptNamed)
+    // `withHeld` draws the ones kept for a name in their place, for the names check alone (the build refuses them anyway).
+    const putBack = new Set(opts.withHeld ? held.map((h: any) => `${String(h.schema)}|${String(h.slug)}`) : [])
+    keptLines = keptByReason(sel.kept ?? [], k.keptNamed)
+    keptOrgs = new Set((sel.kept ?? []).filter((kk: any) => String(kk.schema) === 'organization' && !putBack.has(`organization|${String(kk.slug)}`)).map((kk: any) => String(kk.slug)))
+    if (opts.withHeld && held.length) {
+      const key = (schema: unknown, slug: string) => `${String(schema)}|${slug}`
+      const keep = new Set([...selected.map((it: any) => key(it.schema, k.slugFromRef(String(it.ref)))), ...held.map((h: any) => key(h.schema, String(h.slug)))])
+      selected = all.filter((it: any) => keep.has(key(it.schema, k.slugFromRef(String(it.ref)))))
+    }
   }
   // What the portal's config asks of the model beyond today's (spec 2026-11-12 §6.2–§6.4); a config that sets none of
   // these keys (the RKC's) builds today's model, exactly.
@@ -278,6 +338,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   /** An organisation: its name always (plain text when it is not shown); linked only when shown. One with no entry in
    *  the canon is null in public (its slug is never a public name); in the preview it reads as its slug. */
   const orgRef = (slug: string): PortalRef | null => {
+    // kept back by the one matcher (LIB5 K3): named nowhere, as one with no entry
+    if (isPublic && keptOrgs.has(slug)) return null
     const org = canonOrgs.get(slug)
     if (!org) return isPublic ? null : { id: `organization/${slug}`, name: slug, linked: false }
     return { id: `organization/${slug}`, name: str(org.o.title) ?? slug, linked: shownOrgSlugs.has(slug) }
@@ -300,7 +362,10 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   }
 
   // Ideas, and which shown project each hatched one became.
-  const ideaEntries = entriesOf(selected, 'idea').filter(e => !(isPublic && !orgKnown(e.o.home)))
+  /** An idea or a call whose home or host the one matcher keeps back is not drawn (LIB5 K3), counted. */
+  const atKeptOrg = (v: unknown) => { const slug = str(v); return isPublic && slug !== null && keptOrgs.has(slug) }
+  let notDrawnForOrg = 0
+  const ideaEntries = entriesOf(selected, 'idea').filter(e => !(isPublic && !orgKnown(e.o.home))).filter(e => { if (!atKeptOrg(e.o.home)) return true; notDrawnForOrg++; return false })
   const stageOf = (o: Obj): PortalIdea['stage'] =>
     (STAGES as readonly string[]).includes(String(o.stage)) ? o.stage as PortalIdea['stage'] : STAGE_OF[String(o.home_status)] ?? 'idea'
   const hatchedInto = new Map<string, Entry>() // a shown project's slug → the shown idea it hatched from
@@ -336,7 +401,8 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     const lead = on.find(p => p.role === 'lead') ?? null
     const participants = on.filter(p => p.role === 'participant')
     const homeSlug = str(o.home)
-    const home: PortalProject['home'] = homeSlug === 'independent'
+    const home: PortalProject['home'] = homeSlug !== null && atKeptOrg(homeSlug) ? { withheld: true }
+      : homeSlug === 'independent'
       ? { independent: true, name: str(o.home_name) ?? 'Independent' }
       : homeSlug && canonOrgs.has(homeSlug) ? orgRef(homeSlug)!
         : { id: `organization/${homeSlug ?? 'unknown'}`, name: str(o.home_name) ?? homeSlug ?? 'unknown', linked: false }
@@ -410,7 +476,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
       ...(isUrl(o.url) ? { site: String(o.url).trim() } : {}),
       ...(isUrl(o.dao_uri) ? { daoUri: String(o.dao_uri).trim() } : {}),
       ...(partOf ? { partOf } : {}),
-      projects: projects.filter(p => !('independent' in p.home) && p.home.id === `organization/${slug}`).map(p => p.id),
+      projects: projects.filter(p => 'id' in p.home && p.home.id === `organization/${slug}`).map(p => p.id),
       ...(gateOrgs || peopleNone ? { consented: orgSaidYes(slug) } : {}),
       ...(recordRows && str(o.org_type) ? { type: str(o.org_type)! } : {}),
       ...(recordRows && str(o.contact) ? { contact: str(o.contact)! } : {}),
@@ -441,7 +507,7 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
     return [{ from: fromId, to: toId, kind, ...(through.length ? { through } : {}), confirmed, ...(ended(str(o.scope) ?? undefined) ? { past: true as const } : {}) }]
   })
 
-  const calls: PortalCall[] = entriesOf(selected, 'call').filter(e => !(isPublic && !orgKnown(e.o.host))).map(({ slug, o }) => {
+  const calls: PortalCall[] = entriesOf(selected, 'call').filter(e => !(isPublic && !orgKnown(e.o.host))).filter(e => { if (!atKeptOrg(e.o.host)) return true; notDrawnForOrg++; return false }).map(({ slug, o }) => {
     const host = str(o.host)
     const hostName = (host ? orgRef(host)?.name : null) ?? ''
     return {
@@ -590,8 +656,18 @@ export async function buildPortalModel(repo: string, opts: { view: 'public' | 'm
   if (peopleNone) shown = withoutPeople(shown)
   if (settings?.skin === 'rc') shown = { ...shown, facts: rcFacts(shown) }
   // the steps above add keys after the spread; `portal` stays the model's last key
-  if (shown.portal) { const { portal: own, ...rest } = shown; return { ...rest, portal: own } }
-  return shown
+  const out = shown.portal ? (({ portal: own, ...rest }) => ({ ...rest, portal: own }))(shown) : shown
+  // LIB5 K6 and K3: what the public build keeps back and leaves unnamed, by count only.
+  said.push(...keptLines)
+  if (isPublic && keptOrgs.size) said.push(keptOrgs.size === 1 ? '1 organisation is kept back, so it is named nowhere: its projects are drawn without a home.' : `${keptOrgs.size} organisations are kept back, so they are named nowhere: their projects are drawn without a home.`)
+  if (isPublic && notDrawnForOrg) said.push(notDrawnForOrg === 1 ? '1 idea or call is not drawn: the organisation it belongs to is kept back.' : `${notDrawnForOrg} ideas or calls are not drawn: the organisation they belong to is kept back.`)
+  // How many entries the matcher kept back for a name: not a key of the model (never drawn or written), read by site.ts.
+  Object.defineProperty(out, 'heldForNames', { value: held.length, enumerable: false })
+  Object.defineProperty(out, 'leaveOffProblem', { value: leaveOffProblem, enumerable: false })
+  Object.defineProperty(out, 'noPeopleProblem', { value: noPeopleProblem, enumerable: false })
+  Object.defineProperty(out, 'said', { value: said, enumerable: false })
+  Object.defineProperty(out, 'keptBack', { value: keptLines, enumerable: false })
+  return out
 }
 
 /** The tools (spec 2026-11-12 §6.2), in order: the shown projects marked `tool: true` (built here), then the `tool`
@@ -618,7 +694,7 @@ function buildTools(
   const usedBy = (id: string) => users.get(id) ?? []
   const asTool = (p: PortalProject, builtHere: boolean): PortalTool => ({
     id: p.id, slug: p.slug, name: p.name, line: p.line, href: p.links[0]?.href ?? '',
-    ...('independent' in p.home ? {} : { maker: p.home.name }),
+    ...('id' in p.home ? { maker: p.home.name } : {}),
     builtHere, usedBy: usedBy(p.id), lastChecked: p.lastChecked, confirmed: p.confirmed,
     ...(p.awaiting ? { awaiting: p.awaiting } : {}),
   })

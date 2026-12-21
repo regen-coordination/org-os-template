@@ -22,7 +22,7 @@ const SUBJECT = 'at://did:plc:nodeaaaaaaaaaaaaaaaaaaaa/org.hypercerts.claim.acti
 const CID = 'bafyreiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 beforeEach(() => { fw.resetPacks(); resetRegistryBindings(); });
 
-const signal = (extra = {}) => ({ title: 'Seedlings planted', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat',
+const signal = (extra = {}) => ({ title: 'Seedlings planted', type: 'signal', signal_type: 'implementation', public_use: 'ok-with-caveat', maturity: 'reviewed', last_reviewed: '2026-01-10', 
   update_text: 'First paragraph of the report.\n\nSecond paragraph.', certified_subject: SUBJECT, consent_atproto: '2026-11-19', ...extra });
 
 function instance({ drafts = true, signals = { 'seedlings': signal() } } = {}) {

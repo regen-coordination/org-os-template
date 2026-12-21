@@ -50,7 +50,7 @@ test('vendored alone: verbs that do not draw run as before (render map json, a s
   assert.equal(JSON.parse(readFileSync(join(inst, 'out', 'map.json'), 'utf8')).nodes.length, 1);
 
   const { writeStaticSurface } = await load(root, 'src/static/surface.mjs');
-  const r = await writeStaticSurface({ dir: inst, items: [], allItems: [], manifest: { version: 1, objects: {} }, config: { publish: { base_url: 'https://kc.example' } } });
+  const r = await writeStaticSurface({ finder: null, dir: inst, items: [], allItems: [], manifest: { version: 1, objects: {} }, config: { publish: { base_url: 'https://kc.example' } } });
   assert.ok(r.files.includes('api/index.json'));
   assert.equal(existsSync(join(inst, 'public', 'index.html')), false);
 });
@@ -67,7 +67,7 @@ test('vendored alone: the three drawing surfaces say plainly that they need the 
 
   const { writeStaticSurface } = await load(root, 'src/static/surface.mjs');
   await assert.rejects(
-    writeStaticSurface({ dir: inst, items: [], allItems: [], manifest: { version: 1, objects: {} }, config: { publish: { base_url: 'https://kc.example', pages: true } } }),
+    writeStaticSurface({ finder: null, dir: inst, items: [], allItems: [], manifest: { version: 1, objects: {} }, config: { publish: { base_url: 'https://kc.example', pages: true } } }),
     (e) => PLAIN.test(e.message) && !/Cannot find module/.test(e.message),
   );
   // the failure comes before anything is written

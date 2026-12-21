@@ -12,6 +12,12 @@ import { knownHashes, readCursors } from '../src/cursors.mjs';
 import { bridge } from '../src/registry-bridge.mjs';
 import { createAtprotoConnector } from '../src/atproto/connector.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
+import { selectPublic } from '../src/gate.mjs';
+import { loadKmsConfig } from '../src/config.mjs';
+import { KEPT_AMOUNT } from '../../show-rule/src/record.mjs';
+import { withEmptyLeaveOff } from './planes/helpers.mjs';
+import { getAdapter } from '../src/framework.mjs';
 const AUTH = 'example.invented.kb'; const DID = 'did:plc:inventedlibrary000000000'; const PEER = 'did:plc:inventedpeer000000000000'; const FAR = 'did:plc:inventedorigin0000000000';
 const CID = 'bafyinventedhash0000000000000001'; const CID2 = 'bafyinventedhash0000000000000002';
 const NOW = '2026-05-01T10:00:00.000Z'; const LATER = '2026-06-02T11:00:00.000Z';
@@ -160,7 +166,7 @@ test('an edition that is none is refused, whoever asks', () => {
 function library(files, { edition = 2, ...rest } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-edition-2-')); mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   for (const [schema, entries] of Object.entries(files)) writeFileSync(join(dir, 'data', 'kb', `${schema}.yaml`), yaml.dump({ entries }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { static: false }, atproto: { did: DID, handle: 'library.example', pds: 'https://pds.example', nsid_authority: AUTH, ...(edition === null ? {} : { edition }) }, ...rest }));
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { static: false }, atproto: { did: DID, handle: 'library.example', pds: 'https://pds.example', nsid_authority: AUTH, ...(edition === null ? {} : { edition }) }, ...rest }));
   return dir;
 }
 const entry = (extra = {}) => ({ title: 'About it', type: 'resource', public_use: 'ok-with-caveat', caveat: 'Read once.', url: 'https://example.org/a', ...extra });
@@ -183,7 +189,10 @@ test('A14: a publish that is refused names every entry that does not pass, at on
   const dir = library({ resource: { long: entry({ title: 'a'.repeat(301) }), good: bare, odd: entry({ url: 'not an address', last_reviewed: 'in spring' }) } });
   const run = () => OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: () => { throw new Error('a dry run asks no account'); }, env, now: () => NOW } });
   const refused = await run(); assert.equal(refused.ok, false);
-  assert.deepEqual(refused.report.errors.map((e) => [e.slug, e.errors.map((x) => x.split(' ')[0]).sort()]).sort(), [['long', ['title']], ['odd', ['lastReviewed', 'url']]]);
+  // L3 point 2: a title too long to read for an amount is kept back by the one matcher (counted), before the record's
+  // own rule could refuse it, so only the odd one is named here
+  assert.deepEqual(refused.report.errors.map((e) => [e.slug, e.errors.map((x) => x.split(' ')[0]).sort()]).sort(), [['odd', ['lastReviewed', 'url']]]);
+  assert.deepEqual(refused.report.kept_back, { [KEPT_AMOUNT]: 1 });
   const at = join(dir, 'data', 'kb', 'resource.yaml'); const file = yaml.load(readFileSync(at, 'utf8')); writeFileSync(at, yaml.dump({ entries: { good: file.entries.good } }));
   const res = await run(); assert.equal(res.ok, true, JSON.stringify(res.report)); assert.equal(res.report.atproto.created, 1);
 });
@@ -219,7 +228,8 @@ test('P6: a hash that is none is not kept, and the publish reads the hashes the 
   const bad = { async getLatestCommit() { return { rev: 'r1' }; }, async listAllRecords({ collection }) { return collection === `${AUTH}.resource` ? [{ uri: `at://${PEER}/${AUTH}.resource/p`, cid: 'no', value: { $type: collection, title: 'T' } }] : []; } };
   const read = await createAtprotoConnector({ createClient: () => bad }).pull({ self: DID, nsid_authority: AUTH, pds: 'https://pds.example', resolve: false, peers: [PEER], edition: 2 }, { cursor: null });
   assert.deepEqual(read.cursor[PEER].hashes, {});
-  const origin = `at://${PEER}/${AUTH}.resource/p`; const dir = library({ resource: { a: entry({ sourceUri: origin, viaUri: origin }) } });
+  // A peer's copy came from elsewhere: an empty leave-off list is named (L3 point 4); the list is not under test.
+  const origin = `at://${PEER}/${AUTH}.resource/p`; const dir = withEmptyLeaveOff(library({ resource: { a: entry({ sourceUri: origin, viaUri: origin }) } }));
   writeFileSync(join(dir, 'data', 'kms-cursors.json'), JSON.stringify({ version: 1, cursors: { atproto: { [PEER]: { rev: 'r', seen: [origin], hashes: { [origin]: CID } } } } }));
   assert.equal(knownHashes(readCursors(dir)).get(origin), CID);
   const puts = []; const res = await OPS.publish.run({ dir, flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
@@ -235,12 +245,15 @@ test('G13: a source system goes out only where the library opts in, under its ne
   assert.deepEqual(Object.keys(all).sort(), ['resource', 'sourceSystem']); assert.equal(all.sourceSystem.systemType, 'forum'); assert.equal(all.sourceSystem.returnPath, 'A post');
 });
 
-test('G13: a library that holds a boundary is judged by the canon gate, which lets no boundary out, opted in or not, as in the first edition', async () => {
+test('G13: a private library that holds a boundary is judged by the canon gate in its selection, which lets no boundary out, opted in or not, as in the first edition; its publish is refused', async () => {
   const files = { resource: { a: entry() }, 'public-use-boundary': { tier: { title: 'What may go out', tier: 'public', public_use: 'ok-with-caveat', source_lineage: 'repos/Field-book/rule.md', review_type: 'assembly' } } };
   for (const edition of [1, 2]) {
-    const puts = []; const res = await OPS.publish.run({ dir: library(files, { edition, publish: { static: false, types_opt_in: ['public-use-boundary'] } }), flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
-    assert.equal(res.ok, true, JSON.stringify(res.report)); assert.deepEqual(puts, []);
-    assert.deepEqual(res.report.canonGate.by_reason, { 'no source_lineage': 1, 'structurally a public-use-boundary record (never rendered)': 1 });
+    const dir = library(files, { edition, planes: null, publish: { static: false, types_opt_in: ['public-use-boundary'] } });
+    const sel = await selectPublic({ dir, config: loadKmsConfig(dir), all: getAdapter('repo-data').list(dir) });
+    assert.deepEqual(sel.candidates, []);
+    assert.deepEqual(sel.canonGate.by_reason, { 'no source_lineage': 1, 'structurally a public-use-boundary record (never rendered)': 1 });
+    const puts = []; const res = await OPS.publish.run({ dir, flags: { apply: true }, deps: { createClient: account(puts), env, now: () => NOW } });
+    assert.equal(res.report.refused, 'private-library'); assert.deepEqual(puts, []);
   }
 });
 
@@ -265,10 +278,11 @@ test('A13: a boundary published in the first edition is taken down by the second
   const dir = plane(1); await sentFrom(dir);
   const config = yaml.load(readFileSync(join(dir, 'kms.yaml'), 'utf8')); const noRole = { ...config }; delete noRole.planes;
   const none = () => { throw new Error('a dry run asks no account'); };
-  // as it stands; and as a library with no role, where the canon gate keeps the entry from the plan
+  // as it stands; and as a library with no role, which publishes nothing itself, dry or not
   for (const c of [config, noRole]) {
     writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ ...c, atproto: { ...c.atproto, edition: 2, nsid_authority: 'example.second.kb' } }));
     const res = await OPS.publish.run({ dir, flags: { dry: true }, deps: { createClient: none, env, now: () => LATER } });
+    if (c === noRole) { assert.equal(res.ok, false); assert.equal(res.report.refused, 'private-library'); continue; }
     assert.equal(res.ok, true, JSON.stringify(res.report)); assert.equal(res.report.atproto.status, 'planned'); assert.equal(res.report.atproto.deleted, 2);
     assert.equal(res.report.taken_down.length, 1); const [{ type, count, reason, ...rest }] = res.report.taken_down;
     assert.deepEqual([type, count, rest], ['public-use-boundary', 1, {}]); assert.match(reason, /^withheld: the type of a public-use boundary is not published/);

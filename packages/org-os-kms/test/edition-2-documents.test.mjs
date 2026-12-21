@@ -9,13 +9,14 @@ import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 import { DOCUMENT, documentAddresses, tidFor, toDocument } from '../src/atproto/standard-site.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'example.invented.kb'; const DID = 'did:plc:inventedlibrary000000000'; const ENTRY = `${AUTH}.encyclopediaEntry`;
 const env = { ATPROTO_APP_PASSWORD: 'pw' };
-const entry = (extra = {}) => ({ title: 'Seed keeping', type: 'encyclopedia-entry', page_type: 'concept', public_use: 'ok-with-caveat', caveat: 'Read once.', summary: 'How seed is kept.', ...extra });
+const entry = (extra = {}) => ({ title: 'Seed keeping', type: 'encyclopedia-entry', page_type: 'concept', public_use: 'ok-with-caveat', caveat: 'Read once.', summary: 'How seed is kept.', maturity: 'reviewed', last_reviewed: '2026-01-10', ...extra });
 function library({ entries = { a: entry({ id: 'id-a' }) }, site = {}, edition = 2 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-edition-2-docs-')); mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   const write = (file, doc) => writeFileSync(join(dir, file), yaml.dump(doc));
-  const settings = (more = {}, publish = {}) => write('kms.yaml', { instance: 't', adapter: 'repo-data', target: '.', publish: { static: false, base_url: 'https://library.example', ...publish },
+  const settings = (more = {}, publish = {}) => write('kms.yaml', { instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { static: false, base_url: 'https://library.example', ...publish },
     atproto: { did: DID, handle: 'library.example', pds: 'https://pds.example', nsid_authority: AUTH, edition, standard_site: { enabled: true, title: 'An invented library', url: 'https://library.example', paths: { default: '/kb/{slug}' }, ...site, ...more } } });
   write('data/kb/encyclopedia-entry.yaml', { entries }); settings();
   const log = [];

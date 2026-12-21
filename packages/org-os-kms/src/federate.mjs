@@ -1,6 +1,6 @@
 // src/federate.mjs
 // Federation wrapper. Delegates peer registration + fork-compat to the framework
-// (federateAdd/federateCheck) and adds two org-os-kms concerns: the RegenOS namespace, and
+// (federateAdd/federateCheck) and adds two org-os-kms concerns: the federation namespace (NAMESPACE), and
 // a contribute() that is DRAFT-ONLY — cross-repo contribute-back is always draft-and-present.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

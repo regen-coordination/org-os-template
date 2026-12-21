@@ -12,6 +12,7 @@ import { OPS } from '../src/ops.mjs';
 import { resetRegistryBindings } from '../src/bind.mjs';
 import { planPublish } from '../src/atproto/publish.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.example.kb';
 beforeEach(() => { fw.resetPacks(); resetRegistryBindings(); });
 
@@ -23,7 +24,7 @@ function instance() {
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'need.yaml'), yaml.dump({ entries: { 'node-a-need': claimNeed, 'plain-need': { ...claimNeed, title: 'A plain need', claim_for: undefined, claim_status: undefined, consent_atproto: undefined } } }));
   writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'claims-os', type: 'PersonalNode' }, peers: [] }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['org-os-needs-offers'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['org-os-needs-offers'],
     publish: { base_url: 'https://t.example', types_opt_in: ['need'], claims: true, claim_publisher: 'ReFi DAO' },
     atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
   return dir;

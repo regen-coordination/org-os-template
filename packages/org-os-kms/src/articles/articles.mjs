@@ -9,6 +9,8 @@ import yaml from 'js-yaml';
 import * as fw from '../framework.mjs';
 import { siteAddressProblem } from '../static/site-address.mjs';
 import { writeStaticSurface } from '../static/surface.mjs';
+import { planeRole, findCanon } from '../planes/role.mjs';
+import { showContextFor, mayShow, KEPT_NAMED } from '../show.mjs';
 
 const BY = 'org-os-kms articles';
 const LIST = 'api/written-by.json';
@@ -188,8 +190,29 @@ function outputOf(dir, outDir) {
 
 /** Write a group's articles as the plain files a commons reads.
  *  → { ok, refused: [a sentence each], report: { written, reviewed, unreviewed, reviewWithoutDay, leftOut, licences } } */
+// articles writes public files, so it runs only in a public plane (LIBRARY.md section 2): elsewhere it is refused, dry or not,
+// before anything is read or written.
+export const ARTICLES_NO_LIBRARY = "articles writes public files, which only a library's public plane does: this folder has no kms.yaml. Run it in the public plane (its kms.yaml says planes.role: public).";
+/** Where the plane reads no people file (planes.regate is false, or its canon is not found): articles are written here,
+ *  never exported from a canon, so nobody read them for names. The rest of the one matcher is still asked. */
+export const ARTICLES_CANON_NOT_FOUND = 'this public plane cannot find its canon (planes.canon_dir), so no people file can be read and articles writes nothing. Set planes.canon_dir to the canon, or planes.regate: false to publish from the plane alone';
+export const ARTICLES_NAMES_NOT_READ = 'names were not read: this plane reads no people file (planes.regate is false, or its canon is not found), and articles are written here, not exported from a canon';
+export const ARTICLES_PRIVATE = 'This library is private: it publishes nothing itself, articles included. Run articles in its public plane (its kms.yaml says planes.role: public).';
+function notAPlane(dir) {
+  const file = join(dir, 'kms.yaml');
+  if (!existsSync(file)) return ARTICLES_NO_LIBRARY;
+  let cfg;
+  try { cfg = yaml.load(readFileSync(file, 'utf8')); } catch { return 'kms.yaml cannot be read as YAML, so this folder is not known to be a public plane: articles writes nothing.'; }
+  let role;
+  try { role = planeRole(cfg); } catch (e) { return `${e.message}: articles writes nothing.`; }
+  if (role === 'public') return null;
+  return role === 'canon' ? `This instance is a canon: it publishes nothing itself, articles included. Run articles in its public plane (${cfg.planes.public.instance}).` : ARTICLES_PRIVATE;
+}
+
 export async function writeArticles({ dir = '.', outDir, config: name = 'articles.yaml', dry = false } = {}) {
   const refuse = (...refused) => ({ ok: false, refused, report: null });
+  const outside = notAPlane(dir);
+  if (outside) return refuse(outside);
   const { config: c, problems } = configOf(dir, name);
   const output = outputOf(dir, outDir);
   if (output.problem) problems.push(output.problem);
@@ -213,19 +236,37 @@ export async function writeArticles({ dir = '.', outDir, config: name = 'article
   for (const paths of byId.values()) if (paths.length > 1) problems.push(`${paths.join(' and ')}: they have the same id`);
   for (const { path, object } of notes) { const v = fw.validateObject('resource', object); if (!v.valid) problems.push(`${path}: it does not make a valid note`); }
   if (problems.length) return refuse(...problems);
+  // The one matcher, for each article, as publish asks it for each entry (L3 point 8). It reads an article's title and
+  // summary, never its authors: as written, they go where the group set that. What it keeps back is counted, never named.
+  const show = showContextFor(dir, fw.loadConfig(dir) ?? {}, notes.map((n) => n.object));
+  if (show.problem) return refuse(`${show.problem}. Nothing was written.`);
+  if (show.leaveOffProblem) return refuse(show.leaveOffProblem);
+  const keptBack = {};
+  // Names are read in every string of the article as written (lead A), its authors left out: as written, they go where
+  // the group set that.
+  const shownOf = ({ authors, ...rest }) => rest;
+  // An author as written still never carries a word the people file says never shows (LIB5 K4): that article is kept back.
+  const neverIn = (o) => typeof show.neverFinder === 'function' && (Array.isArray(o.authors) ? o.authors : []).some((a) => typeof a === 'string' && show.neverFinder(a));
+  for (let i = notes.length - 1; i >= 0; i--) { const why = mayShow(notes[i].object, show, shownOf(notes[i].object)) ?? (neverIn(notes[i].object) ? KEPT_NAMED : null); if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; notes.splice(i, 1); } }
   if (notes.length === 0) return refuse('there is no article to publish: an empty library would withdraw everything');
 
   notes.sort((a, b) => (a.object.id < b.object.id ? -1 : 1));
   leftOut.sort((a, b) => (a.path < b.path ? -1 : 1));
   const reviewed = notes.filter((n) => n.object.maturity === 'reviewed').length;
-  const report = { written: notes.length, reviewed, unreviewed: notes.length - reviewed, reviewWithoutDay: notes.filter((n) => n.reviewWithoutDay).map((n) => n.path), leftOut, licences: licencesIn(dir) };
+  const report = { written: notes.length, reviewed, unreviewed: notes.length - reviewed, reviewWithoutDay: notes.filter((n) => n.reviewWithoutDay).map((n) => n.path), leftOut, licences: licencesIn(dir),
+    ...(Object.keys(keptBack).length ? { kept_back: Object.fromEntries(Object.entries(keptBack).sort(([a], [b]) => (a < b ? -1 : 1))) } : {}),
+    ...(typeof show.finder === 'function' ? {} : { names: ARTICLES_NAMES_NOT_READ }), ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}) };
   if (dry) return { ok: true, refused: [], report };
+  // A plane that names a canon it cannot find writes nothing, as publish and the bridge (lead E, LIB5 K5): names would go
+  // unread. Only planes.regate: false writes with names unread, and says so (`names` above).
+  const planeConfig = fw.loadConfig(dir) ?? {};
+  if (planeConfig.planes?.regate !== false && !findCanon(dir, planeConfig)) return refuse(ARTICLES_CANON_NOT_FOUND);
 
   // The one writer of these files writes them in a folder of its own, which holds nothing of the repository; then they are moved.
   const stage = mkdtempSync(join(tmpdir(), 'kms-articles-out-'));
   try {
     const items = notes.map(({ object }) => ({ schema: 'resource', ref: `resource#${object.id}`, object }));
-    const { files: made } = await writeStaticSurface({ dir: stage, outDir: 'public', items, allItems: [], manifest: { objects: {} }, config: { instance: c.name.trim(), publish: { base_url: c.base_url } }, keep: c.authors === 'as-written' ? ['authors'] : [] });
+    const { files: made } = await writeStaticSurface({ dir: stage, outDir: 'public', items, allItems: [], manifest: { objects: {} }, config: { instance: c.name.trim(), publish: { base_url: c.base_url } }, keep: c.authors === 'as-written' ? ['authors'] : [], finder: show.finder ?? null });
     const list = [...made, LIST].sort();
     const { out, before } = output;
     for (const p of list) if (!before.includes(p) && existsSync(join(out, p))) return refuse(`${p} is in the output and this did not write it: it is not touched`);

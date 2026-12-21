@@ -130,9 +130,9 @@ export async function publicationOf(repo: string, actor: Actor, opts: { now?: st
 
 /** kms's own command, the instance's copy, in its own process. The environment is named, never passed on: the account's
  *  password is not in it, so whatever kms.yaml says nothing can be sent. */
-function runKms(repo: string, dir: string, args: string[]): Promise<{ code: number; out: string }> {
+function runKms(repo: string, dir: string, args: string[], extra: Record<string, string> = {}): Promise<{ code: number; out: string }> {
   return new Promise(resolve => {
-    const env: Record<string, string> = {}
+    const env: Record<string, string> = { ...extra }
     for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR']) { const v = process.env[name]; if (v !== undefined) env[name] = v }
     const child = spawn(process.execPath, [join(kmsSrc(repo), 'cli.mjs'), ...args, '--dir', dir], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false })
     let out = ''
@@ -143,6 +143,17 @@ function runKms(repo: string, dir: string, args: string[]): Promise<{ code: numb
     child.on('error', err => { out += err.message; done(1) })
     child.on('close', code => done(code ?? 1))
   })
+}
+
+/** ORG_OS_KMS_CANON for a copy of `repo`: the real path of its canon where `repo` is a public plane that re-gates and finds
+ *  its canon from where it is; else nothing (a copy that cannot find one is refused by kms itself, and says so). */
+async function canonOf(repo: string): Promise<Record<string, string>> {
+  const { findCanon, planeRole } = await kmsModule(repo, 'planes/role.mjs') as { findCanon?: (d: string, c: unknown) => string | null; planeRole: (c: unknown) => string | null }
+  const { loadKmsConfig } = await kmsModule(repo, 'config.mjs') as { loadKmsConfig: (d: string) => { planes?: { regate?: unknown } } }
+  const config = loadKmsConfig(repo)
+  if (planeRole(config) !== 'public' || config.planes?.regate === false || typeof findCanon !== 'function') return {}
+  const canon = findCanon(repo, config)
+  return canon ? { ORG_OS_KMS_CANON: canon } : {}
 }
 
 /** Why kms stopped, in its own words: the errors its report names, else its last line. */
@@ -173,6 +184,9 @@ export async function publish(repo: string, seen: unknown, actor: KnownActor, op
   if (existsSync(join(repo, v.folder)) && !lstatSync(join(repo, v.folder)).isDirectory()) throw no(`${v.folder} is not a folder here.`)
   if (seen !== v.seen) throw no('What would go out has changed since it was shown. Look at it again.')
 
+  // The copy sits in the Hub's own folder, where a plane's planes.canon_dir (relative) reaches no canon: its kms runs are told
+  // the canon's real path, found here as the screen found it, so they read the same people file (LIB4 lead E). Only these runs.
+  const canonEnv = await canonOf(repo)
   let copy: ClosingCopy
   try { copy = closingCopy(repo, v.folder) } catch (err) {
     throw no(`${err instanceof Error ? err.message : String(err)}, so the library is not closed from here.`)
@@ -188,7 +202,7 @@ export async function publish(repo: string, seen: unknown, actor: KnownActor, op
       const abs = join(copy.dir, canonRel(type))
       writeFileSync(abs, applyToText(readFileSync(abs, 'utf8'), type, slug, { id: randomUUID() }))
     }
-    const closed = await runKms(repo, copy.dir, ['lifecycle', 'close'])
+    const closed = await runKms(repo, copy.dir, ['lifecycle', 'close'], canonEnv)
     if (closed.code !== 0) throw no(`Closing stopped: ${whyOf(closed.out)}`, 503)
     // What git was told to leave out (a cache) is not committed, and stays in the copy.
     const changes: Change[] = []
@@ -196,7 +210,7 @@ export async function publish(repo: string, seen: unknown, actor: KnownActor, op
     const strange = changes.filter(c => !CLOSES.some(d => c.path.startsWith(`${d}/`)))
     if (strange.length > 0) throw no(`Closing here also writes ${strange.slice(0, 3).map(c => c.path).join(', ')}, which the Hub does not commit. Close it from a terminal, or say in kms.yaml that this library has no site (render.site: false).`)
     // Made from the same copy, so what is published is what was shown and closed, whatever is saved meanwhile.
-    const wrote = await runKms(repo, copy.dir, ['publish'])
+    const wrote = await runKms(repo, copy.dir, ['publish'], canonEnv)
     if (wrote.code !== 0) throw no(`The public files could not be made: ${whyOf(wrote.out)}`, 503)
     const made = copy.changed()
     // What publishing writes beside its folder is not the Hub's to commit, nor to leave behind.

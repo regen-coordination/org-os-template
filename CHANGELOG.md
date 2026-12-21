@@ -6,6 +6,309 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The library's published file, @org-os/kms 0.3.0 (L4, not released)
+
+- **`npm run build:dist` in `packages/org-os-kms`** writes the library a reader can install, `@org-os/kms` 0.3.0: it asks
+  for the show rule (^0.3.0), the AT Proto core (^0.1.0) and js-yaml by name, and carries the toolkit framework, the
+  federation map and one extension pack, `org-os-needs-offers`, unchanged under `carried/`, each with its LICENSE and the
+  commit it was copied at. A `kms.yaml` that names another pack is refused in one sentence. The build refuses a shipped
+  file that names a module outside the package, and a carried file that is not the commit's. Nothing in the source moves.
+- **A pack's own list decides what of its types goes to a public plane.** The canon-to-plane projection and the plane's
+  re-gate read a loaded gated pack's `public_fields` (for `org-os-needs-offers`: a need's subject, category, text, when,
+  status and visibility), the list a record is already cut by. A field of the pack's type that is not on its list
+  (`contact_route`, `intro_wanted`) stays home with no re-gate error. Before, a need went to the plane with its title and
+  review state only, and the re-gate refused it. A hand list never widens a pack: a plane's `publish.public_fields`
+  naming a field the pack keeps home (under the type, or under `"*"`) is refused at validate and at publish, in one
+  sentence naming the field and the pack.
+- **Two starters for the library**, `packages/org-os-kms/starters/private.yaml` and `public-side.yaml`, in the
+  repository, not inside the library's file: each is a clone config, used with the repository's clone (`npm run
+  clone:framework -- --config <it>`), with a quickstart in `docs/KMS.md` ("Two starters") and a test that runs it to its
+  end. `org-os-kms --help` says where they are. The private one ends in a refused
+  publish that says why; the public-side one ends in a dry publish from its plane that sends nothing.
+- **A clone with a public plane scaffolds a card for the group's own shared notes, commented.** The canon's
+  `data/kb/source-system.yaml` ends with a card `<canon>-shared` (claiming `repos/<canon>-shared/`, `public_use:
+  ok-with-caveat`) and one comment saying what it is for. Until its lines are uncommented nothing under that folder goes to
+  the public plane; then a need there goes with what its pack lists of it.
+- **The command runs when called through a link to it**, as npm installs it (`node_modules/.bin/org-os-kms`). Before, its
+  run guard compared the link's path with its own and did nothing, exiting 0: an installed `org-os-kms` was silent.
+
+- **A public plane's policy reads the published library's carried pack.** `src/planes/kms-config.mjs` kept its own packs
+  folder, which the build did not rewrite: with the installed library, `export`, `validate` and a plane's re-gate refused
+  `org-os-needs-offers` as not carried. It now asks the library's one loader's folder. Found by the install proof.
+- **`render map html` draws from the published library.** The map's built component
+  (`org-os-federation-map/dist/federation-map.iife.js`, a tracked file) is carried as the commit holds it, and the page
+  reads it there; before, the published library looked for it beside itself and had no map.
+
+- **The library's README, profile and its bind description say "federation"** (upstream and downstream, with
+  self-qualifying adoption). `federate add`, `federate check` and a contribute draft still report a namespace value
+  that may be renamed; it is unchanged in 0.3.0.
+- **A link in the published README that would leave the package** (its `docs/`, a sibling's page) goes to the repository
+  at the commit the file names; a link to a file the package holds stays as it is.
+- **Every LICENSE the published library carries is the commit's**: the build holds the repository's LICENSE with the
+  carried paths and writes each copy (the package's and each carried folder's) from the commit, never the worktree.
+- **A tree the build names that the worktree does not hold is refused**, in one sentence naming it; it was left out
+  unsaid, while CARRIED.md still listed it.
+- **A pack whose `public_fields` names a type it does not declare in `types` is refused when it loads**, in one sentence
+  naming the pack and the type.
+- **`org-os-kms --help` (and `-h`) prints a short usage**: each verb on its own line, and where the two starters are. With
+  no verb the command prints the same usage on standard error and exits 1; before, both were refused as an unknown verb.
+- **The library's own README and comments name no real group or network**; the README says the library is the way a
+  community adopts the framework, and its pointer to a sibling folder the file does not hold is gone. The carried
+  framework's own package name, `@regen-commons/toolkit-framework`, is unchanged.
+
+Known, not changed: validate needs a public side; a library with none is checked by its preview.
+
+### The show rule 0.3.0 — 2026-12-19
+
+The show rule's package (`@org-os/show-rule`), released on its own before the library's file that asks for it by name.
+The portals engine 0.4.4 asks for it at ^0.3.0, because the leave-off rule it imports changed here (a host's trailing dot is
+the same host).
+
+#### Added
+
+- **The one verdict on a library's record.** `recordProblem` and its six reasons (`KEPT_NAMED`, `KEPT_AMOUNT`,
+  `KEPT_ASK_FIRST`, `KEPT_LEFT_OFF`, `KEPT_ASK_LEFT_OFF`, `KEPT_NOT_TEXT`), with `namesIn`, `fromElsewhere` and
+  `reviewMarkOf` and `thingOf` (a record's addresses and accounts, as the leave-off rule reads them), from the index. Pure: it reads no file; a reason never says what it found; a review is a mark, never
+  a reason.
+- **`isNoteKind` and `NOTE_KINDS`**: the six note kinds, as a record's collection names them or as a library's schema
+  does.
+
+#### Changed
+
+- **The leave-off rule reads a host's trailing dot as the same host** (`example.org.` is `example.org`); a port still
+  counts, as before.
+
+### The library (org-os-kms): one way out, first step (L2, item 1)
+
+Changed, on purpose (it stops a publish that worked):
+
+- **An instance with no plane role is a private library and publishes nothing itself**, in plan mode, `--dry` and
+  `--apply`, before anything is listed, minted or written (`refused: private-library`), with one sentence: "This
+  library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then
+  `publish` in the plane." No setting turns it off. `lifecycle close` reports its `publish.plan` step as not run there,
+  with the same sentence, and still names malformed source-system cards or public-use boundaries as a failure. Any
+  instance that publishes today with no role stops publishing until it is split into a canon and a plane.
+- **A public plane that sets `planes.regate: false` says so in every run's report** (`regate.line`, dry included):
+  "published without re-gating against a canon: planes.regate is false". It is the one way left to publish without a
+  canon beside the plane.
+- **The bridge's site pages are a publish** (`src/content/docs/kb/<slug>.md`, item 2). In a private library and in a
+  canon `bridge` writes no page and says why once (`report.pages`); its `data/*.yaml` rows are written as before. In a
+  public plane it writes a page only for what `publish` selects (the floors and the instance gate), cut to the plane's
+  public fields: a field nobody declared public, `notes` and the like stay home, and an entry's `body` is on the page
+  only where the plane names it in `publish.public_fields`. An entry with no `public_use` no longer gets a page.
+- **`articles` runs only in a public plane** (item 3). In a folder with no `kms.yaml`, in a private library and in a canon
+  it is refused, dry or not, before anything is read or written, in one sentence. A site that called it from its own
+  build adds a `kms.yaml` that says `planes: { role: public }` (with `instance`, `adapter: repo-data` and `target: .`).
+- **The preview never sits where a plane publishes from** (item 4). `render pages --preview` is refused in a public
+  plane (the command fails); `validate`, run in the canon, and `publish`, run in the plane (every mode, before anything is
+  written), fail while the plane holds a `renders/preview` folder; every preview page asks once, in its head, not to be
+  indexed (`<meta name="robots" content="noindex, nofollow">`) beside the band that already said it is a preview. A
+  private library and a canon write their preview as before; public pages are unchanged.
+- **The Hub offers publish only in a public plane** (item 5). In a private library and a canon the knowledge place's plan,
+  its publication screen and the operations catalogue's "Publish the commons" say the sequence in plain words (name a
+  public plane, export into it, publish from it; a canon's names its plane) instead of offering a command that ends in
+  kms's refusal. The Hub reads the role as kms does (`server/knowledge/publish-offer.ts`, held equal to kms's
+  `planeRole` by a test). A canon's sentence there is now the plain one, not kms's with its commands.
+- **A piped report is never cut** (item 7). The `org-os-kms` command sets its exit code and lets its output drain:
+  before, a failing run's report read through a pipe (as the Hub's operations read it) stopped at 65,536 bytes.
+- **Export's report adds up** (item 6). It gains `counts` (`canon`, `goes`, `stays`, and `goes + stays = canon`, or
+  export refuses) and `stays`: what stays home, by kind and reason, never by title; source cards and public-use
+  boundaries are counted as control data, never published. Before, they were in no list.
+- **A plane's rows follow its publish selection** (item 8). In a public plane `data/*.yaml` is a public repository's
+  file, so the bridge writes a row only for what `publish` selects, cut to the plane's public fields, as its pages; the
+  plain `bridge()` handed no selection writes no row and says so (`report.rows`). In a private library and a canon
+  rows are written as before.
+- **`.well-known/knowledge.json` lists only selected source cards** (item 9). Its `sources` are built from what the
+  surface selected (the floors and the instance gate), not from the whole store: a card the gate refuses, or a held
+  one, is in no public file.
+- **Export runs the canon's own rules** (item 10). What leaves a canon passes its `publish.gate` and, with
+  `publish.unreviewed: marked`, the unreviewed floor: the canon gate's editorial step (`publish: true` or `maturity:
+  reviewed`) let through an entry nobody reviewed flagged `publish: true`, and a reviewed entry an agent wrote that
+  names no reviewer and day. Each stays home, counted by its reason. `exportFromCanon` loads the gate (`org-os-kms
+  export` calls it); `exportCommons` called without it on a canon that names one refuses before anything is written.
+- **The one matcher, names** (L3, LIBRARY.md section 4). The library asks the show rule's one verdict, `recordProblem`
+  (show rule 0.3.0), of every entry, last. An entry whose title, summary or body names somebody on the people list, a
+  handle or a never-show word stays home, counted by reason (`stays` at export, `kept_back` at publish), never named.
+  Names are read with the canon's `portal.people`: at export, which a canon naming no people file is refused (an empty
+  file is a list of nobody; the clone, and so every new library the Hub opens, scaffolds one in the canon: a comment and
+  no person, named in its `kms.yaml`, never in the plane), and at publish in a plane that finds its canon. A plane with `regate: false` never reads it,
+  and its report says so (`names`). A people file named and not read refuses publish. The file never sits in a plane.
+- **The one matcher, amounts** (L3). An entry whose title states an amount of money (the show rule's `statesAmount`;
+  a title too long to read counts as one) stays home, counted by reason: at export, and at publish in every plane, one
+  with `regate: false` included. `recordProblem` takes `finder: null` where names were read elsewhere.
+- **The one matcher, the ask-first caveat** (L3). An entry whose caveat asks to be asked first (the show rule's
+  `ASK_FIRST`) stays home, counted, at export and at publish in every plane. A long caveat is no reason: a library's page
+  shows its caveat whole (the 280 cut is a card's).
+- **The one matcher, the leave-off list** (L3). Who asked to be left off is read at export and at publish in every plane:
+  `ORG_OS_NETWORK_LEAVE_OFF` first, else the file `kms.yaml publish.leave_off` names (relative to the library; in a public
+  plane it must sit outside the plane's folder). An entry known by a listed account or site (its `url`, a web-address
+  `source_lineage`, `sourceUri`/`viaUri`, its `did`/`account`) stays home; one near a listed site stays home as well,
+  counted apart. A list named and unreadable refuses. **Changed for callers:** with no list named, a publish in a public
+  plane or an export from a canon whose store holds any entry from elsewhere (a `sourceUri` that is not an `at://` record
+  of the library's own account: `src/origin.mjs`, the page's "from a peer" line) is refused in one sentence; an empty list
+  (`{"dids": []}`) is enough. Where every entry is the library's own, the report says no list was read. A private library's
+  selection (the steward's preview) draws without a list, and closing says its publish step did not run. Where no list
+  was read, the preview's index says so, and how many entries are from other groups.
+- **The one matcher, the review mark** (L3). Review is a mark, never a reason to keep back: the show rule's
+  `reviewMarkOf(record, kind)` says what an entry says of its review where it carries one (a maturity written,
+  `ai_assisted: true`, or one of the six note kinds a portal draws, `isNoteKind`, whose maturity left out is no review);
+  a review is a review maturity and a real past day (archived and deprecated are none). **Changed for callers:** the
+  library's pages, lists and search draw Unreviewed wherever an entry carries a review and has no real one, with or
+  without `publish.unreviewed: marked` (a deprecated entry still says Deprecated; an entry whose public use already says
+  not yet reviewed keeps those words beside the mark). The surfaces that draw no mark (standard.site documents, Certified
+  updates, `knowledge.json`'s sources, the bridge's site pages and `data/*.yaml` rows) take such an entry only with a real
+  review, setting or not; one a person reviewed and an agent drafted goes, as it did under the setting. A review maturity
+  with no day is now no review. A new library's own card (raw, drafted by init) stays off those surfaces until reviewed.
+  Cards, organizations and other kinds with no maturity written are as they were. On the copies counted (counts only):
+  one practice's public plane, 0 of 500 entries newly marked or held; one network library's canon, 419 newly marked
+  Unreviewed and held from the mark-less surfaces (42 of them say a review maturity with no day); notes of the six kinds
+  with no maturity written, 0 on both.
+- **The one matcher, the private-field count** (L3). A private field on an entry that goes (the floor's
+  `PRIVATE_FIELDS`, which every surface strips) is still stripped, and now counted: `publish` and `export` reports carry
+  `private_fields`, by field, how many of the entries that go carried it; never which entry and never the value, and
+  nothing where none did (`privateFieldCount`, `src/show.mjs`).
+- **The one matcher, the two `.well-known` files** (L3). `knowledge.json` as it would be written and `dao.json` as it is
+  copied pass the matcher as text (`wellKnownProblem`, `src/static/surface.mjs`) before anything is put or written, in
+  `--dry` too: a hit refuses the run (`refused: well-known`) and names the file, never what it found. Where no people file
+  is read (a plane with `planes.regate: false`) they are not checked, and the report already says names were read at export
+  only. **Changed for callers:** only `knowledge.json`'s known keys (`KNOWLEDGE_KEYS`: `@context`, `type`, `name`,
+  `description`, `domains`, `sources`, `did`, `geo`, `exchange`) are carried from the library's own file; any other key
+  stays home. On the two copies counted, neither file had another key.
+- **The one matcher, articles** (L3). `articles` is a publish and asks the one matcher for each article (its title and
+  summary; never its authors, which go as written where the group set that). What it keeps back is counted in the
+  report's `kept_back` by reason, never named, and written nowhere; if every article is kept back, nothing is written. A
+  people file named and unreadable refuses. **Changed for callers:** a plane that reads no people file (`planes.regate:
+  false`, or a canon not found) still asks the rest, and its report says `names` were not read (`ARTICLES_NAMES_NOT_READ`):
+  articles are written in the plane, never exported from a canon, so nobody read them for names.
+- **The one matcher, in the steward's preview** (L3). The preview, the steward's own view, says what the one matcher
+  keeps back: its index counts them by reason ("Kept back from publishing by the one matcher: …", `previewKeptNote`),
+  and each kept entry's own page says why. Nothing kept back, nothing said. The public side never draws a kept entry.
+- **The one matcher reads names in everything that goes out** (L3, lead A). Names were read in an entry's title, summary and
+  body only; now in every string of what goes out, nested and keys too: export reads the entry as the plane will carry it,
+  publish reads it without its private fields, articles reads the article as written (its authors left out where the
+  group set `authors: as-written`). A name in a private field, which never leaves, keeps nothing back. **Changed for
+  callers:** the show rule's `recordProblem` takes `shown`, what will go out, beside the finder, and throws without it;
+  the library's `mayShow(object, ctx, shown)` hands it.
+- **A plane whose canon names no people file is refused** (L3, lead C). A public plane that finds its canon, and whose canon
+  names no people file (`portal.people`), used to publish with no names read and say nothing. Export requires the file, so
+  its absence now refuses publish (dry runs too) and articles, in one sentence (`PLANE_CANON_NO_PEOPLE`); an empty file is
+  a list of nobody. **Changed for callers:** such a plane's `showContextFor` gives `{ problem }`.
+- **A plane that does not find its canon says names were not read** (L3, lead D). A plane that re-gates but does not find
+  its canon reads no people file; every run's report now says so, and why, in `names` (`NAMES_CANON_NOT_FOUND`). A run
+  that applies is refused by the re-gate, as before.
+- **A plane that cannot find its canon writes nothing** (L3, LIB4 lead E). A public plane that re-gates and does not find
+  its canon used to write its static surface on a plain `publish` (only `--apply` was refused) and its bridge pages and
+  rows, with names unread. **Changed for callers:** every run that writes is now refused there (`publish` without `--dry`,
+  the bridge, `BRIDGE_CANON_NOT_FOUND`); a dry run plans and says names were not read. `ORG_OS_KMS_CANON` names a canon's
+  real path for a copy of a plane that sits where `planes.canon_dir` cannot reach it (the Hub sets it for the one run in
+  its copy); the canon must still name the plane, and the report's `regate.canon` says the variable named it.
+- **The Hub's Close and publish reads the plane's canon, as its screen does** (LIB4 lead E). Close and publish runs kms in a
+  copy of the library in the Hub's own folder, where a plane's relative `planes.canon_dir` reaches no canon, so the copy
+  read no people file. The Hub now finds the canon from the library itself, as the screen does, and names its real path
+  in `ORG_OS_KMS_CANON` for the copy's two kms runs only (closing and publish). What the screen shows and what Close and
+  publish writes are the same selection.
+- **A title or summary that is not plain text stays home** (L3, LIB4 lead F). A list, a map or a number as an entry's title
+  or summary was read by neither the name rule nor the amount rule, and export wrote it as it was. The show rule keeps it
+  back with its own reason (`KEPT_NOT_TEXT`), at export and at publish.
+- **An ask-first caveat keeps an entry back whatever its public use** (L3, LIB4 lead G). The ask-first words were read only
+  where `public_use` is `ok-with-caveat`, while a caveat is exported and published on eight schemas whatever it is. The
+  show rule's verdict now reads them on any caveat an entry carries. `caveatOf`, what a portal draws, is unchanged: the
+  portals engine takes `caveatOf` and `ASK_FIRST` and never the verdict, so no portal's bytes move.
+- **From elsewhere is one test, in the show rule** (L3, LIB4 lead H). An entry is from elsewhere when its `sourceUri` or
+  `viaUri` is not a record of the library's own account, or its `did` or `account` names another account. Before, only
+  `sourceUri` was asked, so a library holding an entry that names another group by `did`, `account` or `viaUri` published
+  without a leave-off list. A `url` or a web-address lineage alone still does not count: a library's own note links out.
+  Where no list was read, the run now says how many entries carry a web address that no list was asked about (a source
+  card's `url` counts). A page still draws its "from a peer" line from the entry's `sourceUri` only.
+- **The two `.well-known` files are read for names as values** (L3, LIB4 S1). `dao.json` was read as its raw text, so a
+  name written with a JSON escape was not found. Both files are now parsed and read through the show rule's own walker
+  (`namesIn`, now exported), as entries are; a `dao.json` that does not parse is still read as its text.
+- **A host written with a trailing dot is the same address** (show rule, LIB4 S2). `group.example.` and `group.example`
+  name one host, but the leave-off list compared them as two, so a group that asked to be left off was shown under its
+  dotted address. The dot is dropped before comparing; the port stays.
+- **A Certified update draft passes the one matcher when it is written** (L3, LIB4 S3). A draft whose text names
+  somebody on the people list, whose title states an amount, whose caveat asks first or whose group asked to be left off
+  is not written; the run counts what it kept back by reason (`kept_back`), never names it. With no people file the drafts
+  are written and the run says names were not read (`names`). Posting a draft stays a person's act.
+- **What the people list keeps back refuses a portal's public build, never a drop** (the Hub). Since the library reads
+  names in every string of what goes out (L3 lead A), an entry naming somebody on the people list was kept back before
+  the portal's model was made, so a portal built without it, unsaid. Now a portal's own `allow` and `deny` go to the
+  library's check for that portal's build (a name the portal allows is drawn, as before), and whatever is still held
+  refuses every public build, people-free or not: by where it sits where the Hub's checks find it, else by how many. No
+  held entry is written. The Hub's portal screen says how many entries were kept back for a name.
+- **The Hub's publication screen asks the re-gate, as Close and publish does** (item I). A public plane holding something
+  its canon would not publish today, or that cannot find its canon, is refused on the screen in the library's own
+  sentence, and Close and publish refuses it (409) before any copy is made. Before, the screen offered it and closing then
+  stopped (503). The two sentences are the library's (`REGATE_FAILED`, `REGATE_CANON_NOT_FOUND`), one place.
+- **Every library command that can write refuses a flag it does not know** (item J). `publish`, `export`, `bridge`,
+  `render`, `lifecycle`, `federate`, `promote`, `init`, `ingest`, `claims` and `certified` now refuse an unknown flag,
+  naming it, exit 1, before anything runs, as `articles` already did. Before, `publish --dry-run` was taken as a plan
+  run that writes the static files, and `publish --aply` as one too. `--dry-run` is now the same as `--dry` on every
+  command with a dry mode, and `--dry`, `--apply` and `--preview` refuse a value. `promote` reads `--dir` as the folder
+  it compares from when no `--from` is given (it was taken and not read). `validate` writes nothing and is unchanged.
+- **A portal's public build refuses entries from elsewhere with no leave-off list** (the Hub, LIB5 K1). The library's
+  check reads the same list the engine's public build does (`ORG_OS_NETWORK_LEAVE_OFF` first, else
+  `publish.leave_off`), whatever the library's role. With no list and an entry from another group drawn, the portal's
+  public build now refuses in the library's sentence, as a plane's publish does; a preview draws and says no list was
+  read. The Hub's own screen still draws. In the Hub's portal build the list the keeper keeps on the Hub's screen is
+  joined to it: off where either says off, and a list was read if either is there.
+- **One 'what goes out' for an entry** (LIB5 K2). `publicRecordOf` (src/claims.mjs) gives the public record of an
+  entry: a gated pack's type cut to its `public_fields`, a claim with its marks and publisher. The static files write
+  exactly it, the AT record is made from the same source, and the name check reads it with the fields standard.site's
+  settings name added, so a name in a claim field or in a configured standard.site field now keeps the entry back (it
+  went out unread).
+- **An author as written never carries a never-show word** (LIB5 K4). Where a group set `authors: as-written`, an
+  article's authors go as written, people on the list included; an author that carries a word the people file says
+  never shows (its `never:` list, and a portal's `names.deny` where one is handed) keeps that article back, counted.
+- **`articles` in a plane that cannot find its canon writes nothing** (LIB5 K5), as `publish` and `bridge` already do:
+  names would go unread. A dry run still plans and says names were not read; only `planes.regate: false` writes with
+  names unread, and says so.
+- **An organisation the name check keeps back is named nowhere** (LIB5 K3). In a portal's public build, an
+  organisation the one matcher keeps back, for any reason, is no longer drawn as plain text where it is a home, a host,
+  a part or a container. Its projects are drawn with no home (`home: { withheld: true }`: no Home row, no route text, a
+  board frame "Home not shown"); an idea or a call whose home or host it is is not drawn; the build says both counts.
+  For callers: `PortalProject.home` gains that third shape; `homeRefOf` and `homeWords` (app/src/portal/portal.ts)
+  read it.
+- **A portal's public build says what it keeps back, by reason** (LIB5 K6). One line per reason the name check kept
+  entries back for (an amount, ask first, left off, not plain text), with a count and never a name: in the build's
+  report and on the Hub's portal screen (`/api/portal` gives `keptBack`). Said, not refused; a name is still a refusal.
+- **A portal's public build refuses where the library names no people list** (LIB5 K7). The one people file is
+  `kms.yaml` `portal.people`; with none named, nothing was read for names, so a public build that draws the library's
+  entries is refused, nothing written. A preview and the Hub's own screen still draw. An empty people file named is a
+  list.
+- **A portal's preview says what a public build would hold back** (LIB5 K8). The preview still draws everything and is
+  never refused; its build report now says, by reason and by count, what a public build would keep back, and whether
+  one would be refused (a name, or no people list).
+- **For callers: `writeStaticSurface` takes no default finder** (LIB5 K8). Pass the show context's `finder`, or `null`
+  where no people file is read; left out, it refuses before anything is written.
+- **Upgrading: a library vendors the show rule.** `show-rule` joins what a kms library vendors (`KMS_CLOSURE`): an
+  instance config with a `kms` block needs `packages.show-rule: true`, or the clone refuses it in a sentence.
+
+
+#### Fixed
+
+- **The static files wrote a field a pack keeps home.** For a type of a visibility-gated pack, `public/api/` carried
+  every field the type declares, where the pack lists the only fields that may go out: a need's `contact_route` was
+  written there. The AT record already left it out. The static files now write the same fields as the AT record
+  (LIB5 K2).
+
+### The portals engine 0.4.4 — 2026-12-19
+
+It asks for the show rule at 0.3.0, released before it: the leave-off rule the engine imports now reads a host's trailing
+dot as the same host (`https://example.org./a` is `https://example.org/a`), so a group that asked to be left off under
+one spelling is left off under the other; the engine is tested against that rule, and installed with 0.2.1 it would not
+be. The core stays at 0.1.0.
+
+Changed:
+
+- **The Hub checks a snapshot's sums** (the index contract, item 6). The window reads a snapshot folder through the
+  engine's own check, `checkedSnapshot` (exported from `@org-os/portals/sources/index`), which a portal build already
+  used: every file `snapshot.json` lists is checked against its sum before any is read, and only those files are read.
+  A folder the window showed before may now be refused, in the engine's sentence: a file changed after its sum was
+  written, or a listed path that leaves the folder. A records file that `snapshot.json` does not list is no longer shown
+  in the window, as a portal build never read it, so a snapshot written with no sums now shows no records in the window.
+  The Hub's size cap on a snapshot's files stays.
+
 ### The portals engine 0.4.3 — 2026-12-19
 
 It asks for the show rule at 0.2.1, as 0.4.2 did (its source has not moved since); the core stays at 0.1.0.

@@ -78,10 +78,10 @@ test('dist: each exported path gives the names and values the source gives', asy
   }
 });
 
-test('dist: the published package file: 0.2.1 (the amount check reads what cannot be seen out too, portals 0.4.2), MIT, not private, no dependencies, exports to the built files and their types', () => {
+test('dist: the published package file: 0.3.0 (the one verdict on a library\'s record, for the library 0.3.0), MIT, not private, no dependencies, exports to the built files and their types', () => {
   const pkg = JSON.parse(read(out, 'package.json'));
   assert.equal(pkg.name, '@org-os/show-rule');
-  assert.equal(pkg.version, '0.2.1');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.private, undefined);
@@ -129,4 +129,28 @@ test('dist: DIST_COMMIT is refused when it is not a whole commit id, or when the
   assert.throws(() => buildWith('f718e242', join(base, 'dist-short')), /whole commit id/);
   const before = execFileSync('git', ['rev-parse', `${lastTouching()}~1`], { cwd: ROOT, encoding: 'utf8' }).trim();
   assert.throws(() => buildWith(before, join(base, 'dist-before')), /differ from DIST_COMMIT/);
+});
+
+// p7D, "THE SHOW RULE'S TEXT, RULED" (20 Dec 2026): a name the README promises is a name the file gives. Every name the
+// README writes in backticks that some module of the source exports must be importable from the built package (its index,
+// or a path its package file exports), in code and in that path's type file, so a name the text promises and the file
+// lacks fails here (NOTE_KINDS, missing from 0.3.0's first file).
+test('dist: every exported name the README writes can be imported from the built package, in code and in its type file', async () => {
+  const readme = read(out, 'README.md');
+  const written = new Set([...readme.matchAll(/`([A-Za-z_$][\w$]*)/g)].map((m) => m[1]));
+  const exportedSomewhere = new Set();
+  for (const f of readdirSync(join(HERE, 'src')).filter((f) => f.endsWith('.mjs'))) {
+    for (const k of Object.keys(await import(pathToFileURL(join(HERE, 'src', f)).href))) exportedSomewhere.add(k);
+  }
+  const promised = [...written].filter((n) => exportedSomewhere.has(n)).sort();
+  assert.ok(promised.length >= 10, `the README names ${promised.length} exported names`);
+  const pkg = JSON.parse(read(out, 'package.json'));
+  const paths = Object.values(pkg.exports).map((e) => ({ code: e.default ?? e.import, types: e.types }));
+  assert.ok(paths.length > 0 && paths.every((p) => p.code && p.types), 'each exported path names its code and its types');
+  const mods = await Promise.all(paths.map(async (p) => ({ mod: await import(pathToFileURL(join(out, p.code)).href), types: read(out, p.types) })));
+  const word = (n) => new RegExp(`\\b${n.replace(/\$/g, '\\$')}\\b`);
+  const missing = promised.filter((n) => !mods.some((m) => n in m.mod));
+  const untyped = promised.filter((n) => !mods.some((m) => n in m.mod && word(n).test(m.types)));
+  assert.deepEqual(missing, [], 'named in the README, not exported by any path of the built package');
+  assert.deepEqual(untyped, [], 'named in the README, not in the type file of the path that exports it');
 });

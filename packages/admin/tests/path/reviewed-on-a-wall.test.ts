@@ -32,7 +32,11 @@ async function write(ops: unknown[]): Promise<void> {
   const staged = await call('POST', '/api/changes/ops', { ops }); expect(staged.status, JSON.stringify(staged.body)).toBe(200)
   const applied = await call('POST', '/api/changes/apply', {}); expect(applied.status, JSON.stringify(applied.body)).toBe(200)
 }
-const publish = () => createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs'))('./ops.mjs').OPS.publish.run({ dir: repo, flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
+// A library with no plane role publishes nothing itself (LIBRARY.md section 2): these publishes read the clone as a public plane
+// on its own (planes.regate: false), as after an export; the real canon, export and plane is L5's first case.
+const kmsReq = () => createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs'))
+const asPlane = () => ({ ...kmsReq()('./config.mjs').loadKmsConfig(repo), planes: { role: 'public', canon: 'a-canon', regate: false } })
+const publish = () => kmsReq()('./ops.mjs').OPS.publish.run({ dir: repo, config: asPlane(), flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
 const home = (): Record<string, Note> => parse(readFileSync(join(repo, `data/kb/${KIND}.yaml`), 'utf8')).entries
 
 beforeAll(async () => {
@@ -60,7 +64,9 @@ beforeAll(async () => {
   await write([{ op: 'update', record: record(DRAFT), set: { public_use: 'ok-with-caveat' } }, { op: 'update', record: record(MARKED), set: { public_use: 'source-linked-unreviewed' } }])
   const done = await publish()
   expect(done.ok, JSON.stringify(done.report)).toBe(true)
-  const kms = join(repo, 'kms.yaml'); writeFileSync(kms, `${readFileSync(kms, 'utf8').trimEnd()}\nportal: { people: private/people.yaml }\n`)
+  // The clone names an empty people file of its own (portal.people): this library's is moved under private/, as before.
+  const kms = join(repo, 'kms.yaml'); const was = readFileSync(kms, 'utf8'); const now = was.replace(/^portal:\n  people: people\.yaml$/m, 'portal: { people: private/people.yaml }')
+  expect(now).not.toBe(was); writeFileSync(kms, now)
   mkdirSync(join(repo, 'private'), { recursive: true }); writeFileSync(join(repo, 'private/people.yaml'), 'people: []\n')
 }, 180_000)
 afterAll(async () => { await server?.close(); vi.unstubAllEnvs(); if (root) rmSync(root, { recursive: true, force: true }) })

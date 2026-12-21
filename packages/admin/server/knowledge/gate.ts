@@ -7,6 +7,7 @@ import { HttpError } from '../errors.ts'
 import { kms } from './kms.ts'
 import { readKnowledge } from './read.ts'
 import type { DryRead, PublishPlan, PublicFace, RefRow } from './types.ts'
+import { publishNotOffered } from './publish-offer.ts'
 
 const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : typeof v === 'number' ? String(v) : null)
@@ -25,13 +26,18 @@ export async function selectionOf(repo: string, now: string) {
   let items: any[] = []
   let rejected: { slug: string; reason: string }[] = []
   let gated = false
+  // What kms refuses to select (its people file not read; no leave-off list for a store holding another group's records)
+  // is the selection's own refusal: nothing is selected, and the plan says it in kms's sentence.
+  let refusal: string | null = null
   try {
     const sel = await k.selectPublic({ dir: repo, config, all })
     items = sel.candidates ?? []
     rejected = (sel.rejected ?? []).map((r: any) => ({ slug: String(r.slug), reason: String(r.reason) }))
     gated = sel.gated === true
   } catch (err) {
-    throw new HttpError(409, `Your rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is selected until it is fixed.`)
+    const code = (err as { code?: unknown } | null)?.code
+    if (code === 'LEAVE_OFF' || code === 'PEOPLE_FILE') refusal = `${err instanceof Error ? err.message : String(err)}.`
+    else throw new HttpError(409, `Your rule (publish.gate) could not be read: ${err instanceof Error ? err.message : String(err)}. Nothing is selected until it is fixed.`)
   }
   const withId = new Map(items.map((i: any) => [i.ref, i]))
   const allItems = all.map((i: any) => withId.get(i.ref) ?? i)
@@ -43,7 +49,7 @@ export async function selectionOf(repo: string, now: string) {
     try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null }
   })()
   const commons = (mode: 'public' | 'preview') => k.buildCommons({ items, allItems, manifest, config, knowledge, reads, now, mode })
-  return { k, config, all, items, rejected, gated, manifest, commons }
+  return { k, config, all, items, rejected, gated, manifest, commons, refusal }
 }
 
 /** The public face of one entry — the projected object, exactly as the commons renders it (K-7, K-13). */
@@ -108,7 +114,7 @@ export async function dryRead(repo: string, opts: { now?: string } = {}): Promis
  *  never executes it (K-1) — the command is named, and the CLI is what writes. */
 export async function publishPlan(repo: string, opts: { now?: string } = {}): Promise<PublishPlan> {
   const now = opts.now ?? new Date().toISOString()
-  const { k, config, all, items, rejected, manifest, commons } = await selectionOf(repo, now)
+  const { k, config, all, items, rejected, manifest, commons, refusal } = await selectionOf(repo, now)
   const plane = str(asObject(config.publish).static_dir) ?? 'public'
   const role = k.planeRole(config)
   const objects = asObject(manifest.objects)
@@ -122,9 +128,10 @@ export async function publishPlan(repo: string, opts: { now?: string } = {}): Pr
   const joins = [...selectedSlugs].filter(s => !manifestSlugs.has(s)).length
   const unchanged = [...selectedSlugs].filter(s => manifestSlugs.has(s)).length
   const leaves = [...manifestSlugs.keys()].filter(s => !selectedSlugs.has(s)).length
-  const refused = role === 'canon'
-    ? `this instance is a canon: it publishes nothing itself. Run \`export\` here, then \`publish\` in its public plane (${str(asObject(asObject(config.planes).public).instance) ?? 'its public plane'}).`
-    : k.peopleProblem?.(config) || (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
+  // Only a public plane publishes: a private library and a canon are told the sequence in plain words (L2 item 5).
+  const refused = role !== 'public'
+    ? publishNotOffered(config)
+    : refusal || k.peopleProblem?.(config) || k.regateRefusal?.(repo, config) || (['did', 'pds', 'nsid_authority'].every(f => str(asObject(config.atproto)[f])) && k.otherAccountReason?.(manifest, str(asObject(config.atproto).did))) || null
   const calls = [
     { n: 1, what: 'One index, and a page per kind', where: `${plane}/index.html · ${plane}/k/` },
     { n: 2, what: 'A page and an API object per selected entry', where: `${plane}/k/ · ${plane}/api/` },

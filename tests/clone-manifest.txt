@@ -95,6 +95,7 @@ docs/INSTANCE-DOCTOR.md
 docs/KMS-EXTENSION-PACKS.md
 docs/KMS-PLANES.md
 docs/KMS-PUBLISHING.md
+docs/KMS-SPLIT.md
 docs/KMS.md
 docs/MODULES.md
 docs/OPENING.md

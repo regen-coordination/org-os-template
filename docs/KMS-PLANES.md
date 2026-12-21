@@ -4,7 +4,9 @@ A knowledge instance can keep everything it knows in a private **canon** and let
 
 **Status:** `in-dev`. The code is under test (`packages/org-os-kms/test/planes/`, all green on this branch) and was run end to end against a scratch canon and plane for this page; it is in use by the maintainer's own instances only.
 
-> **Warning: plain `publish` does not keep unfinished material back.** In an instance with no plane role and no canon control data, `publish` applies only the framework floor (the type is publishable, `public_use` is one of the four publishable values, `maturity` is not `held`) and an optional `publish.gate` module. There it does **not** run the canon gate below, and it does not look at `maturity` (other than `held`) or `source_lineage`: an entry with `maturity: draft` and `public_use: ok-with-caveat` is published. The exception is an instance whose knowledge base holds canon control data (a source card that claims or holds corpus paths, or a `public-use-boundary` record): there `publish` also runs the canon gate, reports it as `canonGate`, and a `draft` stays back. Plan mode, without `--apply`, is not harmless either: it mints ids into your YAML and writes `public/`. Only `publish --dry` writes nothing.
+> **An instance with no plane role publishes nothing.** To split one into a canon and a plane, step by step: [KMS-SPLIT](KMS-SPLIT.md). It is a private library: `publish` is refused in every mode, before anything is listed, minted or written (`refused: private-library`), with the sentence "This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane." No setting turns it off, and `lifecycle close` reports its `publish.plan` step as not run there.
+>
+> **Warning: a public plane's `publish` does not keep unfinished material back by itself.** Until this release, an instance with no plane role and no canon control data published with only the framework floor (the type is publishable, `public_use` is one of the four publishable values, `maturity` is not `held`) and an optional `publish.gate` module. There it does **not** run the canon gate below, and it does not look at `maturity` (other than `held`) or `source_lineage`: an entry with `maturity: draft` and `public_use: ok-with-caveat` is published. The exception is an instance whose knowledge base holds canon control data (a source card that claims or holds corpus paths, or a `public-use-boundary` record): there `publish` also runs the canon gate, reports it as `canonGate`, and a `draft` stays back. Plan mode, without `--apply`, is not harmless either: it mints ids into your YAML and writes `public/`. Only `publish --dry` writes nothing.
 >
 > **Safe sequence.** Keep the knowledge in a canon and publish only from its plane: (1) `export` in the canon; (2) `validate` in the canon and fix every error; (3) commit both repositories; (4) `publish --dry` in the plane; (5) `publish`, then `publish --apply`, in the plane. Do not run `publish` in an instance whose entries are not all ready to be public.
 
@@ -16,7 +18,7 @@ A knowledge instance can keep everything it knows in a private **canon** and let
 | `validate` | canon | yes, re-run on every entry in the plane against the live canon | yes | yes (reports unallowlisted canon fields, leaks, divergence) | lints cards and boundaries |
 | `publish` | canon | refused in every mode | | | `refused: canon` |
 | `publish` | public plane | yes, first, as a re-gate of the whole plane (the same check as `validate`); a failure refuses the command | yes | no (the plane already holds only allowlisted fields) | then the optional `publish.gate`, AT Protocol, static surface |
-| `publish` | no role | **no** | yes | no | optional `publish.gate` only; plan mode still mints ids and writes `public/` |
+| `publish` | no role (a private library) | refused in every mode | | | `refused: private-library` |
 | `ingest` | canon or no role | no | no | no | pulls only; everything lands `raw`, `not-public-yet` |
 | `ingest` | public plane | refused | | | `refused: public-plane` |
 | `export`, `validate` | public plane or no role | | | | fail: `no public plane is configured … has no planes.public.instance` |
@@ -40,7 +42,7 @@ planes:
   # regate: false                   # optional: publish without re-gating (see below)
 ```
 
-An instance with no `planes` key has no role and behaves as an ordinary kms instance. `planes.role` can only be `public` (anything else throws: `a canon is declared by planes.public, not by a role`), and declaring both `planes.public` and `role: public` throws `an instance is a canon or a public plane, never both`.
+An instance with no `planes` key has no role: it is a private library, which ingests, validates nothing (that is the canon's), draws its preview, and publishes nothing itself. `planes.role` can only be `public` (anything else throws: `a canon is declared by planes.public, not by a role`), and declaring both `planes.public` and `role: public` throws `an instance is a canon or a public plane, never both`.
 
 `dir` is resolved from the canon root; the environment variable `COMMONS_DIR`, if set, overrides it (for tests and CI) but never the instance name the target must prove.
 
@@ -200,7 +202,7 @@ and exits 1. `lifecycle close` in a canon reports its `publish.plan` step as not
 - `clean`: proceed.
 - `failed`: refused in every mode with `this public plane holds something its canon would not publish today — run `validate` in the canon`. Verified: adding a `held_prefixes` entry in the canon after an export made the next plane `publish --dry` refuse, naming `held prefix: …`.
 - `canon-not-found`: `--dry` and plan mode proceed; `--apply` is refused with `this public plane cannot find its canon to re-gate against (planes.canon_dir), so it will not write. Set planes.regate: false to publish from the plane on its own.`
-- `disabled`: `planes.regate: false`; reported as such.
+- `disabled`: `planes.regate: false`; reported as such, with the line `published without re-gating against a canon: planes.regate is false` in every run's report, dry included. It is the one way to publish without a canon beside the plane. Such a plane reads no people file: names were read at export, and its own `.well-known/knowledge.json` and `.well-known/dao.json` are not read for names; its report's `names` line says both.
 
 Then the ordinary `publish` runs from the plane's `kms.yaml`: the framework floor and an optional `publish.gate` module, AT Protocol records, the static surface, the manifest. See [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). `ingest` in a plane returns `{ ok: false, report: { refused: "public-plane", error: "this instance is a public plane: it receives only what its canon exports. Ingest in the canon." } }`.
 
@@ -227,6 +229,6 @@ git push                                              # from the plane's reposit
 
 - It does not decide what is *true* or whether a person consented; the gate only enforces the holds and boundaries someone recorded. A missing hold is a pass.
 - The plane's `planes.canon` name is not read; only `canon_dir` and the canon's own `planes.public.instance` link the two.
-- Plain `publish` in an instance with **no** plane role and no canon control data applies only the framework floor, not this gate, so a `draft` with a publishable `public_use` goes out (see the warning at the top). The canon gate runs in `export` and `validate`, in a public plane's `publish` through its re-gate, and in the `publish` of an instance with no plane role that holds canon control data; nowhere else.
+- An instance with **no** plane role publishes nothing (see the top). The canon gate runs in `export` and `validate`, in a public plane's `publish` through its re-gate (not where `planes.regate` is false), and in the selection of an instance with no plane role that holds canon control data (its preview); nowhere else.
 
 See also [KMS](KMS.md), [SETUP-PATHS](SETUP-PATHS.md) and [CONNECTORS](../packages/org-os-kms/docs/CONNECTORS.md). Extension packs ([KMS-EXTENSION-PACKS](KMS-EXTENSION-PACKS.md)), the territory pack ([TERRITORY-PACK](TERRITORY-PACK.md)), publishing to standard.site and AT Protocol ([KMS-PUBLISHING](KMS-PUBLISHING.md)) and the federation map ([FEDERATION-MAP](FEDERATION-MAP.md)) are covered on their own pages.

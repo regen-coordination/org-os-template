@@ -12,7 +12,7 @@ import { resetRegistryBindings } from '../src/bind.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
 import { buildMap } from '../src/map.mjs';
 import { exportCommons } from '../src/planes/export-commons.mjs';
-import { makeCanon, makeCommons, readTree } from './planes/helpers.mjs';
+import { makeCanon, makeCommons, readTree, SOLO_PLANE } from './planes/helpers.mjs';
 
 const AUTH = 'xyz.example.kb';
 const SENTINEL = 'SENTINEL-MATCHING-ONLY-7f3a';
@@ -22,13 +22,13 @@ beforeEach(() => { fw.resetPacks(); resetRegistryBindings(); });
 const matching = { title: `Need ${SENTINEL}`, type: 'need', category: 'Tools and tech', text: `wants ${SENTINEL}`, contact_route: `${SENTINEL}@example.org`, intro_wanted: true, public_use: 'ok-with-caveat', visibility: 'matching-only' };
 const pub = { title: 'A public need', type: 'need', category: 'Land and place', text: 'a plain public text', contact_route: 'PUBLIC-NEED-CONTACT', intro_wanted: true, public_use: 'ok-with-caveat', visibility: 'public' };
 
-function instance(entries, resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat' }) {
+function instance(entries, resource = { title: 'A resource', type: 'resource', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'ok-with-caveat' }) {
   const dir = mkdtempSync(join(tmpdir(), 'egress-')); // no git, no remote
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { r: resource } }));
   writeFileSync(join(dir, 'data', 'kb', 'need.yaml'), yaml.dump({ entries }));
   writeFileSync(join(dir, 'federation.yaml'), yaml.dump({ identity: { name: 'egress-os', type: 'PersonalNode' }, peers: [] }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['org-os-needs-offers'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['org-os-needs-offers'],
     publish: { base_url: 'https://t.example', types_opt_in: ['need'] },
     atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
   return dir;
@@ -46,7 +46,7 @@ test('the sentinel reaches no record, no output file and no map: it stays in the
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   assert.equal(JSON.stringify(puts).includes(SENTINEL), false, 'a captured putRecord carries the sentinel');
   assert.deepEqual(filesWith(dir, SENTINEL), ['data/kb/need.yaml']);
@@ -88,7 +88,7 @@ test('a need downgraded to matching-only or private is deleted from the SHARED c
 
 test('the registry bridge skips a non-public need and never writes a canon-only field into a row', async () => {
   const dir = instance({ 'm-need': matching, 'p-need': pub }); const config = loadKmsConfig(dir);
-  const r = OPS.bridge.run({ dir, config });
+  const r = await OPS.bridge.run({ dir, config });
   assert.equal(r.ok, true, JSON.stringify(r.report));
   const rows = yaml.load(readFileSync(join(dir, 'data', 'needs.yaml'), 'utf8')).needs;
   assert.deepEqual(rows.map((x) => x.title), ['A public need']);
@@ -104,7 +104,7 @@ test('a need removed from the canon is deleted from the shared collection', asyn
 
 test('the export verb: matching-only and private needs never reach the commons; the public one does', () => {
   const lineage = 'repos/ReFi-Barcelona/notes/x.md';
-  const base = { maturity: 'reviewed', source_lineage: lineage, public_use: 'ok-with-caveat', type: 'need' };
+  const base = { maturity: 'reviewed', last_reviewed: '2026-01-10', source_lineage: lineage, public_use: 'ok-with-caveat', type: 'need' };
   const root = makeCanon({ need: {
     'm-need': { ...base, title: `Need ${SENTINEL}`, text: `wants ${SENTINEL}`, contact_route: `${SENTINEL}@example.org`, visibility: 'matching-only' },
     'x-need': { ...base, title: 'PRIVATE-NEED-TITLE', visibility: 'private' },
@@ -120,7 +120,7 @@ test('the export verb: matching-only and private needs never reach the commons; 
 });
 
 test('the export verb: a public resource whose related names a matching-only or private need carries no such slug into the commons', () => {
-  const base = { maturity: 'reviewed', source_lineage: 'repos/ReFi-Barcelona/notes/x.md', public_use: 'ok-with-caveat' };
+  const base = { maturity: 'reviewed', last_reviewed: '2026-01-10', source_lineage: 'repos/ReFi-Barcelona/notes/x.md', public_use: 'ok-with-caveat' };
   const root = makeCanon({
     need: { 'm-need': { ...base, type: 'need', title: 'M', visibility: 'matching-only' }, 'x-need': { ...base, type: 'need', title: 'X', visibility: 'private' } },
     resource: { r: { ...base, type: 'resource', title: 'A resource', related: ['m-need', 'need:m-need', 'x-need'], related_concepts: ['x-need'] } },
@@ -165,7 +165,7 @@ test('index.json (render.site) counts a gated type only when it passes the floor
 // Spec 6.3: "never on a public page, never on atproto". A public record's `related` (and every ref field) must not name a
 // matching-only or private object of the canon: not as a slug, an id or a type:slug.
 test('a public resource whose related names a matching-only and a private need leaks neither slug anywhere outside the canon', async () => {
-  const resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat',
+  const resource = { title: 'A resource', type: 'resource', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'ok-with-caveat',
     related: ['m-need', 'need:m-need', 'x-need', 'p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'],
     related_concepts: ['m-need', 'need:m-need', 'x-need', 'p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'] };
   const dir = instance({ 'm-need': matching, 'x-need': { ...matching, title: 'other', visibility: 'private' }, 'p-need': pub }, resource);
@@ -174,7 +174,7 @@ test('a public resource whose related names a matching-only and a private need l
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');
@@ -192,15 +192,18 @@ test('a public resource whose related names a matching-only and a private need l
   const api = JSON.parse(readFileSync(join(dir, 'public', 'api', 'resource.json'), 'utf8'));
   assert.equal('related' in api.items[0], false);
   assert.deepEqual(api.items[0].related_concepts, kept);
+  // L2 item 8: in a plane the row is cut to the plane's public fields (publicEntryFor), as its pages are; neither ref field
+  // is among them, so the row carries no ref at all (the file check above holds that no slug reached any file).
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
-  assert.deepEqual(rows[0].related, ['p-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object']);
+  assert.equal('related' in rows[0], false);
+  assert.equal('related_concepts' in rows[0], false);
 });
 
 // Round 3: the scrub is by VALUE. A field nobody listed (superseded_by, supersedes, parent, see_also, a nested object) reaches toRecord,
 // the pages, the static api and the registry row exactly like `related` does, so an exact slug, id or type:slug of a non-public need
 // is removed wherever it sits. Free text ("see m-need") is not parsed; it is out of scope and not asserted here.
 test('an unlisted field naming a matching-only or private need (slug, id, type:slug) reaches no file outside the canon and no putRecord payload', async () => {
-  const resource = { title: 'A resource', type: 'resource', public_use: 'ok-with-caveat',
+  const resource = { title: 'A resource', type: 'resource', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'ok-with-caveat',
     superseded_by: 'm-need', supersedes: ['need:x-need', 'p-need', 'idx-777'], parent: 'idm-777', see_also: ['x-need', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'],
     lineage: { from: ['need:m-need', 'p-need'], note: { about: 'idx-777', keep: 'p-need' }, solo: 'x-need' },
     related_concepts: ['need:x-need', 'p-need', 'idx-777', 'idm-777', 'at://did:plc:other/xyz.example.kb.resource/abc', 'no-such-object'] };
@@ -210,7 +213,7 @@ test('an unlisted field naming a matching-only or private need (slug, id, type:s
   assert.equal(res.ok, true, JSON.stringify(res.report));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');
@@ -245,9 +248,16 @@ test('round 4: vocabulary fields outside their list, padded / newlined / upper-c
   const puts = []; const dels = []; const config = loadKmsConfig(dir);
   const res = await publish(dir, puts, dels);
   assert.equal(res.ok, true, JSON.stringify(res.report));
+  // L3 point 5: a maturity outside its list is no review, so this resource gets no row (a row draws no mark). Its twin,
+  // written after publish so the scrub count above is this resource's alone, carries every other variant and a real
+  // review, so the row checks below still meet each variant.
+  const kbFile = join(dir, 'data', 'kb', 'resource.yaml'); const kb = yaml.load(readFileSync(kbFile, 'utf8'));
+  const { maturity: _outside, ...rest } = resource;
+  kb.entries.twin = { ...rest, title: 'A reviewed twin', maturity: 'reviewed', last_reviewed: '2026-01-10' };
+  writeFileSync(kbFile, yaml.dump(kb));
   OPS['index.rebuild'].run({ dir, config });
   assert.equal(OPS['render.site'].run({ dir, config }).ok, true);
-  assert.equal(OPS.bridge.run({ dir, config }).ok, true);
+  assert.equal((await OPS.bridge.run({ dir, config })).ok, true);
   buildMap({ dir });
   const rec = puts.find((o) => o.record.title === 'A resource');
   assert.ok(rec, 'the resource was not published');
@@ -267,6 +277,7 @@ test('round 4: vocabulary fields outside their list, padded / newlined / upper-c
   assert.deepEqual(rec.record.related_concepts, ['p-need']); assert.equal('see_also' in rec.record, false);
   assert.equal('nested' in rec.record, false);
   const rows = yaml.load(readFileSync(join(dir, 'data', 'resources.yaml'), 'utf8')).resources;
+  assert.deepEqual(rows.map((r) => r.title), ['A reviewed twin'], 'the resource with no review has no row; its reviewed twin has one');
   for (const needle of ['m-need', 'x-need', 'idx-777']) assert.equal(lower(JSON.stringify(rows)).includes(needle), false, `a registry row carries ${needle}`);
   // 3 vocabulary values + 3 related_concepts + 1 see_also + the top-level key + nested key + deeper key = 10; counted, never named.
   assert.equal(res.report.scrubbed.total, 10);
@@ -275,7 +286,7 @@ test('round 4: vocabulary fields outside their list, padded / newlined / upper-c
 });
 
 test('round 4: the export verb: the seven variants (vocabulary field outside its list, id, padded, newlined, upper-cased, key, nested key) carry no private slug into the commons', () => {
-  const base = { maturity: 'reviewed', source_lineage: 'repos/ReFi-Barcelona/notes/x.md', public_use: 'ok-with-caveat' };
+  const base = { maturity: 'reviewed', last_reviewed: '2026-01-10', source_lineage: 'repos/ReFi-Barcelona/notes/x.md', public_use: 'ok-with-caveat' };
   const root = makeCanon({
     need: { 'm-need': { ...base, type: 'need', title: 'M', visibility: 'matching-only' }, 'x-need': { ...base, type: 'need', title: 'X', visibility: 'private', id: 'idx-777' } },
     resource: { r: { ...base, type: 'resource', title: 'A resource', link_status: 'm-need', lifecycle_state: 'idx-777', related: [' m-need ', 'm-need\n', 'M-NEED'], 'm-need': 'anything', nested: { 'x-need': 1 } } },

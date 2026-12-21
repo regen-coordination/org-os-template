@@ -22,5 +22,6 @@ export { UNCLEAR, isUnreviewed, reviewGiven, pastDay, hasReview, markOf, dayOf }
 export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, caveatOf, unwrittenOn } from './caveat.mjs';
 /** A library's record, whichever edition of the types it is, in the names a page reads. */
 export { inFileNames } from './edition.mjs';
-export { MEMBERS_ONLY, isNote, mayDraw, mayDrawForMembers } from './members.mjs';
+export { MEMBERS_ONLY, NOTE_KINDS, isNote, isNoteKind, mayDraw, mayDrawForMembers } from './members.mjs';
+export { KEPT_AMOUNT, KEPT_ASK_FIRST, KEPT_ASK_LEFT_OFF, KEPT_LEFT_OFF, KEPT_NAMED, KEPT_NOT_TEXT, fromElsewhere, namesIn, recordProblem, reviewMarkOf, thingOf } from './record.mjs';
 export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, REORDERS, UNSEEN, withoutReorders, withoutUnseen } from './private-fields.mjs';

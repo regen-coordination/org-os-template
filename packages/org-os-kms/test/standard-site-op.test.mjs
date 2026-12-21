@@ -7,19 +7,20 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { OPS } from '../src/ops.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.regencoordination.kb'; const DID = 'did:plc:me';
 const PUB = 'site.standard.publication'; const DOC = 'site.standard.document';
 const SS = { enabled: true, title: 'Brasil Regenerativo', description: 'Comum de conhecimento.', language: 'pt-BR', paths: { default: '/kb/{slug}' } };
 const ENTRIES = {
-  agrofloresta: { title: 'Agrofloresta sintrópica', type: 'entry', page_type: 'concept', public_use: 'ok-with-caveat', summary: 'Produção que imita a sucessão natural.', id: '11111111-1111-4111-8111-111111111111' },
-  mutirao: { title: 'Mutirão', type: 'entry', page_type: 'concept', public_use: 'ok-with-caveat', summary: 'Trabalho coletivo e recíproco.', id: '22222222-2222-4222-8222-222222222222' },
+  agrofloresta: { title: 'Agrofloresta sintrópica', type: 'entry', page_type: 'concept', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'ok-with-caveat', summary: 'Produção que imita a sucessão natural.', id: '11111111-1111-4111-8111-111111111111' },
+  mutirao: { title: 'Mutirão', type: 'entry', page_type: 'concept', maturity: 'reviewed', last_reviewed: '2026-01-10', public_use: 'ok-with-caveat', summary: 'Trabalho coletivo e recíproco.', id: '22222222-2222-4222-8222-222222222222' },
 };
 
 function instance({ standardSite, entries = ENTRIES } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kms-ss-'));
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'encyclopedia-entry.yaml'), yaml.dump({ entries }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://br.example' },
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://br.example' },
     atproto: { did: DID, handle: 'kc.test', pds: 'https://pds.test', nsid_authority: AUTH, ...(standardSite ? { standard_site: standardSite } : {}) } }));
   return dir;
 }
@@ -64,7 +65,7 @@ test('apply: entries first and unchanged in shape, then one publication, then a 
   assert.deepEqual(log.filter((l) => l !== 'login').map((l) => [l[0], l[1]]), [['put', `${AUTH}.encyclopediaEntry`], ['put', `${AUTH}.encyclopediaEntry`], ['put', PUB], ['put', DOC], ['put', DOC]]);
   assert.deepEqual(res.report.standard_site, { status: 'applied', publication: 'created', created: 2, updated: 0, deleted: 0, skipped: 0, withheld: [], warnings: [], failures: [] });
   const entry = log[1]; const pub = log[3]; const doc = log[4];
-  assert.deepEqual(Object.keys(entry[3]).sort(), ['$type', 'id', 'page_type', 'public_use', 'summary', 'title', 'type'], 'the entry record carries nothing new');
+  assert.deepEqual(Object.keys(entry[3]).sort(), ['$type', 'id', 'last_reviewed', 'maturity', 'page_type', 'public_use', 'summary', 'title', 'type'], 'the entry record carries nothing new (the fixture\'s own fields, its review included)');
   assert.equal(entry[2], ENTRIES.agrofloresta.id, 'entry rkey is still the object id');
   assert.deepEqual(pub[3], { $type: PUB, url: 'https://br.example', name: 'Brasil Regenerativo', description: 'Comum de conhecimento.' });
   const m = manifestOf(dir);

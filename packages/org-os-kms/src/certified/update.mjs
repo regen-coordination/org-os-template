@@ -1,6 +1,6 @@
 // src/certified/update.mjs — a node's update, built as the exact Certified feed record and EXPORTED as a draft file (kms plan Task 9).
 // The bundle never holds a node's credentials and never logs in: it writes `renders/certified-updates/<slug>.json` for whoever holds
-// the node's own session to put (Phase 2, a refi-dao-os Hub feature). Nothing here takes a client; nothing reads `notes`.
+// the node's own session to put (Phase 2, a Hub feature). Nothing here takes a client; nothing reads `notes`.
 import { join } from 'node:path';
 import * as fw from '../framework.mjs';
 import { loadKmsConfig } from '../config.mjs';
@@ -9,6 +9,7 @@ import { slugFromRef } from '../manifest.mjs';
 import { isClaim, isDate, claimFloor } from '../claims.mjs';
 import { shownUnmarked } from '../unreviewed.mjs';
 import { textToLeaflet } from './leaflet.mjs';
+import { showContextFor, mayShow } from '../show.mjs';
 
 const COLLECTION = 'org.hypercerts.context.attachment';
 const present = (v) => v !== undefined && v !== null && v !== '';
@@ -36,9 +37,12 @@ export function buildUpdateRecord(signal, { subject, createdAt }) {
   return record;
 }
 
+/** Said where a draft run read no people file: the drafts were not read for names (LIB4 S3). */
+export const CERTIFIED_NAMES_NOT_READ = 'names were not read: this library names no people file (kms.yaml portal.people), so the drafts were not checked for names';
+
 /** → { eligible: true } or { eligible: false, reason }. The signal is the node's own update, with the node's yes or the node's own authorship. */
 function eligibility(object, config) {
-  if (!shownUnmarked(object, config)) return { reason: 'not reviewed: a Certified update has no place for the mark' };
+  if (!shownUnmarked(object, config, 'signal')) return { reason: 'not reviewed: a Certified update has no place for the mark' };
   if (!fw.isPublishable(object, { schema: 'signal', types: ['signal'] })) return { reason: `public_use is ${object.public_use ?? 'missing'} or the signal is held: not publishable` };
   if (!present(object.certified_subject)) return { reason: 'no certified_subject: the AT-URI of the node\'s activity, collection or profile' };
   if (!String(object.certified_subject).startsWith('at://')) return { reason: 'certified_subject is not an AT-URI' };
@@ -64,8 +68,14 @@ export async function exportUpdateDrafts({ dir = '.', config, outDir, now } = {}
   const out = outDir || join(dir, 'renders', 'certified-updates');
   const createdAt = now || new Date().toISOString();
   const report = { written: [], skipped: [], ignored: { ingested: 0 } };
-  for (const { schema, object, ref } of fw.getAdapter(cfg.adapter).list(target)) {
-    if (schema !== 'signal' || object.signal_type !== 'implementation') continue;
+  const listed = [...fw.getAdapter(cfg.adapter).list(target)].filter(({ schema, object }) => schema === 'signal' && object.signal_type === 'implementation');
+  // A draft passes the one matcher when it is written (LIB4 S3; LIBRARY.md section 3 row 7): names, amounts, an ask-first
+  // caveat, leave-off. Posting it stays a person's act. What it keeps back is counted by reason, never named or written.
+  const show = showContextFor(dir, cfg, listed.filter(({ object }) => !present(object.sourceUri)).map(({ object }) => object));
+  const stop = show.problem ? `${show.problem}. Nothing was written.` : show.leaveOffProblem;
+  if (stop) return { ok: false, report: { ...report, error: stop } };
+  const keptBack = {};
+  for (const { schema, object, ref } of listed) {
     const slug = slugFromRef(ref);
     if (present(object.sourceUri)) { report.ignored.ingested++; continue; }
     const v = eligibility(object, cfg);
@@ -75,6 +85,8 @@ export async function exportUpdateDrafts({ dir = '.', config, outDir, now } = {}
     if (isClaim(object)) { const floor = claimFloor(object, cfg, schema); if (!floor.ok) { report.skipped.push({ id: slug, reason: floor.reason }); continue; } }
     const subject = { uri: object.certified_subject, ...(present(object.certified_subject_cid) ? { cid: object.certified_subject_cid } : {}) };
     const record = buildUpdateRecord(object, { subject, createdAt });
+    const why = mayShow(object, show, record);
+    if (why) { keptBack[why] = (keptBack[why] ?? 0) + 1; continue; }
     const file = join(out, `${slug}.json`);
     const draft = {
       draft: true,
@@ -87,5 +99,7 @@ export async function exportUpdateDrafts({ dir = '.', config, outDir, now } = {}
     atomicWrite(file, JSON.stringify(draft, null, 2) + '\n');
     report.written.push(file);
   }
+  if (Object.keys(keptBack).length) report.kept_back = Object.fromEntries(Object.entries(keptBack).sort(([a], [b]) => (a < b ? -1 : 1)));
+  if (typeof show.finder !== 'function') report.names = show.line ?? CERTIFIED_NAMES_NOT_READ;
   return { ok: true, report };
 }

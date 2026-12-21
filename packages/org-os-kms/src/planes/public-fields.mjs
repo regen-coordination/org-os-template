@@ -41,6 +41,8 @@ import { withoutSourceNames } from '../framework.mjs';
 import { withReviewDay } from '../unreviewed.mjs';
 
 import { PRIVATE_FIELDS } from "../framework.mjs";
+import { packPublishRules, gatedTypes } from "../pack-publish.mjs";
+import { schemaFields } from "../framework.mjs";
 
 /** The fields every published object carries whatever its schema — the ones that make an object
  *  citable and auditable rather than content: who wrote it, when it was reviewed, and where it came
@@ -164,7 +166,42 @@ export const CONTENT_FIELDS = {
  *  field, what is public — exactly what the site does with a schema it has no component or
  *  FIELD_ORDER entry for. */
 export function allowedKeysFor(schema, policy = DEFAULT_FIELD_POLICY) {
+  const pack = packFieldsOf(schema);
+  if (pack) return new Set([...pack, ...METADATA_FIELDS]);
   return new Set([...(policy.content[schema] ?? []), ...policy.star, ...METADATA_FIELDS]);
+}
+
+/** A loaded gated pack's own list for one of its types (its pack.yaml public_fields; none declared: none), or null for a
+ *  type of no gated pack. The same rule K2's 'what goes out' cuts a record by (claims.mjs publicSourceOf, through
+ *  packPublishRules): one list, the pack's, for the plane's projection and its re-gate too (L4, "THE PLANE AND A PACK'S
+ *  FIELDS, RULED"). The plane keeps its metadata beside it (lineage, review day), which a record does not carry: that is
+ *  why this asks the pack's rule, not publicSourceOf itself. A plane's own publish.public_fields and "*" do not widen it. */
+export function packFieldsOf(schema) {
+  const rules = packPublishRules(schema);
+  return rules ? (rules.public_fields ?? []) : null;
+}
+
+/** A hand list must never widen a pack: one sentence per field a plane's publish.public_fields names for a loaded gated
+ *  pack's type (under the type, or under "*" when the type declares that field) that the pack keeps home. Read with the
+ *  plane's packs loaded (validate and the re-gate); none loaded, none said. */
+export function packWideningOf(publish = {}) {
+  const extra = publish?.public_fields;
+  if (!isPlainObject(extra)) return [];
+  const out = [];
+  for (const { type, pack } of gatedTypes()) {
+    const kept = packFieldsOf(type) ?? [];
+    let declared = null;
+    for (const [key, fields] of Object.entries(extra)) {
+      if (key !== "*" && key !== type) continue;
+      if (key === "*" && declared === null) { try { declared = new Set(Object.keys(schemaFields(type) ?? {})); } catch { declared = new Set(); } }
+      for (const field of Array.isArray(fields) ? fields : []) {
+        if (typeof field !== "string" || kept.includes(field) || METADATA_FIELDS.includes(field)) continue;
+        if (key === "*" && !declared.has(field)) continue;
+        out.push(`This plane's publish.public_fields.${key === "*" ? '"*"' : key} names ${field}, which the ${pack} pack keeps home for a ${type}: a hand list cannot widen a pack's type (the pack's own public_fields decide what of it goes).`);
+      }
+    }
+  }
+  return out;
 }
 
 /** Loader bookkeeping, never part of what the writer reads from or emits. */
@@ -328,11 +365,13 @@ export function publicEntryFor(schema, canonObject, policy = DEFAULT_FIELD_POLIC
  *  moot. `type`/`slug` are loader bookkeeping, not a decision. */
 export function unexpectedDrops(schema, canonObject, policy = DEFAULT_FIELD_POLICY) {
   const allowed = allowedKeysFor(schema, policy);
+  // A gated pack's type: what its list leaves out is the pack's to keep home (contact_route), not a field nobody decided.
+  const packed = packFieldsOf(schema) !== null;
   const out = [];
   for (const [k, v] of Object.entries(canonObject ?? {})) {
     if (BOOKKEEPING.has(k)) continue;
     if (!allowed.has(k)) {
-      if (!KNOWN_PRIVATE.has(k.toLowerCase())) out.push(k);
+      if (!packed && !KNOWN_PRIVATE.has(k.toLowerCase())) out.push(k);
       continue;
     }
     if (k === "provenance" && isPlainObject(v)) {

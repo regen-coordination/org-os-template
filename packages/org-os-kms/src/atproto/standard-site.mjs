@@ -175,7 +175,7 @@ export function planStandardSite({ items, entryPlan, manifest, did, authority, c
     // An entry its own plan withheld (F9's steward, F7's switch) has no document either.
     if (entryWithheld.has(id) && !isClaim(item.object)) { plan.withheld.push({ id, slug, reason: entryWithheld.get(id) }); continue; }
     // …nor a place to say nobody reviewed it (publish.unreviewed: marked); the same withholding.
-    if (!shownUnmarked(item.object, config)) { plan.withheld.push({ id, slug, reason: 'not reviewed: a site.standard.document has no place for the mark' }); continue; }
+    if (!shownUnmarked(item.object, config, item.schema)) { plan.withheld.push({ id, slug, reason: 'not reviewed: a site.standard.document has no place for the mark' }); continue; }
     // A site.standard.document has no claim marks (claim_for, claim_status, publisher): a claim's document would read as the
     // instance's own page about itself. Withheld with a reason, like an entry with no title; a document published earlier is deleted below.
     if (isClaim(item.object)) { plan.withheld.push({ id, slug, reason: 'claim withheld: a site.standard.document carries no claim marks, so it would read as the instance\'s own page' }); continue; }

@@ -25,6 +25,62 @@ How an instance gets these:
 1. **At clone time.** Add a `kms:` block to the clone config (with `toolkit-framework` and `org-os-kms` enabled under `packages:`); `npm run clone:framework` then runs `org-os-kms init` for you. The block, including `public_plane:`, is documented in [SETUP-PATHS](SETUP-PATHS.md). A `kms:` block whose packages are not enabled is refused before anything is written.
 2. **In an existing instance.** Vendor the two packages, then `node packages/org-os-kms/src/cli.mjs init --name <instance>`. `init` takes `--name`, `--adapter` (default `repo-data`), `--target` (default `.`) and `--dir`. It creates the store directory and `.workorders/`, writes `kms.yaml`, and stores the instance's own **self card**: a `source-system` object titled with the instance name, marked `maturity: raw`, `public_use` unset, with a placeholder `return_path`. Re-running `init` never renames an instance and repairs a missing or stale `self_ref` rather than duplicating the card.
 
+## Two starters
+
+Two clone configs ship in `packages/org-os-kms/starters/`: a library kept private, and a library with a public side. Each is a whole clone config with invented names: change them to your own. Neither quickstart signs in to anything.
+
+### A private library
+
+Knowledge kept for one group, published nowhere.
+
+```bash
+cp packages/org-os-kms/starters/private.yaml my-library.yaml   # change the names in it
+npm run clone:framework -- --target ../my-library --config my-library.yaml
+cd ../my-library && npm ci
+node packages/org-os-kms/src/cli.mjs render pages --preview   # its pages, for the group: renders/preview/index.html
+node packages/org-os-kms/src/cli.mjs publish --dry            # refused: a private library publishes nothing
+```
+
+The last step is refused, and says why:
+
+> This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane.
+
+When the group wants a public side, the next step is the second starter.
+
+### A library with a public side
+
+A private canon, and beside it, in its own repository under `repos/`, a public plane that publishes only what the canon exports through its gate. The starter loads one pack, `org-os-needs-offers`, and its plane publishes needs.
+
+```bash
+cp packages/org-os-kms/starters/public-side.yaml my-library.yaml   # change the names in it
+npm run clone:framework -- --target ../my-library --config my-library.yaml
+cd ../my-library && npm ci
+# In data/kb/source-system.yaml, take the "# " off the lines of the a-library-shared card.
+# Write the need below into data/kb/need.yaml.
+node packages/org-os-kms/src/cli.mjs export                                      # the need goes to the plane; its contact_route stays here
+node packages/org-os-kms/src/cli.mjs publish --dry --dir repos/a-library-public  # plans what would go, sends nothing
+```
+
+The card first, because a need goes out only from a folder a source card claims and clears: the clone writes the card for the group's own shared notes commented, so nothing of them goes until the group says so.
+
+```yaml
+entries:
+  seed-shelves:
+    title: Shelves for the seed library
+    subject: shelves
+    category: Tools and tech
+    text: Two or three sturdy shelves for the seed jars.
+    status: open
+    visibility: public
+    public_use: ok-with-caveat
+    maturity: reviewed
+    last_reviewed: "2026-12-19"
+    source_lineage: repos/a-library-shared/needs.md
+    contact_route: ask at the Thursday market stall
+```
+
+The last step re-gates the plane against its canon and plans what would go: the need, with its text and without its `contact_route`. Nothing was sent: `--dry` only plans, and the plane names no account. The one command that would send, once the plane names its account, is `node packages/org-os-kms/src/cli.mjs publish --apply --dir repos/a-library-public`. This quickstart does not run it.
+
 ## `kms.yaml`
 
 `init` writes this much:
@@ -60,6 +116,8 @@ framework: '@regen-commons/toolkit-framework'
 
 **`publish.unreviewed: marked`** (the clone writes it in a new library; an existing one is as it was until its owners add it). A note no person reviewed is shown only with `public_use: source-linked-unreviewed`, and says "Unreviewed" wherever it is drawn. Reviewed means out of the review queue (not raw, not held, not an agent's draft) and a maturity a review gives (`reviewed`, `field-informed`, `pattern-generating`, `deprecated` or `archived`). A `reviewed_by` alone does not count: its reviewer may have called the note a draft, or traced it to its source. Any other unreviewed entry is withheld, with the reason; one marked `high_risk` is withheld until a person reviews it, marked or not. Surfaces with no place for the mark get reviewed entries only: standard.site documents, Certified drafts, a gated pack's records, the sources in `knowledge.json`, and the site pages the bridge writes. Any value but `marked` is an error. A reader of this library's files (a portal, an index) must draw the mark from `public_use`, not from `maturity`.
 
+**`publish.leave_off`** names the file of who asked to be left off (`{"dids": [...], "sites": [...]}`), relative to the library; `ORG_OS_NETWORK_LEAVE_OFF` names one that wins over it. In a public plane the file must sit outside the plane's folder (a plane is a public repository). It is read at export and at publish: an entry known by a listed account or site stays home, counted. A library whose store holds anything from elsewhere (a `sourceUri` that is not a record of its own account) exports and publishes only with a list named; an empty one, `{"dids": []}`, is a list of nobody.
+
 ## The store and its entries
 
 With the default `repo-data` adapter the store is `<target>/data/kb/<schema>.yaml`: one file per object type, each a mapping `entries:` keyed by **slug**. A reference to an entry is `<file>#<slug>` (for example `data/kb/resource.yaml#my-note`). The adapter also writes two derived files next to the objects: `data/kb/index.json` (counts by type and maturity, the review queue) and `data/kb/context.jsonld`. Both are rebuilt, never edited. The `kb-folder` adapter instead writes `objects/<schema>/*.yaml`; the rest of this page assumes `repo-data`.
@@ -82,18 +140,24 @@ Plus `ai_assisted`, `source_lineage`, a `provenance` block, `id` (minted at firs
 
 ## The commands
 
+Every command that can write refuses a flag it does not know, naming the flag, before anything runs, and
+`--dry-run` is the same as `--dry` wherever there is a dry mode; `--dry`, `--apply` and `--preview` take no value.
+`promote` reads `--dir` as the folder it compares from, when no `--from` is given. The leave-off list a keeper keeps on
+the Hub's screen is read by the Hub's portal build only: run from the command line, `publish`, `export`, `bridge` and
+`articles` read `ORG_OS_NETWORK_LEAVE_OFF`, else `publish.leave_off`, and cannot see the Hub's state folder.
+
 | Command | What it does |
 |---|---|
 | `init [--name N] [--adapter A] [--target T]` | Create the store and `kms.yaml` and the self card. |
 | `lifecycle initialize` | Runs `config.load`, `index.rebuild`, `review.list`, `render.dashboard`, `render.site`. Writes `data/kb/index.json`, `data/kb/context.jsonld` and `src/data/kms-index.json`. Works. |
 | `lifecycle close` | Runs `config.load`, `csis-review` (agent skill), `bridge`, `emit-contributions` (agent skill), `federate.check`, `index.rebuild`, `render.site`, `render.dashboard`, `publish.plan`, `sync.push`. **It sends nothing**: `publish.plan` is `publish` run dry, whatever `publish.apply` says, and names the command that publishes. A canon has nothing to plan, and that step says so. It writes a site page only for an entry a person reviewed and whose `public_use` is published (the `bridge` verb is not narrowed). A step that fails exits 1. |
-| `bridge` | Upserts store objects into the org-os registries named in `src/bind.mjs` (for example `resource` into `data/resources.yaml`, `signal` into `data/signals.yaml`; `encyclopedia-entry` becomes markdown under `src/content/docs/kb/`). Upsert by `id` or title slug; never deletes rows. |
+| `bridge` | Upserts store objects into the org-os registries named in `src/bind.mjs` (for example `resource` into `data/resources.yaml`, `signal` into `data/signals.yaml`; `encyclopedia-entry` becomes markdown under `src/content/docs/kb/`, in a public plane only, for what `publish` selects and cut to its public fields; elsewhere no page, and the report says why). Upsert by `id` or title slug; never deletes rows. |
 | `render` | With no argument prints the ASCII dashboard section. `render site` writes the index JSON for a site. `render map`, `render map html` and `federate frontier` belong to the federation map ([FEDERATION-MAP](FEDERATION-MAP.md)). |
 | `federate add --card <file>` | Validate a peer's `source-system` card and store it as a peer; records it in `kms.yaml`. A peer card that slugs to the instance's own name is refused. |
 | `federate check` | For each peer, checks fork-compatibility against its `peer_extensions` file, or reports it skipped. |
 | `federate contribute --peer <slug>` | Draft only: returns the plan with the peer's `return_path`; applies nothing. |
 | `ingest [--connector N] [--dry]` | Pull from the declared connectors. Not part of any lifecycle event. |
-| `publish [--dry] [--apply]` | Plan or write the publication. Plan mode is not read-only; `--dry` is. Refused in a canon. In an instance with no plane role it applies only the framework floor, plus the canon gate where the knowledge base holds canon control data (see "The life of an entry", item 4, and the warning in [KMS-PLANES](KMS-PLANES.md)). |
+| `publish [--dry] [--apply]` | Plan or write the publication. Plan mode is not read-only; `--dry` is. Refused in a canon, and in an instance with no plane role (a private library: "This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane."). 'Private' names the library's role, not its repository: a library with no public side publishes nothing itself, but kept in a public repository its entries are files anyone can read there, and the command cannot know which kind of repository it is in. See [KMS-PLANES](KMS-PLANES.md). |
 | `export` | Canon only: project what passes the gate into the public plane. |
 | `validate` | Canon only: re-gate the public plane against the live canon. Exit 1 on any error. |
 | `promote --from <dir> --to <dir>` | Not an entry promotion: compares a package directory with its canonical copy by checksum and lists `new`/`changed` files. It never copies (`applied` is always `false`). |
@@ -140,7 +204,7 @@ git add -A && git commit                                       # ids, indexes, r
 | `data/kms-published.json` | Manifest: which `id` is on the AT Protocol server at which `at://` address, with hashes. Includes the standard.site section | `publish --apply` |
 | `data/kms-cursors.json` | Ingest cursors, one per connector (`kms.yaml` is never rewritten) | `ingest` |
 | `renders/certified-updates/<slug>.json` | Certified update drafts for a node to post | `certified draft` |
-| `renders/preview/` | The steward's preview of the whole canon, internal titles included: gitignore it, never publish it | `render pages --preview` |
+| `renders/preview/` | The steward's preview of the whole canon, internal titles included: gitignore it, never publish it. A public plane refuses to write it, and `validate` and `publish` fail while a plane holds it | `render pages --preview` (in the canon or a private library) |
 | `public/` (or `publish.static_dir`) | Static JSON surface: `api/**`, `.well-known/knowledge.json` | `publish` (the whole `api/` subtree is wiped and rewritten) |
 | `src/data/kms-index.json` (or `render.site_data`) | Index copy for a site | `render site`, `lifecycle initialize` |
 | `data/resources.yaml` and other registries | Rows bridged from the store | `bridge` |

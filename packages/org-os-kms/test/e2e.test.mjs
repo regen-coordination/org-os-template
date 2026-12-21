@@ -25,8 +25,8 @@ test('e2e: framework store → bridge → index → render, under the org-os lif
   // 1) Store reviewed KB objects the way the framework machine would (post-accept).
   const a = fw.getAdapter('repo-data');
   a.store(dir, [
-    { schema: 'resource', object: { id: 'kb-1', title: 'KB One', maturity: 'raw', ai_assisted: true } },
-    { schema: 'signal', object: { id: 'sig-1', title: 'Signal One', maturity: 'raw', ai_assisted: true } },
+    { schema: 'resource', object: { id: 'kb-1', title: 'KB One', maturity: 'reviewed', last_reviewed: '2026-01-10' } },
+    { schema: 'signal', object: { id: 'sig-1', title: 'Signal One', maturity: 'reviewed', last_reviewed: '2026-01-10' } },
   ]);
   a.writeIndex(dir);
   assert.ok(existsSync(join(dir, 'data/kb/index.json')));

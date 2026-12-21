@@ -3,7 +3,7 @@
 // in the commons repo IS the publication change feed.
 //
 // OWNERSHIP: owns <commons>/data/kb/*.yaml EXCEPT source-system.yaml (the commons' self card).
-// Writes nothing else. The Astro site renders pages from that store, so — unlike refi-dao-os —
+// Writes nothing else. The Astro site renders pages from that store, so — unlike an instance that writes markdown pages —
 // there is no markdown page projection here.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,11 +16,15 @@ import {
   validateBoundaries,
 } from "./publication-gate.mjs";
 import { selectForPublication } from "./select-for-publication.mjs";
-import { writePublishedKb } from "./write-published-kb.mjs";
+import { writePublishedKb, expectedPublishedEntry } from "./write-published-kb.mjs";
 import { assertInsideCommons } from "./safe-write.mjs";
 import { loadCommonsPolicy } from "./kms-config.mjs";
 import { resolvePublicPlane } from "./paths.mjs";
 import { cmp } from "./constants.mjs";
+import { loadConfig } from "../framework.mjs";
+import { loadInstanceGate, buildGateContext, applyGate } from "../gate.mjs";
+import { unreviewedFloor } from "../unreviewed.mjs";
+import { exportShowContext, mayShow, privateFieldCount } from "../show.mjs";
 
 /** Refuse, loudly, to write anywhere that is not the commons instance. */
 export function assertCommonsTarget(root, outDir, commonsInstance = resolvePublicPlane({ root }).instance) {
@@ -99,8 +103,15 @@ export function assertCommonsTarget(root, outDir, commonsInstance = resolvePubli
   }
 }
 
-export function exportCommons({ root, outDir, instance, uuid } = {}) {
+export function exportCommons({ root, outDir, instance, uuid, gate } = {}) {
   if (!root) throw new Error("export-commons: root (the canon directory) is required");
+  // What leaves a canon is what the canon's own rules pass (L2 item 10): its publish.gate, loaded by exportFromCanon
+  // (an import cannot be made here), and publish.unreviewed. Refused before anything is minted or written.
+  const canonConfig = loadConfig(root) ?? {};
+  if (canonConfig.publish?.gate && typeof gate !== "function") throw new Error(EXPORT_GATE_NOT_LOADED);
+  // The one matcher reads the canon's own people file; an export with none named is refused, and so is one from a canon
+  // holding entries from elsewhere with no leave-off list named (src/show.mjs). Read only: nothing is minted yet.
+  const show = exportShowContext(root, canonConfig, Object.values(loadKb(path.join(root, "data", "kb")).objects));
   // The public plane is the canon's declaration (kms.yaml planes.public), never a constant here.
   // Resolved only for what the caller did not pass: an explicit outDir still has to prove, by its
   // own kms.yaml, that it is the instance the canon names.
@@ -153,7 +164,23 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
     if (!verdict.ok && !isCard) skipped.push({ key, reason: verdict.reason });
   }
   skipped.sort((a, b) => cmp(a.key, b.key));
-  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig });
+  // The canon gate's editorial step passes publish: true or maturity reviewed; the unreviewed floor is asked in full
+  // after it, and refuses only what that step let through (publish: true unreviewed, an agent's entry that names no
+  // reviewer and day). The canon's publish.gate comes last, as in selectPublic, and can only narrow.
+  let gateCtx;
+  const narrow = (it, listing) => {
+    const floor = unreviewedFloor(it.object, it.schema, canonConfig);
+    if (!floor.ok) return floor.reason;
+    if (!gate) return null;
+    gateCtx ??= buildGateContext(listing);
+    const { rejected } = applyGate(gate, [it], gateCtx);
+    if (rejected.length) return `the canon's publish.gate: ${rejected[0].reason}`;
+    return null;
+  };
+  // Asked last of all (the one matcher, src/show.mjs): what the show rule keeps back stays home, counted by its reason.
+  // Names are read in every string of the entry as the plane will carry it (lead A): the same cut the writer makes.
+  const narrowed = (it, listing) => narrow(it, listing) ?? mayShow(it.object, show, expectedPublishedEntry(it.schema, it.object, fields));
+  const sel = selectForPublication({ root, verdicts, uuid, types, config: commonsConfig, narrow: narrowed });
   const pub = writePublishedKb({ selected: sel.selected, outDir, fields });
   const floorRejected = [...sel.floorRejected].sort((a, b) =>
     cmp(a.key, b.key),
@@ -167,6 +194,20 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
       ),
     ),
   ].sort(cmp);
+  // The report adds up to the canon's total (LIBRARY.md, L2 item 6): every entry goes or stays, and what stays is
+  // counted by kind and reason, never by title. Source cards and boundaries are control data and never published.
+  const kindOf = (key) => key.slice(0, key.indexOf(":"));
+  const tally = new Map();
+  const stay = (kind, reason) => { const k = `${kind}\u0000${reason}`; tally.set(k, (tally.get(k) ?? 0) + 1); };
+  for (const obj of Object.values(kb.objects)) if (obj.type === "source-system" || obj.type === "public-use-boundary") stay(obj.type, CONTROL_DATA);
+  for (const s of skipped) stay(kindOf(s.key), s.reason);
+  for (const s of floorRejected) stay(kindOf(s.key), s.reason);
+  const stays = [...tally].map(([k, count]) => { const [kind, reason] = k.split("\u0000"); return { kind, reason, count }; })
+    .sort((a, b) => cmp(a.kind, b.kind) || cmp(a.reason, b.reason));
+  const privateFields = privateFieldCount(sel.selected.map((s) => s.object));
+  const counts = { canon: Object.keys(kb.objects).length, goes: sel.selected.length, stays: stays.reduce((t, s) => t + s.count, 0) };
+  if (counts.goes + counts.stays !== counts.canon)
+    throw new Error(`export-commons: the report does not add up: ${counts.canon} in the canon, ${counts.goes} going, ${counts.stays} staying`);
   return {
     written: pub.written,
     publicFields: pub.publicFields,
@@ -174,5 +215,22 @@ export function exportCommons({ root, outDir, instance, uuid } = {}) {
     skipped,
     floorRejected,
     mintedFiles,
+    counts,
+    stays,
+    ...(show.leaveOffLine ? { leave_off: show.leaveOffLine } : {}),
+    // A private field is stripped, the rest exported, and counted here by field (L3 point 6).
+    ...(Object.keys(privateFields).length ? { private_fields: privateFields } : {}),
   };
 }
+
+export const EXPORT_GATE_NOT_LOADED = "This canon names a publish.gate, and this export was called without it loaded, so nothing was exported: call exportFromCanon (org-os-kms export does).";
+
+/** Export with the canon's own publish.gate loaded: what `org-os-kms export` runs. */
+export async function exportFromCanon({ root, ...rest } = {}) {
+  if (!root) throw new Error("export-commons: root (the canon directory) is required");
+  const gate = await loadInstanceGate(root, loadConfig(root) ?? {});
+  return exportCommons({ root, ...rest, ...(gate ? { gate } : {}) });
+}
+
+/** What the report says of a source card or a public-use boundary: control data, which no export publishes. */
+export const CONTROL_DATA = "control data, never published";

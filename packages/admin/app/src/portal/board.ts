@@ -39,12 +39,13 @@ import {
   type DocumentKind, type PortalCall, type PortalDocument, type PortalFund, type PortalMember, type PortalModel, type PortalOpportunity,
   type PortalProject,
   rowAnchors, showsUnconfirmed,
+  homeWords,
 } from './portal.ts'
 import { callsOf, peopleInOrder, rimAnchors, rimModel, rimPanelId, shownIn } from './rimModel.ts'
 import { centreOrganisation, portalSettings } from './settings.ts'
 
 export const BOARD_LABEL = {
-  lane: 'People', joint: 'Joint fundraising', container: 'proposed container', independent: 'Independent',
+  lane: 'People', joint: 'Joint fundraising', container: 'proposed container', independent: 'Independent', noHome: 'Home not shown',
   docs: 'Docs & artifacts', calls: 'Funding calls', funds: 'Calls & funds', also: 'Also connected', partOf: 'part of',
 } as const
 
@@ -245,6 +246,8 @@ export function fitName(name: string, room: number | ((s: string) => boolean)): 
  *  no organisation for. */
 type HomeKey = string
 const INDEPENDENT: HomeKey = 'independent'
+/** Projects whose home a public build kept back (LIB5 K3): one frame, named by no organisation. */
+const NO_HOME: HomeKey = 'no-home'
 /** The holders of documents that are no home: the people's frame, the container's, and none ("Docs & artifacts"). */
 const PEOPLE = 'people'
 const JOINT = 'joint'
@@ -275,8 +278,8 @@ export function boardOf(model: PortalModel, now: Date = new Date()): Board | nul
   const active = people.filter(m => m.active)
   const notActive = people.filter(m => !m.active)
   const orgHref = (id: string) => (anchors.has(id) ? { href: `#${orgAnchor(id)}` } : {})
-  const homeKey = (p: PortalProject): HomeKey => ('independent' in p.home ? INDEPENDENT : p.home.id)
-  const homeLabel = (p: PortalProject) => ('independent' in p.home ? BOARD_LABEL.independent : orgById.get(p.home.id)?.name ?? p.home.name)
+  const homeKey = (p: PortalProject): HomeKey => ('independent' in p.home ? INDEPENDENT : 'withheld' in p.home ? NO_HOME : p.home.id)
+  const homeLabel = (p: PortalProject) => ('independent' in p.home ? BOARD_LABEL.independent : 'withheld' in p.home ? BOARD_LABEL.noHome : orgById.get(p.home.id)?.name ?? homeWords(p.home))
 
   // The frame of the proposed container (or of the joint fundraising): its card, what is homed in it, each proposal and
   // the call it is for (once).

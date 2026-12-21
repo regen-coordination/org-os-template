@@ -10,10 +10,13 @@ import { FIELD_MAP, configuredFields } from '../atproto/standard-site.mjs';
 import { stewardsFor } from '../stewards.mjs';
 import { REF_ARRAY_FIELDS } from '../refs.mjs';
 import { slugFromRef } from '../manifest.mjs';
+import { reviewMarkOf } from '../../../show-rule/src/record.mjs';
+import { UNCLEAR } from '../../../show-rule/src/drafts.mjs';
 import { MARKED, NO_SOURCE, UNREVIEWED, UNREVIEWED_CAVEAT, agentsReview, asShown, bothWord, hasOpenLink, markedOnly } from '../unreviewed.mjs';
 import { labelFor, kindLabel, MATURITY_MARK, CAVEATS, glyphFor, publicUseWord } from './labels.mjs';
 // the map's age words ("10 min", "2 h", "3 d"): one clock vocabulary across the house. This module is loaded only
 // with the pages, which draw anyway (R-38), so reaching the map package here costs nothing vendored alone.
+import { fromElsewhere, didOf } from '../origin.mjs';
 import { age } from '../house/fedmap.mjs';
 
 const BROKEN_FIX = 'No entry with this name. Fix the reference or publish the entry.';
@@ -29,7 +32,6 @@ const oneLine = (s) => { const t = s.replace(/\s+/g, ' ').trim(); return t.lengt
 const scalar = (v) => ['string', 'number', 'boolean'].includes(typeof v);
 const safeHttp = (u) => { if (typeof u !== 'string') return null; try { const p = new URL(u).protocol; return p === 'http:' || p === 'https:' ? u : null; } catch { return null; } };
 const hostOf = (u) => { try { return new URL(u).host; } catch { return null; } };
-const didOf = (uri) => uri.slice('at://'.length).split('/')[0];
 
 export function buildCommons({ items, allItems = items, manifest, config = {}, knowledge = null, reads = {}, now, mode = 'public' }) {
   const preview = mode === 'preview';
@@ -63,7 +65,9 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     });
     const url = safeHttp(o.url) ?? safeHttp(o.sourceUri);
     let origin = null;
-    if (typeof o.sourceUri === 'string' && o.sourceUri && !(o.sourceUri.startsWith('at://') && didOf(o.sourceUri) === ownDid)) {
+    // The page's line says where it came from by its sourceUri: an entry from elsewhere only by its did, account or viaUri
+    // (the one test, LIB4 lead H) draws no line, as before.
+    if (fromElsewhere(o, config, ownDid) && typeof o.sourceUri === 'string' && o.sourceUri !== '') {
       const did = o.sourceUri.startsWith('at://') ? didOf(o.sourceUri) : null;
       const conn = (config.connectors || []).find((c) => (did && c.config?.peers?.includes(did)) || (c.config?.base_url && o.sourceUri.startsWith(c.config.base_url)));
       const rd = reads?.[conn?.name] ?? reads?.[did] ?? null;
@@ -81,11 +85,16 @@ export function buildCommons({ items, allItems = items, manifest, config = {}, k
     const sourceless = marked && !hasOpenLink(it.object, it.schema);
     // What an agent drafted is never said to be reviewed alone: with a review's day it says both, without one it is unreviewed.
     const said = agentsReview(o);
-    const unreviewed = marked || said === 'unreviewed';
-    const both = !unreviewed && said === 'both';
+    // The show rule's review mark (L3 point 5): wherever an entry that carries a review has no real one, setting or not. A
+    // deprecated entry's page says Deprecated in place of the mark, as under the setting (unreviewed.mjs unreviewedFloor);
+    // a surface that draws no mark still leaves it out (shownUnmarked).
+    const mark = reviewMarkOf(o, schema);
+    const unreviewed = marked || said === 'unreviewed' || (mark === 'unreviewed' && o.maturity !== 'deprecated');
+    const both = !unreviewed && (said === 'both' || mark === UNCLEAR);
     const base = MATURITY_MARK[o.maturity] ?? null;
     const mat = unreviewed ? { shape: 'aged', word: UNREVIEWED } : both ? { ...base, word: bothWord(base.word) } : base;
-    const caveat = sourceless ? NO_SOURCE : unreviewed && !marked ? UNREVIEWED_CAVEAT : both ? `${mat.word}. ${CAVEATS[o.public_use] ?? ''}`.trim() : CAVEATS[o.public_use] ?? null;
+    // An entry whose own public use already says not yet reviewed keeps those words beside the mark.
+    const caveat = sourceless ? NO_SOURCE : unreviewed && !marked && o.public_use !== MARKED ? UNREVIEWED_CAVEAT : both ? `${mat.word}. ${CAVEATS[o.public_use] ?? ''}`.trim() : CAVEATS[o.public_use] ?? null;
     const atUri = manifest?.objects?.[id]?.atUri ?? null;
     const updated = typeof (o.updated ?? o.last_reviewed) === 'string' ? (o.updated ?? o.last_reviewed).slice(0, 10) : null;
     const e = {

@@ -2,7 +2,7 @@
 
 Binds **`@regen-commons/toolkit-framework`** into **org-os**. It is two things:
 
-- **A module** (`src/bind.mjs`) — maps the framework's schemas → org-os registries, its skills → the `/initialize`–`/close` lifecycle, and federation → RegenOS.
+- **A module** (`src/bind.mjs`) — maps the framework's schemas → org-os registries, its skills → the `/initialize`–`/close` lifecycle, and federation (upstream and downstream, with self-qualifying adoption).
 - **An org-os profile** (`profile/profile.yaml`) — a ready-to-run org-os configuration that ships the framework **pre-loaded as the default knowledge system**. Instantiating the profile = an org-os instance that is already a knowledge commons.
 
 **Replaceable by design.** org-os is *one* host. Swap `org-os-kms` for a plain CLI, a SaaS, or another OS — the framework (`toolkit-framework`) is untouched and still works standalone.
@@ -19,9 +19,9 @@ toOrgOsRegistries(frameworkObjects);           // { 'data/resources.yaml': [...]
 2. Fill the instance slots (identity + domain content).
 3. Run the framework's skills (`capture-and-route`, …) over the domain's sources.
 4. `/close` runs `csis-review` + emits `contribution-record`s.
-5. Federate via RegenOS (upstream/downstream; self-qualifying adoption).
+5. Federate (upstream and downstream; self-qualifying adoption).
 
-This is the adoption vehicle for ReFi DAO / ReFi BCN / future communities (build-plan SP11 / pipeline P9–P10). See `../toolkit-framework/framework`-side docs: PLACEMENT, FEEDBACK-LOOPS.
+This is the way a community adopts the framework.
 
 ## Extension packs
 
@@ -33,7 +33,7 @@ Every page kms writes for people speaks the house element set (tokens generated 
 
 - **The federation map** (`org-os-kms render map html` → `renders/federation-map.html`) — the steward's copy: the map laid out in layers by the direction knowledge travels, with what needs a steward marked, complete without JavaScript and enhanced by the `<federation-map>` component when it runs. Nodes one hop beyond sit further out from whoever reported them. Beside it, `renders/federation-links.md` lists the map's links, one a node, for the note graph. In `map.json` v1 a node's link is its `portal` key (from `portal_web` / `portal_vault` in `data/source-systems.yaml`): a data key a peer may read, kept until map.json v2; "portal" itself names the house's public site.
 - **The commons as pages** (opt-in: `publish.pages: true` in `kms.yaml`) — `publish` writes `index.html`, kind pages under `k/<kind>/` and one read-only page per published entry beside the JSON API. Only what the publication gate let through appears; a reference to anything else is dropped, so a private entry cannot be inferred. Without the flag, `public/` is exactly what it was.
-- **The steward's preview** (`org-os-kms render pages --preview` → `renders/preview/`) — the same pages over the whole canon, with internal entries, broken references and the review queue shown. It is never published.
+- **The steward's preview** (`org-os-kms render pages --preview` → `renders/preview/`) — the same pages over the whole canon, with internal entries, broken references and the review queue shown. It is never published: every page says it is a preview and asks not to be indexed; a public plane refuses to write one; and `validate` (in the canon) and `publish` (in the plane) fail while the plane holds a `renders/preview` folder.
 
 `render.fonts: system` turns the vendored fonts off; `render.labels` renames body field headings. See `docs/CONNECTORS.md`.
 
@@ -43,8 +43,10 @@ Every page kms writes for people speaks the house element set (tokens generated 
 
 ## A group's finished articles, as they are
 
-A site that already has articles can offer them to a commons without a library and without redrafting: `org-os-kms articles --out dist`, called by the site's own build, writes the plain
-files for them (`src/articles/articles.mjs`). An article goes out as its title, its summary, its subject and the address of its page; its text stays there. The group says the rest in `articles.yaml`:
+A site that already has articles can offer them to a commons without redrafting: `org-os-kms articles --out dist`, called by the site's own build, writes the plain
+files for them (`src/articles/articles.mjs`). It writes public files, so it runs only in a public plane: the site's folder says so in a `kms.yaml` of its own
+(`instance: <name>`, `adapter: repo-data`, `target: .`, `planes: { role: public }`). In a folder with no `kms.yaml`, in a private library and in a canon it is
+refused, dry or not, in one sentence, and writes nothing. An article goes out as its title, its summary, its subject and the address of its page; its text stays there. The group says the rest in `articles.yaml`:
 
 ```yaml
 name: A group's articles
@@ -69,9 +71,12 @@ run and nothing changes. Authors' names are written only with `authors: as-writt
 and claims floors), then narrows it with any instance gate (`publish.gate`). That selection is
 `selectPublic` (`src/gate.mjs`), which the steward's preview and kms-admin read too. A canon never
 publishes, and a public plane re-gates itself against its canon first. An instance with no plane
-role whose knowledge base is canon-shaped (a source card that claims or holds corpus paths, or a
-public-use boundary) also runs the canon publication gate, the one `export` runs
-(`src/planes/canon-gate.mjs`), in plan mode, `--dry` and `--apply`: a draft entry is neither minted
-an id nor written. Malformed cards or boundaries refuse the publish before anything is minted or
-written, and the preview and kms-admin call nothing public until they are fixed. Without such data,
-publish behaves as it always did. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).
+role is a private library: it publishes nothing itself either, in plan mode, `--dry` and `--apply`,
+before anything is listed, minted or written, and says what to do in one sentence: "This library is private: it publishes nothing itself. To publish, name a public plane in kms.yaml, run `export` here, then `publish` in the plane."
+No setting turns that off. 'Private' names the library's role, not its repository: a library with no public side publishes nothing itself, but kept in a public repository its entries are files anyone can read there, and the command cannot know which kind of repository it is in. There the selection (what the steward's preview draws) still runs the
+canon publication gate, the one `export` runs (`src/planes/canon-gate.mjs`), where the knowledge base
+is canon-shaped (a source card that claims or holds corpus paths, or a public-use boundary);
+malformed cards or boundaries make the preview and kms-admin call nothing public, and closing names
+them as a failure. A public plane that sets `planes.regate: false` publishes without asking a canon,
+and every run says so in its report. It reads no people file either: names were read at export, and the plane's own
+`.well-known/knowledge.json` and `.well-known/dao.json` are not read for names there, which its report says too. Details: [`docs/CONNECTORS.md`, *Two planes*](docs/CONNECTORS.md#two-planes-a-private-canon-and-a-public-plane-export-validate).

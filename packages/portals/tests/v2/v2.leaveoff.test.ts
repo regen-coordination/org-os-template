@@ -42,6 +42,12 @@ describe('a library left off by its DID (0.4.3, the index contract (4): the inde
 describe('leaving off one library at a host that others share', () => {
   it('takes that library away, and no other', () => { expect(index(SHARED, ['https://shared.example/one'])).toEqual(['two', 'three']) })
   it('however it is written: a slash at the end, capitals in the host', () => { for (const s of ['https://shared.example/one/', 'https://SHARED.example/one']) expect(index(SHARED, [s]), s).toEqual(['two', 'three']) })
+  // The engine asks the show rule ^0.3.0 (p7D, 'THE SHOW RULE THE ENGINE ASKS, RULED', 20 Dec 2026): its leave-off rule reads
+  // a host's trailing dot (the root) as the same host (LIB4 S2). Under 0.2.1's rule this library would be drawn.
+  it('a host\'s trailing dot is the same host, on the list or in the library\'s home', () => {
+    expect(index(SHARED, ['https://shared.example./one'])).toEqual(['two', 'three'])
+    expect(index({ ...SHARED, one: 'https://shared.example./one' }, ['https://shared.example/one'])).toEqual(['two', 'three'])
+  })
   it('a name that begins like another is another', () => { expect(index(SHARED, ['https://shared.example/one-more'])).toEqual(['one', 'two']) })
   it('what is not a difference: http, www, capitals, a last slash, index.html, a fragment, and the library\'s own files', () => {
     for (const a of ['https://www.shared.example/one', 'https://shared.example/one/index.html', 'https://shared.example/one#x', 'https://shared.example/one/.well-known/knowledge.json', 'https://shared.example/one/api/claim-evidence/1.json']) expect(index(SHARED, [a]), a).toEqual(['two', 'three'])

@@ -11,6 +11,7 @@ import { OPS } from '../src/ops.mjs';
 import { resetRegistryBindings } from '../src/bind.mjs';
 import { loadKmsConfig } from '../src/config.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const AUTH = 'xyz.example.kb';
 beforeEach(() => { fw.resetPacks(); resetRegistryBindings(); });
 
@@ -23,7 +24,7 @@ function setup() {
   mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
   writeFileSync(join(dir, 'data', 'kb', 'resource.yaml'), yaml.dump({ entries: { a: { title: 'A', type: 'resource', public_use: 'ok-with-caveat' } } }));
   writeFileSync(join(dir, 'data', 'kb', 'gizmo.yaml'), yaml.dump({ entries: { g1: { title: 'G', type: 'gizmo', public_use: 'ok-with-caveat' } } }));
-  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', extensions: ['g'],
+  writeFileSync(join(dir, 'kms.yaml'), yaml.dump({ instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, extensions: ['g'],
     publish: { base_url: 'https://t.example', types_opt_in: ['gizmo'] }, atproto: { did: 'did:plc:me', handle: 'x.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
   return { dir, pk };
 }

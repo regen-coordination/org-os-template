@@ -43,10 +43,25 @@ describe('C2: one React in the Hub’s bundle', () => {
 })
 
 describe('C3: what a library vendors is as it was', () => {
+  // Another package's name, not its own: a package naming itself resolves through its own package.json "exports" (node's
+  // self-reference), which a copied folder carries; the show rule's export test does so by design.
+  // A part of its own it does not export is flagged too, against its own exports (it would fail where it is used).
+  const namedOther = (text: string, own: string | null, ownParts?: string[]) => [...text.matchAll(/(?:from|import|require)\s*\(?\s*['"](@(?:org-os|regen-commons)\/[^'"]+)['"]/g)].some(m => {
+    const [scope, name, ...rest] = m[1]!.split('/'); const part = ['.', ...rest].join('/')
+    return `${scope}/${name}` !== own || (ownParts !== undefined && !ownParts.includes(part))
+  })
   it('none of its packages imports another by name: a copied folder has no install to find it in', () => {
+    expect(namedOther("import x from '@org-os/show-rule'", '@org-os/show-rule')).toBe(false)
+    expect(namedOther("import x from '@org-os/show-rule/leave-off'", '@org-os/show-rule')).toBe(false)
+    expect(namedOther("import x from '@org-os/atproto-core'", '@org-os/show-rule')).toBe(true)
+    // A self-reference to a part the package does not export fails where it is used (ERR_PACKAGE_PATH_NOT_EXPORTED); flagged
+    // here first, against the package's own exports.
+    expect(namedOther("import x from '@org-os/show-rule/no-such-part'", '@org-os/show-rule', ['.', './leave-off'])).toBe(true)
     const named: string[] = []
-    const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && /(?:from|import|require)\s*\(?\s*['"]@(?:org-os|regen-commons)\//.test(readFileSync(p, 'utf8'))) named.push(p) } }
-    for (const p of LIBRARY_PACKAGES) walk(join(PACKAGES, p))
+    const manifestOf = (p: string): { name?: string, exports?: unknown } => { try { return JSON.parse(readFileSync(join(PACKAGES, p, 'package.json'), 'utf8')) } catch { return {} } }
+    const partsOf = (exp: unknown): string[] => (exp && typeof exp === 'object' && !Array.isArray(exp) ? Object.keys(exp) : ['.'])
+    const walk = (dir: string, own: string | null, parts: string[]) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (f === 'node_modules') continue; if (statSync(p).isDirectory()) walk(p, own, parts); else if (/\.(m?[jt]sx?|cjs)$/.test(f) && namedOther(readFileSync(p, 'utf8'), own, parts)) named.push(p) } }
+    for (const p of LIBRARY_PACKAGES) { const m = manifestOf(p); walk(join(PACKAGES, p), m.name ?? null, partsOf(m.exports)) }
     expect(LIBRARY_PACKAGES.length).toBeGreaterThan(3); expect(named).toEqual([])
   })
 })

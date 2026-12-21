@@ -6,7 +6,8 @@
   "main": "src/bind.mjs",
   "bin": { "org-os-kms": "src/cli.mjs" },
   "scripts": {
-    "test": "node --import ./scripts/no-network-setup.mjs --test"
+    "test": "node --import ./scripts/no-network-setup.mjs --test",
+    "build:dist": "node scripts/build-dist.mjs"
   },
   "dependencies": {
     "@regen-commons/toolkit-framework": "*",

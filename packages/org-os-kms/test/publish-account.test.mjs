@@ -14,6 +14,7 @@ import { initInstance } from '../src/framework.mjs';
 import { otherAccountReason, accountsOf } from '../src/manifest.mjs';
 import { planPublish, applyPublish } from '../src/atproto/publish.mjs';
 
+import { SOLO_PLANE } from './planes/helpers.mjs';
 const OLD = 'did:plc:old'; const NEW = 'did:plc:new';
 const AUTH = 'org.example.kb'; const RES = `${AUTH}.resource`;
 const env = { ATPROTO_APP_PASSWORD: 'pw' };
@@ -30,7 +31,7 @@ function instance(did, kb = { a: { title: 'A', type: 'resource', public_use: 'ok
 function account(dir, did, more = {}) {
   const p = join(dir, 'kms.yaml');
   const was = existsSync(p) ? yaml.load(readFileSync(p, 'utf8')) : {};
-  writeFileSync(p, yaml.dump({ ...was, instance: 't', adapter: 'repo-data', target: '.', publish: { base_url: 'https://t.example', ...more },
+  writeFileSync(p, yaml.dump({ ...was, instance: 't', adapter: 'repo-data', target: '.', planes: SOLO_PLANE, publish: { base_url: 'https://t.example', ...more },
     atproto: { did, handle: 'kc.test', pds: 'https://pds.test', nsid_authority: AUTH } }));
 }
 function client(did, log = []) {

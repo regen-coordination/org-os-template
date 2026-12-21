@@ -162,7 +162,7 @@ export function lineageKey(raw) {
 }
 
 /** lineageKey's CASE-PRESERVING twin: the same normalisation, without the lowercasing. This is the
- *  spelling an operator should write — `repos/ReFi-Barcelona/notes/x.md`, not the all-lowercase
+ *  spelling an operator should write — `repos/Example-Group/notes/x.md`, not the all-lowercase
  *  key — and it exists so the non-canonical refusal below can name the fix instead of only naming
  *  the fault. Always lowercases to lineageKey(raw) by construction. '' on the same fail-closed
  *  inputs. NOT a comparison key: two spellings differing only in case produce two different
@@ -181,7 +181,7 @@ export function canonicalLineage(raw) {
  *  would have to repair.
  *
  *  Canonical means: NFC-normalised and trimmed, case aside, the raw string already is what
- *  canonicalLineage would produce from it. Case is deliberately NOT forced — `repos/ReFi-Barcelona/`
+ *  canonicalLineage would produce from it. Case is deliberately NOT forced — `repos/Example-Group/`
  *  is the real directory name and must survive to the page.
  *
  *  Returns a refusal reason, or null when the lineage is acceptable HERE. Two things pass:
@@ -201,7 +201,7 @@ function nonCanonicalReason(raw) {
   const asWritten = typeof raw === 'string' ? raw.trim().normalize('NFC') : '';
   if (asWritten.toLowerCase() === key) return null;
   // A '?' or '#' in the RAW string is a case apart, and it is not hypothetical: two files in the
-  // live ReFi-Barcelona corpus are literally named `What is BioFi?.md` and `What is a BFF?.md`.
+  // live corpus are literally named `What is BioFi?.md` and `What is a BFF?.md`.
   // lineageKey strips everything from the first '?'/'#' as a URL query/fragment, so the key for
   // such a path is a TRUNCATED, different document — it would collide with a real neighbouring
   // `What is BioFi.md`, and no held_prefix or boundary could ever name the real file precisely.
@@ -227,8 +227,8 @@ export const GITHUB_REPO_RE = /^https?:\/\/github\.com\/[^/]+\/([^/?#]+)/i;
  *
  *  If no origin_prefixes entry qualifies (including the `origin_prefixes: []` case) and `url` is a
  *  GitHub URL, `repos/<repo>/` is derived from it, so a card that only records its upstream still
- *  claims its checkout. The trailing slash is load-bearing: without it `repos/ReFi-Barcelona`
- *  would also match `repos/ReFi-Barcelona-archive`. */
+ *  claims its checkout. The trailing slash is load-bearing: without it `repos/Example-Group`
+ *  would also match `repos/Example-Group-archive`. */
 export function cardPrefixes(card) {
   const out = [];
   const origins = Array.isArray(card?.origin_prefixes) ? card.origin_prefixes : [];

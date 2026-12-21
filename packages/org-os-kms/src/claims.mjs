@@ -1,5 +1,5 @@
 // src/claims.mjs — claim and supersede (kms plan Task 8, spec 6.3).
-// A CLAIM is an ordinary object that carries claim fields: ReFi DAO publishes it from the instance's own account, on a node's
+// A CLAIM is an ordinary object that carries claim fields: the instance publishes it from its own account, on a node's
 // behalf, so the node shows up before it has an account of its own. Nothing about a node leaves without its yes BY NAME:
 //   claim_for         what the claim is about: the node's website URL, or its DID once known
 //   claim_status      claimed | superseded
@@ -7,7 +7,7 @@
 //   claim_checked_on  the date the node checked the claim
 //   consent_atproto   the date the node said yes, by name, to publishing to the open network. Evidence kept at home: never in a record
 //   superseded_by     the AT-URI of the node's own record (set by reconcile; kept at home)
-// The record is marked publisher = the configured publisher (publish.claim_publisher, e.g. ReFi DAO), subject = claim_for.
+// The record is marked publisher = the configured publisher (publish.claim_publisher, the instance's own name), subject = claim_for.
 // Everything is off by default: publish.claims must be exactly `true`.
 import { join } from 'node:path';
 import * as fw from './framework.mjs';
@@ -129,7 +129,7 @@ function requiredFieldsOf(schemaName, seen = new Set()) {
 }
 
 /**
- * What a claim looks like as a record source, the static API entry and the page: a CUT, not a copy. A claim is ReFi DAO's record
+ * What a claim looks like as a record source, the static API entry and the page: a CUT, not a copy. A claim is the instance's record
  * about a node, and the operator keeps things beside it (a contact, who raised it, notes) that must never leave. It carries an
  * allow-list: CLAIM_CONTENT_FIELDS, the claim marks, `publisher` (stamped), the fields the schema requires, and what the commons field policy
  * (planes/public-fields.mjs, publicEntryFor) declares public for the schema. The consent date and superseded_by stay home
@@ -156,6 +156,25 @@ export function claimView(object, publisher, schema = object?.type) {
 
 /** An object as the static API, the pages and standard.site show it: the framework's public view; for a claim, its allow-list cut (claimView). */
 export function publicViewOf(object, opts) { return publicProjectionOf(object, opts).view; }
+/** What goes out of an entry, before the floor's projection (LIB5 K2): a gated pack's type cut to its public_fields, a
+ *  claim marked (its marks and the publisher), and the fields the projection must keep for them. The AT record's plan
+ *  calls this on its own (address-rewritten) copy; publicRecordOf below is it with the projection. */
+export function publicSourceOf(object, { schema = object?.type, publisher, claim = isClaim(object) } = {}) {
+  const rules = packPublishRules(schema);
+  let source = rules ? Object.fromEntries(Object.entries(object ?? {}).filter(([k]) => (rules.public_fields ?? []).includes(k))) : object;
+  if (claim) {
+    const marked = claimView(source, publisher, schema);
+    source = rules ? { ...source, ...Object.fromEntries(CLAIM_RECORD_FIELDS.filter((k) => marked[k] !== undefined).map((k) => [k, marked[k]])) } : marked;
+  }
+  return { source, keep: [...(rules?.public_fields ?? []), ...(claim ? CLAIM_RECORD_FIELDS : [])] };
+}
+/** The one 'what goes out' of an entry (LIB5 K2): `{ view, dropped, caveat_missing }`. The static surface writes its view,
+ *  the AT record is made from the same source and keep, and the one matcher reads its view with the configured keep
+ *  (standard.site's fields, which go out in its documents and on the pages) added. `keep`: a caller's own fields. */
+export function publicRecordOf(object, { schema = object?.type, publisher, keep = [], stewards } = {}) {
+  const { source, keep: own } = publicSourceOf(object, { schema, publisher });
+  return fw.publicProjection(source, { schema, keep: [...own, ...keep], stewards });
+}
 /** The same view with what it left out (`{ view, dropped, caveat_missing }`): the floor's projection. */
 export function publicProjectionOf(object, { schema, publisher, keep = [], stewards } = {}) {
   if (!isClaim(object)) return fw.publicProjection(object, { schema, keep, stewards });

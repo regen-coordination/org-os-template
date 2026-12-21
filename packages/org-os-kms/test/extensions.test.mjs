@@ -197,7 +197,7 @@ test('static surface: extensions.yaml is written for an instance with packs, and
   const p = pkgs(); makePack(p, 'pack-a');
   const inst = surfaceInstance({ extensions: ['pack-a'] });
   const config = loadKmsConfig(inst, { packagesDir: p });
-  const { files } = await writeStaticSurface({ dir: inst, items: [], manifest: { objects: {} }, config });
+  const { files } = await writeStaticSurface({ finder: null, dir: inst, items: [], manifest: { objects: {} }, config });
   assert.ok(files.includes('.well-known/extensions.yaml'));
   const path = join(inst, 'public', '.well-known', 'extensions.yaml');
   const doc = yaml.load(readFileSync(path, 'utf8'));
@@ -216,7 +216,7 @@ test('static surface: an instance without packs writes no extensions.yaml — ev
   const stale = join(inst, 'public', '.well-known', 'extensions.yaml');
   mkdirSync(join(inst, 'public', '.well-known'), { recursive: true }); writeFileSync(stale, 'entities: {}\n'); // left by an earlier run with packs
   const config = loadKmsConfig(inst);
-  const { files } = await writeStaticSurface({ dir: inst, items: [], manifest: { objects: {} }, config });
+  const { files } = await writeStaticSurface({ finder: null, dir: inst, items: [], manifest: { objects: {} }, config });
   assert.deepEqual(files.sort(), ['.well-known/knowledge.json', 'api/context.jsonld', 'api/index.json']);
   assert.ok(!existsSync(stale), 'a stale public extensions.yaml is dropped when the instance has no packs');
   assert.ok(existsSync(join(inst, 'public', '.well-known', 'knowledge.json')));
@@ -234,4 +234,15 @@ test('a pack whose connectors/index.mjs throws on import is a hard error naming 
   const p = pkgs(); makePack(p, 'pack-a', { connectors: "throw new Error('boom');\n" });
   const packs = loadExtensions({ extensions: ['pack-a'] }, { packagesDir: p });
   await assert.rejects(() => loadPackConnectors(packs), /extension pack "pack-a": connectors\/index\.mjs failed to load: boom/);
+});
+
+// LIB6 F7 (p7D, 'LIB6, RULED'): a pack whose public_fields names a type it does not declare in types is refused at pack
+// load, in one sentence naming the pack and the type (a way to widen: a type the pack never declared, given public fields).
+test('a pack whose public_fields names a type it does not declare is refused at load, one sentence', () => {
+  const ok = pkgs(); makePack(ok, 'pack-a', { manifest: { visibility_gated: true, publish_requires: { widget: { visibility: 'public' } }, public_fields: { widget: ['title', 'size'] } } });
+  assert.equal(loadExtensions({ extensions: ['pack-a'] }, { packagesDir: ok }).length, 1, 'control: every type it names is declared');
+  fw.resetPacks(); resetRegistryBindings();
+  const p = pkgs(); makePack(p, 'pack-b', { manifest: { visibility_gated: true, publish_requires: { widget: { visibility: 'public' } }, public_fields: { widget: ['title'], gadget: ['title', 'secret'] } } });
+  assert.throws(() => loadExtensions({ extensions: ['pack-b'] }, { packagesDir: p }),
+    (e) => /extension pack "pack-b"/.test(e.message) && /\bgadget\b/.test(e.message) && /does not declare/.test(e.message) && !e.message.includes('\n'));
 });

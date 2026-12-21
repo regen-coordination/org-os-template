@@ -41,7 +41,10 @@ beforeEach(async () => {
   writeFileSync(join(dir, `data/kb/${KIND}.yaml`), `# kept by hand\n${text}`)
   writeFileSync(join(dir, 'data/kb/signal.yaml'), (appendEntry(null, 'raw-signal', { title: 'A raw signal', type: 'signal', signal_type: 'implementation', maturity: 'raw', ai_assisted: true, public_use: 'not-public-yet' }) as { text: string }).text)
   const members = join(dir, 'data/members.yaml'); writeFileSync(members, `${readFileSync(members, 'utf8').trimEnd()}\n    handles: { git: ["${ME}"] }\n`)
-  git('add', 'data'); git('commit', '-qm', 'notes')
+  // A library with no plane role publishes nothing itself (LIBRARY.md section 2): the screen's library is a public plane on its
+  // own (planes.regate: false), as after an export. What the screen offers a private library is L2 item (5).
+  { const k = parseDocument(read('kms.yaml')); k.setIn(['planes'], { role: 'public', canon: 'alder-canon', regate: false }); writeFileSync(join(dir, 'kms.yaml'), k.toString()) }
+  git('add', 'data', 'kms.yaml'); git('commit', '-qm', 'notes')
 }, 120_000)
 afterEach(() => { vi.unstubAllEnvs(); rmSync(root, { recursive: true, force: true }) })
 
@@ -117,7 +120,7 @@ describe('one button', () => {
     for (const f of ['data/signals.yaml', 'data/source-systems.yaml']) if (existsSync(join(dir, f))) expect(read(f)).not.toMatch(/raw-signal|A raw signal|alder-commons/)
   }, 120_000)
   it('it closes first: the card closing writes of a note that may be shown is in the same commit', async () => {
-    const f = join(dir, 'data/kb/signal.yaml'); writeFileSync(f, (appendEntry(readFileSync(f, 'utf8'), 'seed-day', { title: 'A seed day', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', lifecycle_state: 'human-reviewed', reviewed_by: 'operator', ai_assisted: false, public_use: 'reviewed-for-explanation' }) as { text: string }).text); git('commit', '-qam', 'a signal')
+    const f = join(dir, 'data/kb/signal.yaml'); writeFileSync(f, (appendEntry(readFileSync(f, 'utf8'), 'seed-day', { title: 'A seed day', type: 'signal', signal_type: 'implementation', maturity: 'reviewed', last_reviewed: '2026-01-10', lifecycle_state: 'human-reviewed', reviewed_by: 'operator', ai_assisted: false, public_use: 'reviewed-for-explanation' }) as { text: string }).text); git('commit', '-qam', 'a signal')
     await ok(); const cards = existsSync(join(dir, 'data/signals.yaml')) ? read('data/signals.yaml') : ''; expect(cards).toMatch(/seed-day|A seed day/); expect(git('show', '--name-only', '--format=', 'HEAD')).toMatch(/data\/signals\.yaml/)
   }, 120_000)
   it('the library’s own text keeps its comments: only ids are added, and the second time nothing', async () => {

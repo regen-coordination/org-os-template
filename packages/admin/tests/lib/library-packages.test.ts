@@ -15,7 +15,7 @@ const FOUR = ['lib/open-instance.mjs', 'server/knowledge/kms.ts', 'tests/portal/
 
 describe('what a library vendors, one list', () => {
   it('kms and what it needs, then the map package: the core is in it', () => {
-    expect(KMS_CLOSURE).toEqual(['toolkit-framework', 'org-os-kms', 'atproto-core'])
+    expect(KMS_CLOSURE).toEqual(['toolkit-framework', 'org-os-kms', 'atproto-core', 'show-rule'])
     expect(LIBRARY_PACKAGES).toEqual([...KMS_CLOSURE, 'org-os-federation-map'])
   })
 

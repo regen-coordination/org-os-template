@@ -57,13 +57,16 @@ beforeAll(async () => {
     if (offered[slug]) await write([{ op: 'update', record: record(slug), set: Object.fromEntries((view.body.change as { field: string; after: unknown }[]).map(c => [c.field, c.after])) }])
   }
   await write([{ op: 'update', record: record(DRAFT), set: { public_use: 'ok-with-caveat' } }, { op: 'update', record: record(MARKED), set: { public_use: 'source-linked-unreviewed' } }])
-  const { OPS } = createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs'))('./ops.mjs')
-  const done = await OPS.publish.run({ dir: repo, flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
+  const kmsReq = createRequire(join(REAL_REPO, 'packages/org-os-kms/src/map.mjs')); const { OPS } = kmsReq('./ops.mjs')
+  // A library with no plane role publishes nothing itself (LIBRARY.md section 2): these publishes read the clone as a public plane
+  // on its own (planes.regate: false), as after an export; the real canon, export and plane is L5's first case.
+  const asPlane = () => ({ ...kmsReq('./config.mjs').loadKmsConfig(repo), planes: { role: 'public', canon: 'a-canon', regate: false } })
+  const done = await OPS.publish.run({ dir: repo, config: asPlane(), flags: {}, deps: { env: {}, createClient: () => { throw new Error('no client') } } })
   expect(done.ok, JSON.stringify(done.report)).toBe(true)
   // And the same library with an account: what would be sent, planned and not sent.
   const k = join(repo, 'kms.yaml'); const own = readFileSync(k, 'utf8')
   writeFileSync(k, stringify({ ...parse(own), atproto: { did: 'did:plc:example', handle: 'library.example', pds: 'https://pds.example', nsid_authority: 'example.library.kb' } }))
-  plan = await OPS.publish.run({ dir: repo, flags: { dry: true }, deps: { env: { ATPROTO_APP_PASSWORD: 'x' }, createClient: () => { throw new Error('no client') } } })
+  plan = await OPS.publish.run({ dir: repo, config: asPlane(), flags: { dry: true }, deps: { env: { ATPROTO_APP_PASSWORD: 'x' }, createClient: () => { throw new Error('no client') } } })
   writeFileSync(k, own)
   const file = join(repo, `public/api/${KIND}.json`); published = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).items : []
 }, 180_000)

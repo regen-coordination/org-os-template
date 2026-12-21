@@ -5,7 +5,7 @@ import { addressRefs, resolverOfPlan, rewriteRefs, resolverFrom } from '../refs.
 import { otherAccountReason, slugFromRef } from '../manifest.mjs';
 import { packPublishRules } from '../pack-publish.mjs';
 import { visibilityFloor, scrubUnpublishedRefs } from '../visibility.mjs';
-import { isClaim, claimFloor, claimSchemaReason, claimView, missingClaimMarks, CLAIM_RECORD_FIELDS, CLAIM_IDENTITY_MARKS } from '../claims.mjs';
+import { isClaim, claimFloor, claimSchemaReason, missingClaimMarks, publicSourceOf, CLAIM_IDENTITY_MARKS } from '../claims.mjs';
 import { stewardsFor } from '../stewards.mjs';
 import { withheldReason } from '../floor-report.mjs';
 
@@ -99,7 +99,6 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
       // Fail closed even when a caller skipped the op's filter or an instance gate said yes: the floor is checked again here.
       const floor = visibilityFloor(object, schema);
       if (!floor.ok) { plan.errors.push({ slug, errors: [floor.reason] }); continue; }
-      source = Object.fromEntries(Object.entries(source).filter(([k]) => rules.public_fields.includes(k)));
     }
     // A claim (src/claims.mjs) is checked again here, fail closed, whatever called: publishClaims is off unless the caller says so.
     if (isClaim(object)) {
@@ -115,11 +114,12 @@ function planOnce({ items: given, all = given, manifest, did, authority, shared 
         const missing = missingClaimMarks(sharedEntry.doc);
         if (missing.length) { plan.withheld.push({ id: object.id, slug, type: schema, reason: `claim withheld: the shared lexicon ${sharedEntry.doc.id} has no claim marks (${missing.join(', ')}), so a claim there would read as the node's own record` }); continue; }
       }
-      const marked = claimView(source, claimPublisher, schema);
-      source = rules ? { ...source, ...Object.fromEntries(CLAIM_RECORD_FIELDS.filter((k) => marked[k] !== undefined).map((k) => [k, marked[k]])) } : marked;
     }
-    // The floor keeps a field only when the schema declares it; a claim's marks and a gated pack's public_fields are the caller's own.
-    const keep = [...(rules?.public_fields ?? []), ...(isClaim(object) ? CLAIM_RECORD_FIELDS : [])];
+    // What goes out: the one source the static surface and the matcher read too (LIB5 K2, src/claims.mjs publicSourceOf): a
+    // gated pack's type cut to its public_fields, a claim marked; the floor keeps a field only when the schema declares it,
+    // so a claim's marks and a gated pack's public_fields are kept by name.
+    const goes = publicSourceOf(source, { schema, publisher: claimPublisher, claim: isClaim(object) });
+    source = goes.source; const keep = goes.keep;
     const projection = fw.publicProjection(source, { schema, keep, stewards });
     // F9 and F7's switch: an entry that does not go out at all, with the reason (src/floor-report.mjs).
     const out = withheldReason(projection, schema, requireCaveat);
