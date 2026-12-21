@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, existsSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -342,4 +342,24 @@ test("docs/SETUP-PATHS.md's own example of a config with a kms block clones", ()
     assert.equal(yaml.load(readFileSync(path.join(dst, "kms.yaml"), "utf-8")).instance, kms.instance);
     assert.ok(existsSync(path.join(dst, "repos", kms.public_plane.instance, "kms.yaml")), "its public plane is beside it");
   } finally { rmSync(dst, { recursive: true, force: true }); rmSync(v.dir, { recursive: true, force: true }); }
+});
+
+test("docs/KMS.md's steps for an existing instance: with the packages it names vendored, init makes a library", () => {
+  const text = page("KMS.md");
+  const bullet = text.match(/^- \*\*Packages\.\*\* (.*?)vendored/m);
+  assert.ok(bullet, "the page names the packages to vendor");
+  const named = [...bullet[1].matchAll(/`packages\/([a-z-]+)`/g)].map((m) => m[1]);
+  const init = text.match(/^2\. \*\*In an existing instance\.\*\* .*?`node (packages\/org-os-kms\/src\/cli\.mjs init --name) <instance>`/m);
+  assert.ok(init, "the page names the command");
+  const root = path.resolve(__dirname, "..");
+  const { dst, r } = clone(plainConfigPath);
+  try {
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(existsSync(path.join(dst, "packages", "org-os-kms")), false, "an instance with no library yet");
+    for (const p of named) cpSync(path.join(root, "packages", p), path.join(dst, "packages", p), { recursive: true, filter: (f) => path.basename(f) !== "node_modules" });
+    symlinkSync(path.join(root, "node_modules"), path.join(dst, "node_modules"), "dir"); // js-yaml, as `npm install` gives an instance
+    const made = spawnSync("node", [...init[1].split(" "), "my-commons"], { cwd: dst, encoding: "utf-8" });
+    assert.equal(made.status, 0, made.stderr || made.stdout);
+    assert.equal(yaml.load(readFileSync(path.join(dst, "kms.yaml"), "utf-8")).instance, "my-commons");
+  } finally { rmSync(dst, { recursive: true, force: true }); }
 });
