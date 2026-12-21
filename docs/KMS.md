@@ -34,6 +34,7 @@ Two clone configs ship in `packages/org-os-kms/starters/`: a library kept privat
 Knowledge kept for one group, published nowhere.
 
 ```bash
+npm ci   # once, in this repository: the clone needs it
 cp packages/org-os-kms/starters/private.yaml my-library.yaml   # change the names in it
 npm run clone:framework -- --target ../my-library --config my-library.yaml
 cd ../my-library && npm ci
@@ -52,6 +53,7 @@ When the group wants a public side, the next step is the second starter.
 A private canon, and beside it, in its own repository under `repos/`, a public plane that publishes only what the canon exports through its gate. The starter loads one pack, `org-os-needs-offers`, and its plane publishes needs.
 
 ```bash
+npm ci   # once, in this repository: the clone needs it
 cp packages/org-os-kms/starters/public-side.yaml my-library.yaml   # change the names in it
 npm run clone:framework -- --target ../my-library --config my-library.yaml
 cd ../my-library && npm ci
