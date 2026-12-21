@@ -23,7 +23,7 @@ Fixed, in the repository; the library's published 0.3.0 file is not affected (th
 - `docs/KMS.md` says what `--help` does (it said there was none), and where the library's version is written; no page of the
   documentation gives a number of tests any more.
 
-### The library's published file, @org-os/kms 0.3.0 (L4, not released)
+### The library's published file, @org-os/kms 0.3.0 — 2026-12-21
 
 - **`npm run build:dist` in `packages/org-os-kms`** writes the library a reader can install, `@org-os/kms` 0.3.0: it asks
   for the show rule (^0.3.0), the AT Proto core (^0.1.0) and js-yaml by name, and carries the toolkit framework, the
