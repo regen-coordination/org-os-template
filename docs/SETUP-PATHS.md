@@ -31,8 +31,10 @@ extension packs switched on.
 
 ```yaml
 packages:
-  toolkit-framework: true     # both are required by a kms block,
+  toolkit-framework: true     # these four are required by a kms block,
   org-os-kms: true            # vendored side by side
+  atproto-core: true
+  show-rule: true
   org-os-territory: true      # every extension is a package too
 kms:
   instance: my-commons        # optional; defaults to a slug of org.name
@@ -52,7 +54,8 @@ publication gate. `org-os-kms export` projects what passes into the public plane
 `org-os-kms validate` re-checks what is published there against the live canon
 (`packages/org-os-kms/docs/CONNECTORS.md`, "Two planes").
 
-A `kms:` block whose packages are not enabled is refused before anything is written.
+A `kms:` block whose packages are not enabled is refused before anything is written. A library that draws pages
+(`render pages`, `render map html`, `publish.pages`) lists a fifth, `org-os-federation-map: true`.
 Fixture: `tests/fixtures/instance-config-kms.yaml`; guard: `tests/clone-kms.test.mjs`.
 `store` is copied into `kms.yaml` unchanged; this page does not claim `on_collision` is read by `org-os-kms` (nothing in `packages/org-os-kms` mentions it). What it does not do: connectors, AT Proto identity and peers stay hand-edited in
 `kms.yaml` (`packages/org-os-kms/docs/CONNECTORS.md`).

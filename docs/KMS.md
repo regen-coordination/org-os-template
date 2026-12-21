@@ -22,7 +22,7 @@ node packages/org-os-kms/src/cli.mjs <verb> [subcommand] [--flag value]
 
 How an instance gets these:
 
-1. **At clone time.** Add a `kms:` block to the clone config (with `toolkit-framework` and `org-os-kms` enabled under `packages:`); `npm run clone:framework` then runs `org-os-kms init` for you. The block, including `public_plane:`, is documented in [SETUP-PATHS](SETUP-PATHS.md). A `kms:` block whose packages are not enabled is refused before anything is written.
+1. **At clone time.** Add a `kms:` block to the clone config (with `toolkit-framework`, `org-os-kms`, `atproto-core` and `show-rule` enabled under `packages:`); `npm run clone:framework` then runs `org-os-kms init` for you. The block, including `public_plane:`, is documented in [SETUP-PATHS](SETUP-PATHS.md). A `kms:` block whose packages are not enabled is refused before anything is written.
 2. **In an existing instance.** Vendor the two packages, then `node packages/org-os-kms/src/cli.mjs init --name <instance>`. `init` takes `--name`, `--adapter` (default `repo-data`), `--target` (default `.`) and `--dir`. It creates the store directory and `.workorders/`, writes `kms.yaml`, and stores the instance's own **self card**: a `source-system` object titled with the instance name, marked `maturity: raw`, `public_use` unset, with a placeholder `return_path`. Re-running `init` never renames an instance and repairs a missing or stale `self_ref` rather than duplicating the card.
 
 ## Two starters

@@ -16,6 +16,8 @@ Fixed, in the repository; the library's published 0.3.0 file is not affected (th
   repository and with the library's own command; before, it ran the repository's command and passed where a reader's failed.
 - **`starters/public-side.yaml` lists `org-os-federation-map` too.** Without it `render pages --preview`, `render map html`
   and a public plane's `publish.pages` were refused. A test holds every starter to the one list of what a library vendors.
+- **`docs/SETUP-PATHS.md`'s example of a config with a `kms:` block clones.** It listed two packages and the clone refused
+  it; it lists the four a library needs, and a test clones the page's own example.
 
 ### The library's published file, @org-os/kms 0.3.0 (L4, not released)
 
