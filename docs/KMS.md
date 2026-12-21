@@ -14,7 +14,7 @@ node packages/org-os-kms/src/cli.mjs <verb> [subcommand] [--flag value]
 
 ## What it adds to an instance
 
-- **Packages.** `packages/toolkit-framework` and `packages/org-os-kms`, vendored **side by side and unedited**. `org-os-kms` imports the framework through relative sibling paths (`src/framework.mjs`), so `node_modules/@org-os/kms` does not work. The one runtime dependency is `js-yaml`.
+- **Packages.** `packages/toolkit-framework`, `packages/org-os-kms`, `packages/atproto-core` and `packages/show-rule`, vendored **side by side and unedited**; a library that draws pages (`render pages`, `render map html`, `publish.pages`) also has `packages/org-os-federation-map`. `org-os-kms` imports the framework through relative sibling paths (`src/framework.mjs`), so `node_modules/@org-os/kms` does not work. The one runtime dependency is `js-yaml`.
 - **`kms.yaml`** at the instance root: the configuration (below). An instance without it is not a knowledge system; `org-os-kms` refuses it (`not an initialized instance (no kms.yaml)`).
 - **A store**, by default `data/kb/` (below).
 - **Optional extension packs**, sibling packages that add typed schemas (for example `org-os-territory`), switched on from `kms.yaml`. Extension packs have their own pages: [KMS-EXTENSION-PACKS](KMS-EXTENSION-PACKS.md) and, for the first pack, [TERRITORY-PACK](TERRITORY-PACK.md).
@@ -23,7 +23,7 @@ node packages/org-os-kms/src/cli.mjs <verb> [subcommand] [--flag value]
 How an instance gets these:
 
 1. **At clone time.** Add a `kms:` block to the clone config (with `toolkit-framework`, `org-os-kms`, `atproto-core` and `show-rule` enabled under `packages:`); `npm run clone:framework` then runs `org-os-kms init` for you. The block, including `public_plane:`, is documented in [SETUP-PATHS](SETUP-PATHS.md). A `kms:` block whose packages are not enabled is refused before anything is written.
-2. **In an existing instance.** Vendor the two packages, then `node packages/org-os-kms/src/cli.mjs init --name <instance>`. `init` takes `--name`, `--adapter` (default `repo-data`), `--target` (default `.`) and `--dir`. It creates the store directory and `.workorders/`, writes `kms.yaml`, and stores the instance's own **self card**: a `source-system` object titled with the instance name, marked `maturity: raw`, `public_use` unset, with a placeholder `return_path`. Re-running `init` never renames an instance and repairs a missing or stale `self_ref` rather than duplicating the card.
+2. **In an existing instance.** Vendor the four packages, then `node packages/org-os-kms/src/cli.mjs init --name <instance>`. `init` takes `--name`, `--adapter` (default `repo-data`), `--target` (default `.`) and `--dir`. It creates the store directory and `.workorders/`, writes `kms.yaml`, and stores the instance's own **self card**: a `source-system` object titled with the instance name, marked `maturity: raw`, `public_use` unset, with a placeholder `return_path`. Re-running `init` never renames an instance and repairs a missing or stale `self_ref` rather than duplicating the card.
 
 ## Two starters
 

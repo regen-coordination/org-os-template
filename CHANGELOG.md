@@ -18,6 +18,8 @@ Fixed, in the repository; the library's published 0.3.0 file is not affected (th
   and a public plane's `publish.pages` were refused. A test holds every starter to the one list of what a library vendors.
 - **`docs/SETUP-PATHS.md`'s example of a config with a `kms:` block clones.** It listed two packages and the clone refused
   it; it lists the four a library needs, and a test clones the page's own example.
+- **`docs/KMS.md`'s steps for an existing instance work.** They said to vendor two packages, and `init` could not load; they
+  name the four, and a test follows them.
 
 ### The library's published file, @org-os/kms 0.3.0 (L4, not released)
 
