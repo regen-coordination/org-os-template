@@ -88,13 +88,32 @@ export function shellOf(versions: readonly string[]): string {
 `
 }
 
+/** A sheet with its comments taken out (0.4.5, item c): the engine's sheets keep their design notes for whoever works on
+ *  them, and a page never ships them. A comment runs from slash-star to the next star-slash, or to the end; inside a quoted
+ *  string neither is one. A line that held only a comment goes, and so does the space a comment leaves at a line's end. */
+export function withoutComments(css: string): string {
+  let out = '', i = 0
+  while (i < css.length) {
+    const c = css[i]!
+    if (c === '"' || c === "'") {
+      let j = i + 1
+      while (j < css.length && css[j] !== c && css[j] !== '\n') j += css[j] === '\\' ? 2 : 1
+      out += css.slice(i, j + 1); i = j + 1
+    } else if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2)
+      i = end < 0 ? css.length : end + 2
+    } else { out += c; i++ }
+  }
+  return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '')
+}
+
 /** A sheet as a build writes it beside its fonts (0.3.2): the package's sheets name each font from the root
  *  (`url("/assets/<file>")`, as the Hub's app and its live preview read them); the written sheet names it beside itself
  *  (`url("<file>")`), so a page is drawn at a domain's root and below one alike. Its version is that of these bytes.
  *  `ships`, for the look's sheet: only the @font-face rules of the fonts the page ships are kept (the sheet names every
  *  theme's), so every address a written sheet names is a file beside it, and nothing after the engine changes it. */
 export const sheetAsWritten = (css: string, ships?: (font: string) => boolean): string => {
-  const out = css.replaceAll('url("/assets/', 'url("')
+  const out = withoutComments(css).replaceAll('url("/assets/', 'url("')
   return ships ? out.replace(/@font-face\s*\{[^}]*\}\n?/g, rule => [...rule.matchAll(/url\("([^"/:]+)"\)/g)].every(m => ships(m[1]!)) ? rule : '') : out
 }
 
