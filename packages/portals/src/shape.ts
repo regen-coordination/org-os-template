@@ -102,6 +102,9 @@ export interface WallConfig {
   /** `own_amounts: preview` (0.4.2): the group's own notes whose titles state an amount are drawn in a preview only; a public
    *  build leaves them out, counted by the board's place. Unset, as released: drawn everywhere. */
   ownAmounts?: 'preview'
+  /** `workings: false` (0.4.5): the page leaves off the engine's workings: each board's switch between drawings, the line
+   *  saying where it reads from, and the foot on how the page is made. Unset or true, as released: they are drawn. */
+  workings?: false
 }
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/
@@ -112,7 +115,7 @@ const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang', 'own_amounts']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang', 'own_amounts', 'workings']
 const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin', 'preview']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'published', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
@@ -454,6 +457,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     leaveOffWords = { text, link }
   }
 
+  if (top.workings !== undefined && typeof top.workings !== 'boolean') bad(`workings ${show(top.workings)} must be true or false`)
   let listed: boolean | undefined, beganFrom: string | undefined
   if (top.listed !== undefined) {
     if (typeof top.listed !== 'boolean') bad(`listed ${show(top.listed)} must be true or false`)
@@ -478,5 +482,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     publication = p
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(lang !== undefined ? { lang } : {}), ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}), ...(top.own_amounts !== undefined ? { ownAmounts: oneOf(top.own_amounts, ['preview'] as const, 'own_amounts') } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(lang !== undefined ? { lang } : {}), ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}), ...(top.own_amounts !== undefined ? { ownAmounts: oneOf(top.own_amounts, ['preview'] as const, 'own_amounts') } : {}), ...(top.workings === false ? { workings: false as const } : {}) }
 }

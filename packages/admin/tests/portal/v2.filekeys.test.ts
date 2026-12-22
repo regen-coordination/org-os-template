@@ -17,6 +17,7 @@ const BOARDS = 'boards:\n  - kind: cards\n    heading: Organisations\n    source
 // each top key the screen does not set, as the file says it, and as the reader gives it
 const KEYS: [string, string, string, unknown, unknown][] = [
   ['own_amounts', 'own_amounts: preview\n', 'ownAmounts', 'preview', undefined],
+  ['workings', 'workings: false\n', 'workings', false, undefined],
   ['mode', 'mode: dark\n', 'mode', 'dark', 'light'],
   ['lang', 'lang: en\n', 'lang', 'en', undefined],
   ['listed', 'listed: false\n', 'listed', false, true],

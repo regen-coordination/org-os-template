@@ -126,6 +126,10 @@ function readCounts(W: Words, index: IndexReader, may: (i: Admitted<WallItem>) =
     ...(c.accounts ? [{ from: 'index' as const, label: C.indexLabel, n: c.accounts, unit: C.accountsRead(c.accounts), text: C.indexText, ...indexed }] : []),
   ]
 }
+/** A board drawn without the engine's workings (0.4.5, item a): its one drawing and no switch, and no line of where it reads
+ *  from. What it holds is drawn as it is. */
+const withoutWorkings = (b: BoardModel): BoardModel => { const { from: _f, ...kept } = b; return { ...kept, variants: [b.variant] } }
+
 /** The foot says only what is true of the sources this page has. */
 function footOf(W: Words, config: WallConfig, boards: BoardModel[], deps: WallDeps): { read: string[]; leftOut: string[] } {
   const words = new Map<string, string>()
@@ -263,7 +267,7 @@ export async function buildParts(repo: string, config: WallConfig, model: WallMo
       const file = `board-${i + 1}-${n + 1}.html`
       s.href = file
       const { shelves: _sh, subjectTiles: _t, find: _f, all: _al, ...plain } = whole
-      out.push({ ...(model.preview ? { preview: true as const } : {}), ...(read.namedFrom ? { namedFrom: read.namedFrom } : {}), file, at: `board-${i + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
+      out.push({ ...(model.preview ? { preview: true as const } : {}), ...(read.namedFrom ? { namedFrom: read.namedFrom } : {}), file, at: `board-${i + 1}`, title: s.name, board: { ...plain, heading: s.name, variant: 'tiles', variants: config.workings === false ? ['tiles'] : ['tiles', 'grid', 'rows'], items: at.map(k => whole.items[k]!), find: at.map(k => ownRowOf(whole.items[k]!, deps.disk)), ...(whole.cards ? { cards: at.map(k => whole.cards![k]!) } : {}), ...(whole.says ? { says: at.map(k => whole.says![k]!) } : {}) }, ...(model.leaveOff ? { leaveOff: model.leaveOff } : {}), ...(model.leaveOffWords ? { leaveOffWords: model.leaveOffWords } : {}) })
     })
   }
   return out
@@ -663,5 +667,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   }
   if (leftUnindexed.length > 0) { const n = leftUnindexed.length; deps.say?.(`${n} board${n === 1 ? ' reads' : 's read'} the network's index, which this preview was not given (--index), and ${n === 1 ? 'is' : 'are'} left out: ${leftUnindexed.join(', ')}; a public build refuses ${n === 1 ? 'it' : 'them'} without it (${INDEX_MADE}; ${SAMPLE_SAID})`) }
   const opening = config.opening === 'reads' && !noCounts ? readCounts(W, deps.index!, i => !isNoteItem(i) || (!statesAmount(noteTitle(i)) && noteMayShow(may ??= nameCheck(), i))) : config.opening === 'boards' ? boards.filter(b => !b.waits && !b.locked && (!ofShelves.has(b) || b.kind === 'collections')).slice(0, 4).map(b => countOf(W, b)) : undefined
-  return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), ...(namedFrom ? { namedFrom } : {}), copy: config.copy, boards, ...(opening?.length ? { opening } : {}), ...(look ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
+  // `workings: false` (0.4.5, item a): no board's switch, no line of where it reads from, and no foot
+  const bare = config.workings === false
+  return { name: config.name, theme: config.theme, ...(config.lang !== undefined ? { lang: config.lang } : {}), ...(deps.preview === true ? { preview: true as const } : {}), ...(namedFrom ? { namedFrom } : {}), copy: config.copy, boards: bare ? boards.map(withoutWorkings) : boards, ...(opening?.length ? { opening } : {}), ...(look && !bare ? { foot: footOf(W, config, boards, deps) } : {}), ...(config.leaveOff && (drawsReadGroups(config) || config.leaveOffWords) ? { leaveOff: config.leaveOff, ...(config.leaveOffWords ? { leaveOffWords: config.leaveOffWords } : {}) } : {}), ...(forMembers ? { audience: 'members' as const } : {}) }
 }

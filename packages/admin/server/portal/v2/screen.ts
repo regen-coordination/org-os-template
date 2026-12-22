@@ -74,7 +74,7 @@ function bounded(v: unknown, depth = 0): void {
 /** The parts of a portal that are not the screen's: they are changed in the file, by whoever keeps it. */
 const FILE_ONLY: [keyof WallConfig, string][] = [['shape', 'its shape'], ['name', 'its name'], ['file', 'its file'], ['starter', 'its starter'], ['about', 'what it is about'], ['publish', 'where it goes'], ['audience', 'who it is for'], ['shelves', 'its subjects'], ['testAccounts', 'its test accounts'], ['leaveOffWords', 'the words of the line where a group asks not to be shown'],
   // the top keys the screen does not set (0.4.2, cold read 042c S2): a draft that lacks one, or changes it, would write the file without it
-  ['mode', 'its light or dark mode'], ['lang', 'its language'], ['listed', 'whether it is listed'], ['beganFrom', 'what it began from'], ['publication', 'its publication record'], ['ownAmounts', 'whether its own amount titles are left out of a public page']]
+  ['mode', 'its light or dark mode'], ['lang', 'its language'], ['listed', 'whether it is listed'], ['beganFrom', 'what it began from'], ['publication', 'its publication record'], ['ownAmounts', 'whether its own amount titles are left out of a public page'], ['workings', 'whether it shows how it is made']]
 const KEPT_ON_AN_ITEM = ['image', 'caption', 'date', 'read'] as const
 
 /** What an item has that the screen does not set: a picture, its caption, a day, and (with the day its page was read) its page. */
