@@ -25,6 +25,10 @@ export interface MemoryBuild extends Omit<Reading, 'audience' | 'picture' | 'rep
   /** The one matcher over the same list (nameRules.ts finderOf): with it, a page refused for two items drawn side by side
    *  is drawn again without the later (0.4.0, GATE.md 3c). Without it, the refusal stands. */
   finder?: NameFinder
+  /** A build for a path under a host (0.4.5, item b): no `_headers` and no `robots.txt`, which a server reads only at a
+   *  domain's root, and the page as `index.html` alone, with no copy as `portal.html`; a board's own page leads back to it.
+   *  Never with the publication's file, which is kept at a domain's root (the command refuses the two together). */
+  underPath?: boolean
 }
 
 /** The one matcher, as side by side asks it (the show rule's NameFinder): whether a text hits, and where. */
@@ -119,14 +123,18 @@ async function buildOnce(b: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'inde
   // the page in its frame, its head written, checked before anything of it is kept
   const sheets = await Promise.all(SHEETS.map(async n => sheetAsWritten(text.decode(await b.asset(n)))))
   const html = writeHead(shellOf(await Promise.all(sheets.map(versionOf))), { ...siteHeadOf(headOf(wall)), ...(b.preview ? { noindex: true } : {}) }).replace('<div id="root"></div>', () => `<div id="root">${body}</div>`)
-  checked(html, 'portal.html')
+  const entry = b.underPath ? 'index.html' : 'portal.html'
+  checked(html, entry)
   const kept = b.preview ? 'members' : 'public'
   for (const [i, n] of SHEETS.entries()) await ship(`assets/${n}`, sheets[i]!)
   for (const f of fontsNamedIn(sheets[0]!)) await ship(`assets/${f}`, await b.asset(`fonts/${f}`))
   const wellKnown = wellKnownOf(wall, b.preview)
-  put('_headers', wellKnown !== undefined ? `${HEADERS[kept]}${WELL_KNOWN_HEADERS}` : HEADERS[kept])
-  if (wellKnown !== undefined) put(WELL_KNOWN, wellKnown)
-  put('robots.txt', ROBOTS[kept])
+  if (b.underPath && wellKnown !== undefined) throw new Error(`${wall.file}: its publication's file is kept at a domain's root, which a build for a path under a host does not write`)
+  if (!b.underPath) {
+    put('_headers', wellKnown !== undefined ? `${HEADERS[kept]}${WELL_KNOWN_HEADERS}` : HEADERS[kept])
+    if (wellKnown !== undefined) put(WELL_KNOWN, wellKnown)
+    put('robots.txt', ROBOTS[kept])
+  }
   for (const [path, bytes] of pictures.files) put(path, bytes)
   for (const [path, bytes] of own?.files ?? []) put(path, bytes)
   if (pictures.left > 0) bare.push(picturesLeft(wall.file, pictures.left))
@@ -139,9 +147,9 @@ async function buildOnce(b: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'inde
   // Explore (LD-2026-077) and the arrangement (Q22): a public page only, never a preview
   if (!b.preview) page = wearDiscover(page, wall)
   if (!b.preview && carriesArrangement(wall)) put(ARRANGEMENT_FILE, publishedArrangement(wall))
-  put('portal.html', page)
+  if (!b.underPath) put('portal.html', page)
   for (const p of parts) {
-    const drawn = drawBoard({ title: wall.copy.title, part: p, back: `portal.html#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
+    const drawn = drawBoard({ title: wall.copy.title, part: p, back: `${entry}#${p.at}`, ...(wall.lang !== undefined ? { lang: wall.lang } : {}) })
     const one = boardPageOf(page, body, drawn, `${p.title} · ${wall.copy.title}`)
     checked(one, p.file); put(p.file, one)
   }

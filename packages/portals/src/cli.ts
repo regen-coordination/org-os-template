@@ -1,7 +1,8 @@
 /** The portals command (P1, portals 0.1.0): a group's page without the Hub. Four verbs:
  *    new <name> --starter <kind> [--account <did>] [--repo <folder>]   writes portals/<name>.yaml; never commits
- *    build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>]
- *                                                                     the public view as plain static files
+ *    build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>] [--under-path]
+ *                                                                     the public view as plain static files; with --under-path,
+ *                                                                     for a path under a host (0.4.5): no _headers, robots.txt or portal.html
  *    tile <build folder> --out <empty folder> --name <name> [--description <text>]
  *    publish <name> --dry-run [--repo <folder>]                       says the record a publish would write; writes nothing
  *  A build draws only a wall in one of the six looks: the Hub's own skins are drawn by the Hub. A page that draws notes is
@@ -20,7 +21,7 @@ import { buildInMemory } from './memory.ts'
 import { DISK } from './disk.ts'
 import { writeThroughGate } from './gateWrite.ts'
 import { GateRefusal, notTextLine } from './gate.ts'
-import { listFiles, wellKnownElsewhereOf } from './site.ts'
+import { listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
 import { finderOf, namesCheckedLine, pageCheckOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
 import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
@@ -32,7 +33,7 @@ import { statesAmount } from './showRule.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
-       portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>]
+       portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>] [--under-path]
        portals tile <build folder> --out <empty folder> --name <name> [--description <text>]
        portals publish <name> --dry-run [--repo <folder>] [--names <file>]`
 
@@ -71,7 +72,7 @@ function flags(rest: string[], takes: Record<string, 'value' | 'switch'>): { nam
 const wallOf = (repo: string, name: string) => { const { rel, text } = readPortalText(repo, name); return parseWallConfig(text, name, rel) }
 
 async function build(rest: string[], io: Io): Promise<void> {
-  const f = flags(rest, { out: 'value', names: 'value', preview: 'switch', repo: 'value', index: 'value', 'leave-off': 'value' })
+  const f = flags(rest, { out: 'value', names: 'value', preview: 'switch', repo: 'value', index: 'value', 'leave-off': 'value', 'under-path': 'switch' })
   if (f.name === undefined) refuse('build needs a portal name: the file portals/<name>.yaml')
   if (f.v.out === undefined) refuse('build needs --out <an empty folder>')
   const repo = resolve(io.cwd, f.v.repo ?? '.'), out = resolve(io.cwd, f.v.out!)
@@ -86,13 +87,16 @@ async function build(rest: string[], io: Io): Promise<void> {
   const check = (text: string, file = 'portal.html'): void => { if (people) pageCheckOf(people)(text, file) }
   const leaveOff = f.v['leave-off'] !== undefined ? readLeaveOff(resolve(io.cwd, f.v['leave-off'])) : undefined
   const indexAt = f.v.index !== undefined ? resolve(io.cwd, f.v.index) : undefined
-  const preview = f.on.has('preview')
-  const { files: set, warnings, shipped, apart } = await buildInMemory({ repo, disk: DISK, wall, preview, leaveUnindexed: true, today: (io.now?.() ?? new Date().toISOString()).slice(0, 10), fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), check, asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))), ...(people ? { names: () => titleRuleOf(people), finder: finderOf(people) } : {}), ...(indexAt !== undefined ? { openIndex: (o: Parameters<typeof openIndex>[1]) => openIndex(indexAt, { ...o, now: Date.parse(io.now?.() ?? new Date().toISOString()) }) } : {}), ...(leaveOff ? { leaveOff } : {}) })
+  const preview = f.on.has('preview'), underPath = f.on.has('under-path')
+  // a build for a path under a host (0.4.5, item b) has no domain's root, where the publication's file is kept
+  if (underPath && wellKnownOf(wall, preview) !== undefined) refuse(`--under-path: ${wall.file} keeps its publication at ${keptAddress(wall.publish!.url)}, a domain's root, and its file is served from that root's /.well-known/, which a build for a path under a host does not write. Build it without --under-path, or give publish.url the address with the path it will be served at`)
+  const { files: set, warnings, shipped, apart } = await buildInMemory({ repo, disk: DISK, wall, preview, ...(underPath ? { underPath } : {}), leaveUnindexed: true, today: (io.now?.() ?? new Date().toISOString()).slice(0, 10), fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), check, asset: async p => new Uint8Array(readFileSync(join(ASSETS, p))), ...(people ? { names: () => titleRuleOf(people), finder: finderOf(people) } : {}), ...(indexAt !== undefined ? { openIndex: (o: Parameters<typeof openIndex>[1]) => openIndex(indexAt, { ...o, now: Date.parse(io.now?.() ?? new Date().toISOString()) }) } : {}), ...(leaveOff ? { leaveOff } : {}) })
   let read: { notText: number }
   try { read = await writeThroughGate(out, set, { check, shipped, sha256: async b => createHash('sha256').update(b).digest('hex') }) } catch (e) { throw e instanceof GateRefusal ? new Error(e.message) : e }
   for (const w of warnings) io.err(`note: ${w}`)
   const files = listFiles(out)
   io.out(`built ${preview ? 'a preview of ' : ''}${wall.file}: ${files.length} files in ${f.v.out}${preview ? ' (a preview: not to be indexed)' : ''}`)
+  if (underPath) io.out('built for a path under a host: no _headers, robots.txt or portal.html; the page is index.html, and the host\'s own headers and robots.txt apply (a tile of it is made with --entry index.html)')
   const beside = apartLine(apart)
   if (beside) io.out(beside)
   const unread = notTextLine(read.notText)
