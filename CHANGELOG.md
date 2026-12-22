@@ -6,6 +6,24 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.5
+
+For a page that sits inside another site, such as a person's page in a folder of their own site. Nothing changes for a
+file that uses none of it, but the generator line and the stylesheets' bytes.
+
+- **`workings: false`** at the top of a portal file leaves off each board's switch between drawings, the line saying
+  where it reads from, and the foot on how the page is made. Each board draws its one drawing, with everything it holds.
+  The Hub's save holds the key as the file's.
+- **`portals build … --under-path`** builds for a path under a host: no `_headers` and no `robots.txt`, which a server
+  reads only at a domain's root, and the page as `index.html` alone, with no copy as `portal.html` (a board's own page
+  leads back to `index.html`). A file whose publication is kept at a domain's root is refused with it.
+- **The stylesheets a build ships carry no comments.** The engine's sheets keep their design notes, which quoted people
+  by name, cited decision ids and named pilots, and every page shipped them. Every writer now takes them out.
+- **A list item's `href` may be `mailto:` one address**, with nothing after it. Any other scheme is still refused, and a
+  page that was read keeps an `https://` address.
+- **A public page's generator line names the version**: `portals 0.4.5`. The version is written once, in
+  `packages/portals/src/version.ts`, and the published package file takes it from there.
+
 ### The library's pages and starters, after 0.3.0
 
 Fixed, in the repository; the library's published 0.3.0 file is not affected (the starters and `docs/KMS.md` are not in it):

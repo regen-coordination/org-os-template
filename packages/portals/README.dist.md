@@ -116,6 +116,26 @@ On GitHub Pages published from a branch, put an empty `.nojekyll` file at the to
 before uploading: without it, GitHub leaves out folders whose names begin with a dot. A GitHub Pages site on its own
 domain is served at that domain's root. Other hosts may too; after uploading, open the address and see that it answers.
 
+## A page inside another site
+
+A page can sit in a folder of a site that is already there, such as a person's own page at
+`https://their-site.example/practice/`. Three things are for that:
+
+- **`workings: false`** at the top of the portal file leaves off what shows how the page is made: each board's switch
+  between drawings, the line saying where it reads from, and the foot. Each board draws in its `variant` (or its kind's
+  first), with everything it holds. Unset or `true`, they are drawn.
+- **`portals build <name> --out <folder> --under-path`** builds for a path under a host. It writes no `_headers` and no
+  `robots.txt`, which a server reads only at a domain's root. The page is `index.html` alone, with no copy as
+  `portal.html`. The host's own headers and `robots.txt` apply, and a preview built so still carries its noindex line in
+  the page. A file whose `publication` is kept at a domain's root is refused with it, since that file lives at the root.
+  A tile of such a build is made with `portals tile <folder> --entry index.html`.
+- **A list item may link an email:** its `href` may be `mailto:` and one address, with nothing after it (no subject, no
+  copy, no second address), as in `{ title: Email, text: hello@our-group.example, href: "mailto:hello@our-group.example" }`.
+  A page that was read (`read:`) keeps an `https://` address.
+
+Every page leaves its stylesheets without comments, and a public page's head names the version that made it:
+`<meta name="generator" content="portals 0.4.5" />`.
+
 ## A library's own notes
 
 A board with `library: { own: true }` reads an org-os instance's own library, built with `--repo <the instance>`: a note
@@ -216,6 +236,7 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
 - a note's caveat that names somebody or states an amount: the whole build stops;
 - an `--out` folder that is not empty;
+- `--under-path` for a file whose `publication` is kept at a domain's root: its file is served from that root;
 - `publish` without `--dry-run`: this version publishes nothing.
 - `publish` of a file that names an address only: the page is the group's to host there.
 - `publish --dry-run` of a members' portal, or of a file that names no address (add `publish: { url: https://… }`).
