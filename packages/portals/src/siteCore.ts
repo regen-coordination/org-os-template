@@ -92,19 +92,9 @@ export function shellOf(versions: readonly string[]): string {
  *  them, and a page never ships them. A comment runs from slash-star to the next star-slash, or to the end; inside a quoted
  *  string neither is one. A line that held only a comment goes, and so does the space a comment leaves at a line's end. */
 export function withoutComments(css: string): string {
-  let out = '', i = 0
-  while (i < css.length) {
-    const c = css[i]!
-    if (c === '"' || c === "'") {
-      let j = i + 1
-      while (j < css.length && css[j] !== c && css[j] !== '\n') j += css[j] === '\\' ? 2 : 1
-      out += css.slice(i, j + 1); i = j + 1
-    } else if (c === '/' && css[i + 1] === '*') {
-      const end = css.indexOf('*/', i + 2)
-      i = end < 0 ? css.length : end + 2
-    } else { out += c; i++ }
-  }
-  return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '')
+  // a quoted string (kept whole, to its closing quote or the line's end) or a comment (taken out), whichever comes first
+  return css.replace(/("(?:[^"\\\n]|\\[\s\S])*"?|'(?:[^'\\\n]|\\[\s\S])*'?)|\/\*[\s\S]*?(?:\*\/|$)/g, (_m, quoted: string | undefined) => quoted ?? '')
+    .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '')
 }
 
 /** A sheet as a build writes it beside its fonts (0.3.2): the package's sheets name each font from the root
