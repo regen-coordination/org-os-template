@@ -2,6 +2,9 @@
  *  only (server/portal/v2/membrane.ts) and drawn by WallPage.tsx. Types and constants only. */
 import { WORDS } from './words.ts'
 
+/** An email a list item may link (0.4.5, item d): one address, no query (no subject, no copy to anyone), no second address. */
+export const MAILTO = /^mailto:[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/
+
 export const BOARD_KINDS = [
   'picture', 'offer', 'standing', 'with', 'build', 'fund', 'cards', 'list', 'links', 'latest', // Project, and any
   'facts', 'work', 'networks', 'needs', 'calls', 'calendar', 'joining', // Group

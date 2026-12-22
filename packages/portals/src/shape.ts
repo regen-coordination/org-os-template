@@ -9,7 +9,7 @@ import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
 /** Two addresses that are one page: compared in the kept form; one that cannot be read as an address is no match. */
 const sameAddress = (a: string, b: string): boolean => { try { return keptAddress(a) === keptAddress(b) } catch { return false } }
 import { LANGS } from './words.ts'
-import { BOARD_KINDS, LOOK_THEMES, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
+import { BOARD_KINDS, LOOK_THEMES, MAILTO, NOTE_KINDS, VARIANTS_OF, variantsOf, type BoardKind, type NoteKind, type WallCopy } from './model.ts'
 /** A slug or a label of nothing but what a slug is tidied of (own.ts subjectKey): hyphens, underscores and spaces. */
 const SEPARATORS_ONLY = /^[-_\s]+$/
 // Words of a caveat that say it may not be shown yet: the show rule's (line c), one pattern for a portal's file and a record.
@@ -195,7 +195,8 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (m.ask !== undefined) bad(`${at} says to ask ${text1(m.ask, `${at}.ask`)} before it is shown: ask first, and take ask out when they have answered`)
     const out: ListItem = {}
     for (const k of ['title', 'text', 'caption'] as const) if (m[k] !== undefined) out[k] = text1(m[k], `${at}.${k}`)
-    if (m.href !== undefined) { const h = text1(m.href, `${at}.href`); if (!HTTPS.test(h)) bad(`${at}.href ${show(h)} must be an https:// address`); out.href = h }
+    // a contact item may link an email (0.4.5, item d): mailto: one address, nothing after it
+    if (m.href !== undefined) { const h = text1(m.href, `${at}.href`); if (!HTTPS.test(h) && !MAILTO.test(h)) bad(`${at}.href ${show(h)} must be an https:// address or mailto: one email address, with nothing after it`); out.href = h }
     if (m.image !== undefined) {
       const p = text1(m.image, `${at}.image`)
       if (p.startsWith('/') || p.split('/').includes('..') || /^[a-z]+:/i.test(p)) bad(`${at}.image ${show(p)} must be a path inside the repo`)
@@ -206,7 +207,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     if (m.read !== undefined) {
       const d = dayOf(m.read, `${at}.read`)
       if (out.date) bad(`${at} has a date and read: an item has one day`)
-      if (!out.href) bad(`${at}.read: a page that was read has an href`)
+      if (!out.href || !HTTPS.test(out.href)) bad(`${at}.read: a page that was read has an https:// href`)
       out.read = d
     }
     if (!out.title && !out.image) bad(`${at} needs a title or an image`)

@@ -6,7 +6,7 @@
  *
  *  The mutation check (packages/admin/scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
+import { MAILTO, STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
 import { countryOf } from './place.ts'
 // types only, erased when it runs: shape.ts reads yaml, so it stays in admin until line d (README)
 import type { ListItem, ShelfNote } from './shape.ts'
@@ -146,6 +146,8 @@ const RULES_IN: Rules = {
   // Everything in a portal file is published with it: its own items, display fields only.
   'in the portal file': (raw: ListItem) => {
     const out = raw.read === undefined ? item(raw as Record<string, unknown>) : item({ ...raw, date: raw.read })
+    // a contact item's email (0.4.5, item d): the file's rule has let only one address through, and never on a page that was read
+    if (raw.read === undefined && typeof raw.href === 'string' && MAILTO.test(raw.href)) out.href = raw.href
     if (raw.read !== undefined && out.date) out.dated = 'read'
     out.written = true
     return out
