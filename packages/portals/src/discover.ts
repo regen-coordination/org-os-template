@@ -8,6 +8,7 @@
  *    When the publication carries a derived-from field (asked upstream), the record says it and these stay a fallback.
  *  The theme's colours (`basicTheme`) and the account's avatar (`icon`) are left out for now. */
 import type { WallConfig } from './shape.ts'
+import { VERSION } from './version.ts'
 
 export const PUBLICATION = 'site.standard.publication'
 /** A publication's address on an account: at://<did>/site.standard.publication/<record key>. */
@@ -51,16 +52,16 @@ export function publicationOf(w: WallConfig, named?: 'ordinary'): Publication | 
 
 const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** The lines a public portal's page carries in its head, in this order. */
+/** The lines a public portal's page carries in its head, in this order: the maker with its version (0.4.5, item e). */
 export function discoverTags(w: WallConfig): string[] {
-  const tags = ['<meta name="generator" content="portals" />', `<meta name="portals:starter" content="${esc(w.starter)}" />`]
+  const tags = [`<meta name="generator" content="portals ${VERSION}" />`, `<meta name="portals:starter" content="${esc(w.starter)}" />`]
   if (w.beganFrom) tags.push(`<meta name="portals:began-from" content="${esc(w.beganFrom)}" />`)
   return tags
 }
 
 /** A page with the lines written into its head, once. */
 export function wearDiscover(html: string, w: WallConfig): string {
-  if (/<meta name="generator" content="portals"/.test(html)) return html
+  if (/<meta name="generator" content="portals[ "]/.test(html)) return html
   return html.replace('</head>', () => `${discoverTags(w).join('\n    ')}\n  </head>`)
 }
 

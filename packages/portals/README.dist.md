@@ -7,13 +7,13 @@ every boundary the group drew around its members, and is built as plain static f
 ## Quickstart
 
 In an empty folder, with Node 22.13 or later. Until the packages are on npm, they install from the portals repository's
-release pages: this package from 0.4.4, the show rule from 0.3.0 (its own release) and the core from 0.1.0.
+release pages: this package from 0.4.5, the show rule from 0.3.0 (its own release) and the core from 0.1.0.
 
 ```bash
 R=https://github.com/luizfernandosg/portals/releases/download
 npm init -y
 npm install $R/portals-v0.1.0/org-os-atproto-core-0.1.0.tgz $R/show-rule-v0.3.0/org-os-show-rule-0.3.0.tgz \
-  $R/portals-v0.4.4/org-os-portals-0.4.4.tgz
+  $R/portals-v0.4.5/org-os-portals-0.4.5.tgz
 npx portals new our-page --starter group --account <your organisation's DID>
 touch names.txt
 npx portals build our-page --out site --names names.txt --preview

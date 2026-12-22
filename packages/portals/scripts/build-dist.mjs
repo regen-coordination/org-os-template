@@ -25,7 +25,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.4.4';
+// the engine's version, written in one place, src/version.ts (0.4.5): a public page's generator line carries it too
+const VERSION = /export const VERSION = '(\d+\.\d+\.\d+)'/.exec(readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8'))?.[1];
+if (!VERSION) throw new Error('portals dist: src/version.ts holds no version');
 // each companion at the version the engine asks for it by: the show rule at 0.3.0 since the engine's 0.4.4 (its leave-off
 // rule reads a host's trailing dot as the same host, and the engine is tested against it; 0.2.1 since 0.4.2, the amount
 // check without what cannot be seen; 0.2.0 since 0.4.0, the one matcher), the core still at its published 0.1.0

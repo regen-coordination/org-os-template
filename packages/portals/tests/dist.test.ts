@@ -101,7 +101,7 @@ test('dist: nothing built names a \'.ts\' file or a path leaving the package; ev
 test('dist: the published package file', () => {
   const pkg = json(join(out, 'package.json')) as Record<string, any>
   assert.equal(pkg.name, '@org-os/portals')
-  assert.equal(pkg.version, '0.4.4')
+  assert.equal(pkg.version, '0.4.5')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.private, undefined)
