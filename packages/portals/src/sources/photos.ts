@@ -30,10 +30,11 @@
  *  with a self-label, or not as its type says (no picture, no aspect ratio), or that cannot be read. The cuts for display
  *  (TITLE_MAX, DESCRIPTION_MAX, ALT_MAX) come only after the check passed the whole words (p7D's F1, every board). */
 import type { PhotosSpec } from '../shape.ts'
-import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
+import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
-import { BOARD_READ_MS } from './writing.ts'
+import { drawn } from './guards/drawn.ts'
+import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
 
 export type { PhotosSpec }
 export const GALLERY = 'social.grain.gallery', PHOTO = 'social.grain.photo', ITEM = 'social.grain.gallery.item'
@@ -94,12 +95,6 @@ const CID = /^b[a-z2-7]{20,120}$/
 const ADDRESS = /^at:\/\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TIME_OUT = 'Not read: the board\'s time to read ran out.'
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-/** A string as drawn: without what turns or hides what is around it, its spaces one, and something seen in it. */
-const drawn = (v: unknown): string | undefined => {
-  if (typeof v !== 'string') return undefined
-  const s = withoutReorders(v).replace(/\s+/g, ' ').trim()
-  return s !== '' && withoutUnseen(s).trim() !== '' ? s : undefined
-}
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
 /** Whether a record carries a self-label: any `labels` but an empty list of them. */
 const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
@@ -156,18 +151,9 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
   if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false } }
   for (const t of [PHOTO, ITEM]) if (!may(t)) deps.say?.(`the show rule lists no ${t}: no photo is read`)
   const photosToo = may(PHOTO) && may(ITEM)
-  // one deadline over every read of the board, and a hard stop: each read runs within what is left of it (p7D, every board)
-  const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
-  const late = () => clock() - started >= budget
-  const LATE = Symbol('late')
-  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
-    const ms = budget - (clock() - started)
-    if (ms <= 0) return LATE
-    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
-    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
-  }
+  // one deadline over every read of the board, and a hard stop: each read runs within what is left of it (p7D, every board;
+  // the board's minute, guards/minute.ts, the one every board uses)
+  const { late, within } = boardMinute({ budgetMs: deps.budgetMs, clock: deps.clock, signal: guard.signal })
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
     let p = deps.cache.get(key) as Promise<T> | undefined
     if (!p) { p = make(); deps.cache.set(key, p) }

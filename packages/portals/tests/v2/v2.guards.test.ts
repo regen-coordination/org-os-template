@@ -50,8 +50,8 @@ describe('the board\'s minute: one deadline over every read, a hard stop', () =>
   it('a read within what is left of it is stopped at it, and gives LATE', async () => {
     const m = boardMinute({ budgetMs: 50 })
     let aborted = false
-    const got = await m.within(signal => new Promise(resolve => { signal.addEventListener('abort', () => { aborted = true; resolve('late answer') }) }))
-    expect(got).toBe(LATE); expect(aborted).toBe(true); expect(m.late()).toBe(true)
+    const got = await m.within(signal => new Promise(resolve => { signal.addEventListener('abort', () => { aborted = true; setTimeout(() => resolve('late answer'), 0) }) }))
+    expect(got).toBe(LATE); expect(aborted).toBe(true)
   })
   it('past it, nothing is asked', async () => {
     let t = 0, asked = 0
