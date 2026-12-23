@@ -1,6 +1,8 @@
 /** The board's minute (Portals 0.4.9; p7D, "FOUR RULINGS" (C), 23 Dec 2026): one module, used by every board that reads
  *  accounts (Writing, News, Photos, Books), so a cure lands once. One deadline over every read of a board (p7D's n3): past it
- *  nothing more is asked, and what is left is counted. A hard stop (p7C's last pass, F3): each read runs within what is
+ *  nothing more is asked; a thing not reached in time (an account, a profile, a gallery) is said once by its place,
+ *  never counted (p7D, "THE ROUND'S TWELVE CHOICES RULED", 5), and a board whose minute ended in the middle of a listing
+ *  says the time ran out, never that the account holds more (N6). A hard stop (p7C's last pass, F3): each read runs within what is
  *  left of it, stopped by its signal when it runs out, so a board never runs past it by more than the moment a read takes
  *  to stop. A read the minute stopped gives LATE. */
 

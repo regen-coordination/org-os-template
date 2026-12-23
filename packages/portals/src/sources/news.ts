@@ -18,8 +18,11 @@
  *    stays;
  *  - an outside link (`app.bsky.embed.external`): its https address and its title, never its picture;
  *  - a link in the text (a `#link` facet, https only): drawn as plain text with its address;
- *  - one deadline over every read of the board (BOARD_READ_MS, the Writing board's): past it nothing more is read, and what
- *    is left is counted.
+ *  - one deadline over every read of the board (BOARD_READ_MS, the Writing board's): past it nothing more is read; an
+ *    account not reached, or whose profile check the minute ran out on, is said once by its place, never counted.
+ *  Left out and counted, never named, by the mentions guard every such board uses (guards/mentions.ts): more facets than a
+ *    page reads; a facet that mentions an account, the old `entities` of type mention, or a link (in a facet or the outside
+ *    link card) to another account's profile or post on bsky.app, or to an at:// address of another authority.
  *  Left: `langs`, `topic`, a link's description and picture, a video, a gallery, any embed not named above (the post stays,
  *  with a line to see it), and every count: likes and reposts need an index.
  *  Left out and counted, never named: a reply; a quote (`app.bsky.embed.record`, `recordWithMedia`); a facet that mentions
@@ -32,6 +35,7 @@ import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type Accou
 import { PREVIEW_TYPES } from './datasets.ts'
 import { drawn } from './guards/drawn.ts'
 import { labelled } from './guards/labelled.ts'
+import { FACETS_MAX, LINK, facetsRead, featuresOf, mentionBars, ownNamesOf as ownNamesProven } from './guards/mentions.ts'
 import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
 import { profileBars as profileCheck, profileBarSaid } from './guards/profile.ts'
 
@@ -41,9 +45,11 @@ export const POST = 'app.bsky.feed.post'
  *  reader holds every picture to. A blob whose record says it is larger is not asked for. */
 export const IMAGE_BYTES_MAX = 512 * 1024
 /** How long a post's text is drawn, its addresses in it, cut to it; an outside link's title; the most pictures one post
- *  draws (the lexicon's own most); the most facets read of one post; the most bytes a handle's file may weigh. */
-export const TEXT_MAX = 1000, LINK_TITLE_MAX = 120, IMAGES_MAX = 4, FACETS_MAX = 100, TAGS_MAX = 8, PROOF_BYTES_MAX = 2048
-export { BOARD_READ_MS }
+ *  draws (the lexicon's own most); the most bytes a handle's file may weigh. The most facets read of one post is the
+ *  mentions guard's (guards/mentions.ts). */
+export const TEXT_MAX = 1000, LINK_TITLE_MAX = 120, IMAGES_MAX = 4, TAGS_MAX = 8, PROOF_BYTES_MAX = 2048
+export { BOARD_READ_MS, FACETS_MAX }
+export { elsewhere } from './guards/mentions.ts'
 
 /** One post as a board may draw it, once the check passed it: nothing else of its record. */
 export interface NewsPost {
@@ -87,7 +93,7 @@ export interface NewsDeps {
   picture?: (p: { url: string; mimeType: string; of?: 'post'; signal?: AbortSignal }) => Promise<string | undefined>
 }
 
-const MENTION = 'app.bsky.richtext.facet#mention', LINK = 'app.bsky.richtext.facet#link', TAG = 'app.bsky.richtext.facet#tag'
+const TAG = 'app.bsky.richtext.facet#tag'
 const IMAGES = 'app.bsky.embed.images', EXTERNAL = 'app.bsky.embed.external', QUOTES = new Set(['app.bsky.embed.record', 'app.bsky.embed.recordWithMedia'])
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
@@ -139,14 +145,10 @@ function linkWords(words: string, uri: string): string {
 }
 
 /** A post's text as drawn: each https link of its facets as plain text with its address, by the facets' byte ranges, and
- *  what the facets say besides: whether one mentions an account, the addresses drawn, the tags. A range that does not fall
- *  on the text's characters draws the text as written, with no address. */
-function textOf(text: string, facets: unknown): { text?: string; mention: boolean; addresses: string[]; tags: string[]; linksTo: string[] } {
-  const list = (Array.isArray(facets) ? facets : []).slice(0, FACETS_MAX).filter(isObj)
-  const features = (f: Record<string, unknown>) => (Array.isArray(f.features) ? f.features : []).filter(isObj)
-  // every link's address as written, https or not: S2 reads them for another account's
-  const linksTo = list.flatMap(f => features(f).filter(x => x.$type === LINK && typeof x.uri === 'string').map(x => (x.uri as string).trim()))
-  const mention = list.some(f => features(f).some(x => x.$type === MENTION))
+ *  what the facets say besides: the addresses drawn, the tags. A range that does not fall on the text's characters draws
+ *  the text as written, with no address. Whether a facet mentions or links to another account is the mentions guard's. */
+function textOf(text: string, facets: unknown): { text?: string; addresses: string[]; tags: string[] } {
+  const list = facetsRead(facets), features = featuresOf
   const tags = list.flatMap(f => features(f).filter(x => x.$type === TAG).map(x => drawn(x.tag))).filter((t): t is string => t !== undefined)
   const bytes = encoder.encode(text)
   const links = list.flatMap(f => {
@@ -167,23 +169,7 @@ function textOf(text: string, facets: unknown): { text?: string; mention: boolea
   } catch { out = text; addresses.length = 0 }
   const shown = drawn(out)
   // whole: the names check and the amount rule read it as it is; it is cut only when drawn (p7D's F1)
-  return { ...(shown ? { text: shown } : {}), mention, addresses, tags, linksTo }
-}
-
-/** Whether an address leads to another account than `did` (S2): an at:// address of another authority, or a profile or post
- *  on bsky.app named by another DID or handle. `own`: the account's handles, as its DID document names them. */
-export function elsewhere(uri: string, did: string, own: readonly string[]): boolean {
-  const at = /^at:\/\/([^/?#]+)/i.exec(uri)
-  // an address that cannot be decoded cannot be told to be the account's own: it is taken for another's (left out, counted)
-  const decoded = (x: string) => { try { return decodeURIComponent(x).toLowerCase() } catch { return undefined } }
-  if (at) { const who = decoded(at[1]!); return who === undefined || (who !== did.toLowerCase() && !own.includes(who)) }
-  let u: URL
-  try { u = new URL(uri) } catch { return false }
-  if (!/^(www\.)?bsky\.app$/i.test(u.hostname)) return false
-  const m = /^\/profile\/([^/]+)/.exec(u.pathname)
-  if (!m) return false
-  const who = decoded(m[1]!)
-  return who === undefined || (who !== did.toLowerCase() && !own.includes(who))
+  return { ...(shown ? { text: shown } : {}), addresses, tags }
 }
 
 /** A picture's blob as an image embed gives it (or the older form, `cid` beside `mimeType`): its CID, its kind and its size. */
@@ -233,7 +219,8 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   // signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no such ask.
   // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
   // minute. A minute that ran out on it, or on finding the account's server, is 'late' (0.4.9, p7D's "PHOTOS' SIX AND
-  // BOOKS' TWENTY-ONE"): nothing of the account drawn, said as late in the module's words, and counted late.
+  // BOOKS' TWENTY-ONE"): nothing of the account drawn, said once as late in the module's words, never counted (p7D, "THE
+  // ROUND'S TWELVE CHOICES RULED", 5).
   const profileBars = (did: string) => once(`news profile ${did}`, async () => {
     const at = await opened(did)
     if ('problem' in at) return at.problem === TIME_OUT ? 'late' as const : 'unread' as const
@@ -265,30 +252,23 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   })
 
   // S2: the account's own names, a link to which is its own: its handles that its DID document names and whose own file
-  // names the DID back (a DID document alone can claim any handle)
+  // names the DID back (a DID document alone can claim any handle; the mentions guard's ownNamesOf)
   const ownNames = new Map<string, string[]>()
   const ownNamesOf = async (did: string): Promise<string[]> => {
     const at = await opened(did)
-    if ('problem' in at) return []
-    const out: string[] = []
-    for (const a of (at.alsoKnownAs ?? []).filter(x => x.startsWith('at://')).slice(0, 5)) {
-      const h = a.slice(5).toLowerCase()
-      if (HANDLE.test(h) && await didOfHandle(h) === did) out.push(h)
-    }
-    return out
+    return 'problem' in at ? [] : ownNamesProven(did, at.alsoKnownAs, didOfHandle)
   }
   // one record, judged: why it is left out, or the post it is
   const judge = (did: string, r: Listed): NewsLeftOut | Kept => {
     const v = r.value, embed = isObj(v.embed) ? v.embed : undefined, type = embed?.$type
     if (v.reply !== undefined && v.reply !== null) return 'reply'
     if (typeof type === 'string' && QUOTES.has(type)) return 'quote'
-    // S1: more facets than a page reads: never drawn with its tail unread
-    if (Array.isArray(v.facets) && v.facets.length > FACETS_MAX) return 'facets'
-    const raw = typeof v.text === 'string' ? v.text : '', t = textOf(raw, v.facets)
-    // S2: a link to another account's profile or post names somebody else, as a mention does
+    // S1: more facets than a page reads: never drawn with its tail unread; S2: a mention, or a link to another account's
+    // profile or post (in a facet or the outside link card), names somebody else (the mentions guard, guards/mentions.ts)
     const ext = isObj(embed) && type === EXTERNAL && isObj(embed.external) && typeof embed.external.uri === 'string' ? [embed.external.uri] : []
-    if ([...t.linksTo, ...ext].some(u => elsewhere(u, did, ownNames.get(did) ?? []))) return 'mention'
-    if (t.mention || (Array.isArray(v.entities) && v.entities.some(e => isObj(e) && e.type === 'mention'))) return 'mention'
+    const named = mentionBars({ facets: v.facets, links: ext, entities: v.entities, did, own: ownNames.get(did) ?? [] })
+    if (named) return named
+    const raw = typeof v.text === 'string' ? v.text : '', t = textOf(raw, v.facets)
     if (labelled(v.labels)) return 'labelled'
     const published = when(v.createdAt)
     if (!TID.test(r.rkey) || !published || Date.parse(published) > deps.now) return 'undated'

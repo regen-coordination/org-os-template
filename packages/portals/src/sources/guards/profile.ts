@@ -2,6 +2,8 @@
  *  used by every board that reads an account (Writing, News, Photos, Books), so a cure lands once. An account's profile
  *  (`app.bsky.actor.profile`, rkey `self`) is read by com.atproto.repo.getRecord before anything of the account is drawn:
  *  - a profile carrying the self-label `!no-unauthenticated` asks not to be shown to people who are not signed in: 'hidden';
+ *  - a profile whose `labels` are not as their type says (N2, 0.4.9: read as strictly as guards/labelled.ts reads a
+ *    record's: none, or an object with a list of labels, each an object with a string value): 'unread';
  *  - only a profile that is not there is no such ask: the read answers 400, and the account, described
  *    (com.atproto.repo.describeRepo), answers a `collections` list of strings without the profile's (a reader does not keep
  *    the error's name, so the account's own list says it): nothing bars;
@@ -23,9 +25,19 @@ export function noProfileIn(body: unknown): boolean {
   const c = body && typeof body === 'object' ? (body as { collections?: unknown }).collections : undefined
   return Array.isArray(c) && c.every(x => typeof x === 'string') && !c.includes(PROFILE)
 }
-/** Whether a profile record carries the self-label that asks not to be shown to people who are not signed in. */
-export const hidesFromLoggedOut = (value: unknown): boolean =>
-  isObj(value) && isObj(value.labels) && Array.isArray(value.labels.values) && value.labels.values.some(l => isObj(l) && l.val === NOT_SIGNED_IN)
+/** What a profile record's `labels` say (N2; p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED", 23 Dec 2026), read as strictly
+ *  as guards/labelled.ts reads a record's: none (absent or null) is nothing; an object with a list of labels, each an object
+ *  with a string value, is read for the self-label that asks not to be shown to people who are not signed in ('hidden');
+ *  any other shape cannot be read ('unread'), and the account is not drawn. */
+export function profileLabels(value: unknown): 'hidden' | 'unread' | undefined {
+  const labels = isObj(value) ? value.labels : undefined
+  if (labels === undefined || labels === null) return undefined
+  if (!isObj(labels) || !Array.isArray(labels.values) || !labels.values.every(l => isObj(l) && typeof l.val === 'string')) return 'unread'
+  return labels.values.some(l => (l as Record<string, unknown>).val === NOT_SIGNED_IN) ? 'hidden' : undefined
+}
+/** Whether a profile record carries, as its type says, the self-label that asks not to be shown to people who are not
+ *  signed in. */
+export const hidesFromLoggedOut = (value: unknown): boolean => profileLabels(value) === 'hidden'
 
 /** One read's answer, as a board's reader gives it: its JSON, or its problem (with the server's status where it answered
  *  one), or LATE where the board's minute ran out. */
@@ -45,7 +57,7 @@ export async function profileBars(did: string, read: (method: string, query: Rec
     if (typeof repo === 'symbol') return 'late'
     return 'problem' in repo || !noProfileIn(repo.json) ? 'unread' : undefined
   }
-  return isObj(got.json) ? (hidesFromLoggedOut(got.json.value) ? 'hidden' : undefined) : 'unread'
+  return isObj(got.json) ? profileLabels(got.json.value) : 'unread'
 }
 
 /** Why a board gives nothing of an account its profile check barred, as a clause, in one wording on every board: the

@@ -22,13 +22,17 @@
  *  - the page's photos, every photos board's together, at most PAGE_PICTURES_MAX by what their records say (and a picture
  *    is never kept past what its record says): past it the rest are left out, counted;
  *  - one deadline over every read of the board (BOARD_READ_MS, the Writing board's): each read runs within what is left of
- *    it and is stopped at it; past it nothing more is read, and what is left is counted.
- *  Never read into what it gives: a gallery's `location`, `address`, `facets` (but to see a mention), `labels` (but to see
+ *    it and is stopped at it; past it nothing more is read; a gallery not reached, or whose account's profile check the
+ *    minute ran out on, is said once by its place, never counted; a minute that ended in the middle of listing an
+ *    account's gallery items is said on the board as the time running out, never as the account holding more (N6).
+ *  Never read into what it gives: a gallery's `location`, `address`, `facets` (but for the mentions guard), `labels` (but to see
  *  one), `langs`, `updatedAt`; a photo's anything but its picture, its alt and its aspect ratio. Never read at all:
  *  `social.grain.photo.exif`, `social.grain.story`.
  *  A photo without alt is drawn with its gallery's title as its alt.
- *  Left out and counted, never named: a gallery that carries any self-label (the whole gallery); one whose facets mention
- *  an account; one with no title, or whose `createdAt` is to come or not a date; one whose whole title or description the
+ *  Left out and counted, never named: a gallery that carries any self-label (the whole gallery); one the mentions guard News
+ *  is held to leaves out (guards/mentions.ts: more facets than a page reads; a facet that mentions an account, or links
+ *  to another account's profile or post, or to an at:// address of another authority; its own account's links, by its
+ *  DID or a handle proven both ways, are its own); one with no title, or whose `createdAt` is to come or not a date; one whose whole title or description the
  *  check it is handed refuses (the names list; the amount rule); a photo whose whole alt the check refuses (the names list;
  *  the amount rule, p7D's THREE LEADS ON 0.4.8); a photo
  *  with a self-label, or not as its type says (no picture, no aspect ratio), or that cannot be read. The cuts for display
@@ -39,6 +43,7 @@ import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type Accou
 import { PREVIEW_TYPES } from './datasets.ts'
 import { drawn } from './guards/drawn.ts'
 import { labelled } from './guards/labelled.ts'
+import { FACETS_MAX, mentionBars, ownNamesOf } from './guards/mentions.ts'
 import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
 import { profileBars, profileBarSaid } from './guards/profile.ts'
 
@@ -49,9 +54,11 @@ export const PHOTO_BYTES_MAX = 1024 * 1024
 /** The most bytes a page's photos may weigh together, by what their records say: the rest are left out, counted (p7D). */
 export const PAGE_PICTURES_MAX = 24 * 1024 * 1024
 /** How long a gallery's title (the type's own most), its description and a photo's alt are drawn, cut to it after the
- *  check read them whole; the most facets read of a gallery. */
-export const TITLE_MAX = 100, DESCRIPTION_MAX = 1000, ALT_MAX = 1000, FACETS_MAX = 100
-export { BOARD_READ_MS }
+ *  check read them whole. The most facets read of a gallery is the mentions guard's (guards/mentions.ts). */
+export const TITLE_MAX = 100, DESCRIPTION_MAX = 1000, ALT_MAX = 1000
+/** The most bytes a handle's own file may weigh, as News reads it. */
+const PROOF_BYTES_MAX = 2048
+export { BOARD_READ_MS, FACETS_MAX }
 
 /** One photo as a board may draw it: its file in the build, its alt (or its gallery's title), its aspect ratio. */
 export interface Photo { src: string; alt: string; width: number; height: number }
@@ -67,12 +74,13 @@ export interface Gallery {
   seeGallery?: true
 }
 /** Why a gallery is left out, each counted. */
-export type GalleryLeftOut = 'labelled' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount'
+export type GalleryLeftOut = 'labelled' | 'facets' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount'
 /** Why a photo of a gallery drawn is left out, or not drawn, each counted. */
 export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'amount' | 'unread' | 'unkept' | 'noPictures' | 'stop' | 'late'
-/** What one board read: the galleries it draws, in the file's order, what it left out, and whether an account held more
- *  gallery items than read. */
-export interface Photos { galleries: Gallery[]; left: Record<GalleryLeftOut, number>; photos: Record<PhotoLeftOut, number>; stopped: boolean }
+/** What one board read: the galleries it draws, in the file's order, what it left out, whether an account held more
+ *  gallery items than a page reads (`stopped`), and whether the board's minute ended in the middle of listing them
+ *  (`ranOut`, N6: then the board says its time ran out, never that the account holds more). */
+export interface Photos { galleries: Gallery[]; left: Record<GalleryLeftOut, number>; photos: Record<PhotoLeftOut, number>; stopped: boolean; ranOut: boolean }
 /** What of a gallery or a photo goes out, whole, for the names list: a gallery's title and description, or a photo's alt. */
 export interface PhotosShown { title?: string; description?: string; alts: string[] }
 /** The same words as the record writes them, before drawing: the checks read them too (M2). */
@@ -100,6 +108,7 @@ export interface PhotosDeps {
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 const CID = /^b[a-z2-7]{20,120}$/
+const DID_SAID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
 const ADDRESS = /^at:\/\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const TIME_OUT = `Not read: ${LATE_SAID}.`
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -125,7 +134,8 @@ const notDrawn = (n: number, one: string, many: string) => `${n} ${n === 1 ? `ph
 export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: Record<PhotoLeftOut, number>): string[] {
   const out: string[] = []
   if (left.labelled) out.push(galleriesSaid(left.labelled, 'it carries a self-label', 'they carry a self-label'))
-  if (left.mention) out.push(galleriesSaid(left.mention, 'it mentions an account', 'they mention an account'))
+  if (left.facets) out.push(galleriesSaid(left.facets, `it carries more than ${FACETS_MAX} links, mentions and tags, more than a page reads`, `they carry more than ${FACETS_MAX} links, mentions and tags, more than a page reads`))
+  if (left.mention) out.push(galleriesSaid(left.mention, 'it mentions or links to another account', 'they mention or link to another account'))
   if (left.undated) out.push(galleriesSaid(left.undated, 'its date is in the future or not a date', 'their date is in the future or not a date'))
   if (left.untitled) out.push(galleriesSaid(left.untitled, 'it has no title', 'they have no title'))
   if (left.named) out.push(galleriesSaid(left.named, 'the name check refused its words', 'the name check refused their words'))
@@ -149,11 +159,11 @@ type Listed = { uri: string; value: Record<string, unknown> }
  *  them (`raw`, M2). */
 export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, raw: PhotosRaw) => 'named' | 'amount' | null): Promise<Photos> {
   const { reader, guard } = deps
-  const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0 }
+  const left: Record<GalleryLeftOut, number> = { labelled: 0, facets: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0 }
   const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, amount: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
   // the show rule decides what is read, type by type; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw
-  if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false } }
+  if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false, ranOut: false } }
   for (const t of [PHOTO, ITEM]) if (!may(t)) deps.say?.(`the show rule lists no ${t}: no photo is read`)
   const photosToo = may(PHOTO) && may(ITEM)
   // one deadline over every read of the board, and a hard stop: each read runs within what is left of it (p7D, every board;
@@ -164,11 +174,21 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     if (!p) { p = make(); deps.cache.set(key, p) }
     return p
   }
-  const opened = (did: string) => once(`photos account ${did}`, async (): Promise<{ pds: string } | { problem: string }> => {
+  const opened = (did: string) => once(`photos account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
     try {
       const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
-      return got === LATE ? { problem: TIME_OUT } : 'problem' in got ? { problem: got.problem } : { pds: got.pds }
+      return got === LATE ? { problem: TIME_OUT } : 'problem' in got ? { problem: got.problem } : { pds: got.pds, ...(got.alsoKnownAs ? { alsoKnownAs: got.alsoKnownAs } : {}) }
     } catch { return { problem: `Not read: ${did} could not be resolved.` } }
+  })
+  // S2: the DID a handle's own https file names, read once a build within the board's minute; with the DID's document
+  // naming the handle, the both-ways proof that the handle is the account's own (the mentions guard's ownNamesOf)
+  const handleSays = (handle: string) => once(`photos handle ${handle}`, async (): Promise<string | undefined> => {
+    if (!reader.bytes) return undefined
+    try {
+      const got = await within(signal => reader.bytes!(`https://${handle}/.well-known/atproto-did`, { ...guard, signal }, { maxBytes: PROOF_BYTES_MAX, signal }))
+      const said = got !== LATE && 'bytes' in got ? new TextDecoder().decode(got.bytes).trim() : undefined
+      return said && DID_SAID.test(said) ? said : undefined
+    } catch { return undefined }
   })
   const ask = async (did: string, method: string, query: Record<string, string>): Promise<{ body: Record<string, unknown> } | { problem: string }> => {
     const at = await opened(did)
@@ -194,13 +214,14 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     if (got.body.uri !== `at://${did}/${collection}/${rkey}` || !isObj(got.body.value)) return { problem: 'Not read: its server answered for another record.' }
     return { value: got.body.value }
   })
-  // an account's gallery items, once a build, every page up to READS_MAX: the records, and whether it holds more
-  const items = (did: string) => once(`photos items ${did}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
+  // an account's gallery items, once a build, every page up to READS_MAX: the records, whether it holds more, and whether
+  // the board's minute ended in the middle of the listing (N6: said as the time running out, never as holding more)
+  const items = (did: string) => once(`photos items ${did}`, async (): Promise<{ records: Listed[]; more: boolean; ranOut: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${ITEM}/`
     let cursor: string | undefined
     do {
       const got = await ask(did, 'com.atproto.repo.listRecords', { repo: did, collection: ITEM, limit: String(Math.min(reader.pageLimit, READS_MAX - out.length)), ...(cursor ? { cursor } : {}) })
-      if ('problem' in got) return out.length > 0 ? { records: out, more: true } : got
+      if ('problem' in got) return out.length > 0 ? (got.problem === TIME_OUT ? { records: out, more: false, ranOut: true } : { records: out, more: true, ranOut: false }) : got
       if (!Array.isArray(got.body.records)) return { problem: 'Not read: its server did not answer a list of records.' }
       const fresh: Listed[] = []
       for (const r of got.body.records) {
@@ -208,15 +229,16 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
         if (!seen.has(r.uri)) { seen.add(r.uri); fresh.push({ uri: r.uri, value: isObj(r.value) ? r.value : {} }) }
       }
       cursor = typeof got.body.cursor === 'string' && got.body.cursor !== '' ? got.body.cursor : undefined
-      if (cursor && fresh.length === 0) return { records: out, more: true }
+      if (cursor && fresh.length === 0) return { records: out, more: true, ranOut: false }
       out.push(...fresh)
     } while (cursor && out.length < READS_MAX && !late())
-    return { records: out, more: cursor !== undefined }
+    const ranOut = cursor !== undefined && out.length < READS_MAX && late()
+    return { records: out, more: cursor !== undefined && !ranOut, ranOut }
   })
   const page = deps.pictureBytes ?? { used: 0, stopped: false }
 
   const galleries: Gallery[] = []
-  let stopped = false
+  let stopped = false, ranOut = false
   for (const [i, uri] of spec.galleries.entries()) {
     const place = `the gallery named ${ordinal(i + 1)}`
     if (late()) { deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
@@ -235,8 +257,12 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read
     const v = got.value
     if (labelled(v.labels)) { left.labelled++; continue }
-    const facets = (Array.isArray(v.facets) ? v.facets : []).slice(0, FACETS_MAX).filter(isObj)
-    if (facets.some(f => (Array.isArray(f.features) ? f.features : []).some(x => isObj(x) && typeof x.$type === 'string' && x.$type.endsWith('#mention')))) { left.mention++; continue }
+    // S1 + S2, the mentions guard News is held to (guards/mentions.ts): more facets than a page reads, a facet that mentions
+    // an account, or one that links to another account's profile or post or to a foreign at:// address. The account's own
+    // handles are proven (a read of each handle's own file) only where a link would otherwise leave the gallery out
+    let named = mentionBars({ facets: v.facets, did, own: [] })
+    if (named === 'mention') named = mentionBars({ facets: v.facets, did, own: await ownNamesOf(did, account.alsoKnownAs, handleSays) })
+    if (named) { left[named]++; continue }
     const published = when(v.createdAt)
     if (!published || Date.parse(published) > deps.now) { left.undated++; continue }
     const title = drawn(v.title), description = drawn(v.description)
@@ -253,6 +279,7 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
       if ('problem' in listed) { see = true; deps.say?.(`${place}: its photos are not read: ${toldProblem(listed.problem)}`) }
       else {
         if (listed.more) stopped = true
+        if (listed.ranOut) ranOut = true
         // the join: the items of this gallery, each a photo on this same account, by position and then when it was made
         const mine: { rkey: string; position: number; at: number; uri: string }[] = [], taken = new Set<string>()
         for (const r of listed.records) {
@@ -301,5 +328,5 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     }
     galleries.push({ uri, title: cut(title, TITLE_MAX), ...(description ? { description: cut(description, DESCRIPTION_MAX) } : {}), href: `https://grain.social/profile/${did}/gallery/${rkey}`, published, photos: shown, ...(see ? { seeGallery: true as const } : {}) })
   }
-  return { galleries, left, photos, stopped }
+  return { galleries, left, photos, stopped, ranOut }
 }

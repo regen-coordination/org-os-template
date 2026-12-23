@@ -17,7 +17,9 @@
  *    its record says it weighs and never past COVER_BYTES_MAX, kept only where what it is matches its record's word; the
  *    page's pictures, with every photos board's, at most PAGE_PICTURES_MAX by what their records say;
  *  - one deadline over every read of the board (the board's minute, guards/minute.ts): each read runs within what is left of
- *    it and is stopped at it; past it nothing more is read, and what is left is counted.
+ *    it and is stopped at it; past it nothing more is read; a profile check the minute ran out on is said once, never
+ *    counted, and a minute that ended in the middle of listing the books is said on the board as the time running out,
+ *    never as the account holding more (N6).
  *  Never read into what it gives: `stars`, `review`, `owned`, `startedAt`, `finishedAt`, `bookProgress`, `identifiers`,
  *  `hiveBookUri`, `labels` (but to see one).
  *  Left out and counted, never named: a book with no title, authors or hiveId; one with a self-label; one marked abandoned
@@ -60,7 +62,9 @@ export type BookLeftOut = 'incomplete' | 'labelled' | 'abandoned' | 'status' | '
 /** Why a drawn book's cover is not drawn, each counted. */
 export type CoverLeftOut = 'unkept' | 'noPictures' | 'stop' | 'late'
 /** What one board read: the books it draws, the newest first, what it left out, and whether the account held more. */
-export interface Books { books: Book[]; left: Record<BookLeftOut, number>; covers: Record<CoverLeftOut, number>; stopped: boolean }
+/** `stopped`: the account holds more books than a page reads; `ranOut`: the board's minute ended in the middle of listing
+ *  them (N6: then the board says its time ran out, never that the account holds more). */
+export interface Books { books: Book[]; left: Record<BookLeftOut, number>; covers: Record<CoverLeftOut, number>; stopped: boolean; ranOut: boolean }
 /** What of a book goes out, whole, for the checks: its title and each author as drawn, and the authors' line. */
 export interface BooksShown { title: string; authors: string[]; byline: string }
 /** The same words as the record writes them, before drawing (M2). */
@@ -144,7 +148,7 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
   const { reader, guard } = deps
   const left: Record<BookLeftOut, number> = { incomplete: 0, labelled: 0, abandoned: 0, status: 0, named: 0, amount: 0 }
   const covers: Record<CoverLeftOut, number> = { unkept: 0, noPictures: 0, stop: 0, late: 0 }
-  const nothing = (sentence: string): Books => { deps.say?.(sentence); return { books: [], left, covers, stopped: false } }
+  const nothing = (sentence: string): Books => { deps.say?.(sentence); return { books: [], left, covers, stopped: false, ranOut: false } }
   // the show rule decides what is read; the engine names no type past it
   if (!(deps.mayDraw ?? mayDraw)(BOOK)) return nothing(`the show rule lists no ${BOOK}: nothing is read`)
   // one deadline over every read of the board, and a hard stop (the board's minute, guards/minute.ts)
@@ -174,25 +178,27 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
   }))
   // 'late' (0.4.9): nothing drawn, said as late in the module's words (the board counts no book it did not read)
   if (barred) return nothing(`nothing is read: ${profileBarSaid(barred, 'the account\'s profile')}`)
-  // the account's books, every page up to READS_MAX: the records, and whether it holds more
-  const listed = await once(`books list ${did}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
+  // the account's books, every page up to READS_MAX: the records, whether it holds more, and whether the board's minute
+  // ended in the middle of the listing (N6: said as the time running out, never as holding more)
+  const listed = await once(`books list ${did}`, async (): Promise<{ records: Listed[]; more: boolean; ranOut: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${BOOK}/`
     let cursor: string | undefined
     do {
       let got: Awaited<ReturnType<typeof ask>> | { problem: string }
       try { got = await ask('com.atproto.repo.listRecords', { repo: did, collection: BOOK, limit: String(Math.min(reader.pageLimit, 100, READS_MAX - out.length)), ...(cursor ? { cursor } : {}) }) } catch { got = { problem: 'Not read: its server could not be read.' } }
       const problem = got === LATE ? TIME_OUT : 'problem' in got ? got.problem : !('json' in got) || !isObj(got.json) || !Array.isArray(got.json.records) ? 'Not read: its server did not answer a list of records.' : undefined
-      if (problem !== undefined) return out.length > 0 ? { records: out, more: true } : { problem }
+      if (problem !== undefined) return out.length > 0 ? (problem === TIME_OUT ? { records: out, more: false, ranOut: true } : { records: out, more: true, ranOut: false }) : { problem }
       const body = (got as { json: Record<string, unknown> }).json, fresh: Listed[] = []
       for (const r of body.records as unknown[]) {
-        if (!isObj(r) || typeof r.uri !== 'string' || !r.uri.startsWith(prefix) || r.uri.length === prefix.length) return out.length > 0 ? { records: out, more: true } : { problem: 'Not read: its server answered for another repository.' }
+        if (!isObj(r) || typeof r.uri !== 'string' || !r.uri.startsWith(prefix) || r.uri.length === prefix.length) return out.length > 0 ? { records: out, more: true, ranOut: false } : { problem: 'Not read: its server answered for another repository.' }
         if (!seen.has(r.uri)) { seen.add(r.uri); fresh.push({ uri: r.uri, rkey: r.uri.slice(prefix.length), value: isObj(r.value) ? r.value : {} }) }
       }
       cursor = typeof body.cursor === 'string' && body.cursor !== '' ? body.cursor : undefined
-      if (cursor && fresh.length === 0) return { records: out, more: true }
+      if (cursor && fresh.length === 0) return { records: out, more: true, ranOut: false }
       out.push(...fresh)
     } while (cursor && out.length < READS_MAX && !late())
-    return { records: out, more: cursor !== undefined }
+    const ranOut = cursor !== undefined && out.length < READS_MAX && late()
+    return { records: out, more: cursor !== undefined && !ranOut, ranOut }
   })
   if ('problem' in listed) return nothing(`nothing is read: ${listed.problem === TIME_OUT ? LATE_SAID : toldProblem(listed.problem)}`)
 
@@ -239,5 +245,5 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
     page.used += size
     book.cover = src
   }
-  return { books, left, covers, stopped: listed.more }
+  return { books, left, covers, stopped: listed.more, ranOut: listed.ranOut }
 }

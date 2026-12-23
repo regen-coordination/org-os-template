@@ -174,12 +174,13 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // error's name, so the account's own list of collections says it); any other answer is "could not be read".
   // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
   // minute. A minute that ran out on it is 'late' (0.4.9, p7D's "PHOTOS' SIX AND BOOKS' TWENTY-ONE"): nothing of the
-  // account drawn, said as late in the module's words, and counted late.
+  // account drawn, said once as late in the module's words, never counted (p7D, "THE ROUND'S TWELVE CHOICES RULED", 5).
   const profileBars = (did: string) => once(`profile ${did}`, () => profileCheck(did, async (method, query) => {
     const got = await ask(did, method, query, ANSWER_BYTES_MAX)
     return 'problem' in got ? (got.problem === TIME_OUT ? LATE : got) : { json: got.body }
   }))
-  // every page of one kind, up to `max`: the records, and whether the account holds more
+  // every page of one kind, up to `max`: the records, and whether the account holds more. A listing the board's minute
+  // ended in its middle is not one that holds more (N6): past the minute the board draws nothing more
   const listed = (did: string, collection: string, max: number) => once(`list ${did} ${collection} ${max}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${collection}/`
     let cursor: string | undefined
@@ -197,7 +198,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
       if (cursor && fresh.length === 0) return { problem: 'Not read: its server answered the same records again, and not the next.' }
       out.push(...fresh)
     } while (cursor && out.length < max && !late())
-    return { records: out.slice(0, max), more: cursor !== undefined }
+    return { records: out.slice(0, max), more: cursor !== undefined && (out.length >= max || !late()) }
   })
   const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
     const name = drawn(value.name), site = publicSite(value.url)

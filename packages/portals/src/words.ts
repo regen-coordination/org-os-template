@@ -149,6 +149,9 @@ export interface Words {
   bookStatus: Record<'finished' | 'reading' | 'wantToRead', string>
   /** A Books board that read as many of the account's books as a page reads, and was told there are more (0.4.9). */
   booksNewestOfRead: (read: number) => string
+  /** A board whose minute ended in the middle of listing an account (0.4.9, N6): it draws what was read before, and says
+   *  the time ran out, never that the account holds more. */
+  timeRanOutMidList: string
   /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
   previewNoProfile: string
   /** Said once by the build, and once on the page, of a page whose own account is named by its ordinary profile (0.4.3, Q21). */
@@ -311,6 +314,7 @@ const en: Words = {
   galleryItemsOfRead: read => `The photos found among the first ${number(read)} gallery items read from an account: it holds more than were read.`,
   bookStatus: { finished: 'Read', reading: 'Reading', wantToRead: 'To read' },
   booksNewestOfRead: read => `The newest of the first ${number(read)} books read from its account: it holds more than were read.`,
+  timeRanOutMidList: 'The board\'s time to read ran out in the middle of a list: it draws what was read before then.',
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
   namedOrdinary: 'This page is named from its account\'s ordinary profile, by the display name the account\'s holder set: it is not an organisation\'s own record.',
   noAccountName: 'it has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',

@@ -292,7 +292,7 @@ describe('left out, counted by why, never named', () => {
     expect(said).toEqual(expect.arrayContaining([
       'board 1: 1 gallery is left out: it carries a self-label',
       'board 1: 2 galleries are left out: the name check refused their words',
-      'board 1: 1 gallery is left out: it mentions an account',
+      'board 1: 1 gallery is left out: it mentions or links to another account',
       'board 1: 1 gallery is left out: its title or description states an amount of money',
       'board 1: 1 photo is left out: the name check refused its alt text',
     ]))
@@ -693,8 +693,10 @@ describe('S1 + S2: a gallery\'s facets past the cap, and links to other accounts
   it('S1: a mention in the 101st facet: the gallery is left out, never drawn with its tail unread', async () => {
     const w = new World(), g = w.filled(GROUP, 'Nets', 1)
     w.acct(GROUP).records[G]!.find(r => r.value.title === 'Nets')!.value.facets = [...Array.from({ length: 100 }, (_, i) => tag(`t${i}`)), { index: { byteStart: 10, byteEnd: 19 }, features: [{ $type: 'app.bsky.richtext.facet#mention', did: OTHER }] }]
-    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
-    expect(b!.items).toEqual([])
+    // a board with nothing to draw is not drawn: the gallery is left out, counted
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b).toBeUndefined()
+    expect(said).toContain('board 1: 1 gallery is left out: it carries more than 100 links, mentions and tags, more than a page reads')
   })
   it.each([
     ['a link to another account\'s profile', `https://bsky.app/profile/${OTHER}`],
@@ -723,8 +725,9 @@ describe('S1 + S2: a gallery\'s facets past the cap, and links to other accounts
     w.claims[GROUP] = 'claimed.example'
     const g = w.gallery(GROUP, 'Ours', { description: text, facets: [link('https://bsky.app/profile/claimed.example')] })
     w.item(GROUP, g, w.photo(GROUP, { alt: 'Nets' }).uri, 0)
-    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
-    expect(b!.items).toEqual([])
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b).toBeUndefined()
+    expect(said).toContain('board 1: 1 gallery is left out: it mentions or links to another account')
   })
 })
 

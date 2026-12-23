@@ -534,7 +534,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     })
     for (const line of photosLeftOutSaid(got.left, got.photos)) deps.say?.(`${place}: ${line}`)
     const items = got.galleries.map(g => admit('a gallery', { uri: g.uri, gallery: g }, W)).filter((x): x is Admitted<WallItem> => x !== null)
-    return { items, ...(got.stopped ? { partial: W.galleryItemsOfRead(READS_MAX) } : {}) }
+    // N6: a minute that ended in the middle of a listing is said as the time running out, never as holding more
+    return { items, ...(got.ranOut ? { partial: W.timeRanOutMidList } : got.stopped ? { partial: W.galleryItemsOfRead(READS_MAX) } : {}) }
   }
   // a books board (0.4.9): the portal's own account, the one its about names (the file's check made it a DID). The name check
   // is asked for before anything is read; what it refuses (the whole title, each author, the authors' line) and the amount
@@ -559,7 +560,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     })
     for (const line of booksLeftOutSaid(got.left, got.covers)) deps.say?.(`${place}: ${line}`)
     const items = got.books.map(b => admit('a book', { uri: b.uri, book: b }, W)).filter((x): x is Admitted<WallItem> => x !== null)
-    return { items, ...(got.stopped ? { partial: W.booksNewestOfRead(READS_MAX) } : {}) }
+    // N6: a minute that ended in the middle of a listing is said as the time running out, never as holding more
+    return { items, ...(got.ranOut ? { partial: W.timeRanOutMidList } : got.stopped ? { partial: W.booksNewestOfRead(READS_MAX) } : {}) }
   }
   // an account the file says is a test is called one wherever it is named, before anything of it is read
   if (config.testAccounts && deps.index?.withTests) {
