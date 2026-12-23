@@ -12,6 +12,9 @@ A News board: a group's own short posts, `app.bsky.feed.post`, read from the acc
 show rule at ^0.5.0, released before it, which decides that a page may draw such a post; the engine admits nothing past
 it.
 
+- **The checks read a post as it is drawn and as it is written.** On the News and Writing boards the names list and the
+  amount rule read each text both after drawing (whitespace made one space, turning marks taken out) and as the record
+  writes it; an amount spread over line breaks is caught.
 - **An account that asks not to be shown to people who are not signed in gives nothing.** The News and Writing boards
   read an account's profile first; one carrying `!no-unauthenticated`, or one that cannot be read, has none of its
   posts drawn, said by its place. 0.4.7 read no profile.

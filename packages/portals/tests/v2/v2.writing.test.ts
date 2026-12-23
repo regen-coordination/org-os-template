@@ -519,7 +519,9 @@ describe('M2: the checks read the raw text too', () => {
   it('a listed name split by a turning mark in a title: the post is left out', async () => {
     const a = PRESS_ACCOUNT()
     const press: Account = { ...a, records: { ...a.records, [DOC]: [post('3mrawaaaaaaa2', PRESS_PUB, 'Notes by Listed\u202ePerson', '2026-12-01T10:00:00Z', { path: '/raw' })] } }
-    const s = standIn({ [PRESS]: press }, PRESS_PAGES), { deps: d } = deps(s)
+    // the names list's matcher crosses any gap that is not a letter or a digit (show rule's nameFinder); this one does the same
+    const finder = () => (t: string | undefined) => !NAMES.test((t ?? '').replace(/[^\p{L}\p{N}]+/gu, ' '))
+    const s = standIn({ [PRESS]: press }, PRESS_PAGES), { deps: d } = deps(s, { names: finder })
     const { boards } = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
     expect(boards.flatMap(b => b.items)).toEqual([])
   })

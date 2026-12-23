@@ -461,12 +461,15 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws posts people wrote needs a name check, and this build was given none: nothing of it is drawn`)
     const ok = may ??= deps.names()
     const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
-    const got = await readWriting(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`) }, post => {
+    const got = await readWriting(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`) }, (post, raw) => {
       const shown = { title: post.title, description: post.description, tags: post.tags, from: post.from, handle: post.handle, writer: post.handle ? `@${post.handle}` : undefined, href: post.href }
       const why = recordProblem({ title: post.title, summary: post.description }, { finder: t => !ok(t), shown })
       // a description is longer than a title: read in overlapping windows (show rule 0.5.0, p7D's (9))
       if (why === KEPT_AMOUNT || statesAmountInText(post.description)) return 'amount'
-      return why === null ? null : 'named'
+      // M2: and as the record writes them, before drawing
+      if ([raw.title, raw.description].some(t => statesAmountInText(t?.trim() ? t : undefined))) return 'amount'
+      if (why !== null || [raw.title, raw.description, raw.name].some(t => t !== undefined && t.trim() !== '' && !ok(t))) return 'named'
+      return null
     })
     for (const line of leftOutSaid(got.left)) deps.say?.(`${place}: ${line}`)
     const items = got.posts.map(p => admit('a post people wrote', { uri: p.uri, post: p }, W)).filter((x): x is Admitted<WallItem> => x !== null)
@@ -481,9 +484,10 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const ok = may ??= deps.names()
     const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
     const got = await readNews(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}) }, (shown, text) => {
-      if (recordProblem({}, { finder: t => !ok(t), shown }) !== null) return 'named'
+      // M2: the text as drawn (shown) and as written (text), each by both checks
+      if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || (text.trim() !== '' && !ok(text))) return 'named'
       // a post's text, up to 300 graphemes, may be longer than a title in units: read in overlapping windows (p7D's (9))
-      return statesAmountInText(text.trim() === '' ? undefined : text) ? 'amount' : null
+      return [shown.text, text].some(t => statesAmountInText(t?.trim() ? t : undefined)) ? 'amount' : null
     })
     for (const line of newsLeftOutSaid(got.left, got.images)) deps.say?.(`${place}: ${line}`)
     const items = got.posts.map(p => admit('a short post', { uri: p.uri, post: p }, W)).filter((x): x is Admitted<WallItem> => x !== null)

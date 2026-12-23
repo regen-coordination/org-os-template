@@ -122,10 +122,12 @@ export function leftOutSaid(left: Record<LeftOut, number>): string[] {
 }
 
 type Listed = { uri: string; value: Record<string, unknown> }
-type Pub = { uri: string; did: string; url: string; name: string; labelled: boolean; /** Its showInDiscover says false. */ quiet: boolean }
+/** What a post's record writes, before drawing: the checks read it too (M2). */
+export type Raw = { title?: string; description?: string; name?: string }
+type Pub = { uri: string; did: string; url: string; name: string; /** Its name as the record writes it (M2). */ rawName: string; labelled: boolean; /** Its showInDiscover says false. */ quiet: boolean }
 
 /** The posts a writing board draws: at most `spec.limit`, the newest first, each passed by `check` before it is verified. */
-export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (post: Omit<Post, 'verified'>) => 'named' | 'amount' | null): Promise<Writing> {
+export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (post: Omit<Post, 'verified'>, raw: Raw) => 'named' | 'amount' | null): Promise<Writing> {
   const { reader, guard } = deps
   // n1: the show rule decides what is read, collection by collection; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw, documents = may(DOCUMENT), publications = may(PUBLICATION)
@@ -211,7 +213,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   })
   const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
     const name = drawn(value.name), site = publicSite(value.url)
-    return name && site ? { uri, did, url: keptAddress(site.href), name, labelled: labelled(value.labels), quiet: isObj(value.preferences) && value.preferences.showInDiscover === false } : undefined
+    return name && site ? { uri, did, url: keptAddress(site.href), name, rawName: value.name as string, labelled: labelled(value.labels), quiet: isObj(value.preferences) && value.preferences.showInDiscover === false } : undefined
   }
   const publication = (uri: string) => once(`publication ${uri}`, async (): Promise<Pub | undefined> => {
     const m = AT.exec(uri)
@@ -293,7 +295,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const description = drawn(r.value.description), tags = tagsOf(r.value.tags), handle = await handleOf(r.did)
     const post: Omit<Post, 'verified'> = { uri: r.uri, title, ...(description ? { description } : {}), published, ...(tags ? { tags } : {}), href, from, ...(handle ? { handle } : {}) }
     // F1: the names check and the amount rule read the whole title, description and name as read; the cut comes after
-    const refused = check(post)
+    // M2: the checks read the text as drawn (post) and as the record writes it (raw)
+    const refused = check(post, { title: typeof r.value.title === 'string' ? r.value.title : undefined, description: typeof r.value.description === 'string' ? r.value.description : undefined, name: pub?.rawName })
     if (refused) { left[refused]++; continue }
     // verified by its publication's well-known file, else by its own page, read once, as many as the board draws (ruling 4 ii).
     // The well-known file vouches for the publication, not for a post another account wrote naming it: a publication on
