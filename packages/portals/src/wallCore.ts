@@ -104,7 +104,7 @@ export interface WallDeps {
   /** A picture the portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): answers
    *  the path of its copy in the build, or throws at the file's line (`at`). Not given (a browser, the Hub's live draw), the
    *  caption is drawn and no picture. */
-  ownPicture?: (rel: string, at: string) => Promise<string>
+  ownPicture?: (rel: string, at: string) => Promise<string | undefined>
   /** The words to draw in, handed in whole by whoever builds (a test of the words, p7D 16 Dec 2026): otherwise the file's
    *  `lang`, else English. A file's language is only ever one the engine has words in (shape.ts). */
   words?: Words
@@ -529,7 +529,16 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
   const pictured = (list: ListItem[], at: string) => Promise.all(list.map((i, j) => [i, j] as const)
     .filter(([i]) => !(i.read && i.href && offs.off(i.href)))
     .map(async ([i, j]) => i.image === undefined ? i
-      : deps.ownPicture ? { ...i, image: await deps.ownPicture(i.image, `${at}[${j}].image`) } : (({ image: _left, ...rest }) => rest)(i)))
+      : deps.ownPicture ? await carried(i, i.image, `${at}[${j}].image`) : (({ image: _left, ...rest }) => rest)(i)))
+  // P2 (0.4.8): the group's own picture, cleaned; one the cleaner cannot take apart is not carried and is said by the
+  // file's name, since it is the group's own (the line goes to whoever builds, never the page)
+  const carried = async (i: ListItem, rel: string, at: string): Promise<ListItem> => {
+    const path = await deps.ownPicture!(rel, at)
+    if (path !== undefined) return { ...i, image: path }
+    deps.say?.(`${at}: the picture ${rel} is not carried: it cannot be cleaned of what it says about where, when and how it was made (a png, jpeg, webp or gif can, written as its kind is)`)
+    const { image: _left, ...rest } = i
+    return rest
+  }
   for (const [bi, b] of config.boards.entries()) {
     // a line of the name check says the board by its place in the file, never its heading: a heading is free text and can
     // hold the listed words (D2's echoes, ruled 17 Dec 2026)

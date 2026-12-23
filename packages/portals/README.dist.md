@@ -289,10 +289,12 @@ these two lines into its file.
   (`com.atproto.sync.getBlob`) and carried into the build as the page's own file, at most 512 KB, as a dataset's preview
   is; one that cannot be read, is larger, or is not a png, jpeg, webp, gif or avif is not drawn, and counted. Only a
   build that writes files carries pictures.
-- **Pictures without their metadata.** Every picture a build copies (a post's, a dataset's preview) is written only
+- **Pictures without their metadata.** Every picture a build copies (a post's, a dataset's preview, a picture the
+  portal file names from the group's own folder) is written only
   with what it says about where, when and how it was made taken out: EXIF with its GPS tags and thumbnail, XMP,
   comments, text chunks. JPEG, PNG, WebP and GIF are cleaned by their own structure; an AVIF, or a picture that is not
-  what it says it is, is not copied, and is counted as not kept. A News picture is read within the board's minute,
+  what it says it is, is not copied, and is counted as not kept; one of the group's own is not carried, its item drawn
+  with its caption, and the build line names its file. A News picture is read within the board's minute,
   like every other read of the board.
 - **No counts.** Likes, reposts and replies to a post live on other accounts and need an index to count: a card shows
   none of them.

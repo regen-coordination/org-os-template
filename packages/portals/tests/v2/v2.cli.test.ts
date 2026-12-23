@@ -296,7 +296,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
   }
 
   describe('a picture the file names is carried into the build, through the gate (6.2)', () => {
-    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+    const PNG = tinyPng(1, 2, 3, 4)
     const FILE = (image: string) => `portal: 2\nstarter: group\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: picture\n    source: { list: [{ image: "${image}", caption: The north beds in spring. }] }\n`
     const folder = (image: string, bytes?: Uint8Array) => {
       const d = empty(); mkdirSync(join(d, 'portals')); mkdirSync(join(d, 'pictures'))

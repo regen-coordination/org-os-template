@@ -202,19 +202,23 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
 }
 /** The pictures a portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): each read
  *  once from the folder, kept only where it stays inside it, is at most PREVIEW_BYTES_MAX and its first bytes say one of the
- *  five (never svg), named by the hash of its bytes as a dataset's is. Anything else stops the build at the file's line. */
+ *  five (never svg), cleaned of its metadata as every picture a build copies is (P2, 0.4.8) and named by the hash of the
+ *  cleaned bytes. One whose kind the cleaner cannot take apart answers nothing: its item is drawn with its caption, and the
+ *  build says so (wallCore). Anything else stops the build at the file's line. */
 export function ownPicturesOver(disk: Pick<DiskSources, 'readFile'>, repo: string, hash: (bytes: Uint8Array) => Promise<string>) {
-  const files = new Map<string, Uint8Array>(), asked = new Map<string, Promise<string>>()
+  const files = new Map<string, Uint8Array>(), asked = new Map<string, Promise<string | undefined>>()
   // a refusal names the file's place, never the picture's path: a path may hold a name (swarm B4)
-  const keep = async (rel: string, at: string): Promise<string> => {
+  const keep = async (rel: string, at: string): Promise<string | undefined> => {
     const got = disk.readFile(repo, rel)
     if (got === 'outside') throw new PortalConfigError(`${at} leads out of the folder: a picture is read from inside it`)
     if (got === undefined) throw new PortalConfigError(`${at} cannot be read: a picture the page draws is carried into the build, so it must be there`)
     if (got.length > PREVIEW_BYTES_MAX) throw new PortalConfigError(`${at} is more than ${PREVIEW_BYTES_MAX / 1024} KB: a picture is carried into the build at most that`)
     const kind = pictureKind(got)
     if (kind === undefined) throw new PortalConfigError(`${at} is not a png, jpeg, webp, gif or avif by its first bytes (never an svg)`)
-    const path = `previews/${await hash(got)}.${EXT[kind]}`
-    files.set(path, got)
+    const stripped = cleanPicture(got, kind)
+    if (!stripped) return undefined
+    const path = `previews/${await hash(stripped)}.${EXT[kind]}`
+    files.set(path, stripped)
     return path
   }
   return {

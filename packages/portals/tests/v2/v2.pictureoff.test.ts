@@ -10,11 +10,12 @@ import { ownPicturesOver } from '../../src/siteCore.ts'
 import { mkdtempSync } from './made.ts'
 import { run } from '@org-os/portals/cli'
 import { listFiles } from '../../src/site.ts'
+import { tinyPng } from './tinyPng.ts'
 
 /** Swarm B4 on 0.4.1's 6.2 (ruled 17 Dec 2026): a written item a group asked to be left off has its picture neither read
  *  nor carried; a picture refusal names the file's place, never the picture's path; a picture that leads out of the
  *  folder by a link is refused when read. Every name, host and file here is invented. */
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+const PNG = tinyPng(1, 2, 3, 4)
 const FILE = 'portal: 2\nstarter: network\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nleave_off: "https://tide.example/leave-off"\nboards:\n  - kind: networks\n    heading: Near us\n    source: { list: [{ title: Kelp Commons, href: "https://kelp.example", read: "2026-12-01", image: pictures/kelp.png }, { title: Marsh Hall, href: "https://marsh.example", read: "2026-12-01", image: pictures/marsh.png }] }\n'
 const hash = async (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 
