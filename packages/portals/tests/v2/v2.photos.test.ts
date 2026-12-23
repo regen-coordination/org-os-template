@@ -530,3 +530,44 @@ describe('M1: the profile of each account a gallery is read from', () => {
     expect(b!.items.map(i => i.title)).toEqual(['Ours'])
   })
 })
+
+/** p7D, "FOUR RULINGS" (B) and (C): M2 on Photos. Every check (the names list, the amount rule) reads each text as drawn
+ *  (through the shared drawn-text function) and as written: a gallery's title and description and each photo's alt. The
+ *  first names stub matches a name with one space, as a page shows it (v2.indexamounts.test.ts's M2 block); the second
+ *  crosses any gap that is not a letter or a digit, as the show rule's name finder does (v2.writing.test.ts's M2 block):
+ *  drawing takes out a turning mark, which joins the words around it, and only the text as written still shows the name. */
+describe('M2: the checks read each text as drawn and as written', () => {
+  const oneSpace = () => (t: string | undefined) => !/Listed Person/.test(t ?? '')
+  const acrossGaps = () => (t: string | undefined) => !/Listed Person/.test((t ?? '').replace(/[^\p{L}\p{N}]+/gu, ' '))
+  it('an amount spaced over two line breaks in a gallery\'s description: the gallery is left out, counted', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'New nets', { description: 'We raised EUR\n\n20,000 for the nets.' }), ok = w.filled(GROUP, 'The pool', 1)
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'Nets' }).uri, 0)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g, ok)), { names: oneSpace })
+    expect(b!.items.map(i => i.title)).toEqual(['The pool'])
+    expect(said).toContain('board 1: 1 gallery is left out: its title or description states an amount of money')
+  })
+  it('a listed name over a line break in an alt: the photo is left out, counted; the gallery stays', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'The pool'), named = w.photo(GROUP, { alt: 'Thanks to Listed\nPerson for the nets' }), fine = w.photo(GROUP, { alt: 'The pool at noon' })
+    w.item(GROUP, g, named.uri, 0); w.item(GROUP, g, fine.uri, 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)), { names: oneSpace })
+    expect(b!.items.map(i => [i.title, i.pictures?.map(p => p.alt)])).toEqual([['The pool', ['The pool at noon']]])
+    expect(said).toContain('board 1: 1 photo is left out: the name check refused its alt text')
+    expect(s.blobsAsked()).toEqual([`${GROUP} ${fine.cid}`])
+  })
+  it('a listed name split by a turning mark in an alt: the photo is left out, counted (the text as written read too)', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'The pool'), named = w.photo(GROUP, { alt: 'Thanks to Listed\u202ePerson' }), fine = w.photo(GROUP, { alt: 'The pool at noon' })
+    w.item(GROUP, g, named.uri, 0); w.item(GROUP, g, fine.uri, 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)), { names: acrossGaps })
+    expect(b!.items.map(i => [i.title, i.pictures?.map(p => p.alt)])).toEqual([['The pool', ['The pool at noon']]])
+    expect(said).toContain('board 1: 1 photo is left out: the name check refused its alt text')
+  })
+  it.each([
+    ['its title', (w: World) => w.filled(GROUP, 'Out with Listed\u202ePerson', 1)],
+    ['its description', (w: World) => { const g = w.gallery(GROUP, 'On the rocks', { description: 'With Listed\u2066Person on the rocks.' }); w.item(GROUP, g, w.photo(GROUP, { alt: 'Rocks' }).uri, 0); return g }],
+  ])('a listed name split by a turning mark in %s: the gallery is left out, counted', async (_what, make) => {
+    const w = new World(), g = make(w), ok = w.filled(GROUP, 'The pool', 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g, ok)), { names: acrossGaps })
+    expect(b!.items.map(i => i.title)).toEqual(['The pool'])
+    expect(said).toContain('board 1: 1 gallery is left out: the name check refused its words')
+  })
+})
