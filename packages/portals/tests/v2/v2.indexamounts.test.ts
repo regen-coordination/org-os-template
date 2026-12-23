@@ -22,7 +22,7 @@ const REED = `did:plc:${'indexamountsreed'.padEnd(24, 'd')}`, FEN = `did:plc:${'
 const NET = `did:plc:${'indexamountsnet'.padEnd(24, 'f')}`, AT = '2026-12-01T00:00:00Z'
 const N = 'org.orgosnetwork'
 const rec = (did: string, coll: string, n: number, value: object) => ({ uri: `at://${did}/${N}.${coll}/${n}`, did, value })
-function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } = {}) {
+function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[]; needs?: object[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'indexamounts-')); mkdirSync(join(dir, 'records'))
   const files: Record<string, string> = {}
   const put = (name: string, coll: string, records: object[]) => { const t = JSON.stringify({ collection: coll.includes('.') ? coll : `${N}.${coll}`, records }); writeFileSync(join(dir, 'records', name), t); files[`records/${name}`] = createHash('sha256').update(t).digest('hex') }
@@ -36,6 +36,7 @@ function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } 
     rec(TIDE, 'need', 1, { title: 'Kiln repair fund: €4,000', status: 'open', createdAt: '2026-12-03T00:00:00Z' }),
     rec(TIDE, 'need', 2, { title: 'A second kiln', status: 'open', createdAt: '2026-12-02T00:00:00Z' }),
     rec(OWN, 'need', 3, { title: 'Our kiln costs €900', status: 'open', createdAt: '2026-12-01T00:00:00Z' }),
+    ...(more.needs ?? []),
   ])
   put('offers.json', 'offer', [
     rec(TIDE, 'offer', 4, { title: 'Kiln time at $50 an hour', status: 'open', createdAt: '2026-12-04T00:00:00Z' }),
@@ -58,10 +59,10 @@ function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[] } 
   return dir
 }
 const wall = (boards: string, about = OWN) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'indexamounts')
-const build = async (boards: string, about = OWN, more: Parameters<typeof snapshot>[0] = {}) => {
+const build = async (boards: string, about = OWN, more: Parameters<typeof snapshot>[0] = {}, names: () => (t: string) => boolean = () => () => true) => {
   const said: string[] = [], notes: string[] = []
   const model = await buildWall(mkdtempSync(join(tmpdir(), 'indexamounts-r-')), wall(boards, about), {
-    fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names: () => () => true,
+    fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names,
     index: openIndex(snapshot(more)), say: s => said.push(s), amounts: (h, n) => notes.push(`${h}: ${n}`),
   })
   return { model, shown: JSON.stringify(model), page: drawWall(model), said, notes }
@@ -159,5 +160,31 @@ describe('the amount rule on index boards keys on whose record it is', () => {
     const mine = await build(`  - kind: notes\n    heading: Our notes\n    source: { index: { limit: 10, member: "${OWN}" } }\n`, OWN, { notes })
     expect(mine.shown).toContain('Our kiln fund of €700')
     expect(mine.notes).toEqual([])
+  })
+})
+
+/** p7D, "FOUR RULINGS" (B), 0.4.8: M2 engine-wide, on the check's side. Every older board's check also reads the text with
+ *  whitespace runs collapsed (what a browser shows), beside the text as written; the bytes a board writes do not change.
+ *  Red: a spaced amount and a spaced listed name, on a needs board and a notes board. The names check here is a plain
+ *  pattern that matches the name with one space, as a page shows it. */
+describe('M2 engine-wide: older boards check the text as a browser shows it, and as written', () => {
+  const refuses = () => (t: string) => !/Listed Person/.test(t)
+  const need = (title: string, i: number) => rec(TIDE, 'need', i, { title, status: 'open', createdAt: '2026-12-06T00:00:00Z' })
+  const note = (title: string, i: number) => ({ ...rec(TIDE, 'x', i, { title, domain: 'kilns', createdAt: '2026-12-06T00:00:00Z', public_use: 'ok-with-caveat' }), uri: `at://${TIDE}/xyz.example.kb.encyclopediaEntry/${i}` })
+  const NEEDS = `  - kind: needs\n    heading: Needs\n    source: { index: { limit: 10 } }\n`, NOTES = `  - kind: notes\n    heading: Notes\n    source: { index: { limit: 10 } }\n`
+  it.each([
+    ['a needs board, an amount spaced over two line breaks', NEEDS, { needs: [need('Kiln fund: EUR\n\n20,000 by spring', 31)] }, 'by spring'],
+    ['a needs board, an amount spaced by tabs', NEEDS, { needs: [need('Kiln fund: EUR\t\t20,000 by summer', 32)] }, 'by summer'],
+    ['a needs board, a listed name over a line break', NEEDS, { needs: [need('Rope for Listed\n   Person', 33)] }, 'Rope for'],
+    ['a notes board, an amount spaced over two line breaks', NOTES, { notes: [note('The kiln fund of EUR\n\n20,000', 34)] }, 'The kiln fund'],
+    ['a notes board, a listed name over a line break', NOTES, { notes: [note('Firing with Listed\n\tPerson', 35)] }, 'Firing with'],
+  ])('%s: not drawn', async (_what, boards, more, words) => {
+    const { shown } = await build(boards, OWN, more, refuses)
+    expect(shown).not.toContain(words)
+  })
+  it('a needs board: the same words on one line are refused too, and words with no amount or name are drawn as written', async () => {
+    const { shown } = await build(NEEDS, OWN, { needs: [need('Kiln fund: EUR 20,000 now', 36), need('Clay\n\nfor the kiln', 37)] }, refuses)
+    expect(shown).not.toContain('20,000 now')
+    expect(shown).toContain('Clay\\n\\nfor the kiln')
   })
 })
