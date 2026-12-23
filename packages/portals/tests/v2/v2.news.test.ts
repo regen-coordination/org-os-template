@@ -456,3 +456,18 @@ describe('M1: an account that asks not to be shown to logged-out viewers', () =>
     }
   })
 })
+
+/** p7D, "NEWS, p7C's READ RULED" M2: every check reads the text as it is drawn (after the drawing's whitespace and other
+ *  handling) and the raw text too. Red: the spaced amount. */
+describe('M2: the checks read the text as it is drawn, and as written', () => {
+  it.each([
+    ['an amount spaced over two line breaks', 'We raised EUR\n\n20,000 for the boats'],
+    ['an amount spaced by tabs', 'We raised EUR\t\t20,000 for the boats'],
+    ['a listed name over a line break and spaces', 'Thanks to Listed\n   Person for the rope'],
+  ])('%s: the post is left out', async (_what, text) => {
+    const s = standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text)] } }), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/amount|name/)
+  })
+})

@@ -512,3 +512,15 @@ describe('M1: an account that asks not to be shown to logged-out viewers', () =>
     expect(boards.flatMap(b => b.items).length).toBeGreaterThan(0)
   })
 })
+
+/** p7D, "NEWS, p7C's READ RULED" M2, on the Writing board: the checks read the drawn text and the raw text too. Drawing takes
+ *  out a turning mark, which joins what was around it; the raw text, read too, still shows the name. */
+describe('M2: the checks read the raw text too', () => {
+  it('a listed name split by a turning mark in a title: the post is left out', async () => {
+    const a = PRESS_ACCOUNT()
+    const press: Account = { ...a, records: { ...a.records, [DOC]: [post('3mrawaaaaaaa2', PRESS_PUB, 'Notes by Listed\u202ePerson', '2026-12-01T10:00:00Z', { path: '/raw' })] } }
+    const s = standIn({ [PRESS]: press }, PRESS_PAGES), { deps: d } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+  })
+})
