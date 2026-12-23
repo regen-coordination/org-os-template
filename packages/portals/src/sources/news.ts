@@ -193,20 +193,32 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   // one deadline over every read of the board
   const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
   const late = () => clock() - started >= budget
+  // a hard stop (p7D's F3, as on the Writing board): each read runs within what is left of the board's minute
+  const LATE = Symbol('late')
+  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
+    const ms = budget - (clock() - started)
+    if (ms <= 0) return LATE
+    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
+    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
+  }
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
     let p = deps.cache.get(key) as Promise<T> | undefined
     if (!p) { p = make(); deps.cache.set(key, p) }
     return p
   }
-  const opts = (maxBytes: number) => ({ maxBytes, ...(guard.signal ? { signal: guard.signal } : {}) })
   const opened = (did: string) => once(`news account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
-    try { return await reader.resolveDid(did, guard) } catch { return { problem: `Not read: ${did} could not be resolved.` } }
+    try {
+      const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
+      return got === LATE ? { problem: 'Not read: the board\'s time to read ran out.' } : got
+    } catch { return { problem: `Not read: ${did} could not be resolved.` } }
   })
   // a handle's DID, kept only where the handle's own https file names it and the DID's document names the handle back
   const didOfHandle = (handle: string) => once(`news handle ${handle}`, async (): Promise<string | undefined> => {
     if (!reader.bytes || !HANDLE.test(handle)) return undefined
     let said: string | undefined
-    try { const got = await reader.bytes(`https://${handle}/.well-known/atproto-did`, guard, opts(PROOF_BYTES_MAX)); said = 'bytes' in got ? new TextDecoder().decode(got.bytes).trim() : undefined } catch { said = undefined }
+    try { const got = await within(signal => reader.bytes!(`https://${handle}/.well-known/atproto-did`, { ...guard, signal }, { maxBytes: PROOF_BYTES_MAX, signal })); said = got !== LATE && 'bytes' in got ? new TextDecoder().decode(got.bytes).trim() : undefined } catch { said = undefined }
     if (!said || !DID_SAID.test(said)) return undefined
     const at = await opened(said)
     return 'problem' in at || !(at.alsoKnownAs ?? []).some(a => a.toLowerCase() === `at://${handle}`) ? undefined : said
@@ -216,7 +228,8 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     if ('problem' in at) return { problem: at.problem }
     let body: Record<string, unknown>
     try {
-      const got = await reader.json(`${at.pds}/xrpc/com.atproto.repo.listRecords?${new URLSearchParams({ repo: did, collection: POST, limit: String(size), ...(cursor ? { cursor } : {}) })}`, guard, opts(ANSWER_BYTES_MAX))
+      const got = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.listRecords?${new URLSearchParams({ repo: did, collection: POST, limit: String(size), ...(cursor ? { cursor } : {}) })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+      if (got === LATE) return { problem: 'Not read: the board\'s time to read ran out.' }
       if ('problem' in got) return { problem: got.problem }
       if (!('json' in got) || !isObj(got.json)) return { problem: 'Not read: its server did not answer JSON.' }
       body = got.json
