@@ -3,6 +3,7 @@ import { parseWallConfig } from '@org-os/portals/shape'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
 import { readAccountDatasets, readAccountReadingLists, READS_MAX, type AccountReader } from '@org-os/portals/sources/account'
 import { WORDS } from '../../src/words.ts'
+import { admit } from '@org-os/portals/membrane'
 
 /** Line e, phase B, section 3 (16 Dec 2026): a links board of the account's reading lists and a cards board of its
  *  datasets, read through the account source's one guarded list, a page at a time. The account here is a fake reader
@@ -139,5 +140,30 @@ describe('the build\'s line of what the name check left out (p7D, 16 Dec 2026)',
       'board 1: 1 of the account\'s 3 datasets is not drawn: the name check refused its address',
     ])
     for (const r of REFUSED) expect(said.join('\n'), r).not.toContain(r)
+  })
+})
+
+/** Show rule 0.5.0 (p7D, 'LINE 4, YOUR FOUR ASKS, RULED' (1)): the account's two reads ask the show rule for each collection
+ *  they read, and a collection it does not list gives nothing; the ten readings it now lists are drawn by their own boards
+ *  only, never by an account board's collection, the account path or the index path. */
+const OWN_BOARD_ONLY = ['app.bsky.feed.post', 'social.grain.gallery', 'social.grain.photo', 'social.grain.gallery.item', 'buzz.bookhive.book',
+  'network.cosmik.collection', 'network.cosmik.card', 'network.cosmik.collectionLink', 'network.cosmik.collectionLinkRemoval', 'cx.vmx.matadisco', 'site.standard.document', 'site.standard.publication']
+describe('show rule 0.5.0: the two reads ask the show rule; its new readings are their own boards\' only', () => {
+  it('datasets: a show rule that does not list Matadisco reads nothing of it and gives nothing', async () => {
+    const a = account(DATASETS)
+    const got = await readAccountDatasets(DID, { ...a.deps, mayDraw: (c: string) => c !== 'cx.vmx.matadisco' } as never)
+    expect(got.datasets).toEqual([]); expect(a.asked.filter(x => x.startsWith('cx.'))).toEqual([])
+  })
+  it('reading lists: a collection the show rule does not list is not read, and gives nothing', async () => {
+    const a = account(READING)
+    const lists = await readAccountReadingLists(DID, { ...a.deps, mayDraw: (c: string) => c !== 'network.cosmik.card' } as never)
+    expect(a.asked.filter(x => x.startsWith('network.cosmik.card'))).toEqual([])
+    expect(lists.flatMap(l => l.links)).toEqual([])
+  })
+  it('an account board may not name any of them as its collection: each is read by its own board only', () => {
+    for (const c of OWN_BOARD_ONLY) expect(() => parseWallConfig(`portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: notes\n    source: { account: { did: "${DID}", collection: ${c}, limit: 5 } }\n`, 'x'), c).toThrow(/is read by (its own|a writing) board only/)
+  })
+  it.each(['on the account', 'published to the index'] as const)('none of them is drawn when read %s, whatever it carries', (why) => {
+    for (const c of OWN_BOARD_ONLY) expect(admit(why, { member: { name: 'Riverbend', did: DID }, collection: c, uri: `at://${DID}/${c}/3mxaaaaaaaaa2`, record: { text: 'Hello', title: 'A title', public_use: 'reviewed-for-explanation', createdAt: '2026-12-01T00:00:00Z' } }), c).toBeNull()
   })
 })
