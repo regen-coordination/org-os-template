@@ -460,3 +460,21 @@ describe('F3: the board\'s minute is a hard stop', () => {
     expect(said.join('\n')).toMatch(/time to read ran out/)
   }, 10_000)
 })
+
+/** p7D, 'NEWS (engine 0.4.8, 69307f87)' (9), for the Writing board's description (0.4.8): read by the amount rule over a
+ *  longer text, in overlapping windows; at 0.4.7 a description longer than 300 units was left out as an amount. */
+describe('a long description is read by the amount rule over a longer text', () => {
+  const withDescription = (description: string) => { const a = PRESS_ACCOUNT(); return { ...a, records: { ...a.records, [DOC]: [post('3mlongdesc2a2', PRESS_PUB, 'Winter notes', '2026-12-01T10:00:00Z', { path: '/winter', description })] } } as Account }
+  const board = async (description: string) => {
+    const s = standIn({ [PRESS]: withDescription(description) }, PRESS_PAGES), { deps: d, said } = deps(s)
+    return { items: (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)).boards.flatMap(b => b.items), said }
+  }
+  it('a description of 200 emoji (400 units) and no amount is drawn', async () => {
+    const { items } = await board('🌊'.repeat(200))
+    expect(items.map(i => i.title)).toEqual(['Winter notes'])
+  })
+  it('an amount written past the first 300 units of a description leaves the post out as one', async () => {
+    const { items, said } = await board(`${'the tide came in slowly over the flats '.repeat(14)} it raised EUR 20,000 for the boats.`)
+    expect(items).toEqual([]); expect(said.join('\n')).toMatch(/amount/)
+  })
+})

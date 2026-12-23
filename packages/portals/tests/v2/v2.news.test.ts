@@ -409,3 +409,19 @@ describe('the board\'s minute is a hard stop', () => {
     expect(said.join('\n')).toMatch(/time to read ran out/)
   }, 10_000)
 })
+
+/** p7D, 'NEWS (engine 0.4.8, 69307f87)' (9): a post's text is read by the amount rule over a longer text. */
+describe('a post\'s text is read by the amount rule over a longer text', () => {
+  const board = async (text: string) => {
+    const s = standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text)] } }), { deps: d, said } = deps(s)
+    return { items: (await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)).boards.flatMap(b => b.items), said }
+  }
+  it('a 300-grapheme post of emoji and no amount is drawn', async () => {
+    const { items } = await board('🌊🦀'.repeat(150))
+    expect(items).toHaveLength(1)
+  })
+  it('an amount past the first 300 units of a post leaves it out as one', async () => {
+    const { items, said } = await board(`${'🌊'.repeat(160)} we raised EUR 20,000 for the boats`)
+    expect(items).toEqual([]); expect(said.join('\n')).toMatch(/amount/)
+  })
+})
