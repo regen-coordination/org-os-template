@@ -208,6 +208,24 @@ describe('a named account: every post on it, each read with its own publication'
     expect(s.pagesRead('garden.example')).toEqual(['https://garden.example/beds', 'https://garden.example/paths'])
   })
 
+  it('a post naming another account\'s publication is not verified by that publication: only by its own page', async () => {
+    // the lead's review of the build: a publication's well-known file vouches for the publication, never for a post another
+    // account wrote naming it; such a post is checked as a loose one is, by its own page's link tag
+    const guest = docUri(FERN, '3mguestaaaaa2')
+    const fern: Account = { handle: 'fern.example', records: { [DOC]: [
+      post('3mforgedaaaa2', PRESS_PUB, 'Not by the press', '2026-12-06T10:00:00Z', { path: '/forged' }),
+      post('3mguestaaaaa2', PRESS_PUB, 'A guest post', '2026-12-05T10:00:00Z', { path: '/guest' }),
+    ] } }
+    const pages = { ...PRESS_PAGES, 'https://press.example/guest': `<html><head><link rel="site.standard.document" href="${guest}"></head></html>` }
+    const s = standIn({ [FERN]: fern, [PRESS]: PRESS_ACCOUNT() }, pages), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)).boards
+    expect(b!.items.map(i => [i.title, i.meta])).toEqual([
+      ['Not by the press', 'River Press · not verified · @fern.example'],
+      ['A guest post', 'River Press · @fern.example'],
+    ])
+    expect(s.pagesRead('press.example')).toEqual(['https://press.example/forged', 'https://press.example/guest'])
+  })
+
   it('reads at most as many posts\' own pages as the board draws', async () => {
     const loose = Array.from({ length: 6 }, (_, i) => post(`3mlooseaaaa${'234567'[i]}2`, 'https://garden.example', `Loose ${i}`, `2026-11-0${i + 1}T08:00:00Z`, { path: `/loose-${i}` }))
     const s = standIn({ [FERN]: { handle: 'fern.example', records: { [DOC]: loose } } }), { deps: d } = deps(s)
