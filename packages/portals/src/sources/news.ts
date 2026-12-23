@@ -27,10 +27,12 @@
  *  a date (or a key that is not a TID); empty text with nothing to draw; and what the check it is handed refuses (the names
  *  list on the text, the alt texts, a link's title, the tags and the addresses drawn; the amount rule on the text). */
 import { HANDLE, type NewsSpec } from '../shape.ts'
-import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
+import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
-import { BOARD_READ_MS, PROFILE, hidesFromLoggedOut, noProfileIn } from './writing.ts'
+import { drawn } from './guards/drawn.ts'
+import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
+import { profileBars as profileCheck } from './guards/profile.ts'
 
 export type { NewsSpec }
 export const POST = 'app.bsky.feed.post'
@@ -94,12 +96,6 @@ const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 /** A blob's content address as a record gives it: a CID in base32. */
 const CID = /^b[a-z2-7]{20,120}$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-/** A string as drawn: without what turns or hides what is around it, its spaces one, and something seen in it. */
-const drawn = (v: unknown): string | undefined => {
-  if (typeof v !== 'string') return undefined
-  const s = withoutReorders(v).replace(/\s+/g, ' ').trim()
-  return s !== '' && withoutUnseen(s).trim() !== '' ? s : undefined
-}
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
 /** An address a page may link: https, a name and not a number, no port and no login. */
 function publicSite(v: unknown): string | undefined {
@@ -209,19 +205,9 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   const images: ImagesLeft = { noAlt: 0, unkept: 0, noPictures: 0 }
   // the show rule decides what is read; the engine names no type past it
   if (!(deps.mayDraw ?? mayDraw)(POST)) { deps.say?.(`the show rule lists no ${POST}: nothing is read`); return { posts: [], left, images, stopped: false } }
-  // one deadline over every read of the board
-  const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
-  const late = () => clock() - started >= budget
-  // a hard stop (p7D's F3, as on the Writing board): each read runs within what is left of the board's minute
-  const LATE = Symbol('late')
-  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
-    const ms = budget - (clock() - started)
-    if (ms <= 0) return LATE
-    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
-    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
-  }
+  // one deadline over every read of the board, and a hard stop (p7D's F3): each read runs within what is left of it (the
+  // board's minute, guards/minute.ts, the one every board uses)
+  const { late, within } = boardMinute({ budgetMs: deps.budgetMs, clock: deps.clock, signal: guard.signal })
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
     let p = deps.cache.get(key) as Promise<T> | undefined
     if (!p) { p = make(); deps.cache.set(key, p) }
@@ -244,20 +230,17 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   })
   // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read first; one that asks not to be shown to people who are not
   // signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no such ask.
+  // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
+  // minute, and a minute that ran out is "could not be read" here, as before.
   const profileBars = (did: string) => once(`news profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
     const at = await opened(did)
     if ('problem' in at) return 'unread'
-    try {
-      const got = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: PROFILE, rkey: 'self' })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
-      if (got === LATE) return 'unread'
-      if ('problem' in got) {
-        // only a profile that is not there is no such ask: a 400, and the account, described, holds no profile collection
-        if (!('status' in got) || got.status !== 400) return 'unread'
-        const repo = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.describeRepo?${new URLSearchParams({ repo: did })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
-        return repo !== LATE && 'json' in repo && noProfileIn(repo.json) ? undefined : 'unread'
-      }
-      return 'json' in got && isObj(got.json) ? (hidesFromLoggedOut(got.json.value) ? 'hidden' : undefined) : 'unread'
-    } catch { return 'unread' }
+    const bar = await profileCheck(did, async (method, query) => {
+      const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+      if (got === LATE || 'problem' in got) return got
+      return 'json' in got ? { json: got.json } : { problem: 'Not read: its server did not answer JSON.' }
+    })
+    return bar === 'late' ? 'unread' : bar
   })
   const page = (did: string, cursor: string | undefined, size: number) => once(`news list ${did} ${cursor ?? ''} ${size}`, async (): Promise<{ records: Listed[]; cursor?: string } | { problem: string }> => {
     const at = await opened(did)
