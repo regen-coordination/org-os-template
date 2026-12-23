@@ -203,6 +203,48 @@ A note on the file's own shelves may give `published: <day>`, the day its librar
 shelves then runs by that day, newest first (by the day read where a note gives none). The day each row shows is still
 the day it was read, never the day published.
 
+## A Writing board
+
+A board of kind `writing` draws posts people wrote in their own tools and published as
+[standard.site](https://standard.site) documents (`site.standard.document`), read from the accounts that hold them:
+
+```yaml
+  - kind: writing
+    source: { writing: { publications: ["at://did:plc:…/site.standard.publication/<key>"], accounts: ["someone.example"], limit: 12 } }
+```
+
+It names publications by their address, accounts by their DID or their handle, or both: from 1 to 20 in all. `limit`
+is how many posts it draws, from 1 to 50, twelve where it says none. Posts are drawn newest first, each once, however
+many of the names lead to it. No starter has a writing board: a group writes these two lines into its file.
+
+- **A named publication is read on its own account only.** The board lists the documents on the publication's own
+  account whose `site` is the publication's address. A document of that publication written on another account is not
+  found: AT Proto has no way to ask for a publication's documents without an index, and the board reads none. To draw
+  one, name the account that wrote it.
+- **A named account:** every document on it, each read with the publication its `site` names. A handle is read from the
+  handle's own `https://<handle>/.well-known/atproto-did`.
+- **What a post shows:** its title, its description (cut), the day it was published, up to three tags, the link, the
+  publication's name (or, for a loose post whose `site` is an address, that site's host), and the account that wrote it,
+  by its handle, where the handle is verified both ways (the account's DID document names it, and the handle's own file
+  names the account). Never a display name, never its contributors, never its cover picture or its text: the page links
+  out to the post.
+- **Its address** is the publication's `url`, or the loose `site`, with the post's `path` after it. A post with no path,
+  an address that is not a public `https://` one, or a publication that cannot be read is left out.
+- **Verified, or marked.** A publication is verified by its site's `/.well-known/site.standard.publication` file (with
+  the publication's path after it, where its address has one), read once a build: it must hold the publication's
+  address. A loose post is verified by a publication of its own account at that same site, where there is one; else
+  its own page is read once, and must carry `<link rel="site.standard.document" href="at://…">` naming the post. A
+  board reads at most as many pages as it draws. A post that passes neither is drawn with the words *not verified*
+  beside it.
+- **Left out, counted, never named:** a post or a publication that carries a self-label (its `labels`), a post whose
+  date is to come or is not a date, one with no title, and one whose title, description, tags, publication name, site,
+  handle or address holds a name on the names list, or whose title or description states an amount. The build says how
+  many, and why, never which. A named account or publication that cannot be read is said by its place in the list, and
+  the rest is drawn.
+- An account holding more posts than a page reads (1,000) is drawn from the newest of those read, and the board says so.
+- A members' portal draws a writing board as a public one; a writing board is never a members' board (`layer: member`
+  is refused on it).
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
@@ -231,7 +273,8 @@ is read for the names list before any is written (but the package's own, known b
 text, which `portals build` counts on its line), and `<out>` is left as it was. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
-  the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases), a page with
+  the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases, a writing
+  board's posts), a page with
   `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
   without `--names`: refused before any account is read and before any board reads a record; the `--index` and
   `--leave-off` files given are opened first. An empty list is a list. The build says how many names it

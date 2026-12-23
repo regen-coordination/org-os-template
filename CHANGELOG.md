@@ -6,6 +6,29 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.7
+
+A Writing board: posts people wrote in their own tools, standard.site's documents, read from the accounts that hold
+them. It asks for the show rule at ^0.4.0, released before it, which decides that a page may draw such a document; the
+engine admits nothing past it.
+
+- **`kind: writing`** reads `source: { writing: { publications, accounts, limit } }`: publications by their at://
+  address, accounts by their DID or handle, from 1 to 20 in all; `limit` from 1 to 50, twelve by default. Posts are drawn
+  newest first, each once, as rows or as cards, headed *Writing* where the file gives no heading. No starter has one.
+- **A named publication is read on its own account only** (a departure from what standard.site describes, said in the
+  README): the documents there whose `site` is its address. A named account: every document on it.
+- **A post shows** its title, its description (cut), its day, up to three tags, its link, its publication's name (or a
+  loose post's site's host), and its writer by a handle verified both ways: never a display name, its contributors, its
+  cover or its text. The account reader now reads a DID document's `alsoKnownAs` for it.
+- **Verified, or marked "not verified":** a publication by its well-known file, once a build; a loose post by a
+  publication of its account at that site, else by its own page's `link rel="site.standard.document"`, at most as many
+  pages as the board draws.
+- **Left out before the limit, counted by why, never named:** a self-label, a date to come or none, no title, no
+  address, a name on the names list (title, description, tags, publication name or host, handle, address), and an
+  amount in the title or description. A build without a names list is refused, as for every board of words somebody
+  wrote. A named account or publication that cannot be read is said by its place, and the rest is drawn.
+- **Members' portals** read it as a public board; `layer: member` is refused on it.
+
 ### The show rule 0.4.0
 
 The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.
