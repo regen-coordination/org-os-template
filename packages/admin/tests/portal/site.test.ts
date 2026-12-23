@@ -269,11 +269,18 @@ describe('parsePortalArgs: --preview', () => {
 })
 
 describe('the rc head', () => {
+  // a real JPEG with an EXIF segment (0.4.8): the share picture is carried cleaned of it, so bytes that are no picture would
+  // not be carried at all; CLEAN is the same picture without the segment
+  const jb = (...parts: (number[] | string)[]) => Uint8Array.from(parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : p)))
+  const seg = (marker: number, body: Uint8Array) => jb([0xff, marker, (body.length + 2) >> 8, (body.length + 2) & 255], [...body])
+  const IMAGE = jb([...seg(0xdb, jb([0], new Array(64).fill(1)))], [...seg(0xc0, jb([8, 0, 1, 0, 1, 1, 1, 0x11, 0]))], [...seg(0xc4, jb([0], new Array(16).fill(0)))], [...seg(0xda, jb([1, 1, 0, 0, 0x3f, 0]))], [0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0xd9])
+  const BANNER = jb([0xff, 0xd8], [...seg(0xe1, jb('Exif\0\0', 'MM\0*', [0, 0, 0, 8], 'taken at the test bench'))], [...IMAGE])
+  const CLEAN = jb([0xff, 0xd8], [...IMAGE])
   const app = (): string => { const d = fakeApp(); writeFileSync(join(d, 'index.html'), '<!doctype html><html lang="en" dir="ltr"><head><title>org-os admin</title></head><body><div id="root"></div></body></html>'); return d }
   const withFiles = (inst: PortalInstance, extra = '') => {
     mkdirSync(join(inst.dir, 'brand'), { recursive: true })
     writeFileSync(join(inst.dir, 'brand', 'orb.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
-    writeFileSync(join(inst.dir, 'brand', 'banner.jpg'), 'jpg')
+    writeFileSync(join(inst.dir, 'brand', 'banner.jpg'), BANNER)
     return parsePortalConfig(RC_PORTAL + 'mark: brand/orb.svg\nog_image: brand/banner.jpg\n' + extra, 'rc')
   }
   const build = (inst: PortalInstance, config: ReturnType<typeof parsePortalConfig>, out = join(tmp(), 'site')) =>
@@ -291,7 +298,6 @@ describe('the rc head', () => {
   it('says how many files the names check did not read, not being text: the group\'s own share picture (p7D, 17 Dec 2026)', async () => {
     const inst = (instance = makeRcInstance(vendor.dir))
     const config = withFiles(inst)
-    writeFileSync(join(inst.dir, 'brand', 'banner.jpg'), Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46]))
     const r = await buildPortalSite({ repo: inst.dir, config, audience: 'public', appDist: app(), out: join(tmp(), 'site'), now: '2026-11-20T10:00:00Z' })
     expect(r.notText).toBe(1)
   })
@@ -307,7 +313,7 @@ describe('the rc head', () => {
     expect(html).not.toContain('og:image')
     expect(html).toContain('<link rel="icon" type="image/svg+xml" href="assets/mark.svg" />')
     expect(readFileSync(join(out, 'site', 'assets', 'mark.svg'), 'utf8')).toContain('<svg')
-    expect(readFileSync(join(out, 'site', 'assets', 'og.jpg'), 'utf8')).toBe('jpg')
+    expect(Buffer.from(readFileSync(join(out, 'site', 'assets', 'og.jpg'))).equals(Buffer.from(CLEAN))).toBe(true)
     expect(JSON.parse(readFileSync(join(out, 'site', 'api', 'portal.json'), 'utf8')).org.mark).toBe('/assets/mark.svg')
   })
   it('copy.description is the hero line, the meta description and og:description (I1)', async () => {
