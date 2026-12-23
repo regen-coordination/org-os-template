@@ -367,6 +367,7 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
       </>
     )
   }
+  if (kind === 'news') return <NewsCards items={items} look={look} />
   if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} look={look} />
   if (variant === 'stream' || variant === 'ledger') return <Stream items={items} ledger={variant === 'ledger'} shelvesAt={shelvesAt} of={of} />
   if (variant === 'tiles' || variant === 'grid') return <Tiles items={items} grid={variant === 'grid'} of={of} />
@@ -417,6 +418,26 @@ function Cards({ items, look }: { items: BoardModel['items']; look?: boolean }) 
           {it.caption && <p className="portal-card-p">{it.caption}</p>}
           {(it.meta || it.date) && <p className="portal-age">{[it.meta, it.date && W.when(it.dated && datedIn(W, it.dated), look ? W.day(it.date) : it.date)].filter(Boolean).join(' · ')}</p>}
           {it.begin && <p className="wall-begin-p"><a className="wall-begin" href={it.begin}>{W.beginFrom}</a></p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A News board's cards (0.4.8): each post's text as it was read, plain text (a link in it carries its address), its
+ *  pictures each with its alt, an outside link by its title and host, the line to see the post where something of it is
+ *  not drawn, and its day, which leads to the post itself. Nothing else: no count of any kind. */
+function NewsCards({ items, look }: { items: BoardModel['items']; look: boolean }) {
+  const W = useWords()
+  return (
+    <ul className="portal-cards wall-cards">
+      {items.map((it, i) => (
+        <li key={i} className="portal-card">
+          {it.text && <p className="portal-card-p">{it.text}</p>}
+          {it.pictures?.map((p, k) => <img key={k} className="wall-card-pic" src={p.src} alt={p.alt} loading="lazy" />)}
+          {it.link && <p className="portal-card-p"><a className="wall-link wall-link-out" href={it.link.href}>{it.link.title ?? it.link.href}</a>{it.link.title ? ` · ${hostOf(it.link.href)}` : null}</p>}
+          {it.caption && <p className="portal-age">{it.caption}</p>}
+          {it.href && it.date && <p className="portal-age"><a className="wall-link" href={it.href}>{W.when(it.dated && datedIn(W, it.dated), look ? W.day(it.date) : it.date)}</a></p>}
         </li>
       ))}
     </ul>

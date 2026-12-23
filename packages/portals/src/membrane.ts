@@ -299,6 +299,25 @@ const RULES_IN: Rules = {
     if (out.date) out.dated = 'posted'
     return out
   },
+  // a group's own short post (0.4.8, the News board): its text as read (a link in it as plain text with its address), its
+  // day, its own address on bsky.app; its pictures only as files the build copied in, each with its alt; an outside link by
+  // its https address and title; the line to see the post where something of it is not drawn. Never a count, a picture
+  // with no alt, or anything else of the record: the reader gives none
+  'a short post': (raw: { post?: { text?: unknown; href?: unknown; published?: unknown; pictures?: unknown; link?: unknown; seePost?: unknown } }, W: Words) => {
+    const p = raw.post, at = site(p?.href)
+    if (!p || !at || !at.href.startsWith('https://bsky.app/profile/')) return null
+    const pictures = (Array.isArray(p.pictures) ? p.pictures : []).slice(0, 4).flatMap((x: unknown) => {
+      const src = typeof x === 'object' && x !== null ? word((x as { src?: unknown }).src) : undefined, alt = typeof x === 'object' && x !== null ? word((x as { alt?: unknown }).alt) : undefined
+      return src && alt && PREVIEW.test(src) ? [{ src, alt }] : []
+    })
+    const l = typeof p.link === 'object' && p.link !== null ? p.link as { href?: unknown; title?: unknown } : undefined, to = site(l?.href), title = word(l?.title)
+    const out = item({ text: p.text, href: at.href, date: p.published, caption: p.seePost === true ? W.seeThePost : undefined })
+    if (!out.text && pictures.length === 0 && !to && !out.caption) return null
+    if (out.date) out.dated = 'posted'
+    if (pictures.length > 0) out.pictures = pictures
+    if (to) out.link = { href: to.href, ...(title ? { title } : {}) }
+    return out
+  },
 }
 /** How long a dataset's name may be, its address cut to it; and the one shape of its picture's path in the build. */
 const TITLE_MAX = 60, PREVIEW = /^previews\/[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/

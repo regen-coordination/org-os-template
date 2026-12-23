@@ -179,16 +179,17 @@ export function pictureKind(b: Uint8Array): string | undefined {
 export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof fetch }, hash: (bytes: Uint8Array) => Promise<string>) {
   const asked = new Map<string, Promise<string | undefined>>(), files = new Map<string, Uint8Array>()
   let left = 0
-  const keep = async (url: string): Promise<string | undefined> => {
+  // a post's picture (a News board's, 0.4.8) is counted by its board, which says it with the post's other counts
+  const keep = async (url: string, counted: boolean): Promise<string | undefined> => {
     const got = await reader.bytes!(url, guard, { maxBytes: PREVIEW_BYTES_MAX })
     const said = 'bytes' in got ? got.type?.split(';')[0]!.trim().toLowerCase() : undefined
-    if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { left++; return undefined }
+    if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { if (counted) left++; return undefined }
     const path = `previews/${await hash(got.bytes)}.${EXT[said]}`
     files.set(path, got.bytes)
     return path
   }
   return {
-    picture: reader.bytes ? (p: { url: string }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url); asked.set(p.url, at) } return at } : undefined,
+    picture: reader.bytes ? (p: { url: string; of?: 'post' }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url, p.of !== 'post'); asked.set(p.url, at) } return at } : undefined,
     files,
     get left() { return left },
   }

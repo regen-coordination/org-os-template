@@ -17,7 +17,7 @@ import { ASK_FIRST } from './showRule.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space', 'writing'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space', 'writing', 'news'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
@@ -28,7 +28,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
-  writing: ['writing'],
+  writing: ['writing'], news: ['news'],
 }
 /** What else a links or cards board reads of the portal's own account: the words a file writes, never another app's own names. */
 export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards', needs: 'needs' } as const satisfies Record<string, BoardKind>
@@ -68,10 +68,17 @@ export type SourceSpec =
   /** Posts people wrote in their own tools, standard.site's documents (0.4.7): those on a publication's own account that name
    *  it, and every one on an account, by its DID or its handle; 1 to 20 names in all, and how many posts the board draws. */
   | { writing: WritingSpec }
+  /** A group's own short posts, app.bsky.feed.post (0.4.8): of the one to five accounts named, by DID or handle, and how
+   *  many posts the board draws. */
+  | { news: NewsSpec }
 /** What a writing board reads (0.4.7): publications by their at:// address, accounts by their DID or handle, and its limit. */
 export interface WritingSpec { publications?: string[]; accounts?: string[]; limit: number }
 /** The most names a writing board reads, the most posts it draws, and how many it draws where its file says none. */
 export const WRITING_NAMES_MAX = 20, WRITING_LIMIT_MAX = 50, WRITING_LIMIT = 12
+/** What a news board reads (0.4.8): accounts by their DID or handle, and its limit. */
+export interface NewsSpec { accounts: string[]; limit: number }
+/** The most accounts a news board reads, the most posts it draws, and how many it draws where its file says none. */
+export const NEWS_ACCOUNTS_MAX = 5, NEWS_LIMIT_MAX = 30, NEWS_LIMIT = 10
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
 export interface BoardSpec { /** Drawn only in a preview: a public build leaves it out before its source is read (item J). */ preview?: true; /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
@@ -343,6 +350,17 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const limit = w.limit === undefined ? WRITING_LIMIT : w.limit
       if (!Number.isInteger(limit) || limit < 1 || limit > WRITING_LIMIT_MAX) bad(`${at}.writing.limit ${show(limit)} must be a whole number from 1 to ${WRITING_LIMIT_MAX}`)
       return { writing: { ...(publications.length > 0 ? { publications } : {}), ...(accounts.length > 0 ? { accounts } : {}), limit: limit as number } }
+    }
+    if (k === 'news') {
+      const w = mapping(val, `${at}.news`, ['accounts', 'limit'])
+      const accounts = w.accounts === undefined ? [] : strings(w.accounts, `${at}.news.accounts`)
+      if (accounts.length === 0) bad(`${at}.news names no account to read: give accounts, from 1 to ${NEWS_ACCOUNTS_MAX}, each a DID or a handle`)
+      if (accounts.length > NEWS_ACCOUNTS_MAX) bad(`${at}.news names ${accounts.length} accounts; a board reads from 1 to ${NEWS_ACCOUNTS_MAX}`)
+      for (const a of accounts) if (!DID.test(a) && !HANDLE.test(a)) bad(`${at}.news.accounts: ${show(a)} must be an account's DID or a handle: did:plc:…, did:web:…, or a name such as someone.example`)
+      for (const [i, x] of accounts.entries()) if (accounts.indexOf(x) !== i) bad(`${at}.news names ${show(x)} twice`)
+      const limit = w.limit === undefined ? NEWS_LIMIT : w.limit
+      if (!Number.isInteger(limit) || limit < 1 || limit > NEWS_LIMIT_MAX) bad(`${at}.news.limit ${show(limit)} must be a whole number from 1 to ${NEWS_LIMIT_MAX}`)
+      return { news: { accounts, limit: limit as number } }
     }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member', 'subjects'])

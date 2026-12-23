@@ -62,6 +62,7 @@ are a later step.
 | `headings.globe` | “Where they are” | a board's heading, where its file gives none |
 | `headings.runs` | “What it runs on” | a board's heading, where its file gives none |
 | `headings.writing` | “Writing” | a board's heading, where its file gives none |
+| `headings.news` | “News” | a board's heading, where its file gives none |
 | `headings.libraries` | “Libraries in this collection” | a board's heading, where its file gives none |
 | `headings.notes` | “Notes” | a board's heading, where its file gives none |
 | `headings.cites` | “Cited” | a board's heading, where its file gives none |
@@ -218,6 +219,7 @@ are a later step.
 | `from.portals` | “other portals” | where a board was read from: in its head and in the foot |
 | `from.project` | “the project record” | where a board was read from: in its head and in the foot |
 | `from.writing` | “the accounts that wrote them” | where a board was read from: in its head and in the foot |
+| `from.news` | “the accounts that posted them” | where a board was read from: in its head and in the foot |
 | `through` | `through("the network index", "28 Nov 2026, 04:22 UTC")` → “the network index, through the network’s reading, 28 Nov 2026, 04:22 UTC”<br>`through("the network index")` → “the network index, through the network’s reading” | the foot: a source read through the network's reading, and when |
 | `theReading` | `theReading("28 Nov 2026, 04:22 UTC")` → “the network’s reading, 28 Nov 2026, 04:22 UTC” | the foot: the network's reading, where only the counts come from it |
 | `leftOut.asked` | “Groups that asked to be left off” | the foot: what is never drawn from the sources it read |
@@ -278,6 +280,7 @@ are a later step.
 | `newestOfRead` | `newestOfRead(1000)` → “The newest of the first 1,000 datasets read from the account: it holds more than were read.” | once on a Datasets board, where the account holds more datasets than a page reads: never all, never a total |
 | `notVerified` | “not verified” | beside a post on a Writing board whose publication, or loose site, does not tie back to it: its site's well-known file, or its own page's link, does not name it |
 | `postsNewestOfRead` | `postsNewestOfRead(1000)` → “The newest of the first 1,000 posts read from an account: it holds more than were read.” | once on a Writing board, where an account holds more posts than a page reads: never all, never a total |
+| `seeThePost` | “Not all of this post is drawn here: see the post.” | on a post's card on a News board, once, where something of it is not drawn: a video, a picture with no alt or not kept, an embed of another kind |
 | `previewNoProfile` | “no profile on the account yet: this preview takes the group's name from the portal file, and a public page cannot be built until the account has one” | not drawn: said to whoever builds a preview of an account that has no organisation's profile (the command's output, the Hub's build message, a website's note beside its preview) |
 | `namedOrdinary` | “This page is named from its account's ordinary profile, by the display name the account's holder set: it is not an organisation's own record.” | drawn once on a page whose own account is named by its ordinary profile's display name (0.4.3), after the boards; said once by the build |
 | `noAccountName` | “it has no organisation's profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation's profile record (org-os publishes one); --preview builds the page without it” | not drawn: the refusal of a public build of such an account, after `account <did>:` |
