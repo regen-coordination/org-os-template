@@ -6,6 +6,18 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The show rule 0.5.0
+
+The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.
+
+- **A page may draw a group's own posts, photo galleries, books, reading lists and datasets.** `mayDraw` admits
+  `app.bsky.feed.post`, `social.grain.gallery`, `social.grain.photo`, `social.grain.gallery.item`,
+  `buzz.bookhive.book`, the four `network.cosmik` reading list collections and `cx.vmx.matadisco`, by exact name. A
+  members' board draws none of them.
+- **The portals engine asks before it reads reading lists and datasets.** A collection the show rule does not list is
+  not read and gives nothing. Each of these readings, and standard.site's two, is drawn by its own board only: an
+  account board may not name one as its collection, and the account and index paths draw none of them.
+
 ### The portals engine 0.4.7
 
 A Writing board: posts people wrote in their own tools, standard.site's documents, read from the accounts that hold

@@ -14,6 +14,13 @@ import type { ListItem, ShelfNote } from './shape.ts'
 // network's lexicon authority is one name (S2).
 import { NETWORK, PUBLIC_USE, caveatOf, isNote, mayDraw, mayDrawForMembers, dayOf, hasReview, inFileNames, isUnreviewed as unreviewed, markOf, reviewGiven, withoutReorders, withoutUnseen } from './showRule.ts'
 
+/** The readings the show rule admits for a board of their own (0.4.0, 0.5.0): drawn by that board only, never by an account
+ *  board's collection, the account path or the index path (p7C's S2; p7D, 'LINE 4, YOUR FOUR ASKS, RULED' (1)). The show
+ *  rule says what a page may draw; which board draws it is the engine's. */
+export const OWN_BOARD_ONLY: ReadonlySet<string> = new Set(['site.standard.document', 'site.standard.publication',
+  'app.bsky.feed.post', 'social.grain.gallery', 'social.grain.photo', 'social.grain.gallery.item', 'buzz.bookhive.book',
+  'network.cosmik.collection', 'network.cosmik.card', 'network.cosmik.collectionLink', 'network.cosmik.collectionLinkRemoval', 'cx.vmx.matadisco'])
+
 import { WORDS, markIn, type Words } from './words.ts'
 
 export class MembraneError extends Error {}
@@ -97,7 +104,7 @@ function publicRecord(raw: RawRecord, W: Words): WallItem | null {
   if (!mayDraw(collection)) return null
   // the show rule lists a post people wrote and its publication (0.4.0) for a Writing board, which draws them through its
   // own rule ('a post people wrote') and its guards; no other reader draws them (p7C's read, S2)
-  if (collection === 'site.standard.document' || collection === 'site.standard.publication') return null
+  if (OWN_BOARD_ONLY.has(collection)) return null
   if (collection === `${NETWORK}.profile`) return item({ title: nameWord(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
   if (collection === 'app.certified.actor.organization') {
     const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))

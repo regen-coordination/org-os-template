@@ -80,7 +80,7 @@ import { mayDraw, mayDrawForMembers, MEMBERS_ONLY } from '../src/index.mjs';
 test('members: a public page draws the network\'s own records and notes; a members\' board draws things, never people or groups', () => {
   assert.equal(mayDraw(`${NETWORK}.profile`), true);
   assert.equal(mayDraw('xyz.example.kb.encyclopediaEntry'), true);
-  assert.equal(mayDraw('app.bsky.feed.post'), false);
+  assert.equal(mayDraw('app.bsky.feed.like'), false); // a post is admitted since 0.5.0 (News); a like never is
   assert.equal(mayDrawForMembers(`${NETWORK}.need`), true);
   assert.equal(mayDrawForMembers('xyz.example.kb.claimEvidence'), true);
   assert.equal(mayDrawForMembers(`${NETWORK}.profile`), false);
