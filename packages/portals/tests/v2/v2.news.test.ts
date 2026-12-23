@@ -1,0 +1,375 @@
+import { createHash } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { VARIANTS_OF } from '@org-os/portals/model'
+import { buildWall, type WallDeps } from '@org-os/portals/wall'
+import { accountReader } from '@org-os/portals/reader'
+import { PREVIEW_BYTES_MAX, picturesOf } from '@org-os/portals/build'
+import { memoryFolder } from '@org-os/portals/site'
+import { drawWall } from '@org-os/portals/page/draw'
+import { WORDS } from '../../src/words.ts'
+import { tid } from '../../src/record.ts'
+import { IMAGE_BYTES_MAX, newsLeftOutSaid, readNews } from '../../src/sources/news.ts'
+
+/** Portals 0.4.8, the News board (docs/temp/2026-12-23-boards/DESIGN-news-photos-shelf.md, "## News", and RULING.md's
+ *  row, as p7D ruled them, 23 Dec 2026): a group's own short posts, `app.bsky.feed.post`, read from the one to five
+ *  accounts its file names, newest first by record key. Originals only: a reply, a quote, a post that mentions an
+ *  account, a self-label, a date to come or none, nothing to draw, a name on the list and an amount leave a post out,
+ *  counted, never named. A card is the text (a link in it as plain text with its address), the day and the post's own
+ *  address; a picture only with its alt, carried into the build as the page's own file; an outside link by its address
+ *  and title; anything else of it, a line that says to see the post. Never a count of likes or reposts.
+ *  Every account, handle, host, text and name here is invented; nothing is contacted but the stand-in server below. */
+const plc = (s: string, pad: string) => `did:plc:${s.padEnd(24, pad)}`
+const GROUP = plc('harbourgroup', 'a'), HARBOUR = plc('harbourcrew', 'b'), LANTERN = plc('lanternclub', 'c'), OTHER = plc('someoneelse', 'd')
+const PDS = 'https://pds.news.example'
+const POST = 'app.bsky.feed.post', REPOST = 'app.bsky.feed.repost'
+const rk = (iso: string, clock = 0) => tid(BigInt(Date.parse(iso)) * 1000n, clock)
+const bsky = (did: string, rkey: string) => `https://bsky.app/profile/${did}/post/${rkey}`
+const REF = { uri: `at://${OTHER}/${POST}/${rk('2026-11-01T00:00:00Z')}`, cid: 'bafyreistandinstandinstandinstandinstandinstandinstandin' }
+const cid = (s: string) => `bafkrei${s.padEnd(52, 'q')}`
+const PNG_A = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+const PNG_B = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6])
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+const blob = (c: string, size = 11, mimeType = 'image/png') => ({ $type: 'blob', ref: { $link: c }, mimeType, size })
+const img = (c: string, alt?: string, size?: number) => ({ image: blob(c, size), ...(alt !== undefined ? { alt } : {}), aspectRatio: { width: 4, height: 3 } })
+const images = (...imgs: ReturnType<typeof img>[]) => ({ $type: 'app.bsky.embed.images', images: imgs })
+const external = (uri: string, title?: string) => ({ $type: 'app.bsky.embed.external', external: { uri, ...(title !== undefined ? { title } : {}), description: 'A page elsewhere.', thumb: blob(cid('thumb')) } })
+
+const enc = new TextEncoder()
+const span = (text: string, sub: string) => { const i = text.indexOf(sub); if (i < 0) throw new Error(sub); const byteStart = enc.encode(text.slice(0, i)).length; return { byteStart, byteEnd: byteStart + enc.encode(sub).length } }
+const facet = (text: string, sub: string, feature: Record<string, unknown>) => ({ $type: 'app.bsky.richtext.facet', index: span(text, sub), features: [feature] })
+const link = (text: string, sub: string, uri: string) => facet(text, sub, { $type: 'app.bsky.richtext.facet#link', uri })
+const mention = (text: string, sub: string, did: string) => facet(text, sub, { $type: 'app.bsky.richtext.facet#mention', did })
+
+type Rec = { rkey: string; value: Record<string, unknown> }
+const p = (iso: string, text: string, o: Record<string, unknown> = {}, clock = 0): Rec => ({ rkey: rk(iso, clock), value: { $type: POST, text, createdAt: iso, ...o } })
+interface Account { handle?: string; /** What its DID document names as its handle, where not `handle`. */ aka?: string; /** What the handle's own file answers, where not this DID. */ handleSays?: string; records: Rec[]; reposts?: Rec[]; blobs?: Record<string, { bytes: Uint8Array; type: string }> }
+
+/** The stand-in network: DID documents, handles' files, one PDS for every account, newest first as a PDS lists them.
+ *  `asked`: every address read, in order. */
+function standIn(accounts: Record<string, Account>, pageLimit = 100) {
+  const asked: string[] = []
+  const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
+  const f = async (input: string | URL | Request): Promise<Response> => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    asked.push(u.href)
+    if (u.hostname === 'plc.directory') {
+      const did = decodeURIComponent(u.pathname.slice(1)), a = accounts[did]
+      if (!a) return json({ message: 'DID not registered' }, 404)
+      const named = a.aka ?? a.handle
+      return json({ id: did, alsoKnownAs: named ? [`at://${named}`] : [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+    }
+    if (u.pathname === '/.well-known/atproto-did') {
+      const hit = Object.entries(accounts).find(([, a]) => a.handle === u.hostname)
+      return hit ? new Response(hit[1].handleSays ?? hit[0], { status: 200, headers: { 'content-type': 'text/plain' } }) : new Response('not here', { status: 404 })
+    }
+    if (u.origin === PDS) {
+      if (u.pathname === '/xrpc/com.atproto.sync.getBlob') {
+        const b = accounts[u.searchParams.get('did') ?? '']?.blobs?.[u.searchParams.get('cid') ?? '']
+        return b ? new Response(b.bytes, { status: 200, headers: { 'content-type': b.type } }) : json({ error: 'BlobNotFound' }, 400)
+      }
+      const repo = u.searchParams.get('repo') ?? '', c = u.searchParams.get('collection') ?? '', a = accounts[repo]
+      const held = [...(c === POST ? a?.records ?? [] : c === REPOST ? a?.reposts ?? [] : [])].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
+      if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+        const from = Number(u.searchParams.get('cursor') ?? 0), n = Math.min(Number(u.searchParams.get('limit') ?? 50), pageLimit)
+        return json({ records: held.slice(from, from + n).map(r => ({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value })), ...(from + n < held.length ? { cursor: String(from + n) } : {}) })
+      }
+      return json({ error: 'MethodNotImplemented' }, 501)
+    }
+    return new Response('not here', { status: 404 })
+  }
+  const blobsAsked = () => asked.filter(a => a.includes('com.atproto.sync.getBlob')).map(a => { const q = new URL(a).searchParams; return `${q.get('did')} ${q.get('cid')}` })
+  const lists = () => asked.filter(a => a.includes('com.atproto.repo.listRecords'))
+  return { f, asked, blobsAsked, lists }
+}
+
+/** A news board's file: one board, on a public page of the group's. */
+const file = (news: string, top = '') => parseWallConfig(`portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\n${top}copy: { title: Harbour, headline: What the harbour posts. }\nboards:\n  - kind: news\n    source: { news: ${news} }\n`, 'x')
+const bare = (board: string) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n${board}`, 'x')
+const NAMES = /Listed Person|listed-crew\.example/
+const LOOKUP = async () => ['93.184.216.34']
+const readerOf = (s: ReturnType<typeof standIn>) => accountReader({ fetchImpl: s.f as never, lookup: LOOKUP })
+const deps = (s: ReturnType<typeof standIn>, more: Partial<WallDeps> = {}) => {
+  const said: string[] = []
+  return { said, deps: { fetch: s.f as typeof fetch, reader: readerOf(s), lookup: LOOKUP, today: '2026-12-23', names: () => (t: string | undefined) => !NAMES.test(t ?? ''), say: (x: string) => said.push(x), ...more } as WallDeps }
+}
+const direct = (s: ReturnType<typeof standIn>, more: Record<string, unknown> = {}) => ({ reader: readerOf(s), guard: { fetch: s.f as typeof fetch, lookup: LOOKUP }, cache: new Map(), now: Date.parse('2026-12-23T00:00:00Z'), ...more })
+const boardOf = async (s: ReturnType<typeof standIn>, news: string, more: Partial<WallDeps> = {}) => {
+  const { deps: d, said } = deps(s, more)
+  const model = await buildWall('/nowhere', file(news), d)
+  return { model, b: model.boards[0], said }
+}
+
+describe('the file: a news board names one to five accounts, and how many posts it draws', () => {
+  it('reads its accounts, by DID or handle, and its limit, ten where it gives none', () => {
+    expect(file(`{ accounts: ["${HARBOUR}", "harbour.example"] }`).boards[0]).toEqual({ kind: 'news', source: { news: { accounts: [HARBOUR, 'harbour.example'], limit: 10 } } })
+    expect(file(`{ accounts: ["${HARBOUR}"], limit: 30 }`).boards[0]!.source).toEqual({ news: { accounts: [HARBOUR], limit: 30 } })
+    expect(file(`{ accounts: ["${HARBOUR}"], limit: 1 }`).boards[0]!.source).toEqual({ news: { accounts: [HARBOUR], limit: 1 } })
+    expect(file(`{ accounts: [${Array.from({ length: 5 }, (_, i) => `"crew${i}.example"`).join(', ')}] }`).boards[0]!.source).toEqual({ news: { accounts: ['crew0.example', 'crew1.example', 'crew2.example', 'crew3.example', 'crew4.example'], limit: 10 } })
+  })
+  it('draws as cards, and is headed News where its file gives no heading', () => {
+    expect(VARIANTS_OF.news).toEqual(['cards'])
+    expect(WORDS.en.headings.news).toBe('News')
+  })
+  it.each([
+    ['no accounts', '{ limit: 3 }', /names no account/],
+    ['an empty list', '{ accounts: [] }', /names no account/],
+    ['six accounts', `{ accounts: [${Array.from({ length: 6 }, (_, i) => `"crew${i}.example"`).join(', ')}] }`, /from 1 to 5/],
+    ['an account that is neither a DID nor a handle', '{ accounts: ["not a handle!"] }', /DID or a handle/],
+    ['an at:// address', `{ accounts: ["at://${HARBOUR}/${POST}/${rk('2026-12-01T00:00:00Z')}"] }`, /DID or a handle/],
+    ['a limit of nought', `{ accounts: ["${HARBOUR}"], limit: 0 }`, /from 1 to 30/],
+    ['a limit past thirty', `{ accounts: ["${HARBOUR}"], limit: 31 }`, /from 1 to 30/],
+    ['a limit that is not whole', `{ accounts: ["${HARBOUR}"], limit: 2.5 }`, /from 1 to 30/],
+    ['an unknown key', `{ accounts: ["${HARBOUR}"], reposts: true }`, /unknown key "reposts"/],
+    ['an account twice', `{ accounts: ["${HARBOUR}", "${HARBOUR}"] }`, /twice/],
+  ])('refuses %s', (_what, news, why) => { expect(() => file(news)).toThrow(why) })
+  it('a news board is never a members\' board, no other board reads news, and it reads nothing else', () => {
+    expect(() => bare(`  - kind: news\n    layer: member\n    source: { news: { accounts: ["${HARBOUR}"] } }\n`)).toThrow(/not a kind a members' board may be/)
+    expect(() => bare(`  - kind: links\n    source: { news: { accounts: ["${HARBOUR}"] } }\n`)).toThrow(/links reads .*not news/)
+    expect(() => bare('  - kind: news\n    source: { list: [{ title: A }] }\n')).toThrow(/news reads news, not list/)
+  })
+  it('an account board may not name a post as its collection: it is read by its own board only', () => {
+    expect(() => bare(`  - kind: notes\n    source: { account: { did: "${GROUP}", collection: ${POST}, limit: 5 } }\n`)).toThrow(/own board only/)
+  })
+})
+
+/** The harbour crew's posts: one drawn, and every way one is left out. */
+const MENTIONS = 'Thanks to @someone.example for the ropes.'
+const LEFT: Rec[] = [
+  p('2026-12-20T09:00:00Z', 'Low tide this morning.'),
+  p('2026-12-19T09:00:00Z', 'Agreed, see you there.', { reply: { root: REF, parent: REF } }),
+  p('2026-12-18T09:00:00Z', 'Worth reading.', { embed: { $type: 'app.bsky.embed.record', record: REF } }),
+  p('2026-12-17T09:00:00Z', 'This, with a picture.', { embed: { $type: 'app.bsky.embed.recordWithMedia', record: { $type: 'app.bsky.embed.record', record: REF }, media: images(img(cid('quoted'), 'Boats')) } }),
+  p('2026-12-16T09:00:00Z', MENTIONS, { facets: [mention(MENTIONS, '@someone.example', OTHER)] }),
+  p('2026-12-15T09:00:00Z', 'Thanks to @someone.example again.', { entities: [{ index: { start: 10, end: 27 }, type: 'mention', value: OTHER }] }),
+  p('2026-12-14T09:00:00Z', 'A heavy picture.', { labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] } }),
+  p('2026-12-13T09:00:00Z', 'From the future.', { createdAt: '2099-01-01T00:00:00Z' }),
+  p('2026-12-12T09:00:00Z', 'Some day.', { createdAt: 'yesterday' }),
+  p('2026-12-11T09:00:00Z', '   '),
+  p('2026-12-10T09:00:00Z', 'Out on the water with Listed Person.'),
+  p('2026-12-09T09:00:00Z', 'On the pier.', { embed: images(img(cid('pier'), 'Listed Person on the pier')) }),
+  p('2026-12-08T09:00:00Z', 'A good read.', { embed: external('https://read.example/a', 'Listed Person writes') }),
+  p('2026-12-07T09:00:00Z', 'Tagged.', { tags: ['Listed Person'] }),
+  p('2026-12-06T09:00:00Z', 'We raised 20,000 EUR for the boats.'),
+]
+const CREW = (o: Partial<Account> = {}): Account => ({ handle: 'harbour.example', records: LEFT, reposts: [p('2026-12-21T09:00:00Z', '', { subject: REF })], ...o })
+
+describe('what is read: the accounts named, newest first, originals only', () => {
+  it('a card is the text, the day and the post\'s own address; nothing else of the record', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const { b } = await boardOf(s, '{ accounts: ["harbour.example"] }')
+    expect(b!.kind).toBe('news'); expect(b!.heading).toBe('News'); expect(b!.variant).toBe('cards')
+    expect(b!.items).toEqual([{ text: 'Low tide this morning.', href: bsky(HARBOUR, rk('2026-12-20T09:00:00Z')), date: '2026-12-20', dated: 'posted' }])
+  })
+
+  it('every post left out is counted by why, never named', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const { said } = await boardOf(s, '{ accounts: ["harbour.example"] }')
+    expect(said).toEqual(expect.arrayContaining([
+      'board 1: 1 post is left out: it is a reply',
+      'board 1: 2 posts are left out: they quote another post',
+      'board 1: 2 posts are left out: they mention an account',
+      'board 1: 1 post is left out: it carries a self-label',
+      'board 1: 2 posts are left out: their date is in the future or not a date',
+      'board 1: 1 post is left out: it has no text and nothing to draw',
+      'board 1: 4 posts are left out: the name check refused their words',
+      'board 1: 1 post is left out: its text states an amount of money',
+    ]))
+    for (const never of ['Listed Person', 'someone.example', 'Agreed', 'Worth reading', '20,000', 'heavy', 'future', 'pier', 'Tagged']) expect(said.join('\n'), never).not.toContain(never)
+    // a picture of a post left out is never read
+    expect(s.blobsAsked()).toEqual([])
+  })
+
+  it('reads posts only, of the accounts named: never a repost, never another collection', async () => {
+    const s = standIn({ [HARBOUR]: CREW(), [LANTERN]: { records: [p('2026-12-22T09:00:00Z', 'Not named.')] } })
+    await boardOf(s, '{ accounts: ["harbour.example"] }')
+    expect(s.asked.some(a => a.includes(REPOST) || a.includes(encodeURIComponent(REPOST)))).toBe(false)
+    expect(s.lists().every(a => new URL(a).searchParams.get('collection') === POST && new URL(a).searchParams.get('repo') === HARBOUR)).toBe(true)
+  })
+
+  it('two accounts: the newest posts of both, by record key, at most the limit', async () => {
+    const s = standIn({
+      [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-20T09:00:00Z', 'Harbour one.'), p('2026-12-18T09:00:00Z', 'Harbour two.'), p('2026-12-10T09:00:00Z', 'Harbour three.')] },
+      [LANTERN]: { records: [p('2026-12-19T09:00:00Z', 'Lantern one.'), p('2026-12-17T09:00:00Z', 'Lantern two.')] },
+    })
+    const { b } = await boardOf(s, `{ accounts: ["harbour.example", "${LANTERN}"], limit: 3 }`)
+    expect(b!.items.map(i => i.text)).toEqual(['Harbour one.', 'Lantern one.', 'Harbour two.'])
+    expect(b!.items[1]!.href).toBe(bsky(LANTERN, rk('2026-12-19T09:00:00Z')))
+  })
+
+  it('stops reading an account once it holds as many posts as the board draws', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => p(`2026-12-1${i}T09:00:00Z`, `Post ${i}.`))
+    const s = standIn({ [HARBOUR]: { records: six } }, 2)
+    const { b } = await boardOf(s, `{ accounts: ["${HARBOUR}"], limit: 2 }`)
+    expect(b!.items.map(i => i.text)).toEqual(['Post 5.', 'Post 4.'])
+    expect(s.lists().length).toBe(1)
+  })
+
+  it('an account with more posts than a page reads, and fewer kept: the newest of those read, and the board says so', async () => {
+    const many = [p('2026-12-20T09:00:00Z', 'The newest.'), ...Array.from({ length: 1000 }, (_, i) => p('2026-11-01T09:00:00Z', `A reply ${i}.`, { reply: { root: REF, parent: REF } }, i + 1)), p('2026-10-01T09:00:00Z', 'Never reached.')]
+    const s = standIn({ [HARBOUR]: { records: many } })
+    const { b } = await boardOf(s, `{ accounts: ["${HARBOUR}"], limit: 2 }`)
+    expect(b!.items.map(i => i.text)).toEqual(['The newest.'])
+    expect(b!.partial).toBe(WORDS.en.postsNewestOfRead(1000))
+  })
+
+  it('an account that cannot be read is said by its place, and the rest is drawn', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const { b, said } = await boardOf(s, `{ accounts: ["${OTHER}", "${HARBOUR}"] }`)
+    expect(b!.items.map(i => i.text)).toEqual(['Low tide this morning.'])
+    expect(said.some(x => x.startsWith('board 1: the account named 1st is not read:'))).toBe(true)
+  })
+})
+
+describe('a handle is read only where it is tied to its DID both ways', () => {
+  it('a handle whose DID\'s document names it back is read', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const { b } = await boardOf(s, '{ accounts: ["harbour.example"] }')
+    expect(b!.items.length).toBe(1)
+  })
+  it.each([
+    ['its DID\'s document names another handle', { aka: 'elsewhere.example' }],
+    ['its own file names no DID', { handleSays: 'not a did' }],
+  ])('a handle where %s is not read, and the build says to write the DID', async (_why, o) => {
+    const s = standIn({ [HARBOUR]: CREW(o) })
+    const { model, said } = await boardOf(s, '{ accounts: ["harbour.example"] }')
+    expect(model.boards).toEqual([])
+    expect(said.join('\n')).toMatch(/board 1: the account named 1st is not read: .*write the account's DID in the file instead/)
+    expect(s.lists()).toEqual([])
+  })
+})
+
+describe('the card: links in the text, pictures with their alt, an outside link, the rest to see on the post', () => {
+  it('a link is drawn as plain text with its address, https only; a shortened one by its whole address', async () => {
+    const text = 'Maré: tide tables at tides.example/dec..., and our notes; plain ftp too.'
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', text, { facets: [link(text, 'tides.example/dec...', 'https://tides.example/december-2026'), link(text, 'our notes', 'https://notes.example/a'), link(text, 'plain ftp', 'ftp://files.example/x')] })] } })
+    const { b } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)
+    expect(b!.items).toEqual([{ text: 'Maré: tide tables at https://tides.example/december-2026, and our notes (https://notes.example/a); plain ftp too.', href: bsky(HARBOUR, rk('2026-12-09T09:00:00Z')), date: '2026-12-09', dated: 'posted' }])
+  })
+
+  it('what a post says is drawn as text, never as the page\'s own markup', async () => {
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', '<b>bold</b> & <script>alert(1)</script>')] } })
+    const { model } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)
+    const html = drawWall(model)
+    expect(html).toContain('&lt;b&gt;bold&lt;/b&gt; &amp; &lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('<script>alert(1)')
+  })
+
+  it('a picture is drawn only with its alt, read from the account\'s own server and carried into the build as the page\'s own file', async () => {
+    const at = rk('2026-12-09T09:00:00Z')
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', 'Boats in.', { embed: images(img(cid('boats'), 'Three boats at the harbour wall'), img(cid('noalt'), ''), img(cid('none'))) })], blobs: { [cid('boats')]: { bytes: PNG_A, type: 'image/png' }, [cid('noalt')]: { bytes: PNG_B, type: 'image/png' }, [cid('none')]: { bytes: PNG_B, type: 'image/png' } } } })
+    const pics = picturesOf(readerOf(s), { fetch: s.f as typeof fetch })
+    const { b, said } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`, { picture: pics.picture! })
+    expect(b!.items).toEqual([{ text: 'Boats in.', href: bsky(HARBOUR, at), date: '2026-12-09', dated: 'posted', pictures: [{ src: `previews/${sha(PNG_A)}.png`, alt: 'Three boats at the harbour wall' }], caption: WORDS.en.seeThePost }])
+    expect(s.blobsAsked()).toEqual([`${HARBOUR} ${cid('boats')}`])
+    expect(said).toContain('board 1: 2 images are left out of their posts: they have no alt text')
+    const folder = memoryFolder(); pics.write(folder)
+    expect(folder.list()).toEqual([`site/previews/${sha(PNG_A)}.png`])
+    // the same cap a dataset's picture has; the drawn page names the file and its alt
+    expect(IMAGE_BYTES_MAX).toBe(PREVIEW_BYTES_MAX)
+    const { model } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`, { picture: pics.picture! })
+    expect(drawWall(model)).toMatch(new RegExp(`<img[^>]*src="previews/${sha(PNG_A)}\\.png"[^>]*alt="Three boats at the harbour wall"|<img[^>]*alt="Three boats at the harbour wall"[^>]*src="previews/${sha(PNG_A)}\\.png"`))
+  })
+
+  it('a picture that cannot be kept, or is too big by its record, is not drawn: the post stays, counted, with the line to see it', async () => {
+    const s = standIn({ [HARBOUR]: { records: [
+      p('2026-12-09T09:00:00Z', 'Gone.', { embed: images(img(cid('gone'), 'A boat')) }),
+      p('2026-12-08T09:00:00Z', 'Heavy.', { embed: images(img(cid('heavy'), 'A large boat', 600 * 1024)) }),
+    ], blobs: { [cid('heavy')]: { bytes: PNG_A, type: 'image/png' } } } })
+    const pics = picturesOf(readerOf(s), { fetch: s.f as typeof fetch })
+    const { b, said } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`, { picture: pics.picture! })
+    expect(b!.items.map(i => [i.text, i.pictures, i.caption])).toEqual([['Gone.', undefined, WORDS.en.seeThePost], ['Heavy.', undefined, WORDS.en.seeThePost]])
+    expect(s.blobsAsked()).toEqual([`${HARBOUR} ${cid('gone')}`])
+    expect(said).toContain('board 1: 2 images are not drawn: they could not be read, are too big, or are not a png, jpeg, webp, gif or avif')
+    expect(pics.left).toBe(0)
+  })
+
+  it('a build that carries no pictures draws none, and says so', async () => {
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', 'Boats in.', { embed: images(img(cid('boats'), 'Boats')) })], blobs: { [cid('boats')]: { bytes: PNG_A, type: 'image/png' } } } })
+    const { b, said } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)
+    expect(b!.items.map(i => [i.text, i.pictures, i.caption])).toEqual([['Boats in.', undefined, WORDS.en.seeThePost]])
+    expect(s.blobsAsked()).toEqual([])
+    expect(said).toContain('board 1: 1 image is not drawn: this build carries no pictures')
+  })
+
+  it('an outside link is drawn by its address and title, never its picture; one not https is not drawn', async () => {
+    const s = standIn({ [HARBOUR]: { records: [
+      p('2026-12-09T09:00:00Z', 'Charts for the week.', { embed: external('https://charts.example/tides', 'Tide charts') }),
+      p('2026-12-08T09:00:00Z', 'Old charts.', { embed: external('http://charts.example/old', 'Old charts') }),
+      p('2026-12-07T09:00:00Z', '', { embed: external('https://charts.example/plain') }),
+    ], blobs: { [cid('thumb')]: { bytes: PNG_A, type: 'image/png' } } } })
+    const pics = picturesOf(readerOf(s), { fetch: s.f as typeof fetch })
+    const { b } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`, { picture: pics.picture! })
+    expect(b!.items).toEqual([
+      { text: 'Charts for the week.', href: bsky(HARBOUR, rk('2026-12-09T09:00:00Z')), date: '2026-12-09', dated: 'posted', link: { href: 'https://charts.example/tides', title: 'Tide charts' } },
+      { text: 'Old charts.', href: bsky(HARBOUR, rk('2026-12-08T09:00:00Z')), date: '2026-12-08', dated: 'posted', caption: WORDS.en.seeThePost },
+      { href: bsky(HARBOUR, rk('2026-12-07T09:00:00Z')), date: '2026-12-07', dated: 'posted', link: { href: 'https://charts.example/plain' } },
+    ])
+    expect(s.blobsAsked()).toEqual([])
+    const html = drawWall((await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)).model)
+    expect(html).toContain('href="https://charts.example/tides"'); expect(html).toContain('Tide charts')
+  })
+
+  it('a video is not drawn: the post stays with the line to see it; with no text, it has nothing to draw', async () => {
+    const video = { $type: 'app.bsky.embed.video', video: blob(cid('video'), 2000, 'video/mp4'), alt: 'The tide coming in' }
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', 'The tide, filmed.', { embed: video }), p('2026-12-08T09:00:00Z', '', { embed: video })] } })
+    const { b, said } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)
+    expect(b!.items).toEqual([{ text: 'The tide, filmed.', href: bsky(HARBOUR, rk('2026-12-09T09:00:00Z')), date: '2026-12-09', dated: 'posted', caption: WORDS.en.seeThePost }])
+    expect(said).toContain('board 1: 1 post is left out: it has no text and nothing to draw')
+    expect(s.blobsAsked()).toEqual([])
+  })
+
+  it('no count of likes or reposts is drawn, whatever a record carries', async () => {
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', 'Counted elsewhere.', { likeCount: 41, repostCount: 7, langs: ['en'] })] } })
+    const { b, model } = await boardOf(s, `{ accounts: ["${HARBOUR}"] }`)
+    expect(Object.keys(b!.items[0]!).sort()).toEqual(['date', 'dated', 'href', 'text'])
+    expect(drawWall(model)).not.toMatch(/\b41\b|\b7\b/)
+  })
+})
+
+describe('the names list and the amount rule', () => {
+  it('a name in a picture\'s alt, an outside link\'s title, a tag or the text leaves the post out; an amount in the text too', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s) as never, (shown, text) => {
+      if ([shown.text, ...shown.alts, shown.linkTitle, ...shown.tags, ...shown.addresses].some(t => t !== undefined && NAMES.test(t))) return 'named'
+      return /20,000 EUR/.test(text) ? 'amount' : null
+    })
+    expect(got.left.named).toBe(4); expect(got.left.amount).toBe(1)
+    expect(got.posts.map(x => x.text)).toEqual(['Low tide this morning.'])
+    expect(newsLeftOutSaid(got.left, got.images).join('\n')).not.toMatch(/Listed|20,000/)
+  })
+  it('a build given no names list is refused before anything is read', async () => {
+    const s = standIn({ [HARBOUR]: CREW() }), { deps: d } = deps(s, { names: undefined })
+    await expect(buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)).rejects.toThrow(/no names list/)
+    expect(s.asked).toEqual([])
+  })
+})
+
+describe('who may build it, and what the show rule says', () => {
+  it('a members\' portal reads it as a public board', async () => {
+    const s = standIn({ [HARBOUR]: CREW() }), { deps: d } = deps(s, { audience: 'members' })
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`, 'audience: members\n'), d)).boards
+    expect(b!.items.map(i => i.text)).toEqual(['Low tide this morning.'])
+  })
+  it('a show rule that does not list posts: nothing is read, nothing drawn', async () => {
+    const s = standIn({ [HARBOUR]: CREW() }), said: string[] = []
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s, { mayDraw: (c: string) => c !== POST, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(s.asked).toEqual([])
+    expect(said.join('\n')).toMatch(/the show rule lists no app\.bsky\.feed\.post: nothing is read/)
+  })
+})
+
+describe('one deadline over a whole board\'s reads', () => {
+  it('past it, nothing more is read: what is left is counted, and an account not reached is said by its place', async () => {
+    const s = standIn({ [HARBOUR]: CREW(), [LANTERN]: { records: [p('2026-12-19T09:00:00Z', 'Lantern one.')] } })
+    let t = 0
+    const ticking = { ...s, f: (async (i: string | URL | Request) => { t += 400; return s.f(i) }) as typeof s.f }
+    const said: string[] = []
+    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct(ticking, { budgetMs: 600, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(said.join('\n')).toMatch(/the account named 2nd is not read: the board's time to read ran out/)
+    expect(got.left.late).toBeGreaterThan(0)
+    expect(newsLeftOutSaid(got.left, got.images).join('\n')).toMatch(/the board's time to read ran out/)
+    expect(t).toBeLessThanOrEqual(600 + 400)
+  })
+})
