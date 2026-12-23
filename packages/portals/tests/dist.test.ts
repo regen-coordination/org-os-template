@@ -137,10 +137,19 @@ test('dist: a strict type check of every exported path of code, by the package\'
   catch (e) { assert.fail(String((e as { stdout?: string }).stdout)) }
 })
 
-test('dist: assets (the fonts with their licences), starters and WORDS.md are the source\'s bytes; the LICENSE is MIT', () => {
+test('dist: assets (the fonts with their licences), starters and WORDS.md are the source\'s bytes, the sheets without their comments; the LICENSE is MIT', async () => {
+  // the package's own sheets ship as a page ships them, with no comment (0.4.5, p7D 23 Dec 2026: they quote a person,
+  // cite a decision and name a pilot); every other carried file is the source's bytes
+  const { withoutComments } = await import('../src/siteCore.ts') as { withoutComments: (css: string) => string }
   for (const d of ['assets', 'starters', 'samples']) {
     assert.deepEqual(filesOf(join(out, d)), filesOf(join(HERE, d)), d)
-    for (const f of filesOf(join(HERE, d))) assert.ok(readFileSync(join(out, d, f)).equals(readFileSync(join(HERE, d, f))), `${d}/${f}`)
+    for (const f of filesOf(join(HERE, d))) {
+      if (f.endsWith('.css')) {
+        const shipped = readFileSync(join(out, d, f), 'utf8')
+        assert.doesNotMatch(shipped, /\/\*/, `${d}/${f} carries a comment`)
+        assert.equal(shipped, withoutComments(readFileSync(join(HERE, d, f), 'utf8')), `${d}/${f}`)
+      } else assert.ok(readFileSync(join(out, d, f)).equals(readFileSync(join(HERE, d, f))), `${d}/${f}`)
+    }
   }
   for (const f of ['OFL-Allo.txt', 'OFL-PlexMono.txt']) assert.ok(existsSync(join(out, 'assets/fonts', f)), f)
   assert.equal(readFileSync(join(out, 'WORDS.md'), 'utf8'), readFileSync(join(HERE, 'WORDS.md'), 'utf8'))
