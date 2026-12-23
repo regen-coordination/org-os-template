@@ -15,7 +15,7 @@ test('long text: the window is the title cap, the overlap half of it, and the nu
 
 test('long text: an amount lying across every boundary a plain cut would make is caught', () => {
   for (const at of [TEXT_WINDOW - 4, TEXT_WINDOW - TEXT_OVERLAP - 3, 2 * TEXT_WINDOW - 5, 1000]) {
-    const text = `${filler(at)}EUR 20,000 ${filler(900)}`;
+    const text = `${filler(at)} EUR 20,000 ${filler(900)}`; // the space: glued to a word, "EUR" is not a code
     assert.equal(statesAmountInText(text), true, `amount at ${at}`);
   }
   assert.equal(statesAmountInText(`${filler(1200)} it raised nearly 1,250,000 USDC last spring. ${filler(400)}`), true);

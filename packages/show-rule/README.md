@@ -42,6 +42,16 @@ and `cx.vmx.matadisco` (its datasets). The last two kinds were read by the porta
 them; from 0.5.0 the engine asks. A like, a repost, a follow or any near name is not admitted. None is a members'
 board's: `mayDrawForMembers` is as it was.
 
+## The amount rule over a longer text (0.5.0)
+
+`statesAmount` reads a title, and refuses one longer than 300 UTF-16 units: nobody can tell what it states.
+`statesAmountInText` reads a longer text, a post's or a description, in windows of 300 units (`TEXT_WINDOW`, read each
+exactly as a title is), each starting 150 after the last (`TEXT_OVERLAP`): every stretch of 150 units lies whole inside
+one window, and the longest amount the rule describes in ordinary writing is a few dozen. It keeps a text out where it
+cannot tell: longer than 24,000 units (`TEXT_LONGEST`), or holding a run of more than 100 digits, separators and spaces
+(a number with no end in sight). A 300-character post of emoji, longer than a title in units, is read and not refused
+for its length.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package

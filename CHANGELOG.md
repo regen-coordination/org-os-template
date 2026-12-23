@@ -17,6 +17,10 @@ The show rule's package (`@org-os/show-rule`), to be released on its own before 
 - **The portals engine asks before it reads reading lists and datasets.** A collection the show rule does not list is
   not read and gives nothing. Each of these readings, and standard.site's two, is drawn by its own board only: an
   account board may not name one as its collection, and the account and index paths draw none of them.
+- **The amount rule over a longer text.** `statesAmountInText` reads a post's text or a description in windows of 300
+  units, each 150 after the last, so no amount lies across a boundary unseen; past 24,000 units, or with a run of more
+  than 100 digits, separators and spaces, it keeps the text out. A title is read as before (`statesAmount`, refused past
+  300 units).
 
 ### The portals engine 0.4.7
 
