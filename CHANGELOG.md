@@ -12,6 +12,9 @@ A Photos board: galleries a group made on Grain, `social.grain.gallery` with its
 (`social.grain.gallery.item`), each named in its file. It asks for the show rule at ^0.5.0, which decides that a page may
 draw the three; the engine asks it for each before reading it and admits nothing past it.
 
+Every page's stylesheet gains one rule in 0.4.9, `.wall-photo { aspect-ratio: auto; object-fit: contain; }`, used only
+where a Photos board is drawn; nothing else of a page that draws no Photos or Books board changes but the generator line.
+
 - **`kind: photos`** reads `source: { photos: { galleries, perGallery } }`: from 1 to 6 galleries, each by its at://
   address with its account's DID; `perGallery` from 1 to 24, twelve by default. Drawn as cards in the file's order,
   headed *Photos* where the file gives no heading. No starter has one.
