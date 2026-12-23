@@ -391,3 +391,21 @@ describe('the names check reads the whole text and title before the cut', () => 
     expect(got.posts).toEqual([]); expect(got.left.named).toBe(1)
   })
 })
+
+/** p7D's F3 for the Writing board, held here too: the board's minute is a hard stop, each read within what is left of it. */
+describe('the board\'s minute is a hard stop', () => {
+  it('a server that never answers: the board ends within a second of its time, and says why', async () => {
+    const s = standIn({ [HARBOUR]: CREW(), [LANTERN]: { records: [p('2026-12-19T09:00:00Z', 'Lantern one.')] } })
+    const slow = ((input: string | URL | Request, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const u = String(input instanceof Request ? input.url : input)
+      if (!u.includes('listRecords')) { s.f(input as never).then(resolve, reject); return }
+      const t = setTimeout(() => s.f(input as never).then(resolve, reject), 20_000)
+      init?.signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('aborted', 'AbortError')) })
+    })) as typeof s.f
+    const said: string[] = [], began = Date.now()
+    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct({ ...s, f: slow }, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(Date.now() - began).toBeLessThan(1300)
+    expect(got.posts).toEqual([])
+    expect(said.join('\n')).toMatch(/time to read ran out/)
+  }, 10_000)
+})
