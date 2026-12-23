@@ -40,9 +40,10 @@ draw the three; the engine asks it for each before reading it and admits nothing
   the account's own list of collections holds none) is read as any other.
 - **Pictures without their metadata** on the photos' own path, up to 1 MB: cleaned by the same remover as every picture
   a build copies, and named by the cleaned bytes.
-- **One module for each guard.** The drawn-text function, the board's minute (one deadline and its hard stop) and the
-  profile check are now one module each, used by the Writing, News and Photos boards alike, so a cure lands once; the
-  picture cleaner already was. Writing and News behave as before.
+- **One module for each guard.** The drawn-text function, the board's minute (one deadline and its hard stop), the
+  profile check and the self-label check are now one module each, used by the Writing, News, Photos and Books boards
+  alike, so a cure lands once; the picture cleaner already was. No board keeps a copy of any of them. Writing and News
+  behave as before, but for a profile read the minute ran out on (below).
 - **Members' portals** read it as a public board; `layer: member` is refused on it. The README says that pictures may
   show people, and that a public page shows a gallery only because the group's file named it.
 
@@ -67,6 +68,19 @@ rule at ^0.5.0 admits the type; the engine asks it before reading.
   the names list or state an amount, read as drawn and as written, before the title is cut at 120 characters. A build
   without a names list is refused.
 - **Members' portals** read it as a public board; `layer: member` is refused on it.
+
+Across the boards, and the record command:
+
+- **A profile read the board's minute ran out on is said as late,** in one wording on every board ("the board's time to
+  read ran out"), and nothing of that account is drawn. Writing and News said it as a profile that "could not be read";
+  now they count it with what the minute left, as Photos does.
+- **A book dated in the future is undated:** it goes after the dated books, as one with no date does, so a date to come
+  cannot put a book first. In a build, the future is what comes after the build's own day.
+- **`portals record` leaves no temp file** beside the portal's file when writing it fails.
+- **`portals record`: a first write that fails after sign-in** now also says, if the record is there, to add
+  `publication:` with the address tried to the portal's file.
+- **`portals record`: signing in as another account than the file's** is refused in one sentence: nothing was written,
+  and nothing else is said about a record being made.
 
 ### The portals engine 0.4.8
 

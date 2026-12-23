@@ -140,14 +140,18 @@ without `--apply` first, and read its `account:` and `server:` lines: they say w
   `publication: "at://<the account's DID>/site.standard.publication/<key>"`. Keep that line: it is how the next run
   finds the same record. Nothing else in the file changes, and the file is written only if it has not changed since
   the command read it; otherwise the command says the address for you to add. If the write fails after sign-in, the
-  command names the address it tried: look at the account before running it again.
+  command names the address it tried: look at the account before running it again, and if the record is there, add
+  that `publication:` line to the file yourself, so that the next run updates it. The file is written to a copy beside
+  it and moved into place; when that fails, nothing is left beside it.
 - **Later writes** read the record first, and write only when what the engine makes of it differs (its `url`, `name`,
   `description` and `preferences.showInDiscover`); otherwise they say it is unchanged. Everything else a record holds,
   such as an `icon` or a `basicTheme` a writing tool gave it, is kept as it is, and the command names those fields. A
   description is taken out only where the file gives none. A kept address on another account than the one signed in,
-  or one holding a record that is not a publication, is refused.
+  or one holding a record that is not a publication, is refused; so is a sign-in that turns out to be for another
+  account than the file's, before anything is written.
 - **One publication per site:** a portal's record is its own, never the blog's. Where the record at the kept address
-  names another address, an update is refused unless `--moved` says the portal moved there.
+  names another address, an update is refused unless `--moved` says the portal moved there. `--moved` takes no
+  address: it approves the move the command shows, on that run.
 - **The session** is closed when the command is done, written or not.
 - **After a write** the record is read back from the server; a difference is a failure, said as one. The command then
   says where readers ask for the file that ties the page to the record (above): at a domain's root, the next public
@@ -232,7 +236,8 @@ many of the names lead to it. No starter has a writing board: a group writes the
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
-  holds none. Any other failure to read it counts as "cannot be read".
+  holds none. Any other failure to read it counts as "cannot be read". Where the board's minute runs out on that
+  read, nothing of the account is drawn either, and the build says the board's time to read ran out.
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
@@ -305,7 +310,8 @@ these two lines into its file.
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
-  holds none. Any other failure to read it counts as "cannot be read".
+  holds none. Any other failure to read it counts as "cannot be read". Where the board's minute runs out on that
+  read, nothing of the account is drawn either, and the build says the board's time to read ran out.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account, or links
   to another account's profile or post (`bsky.app/profile/…`, or an `at://` address not its own) (it names somebody
   else); a post with more than 100 links, mentions and tags (more than a page reads, so never drawn with its tail
@@ -362,11 +368,12 @@ its file.
   EXIF with its GPS tags, XMP, comments and colour profile taken out by its own structure, up to its 1 MB, and the file
   named by the cleaned bytes. One that cannot be cleaned is not drawn, and counted.
 - **Not for people who are not signed in.** The profile of each account a gallery is on is read before anything of it,
-  by the same check the Writing and News boards use. Where it carries the label asking not to be shown to people who
-  are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's galleries is drawn, and the build
-  says so by each gallery's place in the list. An account with no profile record is read as any other: one whose
+  by the same check the Writing, News and Books boards use. Where it carries the label asking not to be shown to people
+  who are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's galleries is drawn, and the
+  build says so by each gallery's place in the list. An account with no profile record is read as any other: one whose
   profile read answers that the record is not there, and whose own list of collections holds none. Any other failure to
-  read it counts as "cannot be read".
+  read it counts as "cannot be read". Where the board's minute runs out on that read, nothing of that account is drawn
+  either, and the build says the board's time to read ran out.
 - **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery whose facets
   mention an account; a gallery with no title, or whose date is to come or is not a date; a gallery whose title or
   description holds a name on the names list or states an amount; a photo whose alt text holds a name on the list or
@@ -400,10 +407,12 @@ lines into its file.
 
 - **What it reads.** First the account's profile, by the same check the Writing, News and Photos boards use: where it
   carries the label asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read,
-  nothing is drawn, and the build says so; an account with no profile record is read as any other. Then the account's
+  nothing is drawn, and the build says so; an account with no profile record is read as any other; where the board's
+  minute runs out on that read, nothing is drawn, and the build says its time to read ran out. Then the account's
   books (at most 1,000; where it holds more, the board says the newest of those read are drawn), the newest by when each
-  was added (`createdAt`) first, up to `limit`. The show rule decides whether books are read at all. Fields a record
-  carries that its type does not declare are passed over.
+  was added (`createdAt`) first, up to `limit`. A book with no such day, or with a day still to come (after the day of
+  the build), goes after those with one, so a date to come cannot put a book first. The show rule decides whether books
+  are read at all. Fields a record carries that its type does not declare are passed over.
 - **What a card shows:** the title, which leads to the book on Bookhive (`https://bookhive.buzz/books/<id>`) only where
   its id is short and plain (letters, digits, `_` and `-`, at most 64); its authors, as "A, B and C"; its status as one
   word (Read, Reading, To read); and its cover, beside the title.
