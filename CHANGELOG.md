@@ -23,11 +23,11 @@ engine admits nothing past it.
 - **Verified, or marked "not verified":** a publication by its well-known file, once a build; a loose post by a
   publication of its account at that site, else by its own page's `link rel="site.standard.document"`, at most as many
   pages as the board draws. A post naming a publication on another account is checked by its own page too. A page
-  vouches only by a link tag in its head, outside scripts, styles and comments, read at the post's own address (no
-  query, no fragment). Titles are cut at 120 characters, a publication's name at 60. No other board draws either type:
+  vouches only by a link tag of its own in its head (never text in another tag's attribute), outside scripts, styles and comments, read at the post's own address (no
+  query, no fragment). Titles are cut at 120 characters, a publication's name at 60, after the name check and the amount rule have read them whole. No other board draws either type:
   an account board may not name them. The board asks the show rule for each type it reads; a post from a publication
   on another account that asks not to be listed (`showInDiscover: false`) is not drawn; its reads together have one
-  minute, the rest left out and counted.
+  minute, a hard stop, the rest left out and counted.
 - **Left out before the limit, counted by why, never named:** a self-label, a date to come or none, no title, no
   address, a name on the names list (title, description, tags, publication name or host, handle, address), and an
   amount in the title or description. A build without a names list is refused, as for every board of words somebody

@@ -34,7 +34,7 @@ export const DOCUMENT = 'site.standard.document'
  *  post's own page may weigh; the most publications one board reads. */
 export const DESCRIPTION_MAX = 280, TITLE_MAX = 120, NAME_MAX = 60, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
 /** The time one board's reads may take, all of them together (p7D's n3): past it nothing more is read, and what is left is
- *  counted. Each read keeps its own deadline too, so a board ends at most one read past this. */
+ *  counted. Each read's own deadline is what is left of this (p7C's last pass, F3), so it is a hard stop. */
 export const BOARD_READ_MS = 60_000
 
 /** One post as a board may draw it, once the check passed it: nothing else of its record. */
@@ -128,6 +128,17 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // n3: one deadline over every read of the board
   const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
   const late = () => clock() - started >= budget
+  // F3: a hard stop: each read's own deadline is what is left of the board's, so the board never runs past it by more
+  // than the moment a read takes to stop
+  const LATE = Symbol('late')
+  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
+    const ms = budget - (clock() - started)
+    if (ms <= 0) return LATE
+    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
+    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
+  }
   const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0, unlisted: 0, late: 0 }
   if (!documents) { deps.say?.(`the show rule lists no ${DOCUMENT}: nothing is read`); return { posts: [], left, stopped: false } }
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
@@ -135,13 +146,18 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     if (!p) { p = make(); deps.cache.set(key, p) }
     return p
   }
-  const opts = (maxBytes: number) => ({ maxBytes, ...(guard.signal ? { signal: guard.signal } : {}) })
   const text = async (url: string, maxBytes: number): Promise<string | undefined> => {
     if (!reader.bytes) return undefined
-    try { const got = await reader.bytes(url, guard, opts(maxBytes)); return 'bytes' in got ? new TextDecoder().decode(got.bytes) : undefined } catch { return undefined }
+    try {
+      const got = await within(signal => reader.bytes!(url, { ...guard, signal }, { maxBytes, signal }))
+      return got !== LATE && 'bytes' in got ? new TextDecoder().decode(got.bytes) : undefined
+    } catch { return undefined }
   }
   const opened = (did: string) => once(`account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
-    try { return await reader.resolveDid(did, guard) } catch { return { problem: `Not read: ${did} could not be resolved.` } }
+    try {
+      const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
+      return got === LATE ? { problem: `Not read: the board's time to read ran out.` } : got
+    } catch { return { problem: `Not read: ${did} could not be resolved.` } }
   })
   const didOfHandle = (handle: string) => once(`handle ${handle}`, async () => { const t = (await text(`https://${handle}/.well-known/atproto-did`, PROOF_BYTES_MAX))?.trim(); return t && DID_SAID.test(t) ? t : undefined })
   // the handle its DID document gives first, kept only where the handle's own file names the DID back
@@ -155,7 +171,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const at = await opened(did)
     if ('problem' in at) return { problem: at.problem }
     try {
-      const got = await reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, opts(maxBytes))
+      const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes, signal }))
+      if (got === LATE) return { problem: 'Not read: the board\'s time to read ran out.' }
       if ('problem' in got) return { problem: got.problem }
       return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
     } catch { return { problem: 'Not read: its server could not be read.' } }
@@ -182,7 +199,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   })
   const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
     const name = drawn(value.name), site = publicSite(value.url)
-    return name && site ? { uri, did, url: keptAddress(site.href), name: cut(name, NAME_MAX), labelled: labelled(value.labels), quiet: isObj(value.preferences) && value.preferences.showInDiscover === false } : undefined
+    return name && site ? { uri, did, url: keptAddress(site.href), name, labelled: labelled(value.labels), quiet: isObj(value.preferences) && value.preferences.showInDiscover === false } : undefined
   }
   const publication = (uri: string) => once(`publication ${uri}`, async (): Promise<Pub | undefined> => {
     const m = AT.exec(uri)
@@ -223,7 +240,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
 
   const dated: { r: Listed & { did: string }; title: string; published: string }[] = []
   for (const r of found.values()) {
-    const published = when(r.value.publishedAt), named = drawn(r.value.title), title = named !== undefined ? cut(named, TITLE_MAX) : undefined
+    const published = when(r.value.publishedAt), title = drawn(r.value.title)
     if (labelled(r.value.labels)) left.labelled++
     else if (!published || Date.parse(published) > deps.now) left.undated++
     else if (!title) left.untitled++
@@ -258,7 +275,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const href = addressOf(base, r.value.path)
     if (!href) { left.unaddressed++; continue }
     const description = drawn(r.value.description), tags = tagsOf(r.value.tags), handle = await handleOf(r.did)
-    const post: Omit<Post, 'verified'> = { uri: r.uri, title, ...(description ? { description: cut(description) } : {}), published, ...(tags ? { tags } : {}), href, from, ...(handle ? { handle } : {}) }
+    const post: Omit<Post, 'verified'> = { uri: r.uri, title, ...(description ? { description } : {}), published, ...(tags ? { tags } : {}), href, from, ...(handle ? { handle } : {}) }
+    // F1: the names check and the amount rule read the whole title, description and name as read; the cut comes after
     const refused = check(post)
     if (refused) { left[refused]++; continue }
     // verified by its publication's well-known file, else by its own page, read once, as many as the board draws (ruling 4 ii).
@@ -269,7 +287,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     // its own page vouches only as read from its canonical address: the engine's own, with no query and no fragment, so a
     // page that echoes what it is asked cannot be made to vouch (p7C's read, S1)
     else if (pagesRead < spec.limit && !/[?#]/.test(href)) { pagesRead++; verified = tiesBack(await text(href, PAGE_BYTES_MAX), r.uri) }
-    posts.push({ ...post, verified })
+    posts.push({ ...post, title: cut(title, TITLE_MAX), ...(description ? { description: cut(description) } : {}), ...(from !== undefined ? { from: cut(from, NAME_MAX) } : {}), verified })
   }
   return { posts, left, stopped }
 }
@@ -279,13 +297,62 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
  *  first, so text a page echoes or carries for a script never counts (p7C's read, S1). */
 export function tiesBack(page: string | undefined, uri: string): boolean {
   if (page === undefined) return false
-  const end = page.search(/<\/head\s*>|<body[\s>]/i)
-  if (end < 0) return false
-  const head = page.slice(0, end).replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<(script|style|template|noscript|textarea|title)\b[\s\S]*?(<\/\1\s*>|$)/gi, '')
-  const attr = (tag: string, name: string) => { const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag); return m ? (m[1] ?? m[2] ?? m[3] ?? '').trim() : undefined }
-  for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
-    const rel = attr(tag, 'rel')?.toLowerCase().split(/\s+/) ?? []
-    if (rel.includes('site.standard.document') && attr(tag, 'href') === uri) return true
+  const tags = headTags(page)
+  return tags !== undefined && tags.some(t => t.name === 'link' && (t.attrs.get('rel') ?? '').toLowerCase().split(/\s+/).includes('site.standard.document') && t.attrs.get('href') === uri)
+}
+
+/** The elements of a page's head, parsed as elements (p7C's last pass, F2): a tag's attributes read to their closing
+ *  quote, so text inside another tag's attribute is never a tag; comments, bogus comments (`<!…>`, `<?…>`) and the raw
+ *  text of script, style, template, noscript, textarea and title are passed over. Undefined where the head never ends (no
+ *  `</head>` and no `<body>`): such a page vouches for nothing. */
+const RAW_TEXT = new Set(['script', 'style', 'template', 'noscript', 'textarea', 'title'])
+export function headTags(page: string): { name: string; attrs: Map<string, string> }[] | undefined {
+  const out: { name: string; attrs: Map<string, string> }[] = [], n = page.length
+  let i = 0
+  while (i < n) {
+    const lt = page.indexOf('<', i)
+    if (lt < 0) return undefined
+    if (page.startsWith('<!--', lt)) { const e = page.indexOf('-->', lt + 4); if (e < 0) return undefined; i = e + 3; continue }
+    const c = page[lt + 1]
+    if (c === '!' || c === '?') { const e = page.indexOf('>', lt); if (e < 0) return undefined; i = e + 1; continue }
+    if (c === '/') {
+      const m = /^<\/([a-zA-Z][a-zA-Z0-9-]*)/.exec(page.slice(lt, lt + 64))
+      if (m && m[1]!.toLowerCase() === 'head') return out
+      const e = page.indexOf('>', lt); if (e < 0) return undefined; i = e + 1; continue
+    }
+    const m = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(page.slice(lt, lt + 64))
+    if (!m) { i = lt + 1; continue }
+    const name = m[1]!.toLowerCase(), attrs = new Map<string, string>()
+    let j = lt + m[0].length
+    for (;;) {
+      while (j < n && /[\s/]/.test(page[j]!)) j++
+      if (j >= n) return undefined
+      if (page[j] === '>') { j++; break }
+      const a = /^[^\s/>=]+/.exec(page.slice(j, j + 256))
+      if (!a) { j++; continue }
+      const key = a[0].toLowerCase()
+      j += a[0].length
+      while (j < n && /\s/.test(page[j]!)) j++
+      let value = ''
+      if (page[j] === '=') {
+        j++
+        while (j < n && /\s/.test(page[j]!)) j++
+        const q = page[j]
+        if (q === '"' || q === "'") { const e = page.indexOf(q, j + 1); if (e < 0) return undefined; value = page.slice(j + 1, e); j = e + 1 }
+        else { const v = /^[^\s>]*/.exec(page.slice(j))![0]; value = v; j += v.length }
+      }
+      if (!attrs.has(key)) attrs.set(key, value.trim())
+    }
+    if (name === 'body') return out
+    out.push({ name, attrs })
+    if (RAW_TEXT.has(name)) {
+      const close = new RegExp(`</${name}[\\s>/]`, 'i').exec(page.slice(j))
+      if (!close) return undefined
+      const e = page.indexOf('>', j + close.index); if (e < 0) return undefined
+      i = e + 1
+      continue
+    }
+    i = j
   }
-  return false
+  return undefined
 }
