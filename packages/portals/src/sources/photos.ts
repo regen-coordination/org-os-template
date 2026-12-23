@@ -29,7 +29,8 @@
  *  A photo without alt is drawn with its gallery's title as its alt.
  *  Left out and counted, never named: a gallery that carries any self-label (the whole gallery); one whose facets mention
  *  an account; one with no title, or whose `createdAt` is to come or not a date; one whose whole title or description the
- *  check it is handed refuses (the names list; the amount rule); a photo whose whole alt the names list refuses; a photo
+ *  check it is handed refuses (the names list; the amount rule); a photo whose whole alt the check refuses (the names list;
+ *  the amount rule, p7D's THREE LEADS ON 0.4.8); a photo
  *  with a self-label, or not as its type says (no picture, no aspect ratio), or that cannot be read. The cuts for display
  *  (TITLE_MAX, DESCRIPTION_MAX, ALT_MAX) come only after the check passed the whole words (p7D's F1, every board). */
 import type { PhotosSpec } from '../shape.ts'
@@ -67,7 +68,7 @@ export interface Gallery {
 /** Why a gallery is left out, each counted. */
 export type GalleryLeftOut = 'labelled' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount' | 'late'
 /** Why a photo of a gallery drawn is left out, or not drawn, each counted. */
-export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'unread' | 'unkept' | 'noPictures' | 'stop' | 'late'
+export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'amount' | 'unread' | 'unkept' | 'noPictures' | 'stop' | 'late'
 /** What one board read: the galleries it draws, in the file's order, what it left out, and whether an account held more
  *  gallery items than read. */
 export interface Photos { galleries: Gallery[]; left: Record<GalleryLeftOut, number>; photos: Record<PhotoLeftOut, number>; stopped: boolean }
@@ -135,6 +136,7 @@ export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: 
   if (photos.elsewhere) out.push(photosSaid(photos.elsewhere, 'it is on another account', 'they are on another account'))
   if (photos.labelled) out.push(photosSaid(photos.labelled, 'it carries a self-label', 'they carry a self-label'))
   if (photos.named) out.push(photosSaid(photos.named, 'the name check refused its alt text', 'the name check refused their alt text'))
+  if (photos.amount) out.push(photosSaid(photos.amount, 'its alt text states an amount of money', 'their alt text states an amount of money'))
   if (photos.unread) out.push(photosSaid(photos.unread, 'it could not be read, or is not as its type says', 'they could not be read, or are not as their type says'))
   if (photos.late) out.push(photosSaid(photos.late, LATE_SAID, LATE_SAID))
   if (photos.unkept) out.push(notDrawn(photos.unkept, 'it could not be read, is too big, or is not a png, jpeg, webp, gif or avif', 'they could not be read, are too big, or are not a png, jpeg, webp, gif or avif'))
@@ -151,7 +153,7 @@ type Listed = { uri: string; value: Record<string, unknown> }
 export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, raw: PhotosRaw) => 'named' | 'amount' | null): Promise<Photos> {
   const { reader, guard } = deps
   const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0, late: 0 }
-  const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
+  const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, amount: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
   // the show rule decides what is read, type by type; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw
   if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false } }
@@ -279,7 +281,9 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
           const blob = blobOf(p.photo), ratio = isObj(p.aspectRatio) ? { width: side(p.aspectRatio.width), height: side(p.aspectRatio.height) } : undefined
           if (!blob || !ratio?.width || !ratio.height) { photos.unread++; see = true; continue }
           const own = drawn(p.alt), rawAlt = typeof p.alt === 'string' && p.alt.trim() !== '' ? p.alt : undefined
-          if ((own || rawAlt) && check({ alts: own ? [own] : [] }, { alts: rawAlt ? [rawAlt] : [] })) { photos.named++; see = true; continue }
+          // the names list and the amount rule on its whole alt, as drawn and as written (p7D, THREE LEADS ON 0.4.8)
+          const why = own || rawAlt ? check({ alts: own ? [own] : [] }, { alts: rawAlt ? [rawAlt] : [] }) : null
+          if (why) { photos[why]++; see = true; continue }
           // a photo with no alt takes its gallery's title, which the check read whole above (p7D's condition)
           const alt = cut(own ?? title, ALT_MAX)
           if (!deps.picture) { photos.noPictures++; kept++; see = true; continue }
