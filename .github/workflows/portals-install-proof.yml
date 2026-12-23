@@ -166,6 +166,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: "Night line 5: the invented snapshot aged 30 days, then stamped with this run's day (readAt alone; both sides read this one file)"
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          python3 -I "$F/stamp-readat.py" --age-days 30 "$F/net/snapshot/snapshot.json"
+          python3 -I "$F/stamp-readat.py" "$F/net/snapshot/snapshot.json"
+
       - name: Install the checkout (root, engine, Hub)
         run: |
           npm ci --no-audit --no-fund
