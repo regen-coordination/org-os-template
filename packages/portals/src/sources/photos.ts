@@ -8,6 +8,9 @@
  *  no photo is read. A page calls the board "Photos".
  *
  *  What it reads, through the account reader it is handed (guarded: public https only, no redirect, a size cap, a deadline):
+ *  - first, the profile of each account a gallery is on (M1, the profile check every board uses, guards/profile.ts): one
+ *    that asks not to be shown to people who are not signed in (`!no-unauthenticated`), or that cannot be read, gives none
+ *    of that account's galleries, said by each gallery's place; only no profile at all is no such ask;
  *  - each gallery named, by getRecord on its own account (its DID is in its address);
  *  - that account's gallery items, by listRecords, once a build, at most READS_MAX records: kept where `gallery` is the
  *    gallery's address and `item` a photo on that same account; one on another account is left out, counted, never read.
@@ -35,6 +38,7 @@ import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type Accou
 import { PREVIEW_TYPES } from './datasets.ts'
 import { drawn } from './guards/drawn.ts'
 import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
+import { profileBars } from './guards/profile.ts'
 
 export type { PhotosSpec }
 export const GALLERY = 'social.grain.gallery', PHOTO = 'social.grain.photo', ITEM = 'social.grain.gallery.item'
@@ -175,6 +179,13 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
       return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
     } catch { return { problem: 'Not read: its server could not be read.' } }
   }
+  // M1 (p7D, "FOUR RULINGS" (C)): the profile of the account a gallery is read from, asked before anything of it is read,
+  // by the one check every board uses (guards/profile.ts), through this board's reader and minute
+  const profileOf = (did: string, pds: string) => once(`photos profile ${did}`, () => profileBars(did, async (method, query) => {
+    const got = await within(signal => reader.json(`${pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+    if (got === LATE || 'problem' in got) return got
+    return 'json' in got ? { json: got.json } : { problem: 'Not read: its server did not answer JSON.' }
+  }))
   // one record, by its address: its value, only where the server answered for that very record
   const record = (did: string, collection: string, rkey: string) => once(`photos record ${did} ${collection} ${rkey}`, async (): Promise<{ value: Record<string, unknown> } | { problem: string }> => {
     const got = await ask(did, 'com.atproto.repo.getRecord', { repo: did, collection, rkey })
@@ -211,6 +222,13 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     const m = ADDRESS.exec(uri)
     if (!m || m[2] !== GALLERY || !TID.test(m[3]!)) { deps.say?.(`${place} is not read: it is not a gallery's at:// address`); continue }
     const did = m[1]!, rkey = m[3]!
+    const account = await opened(did)
+    if ('problem' in account) { if (account.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(account.problem)}`); continue }
+    // M1: a profile that asks not to be shown to people who are not signed in, or that cannot be read, gives none of the
+    // account's galleries; only no profile at all is no such ask
+    const barred = await profileOf(did, account.pds)
+    if (barred === 'late') { left.late++; deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
+    if (barred) { deps.say?.(`${place} is not read: ${barred === 'hidden' ? 'its account\'s profile asks not to be shown to people who are not signed in' : 'its account\'s profile could not be read'}`); continue }
     const got = await record(did, GALLERY, rkey)
     if ('problem' in got) { if (got.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(got.problem)}`); continue }
     // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read
