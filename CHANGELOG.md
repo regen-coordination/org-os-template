@@ -46,6 +46,13 @@ draw the three; the engine asks it for each before reading it and admits nothing
   behave as before, but for a profile read the minute ran out on (below).
 - **Members' portals** read it as a public board; `layer: member` is refused on it. The README says that pictures may
   show people, and that a public page shows a gallery only because the group's file named it.
+- **A gallery is held to News's mention rule, the same module.** A gallery with more than 100 facets is left out, and so
+  is one whose facets link to another account's profile or post on bsky.app, or to an `at://` address of another
+  account: each counted, never named. Links to the gallery's own account, by its DID or a handle that names it back, stay.
+- **A gallery not reached in time is said once by its place, never counted** as a gallery left out.
+- **Known:** a gallery the file names is shown whoever made it: the group answers for what its file names.
+- **Known:** a place written in a gallery's title or description, or in a photo's alt text, is drawn as written; only
+  the names check and the amount rule read those words.
 
 A Books board: a group's own books on Bookhive, `buzz.bookhive.book`, read from the portal's own account only. The show
 rule at ^0.5.0 admits the type; the engine asks it before reading.
@@ -68,12 +75,19 @@ rule at ^0.5.0 admits the type; the engine asks it before reading.
   the names list or state an amount, read as drawn and as written, before the title is cut at 120 characters. A build
   without a names list is refused.
 - **Members' portals** read it as a public board; `layer: member` is refused on it.
+- **Known:** a book's cover is whatever picture the group's own account put on the book, cleaned of its metadata.
 
 Across the boards, and the record command:
 
 - **A profile read the board's minute ran out on is said as late,** in one wording on every board ("the board's time to
   read ran out"), and nothing of that account is drawn. Writing and News said it as a profile that "could not be read";
   now they say it as late, once, by the account's place; it is not counted as a post left out, since none was read.
+- **One mentions guard for News and Photos.** The rule that leaves out a post with too many facets, or one that mentions
+  or links to another account, is one module both boards use; News behaves as before.
+- **A profile whose labels are not as their type says is one that could not be read,** and nothing of that account is
+  drawn, on every board: read as strictly as a record's own labels are.
+- **A board whose minute ends in the middle of a list says its time ran out,** never that the account holds more than
+  was read (Photos, Books); Writing and News never say it then either.
 - **A book dated in the future is undated:** it goes after the dated books, as one with no date does, so a date to come
   cannot put a book first. In a build, the future is what comes after the build's own day.
 - **`portals record` leaves no temp file** beside the portal's file when writing it fails.

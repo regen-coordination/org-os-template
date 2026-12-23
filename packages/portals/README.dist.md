@@ -236,8 +236,9 @@ many of the names lead to it. No starter has a writing board: a group writes the
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
-  holds none. Any other failure to read it counts as "cannot be read". Where the board's minute runs out on that
-  read, nothing of the account is drawn either, and the build says the board's time to read ran out.
+  holds none. Any other failure to read it counts as "cannot be read", and so does a profile whose labels are not as
+  their type says. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
+  says the board's time to read ran out.
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
@@ -310,8 +311,9 @@ these two lines into its file.
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
-  holds none. Any other failure to read it counts as "cannot be read". Where the board's minute runs out on that
-  read, nothing of the account is drawn either, and the build says the board's time to read ran out.
+  holds none. Any other failure to read it counts as "cannot be read", and so does a profile whose labels are not as
+  their type says. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
+  says the board's time to read ran out.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account, or links
   to another account's profile or post (`bsky.app/profile/…`, or an `at://` address not its own) (it names somebody
   else); a post with more than 100 links, mentions and tags (more than a page reads, so never drawn with its tail
@@ -347,8 +349,11 @@ its file.
 
 - **Pictures may show people.** A public page shows a gallery only because the group's file named it: name only
   galleries the group may show, of people who agreed to be shown.
+- **Known:** a gallery the file names is shown whoever made it, on the group's account or another's: the group answers
+  for what its file names.
 - **What it reads.** Each gallery's record, on its own account; that account's gallery items (at most 1,000; where it
-  holds more, the board says its photos were found among those read), kept where they name the gallery and a photo on
+  holds more, the board says its photos were found among those read; where the board's minute ends in the middle of
+  them, it says its time to read ran out, never that the account holds more), kept where they name the gallery and a photo on
   that same account, in order by their position and then by when they were made; and each photo's record, until the
   gallery draws `perGallery`. An item that points to another account's photo is left out and counted, and that photo is
   never read. The show rule decides, type by type, whether galleries, photos and items are read at all.
@@ -372,10 +377,13 @@ its file.
   who are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's galleries is drawn, and the
   build says so by each gallery's place in the list. An account with no profile record is read as any other: one whose
   profile read answers that the record is not there, and whose own list of collections holds none. Any other failure to
-  read it counts as "cannot be read". Where the board's minute runs out on that read, nothing of that account is drawn
-  either, and the build says the board's time to read ran out.
-- **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery whose facets
-  mention an account; a gallery with no title, or whose date is to come or is not a date; a gallery whose title or
+  read it counts as "cannot be read", and so does a profile whose labels are not as their type says. Where the board's
+  minute runs out on that read, nothing of that account is drawn either, and the build says the board's time to read ran
+  out.
+- **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery the mention
+  rule leaves out, the same rule as a News board's: more than 100 facets, a facet that mentions an account, or one that
+  links to another account's profile or post on `bsky.app` or to an `at://` address of another account (links to the
+  gallery's own account, by its DID or a handle that names it back, stay); a gallery with no title, or whose date is to come or is not a date; a gallery whose title or
   description holds a name on the names list or states an amount; a photo whose alt text holds a name on the list or
   states an amount; a photo that carries a self-label, or is not as its type says. The check reads the whole title,
   description and alt text, each as drawn (whitespace made one space, turning marks taken out) and as the record writes
@@ -383,8 +391,11 @@ its file.
   (`statesAmountInText`, in overlapping windows, so a long description is read, not refused for its length). A title is
   drawn up to 100 characters, a description and an alt text up to 1,000, cut only after the check passes. The build says
   how many, and why, never which. A gallery that cannot be read is said by its place in the list, and the rest is drawn.
-- **Time.** A board's reads together take at most a minute, each read stopped at it; past it nothing more is read, and
-  the build says how many galleries and photos were left out for it.
+- **Time.** A board's reads together take at most a minute, each read stopped at it; past it nothing more is read. A
+  gallery not reached is said once by its place in the list, never counted; the build says how many photos were left
+  out for it.
+- **Known:** a place written in a gallery's title or description, or in a photo's alt text, is drawn as written: only
+  the names check and the amount rule read those words.
 - **Only this board draws them.** An account board may not name `social.grain.gallery`, `social.grain.photo` or
   `social.grain.gallery.item` as its collection.
 - A members' portal draws a photos board as a public one; a photos board is never a members' board (`layer: member` is
@@ -409,7 +420,8 @@ lines into its file.
   carries the label asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read,
   nothing is drawn, and the build says so; an account with no profile record is read as any other; where the board's
   minute runs out on that read, nothing is drawn, and the build says its time to read ran out. Then the account's
-  books (at most 1,000; where it holds more, the board says the newest of those read are drawn), the newest by when each
+  books (at most 1,000; where it holds more, the board says the newest of those read are drawn; where the board's
+  minute ends in the middle of them, it says its time to read ran out, never that the account holds more), the newest by when each
   was added (`createdAt`) first, up to `limit`. A book with no such day, or with a day still to come (after the day of
   the build), goes after those with one, so a date to come cannot put a book first. The show rule decides whether books
   are read at all. Fields a record carries that its type does not declare are passed over.
@@ -424,6 +436,7 @@ lines into its file.
   copies is. One that cannot be read, is larger, is of another kind or cannot be cleaned is not drawn, and counted: the
   book is drawn without it. The covers count toward the page's 24 MB of pictures, with its photos boards'. Only a build
   that writes files carries pictures.
+- **Known:** a book's cover is whatever picture the group's own account put on the book, cleaned of its metadata.
 - **Left out, counted, never named:** a book marked abandoned (always); a book whose status the file's `status` does
   not list; a book with no title, authors or Bookhive id; a book that carries a self-label; a book whose title or authors
   hold a name on the names list (an author's name is the book's citation, and the list still applies) or state an
