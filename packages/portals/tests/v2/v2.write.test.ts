@@ -28,6 +28,8 @@ const SOURCE: Record<string, SourceSpec[]> = {
   writing: [{ writing: { publications: [`at://${DID}/site.standard.publication/3mabcdefghijk`], accounts: [DID, 'someone.example'], limit: 12 } }, { writing: { accounts: [DID], limit: 4 } }, { writing: { publications: [`at://${DID}/site.standard.publication/3mabcdefghijk`], limit: 50 } }],
   // a news board (0.4.8): one to five accounts, by DID or handle, and how many posts
   news: [{ news: { accounts: [DID, 'someone.example'], limit: 10 } }, { news: { accounts: [DID], limit: 30 } }],
+  // a photos board (0.4.9): one to six galleries by their at:// addresses, and how many photos of each
+  photos: [{ photos: { galleries: [`at://${DID}/social.grain.gallery/3mabcdefghijk`], perGallery: 12 } }, { photos: { galleries: [`at://${DID}/social.grain.gallery/3mabcdefghijk`, `at://${DID}/social.grain.gallery/3mabcdefghijl`], perGallery: 24 } }],
 }
 const HARD = ['yes', 'no', 'on', 'null', '~', 'true', '0', '1_000', '0b11', '0o17', '1e3', '.inf', '2026-11-20', '2026-11-20T10:00:00Z', '12:30:45', '=', '<<', '- a', '? a', 'a: b', 'a #b', '#', '&a', '*a', '!a', '!!js/function x', '%YAML', '---', '...', '"', "'", '\\', '\\n', 'a\nb', 'a\n\n  b\n', 'tab\there', ' edges ', '{{name}}', '${x}', '<b>x</b>', '</script>', 'ação — “x” ’', '🌱', ' ', 'x'.repeat(5000), '[a, b]', '{ a: b }', '|', '>', '`']
 
