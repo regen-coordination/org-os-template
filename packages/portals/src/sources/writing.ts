@@ -26,16 +26,21 @@
  *  none, no title, no address, and what the check it is handed refuses (the names list, the amount rule). */
 import { keptAddress, PUBLICATION, PUBLICATION_URI, wellKnownPlace } from '../discover.ts'
 import { HANDLE, type WritingSpec } from '../shape.ts'
-import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
+import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
+import { drawn } from './guards/drawn.ts'
+import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
+import { profileBars as profileCheck } from './guards/profile.ts'
 
 export const DOCUMENT = 'site.standard.document'
 /** How long a post's description is drawn, cut to it; the tags drawn; the most bytes a well-known file, a handle's file and a
  *  post's own page may weigh; the most publications one board reads. */
 export const DESCRIPTION_MAX = 280, TITLE_MAX = 120, NAME_MAX = 60, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
-/** The time one board's reads may take, all of them together (p7D's n3): past it nothing more is read, and what is left is
- *  counted. Each read's own deadline is what is left of this (p7C's last pass, F3), so it is a hard stop. */
-export const BOARD_READ_MS = 60_000
+/** The time one board's reads may take, all of them together (p7D's n3), and its hard stop (p7C's last pass, F3): the
+ *  board's minute, one module for every board (guards/minute.ts). */
+export { BOARD_READ_MS }
+/** The profile check (M1), one module for every board (guards/profile.ts). */
+export { PROFILE, NOT_SIGNED_IN, noProfileIn, hidesFromLoggedOut } from './guards/profile.ts'
 
 /** One post as a board may draw it, once the check passed it: nothing else of its record. */
 export interface Post {
@@ -73,12 +78,6 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 const DID_SAID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
 const AT = /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([a-z][a-z0-9.-]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-/** A string as drawn: without what turns or hides what is around it, its spaces one, and something seen in it. */
-const drawn = (v: unknown): string | undefined => {
-  if (typeof v !== 'string') return undefined
-  const s = withoutReorders(v).replace(/\s+/g, ' ').trim()
-  return s !== '' && withoutUnseen(s).trim() !== '' ? s : undefined
-}
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
 /** An address a page may link and read: https, a name and not a number, no port and no login. */
 function publicSite(v: unknown): URL | undefined {
@@ -91,17 +90,6 @@ function addressOf(base: string, path: unknown): string | undefined {
   const p = path.trim(), href = `${keptAddress(base)}${p.startsWith('/') ? '' : '/'}${p}`, u = publicSite(href)
   return u && u.host === new URL(base).host ? href : undefined
 }
-/** The profile an account keeps, and the self-label on it that asks not to be shown to people who are not signed in (M1). */
-export const PROFILE = 'app.bsky.actor.profile', NOT_SIGNED_IN = '!no-unauthenticated'
-/** Whether an account's description (com.atproto.repo.describeRepo) says it holds no profile: its collections are a list
- *  of strings and the profile's is not among them. Anything else is not that. */
-export function noProfileIn(body: unknown): boolean {
-  const c = body && typeof body === 'object' ? (body as { collections?: unknown }).collections : undefined
-  return Array.isArray(c) && c.every(x => typeof x === 'string') && !c.includes(PROFILE)
-}
-
-export const hidesFromLoggedOut = (value: unknown): boolean =>
-  isObj(value) && isObj(value.labels) && Array.isArray(value.labels.values) && value.labels.values.some(l => isObj(l) && l.val === NOT_SIGNED_IN)
 /** Whether a record carries a self-label: any `labels` but an empty list of them. */
 const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
 /** Cut to `max` characters, the last an ellipsis, as other boards cut (0.4.7: a description at 280, a title at 120, a
@@ -138,20 +126,9 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   const { reader, guard } = deps
   // n1: the show rule decides what is read, collection by collection; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw, documents = may(DOCUMENT), publications = may(PUBLICATION)
-  // n3: one deadline over every read of the board
-  const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
-  const late = () => clock() - started >= budget
-  // F3: a hard stop: each read's own deadline is what is left of the board's, so the board never runs past it by more
-  // than the moment a read takes to stop
-  const LATE = Symbol('late')
-  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
-    const ms = budget - (clock() - started)
-    if (ms <= 0) return LATE
-    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
-    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
-  }
+  // n3: one deadline over every read of the board; F3: a hard stop, each read's own deadline what is left of the board's
+  // (the board's minute, guards/minute.ts)
+  const { late, within } = boardMinute({ budgetMs: deps.budgetMs, clock: deps.clock, signal: guard.signal })
   const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0, unlisted: 0, late: 0 }
   if (!documents) { deps.say?.(`the show rule lists no ${DOCUMENT}: nothing is read`); return { posts: [], left, stopped: false } }
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
@@ -194,14 +171,11 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // who are not signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no
   // such ask: the read answers 400 and the account, described, holds no profile collection (the reader does not keep the
   // error's name, so the account's own list of collections says it); any other answer is "could not be read".
+  // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
+  // minute, and a minute that ran out is "could not be read" here, as before.
   const profileBars = (did: string) => once(`profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
-    const got = await ask(did, 'com.atproto.repo.getRecord', { repo: did, collection: PROFILE, rkey: 'self' }, ANSWER_BYTES_MAX)
-    if ('problem' in got) {
-      if (got.status !== 400) return 'unread'
-      const repo = await ask(did, 'com.atproto.repo.describeRepo', { repo: did }, ANSWER_BYTES_MAX)
-      return 'problem' in repo || !noProfileIn(repo.body) ? 'unread' : undefined
-    }
-    return hidesFromLoggedOut(got.body.value) ? 'hidden' : undefined
+    const bar = await profileCheck(did, async (method, query) => { const got = await ask(did, method, query, ANSWER_BYTES_MAX); return 'problem' in got ? got : { json: got.body } })
+    return bar === 'late' ? 'unread' : bar
   })
   // every page of one kind, up to `max`: the records, and whether the account holds more
   const listed = (did: string, collection: string, max: number) => once(`list ${did} ${collection} ${max}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
