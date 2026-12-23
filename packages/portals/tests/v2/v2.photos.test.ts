@@ -611,3 +611,38 @@ describe('the amount rule: the description in windows, and each alt', () => {
     expect(said).toContain('board 1: 1 photo is left out: its alt text states an amount of money')
   })
 })
+
+/** p7D, "FOUR RULINGS" (C): S3 on Photos' 1 MB path. A photo may weigh up to 1 MB, past the 512 KB a dataset's picture or
+ *  a post's may; it comes out of a build through the same cleaner (pictureClean.ts, through siteCore's picturesOver), with
+ *  its metadata gone, named by the hash of the cleaned bytes. The JPEG is made here byte by byte, as in
+ *  v2.pictureclean.test.ts: SOI, JFIF, an EXIF APP1 with GPS tags, tables, a frame, a scan whose entropy data is padded
+ *  past 512 KB with plain bytes (no 0xFF), EOI. */
+describe('S3 on the 1 MB path: a large GPS-tagged JPEG comes out cleaned', () => {
+  const b = (...parts: (number[] | Uint8Array | string)[]) => Uint8Array.from(parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : [...p])))
+  const be16 = (n: number) => [n >> 8, n & 255]
+  const seg = (marker: number, body: Uint8Array) => b([0xff, marker], be16(body.length + 2), body)
+  const has = (hay: Uint8Array, needle: string) => Buffer.from(hay).includes(Buffer.from(needle, 'latin1'))
+  it('a photo over 512 KB, its record\'s size honest: written without its GPS tag, byte-checked, named by the cleaned bytes\' hash', async () => {
+    const JFIF = seg(0xe0, b('JFIF\0', [1, 1, 0, 0, 1, 0, 1, 0, 0]))
+    const EXIF = seg(0xe1, b('Exif\0\0', 'MM\0*', [0, 0, 0, 8], 'GPSLatitude 12.3456 N GPSLongitude 65.4321 W'))
+    const TABLES = b(seg(0xdb, b([0], new Array(64).fill(1))), seg(0xc4, b([0], new Array(16).fill(0))))
+    const FRAME = seg(0xc0, b([8], be16(1), be16(1), [1, 1, 0x11, 0]))
+    const SCAN = seg(0xda, b([1, 1, 0, 0, 0x3f, 0]))
+    const DATA = new Uint8Array(600 * 1024).fill(0x12)
+    const photo = b([0xff, 0xd8], JFIF, EXIF, TABLES, FRAME, SCAN, DATA, [0xff, 0xd9])
+    const cleaned = b([0xff, 0xd8], JFIF, TABLES, FRAME, SCAN, DATA, [0xff, 0xd9])
+    expect(photo.length).toBeGreaterThan(512 * 1024); expect(photo.length).toBeLessThanOrEqual(MiB)
+    const w = new World(), g = w.gallery(GROUP, 'Rock pools at noon'), big = w.photo(GROUP, { alt: 'The pools at noon', bytes: photo, mimeType: 'image/jpeg' })
+    w.item(GROUP, g, big.uri, 0)
+    const s = w.standIn(), pics = withPictures(s), files = new Map<string, Uint8Array>()
+    const { b: board } = await built(s, file(galleries(g)), { picture: pics.picture! })
+    pics.write({ write: (path: string, bytes: Uint8Array) => { files.set(path, bytes) } } as never)
+    const path = `previews/${sha(cleaned)}.jpg`
+    expect(board!.items[0]!.pictures).toEqual([{ src: path, alt: 'The pools at noon', width: 4, height: 3 }])
+    expect([...files.keys()]).toEqual([`site/${path}`])
+    const out = files.get(`site/${path}`)!
+    expect(Buffer.from(out).equals(Buffer.from(cleaned))).toBe(true)
+    for (const never of ['GPS', 'Exif', '12.3456']) expect(has(out, never), never).toBe(false)
+    expect(sha(out)).not.toBe(sha(photo))
+  })
+})
