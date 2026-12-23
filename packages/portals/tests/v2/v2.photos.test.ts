@@ -493,7 +493,7 @@ describe('the board\'s minute is a hard stop', () => {
 describe('M1: the profile of each account a gallery is read from', () => {
   const HIDDEN = { displayName: 'Tide pools', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] } }
   const url = (i: string | URL | Request) => new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
-  const isProfileRead = (u: URL) => u.pathname === '/xrpc/com.atproto.repo.getRecord' && u.searchParams.get('collection') === PROFILE
+  const isProfileRead = (u: URL) => u.pathname === '/xrpc/com.atproto.repo.getRecord' && u.searchParams.get('collection') === PROFILE && u.searchParams.get('repo') === GROUP
   const answering = (s: Net, answer: (u: URL) => Response | undefined): Net => ({ ...s, f: (async (i: string | URL | Request, init?: RequestInit) => { const r = answer(url(i)); if (!r) return s.f(i, init); s.asked.push(url(i).href); return r }) as typeof s.f })
   const ofGroup = (s: Net) => s.asked.filter(a => { const q = new URL(a).searchParams; return (q.get('repo') === GROUP || q.get('did') === GROUP) && q.get('collection') !== PROFILE && !a.includes('describeRepo') })
 
