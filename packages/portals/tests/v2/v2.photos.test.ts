@@ -520,6 +520,9 @@ describe('M1: the profile of each account a gallery is read from', () => {
   it.each([
     ['a profile read that fails (502)', false, (u: URL) => isProfileRead(u) ? new Response('down', { status: 502 }) : undefined],
     ['a 400 whose describeRepo lists the profile collection', true, (u: URL) => isProfileRead(u) ? Response.json({ error: 'InvalidRequest' }, { status: 400 }) : undefined],
+    // p7D, "THE LEFTOVERS RULED" (i): the shared profile guard fails closed
+    ['a profile answer whose value is not an object', false, (u: URL) => isProfileRead(u) ? Response.json({ uri: `at://${GROUP}/${PROFILE}/self`, cid: 'bafyreistandin', value: 'Tide pools' }) : undefined],
+    ['a profile answer whose uri is another account\'s profile', false, (u: URL) => isProfileRead(u) ? Response.json({ uri: `at://${SHORE}/${PROFILE}/self`, cid: 'bafyreistandin', value: { $type: PROFILE } }) : undefined],
   ])('%s: none of the account\'s galleries drawn, said by its place', async (_what, holdsOne, answer) => {
     const w = new World(), a = w.filled(GROUP, 'Ours', 1), b2 = w.filled(SHORE, 'Shown', 1)
     if (holdsOne) w.profile(GROUP, { displayName: 'Tide pools' })

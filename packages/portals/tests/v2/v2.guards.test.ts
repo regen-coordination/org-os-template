@@ -175,13 +175,16 @@ describe('the profile check (M1): hidden, unread, or nothing that bars', () => {
     return { read, asked }
   }
   const GET = 'com.atproto.repo.getRecord', DESCRIBE = 'com.atproto.repo.describeRepo'
+  const SELF = `at://${DID}/${PROFILE}/self`
+  /** A profile answer as a PDS gives it: the record's own uri (the account's profile, rkey self) and its value. */
+  const rec = (value: unknown, uri: unknown = SELF): ProfileRead => ({ json: { uri, cid: 'bafyreiguards', value } })
   it('reads the profile record, rkey self, on the account', async () => {
-    const { read, asked } = reads({ [GET]: { json: { value: { $type: PROFILE } } } })
+    const { read, asked } = reads({ [GET]: rec({ $type: PROFILE }) })
     expect(await profileBars(DID, read)).toBeUndefined()
     expect(asked).toEqual([`${GET} ${new URLSearchParams({ repo: DID, collection: PROFILE, rkey: 'self' })}`])
   })
   it('a profile carrying the self-label !no-unauthenticated: hidden', async () => {
-    const { read } = reads({ [GET]: { json: { value: { $type: PROFILE, labels: { values: [{ val: NOT_SIGNED_IN }] } } } } })
+    const { read } = reads({ [GET]: rec({ $type: PROFILE, labels: { values: [{ val: NOT_SIGNED_IN }] } }) })
     expect(await profileBars(DID, read)).toBe('hidden')
   })
   it.each([
@@ -215,7 +218,7 @@ describe('the profile check (M1): hidden, unread, or nothing that bars', () => {
     ['a label with no value', { values: [{ neg: false }] }],
     ['a string', '!no-unauthenticated'],
   ])('a profile whose labels are %s: unread', async (_what, labels) => {
-    expect(await profileBars(DID, reads({ [GET]: { json: { value: { $type: PROFILE, labels } } } }).read)).toBe('unread')
+    expect(await profileBars(DID, reads({ [GET]: rec({ $type: PROFILE, labels }) }).read)).toBe('unread')
   })
   it.each([
     ['no labels', undefined],
@@ -223,7 +226,23 @@ describe('the profile check (M1): hidden, unread, or nothing that bars', () => {
     ['an empty list of them', { $type: 'com.atproto.label.defs#selfLabels', values: [] }],
     ['another label', { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] }],
   ])('guard: a profile with %s: nothing bars', async (_what, labels) => {
-    expect(await profileBars(DID, reads({ [GET]: { json: { value: { $type: PROFILE, ...(labels !== undefined ? { labels } : { labels: undefined }) } } } }).read)).toBeUndefined()
+    expect(await profileBars(DID, reads({ [GET]: rec({ $type: PROFILE, ...(labels !== undefined ? { labels } : { labels: undefined }) }) }).read)).toBeUndefined()
+  })
+  // p7D, "0.4.9 AT 40073da6, THE LEFTOVERS RULED" (i): the shared profile guard fails closed, never open. An answer whose
+  // value is not an object, or whose uri is not that account's profile (rkey self), cannot be read: the account is not drawn
+  it.each([
+    ['a value that is a string', rec('!no-unauthenticated')],
+    ['a value that is a list', rec([{ val: NOT_SIGNED_IN }])],
+    ['a value that is null', rec(null)],
+    ['no value at all', { json: { uri: SELF, cid: 'bafyreiguards' } }],
+    ['no uri at all', { json: { cid: 'bafyreiguards', value: { $type: PROFILE } } }],
+    ['a uri that is not a string', rec({ $type: PROFILE }, 7)],
+    ['the profile of another account', rec({ $type: PROFILE }, `at://did:plc:someoneelseaaaaaaaaaaaaaa/${PROFILE}/self`)],
+    ['another record of the account', rec({ $type: PROFILE }, `at://${DID}/${PROFILE}/other`)],
+    ['another collection of the account', rec({ $type: PROFILE }, `at://${DID}/app.bsky.feed.post/self`)],
+    ['the profile named by a handle', rec({ $type: PROFILE }, `at://shore.example/${PROFILE}/self`)],
+  ] as [string, ProfileRead][])('a profile answer with %s: unread', async (_what, answer) => {
+    expect(await profileBars(DID, reads({ [GET]: answer }).read)).toBe('unread')
   })
   it('noProfileIn: only a list of strings without the profile\'s collection', () => {
     expect(noProfileIn({ collections: [] })).toBe(true)

@@ -520,6 +520,9 @@ describe('the profile of the portal\'s own account, asked first', () => {
   it.each([
     ['a profile read that fails (502)', false, (u: URL) => isProfileRead(u) ? new Response('down', { status: 502 }) : undefined],
     ['a 400 whose describeRepo lists the profile collection', true, (u: URL) => isProfileRead(u) ? Response.json({ error: 'InvalidRequest' }, { status: 400 }) : undefined],
+    // p7D, "THE LEFTOVERS RULED" (i): the shared profile guard fails closed
+    ['a profile answer whose value is not an object', false, (u: URL) => isProfileRead(u) ? Response.json({ uri: `at://${GROUP}/${PROFILE}/self`, cid: 'bafyreistandin', value: ['Reading circle'] }) : undefined],
+    ['a profile answer whose uri is another record', false, (u: URL) => isProfileRead(u) ? Response.json({ uri: `at://${GROUP}/${PROFILE}/other`, cid: 'bafyreistandin', value: { $type: PROFILE } }) : undefined],
   ])('%s: nothing drawn, said', async (_what, holdsOne, answer) => {
     const { w } = circle()
     if (holdsOne) w.profile(GROUP, { displayName: 'Reading circle' })

@@ -519,6 +519,18 @@ describe('M1: an account that asks not to be shown to logged-out viewers', () =>
     expect(boards.flatMap(b => b.items)).toEqual([])
     expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile could not be read/)
   })
+  // p7D, "0.4.9 AT 40073da6, THE LEFTOVERS RULED" (i): the shared profile guard fails closed
+  it.each([
+    ['whose value is not an object', (did: string) => ({ uri: `at://${did}/${PROFILE}/self`, cid: 'bafyreistandin', value: 'Fern' })],
+    ['whose uri is another account\'s profile', (_did: string) => ({ uri: `at://did:plc:someoneelseaaaaaaaaaaaaaa/${PROFILE}/self`, cid: 'bafyreistandin', value: { $type: PROFILE } })],
+  ])('a profile answer %s: nothing of the account is drawn, said', async (_what, answer) => {
+    const s = standIn({ [FERN]: withProfile(FERN_ACCOUNT(), { ...hiding, value: { ...hiding.value, labels: { ...hiding.value.labels, values: [] } } }) }, FERN_PAGES)
+    const odd = { ...s, f: (async (i: string | URL | Request) => { const u = String(i instanceof Request ? i.url : i); return u.includes('getRecord') && u.includes(encodeURIComponent(PROFILE)) ? new Response(JSON.stringify(answer(FERN)), { status: 200, headers: { 'content-type': 'application/json' } }) : s.f(i) }) as typeof s.f }
+    const { deps: d, said } = deps(odd)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile could not be read/)
+  })
   it('an account with no profile record is drawn as before', async () => {
     const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d } = deps(s)
     const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)

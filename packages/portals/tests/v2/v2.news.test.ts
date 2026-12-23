@@ -528,6 +528,9 @@ describe('the shoulds: a profile read that fails is not "no profile"; a link tha
   it.each([
     ['the profile read answers 400 with another error, and the account holds a profile', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ error: 'InvalidRequest' }, { status: 400 }) : undefined, { $type: 'app.bsky.actor.profile', displayName: 'Harbour', labels: { values: [{ val: '!no-unauthenticated' }] } }],
     ['the profile read answers 400 and the account cannot be described', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ error: 'InternalServerError' }, { status: 400 }) : u.includes('describeRepo') ? new Response('down', { status: 502 }) : undefined, undefined],
+    // p7D, "THE LEFTOVERS RULED" (i): the shared profile guard fails closed
+    ['a profile answer whose value is not an object', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ uri: `at://${HARBOUR}/app.bsky.actor.profile/self`, cid: 'bafyreistandin', value: 'Harbour' }) : undefined, undefined],
+    ['a profile answer whose uri is another account\'s profile', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ uri: 'at://did:plc:someoneelseaaaaaaaaaaaaaa/app.bsky.actor.profile/self', cid: 'bafyreistandin', value: { $type: 'app.bsky.actor.profile' } }) : undefined, undefined],
   ])('%s: nothing of it is drawn, said', async (_what, answer, profile) => {
     const s = standIn({ [HARBOUR]: { ...CREW(), ...(profile ? { profile } : {}) } })
     const odd = { ...s, f: (async (i: string | URL | Request) => answer(url(i)) ?? s.f(i)) as typeof s.f }
