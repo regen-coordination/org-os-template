@@ -231,7 +231,8 @@ many of the names lead to it. No starter has a writing board: a group writes the
 - **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
-  is read as any other.
+  is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
+  holds none. Any other failure to read it counts as "cannot be read".
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
@@ -301,7 +302,8 @@ these two lines into its file.
 - **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
-  is read as any other.
+  is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
+  holds none. Any other failure to read it counts as "cannot be read".
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account, or links
   to another account's profile or post (`bsky.app/profile/…`, or an `at://` address not its own) (it names somebody
   else); a post with more than 100 links, mentions and tags (more than a page reads, so never drawn with its tail

@@ -93,6 +93,13 @@ function addressOf(base: string, path: unknown): string | undefined {
 }
 /** The profile an account keeps, and the self-label on it that asks not to be shown to people who are not signed in (M1). */
 export const PROFILE = 'app.bsky.actor.profile', NOT_SIGNED_IN = '!no-unauthenticated'
+/** Whether an account's description (com.atproto.repo.describeRepo) says it holds no profile: its collections are a list
+ *  of strings and the profile's is not among them. Anything else is not that. */
+export function noProfileIn(body: unknown): boolean {
+  const c = body && typeof body === 'object' ? (body as { collections?: unknown }).collections : undefined
+  return Array.isArray(c) && c.every(x => typeof x === 'string') && !c.includes(PROFILE)
+}
+
 export const hidesFromLoggedOut = (value: unknown): boolean =>
   isObj(value) && isObj(value.labels) && Array.isArray(value.labels.values) && value.labels.values.some(l => isObj(l) && l.val === NOT_SIGNED_IN)
 /** Whether a record carries a self-label: any `labels` but an empty list of them. */
@@ -184,11 +191,16 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     } catch { return { problem: 'Not read: its server could not be read.' } }
   }
   // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read before its posts; one that asks not to be shown to people
-  // who are not signed in, or that cannot be read, gives nothing of the account. No profile record (the server answers that
-  // there is none, a 400) is no such ask.
+  // who are not signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no
+  // such ask: the read answers 400 and the account, described, holds no profile collection (the reader does not keep the
+  // error's name, so the account's own list of collections says it); any other answer is "could not be read".
   const profileBars = (did: string) => once(`profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
     const got = await ask(did, 'com.atproto.repo.getRecord', { repo: did, collection: PROFILE, rkey: 'self' }, ANSWER_BYTES_MAX)
-    if ('problem' in got) return got.status === 400 ? undefined : 'unread'
+    if ('problem' in got) {
+      if (got.status !== 400) return 'unread'
+      const repo = await ask(did, 'com.atproto.repo.describeRepo', { repo: did }, ANSWER_BYTES_MAX)
+      return 'problem' in repo || !noProfileIn(repo.body) ? 'unread' : undefined
+    }
     return hidesFromLoggedOut(got.body.value) ? 'hidden' : undefined
   })
   // every page of one kind, up to `max`: the records, and whether the account holds more

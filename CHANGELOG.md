@@ -19,6 +19,9 @@ it.
   that is not what it says, is not kept, and is counted. The group's own pictures (a written item's `image`) are
   cleaned too; one that cannot be cleaned is not carried, and the build line names its file. A News picture's read sits
   inside the board's minute.
+- **Only a profile that is not there is "no profile".** A profile read that fails otherwise (another error, or an
+  account that cannot be described) is "could not be read", and nothing of the account is drawn. A link whose address
+  cannot be decoded leaves its post out, counted, and never stops a build.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **Every board's checks read the words as a browser shows them, and as written.** The names list and the amount

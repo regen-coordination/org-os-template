@@ -30,7 +30,7 @@ import { HANDLE, type NewsSpec } from '../shape.ts'
 import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
-import { BOARD_READ_MS, PROFILE, hidesFromLoggedOut } from './writing.ts'
+import { BOARD_READ_MS, PROFILE, hidesFromLoggedOut, noProfileIn } from './writing.ts'
 
 export type { NewsSpec }
 export const POST = 'app.bsky.feed.post'
@@ -177,14 +177,16 @@ function textOf(text: string, facets: unknown): { text?: string; mention: boolea
  *  on bsky.app named by another DID or handle. `own`: the account's handles, as its DID document names them. */
 export function elsewhere(uri: string, did: string, own: readonly string[]): boolean {
   const at = /^at:\/\/([^/?#]+)/i.exec(uri)
-  if (at) { const who = decodeURIComponent(at[1]!).toLowerCase(); return who !== did.toLowerCase() && !own.includes(who) }
+  // an address that cannot be decoded cannot be told to be the account's own: it is taken for another's (left out, counted)
+  const decoded = (x: string) => { try { return decodeURIComponent(x).toLowerCase() } catch { return undefined } }
+  if (at) { const who = decoded(at[1]!); return who === undefined || (who !== did.toLowerCase() && !own.includes(who)) }
   let u: URL
   try { u = new URL(uri) } catch { return false }
   if (!/^(www\.)?bsky\.app$/i.test(u.hostname)) return false
   const m = /^\/profile\/([^/]+)/.exec(u.pathname)
   if (!m) return false
-  const who = decodeURIComponent(m[1]!).toLowerCase()
-  return who !== did.toLowerCase() && !own.includes(who)
+  const who = decoded(m[1]!)
+  return who === undefined || (who !== did.toLowerCase() && !own.includes(who))
 }
 
 /** A picture's blob as an image embed gives it (or the older form, `cid` beside `mimeType`): its CID, its kind and its size. */
@@ -241,14 +243,19 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     return 'problem' in at || !(at.alsoKnownAs ?? []).some(a => a.toLowerCase() === `at://${handle}`) ? undefined : said
   })
   // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read first; one that asks not to be shown to people who are not
-  // signed in, or that cannot be read, gives nothing of the account. No profile record (a 400) is no such ask.
+  // signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no such ask.
   const profileBars = (did: string) => once(`news profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
     const at = await opened(did)
     if ('problem' in at) return 'unread'
     try {
       const got = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: PROFILE, rkey: 'self' })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
       if (got === LATE) return 'unread'
-      if ('problem' in got) return 'status' in got && got.status === 400 ? undefined : 'unread'
+      if ('problem' in got) {
+        // only a profile that is not there is no such ask: a 400, and the account, described, holds no profile collection
+        if (!('status' in got) || got.status !== 400) return 'unread'
+        const repo = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.describeRepo?${new URLSearchParams({ repo: did })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+        return repo !== LATE && 'json' in repo && noProfileIn(repo.json) ? undefined : 'unread'
+      }
       return 'json' in got && isObj(got.json) ? (hidesFromLoggedOut(got.json.value) ? 'hidden' : undefined) : 'unread'
     } catch { return 'unread' }
   })
