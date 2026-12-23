@@ -26,11 +26,11 @@ accounts as the leave-off rule reads them. Whether an entry was reviewed is a se
 `NOTE_KINDS` name the six note kinds in either edition's spelling. The leave-off rule reads a host's trailing dot as the
 same host; a port still counts. All of it from the index; the names exported by path are as in 0.2.1.
 
-## What a page may draw: standard.site (0.4.0)
+## What a page may draw: standard.site (0.5.0)
 
 `mayDraw` admits two more collections: `site.standard.document`, a post people wrote in their own tools, and
 `site.standard.publication`, which a post names, read for its name and address. A page that draws them is the portals
-engine's Writing board (0.4.7). Neither is a members' board's: `mayDrawForMembers` is as it was. Nothing else changes.
+engine's Writing board (0.4.8). Neither is a members' board's: `mayDrawForMembers` is as it was.
 
 ## What a page may draw: a group's own posts, photos, books, lists and datasets (0.5.0)
 

@@ -12,6 +12,10 @@ A News board: a group's own short posts, `app.bsky.feed.post`, read from the acc
 show rule at ^0.5.0, released before it, which decides that a page may draw such a post; the engine admits nothing past
 it.
 
+Portals 0.4.7 and show rule 0.4.0 (below) were built and not released: review found that the 0.4.7 Writing board
+drew an account that asks not to be shown to people who are not signed in. 0.4.8 carries the Writing board with that
+cured, and show rule 0.5.0 carries 0.4.0's two collections.
+
 - **A picture is written to a built page only with its metadata removed.** EXIF (with its GPS tags and thumbnail),
   XMP, comments and text chunks are taken out of every picture a build copies (News, datasets), by a remover that knows
   JPEG, PNG, WebP and GIF, copying only what it understands (a JPEG ends at its first picture's end, inside a scan
@@ -28,13 +32,6 @@ it.
 - **The cleaner is one module, `@org-os/portals/pictureClean`,** exported so the Hub cleans with it too.
 - **Known:** an SVG the group keeps (a house mark or wordmark) is carried as the group wrote it: its own metadata and
   anything inside it are the group's to check.
-
-### The Hub (admin), with 0.4.8
-
-- **The Hub's own pictures are cleaned by the same module.** A png, webp or jpg in `house/` (the mark, a wordmark, a
-  texture) and the older publish's share picture (`og_image`) are written into a built page cleaned of their metadata;
-  one the cleaner cannot take apart is not carried (a share picture then leaves the page with no `og:image`), and the
-  build's lines, and publish's, name its file. An SVG is carried as it is.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **Every board's checks read the words as a browser shows them, and as written.** The names list and the amount
@@ -68,6 +65,13 @@ it.
   build without a names list is refused, as for every board of words somebody wrote.
 - **Members' portals** read it as a public board; `layer: member` is refused on it.
 
+### The Hub (admin), with 0.4.8
+
+- **The Hub's own pictures are cleaned by the same module.** A png, webp or jpg in `house/` (the mark, a wordmark, a
+  texture) and the older publish's share picture (`og_image`) are written into a built page cleaned of their metadata;
+  one the cleaner cannot take apart is not carried (a share picture then leaves the page with no `og:image`), and the
+  build's lines, and publish's, name its file. An SVG is carried as it is.
+
 ### The show rule 0.5.0
 
 The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.
@@ -84,7 +88,7 @@ The show rule's package (`@org-os/show-rule`), to be released on its own before 
   than 100 digits, separators and spaces, it keeps the text out. A title is read as before (`statesAmount`, refused past
   300 units).
 
-### The portals engine 0.4.7
+### The portals engine 0.4.7 (built, not released)
 
 A Writing board: posts people wrote in their own tools, standard.site's documents, read from the accounts that hold
 them. It asks for the show rule at ^0.4.0, released before it, which decides that a page may draw such a document; the
@@ -112,7 +116,7 @@ engine admits nothing past it.
   wrote. A named account or publication that cannot be read is said by its place, and the rest is drawn.
 - **Members' portals** read it as a public board; `layer: member` is refused on it.
 
-### The show rule 0.4.0
+### The show rule 0.4.0 (built, not released)
 
 The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.
 
