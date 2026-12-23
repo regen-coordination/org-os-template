@@ -412,6 +412,17 @@ describe('the board\'s minute is a hard stop', () => {
     expect(got.posts).toEqual([])
     expect(said.join('\n')).toMatch(/time to read ran out/)
   }, 10_000)
+  // S3 (p7D, "NEWS, p7C's READ RULED"): picture reads sit inside the board's minute
+  it('a picture whose read never answers: the board ends within a second of its time, the read is stopped, the post kept', async () => {
+    const s = standIn({ [HARBOUR]: { records: [p('2026-12-09T09:00:00Z', 'Boats in.', { embed: images(img(cid('boats'), 'Boats at the wall')) })] } })
+    let stopped = false
+    const picture = (q: { signal?: AbortSignal }) => new Promise<string | undefined>(() => { q.signal?.addEventListener('abort', () => { stopped = true }) })
+    const began = Date.now()
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s, { budgetMs: 300, picture }) as never, () => null)
+    expect(Date.now() - began).toBeLessThan(1300)
+    expect(stopped).toBe(true)
+    expect(got.posts.map(x => [x.text, x.pictures, x.seePost])).toEqual([['Boats in.', undefined, true]])
+  }, 10_000)
 })
 
 /** p7D, 'NEWS (engine 0.4.8, 69307f87)' (9): a post's text is read by the amount rule over a longer text. */
