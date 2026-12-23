@@ -3,6 +3,7 @@ import { parseWallConfig } from '@org-os/portals/shape'
 import { VARIANTS_OF } from '@org-os/portals/model'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
 import { accountReader } from '@org-os/portals/reader'
+import { admit } from '@org-os/portals/membrane'
 import { WORDS } from '../../src/words.ts'
 
 /** Portals 0.4.7, the Writing board (docs/temp/2026-12-23-writing-board/DESIGN.md, as p7D ruled it, 23 Dec 2026): posts
@@ -274,5 +275,72 @@ describe('who may build it', () => {
     const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d } = deps(s, { audience: 'members' })
     const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 1 }`, 'audience: members\n'), d)).boards
     expect(b!.items.map(i => i.title)).toEqual(['Moss in December'])
+  })
+})
+
+/** p7C's read of the board, ruled by p7D ("THE WRITING BOARD, p7C'S READ RULED", 23 Dec 2026). S1: a post's own page vouches
+ *  for it only as read from its canonical address (no query, no fragment), and only by a link tag in its head, outside
+ *  scripts, styles and comments. S2: the show rule now lists the two types, and no other reader draws them. S3: a title and
+ *  a publication's name are cut as other boards cut. */
+const LOOSE = (path: string, title = 'A loose post') => ({ handle: 'fern.example', records: { [DOC]: [post('3mlooseaaaaa2', 'https://garden.example', title, '2026-12-05T08:00:00Z', { path })] } }) as Account
+const LOOSE_URI = docUri(FERN, '3mlooseaaaaa2')
+const TAG = `<link rel="site.standard.document" href="${LOOSE_URI}">`
+const looseBoard = async (account: Account, pages: Record<string, string>) => {
+  const s = standIn({ [FERN]: account }, pages), { deps: d } = deps(s)
+  const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)).boards
+  return { s, items: b!.items }
+}
+
+describe('S1: a post\'s own page vouches for it only from its canonical address, by a tag in its head', () => {
+  it('a path with a query is not read for the tag: a page that echoes its query cannot vouch', async () => {
+    const path = `/search?q=${encodeURIComponent(TAG)}`
+    const { s, items } = await looseBoard(LOOSE(path), { [`https://garden.example${path}`]: `<html><head><title>Search</title></head><body>${TAG}</body></html>` })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · not verified · @fern.example'])
+    expect(s.pagesRead('garden.example')).toEqual([])
+  })
+  it('a path with a fragment is not read for the tag', async () => {
+    const { s, items } = await looseBoard(LOOSE('/post#part'), { 'https://garden.example/post#part': `<html><head>${TAG}</head></html>` })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · not verified · @fern.example'])
+    expect(s.pagesRead('garden.example')).toEqual([])
+  })
+  it.each([
+    ['in the body', `<html><head><title>T</title></head><body>${TAG}</body></html>`],
+    ['in a script in the head', `<html><head><script>window.state = '${TAG}'</script></head><body></body></html>`],
+    ['in a comment in the head', `<html><head><!-- ${TAG} --></head><body></body></html>`],
+    ['in a style in the head', `<html><head><style>/* ${TAG} */</style></head><body></body></html>`],
+    ['after the head, with no head closed', `<html><body>${TAG}</body></html>`],
+  ])('a tag %s does not vouch', async (_where, page) => {
+    const { items } = await looseBoard(LOOSE('/post'), { 'https://garden.example/post': page })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · not verified · @fern.example'])
+  })
+  it('a tag in the head, beside a script, still vouches', async () => {
+    const { items } = await looseBoard(LOOSE('/post'), { 'https://garden.example/post': `<html><head><script>var a = 1</script>${TAG}</head><body>${TAG}</body></html>` })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · @fern.example'])
+  })
+})
+
+describe('S2: the two types are drawn by a Writing board only', () => {
+  const doc = { $type: DOC, site: 'https://garden.example', path: '/p', title: 'A post', publishedAt: '2026-12-01T00:00:00Z', public_use: 'reviewed-for-explanation' }
+  const pub = { $type: PUB, url: 'https://garden.example', name: 'Garden', public_use: 'reviewed-for-explanation' }
+  it('an account board may not name either as its collection', () => {
+    for (const c of [DOC, PUB]) expect(() => parseWallConfig(`portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: notes\n    source: { account: { did: "${GROUP}", collection: ${c}, limit: 5 } }\n`, 'x'), c).toThrow(/writing board/)
+  })
+  it.each(['on the account', 'published to the index'] as const)('a document or a publication read %s draws nothing', (why) => {
+    for (const [collection, record] of [[DOC, doc], [PUB, pub]] as const) {
+      expect(admit(why, { member: { name: 'Garden', did: GROUP }, collection, uri: `at://${GROUP}/${collection}/3mxaaaaaaaaa2`, record }), collection).toBeNull()
+    }
+  })
+})
+
+describe('S3: a post\'s title and its publication\'s name are cut as other boards cut', () => {
+  it('a title past 120 characters and a name past 60 end in an ellipsis at those lengths', async () => {
+    const title = 'T'.repeat(300), name = 'N'.repeat(5000)
+    const press: Account = { ...PRESS_ACCOUNT({ name }), records: { ...PRESS_ACCOUNT({ name }).records, [DOC]: [post('3mlongaaaaaa2', PRESS_PUB, title, '2026-12-01T10:00:00Z', { path: '/long' })] } }
+    const s = standIn({ [PRESS]: press }, PRESS_PAGES), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)).boards
+    const [i] = b!.items
+    expect([...i!.title!].length).toBe(120); expect(i!.title!.endsWith('…')).toBe(true)
+    const from = i!.meta!.split(' · ')[0]!
+    expect([...from].length).toBe(60); expect(from.endsWith('…')).toBe(true)
   })
 })
