@@ -52,6 +52,10 @@ function standIn(accounts: Record<string, Account>, pages: Record<string, string
         const from = Number(u.searchParams.get('cursor') ?? 0), n = Math.min(Number(u.searchParams.get('limit') ?? 50), pageLimit)
         return json({ records: held.slice(from, from + n).map(r => ({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value })), ...(from + n < held.length ? { cursor: String(from + n) } : {}) })
       }
+      if (u.pathname === '/xrpc/com.atproto.repo.describeRepo') {
+        if (!a) return json({ error: 'RepoNotFound' }, 400)
+        return json({ did: repo, handle: a.handle ?? 'handle.invalid', collections: Object.entries(a.records).filter(([, rs]) => rs.length > 0).map(([k]) => k) })
+      }
       if (u.pathname === '/xrpc/com.atproto.repo.getRecord') {
         const r = held.find(x => x.rkey === u.searchParams.get('rkey'))
         return r ? json({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value }) : json({ error: 'RecordNotFound', message: 'Could not locate record' }, 400)
@@ -491,6 +495,15 @@ describe('M1: an account that asks not to be shown to logged-out viewers', () =>
     const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
     expect(boards.flatMap(b => b.items)).toEqual([])
     expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile asks not to be shown to people who are not signed in/)
+  })
+  // the should of "0.4.8 AT bee25cbb, p7C's ONE READ RULED": only a profile that is not there is "no profile"
+  it('a profile read answering 400 with another error, on an account that holds a profile: nothing drawn, said', async () => {
+    const s = standIn({ [FERN]: withProfile(FERN_ACCOUNT(), hiding) }, FERN_PAGES)
+    const odd = { ...s, f: (async (i: string | URL | Request) => { const u = String(i instanceof Request ? i.url : i); return u.includes('getRecord') && u.includes(encodeURIComponent(PROFILE)) ? new Response(JSON.stringify({ error: 'InvalidRequest' }), { status: 400, headers: { 'content-type': 'application/json' } }) : s.f(i as never) }) as typeof s.f }
+    const { deps: d, said } = deps(odd)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/its profile could not be read/)
   })
   it('a named publication whose account carries the label: none of its posts is drawn', async () => {
     const s = standIn({ [PRESS]: withProfile(PRESS_ACCOUNT(), hiding) }, PRESS_PAGES), { deps: d, said } = deps(s)

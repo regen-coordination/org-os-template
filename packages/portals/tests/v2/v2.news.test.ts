@@ -71,6 +71,10 @@ function standIn(accounts: Record<string, Account>, pageLimit = 100) {
       }
       const repo = u.searchParams.get('repo') ?? '', c = u.searchParams.get('collection') ?? '', a = accounts[repo]
       const held = [...(c === POST ? a?.records ?? [] : c === REPOST ? a?.reposts ?? [] : [])].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
+      if (u.pathname === '/xrpc/com.atproto.repo.describeRepo') {
+        if (!a) return json({ error: 'RepoNotFound' }, 400)
+        return json({ did: repo, handle: a.handle ?? 'handle.invalid', collections: [...(a.records?.length ? [POST] : []), ...(a.reposts?.length ? [REPOST] : []), ...(a.profile ? ['app.bsky.actor.profile'] : [])] })
+      }
       if (u.pathname === '/xrpc/com.atproto.repo.getRecord' && c === 'app.bsky.actor.profile') {
         return a?.profile ? json({ uri: `at://${repo}/${c}/self`, cid: 'bafyreistandin', value: a.profile }) : json({ error: 'RecordNotFound', message: 'Could not locate record' }, 400)
       }
@@ -513,5 +517,30 @@ describe('S1 and S2: facets past the cap, and links to other accounts', () => {
     const facets = [link(text, 'Our own page', `https://bsky.app/profile/${HARBOUR}`), link(text, 'our post', 'https://bsky.app/profile/harbour.example/post/3mabcdefghij2')]
     const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(one(text, { facets })) as never, () => null)
     expect(got.posts).toHaveLength(1)
+  })
+})
+
+/** p7D, "0.4.8 AT bee25cbb, p7C's ONE READ RULED", the two shoulds. Only a profile that is not there means "no profile":
+ *  any other answer to the profile read is "could not be read", nothing drawn. A link that cannot be decoded leaves its
+ *  post out, counted, and never stops the build. */
+describe('the shoulds: a profile read that fails is not "no profile"; a link that cannot be decoded', () => {
+  const url = (i: string | URL | Request) => String(i instanceof Request ? i.url : i)
+  it.each([
+    ['the profile read answers 400 with another error, and the account holds a profile', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ error: 'InvalidRequest' }, { status: 400 }) : undefined, { $type: 'app.bsky.actor.profile', displayName: 'Harbour', labels: { values: [{ val: '!no-unauthenticated' }] } }],
+    ['the profile read answers 400 and the account cannot be described', (u: string) => u.includes('getRecord') && u.includes('app.bsky.actor.profile') ? Response.json({ error: 'InternalServerError' }, { status: 400 }) : u.includes('describeRepo') ? new Response('down', { status: 502 }) : undefined, undefined],
+  ])('%s: nothing of it is drawn, said', async (_what, answer, profile) => {
+    const s = standIn({ [HARBOUR]: { ...CREW(), ...(profile ? { profile } : {}) } })
+    const odd = { ...s, f: (async (i: string | URL | Request) => answer(url(i)) ?? s.f(i)) as typeof s.f }
+    const { deps: d, said } = deps(odd)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/its profile could not be read/)
+  })
+  it('a link to a profile whose address cannot be decoded: the post is left out, counted, and the build goes on', async () => {
+    const text = 'See these people and more'
+    const s = standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text, { facets: [link(text, 'these people', 'https://bsky.app/profile/%E0%A4%A')] }), p('2026-12-08T10:00:00Z', 'Boats in.')] } })
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s) as never, () => null)
+    expect(got.posts.map(x => x.text)).toEqual(['Boats in.'])
+    expect(got.left.mention).toBe(1)
   })
 })
