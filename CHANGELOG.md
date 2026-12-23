@@ -12,6 +12,10 @@ A News board: a group's own short posts, `app.bsky.feed.post`, read from the acc
 show rule at ^0.5.0, released before it, which decides that a page may draw such a post; the engine admits nothing past
 it.
 
+- **A post's text and a writing post's description are read by the amount rule for a longer text** (the show rule's
+  `statesAmountInText`, in overlapping windows). Before, a text longer than a title in UTF-16 units (300) was left out
+  as an amount for its length: 0.4.7 leaves out a description of more than 300 units so; 0.4.8 reads it.
+
 - **`kind: news`** reads `source: { news: { accounts, limit } }`: from 1 to 5 accounts, by their DID or handle; `limit`
   from 1 to 30, ten by default. Drawn as cards, newest first by record key, headed *News* where the file gives no
   heading. No starter has one. A handle is read only where it is tied to its DID both ways; otherwise the build says to

@@ -231,7 +231,7 @@ many of the names lead to it. No starter has a writing board: a group writes the
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
-  name as the record gives them; a post they refuse is left out, never drawn cut short of the name.
+  name as the record gives them (a description by the rule for a longer text, from 0.4.8); a post they refuse is left out, never drawn cut short of the name.
 - **Time.** A board's reads together take at most a minute, a hard stop; past it nothing more is read, and the build says how many
   posts were left out for it. The show rule decides which of the two types are read at all.
 - **Only this board draws them.** An account board may not name `site.standard.document` or
@@ -290,7 +290,8 @@ these two lines into its file.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account (it names
   somebody else); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
   and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
-  list; and a post whose text states an amount. The check reads the whole text and title; a text is drawn up to 1,000
+  list; and a post whose text states an amount (read by the show rule's rule for a longer text, `statesAmountInText`, in
+  overlapping windows, so a post longer than a title in units is read, not refused for its length). The check reads the whole text and title; a text is drawn up to 1,000
   characters and a link's title up to 120, cut only after the check passes. The build says how many, and why, never which. An account that cannot
   be read is said by its place in the list, and the rest is drawn.
 - **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many

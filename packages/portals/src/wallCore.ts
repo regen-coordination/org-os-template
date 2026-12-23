@@ -10,7 +10,7 @@ import { readCalendar } from './sources/calendar.ts'
 import { leftOutSaid, readWriting } from './sources/writing.ts'
 import { newsLeftOutSaid, readNews } from './sources/news.ts'
 import { wordsOf, type Words } from './words.ts'
-import { KEPT_AMOUNT, NETWORK, isNote, recordProblem, statesAmount } from './showRule.ts'
+import { KEPT_AMOUNT, NETWORK, isNote, recordProblem, statesAmount, statesAmountInText } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -464,7 +464,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const got = await readWriting(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`) }, post => {
       const shown = { title: post.title, description: post.description, tags: post.tags, from: post.from, handle: post.handle, writer: post.handle ? `@${post.handle}` : undefined, href: post.href }
       const why = recordProblem({ title: post.title, summary: post.description }, { finder: t => !ok(t), shown })
-      if (why === KEPT_AMOUNT || statesAmount(post.description)) return 'amount'
+      // a description is longer than a title: read in overlapping windows (show rule 0.5.0, p7D's (9))
+      if (why === KEPT_AMOUNT || statesAmountInText(post.description)) return 'amount'
       return why === null ? null : 'named'
     })
     for (const line of leftOutSaid(got.left)) deps.say?.(`${place}: ${line}`)
@@ -481,7 +482,8 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
     const got = await readNews(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}) }, (shown, text) => {
       if (recordProblem({}, { finder: t => !ok(t), shown }) !== null) return 'named'
-      return statesAmount(text.trim() === '' ? undefined : text) ? 'amount' : null
+      // a post's text, up to 300 graphemes, may be longer than a title in units: read in overlapping windows (p7D's (9))
+      return statesAmountInText(text.trim() === '' ? undefined : text) ? 'amount' : null
     })
     for (const line of newsLeftOutSaid(got.left, got.images)) deps.say?.(`${place}: ${line}`)
     const items = got.posts.map(p => admit('a short post', { uri: p.uri, post: p }, W)).filter((x): x is Admitted<WallItem> => x !== null)
