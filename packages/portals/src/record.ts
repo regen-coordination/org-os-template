@@ -40,8 +40,13 @@ export const withPublication = (text: string, uri: string): string => `${text}${
 export function keepPublication(path: string, read: string, next: string): 'kept' | 'changed' {
   if (readFileSync(path, 'utf8') !== read) return 'changed'
   const beside = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.tmp`)
-  writeFileSync(beside, next, { flag: 'wx' })
-  try { renameSync(beside, path) } catch (e) { try { unlinkSync(beside) } catch { /* the first error is the one said */ } throw e }
+  // the file beside is taken away when its write or the rename fails (0.4.9, the second read's first should): a write that
+  // fails once the file is opened (a full disk, an I/O error) leaves nothing beside the group's file. One that was never
+  // made (it was there already) is not this command's to take away.
+  try { writeFileSync(beside, next, { flag: 'wx' }); renameSync(beside, path) } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') try { unlinkSync(beside) } catch { /* the first error is the one said */ }
+    throw e
+  }
   return 'kept'
 }
 
@@ -77,6 +82,9 @@ export function keptFields(read: unknown): string[] {
 
 /** A failure said plainly: the server by its host, what it answered, never a password nor a token. */
 export class RecordFailure extends Error {}
+/** A refusal once signed in that comes before any write, so it is said alone: nothing was sent that could have made a
+ *  record (0.4.9, the second read: the wrong-account refusal is one sentence that does not contradict itself). */
+export class RefusedBeforeWrite extends RecordFailure {}
 
 const hostOf = (s: Server): string => new URL(s.base).host
 

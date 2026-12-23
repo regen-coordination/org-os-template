@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
 import { drawsReadGroups, parseWallConfig, type WallConfig } from './shape.ts'
-import { APP_PASSWORD, keepPublication, keptFields, readPublication, RecordFailure, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
+import { APP_PASSWORD, keepPublication, keptFields, readPublication, RecordFailure, RefusedBeforeWrite, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal, starterTextsOf } from './new.ts'
 import { starterWordsLeft, starterWordsLine } from './starter.ts'
@@ -295,21 +295,24 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
     if (next !== undefined) { let back: WallConfig | undefined; try { back = parseWallConfig(next, f.name!, rel) } catch { /* said below */ } if (back?.publication !== uri) throw new Error(`${wall.file} cannot keep the record's address at its end (publication: on a line of its own), so nothing is written: write the file as a block of keys, one a line`) }
     const session = await signIn(server, about!, password!)
     // once signed in, the session is closed after the read-back or a failure (p7D's F2); a failure to close is one line
+    let keptInFile = false
     try {
-      if (session.did !== did) throw new RecordFailure(`signed in as ${session.did}, another account than ${did}, which the file names: nothing was written`)
+      if (session.did !== did) throw new RefusedBeforeWrite(`signed in as ${session.did}, another account than ${did}, which the file names: nothing was written`)
       const wrote = await writePublication(server, did, key, sent, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
       if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
       if (next !== undefined) {
         let wroteFile: 'kept' | 'changed'
         try { wroteFile = keepPublication(join(repo, rel), text, next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
         if (wroteFile === 'changed') throw new RecordFailure(`created the record at ${uri}, but ${rel} changed since it was read, so it is left as it is: add publication: "${uri}" to its end yourself, so that the next run updates this record`)
+        keptInFile = true
       }
       // (e) read back, and compared with the whole record sent
       const back = await readPublication(server, did, key)
       if (back === null || !sameRecord(back.value, sent)) throw new RecordFailure(`read back: the server at ${new URL(at.pds).host} does not hold the record as it was sent${back === null ? ' (it answers none at that address)' : ''}, so the write is not proven. Run portals record ${f.name} to see what it holds`)
     } catch (e) {
-      // a create that failed after sign-in may still have been made (an answer lost): say the address tried (p7C's W2)
-      if (plan === 'create' && !(e instanceof Error && e.message.includes(uri))) throw new RecordFailure(`${e instanceof Error ? e.message : String(e)}. The record was being created at ${uri}: look at the account for it before running this again, so that it is not made twice`)
+      // a create that failed after sign-in may still have been made (an answer lost): say the address tried, and what to do
+      // if it is there (p7C's W2; 0.4.9). Not a refusal that came before any write, nor once the file keeps the address
+      if (plan === 'create' && !keptInFile && !(e instanceof RefusedBeforeWrite) && !(e instanceof Error && e.message.includes(uri))) throw new RecordFailure(`${e instanceof Error ? e.message : String(e)}. The record was being created at ${uri}: look at the account for it before running this again, so that it is not made twice; if it is there, add publication: "${uri}" to ${rel}, so that the next run updates it`)
       throw e
     } finally {
       const notClosed = await signOut(server)
