@@ -100,6 +100,17 @@ test('members: a public page may draw a standard.site document and read its publ
   assert.equal(mayDrawForMembers('site.standard.publication'), false);
 });
 
+// 0.5.0 (p7D, 23 Dec 2026, 'LINE 4, YOUR FOUR ASKS, RULED' (1)): the readings of News, Photos and Books, and the two the
+// portals engine already read without asking (Semble's reading lists, Matadisco's datasets), each by its exact name; a
+// members' board draws none of them.
+const ADMITTED_050 = ['app.bsky.feed.post', 'social.grain.gallery', 'social.grain.photo', 'social.grain.gallery.item', 'buzz.bookhive.book',
+  'network.cosmik.collection', 'network.cosmik.card', 'network.cosmik.collectionLink', 'network.cosmik.collectionLinkRemoval', 'cx.vmx.matadisco'];
+test('members (0.5.0): a public page may draw the ten readings of line 4, by their exact names; a members\' board draws none', () => {
+  for (const c of ADMITTED_050) { assert.equal(mayDraw(c), true, c); assert.equal(mayDrawForMembers(c), false, c); }
+  for (const near of ['app.bsky.feed.repost', 'app.bsky.feed.like', 'app.bsky.graph.follow', 'social.grain.photo.exif', 'social.grain.story', 'social.grain.favorite',
+    'buzz.bookhive.buzz', 'network.cosmik.follow', 'cx.vmx.matadisco.extra', 'app.bsky.feed.posts']) assert.equal(mayDraw(near), false, near);
+});
+
 // A note shared with a caveat (LD-2026-081 item 14): its own line, the one standard line, or not drawn.
 import { caveatOf, unwrittenOn, CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX } from '../src/index.mjs';
 import { WITH_CAVEAT } from '../../toolkit-framework/src/floor-lists.mjs';
