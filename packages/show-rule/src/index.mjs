@@ -24,4 +24,4 @@ export { CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX, ASK_FIRST, c
 export { inFileNames } from './edition.mjs';
 export { MEMBERS_ONLY, NOTE_KINDS, isNote, isNoteKind, mayDraw, mayDrawForMembers } from './members.mjs';
 export { KEPT_AMOUNT, KEPT_ASK_FIRST, KEPT_ASK_LEFT_OFF, KEPT_LEFT_OFF, KEPT_NAMED, KEPT_NOT_TEXT, fromElsewhere, namesIn, recordProblem, reviewMarkOf, thingOf } from './record.mjs';
-export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, REORDERS, UNSEEN, withoutReorders, withoutUnseen } from './private-fields.mjs';
+export { handlesOf, nameFinder, namesOf, nameHits, pageNameProblems, statesAmount, statesAmountInText, TEXT_WINDOW, TEXT_OVERLAP, TEXT_LONGEST, REORDERS, UNSEEN, withoutReorders, withoutUnseen } from './private-fields.mjs';
