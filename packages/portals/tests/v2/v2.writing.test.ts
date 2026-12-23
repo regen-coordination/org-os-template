@@ -404,3 +404,59 @@ describe('n3: one deadline over a whole board\'s reads', () => {
     expect(t).toBeLessThanOrEqual(600 + 400)
   })
 })
+
+/** p7C's last pass on 0.4.7, ruled by p7D ("0.4.7 AT a315c8c5, p7C's LAST PASS RULED", 23 Dec 2026). F1: the names check and
+ *  the amount rule read the whole title, description and publication name as read; the cut comes after they pass. F2: a
+ *  link tag counts only as a real element of the head, never as text inside another tag's attribute. F3: the board's minute
+ *  is a hard stop: each read's own deadline is what is left of the board's. */
+describe('F1: the names check reads the whole text, and the cut comes after it', () => {
+  const lying = (cutAt: number) => `${'A'.repeat(cutAt - 6)} Listed Person ends here`
+  const pressWith = (o: { title?: string; description?: string; name?: string }) => {
+    const a = PRESS_ACCOUNT(o.name ? { name: o.name } : {})
+    return { ...a, records: { ...a.records, [DOC]: [post('3mcutaaaaaaa2', PRESS_PUB, o.title ?? 'A plain title', '2026-12-01T10:00:00Z', { path: '/cut', ...(o.description ? { description: o.description } : {}) })] } } as Account
+  }
+  it.each([
+    ['a title, the name across 120', { title: lying(120) }],
+    ['a description, the name across 280', { description: lying(280) }],
+    ['a publication\'s name, the name across 60', { name: lying(60) }],
+  ])('%s: the post is left out, counted, and no part of the name is drawn', async (_what, o) => {
+    const s = standIn({ [PRESS]: pressWith(o) }, PRESS_PAGES), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/name check/)
+    expect(JSON.stringify(boards)).not.toMatch(/Listed|Liste…|Lis…/)
+  })
+})
+
+describe('F2: a link tag counts only as a real element of the head', () => {
+  it.each([
+    ['inside a meta tag\'s content', `<html><head><meta name="description" content="${TAG.replace(/"/g, '')}"></head><body></body></html>`],
+    ['inside a meta tag\'s content, quoted the other way', `<html><head><meta name='bio' content='${TAG}'></head><body></body></html>`],
+    ['with its rel inside an earlier attribute', `<html><head><meta title="rel=site.standard.document"><link href="${LOOSE_URI}"></head><body></body></html>`],
+    ['in a bogus comment', `<html><head><! ${TAG} ></head><body></body></html>`],
+  ])('a tag %s does not vouch', async (_where, page) => {
+    const { items } = await looseBoard(LOOSE('/post'), { 'https://garden.example/post': page })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · not verified · @fern.example'])
+  })
+  it('a real tag after a meta whose content holds a ">" still vouches', async () => {
+    const { items } = await looseBoard(LOOSE('/post'), { 'https://garden.example/post': `<html><head><meta content="a > b">${TAG}</head><body></body></html>` })
+    expect(items.map(i => i.meta)).toEqual(['garden.example · @fern.example'])
+  })
+})
+
+describe('F3: the board\'s minute is a hard stop', () => {
+  it('a server that never answers: the board ends within a second of its time, and says why', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT(), [PRESS]: PRESS_ACCOUNT() }, { ...FERN_PAGES, ...PRESS_PAGES })
+    const slow = ((input: string | URL | Request, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      const u = String(input instanceof Request ? input.url : input)
+      if (!u.includes('listRecords')) { s.f(input).then(resolve, reject); return }
+      const t = setTimeout(() => s.f(input).then(resolve, reject), 20_000)
+      init?.signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('aborted', 'AbortError')) })
+    })) as typeof s.f
+    const said: string[] = [], began = Date.now()
+    const got = await readWriting({ accounts: [FERN, PRESS], limit: 12 }, direct({ ...s, f: slow }, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(Date.now() - began).toBeLessThan(1300)
+    expect(got.posts).toEqual([])
+    expect(said.join('\n')).toMatch(/time to read ran out/)
+  }, 10_000)
+})

@@ -141,3 +141,16 @@ describe('the build\'s line of what the name check left out (p7D, 16 Dec 2026)',
     for (const r of REFUSED) expect(said.join('\n'), r).not.toContain(r)
   })
 })
+
+/** p7D, "0.4.7 AT a315c8c5, p7C's LAST PASS RULED" F1, on every board that cuts: a dataset's address is its title, cut at 60;
+ *  the names check reads the whole address, so a listed name across the cut leaves the dataset out, never half drawn. */
+describe('F1 on the datasets board (a guard): the names check reads the whole address before the cut', () => {
+  it('a listed name lying across the cut: the dataset is left out and counted', async () => {
+    const resource = `https://data.example.org/${'a'.repeat(38)}/Listed-Person/data.json` // the name from character 56: across the cut at 60
+    const names = () => (t: string | undefined) => !(t ?? '').includes('Listed-Person')
+    const { deps: d, said } = deps({ 'cx.vmx.matadisco': [dataset('z', resource, '2026-11-01T00:00:00Z')] }, { names })
+    expect((await buildWall('/nowhere', CARDS, d)).boards.flatMap(b => b.items)).toEqual([])
+    // a guard: the page's own check reads each item's whole address too, so this holds already
+    expect(said.join('\n')).toMatch(/is not drawn/)
+  })
+})
