@@ -6,6 +6,33 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.9
+
+A Photos board: galleries a group made on Grain, `social.grain.gallery` with its photos (`social.grain.photo`) and items
+(`social.grain.gallery.item`), each named in its file. It asks for the show rule at ^0.5.0, which decides that a page may
+draw the three; the engine asks it for each before reading it and admits nothing past it.
+
+- **`kind: photos`** reads `source: { photos: { galleries, perGallery } }`: from 1 to 6 galleries, each by its at://
+  address with its account's DID; `perGallery` from 1 to 24, twelve by default. Drawn as cards in the file's order,
+  headed *Photos* where the file gives no heading. No starter has one.
+- **Read:** each gallery's record on its own account; the account's gallery items, once a build, at most 1,000; those of
+  the gallery that point to a photo on the same account, by position and then by when they were made; each photo's
+  record, until the gallery draws `perGallery`. One deadline over the board's reads, each read stopped at it.
+- **A card shows** the title, which leads to the gallery on grain.social; the description as plain text; the day; the
+  photos in order, each with its alt text (the gallery's title where it has none) and its width and height; and a line
+  to see the gallery where something of it is not drawn. Never a gallery's `location` or `address`; exif and story
+  records are never read.
+- **Pictures** are read by `com.atproto.sync.getBlob` from the account's own server only, never Grain's own addresses,
+  and carried into the build as the page's own files: png, jpeg, webp, gif or avif, never svg, at most what the record
+  says and never past 1 MB. The page's photos stop at 24 MB, all photos boards together; the rest are left out and
+  counted.
+- **Left out, counted by why, never named:** a self-labelled gallery, a mention, no title, a date to come or none, a name
+  on the names list or an amount in the whole title or description (the gallery); a name in the whole alt text, a
+  self-label, a photo not as its type says, one on another account (the photo). Cuts for display come after the check.
+  A build without a names list is refused, as for every board of words somebody wrote.
+- **Members' portals** read it as a public board; `layer: member` is refused on it. The README says that pictures may
+  show people, and that a public page shows a gallery only because the group's file named it.
+
 ### The portals engine 0.4.8
 
 A News board: a group's own short posts, `app.bsky.feed.post`, read from the accounts its file names. It asks for the
