@@ -26,12 +26,18 @@ accounts as the leave-off rule reads them. Whether an entry was reviewed is a se
 `NOTE_KINDS` name the six note kinds in either edition's spelling. The leave-off rule reads a host's trailing dot as the
 same host; a port still counts. All of it from the index; the names exported by path are as in 0.2.1.
 
+## What a page may draw: standard.site (0.4.0)
+
+`mayDraw` admits two more collections: `site.standard.document`, a post people wrote in their own tools, and
+`site.standard.publication`, which a post names, read for its name and address. A page that draws them is the portals
+engine's Writing board (0.4.7). Neither is a members' board's: `mayDrawForMembers` is as it was. Nothing else changes.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
 is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
 folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
-JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.3.0, no dependencies, Node 22.13 or later,
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.4.0, no dependencies, Node 22.13 or later,
 the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
 
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,
