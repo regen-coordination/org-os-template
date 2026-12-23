@@ -544,3 +544,18 @@ describe('the shoulds: a profile read that fails is not "no profile"; a link tha
     expect(got.left.mention).toBe(1)
   })
 })
+
+/** p7D, "p7C's THREE LEADS ON 0.4.8, RULED": the amount rule also reads a post's alts, its outside link's title and its
+ *  tags, as the names check does: one that states an amount leaves the post out, counted. */
+describe('the amount rule reads alts, link titles and tags', () => {
+  const one = (text: string, o: Record<string, unknown>) => standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text, o), p('2026-12-08T10:00:00Z', 'Boats in.')] } })
+  it.each([
+    ['an alt', 'At the wall', { embed: images(img(cid('wall'), 'The boats we bought for EUR 20,000')) }],
+    ['a link title', 'Read this', { embed: external('https://harbour.example/fund', 'Our fund reached EUR 20,000') }],
+    ['a tag', 'Fund day #fund', { facets: [facet('Fund day #fund', '#fund', { $type: 'app.bsky.richtext.facet#tag', tag: 'raised EUR 20,000' })] }],
+  ])('an amount in %s: the post is left out, counted', async (_what, text, o) => {
+    const { b, said } = await boardOf(one(text, o), `{ accounts: ["${HARBOUR}"] }`)
+    expect(b!.items.map(i => i.text)).toEqual(['Boats in.'])
+    expect(said).toContain('board 1: 1 post is left out: its text states an amount of money')
+  })
+})

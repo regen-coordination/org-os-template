@@ -138,3 +138,24 @@ describe('P1: nothing copied that is not understood', () => {
     expect(Buffer.from(out).equals(Buffer.from(b(head, loop, image, [0x3b])))).toBe(true)
   })
 })
+
+/** p7D, "p7C's THREE LEADS ON 0.4.8, RULED": ICC profiles are not copied (they carry a creation date and a device); a
+ *  picture is then read as sRGB. */
+describe('ICC profiles are not copied', () => {
+  const ICC = seg(0xe2, b('ICC_PROFILE\0', [1, 1], 'appl 2026-12-01 a camera maker'))
+  it('a JPEG\'s ICC profile is dropped', () => {
+    const out = cleanPicture(b([0xff, 0xd8], JFIF, ICC, IMAGE), 'image/jpeg')!
+    expect(has(out, 'ICC_PROFILE')).toBe(false)
+    expect(Buffer.from(out).equals(Buffer.from(b([0xff, 0xd8], JFIF, IMAGE)))).toBe(true)
+  })
+  it('a PNG\'s iCCP chunk is dropped', () => {
+    const out = cleanPicture(b(SIG, IHDR, chunk('iCCP', b('camera\0\0', [1, 2, 3])), IDAT, IEND), 'image/png')!
+    expect(Buffer.from(out).equals(Buffer.from(b(SIG, IHDR, IDAT, IEND)))).toBe(true)
+  })
+  it('a WebP\'s ICCP chunk is dropped and its flag cleared', () => {
+    const vp8x = (flags: number) => rchunk('VP8X', b([flags, 0, 0, 0], [0, 0, 0], [0, 0, 0]))
+    const VP8 = rchunk('VP8 ', b([1, 2, 3, 4]))
+    const out = cleanPicture(riff(vp8x(0x20), rchunk('ICCP', b('camera')), VP8), 'image/webp')!
+    expect(Buffer.from(out).equals(Buffer.from(riff(vp8x(0x00), VP8)))).toBe(true)
+  })
+})
