@@ -84,3 +84,57 @@ describe('S3: a kind it cannot clean is not kept', () => {
     expect(cleanPicture(JPEG, 'image/png')).toBeUndefined()
   })
 })
+
+/** p7D, "0.4.8 AT bee25cbb, p7C's ONE READ RULED" P1: the cleaner copies nothing it has not understood. A JPEG ends at the
+ *  first picture's end; inside a scan only entropy-coded data and restart markers are copied; a PNG keeps nothing after its
+ *  end and only allow-listed chunks; a WebP only its image chunks inside the size it declares; a GIF no extension but the
+ *  loop one, written as the loop and nothing else, and nothing after its trailer. */
+describe('P1: nothing copied that is not understood', () => {
+  const CLEAN = b([0xff, 0xd8], JFIF, IMAGE)
+  it('a two-picture JPEG whose second picture holds a GPS tag: only the first picture is kept', () => {
+    const out = cleanPicture(b(JPEG, JPEG), 'image/jpeg')!
+    expect(has(out, 'GPS')).toBe(false)
+    expect(Buffer.from(out).equals(Buffer.from(CLEAN))).toBe(true)
+  })
+  it('bytes after a JPEG\'s end (an appended archive) are dropped', () => {
+    const out = cleanPicture(b(JPEG, 'PK\x03\x04GPSLatitude 41.38'), 'image/jpeg')!
+    expect(Buffer.from(out).equals(Buffer.from(CLEAN))).toBe(true)
+  })
+  it('a segment between a scan and the end (EXIF after the scan) is dropped; restart markers inside the scan are kept', () => {
+    const scan = b(seg(0xda, b([1, 1, 0, 0, 0x3f, 0])), [0x12, 0xff, 0x00, 0x34], [0xff, 0xd0], [0x56])
+    const head = b([0xff, 0xd8], JFIF, seg(0xdb, b([0], new Array(64).fill(1))), seg(0xc0, b([8], be16(1), be16(1), [1, 1, 0x11, 0])))
+    const out = cleanPicture(b(head, scan, EXIF, [0xff, 0xd9]), 'image/jpeg')!
+    expect(has(out, 'GPS')).toBe(false)
+    expect(Buffer.from(out).equals(Buffer.from(b(head, scan, [0xff, 0xd9])))).toBe(true)
+  })
+  it('a JPEG with a segment it does not know (not a table, frame, scan or known header) is not kept', () => {
+    expect(cleanPicture(b([0xff, 0xd8], seg(0xf0, b('anything')), IMAGE), 'image/jpeg')).toBeUndefined()
+  })
+  it('a JPEG with no frame before its scan is not kept', () => {
+    expect(cleanPicture(b([0xff, 0xd8], seg(0xda, b([1, 1, 0, 0, 0x3f, 0])), [1, 2], [0xff, 0xd9]), 'image/jpeg')).toBeUndefined()
+  })
+  it('bytes after a PNG\'s end are dropped', () => {
+    const out = cleanPicture(b(SIG, IHDR, IDAT, IEND, 'GPSLatitude 41.38'), 'image/png')!
+    expect(Buffer.from(out).equals(Buffer.from(b(SIG, IHDR, IDAT, IEND)))).toBe(true)
+  })
+  it('a WebP with EXIF after the image and bytes past its declared size: only the image is kept', () => {
+    const VP8 = rchunk('VP8 ', b([1, 2, 3, 4]))
+    const out = cleanPicture(b(riff(VP8, rchunk('EXIF', b('MM\0*GPS'))), 'GPS after'), 'image/webp')!
+    expect(Buffer.from(out).equals(Buffer.from(riff(VP8)))).toBe(true)
+  })
+  it('an animated WebP keeps only the image chunks inside each frame', () => {
+    const frame = (inner: Uint8Array) => rchunk('ANMF', b(new Array(16).fill(0), inner))
+    const VP8 = rchunk('VP8 ', b([1, 2, 3, 4])), anim = rchunk('ANIM', b([0, 0, 0, 0, 0, 0]))
+    const vp8x = rchunk('VP8X', b([0x02, 0, 0, 0], [0, 0, 0], [0, 0, 0]))
+    const out = cleanPicture(riff(vp8x, anim, frame(b(VP8, rchunk('XYZW', b('GPS!'))))), 'image/webp')!
+    expect(Buffer.from(out).equals(Buffer.from(riff(vp8x, anim, frame(VP8))))).toBe(true)
+  })
+  it('a GIF\'s loop block is written as the loop alone (data hidden in more blocks dropped), and nothing after its trailer', () => {
+    const head = b('GIF89a', [1, 0, 1, 0, 0, 0, 0])
+    const image = b([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0], [2, 2, 0x4c, 0x01, 0])
+    const loopWithMore = b([0x21, 0xff, 11], 'NETSCAPE2.0', [3, 1, 0, 0], [4], 'GPS!', [0])
+    const loop = b([0x21, 0xff, 11], 'NETSCAPE2.0', [3, 1, 0, 0, 0])
+    const out = cleanPicture(b(head, loopWithMore, image, [0x3b], 'GPS after'), 'image/gif')!
+    expect(Buffer.from(out).equals(Buffer.from(b(head, loop, image, [0x3b])))).toBe(true)
+  })
+})
