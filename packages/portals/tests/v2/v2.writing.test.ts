@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { VARIANTS_OF } from '@org-os/portals/model'
+import { buildWall, type WallDeps } from '@org-os/portals/wall'
+import { accountReader } from '@org-os/portals/reader'
+import { WORDS } from '../../src/words.ts'
+
+/** Portals 0.4.7, the Writing board (docs/temp/2026-12-23-writing-board/DESIGN.md, as p7D ruled it, 23 Dec 2026): posts
+ *  people wrote in their own tools, standard.site's `site.standard.document`, read from the accounts that hold them. A named
+ *  publication is read on its own account only; a named account, every document on it. A post is drawn at the address its
+ *  publication (or its loose site) and its path make, newest first; one with no address, a self-label, a date to come or
+ *  none, a name on the list or an amount is left out and counted, never named. A publication is verified by its
+ *  well-known file; a loose post by a publication of its account at that site, else by its own page's link tag; a post
+ *  that passes neither is drawn marked. The writer is named by a handle verified both ways, and by nothing else.
+ *  Every account, handle, host, title and name here is invented; nothing is contacted but the stand-in server below. */
+const plc = (s: string, pad: string) => `did:plc:${s.padEnd(24, pad)}`
+const GROUP = plc('tidepoolgroup', 'a'), PRESS = plc('riverpress', 'b'), FERN = plc('fernwriter', 'c'), OTHER = plc('stoneguild', 'd')
+const PDS = 'https://pds.writing.example'
+const DOC = 'site.standard.document', PUB = 'site.standard.publication'
+const PRESS_PUB = `at://${PRESS}/${PUB}/3mpressaaaaa2`, ARCHIVE_PUB = `at://${PRESS}/${PUB}/3marchiveaa22`
+const FERN_PUB = `at://${FERN}/${PUB}/3mfernaaaaaa2`, GONE_PUB = `at://${OTHER}/${PUB}/3mgoneaaaaaa2`
+const docUri = (did: string, rkey: string) => `at://${did}/${DOC}/${rkey}`
+
+type Rec = { rkey: string; value: Record<string, unknown> }
+interface Account { handle?: string; /** What the handle's own file answers, where not this account's DID. */ handleSays?: string; records: Record<string, Rec[]> }
+const post = (rkey: string, site: string, title: string, publishedAt: string, o: Record<string, unknown> = {}): Rec => ({ rkey, value: { $type: DOC, site, title, publishedAt, ...o } })
+
+/** The stand-in network: DID documents, handles' files, one PDS for every account, and the pages of a few hosts. `asked`:
+ *  every address read, in order. */
+function standIn(accounts: Record<string, Account>, pages: Record<string, string> = {}, pageLimit = 100) {
+  const asked: string[] = []
+  const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
+  const text = (v: string, type = 'text/plain') => new Response(v, { status: 200, headers: { 'content-type': type } })
+  const f = async (input: string | URL | Request): Promise<Response> => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    asked.push(u.href)
+    if (u.hostname === 'plc.directory') {
+      const did = decodeURIComponent(u.pathname.slice(1)), a = accounts[did]
+      if (!a) return json({ message: 'DID not registered' }, 404)
+      return json({ id: did, alsoKnownAs: a.handle ? [`at://${a.handle}`] : [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+    }
+    if (u.pathname === '/.well-known/atproto-did') {
+      const hit = Object.entries(accounts).find(([, a]) => a.handle === u.hostname)
+      return hit ? text(hit[1].handleSays ?? hit[0]) : new Response('not here', { status: 404 })
+    }
+    if (u.origin === PDS) {
+      const repo = u.searchParams.get('repo') ?? '', c = u.searchParams.get('collection') ?? '', a = accounts[repo]
+      const held = a?.records[c] ?? []
+      if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+        const from = Number(u.searchParams.get('cursor') ?? 0), n = Math.min(Number(u.searchParams.get('limit') ?? 50), pageLimit)
+        return json({ records: held.slice(from, from + n).map(r => ({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value })), ...(from + n < held.length ? { cursor: String(from + n) } : {}) })
+      }
+      if (u.pathname === '/xrpc/com.atproto.repo.getRecord') {
+        const r = held.find(x => x.rkey === u.searchParams.get('rkey'))
+        return r ? json({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value }) : json({ error: 'RecordNotFound', message: 'Could not locate record' }, 400)
+      }
+      return json({ error: 'MethodNotImplemented' }, 501)
+    }
+    if (u.href in pages) return text(pages[u.href]!, u.pathname.startsWith('/.well-known/') ? 'text/plain' : 'text/html')
+    return new Response('not here', { status: 404 })
+  }
+  return { f, asked, pagesRead: (host: string) => asked.filter(a => new URL(a).hostname === host && !a.includes('/.well-known/')) }
+}
+
+/** A writing board's file: one board, on a public page of the group's. */
+const file = (writing: string, top = '') => parseWallConfig(`portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\n${top}copy: { title: Tidepool, headline: What the tidepool reads. }\nboards:\n  - kind: writing\n    source: { writing: ${writing} }\n`, 'x')
+const NAMES = /Listed Person|listed-writer\.example/
+const deps = (s: ReturnType<typeof standIn>, more: Partial<WallDeps> = {}) => {
+  const said: string[] = []
+  return { said, deps: { fetch: s.f as typeof fetch, reader: accountReader({ fetchImpl: s.f as never, lookup: async () => ['93.184.216.34'] }), names: () => (t: string | undefined) => !NAMES.test(t ?? ''), say: (x: string) => said.push(x), ...more } as WallDeps }
+}
+
+/** The press: its publication, at https://press.example, verified; its posts, every way one is left out among them. */
+const PRESS_POSTS: Rec[] = [
+  post('3mspringaaaa2', PRESS_PUB, 'Spring flood notes', '2026-11-20T10:00:00Z', {
+    path: '/spring-flood', description: 'What the river did.', tags: ['river', 'flood', 'spring', 'a fourth tag'],
+    coverImage: { $type: 'blob', ref: { $link: 'bafkreicover' }, mimeType: 'image/png', size: 10 }, textContent: 'The whole post, never copied.',
+    content: { $type: 'pub.example.content', text: 'The whole post again.' }, contributors: [{ did: OTHER, role: 'editor', displayName: 'Someone Who Helped' }], updatedAt: '2026-11-21T10:00:00Z',
+  }),
+  post('3mwinteraaaa2', PRESS_PUB, 'Winter count', '2026-12-01T10:00:00Z', { path: '/winter' }),
+  post('3marchpostaa2', ARCHIVE_PUB, 'An archive post', '2026-12-02T10:00:00Z', { path: '/old' }),
+  post('3mnopathaaaa2', PRESS_PUB, 'No path given', '2026-12-03T10:00:00Z'),
+  post('3mlabelledaa2', PRESS_PUB, 'A labelled post', '2026-12-03T10:00:00Z', { path: '/labelled', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] } }),
+  post('3mfutureaaaa2', PRESS_PUB, 'A post to come', '2099-01-01T00:00:00Z', { path: '/to-come' }),
+  post('3mundatedaaa2', PRESS_PUB, 'An undated post', 'yesterday', { path: '/undated' }),
+  post('3mnamedaaaaa2', PRESS_PUB, 'A walk with Listed Person', '2026-11-25T10:00:00Z', { path: '/walk' }),
+  post('3mnameddescr2', PRESS_PUB, 'A quiet walk', '2026-11-24T10:00:00Z', { path: '/quiet', description: 'Written with Listed Person.' }),
+  post('3mnamedtagaa2', PRESS_PUB, 'Tagged', '2026-11-23T10:00:00Z', { path: '/tagged', tags: ['Listed Person'] }),
+  post('3msumtitleaa2', PRESS_PUB, 'A 50,000 EUR grant', '2026-11-22T10:00:00Z', { path: '/grant' }),
+  post('3msumdescraa2', PRESS_PUB, 'The year in short', '2026-11-21T10:00:00Z', { path: '/year', description: 'We raised 20,000 EUR this year.' }),
+]
+const PRESS_ACCOUNT = (o: { name?: string; handle?: string } = {}): Account => ({ handle: o.handle ?? 'riverpress.example', records: {
+  [PUB]: [{ rkey: '3mpressaaaaa2', value: { $type: PUB, url: 'https://press.example', name: o.name ?? 'River Press' } }, { rkey: '3marchiveaa22', value: { $type: PUB, url: 'https://press.example/archive', name: 'River Archive' } }],
+  [DOC]: PRESS_POSTS,
+} })
+const PRESS_PAGES = { 'https://press.example/.well-known/site.standard.publication': PRESS_PUB }
+
+describe('the file: a writing board names publications and accounts, and nothing else', () => {
+  it('reads its publications, its accounts and its limit, twelve where it gives none', () => {
+    const w = file(`{ publications: ["${PRESS_PUB}"], accounts: ["${FERN}", "fern.example"] }`)
+    expect(w.boards[0]).toEqual({ kind: 'writing', source: { writing: { publications: [PRESS_PUB], accounts: [FERN, 'fern.example'], limit: 12 } } })
+    expect(file(`{ accounts: ["${FERN}"], limit: 50 }`).boards[0]!.source).toEqual({ writing: { accounts: [FERN], limit: 50 } })
+    expect(file(`{ publications: ["${PRESS_PUB}"], limit: 1 }`).boards[0]!.source).toEqual({ writing: { publications: [PRESS_PUB], limit: 1 } })
+  })
+  it('draws as rows or as cards, and is headed Writing where its file gives no heading', () => {
+    expect(VARIANTS_OF.writing).toEqual(['rows', 'cards'])
+    expect(WORDS.en.headings.writing).toBe('Writing')
+  })
+  it.each([
+    ['nothing to read', '{ limit: 3 }', /names nothing to read/],
+    ['an empty list', '{ publications: [], accounts: [] }', /names nothing to read/],
+    ['more than twenty names', `{ accounts: [${Array.from({ length: 21 }, (_, i) => `"w${i}.example"`).join(', ')}] }`, /from 1 to 20/],
+    ['a publication that is not one\'s address', '{ publications: ["https://press.example"] }', /site\.standard\.publication/],
+    ['an account that is neither a DID nor a handle', '{ accounts: ["not a handle!"] }', /DID or a handle/],
+    ['a limit of nought', `{ accounts: ["${FERN}"], limit: 0 }`, /from 1 to 50/],
+    ['a limit past fifty', `{ accounts: ["${FERN}"], limit: 51 }`, /from 1 to 50/],
+    ['an unknown key', `{ accounts: ["${FERN}"], feeds: true }`, /unknown key "feeds"/],
+    ['a name twice', `{ accounts: ["${FERN}", "${FERN}"] }`, /twice/],
+  ])('refuses %s', (_what, writing, why) => { expect(() => file(writing)).toThrow(why) })
+  it('a writing board is never a members\' board, and no other board reads writing', () => {
+    expect(() => parseWallConfig(`portal: 2\nstarter: group\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: writing\n    layer: member\n    source: { writing: { accounts: ["${FERN}"] } }\n`, 'x')).toThrow(/not a kind a members' board may be/)
+    expect(() => parseWallConfig(`portal: 2\nstarter: group\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: links\n    source: { writing: { accounts: ["${FERN}"] } }\n`, 'x')).toThrow(/links reads .*not writing/)
+    expect(() => parseWallConfig(`portal: 2\nstarter: group\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n  - kind: writing\n    source: { list: [{ title: A }] }\n`, 'x')).toThrow(/writing reads writing, not list/)
+  })
+})
+
+describe('a named publication: the posts on its own account that name it, newest first', () => {
+  it('draws title, description, day, a few tags, the link, the publication\'s name and the writer\'s verified handle; nothing else', async () => {
+    const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, PRESS_PAGES), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)).boards
+    expect(b!.kind).toBe('writing'); expect(b!.heading).toBe('Writing'); expect(b!.variant).toBe('rows')
+    expect(b!.items).toEqual([
+      { title: 'Winter count', href: 'https://press.example/winter', date: '2026-12-01', dated: 'posted', meta: 'River Press · @riverpress.example' },
+      { title: 'Spring flood notes', text: 'What the river did.', href: 'https://press.example/spring-flood', date: '2026-11-20', dated: 'posted', meta: 'River Press · @riverpress.example · river · flood · spring' },
+    ])
+    const all = JSON.stringify(b)
+    for (const never of ['The whole post', 'Someone Who Helped', 'bafkreicover', 'a fourth tag', 'An archive post']) expect(all, never).not.toContain(never)
+  })
+
+  it('every post left out is counted by why, never named', async () => {
+    const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, PRESS_PAGES), { deps: d, said } = deps(s)
+    await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+    expect(said).toEqual(expect.arrayContaining([
+      'board 1: 1 post is left out: it carries a self-label',
+      'board 1: 2 posts are left out: their date is in the future or not a date',
+      'board 1: 1 post is left out: no address to read it at',
+      'board 1: 3 posts are left out: the name check refused their words',
+      'board 1: 2 posts are left out: their title or description states an amount of money',
+    ]))
+    for (const never of ['Listed Person', 'A walk', 'Tagged', '50,000', '20,000', 'No path given', 'A labelled post', 'A post to come']) expect(said.join('\n'), never).not.toContain(never)
+  })
+
+  it('a publication its site does not tie back to it is drawn marked, never as verified', async () => {
+    const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, { 'https://press.example/.well-known/site.standard.publication': ARCHIVE_PUB }), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"], limit: 1 }`), d)).boards
+    expect(WORDS.en.notVerified).toBe('not verified')
+    expect(b!.items.map(i => i.meta)).toEqual(['River Press · not verified · @riverpress.example'])
+  })
+
+  it('its well-known place is read once a build, below its root where its address has a path', async () => {
+    const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, { ...PRESS_PAGES, 'https://press.example/.well-known/site.standard.publication/archive': ARCHIVE_PUB }), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}", "${ARCHIVE_PUB}"] }`), d)).boards
+    expect(b!.items.map(i => [i.title, i.meta])).toEqual([['An archive post', 'River Archive · @riverpress.example'], ['Winter count', 'River Press · @riverpress.example'], ['Spring flood notes', 'River Press · @riverpress.example · river · flood · spring']])
+    expect(s.asked.filter(a => a.includes('/.well-known/site.standard.publication'))).toEqual(['https://press.example/.well-known/site.standard.publication', 'https://press.example/.well-known/site.standard.publication/archive'])
+  })
+
+  it('a publication whose name, or whose writer\'s handle, the name check refuses: none of its posts is drawn', async () => {
+    for (const account of [PRESS_ACCOUNT({ name: 'Listed Person\'s Press' }), PRESS_ACCOUNT({ handle: 'listed-writer.example' })]) {
+      const s = standIn({ [PRESS]: account }, PRESS_PAGES), { deps: d, said } = deps(s)
+      const model = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+      expect(model.boards).toEqual([])
+      expect(said.join('\n')).not.toMatch(/Listed|listed-writer/)
+    }
+  })
+})
+
+/** Fern writes on its own account: in its publication, at its site with no record named, and at another site. */
+const FERN_ACCOUNT = (o: Partial<Account> = {}): Account => ({ handle: 'fern.example', records: {
+  [PUB]: [{ rkey: '3mfernaaaaaa2', value: { $type: PUB, url: 'https://fern.example/notes', name: 'Fern\'s notes' } }],
+  [DOC]: [
+    post('3mmossaaaaaa2', FERN_PUB, 'Moss in December', '2026-12-05T08:00:00Z', { path: '/moss' }),
+    post('3mlichenaaaa2', 'https://fern.example/notes', 'Lichen, slowly', '2026-12-04T08:00:00Z', { path: '/lichen' }),
+    post('3mbedsaaaaaa2', 'https://garden.example', 'Raised beds', '2026-12-03T08:00:00Z', { path: '/beds' }),
+    post('3mpathsaaaaa2', 'https://garden.example', 'Garden paths', '2026-12-02T08:00:00Z', { path: 'paths' }),
+    post('3minsecureaa2', 'http://insecure.example', 'Over plain http', '2026-12-01T08:00:00Z', { path: '/x' }),
+    post('3morphanaaaa2', GONE_PUB, 'In a publication nobody holds', '2026-11-30T08:00:00Z', { path: '/y' }),
+  ],
+}, ...o })
+const FERN_PAGES = {
+  'https://fern.example/.well-known/site.standard.publication/notes': FERN_PUB,
+  'https://garden.example/beds': `<!doctype html><html><head><title>Raised beds</title><link href="${docUri(FERN, '3mbedsaaaaaa2')}" rel="alternate site.standard.document"></head><body>Beds.</body></html>`,
+  'https://garden.example/paths': '<!doctype html><html><head><title>Garden paths</title><link rel="site.standard.document" href="at://did:plc:someoneelseentirelyaaaaa/site.standard.document/3mpathsaaaaa2"></head><body>Paths.</body></html>',
+}
+
+describe('a named account: every post on it, each read with its own publication', () => {
+  it('a post in its publication, a loose post at that publication\'s site, a loose post its page ties back, and one it does not', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d, said } = deps(s)
+    const [b] = (await buildWall('/nowhere', file('{ accounts: ["fern.example"] }'), d)).boards
+    expect(b!.items).toEqual([
+      { title: 'Moss in December', href: 'https://fern.example/notes/moss', date: '2026-12-05', dated: 'posted', meta: 'Fern\'s notes · @fern.example' },
+      { title: 'Lichen, slowly', href: 'https://fern.example/notes/lichen', date: '2026-12-04', dated: 'posted', meta: 'Fern\'s notes · @fern.example' },
+      { title: 'Raised beds', href: 'https://garden.example/beds', date: '2026-12-03', dated: 'posted', meta: 'garden.example · @fern.example' },
+      { title: 'Garden paths', href: 'https://garden.example/paths', date: '2026-12-02', dated: 'posted', meta: 'garden.example · not verified · @fern.example' },
+    ])
+    expect(said).toContain('board 1: 2 posts are left out: no address to read them at')
+    // a loose post at its publication's site is verified by the publication, never by reading its page
+    expect(s.pagesRead('fern.example')).toEqual([])
+    expect(s.pagesRead('garden.example')).toEqual(['https://garden.example/beds', 'https://garden.example/paths'])
+  })
+
+  it('reads at most as many posts\' own pages as the board draws', async () => {
+    const loose = Array.from({ length: 6 }, (_, i) => post(`3mlooseaaaa${'234567'[i]}2`, 'https://garden.example', `Loose ${i}`, `2026-11-0${i + 1}T08:00:00Z`, { path: `/loose-${i}` }))
+    const s = standIn({ [FERN]: { handle: 'fern.example', records: { [DOC]: loose } } }), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 2 }`), d)).boards
+    expect(b!.items.map(i => i.title)).toEqual(['Loose 5', 'Loose 4'])
+    expect(b!.items.every(i => i.meta === 'garden.example · not verified · @fern.example')).toBe(true)
+    expect(s.pagesRead('garden.example').length).toBeLessThanOrEqual(2)
+  })
+
+  it('a handle that is not verified both ways names nobody: the post is drawn without a writer', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT({ handleSays: OTHER }) }, FERN_PAGES), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 1 }`), d)).boards
+    expect(b!.items).toEqual([{ title: 'Moss in December', href: 'https://fern.example/notes/moss', date: '2026-12-05', dated: 'posted', meta: 'Fern\'s notes' }])
+  })
+
+  it('a post named by its publication and by its account is drawn once', async () => {
+    const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, { ...PRESS_PAGES, 'https://press.example/.well-known/site.standard.publication/archive': ARCHIVE_PUB }), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"], accounts: ["${PRESS}", "riverpress.example"] }`), d)).boards
+    const titles = b!.items.map(i => i.title)
+    expect(titles).toEqual(['An archive post', 'Winter count', 'Spring flood notes'])
+  })
+
+  it('an account that cannot be read is left out, said by its place, and the rest is drawn', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d, said } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${OTHER}", "${FERN}"], limit: 1 }`), d)).boards
+    expect(b!.items.map(i => i.title)).toEqual(['Moss in December'])
+    expect(said.some(x => x.startsWith('board 1: the account named 1st is not read:'))).toBe(true)
+  })
+})
+
+describe('who may build it', () => {
+  it('a build given no names list is refused before anything is read', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d } = deps(s, { names: undefined })
+    await expect(buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)).rejects.toThrow(/no names list/)
+    expect(s.asked).toEqual([])
+  })
+  it('a members\' portal reads it as a public board', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d } = deps(s, { audience: 'members' })
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 1 }`, 'audience: members\n'), d)).boards
+    expect(b!.items.map(i => i.title)).toEqual(['Moss in December'])
+  })
+})

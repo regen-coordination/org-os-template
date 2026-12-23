@@ -24,6 +24,8 @@ const SOURCE: Record<string, SourceSpec[]> = {
   shelves: [{ shelves: true }],
   library: [{ library: { name: 'seeds', limit: 9 } }, { library: { own: true, limit: 50 } }], members: [{ members: 'decisions' }],
   space: [{ space: { address: `at:space/${DID}/org.example.members/main`, collection: 'org.orgosnetwork.offer', limit: 3 } }],
+  // a writing board (0.4.7): publications and accounts, either or both, and how many posts
+  writing: [{ writing: { publications: [`at://${DID}/site.standard.publication/3mabcdefghijk`], accounts: [DID, 'someone.example'], limit: 12 } }, { writing: { accounts: [DID], limit: 4 } }, { writing: { publications: [`at://${DID}/site.standard.publication/3mabcdefghijk`], limit: 50 } }],
 }
 const HARD = ['yes', 'no', 'on', 'null', '~', 'true', '0', '1_000', '0b11', '0o17', '1e3', '.inf', '2026-11-20', '2026-11-20T10:00:00Z', '12:30:45', '=', '<<', '- a', '? a', 'a: b', 'a #b', '#', '&a', '*a', '!a', '!!js/function x', '%YAML', '---', '...', '"', "'", '\\', '\\n', 'a\nb', 'a\n\n  b\n', 'tab\there', ' edges ', '{{name}}', '${x}', '<b>x</b>', '</script>', 'ação — “x” ’', '🌱', ' ', 'x'.repeat(5000), '[a, b]', '{ a: b }', '|', '>', '`']
 
