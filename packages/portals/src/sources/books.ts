@@ -10,8 +10,8 @@
  *    at all is no such ask;
  *  - the account's books, by listRecords, every page up to READS_MAX records (where it holds more, the newest of those read
  *    are drawn, and said), validated leniently: undeclared fields are passed over, and a record with no title, no authors
- *    or no hiveId is left out, counted. The newest by `createdAt` first (one with none, or not a date, after those with
- *    one), up to the file's `limit`;
+ *    or no hiveId is left out, counted. The newest by `createdAt` first (one with none, not a date, or a date to come,
+ *    after those with one: 0.4.9, so a forged date cannot pin a book first), up to the file's `limit`;
  *  - each drawn book's cover by com.atproto.sync.getBlob from the account's own server, never a CDN, through the picture
  *    reader a build hands in (siteCore.ts picturesOver, which cleans it of its metadata), only a png or jpeg, at most what
  *    its record says it weighs and never past COVER_BYTES_MAX, kept only where what it is matches its record's word; the
@@ -29,8 +29,9 @@ import type { BooksSpec, BookStatus } from '../shape.ts'
 import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { drawn } from './guards/drawn.ts'
-import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
-import { profileBars } from './guards/profile.ts'
+import { labelled } from './guards/labelled.ts'
+import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
+import { profileBars, profileBarSaid } from './guards/profile.ts'
 import { PAGE_PICTURES_MAX } from './photos.ts'
 
 export type { BooksSpec, BookStatus }
@@ -75,6 +76,9 @@ export interface BooksDeps {
   /** The time the board's reads may take together, and the clock it is measured by. */
   budgetMs?: number
   clock?: () => number
+  /** The wall clock a createdAt to come is told by (Date.now unless given; a build hands its own day's end): never the
+   *  minute's clock, which may be one that only counts. */
+  now?: () => number
   /** The build's picture reader (siteCore.ts picturesOver): the path of the cleaned copy it made in the build, or nothing.
    *  Not handed in (the Hub's live draw), no cover is drawn. */
   picture?: (p: { url: string; mimeType: string; of?: 'post' | 'photo' | 'cover'; maxBytes?: number; signal?: AbortSignal }) => Promise<string | undefined>
@@ -86,11 +90,11 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 const CID = /^b[a-z2-7]{20,120}$/
 const COVER_TYPES = ['image/png', 'image/jpeg']
 const STATUSES: readonly BookStatus[] = ['finished', 'reading', 'wantToRead']
-const TIME_OUT = 'Not read: the board\'s time to read ran out.'
+const TIME_OUT = `Not read: ${LATE_SAID}.`
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const when = (v: unknown): number | undefined => { const s = typeof v === 'string' ? v.trim() : ''; const t = ISO.test(s) ? Date.parse(s) : NaN; return Number.isNaN(t) ? undefined : t }
-/** Whether a record carries a self-label: any `labels` but an empty list of them. */
-const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
+/** A createdAt as an instant, where it is a date and not one to come (p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE": a future
+ *  date is undated, so a forged one cannot pin a book first); else nothing. */
+const when = (v: unknown, now: number): number | undefined => { const s = typeof v === 'string' ? v.trim() : ''; const t = ISO.test(s) ? Date.parse(s) : NaN; return Number.isNaN(t) || t > now ? undefined : t }
 const cut = (s: string, max: number): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
 /** A status as its word: the lexicon's own, or Bookhive's token for it (`buzz.bookhive.defs#finished`). */
 const statusOf = (v: unknown): BookStatus | 'abandoned' | undefined => {
@@ -114,7 +118,6 @@ export function authorsSaid(authors: string[]): string {
 
 const booksSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `book is left out: ${one}` : `books are left out: ${many}`}`
 const coversSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `cover is not drawn: ${one}` : `covers are not drawn: ${many}`}`
-const LATE_SAID = 'the board\'s time to read ran out'
 
 /** The build's sentences for what a board left out, by why: counts, never a word of a book. */
 export function booksLeftOutSaid(left: Record<BookLeftOut, number>, covers: Record<CoverLeftOut, number>): string[] {
@@ -169,8 +172,8 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
     if (got === LATE || 'problem' in got) return got
     return 'json' in got ? { json: got.json } : { problem: 'Not read: its server did not answer JSON.' }
   }))
-  if (barred === 'late') return nothing(`nothing is read: ${LATE_SAID}`)
-  if (barred) return nothing(`nothing is read: ${barred === 'hidden' ? 'the account\'s profile asks not to be shown to people who are not signed in' : 'the account\'s profile could not be read'}`)
+  // 'late' (0.4.9): nothing drawn, said as late in the module's words (the board counts no book it did not read)
+  if (barred) return nothing(`nothing is read: ${profileBarSaid(barred, 'the account\'s profile')}`)
   // the account's books, every page up to READS_MAX: the records, and whether it holds more
   const listed = await once(`books list ${did}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${BOOK}/`
@@ -195,7 +198,7 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
 
   // each record, judged on what it is (leniently: what its type does not declare is passed over); the checks come after,
   // on the newest, until the board draws its limit
-  const candidates: Candidate[] = []
+  const candidates: Candidate[] = [], now = (deps.now ?? Date.now)()
   for (const r of listed.records) {
     const v = r.value, title = drawn(v.title)
     const authors = typeof v.authors === 'string' ? v.authors.split('\t').map(drawn).filter((a): a is string => a !== undefined) : []
@@ -204,9 +207,9 @@ export async function readBooks(did: string, spec: BooksSpec, deps: BooksDeps, c
     const status = statusOf(v.status)
     if (status === 'abandoned') { left.abandoned++; continue }
     if (spec.status && (status === undefined || !spec.status.includes(status))) { left.status++; continue }
-    candidates.push({ r, title, authors, ...(status ? { status } : {}), at: when(v.createdAt) ?? Number.NEGATIVE_INFINITY })
+    candidates.push({ r, title, authors, ...(status ? { status } : {}), at: when(v.createdAt, now) ?? Number.NEGATIVE_INFINITY })
   }
-  // the newest by createdAt first; one with none, or not a date, after; then by key, the newest first
+  // the newest by createdAt first; one with none, not a date, or a date to come, after; then by key, the newest first
   candidates.sort((a, b) => b.at - a.at || (a.r.rkey < b.r.rkey ? 1 : a.r.rkey > b.r.rkey ? -1 : 0))
 
   const page = deps.pictureBytes ?? { used: 0, stopped: false }

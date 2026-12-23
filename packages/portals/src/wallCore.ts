@@ -546,7 +546,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const did = config.about
     if (!did?.startsWith('did:')) throw new PortalConfigError(`${config.file}: a books board reads only the portal's own account: the file's about must be that account's DID`)
     const ok = may ??= deps.names()
-    const got = await readBooks(did, spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, raw) => {
+    // a createdAt past the build's own day is undated (0.4.9), as every board that reads a date tells the future
+    const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
+    const got = await readBooks(did, spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now: () => now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, raw) => {
       // M2: the words as drawn (shown) and as the record writes them (raw), each by both checks
       if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || [raw.title, raw.authors, ...(raw.authors ?? '').split('\t')].some(t => t !== undefined && t.trim() !== '' && !ok(t))) return 'named'
       // the amount rule (shown.ts's, which reads the browser's form too): a title as a title; the authors, longer than a

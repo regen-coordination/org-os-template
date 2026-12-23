@@ -1,15 +1,16 @@
 /** The profile check, M1 (Portals 0.4.9; p7D, "NEWS, p7C's READ RULED" M1 and "FOUR RULINGS" (C), 23 Dec 2026): one module,
- *  used by every board that reads an account (Writing, News, Photos), so a cure lands once. An account's profile
+ *  used by every board that reads an account (Writing, News, Photos, Books), so a cure lands once. An account's profile
  *  (`app.bsky.actor.profile`, rkey `self`) is read by com.atproto.repo.getRecord before anything of the account is drawn:
  *  - a profile carrying the self-label `!no-unauthenticated` asks not to be shown to people who are not signed in: 'hidden';
  *  - only a profile that is not there is no such ask: the read answers 400, and the account, described
  *    (com.atproto.repo.describeRepo), answers a `collections` list of strings without the profile's (a reader does not keep
  *    the error's name, so the account's own list says it): nothing bars;
- *  - the board's minute ran out on either read: 'late', which a board may say as it says its own minute;
+ *  - the board's minute ran out on either read: 'late', said as the board's minute says it (0.4.9);
  *  - any other answer, or a read that fails: 'unread'.
- *  A board gives nothing of an account that is 'hidden', 'unread' or 'late'. The reads go through the board's own reader,
- *  guard, cache and minute, handed in as `read`. */
-import type { Late } from './minute.ts'
+ *  A board gives nothing of an account that is 'hidden', 'unread' or 'late', and says why in this module's words
+ *  (profileBarSaid), the same on every board (p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE", 23 Dec 2026). The reads go through
+ *  the board's own reader, guard, cache and minute, handed in as `read`. */
+import { LATE_SAID, type Late } from './minute.ts'
 
 /** The profile an account keeps, and the self-label on it that asks not to be shown to people who are not signed in. */
 export const PROFILE = 'app.bsky.actor.profile', NOT_SIGNED_IN = '!no-unauthenticated'
@@ -45,4 +46,11 @@ export async function profileBars(did: string, read: (method: string, query: Rec
     return 'problem' in repo || !noProfileIn(repo.json) ? 'unread' : undefined
   }
   return isObj(got.json) ? (hidesFromLoggedOut(got.json.value) ? 'hidden' : undefined) : 'unread'
+}
+
+/** Why a board gives nothing of an account its profile check barred, as a clause, in one wording on every board: the
+ *  profile named as the board's sentence names it (`profile`: 'its profile', "its account's profile", "the account's
+ *  profile"); 'late' is said as the board's minute says it, whatever names the profile. */
+export function profileBarSaid(bar: Exclude<ProfileBar, undefined>, profile = 'its profile'): string {
+  return bar === 'hidden' ? `${profile} asks not to be shown to people who are not signed in` : bar === 'unread' ? `${profile} could not be read` : LATE_SAID
 }

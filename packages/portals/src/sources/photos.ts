@@ -38,8 +38,9 @@ import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
 import { drawn } from './guards/drawn.ts'
-import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
-import { profileBars } from './guards/profile.ts'
+import { labelled } from './guards/labelled.ts'
+import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
+import { profileBars, profileBarSaid } from './guards/profile.ts'
 
 export type { PhotosSpec }
 export const GALLERY = 'social.grain.gallery', PHOTO = 'social.grain.photo', ITEM = 'social.grain.gallery.item'
@@ -100,11 +101,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 const CID = /^b[a-z2-7]{20,120}$/
 const ADDRESS = /^at:\/\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TIME_OUT = 'Not read: the board\'s time to read ran out.'
+const TIME_OUT = `Not read: ${LATE_SAID}.`
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
-/** Whether a record carries a self-label: any `labels` but an empty list of them. */
-const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
 const cut = (s: string, max: number): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 /** A side of an aspect ratio: a whole number of one or more. */
@@ -121,7 +120,6 @@ function blobOf(v: unknown): { cid: string; mimeType: string; size?: number } | 
 const galleriesSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `gallery is left out: ${one}` : `galleries are left out: ${many}`}`
 const photosSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `photo is left out: ${one}` : `photos are left out: ${many}`}`
 const notDrawn = (n: number, one: string, many: string) => `${n} ${n === 1 ? `photo is not drawn: ${one}` : `photos are not drawn: ${many}`}`
-const LATE_SAID = 'the board\'s time to read ran out'
 
 /** The build's sentences for what a board left out, by why: counts, never a word of a gallery or a photo. */
 export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: Record<PhotoLeftOut, number>): string[] {
@@ -231,8 +229,8 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     // M1: a profile that asks not to be shown to people who are not signed in, or that cannot be read, gives none of the
     // account's galleries; only no profile at all is no such ask
     const barred = await profileOf(did, account.pds)
-    if (barred === 'late') { left.late++; deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
-    if (barred) { deps.say?.(`${place} is not read: ${barred === 'hidden' ? 'its account\'s profile asks not to be shown to people who are not signed in' : 'its account\'s profile could not be read'}`); continue }
+    // 'late' (0.4.9): nothing of the account drawn, said as late in the module's words, counted late
+    if (barred) { if (barred === 'late') left.late++; deps.say?.(`${place} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
     const got = await record(did, GALLERY, rkey)
     if ('problem' in got) { if (got.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(got.problem)}`); continue }
     // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read

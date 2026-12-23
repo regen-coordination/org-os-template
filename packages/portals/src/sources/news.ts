@@ -31,8 +31,9 @@ import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
 import { drawn } from './guards/drawn.ts'
-import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
-import { profileBars as profileCheck } from './guards/profile.ts'
+import { labelled } from './guards/labelled.ts'
+import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
+import { profileBars as profileCheck, profileBarSaid } from './guards/profile.ts'
 
 export type { NewsSpec }
 export const POST = 'app.bsky.feed.post'
@@ -96,14 +97,14 @@ const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 /** A blob's content address as a record gives it: a CID in base32. */
 const CID = /^b[a-z2-7]{20,120}$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** A read the board's minute stopped, as a problem: kept apart, so the profile check can tell it from a read that failed. */
+const TIME_OUT = `Not read: ${LATE_SAID}.`
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
 /** An address a page may link: https, a name and not a number, no port and no login. */
 function publicSite(v: unknown): string | undefined {
   if (typeof v !== 'string' || !HTTPS.test(v.trim())) return undefined
   try { const u = new URL(v.trim()); return /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(u.hostname) && !u.port && !u.username && !u.password ? v.trim() : undefined } catch { return undefined }
 }
-/** Whether a record carries a self-label: any `labels` but an empty list of them. */
-const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
 const cut = (s: string, max: number): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 const said = (n: number, one: string, many: string) => `${n} ${n === 1 ? `post is left out: ${one}` : `posts are left out: ${many}`}`
@@ -121,7 +122,7 @@ export function newsLeftOutSaid(left: Record<NewsLeftOut, number>, images: Image
   if (left.empty) out.push(said(left.empty, 'it has no text and nothing to draw', 'they have no text and nothing to draw'))
   if (left.named) out.push(said(left.named, 'the name check refused its words', 'the name check refused their words'))
   if (left.amount) out.push(said(left.amount, 'its text states an amount of money', 'their text states an amount of money'))
-  if (left.late) out.push(said(left.late, 'the board\'s time to read ran out', 'the board\'s time to read ran out'))
+  if (left.late) out.push(said(left.late, LATE_SAID, LATE_SAID))
   if (images.noAlt) out.push(pictures(images.noAlt, 'is left out of its post: it has no alt text', 'are left out of their posts: they have no alt text'))
   if (images.unkept) out.push(pictures(images.unkept, 'is not drawn: it could not be read, is too big, or is not a png, jpeg, webp, gif or avif', 'are not drawn: they could not be read, are too big, or are not a png, jpeg, webp, gif or avif'))
   if (images.noPictures) out.push(pictures(images.noPictures, 'is not drawn: this build carries no pictures', 'are not drawn: this build carries no pictures'))
@@ -216,7 +217,7 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   const opened = (did: string) => once(`news account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
     try {
       const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
-      return got === LATE ? { problem: 'Not read: the board\'s time to read ran out.' } : got
+      return got === LATE ? { problem: TIME_OUT } : got
     } catch { return { problem: `Not read: ${did} could not be resolved.` } }
   })
   // a handle's DID, kept only where the handle's own https file names it and the DID's document names the handle back
@@ -231,16 +232,16 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read first; one that asks not to be shown to people who are not
   // signed in, or that cannot be read, gives nothing of the account. Only a profile that is not there is no such ask.
   // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
-  // minute, and a minute that ran out is "could not be read" here, as before.
-  const profileBars = (did: string) => once(`news profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
+  // minute. A minute that ran out on it, or on finding the account's server, is 'late' (0.4.9, p7D's "PHOTOS' SIX AND
+  // BOOKS' TWENTY-ONE"): nothing of the account drawn, said as late in the module's words, and counted late.
+  const profileBars = (did: string) => once(`news profile ${did}`, async () => {
     const at = await opened(did)
-    if ('problem' in at) return 'unread'
-    const bar = await profileCheck(did, async (method, query) => {
+    if ('problem' in at) return at.problem === TIME_OUT ? 'late' as const : 'unread' as const
+    return profileCheck(did, async (method, query) => {
       const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
       if (got === LATE || 'problem' in got) return got
       return 'json' in got ? { json: got.json } : { problem: 'Not read: its server did not answer JSON.' }
     })
-    return bar === 'late' ? 'unread' : bar
   })
   const page = (did: string, cursor: string | undefined, size: number) => once(`news list ${did} ${cursor ?? ''} ${size}`, async (): Promise<{ records: Listed[]; cursor?: string } | { problem: string }> => {
     const at = await opened(did)
@@ -248,7 +249,7 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     let body: Record<string, unknown>
     try {
       const got = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.listRecords?${new URLSearchParams({ repo: did, collection: POST, limit: String(size), ...(cursor ? { cursor } : {}) })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
-      if (got === LATE) return { problem: 'Not read: the board\'s time to read ran out.' }
+      if (got === LATE) return { problem: TIME_OUT }
       if ('problem' in got) return { problem: got.problem }
       if (!('json' in got) || !isObj(got.json)) return { problem: 'Not read: its server did not answer JSON.' }
       body = got.json
@@ -316,12 +317,12 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
   const found = new Map<string, Kept>()
   let stopped = false
   for (const [i, name] of spec.accounts.entries()) {
-    if (late()) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: the board's time to read ran out`); continue }
+    if (late()) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${LATE_SAID}`); continue }
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle is not tied to a DID both ways (its own https file names the DID, and the DID's document names the handle back): write the account's DID in the file instead`); continue }
     const barred = await profileBars(did)
     if (!barred) ownNames.set(did, await ownNamesOf(did))
-    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its profile asks not to be shown to people who are not signed in' : 'its profile could not be read'}`); continue }
+    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
     let cursor: string | undefined, read = 0, kept = 0
     const seen = new Set<string>()
     do {

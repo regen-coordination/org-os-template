@@ -1,5 +1,5 @@
 /** The board's minute (Portals 0.4.9; p7D, "FOUR RULINGS" (C), 23 Dec 2026): one module, used by every board that reads
- *  accounts (Writing, News, Photos), so a cure lands once. One deadline over every read of a board (p7D's n3): past it
+ *  accounts (Writing, News, Photos, Books), so a cure lands once. One deadline over every read of a board (p7D's n3): past it
  *  nothing more is asked, and what is left is counted. A hard stop (p7C's last pass, F3): each read runs within what is
  *  left of it, stopped by its signal when it runs out, so a board never runs past it by more than the moment a read takes
  *  to stop. A read the minute stopped gives LATE. */
@@ -9,6 +9,8 @@ export const BOARD_READ_MS = 60_000
 /** What a read gives when the board's minute ran out before it answered, or before it was asked. */
 export const LATE: unique symbol = Symbol('late')
 export type Late = typeof LATE
+/** How a board says that its minute ran out (0.4.9: one wording, which the profile check's 'late' says too). */
+export const LATE_SAID = 'the board\'s time to read ran out'
 
 export interface Minute {
   /** Whether the board's time to read has run out. */

@@ -29,8 +29,9 @@ import { HANDLE, type WritingSpec } from '../shape.ts'
 import { mayDraw } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { drawn } from './guards/drawn.ts'
-import { BOARD_READ_MS, LATE, boardMinute } from './guards/minute.ts'
-import { profileBars as profileCheck } from './guards/profile.ts'
+import { labelled } from './guards/labelled.ts'
+import { BOARD_READ_MS, LATE, LATE_SAID, boardMinute } from './guards/minute.ts'
+import { profileBars as profileCheck, profileBarSaid } from './guards/profile.ts'
 
 export const DOCUMENT = 'site.standard.document'
 /** How long a post's description is drawn, cut to it; the tags drawn; the most bytes a well-known file, a handle's file and a
@@ -78,6 +79,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
 const DID_SAID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
 const AT = /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([a-z][a-z0-9.-]*)\/([A-Za-z0-9._:~-]{1,512})$/
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** A read the board's minute stopped, as a problem: kept apart, so the profile check can tell it from a read that failed. */
+const TIME_OUT = `Not read: ${LATE_SAID}.`
 const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
 /** An address a page may link and read: https, a name and not a number, no port and no login. */
 function publicSite(v: unknown): URL | undefined {
@@ -90,8 +93,6 @@ function addressOf(base: string, path: unknown): string | undefined {
   const p = path.trim(), href = `${keptAddress(base)}${p.startsWith('/') ? '' : '/'}${p}`, u = publicSite(href)
   return u && u.host === new URL(base).host ? href : undefined
 }
-/** Whether a record carries a self-label: any `labels` but an empty list of them. */
-const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
 /** Cut to `max` characters, the last an ellipsis, as other boards cut (0.4.7: a description at 280, a title at 120, a
  *  publication's name at 60, as the Datasets board cuts its titles). */
 const cut = (s: string, max = DESCRIPTION_MAX): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
@@ -112,7 +113,7 @@ export function leftOutSaid(left: Record<LeftOut, number>): string[] {
   if (left.named) out.push(said(left.named, 'the name check refused its words', 'the name check refused their words'))
   if (left.amount) out.push(said(left.amount, 'its title or description states an amount of money', 'their title or description states an amount of money'))
   if (left.unlisted) out.push(said(left.unlisted, 'its publication, on another account, asks not to be listed', 'their publication, on another account, asks not to be listed'))
-  if (left.late) out.push(said(left.late, 'the board\'s time to read ran out', 'the board\'s time to read ran out'))
+  if (left.late) out.push(said(left.late, LATE_SAID, LATE_SAID))
   return out
 }
 
@@ -146,7 +147,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   const opened = (did: string) => once(`account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
     try {
       const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
-      return got === LATE ? { problem: `Not read: the board's time to read ran out.` } : got
+      return got === LATE ? { problem: TIME_OUT } : got
     } catch { return { problem: `Not read: ${did} could not be resolved.` } }
   })
   const didOfHandle = (handle: string) => once(`handle ${handle}`, async () => { const t = (await text(`https://${handle}/.well-known/atproto-did`, PROOF_BYTES_MAX))?.trim(); return t && DID_SAID.test(t) ? t : undefined })
@@ -162,7 +163,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     if ('problem' in at) return { problem: at.problem }
     try {
       const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes, signal }))
-      if (got === LATE) return { problem: 'Not read: the board\'s time to read ran out.' }
+      if (got === LATE) return { problem: TIME_OUT }
       if ('problem' in got) return { problem: got.problem, ...('status' in got && got.status !== undefined ? { status: got.status } : {}) }
       return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
     } catch { return { problem: 'Not read: its server could not be read.' } }
@@ -172,11 +173,12 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // such ask: the read answers 400 and the account, described, holds no profile collection (the reader does not keep the
   // error's name, so the account's own list of collections says it); any other answer is "could not be read".
   // The check is the one module every board uses (guards/profile.ts); its reads go through this board's own reader and
-  // minute, and a minute that ran out is "could not be read" here, as before.
-  const profileBars = (did: string) => once(`profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
-    const bar = await profileCheck(did, async (method, query) => { const got = await ask(did, method, query, ANSWER_BYTES_MAX); return 'problem' in got ? got : { json: got.body } })
-    return bar === 'late' ? 'unread' : bar
-  })
+  // minute. A minute that ran out on it is 'late' (0.4.9, p7D's "PHOTOS' SIX AND BOOKS' TWENTY-ONE"): nothing of the
+  // account drawn, said as late in the module's words, and counted late.
+  const profileBars = (did: string) => once(`profile ${did}`, () => profileCheck(did, async (method, query) => {
+    const got = await ask(did, method, query, ANSWER_BYTES_MAX)
+    return 'problem' in got ? (got.problem === TIME_OUT ? LATE : got) : { json: got.body }
+  }))
   // every page of one kind, up to `max`: the records, and whether the account holds more
   const listed = (did: string, collection: string, max: number) => once(`list ${did} ${collection} ${max}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${collection}/`
@@ -218,13 +220,13 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // what the file names, read: each post once, by its address
   const found = new Map<string, Listed & { did: string }>()
   let stopped = false
-  const tooLate = (what: string, i: number) => { deps.say?.(`the ${what} named ${ordinal(i + 1)} is not read: the board's time to read ran out`) }
+  const tooLate = (what: string, i: number) => { deps.say?.(`the ${what} named ${ordinal(i + 1)} is not read: ${LATE_SAID}`) }
   for (const [i, uri] of (spec.publications ?? []).entries()) {
     if (late()) { tooLate('publication', i); continue }
     const did = AT.exec(uri)![1]!, pub = await publication(uri)
     if (!pub) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: its record could not be read, or names no https address and no name`); continue }
     const barred = await profileBars(did)
-    if (barred) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its account\'s profile asks not to be shown to people who are not signed in' : 'its account\'s profile could not be read'}`); continue }
+    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more
@@ -235,7 +237,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle's own file names no DID`); continue }
     const barred = await profileBars(did)
-    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its profile asks not to be shown to people who are not signed in' : 'its profile could not be read'}`); continue }
+    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more

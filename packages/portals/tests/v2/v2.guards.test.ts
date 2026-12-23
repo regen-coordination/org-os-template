@@ -35,8 +35,9 @@ describe('one module for each guard, the four boards on it', () => {
     expect(s).toMatch(/import \{[^}]*\blabelled\b[^}]*\} from '\.\/guards\/labelled\.ts'/)
     expect(s).not.toMatch(/function drawn\b|function boardMinute\b|function profileBars\b|function noProfileIn\b/)
     expect(s).not.toMatch(/'!no-unauthenticated'/)
-    expect(s).not.toMatch(/asks not to be shown to people who are not signed in/)
-    expect(s).not.toMatch(/profile could not be read/)
+    // the words in a string of its own, not in a comment that tells what the check does
+    expect(s).not.toMatch(/['`][^'`\n]*asks not to be shown to people who are not signed in/)
+    expect(s).not.toMatch(/['`][^'`\n]*profile could not be read/)
     expect(s).not.toMatch(/const LATE_SAID\s*=/)
     expect(s).toMatch(/import \{[^}]*\bprofileBarSaid\b[^}]*\} from '\.\/guards\/profile\.ts'/)
   })
