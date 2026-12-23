@@ -36,6 +36,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: "RED (night line 5): the invented snapshot aged 30 days, and no stamp: the build must refuse it as too old"
+        run: |
+          F="$GITHUB_WORKSPACE/.github/portal-proof"
+          python3 -I "$F/stamp-readat.py" --age-days 30 "$F/net/snapshot/snapshot.json"
+
       - name: Which two commits
         run: |
           base=$(tr -d '[:space:]' < .github/portal-proof/BASE)
