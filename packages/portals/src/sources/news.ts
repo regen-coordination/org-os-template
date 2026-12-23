@@ -166,7 +166,8 @@ function textOf(text: string, facets: unknown): { text?: string; mention: boolea
     out += decode(at, bytes.length)
   } catch { out = text; addresses.length = 0 }
   const shown = drawn(out)
-  return { ...(shown ? { text: cut(shown, TEXT_MAX) } : {}), mention, addresses, tags }
+  // whole: the names check and the amount rule read it as it is; it is cut only when drawn (p7D's F1)
+  return { ...(shown ? { text: shown } : {}), mention, addresses, tags }
 }
 
 /** A picture's blob as an image embed gives it (or the older form, `cid` beside `mimeType`): its CID, its kind and its size. */
@@ -251,13 +252,14 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
       }
     } else if (type === EXTERNAL) {
       const ex = isObj(embed!.external) ? embed!.external : {}, href = publicSite(ex.uri), title = drawn(ex.title)
-      if (href) { link = { href, ...(title ? { title: cut(title, LINK_TITLE_MAX) } : {}) }; seePost = false }
+      if (href) { link = { href, ...(title ? { title } : {}) }; seePost = false }
     }
     if (!t.text && withAlt.length === 0 && !link) return 'empty'
     const tags = [...new Set([...(Array.isArray(v.tags) ? v.tags.slice(0, TAGS_MAX).map(drawn) : []), ...t.tags].filter((x): x is string => x !== undefined))]
     const refused = check({ ...(t.text ? { text: t.text } : {}), alts: withAlt.map(i => i.alt), ...(link?.title ? { linkTitle: link.title } : {}), tags, addresses: [...t.addresses, ...(link ? [link.href] : [])] }, raw)
     if (refused) return refused
-    return { did, rkey: r.rkey, uri: r.uri, ...(t.text ? { text: t.text } : {}), published, withAlt, noAlt, ...(link ? { link } : {}), seePost }
+    // the cut comes after the check has read the whole text and title (p7D's F1, on every board that cuts)
+    return { did, rkey: r.rkey, uri: r.uri, ...(t.text ? { text: cut(t.text, TEXT_MAX) } : {}), published, withAlt, noAlt, ...(link ? { link: { href: link.href, ...(link.title ? { title: cut(link.title, LINK_TITLE_MAX) } : {}) } } : {}), seePost }
   }
 
   // each account named, read a page at a time until it gives as many posts as the board draws
