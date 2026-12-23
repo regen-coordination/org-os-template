@@ -21,15 +21,23 @@ const appDist = () => mkdtempSync(join(tmpdir(), 'portal-hubgate-app-'))
 describe('the Hub\'s builds pass the gate', () => {
   it('a picture the file names is carried into the Hub\'s build by its sha256, counted as not read, the page naming the copy (6.2)', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'portal-hubgate-')); mkdirSync(join(repo, 'portals')); mkdirSync(join(repo, 'pictures'))
-    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9])
+    // a real picture (0.4.8, P2): a build carries the group's own picture cleaned of its metadata, named by the hash of the
+    // cleaned bytes; here a PNG with a text chunk, which the copy does not keep
+    const be32 = (n: number) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]
+    const chunk = (type: string, body: number[]) => [...be32(body.length), ...Buffer.from(type, 'latin1'), ...body, 0, 0, 0, 0]
+    const head = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunk('IHDR', [...be32(1), ...be32(1), 8, 2, 0, 0, 0])]
+    const tail = [...chunk('IDAT', [9, 9, 9]), ...chunk('IEND', [])]
+    const PNG = Uint8Array.from([...head, ...chunk('tEXt', [...Buffer.from('Author\0Wren Halvorsen', 'latin1')]), ...tail])
+    const CLEAN = Uint8Array.from([...head, ...tail])
     writeFileSync(join(repo, 'pictures', 'beds.png'), PNG)
     writeFileSync(join(repo, 'portals', 'tide.yaml'), 'portal: 2\nstarter: project\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: picture\n    source: { list: [{ image: pictures/beds.png, caption: The north beds in spring. }] }\n')
     const out = join(mkdtempSync(join(tmpdir(), 'portal-hubgate-out-')), 'o')
     const r = await buildPortalSite({ repo, name: 'tide', audience: 'public', static: true, appDist: appDist(), out })
-    const sha = createHash('sha256').update(PNG).digest('hex')
+    const sha = createHash('sha256').update(CLEAN).digest('hex')
     expect(r.files).toContain(`site/previews/${sha}.png`)
     expect(readFileSync(join(out, 'site', 'index.html'), 'utf8')).toContain(`src="previews/${sha}.png"`)
     expect(r.notText).toBe(1)
+    expect(Buffer.from(readFileSync(join(out, 'site', 'previews', `${sha}.png`))).equals(Buffer.from(CLEAN))).toBe(true)
   })
   it('a name in a file that is no page (the well-known file) refuses the build, and nothing is written, the out folder not made', async () => {
     const repo = instance('publication: at://did:web:wren-halvorsen.example/site.standard.publication/3kabcdefghij2\npublish: { url: https://tidepool.example }\n')
