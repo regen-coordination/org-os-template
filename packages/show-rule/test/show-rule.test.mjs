@@ -88,6 +88,18 @@ test('members: a public page draws the network\'s own records and notes; a membe
   assert.match(MEMBERS_ONLY, /members only/);
 });
 
+// standard.site's document and publication (0.4.0; p7D, 23 Dec 2026, 'THREE RULINGS' (B)(3)): a public page may draw a post
+// people wrote in their own tools, and read a publication for its name and address; a members' board still draws things
+// of its own kinds only, so neither is one of its.
+test('members: a public page may draw a standard.site document and read its publication; a members\' board draws neither', () => {
+  assert.equal(mayDraw('site.standard.document'), true);
+  assert.equal(mayDraw('site.standard.publication'), true);
+  assert.equal(mayDraw('site.standard.theme.basic'), false);
+  assert.equal(mayDraw('site.standard.documents'), false);
+  assert.equal(mayDrawForMembers('site.standard.document'), false);
+  assert.equal(mayDrawForMembers('site.standard.publication'), false);
+});
+
 // A note shared with a caveat (LD-2026-081 item 14): its own line, the one standard line, or not drawn.
 import { caveatOf, unwrittenOn, CAVEAT_UNWRITTEN, CAVEAT_MARK, CAVEAT_WRITTEN, CAVEAT_MAX } from '../src/index.mjs';
 import { WITH_CAVEAT } from '../../toolkit-framework/src/floor-lists.mjs';
