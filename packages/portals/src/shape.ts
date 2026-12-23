@@ -2,7 +2,7 @@
  *  Read strictly, as the first shape is (config.ts): an unknown key or value, or a board given a source it does not
  *  read, stops the build and names the file. No key here can make something public: a source decides that (§3.4). */
 import { parse } from 'yaml'
-import { mayDraw, mayDrawForMembers } from './membrane.ts'
+import { OWN_BOARD_ONLY, mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from './errors.ts'
 import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
 
@@ -269,6 +269,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const every = kind === 'collections' || (kind === 'notes' && a.collection === undefined)
       const coll = every ? undefined : text1(a.collection, `${at}.account.collection`)
       if (coll !== undefined && !NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
+      if (coll !== undefined && OWN_BOARD_ONLY.has(coll) && !coll.startsWith('site.standard.')) bad(`${at}.account.collection ${show(coll)} is read by its own board only, never as an account board's collection`)
       if (coll !== undefined && !mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
       if (coll === 'site.standard.document' || coll === 'site.standard.publication') bad(`${at}.account.collection ${show(coll)} is read by a writing board only: kind: writing, source: { writing: { accounts: [...] } }`)
       const did = didOf(a.did, `${at}.account.did`)

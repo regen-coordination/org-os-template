@@ -78,10 +78,10 @@ test('dist: each exported path gives the names and values the source gives', asy
   }
 });
 
-test('dist: the published package file: 0.4.0 (a page may draw a standard.site document, for the portals engine 0.4.7), MIT, not private, no dependencies, exports to the built files and their types', () => {
+test('dist: the published package file: 0.5.0 (a page may draw a group\'s posts, photo galleries, books, reading lists and datasets), MIT, not private, no dependencies, exports to the built files and their types', () => {
   const pkg = JSON.parse(read(out, 'package.json'));
   assert.equal(pkg.name, '@org-os/show-rule');
-  assert.equal(pkg.version, '0.4.0');
+  assert.equal(pkg.version, '0.5.0');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.private, undefined);

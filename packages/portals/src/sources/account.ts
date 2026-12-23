@@ -9,7 +9,7 @@
  *  parsing). A PDS that answers for another repository is not believed. One collection is one page, of at most a hundred
  *  records; the account's notes are every page of every kind of note, up to the limits below. */
 import type { Admitted, WallItem } from '../model.ts'
-import { inFileNames, withoutReorders, withoutUnseen } from '../showRule.ts'
+import { inFileNames, mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
 import { PortalConfigError } from '../errors.ts'
 import { hostRefusal } from '../browserReader.ts'
 import { admit, dateOfRecord, isNote, NETWORK, type RawRecord } from '../membrane.ts'
@@ -40,6 +40,8 @@ export interface AccountGuard { fetch: typeof fetch; lookup?: (host: string) => 
 
 export type AccountDeps = {
   fetch: typeof fetch
+  /** Which collections a page may draw: the show rule's, unless a test hands another (show rule 0.5.0). */
+  mayDraw?: (collection: string) => boolean
   lookup?: (host: string) => Promise<string[]>
   signal?: AbortSignal
   reader: AccountReader
@@ -160,8 +162,10 @@ export async function profileKindOf(did: string, deps: AccountDeps): Promise<'or
 /** The account's reading lists (sources/readingLists.ts), every record of each kind read through the one list. Past
  *  READS_MAX of a kind nothing is drawn, and the build is told why. */
 export async function readAccountReadingLists(did: string, deps: AccountDeps): Promise<ReadingList[]> {
-  const { bad, upTo } = await openAccount(did, deps)
+  const { bad, upTo } = await openAccount(did, deps), may = deps.mayDraw ?? mayDraw
   return readReadingLists(did, async collection => {
+    // show rule 0.5.0: a collection it does not list is not read, and gives nothing
+    if (!may(collection)) return []
     const got = await upTo(collection, READS_MAX)
     return got.more ? bad(`it holds more than ${READS_MAX.toLocaleString('en-GB')} records of ${collection}, the most a page reads of one kind for its reading lists: nothing of it is drawn.`) : got.records
   })
@@ -169,8 +173,8 @@ export async function readAccountReadingLists(did: string, deps: AccountDeps): P
 
 /** The account's datasets (sources/datasets.ts): at most READS_MAX records read; past them, the newest of those, `stopped`. */
 export async function readAccountDatasets(did: string, deps: AccountDeps): Promise<Datasets> {
-  const { upTo } = await openAccount(did, deps)
-  return readDatasets(did, (collection, limit) => upTo(collection, limit), READS_MAX)
+  const { upTo } = await openAccount(did, deps), may = deps.mayDraw ?? mayDraw
+  return readDatasets(did, async (collection, limit) => (may(collection) ? upTo(collection, limit) : { records: [], more: false }), READS_MAX)
 }
 
 /** `whole`: every page, up to READS_MAX records, for a board that leaves some out and cuts to its limit after (0.4.2, the
