@@ -6,6 +6,23 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.6
+
+The engine writes the portal's record. A public page has always made its `site.standard.publication` record; nothing
+sent it.
+
+- **`portals record <name>`** shows the record, the account, the server its DID document names, and whether it would
+  create or update; **`--apply`** signs in with an app password read from `ATPROTO_APP_PASSWORD` only (never from the
+  file, never printed) and writes it. `portals publish` is unchanged.
+- **The first write** creates the record at a TID key and keeps its address in the portal's file as `publication:`, added
+  at its end; later writes update the record at that key only when it differs (it is read first, and swapped), and say
+  `unchanged` otherwise. Every write is read back and compared.
+- **Refused before anything is sent:** a members' portal, a page built as a preview only, a file with no `publish.url` or
+  no account in `about:`, a record the names list refuses, and a kept address on another account. With no app password,
+  it says it is not signed in and contacts nothing.
+- After a write it says where the file that ties the page to its record must answer; at a domain's root the next
+  public build writes it. There is no delete: the README says how a group deletes its record itself.
+
 ### The portals engine 0.4.5
 
 For a page that sits inside another site, such as a person's page in a folder of their own site. Nothing changes for a

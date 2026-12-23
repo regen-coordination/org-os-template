@@ -7,13 +7,13 @@ every boundary the group drew around its members, and is built as plain static f
 ## Quickstart
 
 In an empty folder, with Node 22.13 or later. Until the packages are on npm, they install from the portals repository's
-release pages: this package from 0.4.5, the show rule from 0.3.0 (its own release) and the core from 0.1.0.
+release pages: this package from 0.4.6, the show rule from 0.3.0 (its own release) and the core from 0.1.0.
 
 ```bash
 R=https://github.com/luizfernandosg/portals/releases/download
 npm init -y
 npm install $R/portals-v0.1.0/org-os-atproto-core-0.1.0.tgz $R/show-rule-v0.3.0/org-os-show-rule-0.3.0.tgz \
-  $R/portals-v0.4.5/org-os-portals-0.4.5.tgz
+  $R/portals-v0.4.6/org-os-portals-0.4.6.tgz
 npx portals new our-page --starter group --account <your organisation's DID>
 touch names.txt
 npx portals build our-page --out site --names names.txt --preview
@@ -91,8 +91,9 @@ publish: { url: https://our-group.example }
 
 Put `<out>/site/` on any static host at that address. `portals publish our-page --dry-run` shows the record readers
 would find the page by and says the page is the group's to host there; nothing is sent anywhere. `portals publish`
-without `--dry-run` refuses it: there is nowhere for it to send the page. A file can name a GitHub Pages repository
-instead, with `target: github-pages` and `repo: <owner>/<name>` beside `url`.
+without `--dry-run` refuses it: there is nowhere for it to send the page. Sending the record to the group's account is
+another command's, `portals record` (below). A file can name a GitHub Pages repository instead, with
+`target: github-pages` and `repo: <owner>/<name>` beside `url`.
 
 A page is drawn at a domain's root and below one alike (`https://our-group.example/commons`, a GitHub
 project page): it names its sheets, their fonts and its script from its own folder, never from the domain's root.
@@ -116,6 +117,40 @@ On GitHub Pages published from a branch, put an empty `.nojekyll` file at the to
 before uploading: without it, GitHub leaves out folders whose names begin with a dot. A GitHub Pages site on its own
 domain is served at that domain's root. Other hosts may too; after uploading, open the address and see that it answers.
 
+## The portal's record
+
+Readers find a public page by its record on the group's own account, a `site.standard.publication`. The command writes
+it:
+
+```sh
+npx portals record our-page
+ATPROTO_APP_PASSWORD=<an app password> npx portals record our-page --apply
+```
+
+With no flag it only shows: the record, the account it goes to (the file's `about:`, a DID or a handle), the server
+that account's DID document names, and whether it would create a record or update the one the file keeps. Nothing is
+sent. With `--apply` it signs in and writes:
+
+- **The password** is an app password made for the account on its server, never the account's own. It is read from
+  `ATPROTO_APP_PASSWORD` only, never from the file, and never printed. Without it the command says it is not signed in,
+  and contacts nothing.
+- **The first write** makes a new record and adds its address to the end of the file, as
+  `publication: "at://<the account's DID>/site.standard.publication/<key>"`. Keep that line: it is how the next run
+  finds the same record. Nothing else in the file changes.
+- **Later writes** read the record first, and write only when it differs; otherwise they say it is unchanged. A kept
+  address on another account than the one signed in is refused.
+- **After a write** the record is read back from the server; a difference is a failure, said as one. The command then
+  says where readers ask for the file that ties the page to the record (above): at a domain's root, the next public
+  build writes it. The group's site is not fetched.
+
+`listed: false` writes the record with `showInDiscover: false`: it is still written. A members' portal, a page built
+as a preview only, a file with no `publish.url` or no `about:`, and a record whose words the list given with `--names`
+refuses, are refused before anything is sent.
+
+This version does not delete a record. A group deletes its own, signed in to its account with any tool that can delete
+an AT Proto record: the repository is the account's DID, the collection `site.standard.publication`, the record key the
+last part of the file's `publication:`. Then take `publication:` out of the file, and the tying file off the host.
+
 ## A page inside another site
 
 A page can sit in a folder of a site that is already there, such as a person's own page at
@@ -134,7 +169,7 @@ A page can sit in a folder of a site that is already there, such as a person's o
   A page that was read (`read:`) keeps an `https://` address.
 
 Every page leaves its stylesheets without comments (the package's own sheets ship without them too), and a public page's head names the version that made it:
-`<meta name="generator" content="portals 0.4.5" />`.
+`<meta name="generator" content="portals 0.4.6" />`.
 
 ## A library's own notes
 
