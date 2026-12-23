@@ -5,6 +5,7 @@ import { buildWall, type WallDeps } from '@org-os/portals/wall'
 import { accountReader } from '@org-os/portals/reader'
 import { admit } from '@org-os/portals/membrane'
 import { WORDS } from '../../src/words.ts'
+import { leftOutSaid, readWriting } from '../../src/sources/writing.ts'
 
 /** Portals 0.4.7, the Writing board (docs/temp/2026-12-23-writing-board/DESIGN.md, as p7D ruled it, 23 Dec 2026): posts
  *  people wrote in their own tools, standard.site's `site.standard.document`, read from the accounts that hold them. A named
@@ -342,5 +343,64 @@ describe('S3: a post\'s title and its publication\'s name are cut as other board
     expect([...i!.title!].length).toBe(120); expect(i!.title!.endsWith('…')).toBe(true)
     const from = i!.meta!.split(' · ')[0]!
     expect([...from].length).toBe(60); expect(from.endsWith('…')).toBe(true)
+  })
+})
+
+/** p7D's three notes on p7C's read ("p7C's THREE NOTES RULED", 23 Dec 2026). n1: the board asks the show rule for each
+ *  collection it reads. n2: a publication the file names is read whatever its showInDiscover says, but a post is never
+ *  drawn from a publication on another account that says false. n3: one deadline over a whole board's reads, the rest
+ *  left out and counted. */
+const direct = (s: ReturnType<typeof standIn>, more: Record<string, unknown> = {}) => ({ reader: accountReader({ fetchImpl: s.f as never, lookup: async () => ['93.184.216.34'] }), guard: { fetch: s.f as typeof fetch, lookup: async () => ['93.184.216.34'] }, cache: new Map(), now: Date.parse('2026-12-23T00:00:00Z'), ...more })
+const listedOf = (s: ReturnType<typeof standIn>, c: string) => s.asked.filter(a => a.includes('listRecords') && a.includes(`collection=${encodeURIComponent(c)}`))
+
+describe('n1: the board asks the show rule for each collection it reads', () => {
+  it('a show rule that does not list documents: nothing is read of them, nothing drawn', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES)
+    const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s, { mayDraw: (c: string) => c !== DOC }) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(listedOf(s, DOC)).toEqual([])
+  })
+  it('a show rule that does not list publications: none is read, a post that names one has no address', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES)
+    const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s, { mayDraw: (c: string) => c !== PUB }) as never, () => null)
+    expect(s.asked.some(a => a.includes(encodeURIComponent(PUB)) || a.includes(`collection=${PUB}`))).toBe(false)
+    expect(got.posts.map(p => p.title)).not.toContain('Moss in December')
+  })
+})
+
+describe('n2: showInDiscover false', () => {
+  const quiet = (o: { name?: string } = {}): Account => { const a = PRESS_ACCOUNT(o); return { ...a, records: { ...a.records, [PUB]: a.records[PUB]!.map(r => ({ ...r, value: { ...r.value, preferences: { showInDiscover: false } } })) } } }
+  it('a publication the file names is read whatever the flag says', async () => {
+    const s = standIn({ [PRESS]: quiet() }, PRESS_PAGES)
+    const got = await readWriting({ publications: [PRESS_PUB], limit: 12 }, direct(s) as never, () => null)
+    expect(got.posts.map(p => p.title)).toContain('Winter count')
+  })
+  it('a post on one account naming another account\'s publication that says false is never drawn, and is counted', async () => {
+    const fern: Account = { handle: 'fern.example', records: { [DOC]: [post('3mquietaaaaa2', PRESS_PUB, 'Under a quiet name', '2026-12-06T10:00:00Z', { path: '/quiet' })] } }
+    const s = standIn({ [FERN]: fern, [PRESS]: quiet() }, { ...PRESS_PAGES, 'https://press.example/quiet': `<html><head><link rel="site.standard.document" href="${docUri(FERN, '3mquietaaaaa2')}"></head></html>` })
+    const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(got.left.unlisted).toBe(1)
+    expect(leftOutSaid(got.left).join('\n')).toMatch(/asks not to be listed/)
+  })
+  it('a post in its own account\'s publication that says false is drawn: the account named it', async () => {
+    const a = FERN_ACCOUNT(), fern: Account = { ...a, records: { ...a.records, [PUB]: a.records[PUB]!.map(r => ({ ...r, value: { ...r.value, preferences: { showInDiscover: false } } })) } }
+    const s = standIn({ [FERN]: fern }, FERN_PAGES)
+    const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s) as never, () => null)
+    expect(got.posts.map(p => p.title)).toContain('Moss in December')
+  })
+})
+
+describe('n3: one deadline over a whole board\'s reads', () => {
+  it('past it, nothing more is read: what is left is counted, and an account not reached is said by its place', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT(), [PRESS]: PRESS_ACCOUNT() }, { ...FERN_PAGES, ...PRESS_PAGES })
+    let t = 0
+    const ticking: typeof s = { ...s, f: (async (i: string | URL | Request) => { t += 400; return s.f(i) }) as typeof s.f }
+    const said: string[] = []
+    const got = await readWriting({ accounts: [FERN, PRESS], limit: 12 }, direct(ticking, { budgetMs: 2000, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(said.join('\n')).toMatch(/the account named 2nd is not read: the board's time to read ran out/)
+    expect(got.left.late).toBeGreaterThan(0)
+    expect(leftOutSaid(got.left).join('\n')).toMatch(/the board's time to read ran out/)
+    expect(t).toBeLessThanOrEqual(2000 + 400)
   })
 })
