@@ -455,3 +455,32 @@ describe('the cure round of p7C\'s read', () => {
     expect(r.said.out.join('\n')).not.toMatch(/nothing is sent:/)
   })
 })
+
+/** 0.4.7's record leads from the second read of 0.4.6 (docs: READ-0.4.6-record.md, "Second pass"), ruled by p7D ("p7W's
+ *  THREE LEADS ON 0.4.8, RULED": into 0.4.9). W2's sentence says what to do if the record is there; the wrong-account
+ *  refusal is one sentence that does not contradict itself; --moved stays a bare switch. (The temp file left beside the
+ *  portal's when its write fails: v2.recordfile.test.ts.) */
+describe('the record leads of the second read (0.4.9)', () => {
+  it('W2: the sentence also says, if the record is there, to add publication: with the address tried to the portal\'s file', async () => {
+    const s = standIn({ createLost: true })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code).toBe(1)
+    const tried = KEY(String(s.wrote()[0]!.body!.rkey)), err = r.said.err.join('\n')
+    expect(err).toContain(`The record was being created at ${tried}: look at the account for it before running this again, so that it is not made twice; if it is there, add publication: "${tried}" to portals/tidepool.yaml, so that the next run updates it`)
+    expect(r.text()).toBe(FILE())
+  })
+  it('the wrong-account refusal is one sentence, said before any write, with nothing about a record being created', async () => {
+    const s = standIn({ sessionDid: OTHER })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(s.wrote()).toEqual([])
+    expect(r.said.err).toEqual([`signed in as ${OTHER}, another account than ${DID}, which the file names: nothing was written`])
+  })
+  it('--moved takes no value: a word after it is not an address it approves, and the line is refused before anything is contacted', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': { ...HELD_MORE(), url: 'https://blog.tidepool.example' } } })
+    const r = await record(KEPT, ['--apply', '--moved', 'https://blog.tidepool.example'], s)
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toMatch(/unexpected argument "https:\/\/blog\.tidepool\.example"/)
+    expect(s.calls).toEqual([])
+  })
+})
