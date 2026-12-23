@@ -6,6 +6,14 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The show rule 0.4.0
+
+The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.
+
+- **A page may draw a post people wrote in their own tools.** `mayDraw` admits `site.standard.document`, and
+  `site.standard.publication`, which a post names, read for its name and address. The portals engine's Writing board
+  (0.4.7) is the page that draws them. A members' board draws neither: `mayDrawForMembers` is unchanged.
+
 ### The portals engine 0.4.6
 
 The engine writes the portal's record. A public page has always made its `site.standard.publication` record; nothing

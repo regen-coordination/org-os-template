@@ -6,12 +6,14 @@ import { NETWORK } from './namespace.mjs';
 /** What a page says where a reader must sign in to see something (the Hub's gate, server/visibility/gate.ts). */
 export const MEMBERS_ONLY = 'Sign in to see this: it is for members only.';
 
-/** The records a page may draw, and no others: the network's own, an organisation's Certified profile, an update, and a
- *  commons' note of the six kinds about knowledge. A collection that is not here gives nothing, whatever it holds. */
+/** The records a page may draw, and no others: the network's own, an organisation's Certified profile, an update, a
+ *  commons' note of the six kinds about knowledge, and (0.4.0) a post people wrote in their own tools, standard.site's
+ *  document, with the publication it names, read for its name and address. A collection that is not here gives nothing,
+ *  whatever it holds. */
 /** The six note kinds a portal draws, as a record's collection names them. */
 export const NOTE_KINDS = Object.freeze(['encyclopediaEntry', 'claimEvidence', 'conceptLineage', 'resource', 'signal', 'optionEntry'])
 const NOTE = new RegExp(`^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)*\\.kb\\.(${NOTE_KINDS.join('|')})$`)
-const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`])
+const ONE = new Set(['app.certified.actor.organization', 'org.hypercerts.context.attachment', `${NETWORK}.profile`, `${NETWORK}.link`, `${NETWORK}.need`, `${NETWORK}.offer`, 'site.standard.document', 'site.standard.publication'])
 /** @param {string} collection @returns {boolean} */
 export const isNote = (collection) => NOTE.test(collection)
 /** One of the six note kinds, named as a record's collection names it or as a library's schema does (kebab case).
