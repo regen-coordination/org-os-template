@@ -3,6 +3,8 @@
  *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
 import { INDEX_MADE } from './indexMade.ts'
+import { withoutComments } from './css.ts'
+export { withoutComments }
 import { drawsIndexReads, drawsReadGroups, type WallConfig } from './shape.ts'
 import { wellKnownPlace, wellKnownPublication } from './discover.ts'
 import { PortalConfigError } from './errors.ts'
@@ -86,15 +88,6 @@ export function shellOf(versions: readonly string[]): string {
   </body>
 </html>
 `
-}
-
-/** A sheet with its comments taken out (0.4.5, item c): the engine's sheets keep their design notes for whoever works on
- *  them, and a page never ships them. A comment runs from slash-star to the next star-slash, or to the end; inside a quoted
- *  string neither is one. A line that held only a comment goes, and so does the space a comment leaves at a line's end. */
-export function withoutComments(css: string): string {
-  // a quoted string (kept whole, to its closing quote or the line's end) or a comment (taken out), whichever comes first
-  return css.replace(/("(?:[^"\\\n]|\\[\s\S])*"?|'(?:[^'\\\n]|\\[\s\S])*'?)|\/\*[\s\S]*?(?:\*\/|$)/g, (_m, quoted: string | undefined) => quoted ?? '')
-    .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '')
 }
 
 /** A sheet as a build writes it beside its fonts (0.3.2): the package's sheets name each font from the root

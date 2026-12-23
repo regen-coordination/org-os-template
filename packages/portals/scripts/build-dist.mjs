@@ -13,7 +13,7 @@
 //      declarations' own './x.ts' paths are written as './x.js' too;
 //   4. refuses, and says why, if anything built still imports a path leaving the package, a '.ts' file, or a package the
 //      published package file does not name;
-//   5. copies assets/ (the fonts with their licences), starters/, samples/ (the sample snapshot), WORDS.md, README.dist.md as the published README (the
+//   5. copies assets/ (the fonts with their licences; the sheets without their comments, through src/css.ts as built), starters/, samples/ (the sample snapshot), WORDS.md, README.dist.md as the published README (the
 //      one written for whoever installed it; this folder's README is for people working inside org-os), the repository's LICENSE (npm
 //      does not take it from the root), and writes the published package file: 0.1.0, MIT, files, exports to built
 //      JavaScript and types (a carried file, such as a stylesheet, as it is), bin (the source's, when it has one), dependencies by name, engines >=22.13, no publishConfig.
@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // the engine's version, written in one place, src/version.ts (0.4.5): a public page's generator line carries it too
 const VERSION = /export const VERSION = '(\d+\.\d+\.\d+)'/.exec(readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8'))?.[1];
@@ -124,6 +124,13 @@ for (const name of Object.keys(deps)) if (!used.has(name)) delete deps[name];
 
 // 5. Assets, starters, words, README, LICENSE, and the published package file.
 for (const d of ['assets', 'starters', 'samples']) cpSync(join(HERE, d), join(DIST, d), { recursive: true });
+// the package's own sheets without their comments (0.4.5, p7D 23 Dec 2026), through the engine's own remover as built
+// (src/css.ts imports nothing): what a page ships of a sheet, the package ships too
+const { withoutComments } = await import(pathToFileURL(join(DIST, 'src', 'css.js')).href);
+for (const f of readdirSync(join(DIST, 'assets'), { recursive: true }).map(String).filter((f) => f.endsWith('.css'))) {
+  const p = join(DIST, 'assets', f);
+  writeFileSync(p, withoutComments(readFileSync(p, 'utf8')));
+}
 cpSync(join(HERE, 'WORDS.md'), join(DIST, 'WORDS.md'));
 // The published README is the one written for whoever installed the package (README.dist.md), not this folder's, which is
 // for people working on the engine inside org-os. It names no commit, so the tarball stays the same from the same content.

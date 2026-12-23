@@ -13,6 +13,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { withoutComments } from '../src/css.ts'
 
 const HERE = fileURLToPath(new URL('../', import.meta.url))
 const ROOT = join(HERE, '..', '..')
@@ -119,7 +120,9 @@ test('dist: the published package file', () => {
   }
   for (const [part, file] of carried) {
     assert.equal(pkg.exports[part], file, part)
-    assert.ok(readFileSync(join(out, file)).equals(readFileSync(join(HERE, file))), `${part} is the source's bytes`)
+    // a carried sheet ships without its comments (0.4.5); any other carried file is the source's bytes
+    if (file.endsWith('.css')) assert.equal(readFileSync(join(out, file), 'utf8'), withoutComments(readFileSync(join(HERE, file), 'utf8')), `${part} is the source's sheet without its comments`)
+    else assert.ok(readFileSync(join(out, file)).equals(readFileSync(join(HERE, file))), `${part} is the source's bytes`)
   }
   if (source.bin === undefined) assert.equal(pkg.bin, undefined)
   else for (const p of Object.values(pkg.bin as Record<string, string>)) assert.ok(existsSync(join(out, p)), p)
@@ -137,10 +140,9 @@ test('dist: a strict type check of every exported path of code, by the package\'
   catch (e) { assert.fail(String((e as { stdout?: string }).stdout)) }
 })
 
-test('dist: assets (the fonts with their licences), starters and WORDS.md are the source\'s bytes, the sheets without their comments; the LICENSE is MIT', async () => {
+test('dist: assets (the fonts with their licences), starters and WORDS.md are the source\'s bytes, the sheets without their comments; the LICENSE is MIT', () => {
   // the package's own sheets ship as a page ships them, with no comment (0.4.5, p7D 23 Dec 2026: they quote a person,
   // cite a decision and name a pilot); every other carried file is the source's bytes
-  const { withoutComments } = await import('../src/siteCore.ts') as { withoutComments: (css: string) => string }
   for (const d of ['assets', 'starters', 'samples']) {
     assert.deepEqual(filesOf(join(out, d)), filesOf(join(HERE, d)), d)
     for (const f of filesOf(join(HERE, d))) {

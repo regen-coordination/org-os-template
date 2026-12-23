@@ -133,7 +133,7 @@ A page can sit in a folder of a site that is already there, such as a person's o
   copy, no second address), as in `{ title: Email, text: hello@our-group.example, href: "mailto:hello@our-group.example" }`.
   A page that was read (`read:`) keeps an `https://` address.
 
-Every page leaves its stylesheets without comments, and a public page's head names the version that made it:
+Every page leaves its stylesheets without comments (the package's own sheets ship without them too), and a public page's head names the version that made it:
 `<meta name="generator" content="portals 0.4.5" />`.
 
 ## A library's own notes

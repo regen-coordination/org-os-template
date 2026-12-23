@@ -18,7 +18,8 @@ file that uses none of it, but the generator line and the stylesheets' bytes.
   reads only at a domain's root, and the page as `index.html` alone, with no copy as `portal.html` (a board's own page
   leads back to `index.html`). A file whose publication is kept at a domain's root is refused with it.
 - **The stylesheets a build ships carry no comments.** The engine's sheets keep their design notes, which quoted people
-  by name, cited decision ids and named pilots, and every page shipped them. Every writer now takes them out.
+  by name, cited decision ids and named pilots, and every page shipped them. Every writer now takes them out, and the
+  published package's own `assets/` sheets carry none either.
 - **A list item's `href` may be `mailto:` one address**, with nothing after it. Any other scheme is still refused, and a
   page that was read keeps an `https://` address.
 - **A public page's generator line names the version**: `portals 0.4.5`. The version is written once, in
