@@ -57,7 +57,7 @@ export interface NewsPost {
   seePost?: true
 }
 /** Why a post is left out, each counted. */
-export type NewsLeftOut = 'reply' | 'quote' | 'mention' | 'labelled' | 'undated' | 'empty' | 'named' | 'amount' | 'late'
+export type NewsLeftOut = 'reply' | 'quote' | 'mention' | 'facets' | 'labelled' | 'undated' | 'empty' | 'named' | 'amount' | 'late'
 /** Pictures of the posts drawn that are not drawn: with no alt; not kept by the build's reader (not read, too big, not one
  *  of the five kinds); and in a build that carries no pictures. */
 export type ImagesLeft = Record<'noAlt' | 'unkept' | 'noPictures', number>
@@ -118,7 +118,8 @@ export function newsLeftOutSaid(left: Record<NewsLeftOut, number>, images: Image
   const out: string[] = []
   if (left.reply) out.push(said(left.reply, 'it is a reply', 'they are replies'))
   if (left.quote) out.push(said(left.quote, 'it quotes another post', 'they quote another post'))
-  if (left.mention) out.push(said(left.mention, 'it mentions an account', 'they mention an account'))
+  if (left.mention) out.push(said(left.mention, 'it mentions or links to another account', 'they mention or link to another account'))
+  if (left.facets) out.push(said(left.facets, `it carries more than ${FACETS_MAX} links, mentions and tags, more than a page reads`, `they carry more than ${FACETS_MAX} links, mentions and tags, more than a page reads`))
   if (left.labelled) out.push(said(left.labelled, 'it carries a self-label', 'they carry a self-label'))
   if (left.undated) out.push(said(left.undated, 'its date is in the future or not a date', 'their date is in the future or not a date'))
   if (left.empty) out.push(said(left.empty, 'it has no text and nothing to draw', 'they have no text and nothing to draw'))
@@ -143,9 +144,11 @@ function linkWords(words: string, uri: string): string {
 /** A post's text as drawn: each https link of its facets as plain text with its address, by the facets' byte ranges, and
  *  what the facets say besides: whether one mentions an account, the addresses drawn, the tags. A range that does not fall
  *  on the text's characters draws the text as written, with no address. */
-function textOf(text: string, facets: unknown): { text?: string; mention: boolean; addresses: string[]; tags: string[] } {
+function textOf(text: string, facets: unknown): { text?: string; mention: boolean; addresses: string[]; tags: string[]; linksTo: string[] } {
   const list = (Array.isArray(facets) ? facets : []).slice(0, FACETS_MAX).filter(isObj)
   const features = (f: Record<string, unknown>) => (Array.isArray(f.features) ? f.features : []).filter(isObj)
+  // every link's address as written, https or not: S2 reads them for another account's
+  const linksTo = list.flatMap(f => features(f).filter(x => x.$type === LINK && typeof x.uri === 'string').map(x => (x.uri as string).trim()))
   const mention = list.some(f => features(f).some(x => x.$type === MENTION))
   const tags = list.flatMap(f => features(f).filter(x => x.$type === TAG).map(x => drawn(x.tag))).filter((t): t is string => t !== undefined)
   const bytes = encoder.encode(text)
@@ -167,7 +170,21 @@ function textOf(text: string, facets: unknown): { text?: string; mention: boolea
   } catch { out = text; addresses.length = 0 }
   const shown = drawn(out)
   // whole: the names check and the amount rule read it as it is; it is cut only when drawn (p7D's F1)
-  return { ...(shown ? { text: shown } : {}), mention, addresses, tags }
+  return { ...(shown ? { text: shown } : {}), mention, addresses, tags, linksTo }
+}
+
+/** Whether an address leads to another account than `did` (S2): an at:// address of another authority, or a profile or post
+ *  on bsky.app named by another DID or handle. `own`: the account's handles, as its DID document names them. */
+export function elsewhere(uri: string, did: string, own: readonly string[]): boolean {
+  const at = /^at:\/\/([^/?#]+)/i.exec(uri)
+  if (at) { const who = decodeURIComponent(at[1]!).toLowerCase(); return who !== did.toLowerCase() && !own.includes(who) }
+  let u: URL
+  try { u = new URL(uri) } catch { return false }
+  if (!/^(www\.)?bsky\.app$/i.test(u.hostname)) return false
+  const m = /^\/profile\/([^/]+)/.exec(u.pathname)
+  if (!m) return false
+  const who = decodeURIComponent(m[1]!).toLowerCase()
+  return who !== did.toLowerCase() && !own.includes(who)
 }
 
 /** A picture's blob as an image embed gives it (or the older form, `cid` beside `mimeType`): its CID, its kind and its size. */
@@ -186,7 +203,7 @@ type Kept = { did: string; rkey: string; uri: string; text?: string; published: 
  *  list on what is shown, the amount rule on the text as written) before it is kept. */
 export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Shown, text: string) => 'named' | 'amount' | null): Promise<News> {
   const { reader, guard } = deps
-  const left: Record<NewsLeftOut, number> = { reply: 0, quote: 0, mention: 0, labelled: 0, undated: 0, empty: 0, named: 0, amount: 0, late: 0 }
+  const left: Record<NewsLeftOut, number> = { reply: 0, quote: 0, mention: 0, facets: 0, labelled: 0, undated: 0, empty: 0, named: 0, amount: 0, late: 0 }
   const images: ImagesLeft = { noAlt: 0, unkept: 0, noPictures: 0 }
   // the show rule decides what is read; the engine names no type past it
   if (!(deps.mayDraw ?? mayDraw)(POST)) { deps.say?.(`the show rule lists no ${POST}: nothing is read`); return { posts: [], left, images, stopped: false } }
@@ -256,12 +273,30 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     return { records, ...(next ? { cursor: next } : {}) }
   })
 
+  // S2: the account's own names, a link to which is its own: its handles that its DID document names and whose own file
+  // names the DID back (a DID document alone can claim any handle)
+  const ownNames = new Map<string, string[]>()
+  const ownNamesOf = async (did: string): Promise<string[]> => {
+    const at = await opened(did)
+    if ('problem' in at) return []
+    const out: string[] = []
+    for (const a of (at.alsoKnownAs ?? []).filter(x => x.startsWith('at://')).slice(0, 5)) {
+      const h = a.slice(5).toLowerCase()
+      if (HANDLE.test(h) && await didOfHandle(h) === did) out.push(h)
+    }
+    return out
+  }
   // one record, judged: why it is left out, or the post it is
   const judge = (did: string, r: Listed): NewsLeftOut | Kept => {
     const v = r.value, embed = isObj(v.embed) ? v.embed : undefined, type = embed?.$type
     if (v.reply !== undefined && v.reply !== null) return 'reply'
     if (typeof type === 'string' && QUOTES.has(type)) return 'quote'
+    // S1: more facets than a page reads: never drawn with its tail unread
+    if (Array.isArray(v.facets) && v.facets.length > FACETS_MAX) return 'facets'
     const raw = typeof v.text === 'string' ? v.text : '', t = textOf(raw, v.facets)
+    // S2: a link to another account's profile or post names somebody else, as a mention does
+    const ext = isObj(embed) && type === EXTERNAL && isObj(embed.external) && typeof embed.external.uri === 'string' ? [embed.external.uri] : []
+    if ([...t.linksTo, ...ext].some(u => elsewhere(u, did, ownNames.get(did) ?? []))) return 'mention'
     if (t.mention || (Array.isArray(v.entities) && v.entities.some(e => isObj(e) && e.type === 'mention'))) return 'mention'
     if (labelled(v.labels)) return 'labelled'
     const published = when(v.createdAt)
@@ -295,6 +330,7 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle is not tied to a DID both ways (its own https file names the DID, and the DID's document names the handle back): write the account's DID in the file instead`); continue }
     const barred = await profileBars(did)
+    if (!barred) ownNames.set(did, await ownNamesOf(did))
     if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its profile asks not to be shown to people who are not signed in' : 'its profile could not be read'}`); continue }
     let cursor: string | undefined, read = 0, kept = 0
     const seen = new Set<string>()

@@ -171,7 +171,7 @@ describe('what is read: the accounts named, newest first, originals only', () =>
     expect(said).toEqual(expect.arrayContaining([
       'board 1: 1 post is left out: it is a reply',
       'board 1: 2 posts are left out: they quote another post',
-      'board 1: 2 posts are left out: they mention an account',
+      'board 1: 2 posts are left out: they mention or link to another account',
       'board 1: 1 post is left out: it carries a self-label',
       'board 1: 2 posts are left out: their date is in the future or not a date',
       'board 1: 1 post is left out: it has no text and nothing to draw',
@@ -369,11 +369,11 @@ describe('one deadline over a whole board\'s reads', () => {
     let t = 0
     const ticking = { ...s, f: (async (i: string | URL | Request) => { t += 400; return s.f(i) }) as typeof s.f }
     const said: string[] = []
-    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct(ticking, { budgetMs: 1000, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
+    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct(ticking, { budgetMs: 1400, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
     expect(said.join('\n')).toMatch(/the account named 2nd is not read: the board's time to read ran out/)
     expect(got.left.late).toBeGreaterThan(0)
     expect(newsLeftOutSaid(got.left, got.images).join('\n')).toMatch(/the board's time to read ran out/)
-    expect(t).toBeLessThanOrEqual(1000 + 400)
+    expect(t).toBeLessThanOrEqual(1400 + 400)
   })
 })
 

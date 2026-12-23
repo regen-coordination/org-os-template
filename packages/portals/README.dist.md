@@ -295,8 +295,10 @@ these two lines into its file.
   asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other.
-- **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account (it names
-  somebody else); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
+- **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account, or links
+  to another account's profile or post (`bsky.app/profile/…`, or an `at://` address not its own) (it names somebody
+  else); a post with more than 100 links, mentions and tags (more than a page reads, so never drawn with its tail
+  unread); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
   and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
   list; and a post whose text states an amount (read by the show rule's rule for a longer text, `statesAmountInText`, in
   overlapping windows, so a post longer than a title in units is read, not refused for its length). The check reads the whole text and title, both as drawn (whitespace made one space) and as written; a text is drawn up to 1,000
