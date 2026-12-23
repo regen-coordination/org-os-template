@@ -12,6 +12,9 @@ A News board: a group's own short posts, `app.bsky.feed.post`, read from the acc
 show rule at ^0.5.0, released before it, which decides that a page may draw such a post; the engine admits nothing past
 it.
 
+- **A picture is written to a built page only with its metadata removed.** EXIF (with its GPS tags and thumbnail),
+  XMP, comments and text chunks are taken out of every picture a build copies (News, datasets), by a remover that knows
+  JPEG, PNG, WebP and GIF; an AVIF, or a picture that is not what it says, is not kept, and is counted.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **The checks read a post as it is drawn and as it is written.** On the News and Writing boards the names list and the

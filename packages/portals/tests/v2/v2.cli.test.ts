@@ -9,6 +9,7 @@ import { accountReader } from '@org-os/portals/reader'
 import { LICENCE_OF } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
 import { listFiles } from '../../src/site.ts'
+import { tinyPng } from './tinyPng.ts'
 
 /** The portals command (P1, portals 0.1.0), called as a function: a group's page without the Hub. Every group, page,
  *  name and account here is invented; nothing reaches beyond this machine. */
@@ -348,7 +349,7 @@ describe('0.1.1: every starter the command offers, new then the line it prints, 
     const d = empty(); mkdirSync(join(d, 'portals'))
     writeFileSync(join(d, 'portals', 'tidepool.yaml'), `portal: 2\nstarter: group\nabout: "${DID}"\ntheme: linen\ncopy: { title: Tidepool, headline: H. }\nboards:\n  - kind: cards\n    heading: Datasets\n    source: { account: { did: "${DID}", reads: datasets, limit: 6 } }\n`)
     writeFileSync(join(d, 'names.txt'), '')
-    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7])
+    const PNG = tinyPng(7, 7, 7)
     const pictured = { lookup: account.lookup, fetchImpl: (async (url: string) => {
       const u = new URL(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
       if (u.hostname === 'plc.directory') return json({ id: DID, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.tidepool.example' }] })

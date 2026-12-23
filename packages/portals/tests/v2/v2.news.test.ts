@@ -10,6 +10,7 @@ import { drawWall } from '@org-os/portals/page/draw'
 import { WORDS } from '../../src/words.ts'
 import { tid } from '../../src/record.ts'
 import { IMAGE_BYTES_MAX, newsLeftOutSaid, readNews } from '../../src/sources/news.ts'
+import { tinyPng } from './tinyPng.ts'
 
 /** Portals 0.4.8, the News board (docs/temp/2026-12-23-boards/DESIGN-news-photos-shelf.md, "## News", and RULING.md's
  *  row, as p7D ruled them, 23 Dec 2026): a group's own short posts, `app.bsky.feed.post`, read from the one to five
@@ -27,8 +28,8 @@ const rk = (iso: string, clock = 0) => tid(BigInt(Date.parse(iso)) * 1000n, cloc
 const bsky = (did: string, rkey: string) => `https://bsky.app/profile/${did}/post/${rkey}`
 const REF = { uri: `at://${OTHER}/${POST}/${rk('2026-11-01T00:00:00Z')}`, cid: 'bafyreistandinstandinstandinstandinstandinstandinstandin' }
 const cid = (s: string) => `bafkrei${s.padEnd(52, 'q')}`
-const PNG_A = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
-const PNG_B = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6])
+const PNG_A = tinyPng(1, 2, 3)
+const PNG_B = tinyPng(4, 5, 6)
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const blob = (c: string, size = 11, mimeType = 'image/png') => ({ $type: 'blob', ref: { $link: c }, mimeType, size })
 const img = (c: string, alt?: string, size?: number) => ({ image: blob(c, size), ...(alt !== undefined ? { alt } : {}), aspectRatio: { width: 4, height: 3 } })

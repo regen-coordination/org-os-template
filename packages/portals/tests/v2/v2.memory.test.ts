@@ -14,6 +14,7 @@ import { shippedOf } from '../../src/shipped.ts'
 import { DISK } from '../../src/disk.ts'
 import { nodeReached } from './graph.ts'
 import { mkdtempSync } from './made.ts'
+import { tinyPng } from './tinyPng.ts'
 
 /** 0.2.0, item 7: a wall's static page made in memory is the page `portals build` writes, file for file and byte for byte,
  *  each file's sha256 taken by Web Crypto. Every group, account, host, note and picture here is invented; nothing is sent. */
@@ -35,7 +36,7 @@ async function inMemory(files: Map<string, Uint8Array>): Promise<Record<string, 
 }
 
 const DID = `did:plc:${'memorytest'.padEnd(24, 'a')}`, PDS = 'https://pds.example.org', KB = 'org.example.seeds.kb'
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7])
+const PNG = tinyPng(7, 7, 7)
 const note = (id: string, o: object = {}) => ({ id, title: `Note ${id}`, public_use: 'reviewed-for-explanation', maturity: 'reviewed', last_reviewed: '2026-11-20', ...o })
 const HELD: Record<string, Record<string, unknown>[]> = {
   'app.certified.actor.organization': [{ displayName: 'Example Seed Library' }],

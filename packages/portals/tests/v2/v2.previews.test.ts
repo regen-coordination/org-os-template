@@ -7,10 +7,11 @@ import { PREVIEW_BYTES_MAX, pictureKind, picturesOf } from '@org-os/portals/buil
 import { memoryFolder } from '@org-os/portals/site'
 import { mkdtempSync } from './made.ts'
 import type { AccountReader } from '@org-os/portals/sources/account'
+import { tinyPng } from './tinyPng.ts'
 
 /** Line e, phase B, section 4 (16 Dec 2026): the static build's copy of a dataset's picture. The reader is a fake that
  *  answers from a table: nothing is sent. Every address here is invented. */
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+const PNG = tinyPng(1, 2, 3)
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>')
 const head = (s: string, n = 16) => { const b = new Uint8Array(n); new TextEncoder().encode(s).forEach((c, i) => { b[i] = c }); return b }
 type Answer = { bytes: Uint8Array; type: string | null } | { problem: string }

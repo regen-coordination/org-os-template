@@ -2,6 +2,7 @@
  *  a board's own page, what a static page uses, the files a server is told, a picture's kind, and the wall read with its
  *  boards. The disk build (build.ts, site.ts, look.ts) and the build in memory (memory.ts) are both made of these, so the
  *  two write the same bytes; a test holds them equal. This module reaches nothing of Node. */
+import { cleanPicture } from './pictureClean.ts'
 import { INDEX_MADE } from './indexMade.ts'
 import { withoutComments } from './css.ts'
 export { withoutComments }
@@ -180,16 +181,21 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
   const asked = new Map<string, Promise<string | undefined>>(), files = new Map<string, Uint8Array>()
   let left = 0
   // a post's picture (a News board's, 0.4.8) is counted by its board, which says it with the post's other counts
-  const keep = async (url: string, counted: boolean): Promise<string | undefined> => {
-    const got = await reader.bytes!(url, guard, { maxBytes: PREVIEW_BYTES_MAX })
+  const keep = async (url: string, counted: boolean, signal?: AbortSignal): Promise<string | undefined> => {
+    const got = await reader.bytes!(url, signal ? { ...guard, signal } : guard, { maxBytes: PREVIEW_BYTES_MAX, ...(signal ? { signal } : {}) })
     const said = 'bytes' in got ? got.type?.split(';')[0]!.trim().toLowerCase() : undefined
     if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { if (counted) left++; return undefined }
-    const path = `previews/${await hash(got.bytes)}.${EXT[said]}`
-    files.set(path, got.bytes)
+    // S3 (0.4.8): written only with its metadata removed (EXIF, GPS, XMP, comments, thumbnails); one that cannot be cleaned
+    // is not kept, and is counted as one not kept
+    const stripped = cleanPicture(got.bytes, said)
+    if (!stripped) { if (counted) left++; return undefined }
+    const path = `previews/${await hash(stripped)}.${EXT[said]}`
+    files.set(path, stripped)
     return path
   }
   return {
-    picture: reader.bytes ? (p: { url: string; of?: 'post' }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url, p.of !== 'post'); asked.set(p.url, at) } return at } : undefined,
+    // `signal`: the board's minute (S3), for the read it starts; a picture another board already asked for is that one's
+    picture: reader.bytes ? (p: { url: string; of?: 'post'; signal?: AbortSignal }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url, p.of !== 'post', p.signal); asked.set(p.url, at) } return at } : undefined,
     files,
     get left() { return left },
   }
