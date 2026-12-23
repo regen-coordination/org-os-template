@@ -81,7 +81,7 @@ export interface NewsDeps {
   clock?: () => number
   /** The build's picture reader (siteCore.ts picturesOver): the path of the copy it made in the build, or nothing. Not
    *  handed in (the Hub's live draw), no picture is drawn. */
-  picture?: (p: { url: string; mimeType: string; of?: 'post' }) => Promise<string | undefined>
+  picture?: (p: { url: string; mimeType: string; of?: 'post'; signal?: AbortSignal }) => Promise<string | undefined>
 }
 
 const MENTION = 'app.bsky.richtext.facet#mention', LINK = 'app.bsky.richtext.facet#link', TAG = 'app.bsky.richtext.facet#tag'
@@ -363,8 +363,10 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
       if (!deps.picture) { images.noPictures++; seePost = true; continue }
       const at = await opened(c.did)
       if (!im.blob || (im.blob.size !== undefined && im.blob.size > IMAGE_BYTES_MAX) || 'problem' in at) { images.unkept++; seePost = true; continue }
-      const src = await deps.picture({ url: `${at.pds}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: c.did, cid: im.blob.cid })}`, mimeType: im.blob.mimeType, of: 'post' })
-      if (!src) { images.unkept++; seePost = true; continue }
+      // S3: inside the board's minute, the read stopped by its signal when the minute runs out
+      const url = `${at.pds}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: c.did, cid: im.blob.cid })}`, mimeType = im.blob.mimeType
+      const src = await within(signal => deps.picture!({ url, mimeType, of: 'post', signal }))
+      if (src === LATE || !src) { images.unkept++; seePost = true; continue }
       drawnPictures.push({ src, alt: im.alt })
     }
     posts.push({ uri: c.uri, ...(c.text ? { text: c.text } : {}), href: `https://bsky.app/profile/${c.did}/post/${c.rkey}`, published: c.published,

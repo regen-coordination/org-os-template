@@ -89,7 +89,7 @@ export interface WallDeps {
   /** A dataset's picture, for the static build only (line e, phase B): asked of each item a board draws that has one, it
    *  answers the path of the copy it made in the build, or nothing. Not given (the Hub's live draw), no item has a picture.
    *  A News board asks it for a post's pictures too (0.4.8), saying so (`of: 'post'`): it counts those it does not keep. */
-  picture?: (preview: { url: string; mimeType: string; of?: 'post' }) => Promise<string | undefined>
+  picture?: (preview: { url: string; mimeType: string; of?: 'post'; signal?: AbortSignal }) => Promise<string | undefined>
   /** A picture the portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): answers
    *  the path of its copy in the build, or throws at the file's line (`at`). Not given (a browser, the Hub's live draw), the
    *  caption is drawn and no picture. */

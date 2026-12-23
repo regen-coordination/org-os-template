@@ -14,7 +14,8 @@ it.
 
 - **A picture is written to a built page only with its metadata removed.** EXIF (with its GPS tags and thumbnail),
   XMP, comments and text chunks are taken out of every picture a build copies (News, datasets), by a remover that knows
-  JPEG, PNG, WebP and GIF; an AVIF, or a picture that is not what it says, is not kept, and is counted.
+  JPEG, PNG, WebP and GIF; an AVIF, or a picture that is not what it says, is not kept, and is counted. A News picture's read sits
+  inside the board's minute.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **The checks read a post as it is drawn and as it is written.** On the News and Writing boards the names list and the

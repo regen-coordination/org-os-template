@@ -292,7 +292,8 @@ these two lines into its file.
 - **Pictures without their metadata.** Every picture a build copies (a post's, a dataset's preview) is written only
   with what it says about where, when and how it was made taken out: EXIF with its GPS tags and thumbnail, XMP,
   comments, text chunks. JPEG, PNG, WebP and GIF are cleaned by their own structure; an AVIF, or a picture that is not
-  what it says it is, is not copied, and is counted as not kept.
+  what it says it is, is not copied, and is counted as not kept. A News picture is read within the board's minute,
+  like every other read of the board.
 - **No counts.** Likes, reposts and replies to a post live on other accounts and need an index to count: a card shows
   none of them.
 - **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label
