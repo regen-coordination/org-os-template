@@ -21,7 +21,7 @@ const ORG = { displayName: 'Tidepool Gardens' }
 
 /** A stand-in AT Proto server: the account's DID document, its handle's file, and a PDS that signs in with one password and
  *  keeps records. `calls` says every address asked, in order; `corrupt` answers a record other than the one kept. */
-function standIn(o: { password?: string; sessionDid?: string; handleDid?: string; corrupt?: boolean; held?: Record<string, object> } = {}) {
+function standIn(o: { password?: string; sessionDid?: string; handleDid?: string; corrupt?: boolean; held?: Record<string, object>; closeFails?: boolean } = {}) {
   const records = new Map<string, { value: object; cid: string }>(Object.entries(o.held ?? {}).map(([k, value]) => [k, { value, cid: `cid-held-${k}` }]))
   const calls: { what: string; body?: Record<string, unknown> }[] = []
   let cids = 0
@@ -39,6 +39,10 @@ function standIn(o: { password?: string; sessionDid?: string; handleDid?: string
     if (what === 'com.atproto.server.createSession') {
       if (body?.password !== (o.password ?? PW) || (body?.identifier !== DID && body?.identifier !== 'tidepool.example')) return json({ error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, 401)
       return json({ did: o.sessionDid ?? DID, handle: 'tidepool.example', accessJwt: 'stand-in-session', refreshJwt: 'stand-in-refresh' })
+    }
+    if (what === 'com.atproto.server.deleteSession') {
+      if (new Headers(init?.headers).get('authorization') !== 'Bearer stand-in-refresh') return json({ error: 'AuthenticationRequired' }, 401)
+      return o.closeFails ? json({ error: 'InternalServerError' }, 500) : new Response(null, { status: 200 })
     }
     if (what === 'com.atproto.repo.getRecord' && c !== PUB) {
       return c === 'app.certified.actor.organization' ? json({ uri: `at://${DID}/${c}/self`, value: ORG }) : json({ error: 'RecordNotFound' }, 400)
@@ -245,5 +249,85 @@ describe('listed: false, and the proof file (f, g)', () => {
     expect(r.code, r.all).toBe(0)
     expect(r.all).toContain(`https://tidepool.example/.well-known/${PUB}/commons`)
     expect(r.all).toMatch(/outside this folder/)
+  })
+})
+
+/** 0.4.6, p7D's read at 21d312c5 ('MY READ OF 0.4.6 AT 21d312c5'): F1, an update keeps every field the engine does not
+ *  make, and judges 'unchanged' on the engine's own; F2, the session is closed after the read-back or a failure. */
+const HELD_MORE = (title = 'An older title') => ({ $type: PUB, url: 'https://tidepool.example', name: title, description: 'What the tidepool keeps.', icon: { $type: 'blob', ref: { $link: 'bafkreistandinicon' }, mimeType: 'image/png', size: 2048 }, basicTheme: { $type: 'site.standard.theme.basic', background: { r: 1, g: 2, b: 3 } }, labels: { $type: 'com.atproto.label.defs#selfLabels', values: [] }, preferences: { showInDiscover: true, greeting: 'kept' } })
+const KEPT = FILE({ publication: KEY('3lbq2xyzab2cd') })
+
+describe('an update keeps what the engine does not make (F1)', () => {
+  it('a record made elsewhere: only url, name, description and showInDiscover are replaced; every other field is sent as read', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': HELD_MORE() } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    const sent = s.wrote()[0]!.body!.record as Record<string, unknown>
+    expect(sent).toEqual({ ...HELD_MORE('Tidepool Gardens'), preferences: { showInDiscover: true, greeting: 'kept' } })
+    expect(s.records.get('3lbq2xyzab2cd')!.value).toEqual(sent)
+  })
+  it('the same engine fields with others beside them: unchanged, nothing written', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': HELD_MORE('Tidepool Gardens') } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(r.all).toMatch(/unchanged/)
+    expect(s.wrote()).toEqual([])
+  })
+  it('listed: false changes showInDiscover alone; the other preferences stay', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': HELD_MORE('Tidepool Gardens') } })
+    const r = await record(FILE({ listed: false, publication: KEY('3lbq2xyzab2cd') }), ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect((s.wrote()[0]!.body!.record as { preferences: object }).preferences).toEqual({ showInDiscover: false, greeting: 'kept' })
+  })
+  it('the show names the fields it keeps as they are', async () => {
+    const r = await record(KEPT, [], standIn({ held: { '3lbq2xyzab2cd': HELD_MORE() } }))
+    expect(r.code, r.all).toBe(0)
+    const line = r.said.out.find(l => /kept as/.test(l)) ?? ''
+    for (const k of ['icon', 'basicTheme', 'labels', 'preferences.greeting']) expect(line).toContain(k)
+    expect(r.s.wrote()).toEqual([])
+  })
+  it('a record at the kept address that is not a publication is refused, nothing written', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': { $type: 'site.standard.document', site: 'https://tidepool.example', title: 'A post', publishedAt: '2026-12-01T00:00:00.000Z' } } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toContain('site.standard.document')
+    expect(s.wrote()).toEqual([])
+  })
+})
+
+describe('the session is closed (F2)', () => {
+  const closes = (s: ReturnType<typeof standIn>) => s.calls.filter(c => c.what === 'com.atproto.server.deleteSession').length
+  it('after the read-back, last', async () => {
+    const s = standIn()
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(closes(s)).toBe(1)
+    expect(s.calls.at(-1)!.what).toBe('com.atproto.server.deleteSession')
+  })
+  it('after a failure once signed in', async () => {
+    const s = standIn({ corrupt: true })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(closes(s)).toBe(1)
+  })
+  it('a session that cannot be closed is said in one line, and the exit code is the write\'s', async () => {
+    const s = standIn({ closeFails: true })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(r.all.split('\n').filter(l => /session/.test(l) && /clos/.test(l))).toHaveLength(1)
+  })
+  it('neither token is ever said', async () => {
+    for (const s of [standIn(), standIn({ corrupt: true }), standIn({ closeFails: true })]) {
+      const r = await record(FILE(), ['--apply'], s)
+      expect(r.all).not.toContain('stand-in-session')
+      expect(r.all).not.toContain('stand-in-refresh')
+    }
+  })
+  it('no session is opened, so none is closed, when nothing is written', async () => {
+    const kept = FILE({ publication: KEY('3lbq2xyzab2cd') })
+    const s = standIn({ held: { '3lbq2xyzab2cd': publicationOf(parseWallConfig(kept, 'tidepool'))! } })
+    await record(kept, ['--apply'], s)
+    expect(s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
+    expect(closes(s)).toBe(0)
   })
 })
