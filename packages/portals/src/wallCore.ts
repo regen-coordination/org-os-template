@@ -500,8 +500,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       // M2: the text as drawn (shown) and as written (text), each by both checks
       if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || (text.trim() !== '' && !ok(text))) return 'named'
       // a post's text, up to 300 graphemes, may be longer than a title in units: read in overlapping windows (p7D's (9))
-      // and its alts, its outside link's title and its tags (p7D, THREE LEADS ON 0.4.8)
-      return [shown.text, text, ...(shown.alts ?? []), shown.linkTitle, ...(shown.tags ?? [])].some(t => statesAmountInText(t?.trim() ? t : undefined)) ? 'amount' : null
+      return [shown.text, text].some(t => statesAmountInText(t?.trim() ? t : undefined)) ? 'amount' : null
     })
     for (const line of newsLeftOutSaid(got.left, got.images)) deps.say?.(`${place}: ${line}`)
     const items = got.posts.map(p => admit('a short post', { uri: p.uri, post: p }, W)).filter((x): x is Admitted<WallItem> => x !== null)
