@@ -234,8 +234,9 @@ many of the names lead to it. No starter has a writing board: a group writes the
   the publication's path after it, where its address has one), read once a build: it must hold the publication's
   address. A loose post is verified by a publication of its own account at that same site, where there is one; else
   its own page is read once, and must carry `<link rel="site.standard.document" href="at://…">` naming the post. A
-  board reads at most as many pages as it draws. A post that passes neither is drawn with the words *not verified*
-  beside it.
+  board reads at most as many pages as it draws. A post that names a publication on another account than its own is
+  checked by its own page too: a publication's file vouches for the publication, not for posts other accounts write
+  naming it. A post that passes neither is drawn with the words *not verified* beside it.
 - **Left out, counted, never named:** a post or a publication that carries a self-label (its `labels`), a post whose
   date is to come or is not a date, one with no title, and one whose title, description, tags, publication name, site,
   handle or address holds a name on the names list, or whose title or description states an amount. The build says how

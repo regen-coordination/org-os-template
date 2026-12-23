@@ -16,7 +16,8 @@
  *    read once a build, answering its address. A loose post: (i) where its account holds a publication at that site, read
  *    as that publication's and verified by it; (ii) else by its own page, read once, at most as many pages as the board
  *    draws, verified where a `<link rel="site.standard.document">` names the post's own address. A post that passes neither
- *    is drawn marked, never as the group's own;
+ *    is drawn marked, never as the group's own. A publication on another account than the post's is read for its name and
+ *    address only: its well-known file never verifies a post it did not write, which is checked by its own page;
  *  - its writer: the account it is on, by the handle its DID document gives, verified both ways (alsoKnownAs and the
  *    handle's own file), or by nothing. Never a display name, never `contributors`.
  *  Left: `coverImage`, `textContent`, `content`, `contributors`, `updatedAt`, `bskyPostRef`, `links`; of a publication its
@@ -235,9 +236,11 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const post: Omit<Post, 'verified'> = { uri: r.uri, title, ...(description ? { description: cut(description) } : {}), published, ...(tags ? { tags } : {}), href, from, ...(handle ? { handle } : {}) }
     const refused = check(post)
     if (refused) { left[refused]++; continue }
-    // verified by its publication's well-known file, else by its own page, read once, as many as the board draws (ruling 4 ii)
+    // verified by its publication's well-known file, else by its own page, read once, as many as the board draws (ruling 4 ii).
+    // The well-known file vouches for the publication, not for a post another account wrote naming it: a publication on
+    // another account than the post's counts for its name and address only, and the post is checked by its own page.
     let verified = false
-    if (pub) verified = await proven(pub)
+    if (pub && pub.did === r.did) verified = await proven(pub)
     else if (pagesRead < spec.limit) { pagesRead++; verified = tiesBack(await text(href, PAGE_BYTES_MAX), r.uri) }
     posts.push({ ...post, verified })
   }

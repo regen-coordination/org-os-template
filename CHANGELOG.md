@@ -22,7 +22,7 @@ engine admits nothing past it.
   cover or its text. The account reader now reads a DID document's `alsoKnownAs` for it.
 - **Verified, or marked "not verified":** a publication by its well-known file, once a build; a loose post by a
   publication of its account at that site, else by its own page's `link rel="site.standard.document"`, at most as many
-  pages as the board draws.
+  pages as the board draws. A post naming a publication on another account is checked by its own page too.
 - **Left out before the limit, counted by why, never named:** a self-label, a date to come or none, no title, no
   address, a name on the names list (title, description, tags, publication name or host, handle, address), and an
   amount in the title or description. A build without a names list is refused, as for every board of words somebody
