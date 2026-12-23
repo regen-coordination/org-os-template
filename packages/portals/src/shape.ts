@@ -17,7 +17,7 @@ import { ASK_FIRST } from './showRule.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space', 'writing'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
@@ -28,6 +28,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
+  writing: ['writing'],
 }
 /** What else a links or cards board reads of the portal's own account: the words a file writes, never another app's own names. */
 export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards', needs: 'needs' } as const satisfies Record<string, BoardKind>
@@ -64,6 +65,13 @@ export type SourceSpec =
   /** An AT Proto space under the portal's own account (8 Dec 2026): named here, read only in a signed-in member's own session,
    *  never by a build. `collection`: the one kind of record the board draws from it. */
   | { space: { address: string; collection: string; limit: number } }
+  /** Posts people wrote in their own tools, standard.site's documents (0.4.7): those on a publication's own account that name
+   *  it, and every one on an account, by its DID or its handle; 1 to 20 names in all, and how many posts the board draws. */
+  | { writing: WritingSpec }
+/** What a writing board reads (0.4.7): publications by their at:// address, accounts by their DID or handle, and its limit. */
+export interface WritingSpec { publications?: string[]; accounts?: string[]; limit: number }
+/** The most names a writing board reads, the most posts it draws, and how many it draws where its file says none. */
+export const WRITING_NAMES_MAX = 20, WRITING_LIMIT_MAX = 50, WRITING_LIMIT = 12
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
 export interface BoardSpec { /** Drawn only in a preview: a public build leaves it out before its source is read (item J). */ preview?: true; /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
@@ -112,6 +120,8 @@ const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const DID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+|plc:[a-z0-9]{3,32})$/
+/** An account's handle, as AT Proto writes one: a host name of two labels or more. */
+export const HANDLE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
@@ -317,6 +327,20 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const coll = text1(sp.collection, `${at}.space.collection`)
       if (!NSID.test(coll) || !mayDrawForMembers(coll)) bad(`${at}.space.collection ${show(coll)} is not one a members' board may draw (needs, offers or notes; never people or groups)`)
       return { space: { address, collection: coll, limit: limitOf(sp, `${at}.space`) } }
+    }
+    if (k === 'writing') {
+      const w = mapping(val, `${at}.writing`, ['publications', 'accounts', 'limit'])
+      const publications = w.publications === undefined ? [] : strings(w.publications, `${at}.writing.publications`)
+      const accounts = w.accounts === undefined ? [] : strings(w.accounts, `${at}.writing.accounts`)
+      for (const p of publications) if (!PUBLICATION_URI.test(p)) bad(`${at}.writing.publications: ${show(p)} must be a standard.site publication's address, at://<did>/site.standard.publication/<key>`)
+      for (const a of accounts) if (!DID.test(a) && !HANDLE.test(a)) bad(`${at}.writing.accounts: ${show(a)} must be an account's DID or a handle: did:plc:…, did:web:…, or a name such as someone.example`)
+      const all = [...publications, ...accounts]
+      if (all.length === 0) bad(`${at}.writing names nothing to read: give publications, accounts, or both`)
+      if (all.length > WRITING_NAMES_MAX) bad(`${at}.writing names ${all.length} publications and accounts; a board reads from 1 to ${WRITING_NAMES_MAX}`)
+      for (const [i, x] of all.entries()) if (all.indexOf(x) !== i) bad(`${at}.writing names ${show(x)} twice`)
+      const limit = w.limit === undefined ? WRITING_LIMIT : w.limit
+      if (!Number.isInteger(limit) || limit < 1 || limit > WRITING_LIMIT_MAX) bad(`${at}.writing.limit ${show(limit)} must be a whole number from 1 to ${WRITING_LIMIT_MAX}`)
+      return { writing: { ...(publications.length > 0 ? { publications } : {}), ...(accounts.length > 0 ? { accounts } : {}), limit: limit as number } }
     }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member', 'subjects'])

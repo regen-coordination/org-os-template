@@ -25,7 +25,8 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length
  *  Hub gives its own (admin's server/portal/v2/accountReader.ts), built on the shared AT Proto core's one reader. */
 export interface AccountReader {
   /** From the DID to the PDS, checked both ways, or the sentence that says why not. */
-  resolveDid(did: string, guard: AccountGuard): Promise<{ pds: string } | { problem: string }>
+  resolveDid(did: string, guard: AccountGuard): Promise<{ pds: string; /** The names the DID document says the account is also
+   *  known as (its alsoKnownAs, each a string), where it gives them: a handle is verified from them (0.4.7). */ alsoKnownAs?: string[] } | { problem: string }>
   /** One answer read as JSON, under the guard: only public addresses, no redirect, a size cap, the time limit. */
   json(url: string, guard: AccountGuard, opts: { maxBytes: number; signal?: AbortSignal }): Promise<{ json: unknown } | { text: string } | { problem: string; /** The answer's HTTP status, where the problem is one (0.4.3). */ status?: number }>
   /** One answer read as its bytes, under the same guard, with the type it says: a dataset's preview (line e, phase B).

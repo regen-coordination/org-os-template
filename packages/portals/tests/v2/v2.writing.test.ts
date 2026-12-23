@@ -161,7 +161,7 @@ describe('a named publication: the posts on its own account that name it, newest
     const s = standIn({ [PRESS]: PRESS_ACCOUNT() }, { ...PRESS_PAGES, 'https://press.example/.well-known/site.standard.publication/archive': ARCHIVE_PUB }), { deps: d } = deps(s)
     const [b] = (await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}", "${ARCHIVE_PUB}"] }`), d)).boards
     expect(b!.items.map(i => [i.title, i.meta])).toEqual([['An archive post', 'River Archive · @riverpress.example'], ['Winter count', 'River Press · @riverpress.example'], ['Spring flood notes', 'River Press · @riverpress.example · river · flood · spring']])
-    expect(s.asked.filter(a => a.includes('/.well-known/site.standard.publication'))).toEqual(['https://press.example/.well-known/site.standard.publication', 'https://press.example/.well-known/site.standard.publication/archive'])
+    expect(s.asked.filter(a => a.includes('/.well-known/site.standard.publication')).sort()).toEqual(['https://press.example/.well-known/site.standard.publication', 'https://press.example/.well-known/site.standard.publication/archive'])
   })
 
   it('a publication whose name, or whose writer\'s handle, the name check refuses: none of its posts is drawn', async () => {
@@ -215,6 +215,14 @@ describe('a named account: every post on it, each read with its own publication'
     expect(b!.items.map(i => i.title)).toEqual(['Loose 5', 'Loose 4'])
     expect(b!.items.every(i => i.meta === 'garden.example · not verified · @fern.example')).toBe(true)
     expect(s.pagesRead('garden.example').length).toBeLessThanOrEqual(2)
+  })
+
+  it('an account with more posts than a page reads: the newest of those read, and the board says so', async () => {
+    const many = Array.from({ length: 1001 }, (_, i) => post(`3mmany${String(i).padStart(6, '0')}a`, 'https://garden.example', `Post ${i}`, '2026-10-01T08:00:00Z', { path: `/p-${i}` }))
+    const s = standIn({ [FERN]: { handle: 'fern.example', records: { [DOC]: many } } }), { deps: d } = deps(s)
+    const [b] = (await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 2 }`), d)).boards
+    expect(b!.items.length).toBe(2)
+    expect(b!.partial).toBe(WORDS.en.postsNewestOfRead(1000))
   })
 
   it('a handle that is not verified both ways names nobody: the post is drawn without a writer', async () => {

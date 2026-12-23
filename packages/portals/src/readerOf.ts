@@ -44,7 +44,9 @@ export function readerOver(read: ReadOne, publicHttps: (address: string) => bool
       if (!isObj(entry) || typeof entry.serviceEndpoint !== 'string') return { problem: `Not read: the DID document of ${did} names no PDS.` }
       const pds = entry.serviceEndpoint.trim()
       if (!publicHttps(pds)) return { problem: `Not read: the PDS of ${did} is not a public https address.` }
-      return { pds: pds.replace(/\/+$/, '') }
+      // the names it is also known as, each a string, the handle among them as at://<handle> (0.4.7): read, never trusted alone
+      const alsoKnownAs = (Array.isArray(doc.alsoKnownAs) ? doc.alsoKnownAs : []).filter((a): a is string => typeof a === 'string')
+      return { pds: pds.replace(/\/+$/, ''), ...(alsoKnownAs.length > 0 ? { alsoKnownAs } : {}) }
     },
     async json(url, _guard, opts) {
       const got = await read(url, { ...opts, as: 'json' })

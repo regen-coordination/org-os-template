@@ -5,7 +5,7 @@
  *  extension keeps it out of the engine's own type check). The same lines as the source seam, one for one, each path
  *  turned into the name the show rule exports it by; tests/dist.test.ts holds that the two export the same names and
  *  values, so a name added to one and not the other is caught. */
-export { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, dayOf, hasReview, isNote, isUnreviewed, markOf, mayDraw, mayDrawForMembers, reviewGiven, unwrittenOn } from '@org-os/show-rule'
+export { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, KEPT_AMOUNT, NETWORK, PUBLIC_USE, UNCLEAR, caveatOf, dayOf, hasReview, isNote, isUnreviewed, markOf, mayDraw, mayDrawForMembers, recordProblem, reviewGiven, unwrittenOn } from '@org-os/show-rule'
 export { ASK_FIRST } from '@org-os/show-rule/caveat'
 export { inFileNames } from '@org-os/show-rule/edition'
 export { leaveOffOf } from '@org-os/show-rule/leave-off'

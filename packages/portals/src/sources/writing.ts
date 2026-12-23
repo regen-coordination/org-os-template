@@ -1,0 +1,256 @@
+/** Writing (Portals 0.4.7; DESIGN in docs/temp/2026-12-23-writing-board, as p7D ruled it, 23 Dec 2026): posts people wrote
+ *  in their own tools, standard.site's `site.standard.document`, read from the accounts that hold them. Lexicons read at
+ *  source (the published `com.atproto.lexicon.schema` records and standard.site/docs/lexicons, 23 Dec 2026). The show rule
+ *  0.4.0 decides that a page may draw a document and read a publication for its name and address; nothing here admits a
+ *  type past it. A page calls the board "Writing".
+ *
+ *  What it reads, through the account reader it is handed (guarded: public https only, no redirect, a size cap, a deadline):
+ *  - a named publication: its record, and the documents on the publication's own account whose `site` is its address. AT
+ *    Proto has no lookup of a publication's documents without an index, so those written on other accounts are not found
+ *    (the README says so);
+ *  - a named account (a DID, or a handle its own https file names): every document on it, each with its own publication;
+ *  - at most READS_MAX documents of an account, the newest of those drawn where it holds more, and said;
+ *  - a post's address: its publication's `url`, or its loose `site`, with its `path` after it. No path, an address that is
+ *    not a public https one, or a publication that cannot be read: no address, the post left out and counted;
+ *  - verification: a publication by its well-known file (`/.well-known/site.standard.publication`, its path below a root),
+ *    read once a build, answering its address. A loose post: (i) where its account holds a publication at that site, read
+ *    as that publication's and verified by it; (ii) else by its own page, read once, at most as many pages as the board
+ *    draws, verified where a `<link rel="site.standard.document">` names the post's own address. A post that passes neither
+ *    is drawn marked, never as the group's own;
+ *  - its writer: the account it is on, by the handle its DID document gives, verified both ways (alsoKnownAs and the
+ *    handle's own file), or by nothing. Never a display name, never `contributors`.
+ *  Left: `coverImage`, `textContent`, `content`, `contributors`, `updatedAt`, `bskyPostRef`, `links`; of a publication its
+ *  `description`, `icon`, `basicTheme` and `preferences`.
+ *  Left out and counted, never named: a self-label (`labels`, on the post or its publication), a `publishedAt` to come or
+ *  none, no title, no address, and what the check it is handed refuses (the names list, the amount rule). */
+import { keptAddress, PUBLICATION, PUBLICATION_URI, wellKnownPlace } from '../discover.ts'
+import { HANDLE, type WritingSpec } from '../shape.ts'
+import { withoutReorders, withoutUnseen } from '../showRule.ts'
+import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
+
+export const DOCUMENT = 'site.standard.document'
+/** How long a post's description is drawn, cut to it; the tags drawn; the most bytes a well-known file, a handle's file and a
+ *  post's own page may weigh; the most publications one board reads. */
+export const DESCRIPTION_MAX = 280, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
+
+/** One post as a board may draw it, once the check passed it: nothing else of its record. */
+export interface Post {
+  uri: string; title: string; description?: string; published: string; tags?: string[]
+  /** Its address: the publication's url (or the loose site) and its path. */
+  href: string
+  /** Its publication's name, or the loose site's host. */
+  from: string
+  /** The writer's handle, verified both ways; none where it is not. */
+  handle?: string
+  /** Whether its publication's well-known file, or its own page, ties back to it. */
+  verified: boolean
+}
+/** Why a post is left out, each counted. */
+export type LeftOut = 'labelled' | 'undated' | 'untitled' | 'unaddressed' | 'named' | 'amount'
+/** What one board read: the posts it draws, the newest first, what it left out, and whether an account held more than read. */
+export interface Writing { posts: Post[]; left: Record<LeftOut, number>; stopped: boolean }
+export interface WritingDeps {
+  reader: AccountReader; guard: AccountGuard
+  /** The build's reads, each once: an account, a list, a publication, a well-known file, a handle. */
+  cache: Map<string, Promise<unknown>>
+  /** Now, as a time: a post published after it is to come. */
+  now: number
+  /** Told, in a sentence, a name the file gives that could not be read. */
+  say?: (sentence: string) => void
+}
+
+const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
+const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
+const DID_SAID = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
+const AT = /^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([a-z][a-z0-9.-]*)\/([A-Za-z0-9._:~-]{1,512})$/
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** A string as drawn: without what turns or hides what is around it, its spaces one, and something seen in it. */
+const drawn = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const s = withoutReorders(v).replace(/\s+/g, ' ').trim()
+  return s !== '' && withoutUnseen(s).trim() !== '' ? s : undefined
+}
+const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
+/** An address a page may link and read: https, a name and not a number, no port and no login. */
+function publicSite(v: unknown): URL | undefined {
+  if (typeof v !== 'string' || !HTTPS.test(v)) return undefined
+  try { const u = new URL(v); return /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(u.hostname) && !u.port && !u.username && !u.password ? u : undefined } catch { return undefined }
+}
+/** Its publication's address (or its loose site) with its path after it, on the same host, or nothing. */
+function addressOf(base: string, path: unknown): string | undefined {
+  if (typeof path !== 'string' || path.trim() === '') return undefined
+  const p = path.trim(), href = `${keptAddress(base)}${p.startsWith('/') ? '' : '/'}${p}`, u = publicSite(href)
+  return u && u.host === new URL(base).host ? href : undefined
+}
+/** Whether a record carries a self-label: any `labels` but an empty list of them. */
+const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
+const cut = (s: string): string => { const cs = [...s]; return cs.length > DESCRIPTION_MAX ? `${cs.slice(0, DESCRIPTION_MAX - 1).join('').trimEnd()}…` : s }
+function tagsOf(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const tags = [...new Set(v.slice(0, 20).map(drawn).filter((t): t is string => t !== undefined && t.length <= TAG_LENGTH_MAX))].slice(0, TAGS_DRAWN)
+  return tags.length > 0 ? tags : undefined
+}
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+const said = (n: number, one: string, many: string) => `${n} ${n === 1 ? `post is left out: ${one}` : `posts are left out: ${many}`}`
+/** The build's sentences for what a board left out, by why: counts, never a title. */
+export function leftOutSaid(left: Record<LeftOut, number>): string[] {
+  const out: string[] = []
+  if (left.labelled) out.push(said(left.labelled, 'it carries a self-label', 'they carry a self-label'))
+  if (left.undated) out.push(said(left.undated, 'its date is in the future or not a date', 'their date is in the future or not a date'))
+  if (left.untitled) out.push(said(left.untitled, 'it has no title', 'they have no title'))
+  if (left.unaddressed) out.push(said(left.unaddressed, 'no address to read it at', 'no address to read them at'))
+  if (left.named) out.push(said(left.named, 'the name check refused its words', 'the name check refused their words'))
+  if (left.amount) out.push(said(left.amount, 'its title or description states an amount of money', 'their title or description states an amount of money'))
+  return out
+}
+
+type Listed = { uri: string; value: Record<string, unknown> }
+type Pub = { uri: string; did: string; url: string; name: string; labelled: boolean }
+
+/** The posts a writing board draws: at most `spec.limit`, the newest first, each passed by `check` before it is verified. */
+export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (post: Omit<Post, 'verified'>) => 'named' | 'amount' | null): Promise<Writing> {
+  const { reader, guard } = deps
+  const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
+    let p = deps.cache.get(key) as Promise<T> | undefined
+    if (!p) { p = make(); deps.cache.set(key, p) }
+    return p
+  }
+  const opts = (maxBytes: number) => ({ maxBytes, ...(guard.signal ? { signal: guard.signal } : {}) })
+  const text = async (url: string, maxBytes: number): Promise<string | undefined> => {
+    if (!reader.bytes) return undefined
+    try { const got = await reader.bytes(url, guard, opts(maxBytes)); return 'bytes' in got ? new TextDecoder().decode(got.bytes) : undefined } catch { return undefined }
+  }
+  const opened = (did: string) => once(`account ${did}`, async (): Promise<{ pds: string; alsoKnownAs?: string[] } | { problem: string }> => {
+    try { return await reader.resolveDid(did, guard) } catch { return { problem: `Not read: ${did} could not be resolved.` } }
+  })
+  const didOfHandle = (handle: string) => once(`handle ${handle}`, async () => { const t = (await text(`https://${handle}/.well-known/atproto-did`, PROOF_BYTES_MAX))?.trim(); return t && DID_SAID.test(t) ? t : undefined })
+  // the handle its DID document gives first, kept only where the handle's own file names the DID back
+  const handleOf = (did: string) => once(`writer ${did}`, async () => {
+    const at = await opened(did)
+    if ('problem' in at) return undefined
+    const first = (at.alsoKnownAs ?? []).find(a => a.startsWith('at://'))?.slice(5).toLowerCase()
+    return first && HANDLE.test(first) && await didOfHandle(first) === did ? first : undefined
+  })
+  const ask = async (did: string, method: string, query: Record<string, string>, maxBytes: number): Promise<{ body: Record<string, unknown> } | { problem: string }> => {
+    const at = await opened(did)
+    if ('problem' in at) return { problem: at.problem }
+    try {
+      const got = await reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, guard, opts(maxBytes))
+      if ('problem' in got) return { problem: got.problem }
+      return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
+    } catch { return { problem: 'Not read: its server could not be read.' } }
+  }
+  // every page of one kind, up to `max`: the records, and whether the account holds more
+  const listed = (did: string, collection: string, max: number) => once(`list ${did} ${collection} ${max}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
+    const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${collection}/`
+    let cursor: string | undefined
+    do {
+      const got = await ask(did, 'com.atproto.repo.listRecords', { repo: did, collection, limit: String(Math.min(reader.pageLimit, max - out.length)), ...(cursor ? { cursor } : {}) }, ANSWER_BYTES_MAX)
+      if ('problem' in got) return { problem: got.problem }
+      const { body } = got
+      if (!Array.isArray(body.records)) return { problem: 'Not read: its server did not answer a list of records.' }
+      const fresh: Listed[] = []
+      for (const r of body.records) {
+        if (!isObj(r) || typeof r.uri !== 'string' || !r.uri.startsWith(prefix) || r.uri.length === prefix.length) return { problem: 'Not read: its server answered for another repository.' }
+        if (!seen.has(r.uri)) { seen.add(r.uri); fresh.push({ uri: r.uri, value: isObj(r.value) ? r.value : {} }) }
+      }
+      cursor = typeof body.cursor === 'string' && body.cursor !== '' ? body.cursor : undefined
+      if (cursor && fresh.length === 0) return { problem: 'Not read: its server answered the same records again, and not the next.' }
+      out.push(...fresh)
+    } while (cursor && out.length < max)
+    return { records: out.slice(0, max), more: cursor !== undefined }
+  })
+  const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
+    const name = drawn(value.name), site = publicSite(value.url)
+    return name && site ? { uri, did, url: keptAddress(site.href), name, labelled: labelled(value.labels) } : undefined
+  }
+  const publication = (uri: string) => once(`publication ${uri}`, async (): Promise<Pub | undefined> => {
+    const m = AT.exec(uri)
+    if (!m || !PUBLICATION_URI.test(uri)) return undefined
+    const got = await ask(m[1]!, 'com.atproto.repo.getRecord', { repo: m[1]!, collection: PUBLICATION, rkey: m[3]! }, PROOF_BYTES_MAX * 32)
+    return 'problem' in got || got.body.uri !== uri || !isObj(got.body.value) ? undefined : pubOf(m[1]!, uri, got.body.value)
+  })
+  // the publications an account holds, for a loose post at one of their sites (ruling 4 i): one page
+  const publicationsOn = (did: string) => once(`publications ${did}`, async (): Promise<Pub[]> => {
+    const got = await listed(did, PUBLICATION, 100)
+    return 'problem' in got ? [] : got.records.map(r => pubOf(did, r.uri, r.value)).filter((p): p is Pub => p !== undefined)
+  })
+  const proven = (pub: Pub) => once(`proof ${pub.uri}`, async () => (await text(wellKnownPlace(pub.url).at, PROOF_BYTES_MAX))?.trim() === pub.uri)
+
+  // what the file names, read: each post once, by its address
+  const found = new Map<string, Listed & { did: string }>()
+  let stopped = false
+  for (const [i, uri] of (spec.publications ?? []).entries()) {
+    const did = AT.exec(uri)![1]!, pub = await publication(uri)
+    if (!pub) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: its record could not be read, or names no https address and no name`); continue }
+    const got = await listed(did, DOCUMENT, READS_MAX)
+    if ('problem' in got) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
+    stopped ||= got.more
+    for (const r of got.records) if (r.value.site === uri && !found.has(r.uri)) found.set(r.uri, { ...r, did })
+  }
+  for (const [i, name] of (spec.accounts ?? []).entries()) {
+    const did = name.startsWith('did:') ? name : await didOfHandle(name)
+    if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle's own file names no DID`); continue }
+    const got = await listed(did, DOCUMENT, READS_MAX)
+    if ('problem' in got) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
+    stopped ||= got.more
+    for (const r of got.records) if (!found.has(r.uri)) found.set(r.uri, { ...r, did })
+  }
+
+  const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0 }
+  const dated: { r: Listed & { did: string }; title: string; published: string }[] = []
+  for (const r of found.values()) {
+    const published = when(r.value.publishedAt), title = drawn(r.value.title)
+    if (labelled(r.value.labels)) left.labelled++
+    else if (!published || Date.parse(published) > deps.now) left.undated++
+    else if (!title) left.untitled++
+    else dated.push({ r, title, published })
+  }
+  // by the instant, not the text: two days written with different offsets still go in their order
+  dated.sort((a, b) => Date.parse(b.published) - Date.parse(a.published) || a.r.uri.localeCompare(b.r.uri))
+
+  const posts: Post[] = [], pubsRead = new Set<string>()
+  let pagesRead = 0
+  for (const { r, title, published } of dated) {
+    if (posts.length >= spec.limit) break
+    const site = r.value.site
+    let pub: Pub | undefined, base: string | undefined, from: string | undefined
+    if (typeof site === 'string' && site.startsWith('at://')) {
+      if (!pubsRead.has(site) && pubsRead.size >= PUBLICATIONS_MAX) { left.unaddressed++; continue }
+      pubsRead.add(site)
+      pub = await publication(site)
+      if (!pub) { left.unaddressed++; continue }
+      base = pub.url; from = pub.name
+    } else {
+      const loose = publicSite(site)
+      if (!loose) { left.unaddressed++; continue }
+      // a publication of the post's own account at that site reads it as that publication's (ruling 4 i)
+      pub = (await publicationsOn(r.did)).find(p => p.url === keptAddress(loose.href))
+      base = pub ? pub.url : keptAddress(loose.href); from = pub ? pub.name : loose.hostname.replace(/^www\./, '')
+    }
+    if (pub?.labelled) { left.labelled++; continue }
+    const href = addressOf(base, r.value.path)
+    if (!href) { left.unaddressed++; continue }
+    const description = drawn(r.value.description), tags = tagsOf(r.value.tags), handle = await handleOf(r.did)
+    const post: Omit<Post, 'verified'> = { uri: r.uri, title, ...(description ? { description: cut(description) } : {}), published, ...(tags ? { tags } : {}), href, from, ...(handle ? { handle } : {}) }
+    const refused = check(post)
+    if (refused) { left[refused]++; continue }
+    // verified by its publication's well-known file, else by its own page, read once, as many as the board draws (ruling 4 ii)
+    let verified = false
+    if (pub) verified = await proven(pub)
+    else if (pagesRead < spec.limit) { pagesRead++; verified = tiesBack(await text(href, PAGE_BYTES_MAX), r.uri) }
+    posts.push({ ...post, verified })
+  }
+  return { posts, left, stopped }
+}
+
+/** Whether a page's own `<link rel="site.standard.document" href="at://…">` names the post's address. */
+export function tiesBack(page: string | undefined, uri: string): boolean {
+  if (page === undefined) return false
+  const attr = (tag: string, name: string) => { const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag); return m ? (m[1] ?? m[2] ?? m[3] ?? '').trim() : undefined }
+  for (const [tag] of page.matchAll(/<link\b[^>]*>/gi)) {
+    const rel = attr(tag, 'rel')?.toLowerCase().split(/\s+/) ?? []
+    if (rel.includes('site.standard.document') && attr(tag, 'href') === uri) return true
+  }
+  return false
+}

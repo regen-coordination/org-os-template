@@ -278,6 +278,17 @@ const RULES_IN: Rules = {
     if (preview && PREVIEW.test(preview)) out.preview = preview
     return out
   },
+  // a post people wrote in their own tools (0.4.7, the Writing board): its title, its description as read (cut), its day, its
+  // link, and on one line its publication's name or its site's host, the mark where it is not verified, its writer by a
+  // verified handle, and a few tags. Never a cover, the post's text, its contributors or a display name: the reader gives none
+  'a post people wrote': (raw: { post?: { title?: unknown; description?: unknown; published?: unknown; href?: unknown; from?: unknown; handle?: unknown; tags?: unknown; verified?: unknown } }, W: Words) => {
+    const p = raw.post, at = site(p?.href)
+    if (!p || !at || !word(p.title) || !word(p.from)) return null
+    const handle = word(p.handle), tags = (Array.isArray(p.tags) ? p.tags : []).map(word).filter((t): t is string => t !== undefined).slice(0, 3)
+    const out = item({ title: p.title, text: p.description, href: at.href, date: p.published, meta: [word(p.from), p.verified === true ? undefined : W.notVerified, handle ? `@${handle}` : undefined, ...tags].filter(Boolean).join(' · ') })
+    if (out.date) out.dated = 'posted'
+    return out
+  },
 }
 /** How long a dataset's name may be, its address cut to it; and the one shape of its picture's path in the build. */
 const TITLE_MAX = 60, PREVIEW = /^previews\/[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/

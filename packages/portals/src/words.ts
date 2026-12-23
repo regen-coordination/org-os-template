@@ -18,7 +18,7 @@ import type { BoardKind, Standing } from './model.ts'
 type Pieces<N> = (string | N | false | undefined)[]
 
 /** The ways a source is said to have been read, in the foot and a board's head. */
-type FromWords = Record<'certified' | 'certifiedAndLibraries' | 'own' | 'library' | 'index' | 'shelves' | 'pages' | 'file' | 'folder' | 'calendar' | 'account' | 'repository' | 'funding' | 'portals' | 'project', string>
+type FromWords = Record<'certified' | 'certifiedAndLibraries' | 'own' | 'library' | 'index' | 'shelves' | 'pages' | 'file' | 'folder' | 'calendar' | 'account' | 'repository' | 'funding' | 'portals' | 'project' | 'writing', string>
 
 export interface Words {
   /** The page's language, as its `lang` says it. */
@@ -133,6 +133,10 @@ export interface Words {
   toMetadata: string
   /** A Datasets board that read as many of the account's records as a page reads, and was told there are more. */
   newestOfRead: (read: number) => string
+  /** A post on a Writing board whose publication, or loose site, does not tie back to it (0.4.7): said beside it, once. */
+  notVerified: string
+  /** A Writing board that read as many of an account's posts as a page reads, and was told there are more (0.4.7). */
+  postsNewestOfRead: (read: number) => string
   /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
   previewNoProfile: string
   /** Said once by the build, and once on the page, of a page whose own account is named by its ordinary profile (0.4.3, Q21). */
@@ -191,7 +195,7 @@ const en: Words = {
     build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
     facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
     calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-    record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on',
+    record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on', writing: 'Writing',
     libraries: 'Libraries in this collection', notes: 'Notes', cites: 'Cited', add: 'Put notes in this collection', pools: 'Funders and pools',
   },
   skipPortal: 'Skip to the portal', skipTable: 'Skip to the table',
@@ -254,7 +258,7 @@ const en: Words = {
     certified: 'Certified', certifiedAndLibraries: 'Certified and libraries', own: 'this group’s own library', library: 'a library’s own files',
     index: 'the network index', shelves: 'libraries, each read in its own place', pages: 'their public pages', file: 'this portal’s file',
     folder: 'the group’s own folder', calendar: 'a public calendar', account: 'its own account', repository: 'a public repository',
-    funding: 'parties’ public pages', portals: 'other portals', project: 'the project record',
+    funding: 'parties’ public pages', portals: 'other portals', project: 'the project record', writing: 'the accounts that wrote them',
   },
   through: (w, at) => `${w}, through the network’s reading${at ? `, ${at}` : ''}`,
   theReading: at => `the network’s reading${at ? `, ${at}` : ''}`,
@@ -288,6 +292,8 @@ const en: Words = {
   notesN: n => counted(n, 'note'), inCollection: n => `${counted(n, 'note')} in this collection`, memberOf: 'member of', memberOfOwnWord: 'says it is a member (the network does not say so)', theIndex: 'the index',
   toMetadata: 'The link leads to this dataset\'s metadata.',
   newestOfRead: read => `The newest of the first ${number(read)} datasets read from the account: it holds more than were read.`,
+  notVerified: 'not verified',
+  postsNewestOfRead: read => `The newest of the first ${number(read)} posts read from an account: it holds more than were read.`,
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
   namedOrdinary: 'This page is named from its account\'s ordinary profile, by the display name the account\'s holder set: it is not an organisation\'s own record.',
   noAccountName: 'it has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',

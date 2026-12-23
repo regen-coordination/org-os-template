@@ -3,12 +3,13 @@
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type Shelf, type WallConfig } from './shape.ts'
+import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
+import { leftOutSaid, readWriting } from './sources/writing.ts'
 import { wordsOf, type Words } from './words.ts'
-import { NETWORK, isNote, statesAmount } from './showRule.ts'
+import { KEPT_AMOUNT, NETWORK, isNote, recordProblem, statesAmount } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -82,6 +83,8 @@ export interface WallDeps {
   preview?: boolean
   /** The accounts whose notes this build read already: each is read once, for the page and every board's own page. */
   accounts?: Map<string, Promise<RawRecord[]>>
+  /** What writing boards read (0.4.7): each account, list, publication, well-known file and handle once a build. */
+  writingReads?: Map<string, Promise<unknown>>
   /** A dataset's picture, for the static build only (line e, phase B): asked of each item a board draws that has one, it
    *  answers the path of the copy it made in the build, or nothing. Not given (the Hub's live draw), no item has a picture. */
   picture?: (preview: { url: string; mimeType: string }) => Promise<string | undefined>
@@ -109,7 +112,7 @@ function fromOf(W: Words, s: WallConfig['boards'][number]['source'], index?: Ind
   if ('index' in s) return dated({ kind: 'index', words: F.index }, 'index')
   if ('shelves' in s) return { kind: 'other', words: F.shelves }
   if ('list' in s) return { kind: 'file', words: s.list.length > 0 && s.list.every(i => i.read !== undefined) ? F.pages : F.file }
-  return { kind: 'other', words: 'members' in s ? F.folder : 'calendar' in s ? F.calendar : 'account' in s ? F.account : 'repository' in s ? F.repository : 'funding' in s ? F.funding : 'portals' in s ? F.portals : F.project }
+  return { kind: 'other', words: 'writing' in s ? F.writing : 'members' in s ? F.folder : 'calendar' in s ? F.calendar : 'account' in s ? F.account : 'repository' in s ? F.repository : 'funding' in s ? F.funding : 'portals' in s ? F.portals : F.project }
 }
 /** A count in the builder's own sentences, which are told to whoever builds and are not the page's words (they stay in English). */
 const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
@@ -310,7 +313,7 @@ export function shownOn(items: readonly WallItem[], rows: readonly WallItem[], a
  *  that draws any of them is built only with a names list to check them against (p7D, 16 Dec 2026: the README's promise
  *  kept); the instance's own words (list, development, portals) need none, and members and space are never read by a
  *  public build. `opening: reads` counts what the index holds, so it is the index's. */
-export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository'] as const
+export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository', 'writing'] as const
 /** A board a build would hold back, asked before building (0.4.0, GATE.md part 5): by its heading (none for the page
  *  itself), its source, and why. */
 export interface HeldBack { board: string; source: string; why: string }
@@ -349,12 +352,12 @@ export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = 
  *  with that record left out from the start, so one record has one answer on every board (0.4.0, GATE.md 3a). What the
  *  first drawing said is said only if it stands. */
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
-  const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>(), held: string[] = []
+  const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>(), writingReads = deps.writingReads ?? new Map<string, Promise<unknown>>(), held: string[] = []
   const first: Once = { leftOut: new Set(), drawn: new Set(), elsewhere: new Set(), again: false }
-  const model = await wallOnce(repo, config, { ...deps, accounts, say: s => held.push(s) }, first)
+  const model = await wallOnce(repo, config, { ...deps, accounts, writingReads, say: s => held.push(s) }, first)
   if (!first.again) { for (const s of held) deps.say?.(s); sayElsewhere(first, deps); return model }
   const second: Once = { leftOut: first.leftOut, drawn: new Set(), elsewhere: new Set(), again: false }
-  const again = await wallOnce(repo, config, { ...deps, accounts }, second)
+  const again = await wallOnce(repo, config, { ...deps, accounts, writingReads }, second)
   if (second.again) throw new Error(`${config.file}: a record was drawn on one board and left out on another, after the wall was drawn again without it: a fault of the item rule, not of the file`)
   sayElsewhere(second, deps)
   return again
@@ -447,6 +450,24 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       items.push(at ? admit('a dataset on the account', { ...raw, preview: at }, W)! : i)
     }
     return { items, ...(stopped ? { partial: W.newestOfRead(READS_MAX) } : {}) }
+  }
+  // a writing board (0.4.7): the name check is asked for before anything is read; what it refuses (in the title, the
+  // description, a tag drawn, the publication's name or the site's host, the writer's handle, the address) and the amount
+  // rule (title and description) leave a post out before the limit is counted, and each reason is counted for whoever builds
+  const writingReads = deps.writingReads ?? new Map<string, Promise<unknown>>()
+  const writingOf = async (spec: WritingSpec, place: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
+    if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws posts people wrote needs a name check, and this build was given none: nothing of it is drawn`)
+    const ok = may ??= deps.names()
+    const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
+    const got = await readWriting(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`) }, post => {
+      const shown = { title: post.title, description: post.description, tags: post.tags, from: post.from, handle: post.handle, writer: post.handle ? `@${post.handle}` : undefined, href: post.href }
+      const why = recordProblem({ title: post.title, summary: post.description }, { finder: t => !ok(t), shown })
+      if (why === KEPT_AMOUNT || statesAmount(post.description)) return 'amount'
+      return why === null ? null : 'named'
+    })
+    for (const line of leftOutSaid(got.left)) deps.say?.(`${place}: ${line}`)
+    const items = got.posts.map(p => admit('a post people wrote', { uri: p.uri, post: p }, W)).filter((x): x is Admitted<WallItem> => x !== null)
+    return { items, ...(got.stopped ? { partial: W.postsNewestOfRead(READS_MAX) } : {}) }
   }
   // an account the file says is a test is called one wherever it is named, before anything of it is read
   if (config.testAccounts && deps.index?.withTests) {
@@ -560,6 +581,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
       if (!deps.funding) throw new PortalConfigError(`${config.file}: a ${b.kind} board reads co-fund's records; build with --funding <dataset.json>`)
       board = { ...base, items: deps.funding(s.funding, W) }
     }
+    else if ('writing' in s) board = { ...base, ...(await writingOf(s.writing, place)) }
     else if ('account' in s && s.account.reads && s.account.reads !== 'needs') board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, place)) }
     else if ('account' in s) {
       // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)
