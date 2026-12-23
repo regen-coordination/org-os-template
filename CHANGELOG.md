@@ -27,9 +27,22 @@ draw the three; the engine asks it for each before reading it and admits nothing
   says and never past 1 MB. The page's photos stop at 24 MB, all photos boards together; the rest are left out and
   counted.
 - **Left out, counted by why, never named:** a self-labelled gallery, a mention, no title, a date to come or none, a name
-  on the names list or an amount in the whole title or description (the gallery); a name in the whole alt text, a
-  self-label, a photo not as its type says, one on another account (the photo). Cuts for display come after the check.
-  A build without a names list is refused, as for every board of words somebody wrote.
+  on the names list or an amount in the whole title or description (the gallery); a name or an amount in the whole alt
+  text, a self-label, a photo not as its type says, one on another account (the photo). Cuts for display come after the
+  check. A build without a names list is refused, as for every board of words somebody wrote.
+- **Each text as drawn and as written.** The names check and the amount rule read a gallery's title and description and
+  each photo's alt both as drawn (whitespace made one space, turning marks taken out) and as the record writes them. The
+  amount rule reads the title as a title, and the description and each alt in overlapping windows (`statesAmountInText`),
+  so a long description is no longer left out for its length alone.
+- **Not for people who are not signed in.** The profile of each account a gallery is on is read first: where it asks not
+  to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's
+  galleries is drawn, said by each gallery's place. Only an account with no profile at all (the read answers 400, and
+  the account's own list of collections holds none) is read as any other.
+- **Pictures without their metadata** on the photos' own path, up to 1 MB: cleaned by the same remover as every picture
+  a build copies, and named by the cleaned bytes.
+- **One module for each guard.** The drawn-text function, the board's minute (one deadline and its hard stop) and the
+  profile check are now one module each, used by the Writing, News and Photos boards alike, so a cure lands once; the
+  picture cleaner already was. Writing and News behave as before.
 - **Members' portals** read it as a public board; `layer: member` is refused on it. The README says that pictures may
   show people, and that a public page shows a gallery only because the group's file named it.
 
