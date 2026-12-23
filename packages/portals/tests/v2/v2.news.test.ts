@@ -369,11 +369,11 @@ describe('one deadline over a whole board\'s reads', () => {
     let t = 0
     const ticking = { ...s, f: (async (i: string | URL | Request) => { t += 400; return s.f(i) }) as typeof s.f }
     const said: string[] = []
-    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct(ticking, { budgetMs: 600, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
+    const got = await readNews({ accounts: [HARBOUR, LANTERN], limit: 10 }, direct(ticking, { budgetMs: 1000, clock: () => t, say: (x: string) => said.push(x) }) as never, () => null)
     expect(said.join('\n')).toMatch(/the account named 2nd is not read: the board's time to read ran out/)
     expect(got.left.late).toBeGreaterThan(0)
     expect(newsLeftOutSaid(got.left, got.images).join('\n')).toMatch(/the board's time to read ran out/)
-    expect(t).toBeLessThanOrEqual(600 + 400)
+    expect(t).toBeLessThanOrEqual(1000 + 400)
   })
 })
 

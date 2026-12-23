@@ -30,7 +30,7 @@ import { HANDLE, type NewsSpec } from '../shape.ts'
 import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 import { PREVIEW_TYPES } from './datasets.ts'
-import { BOARD_READ_MS } from './writing.ts'
+import { BOARD_READ_MS, PROFILE, hidesFromLoggedOut } from './writing.ts'
 
 export type { NewsSpec }
 export const POST = 'app.bsky.feed.post'
@@ -223,6 +223,18 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     const at = await opened(said)
     return 'problem' in at || !(at.alsoKnownAs ?? []).some(a => a.toLowerCase() === `at://${handle}`) ? undefined : said
   })
+  // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read first; one that asks not to be shown to people who are not
+  // signed in, or that cannot be read, gives nothing of the account. No profile record (a 400) is no such ask.
+  const profileBars = (did: string) => once(`news profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
+    const at = await opened(did)
+    if ('problem' in at) return 'unread'
+    try {
+      const got = await within(signal => reader.json(`${at.pds}/xrpc/com.atproto.repo.getRecord?${new URLSearchParams({ repo: did, collection: PROFILE, rkey: 'self' })}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+      if (got === LATE) return 'unread'
+      if ('problem' in got) return 'status' in got && got.status === 400 ? undefined : 'unread'
+      return 'json' in got && isObj(got.json) ? (hidesFromLoggedOut(got.json.value) ? 'hidden' : undefined) : 'unread'
+    } catch { return 'unread' }
+  })
   const page = (did: string, cursor: string | undefined, size: number) => once(`news list ${did} ${cursor ?? ''} ${size}`, async (): Promise<{ records: Listed[]; cursor?: string } | { problem: string }> => {
     const at = await opened(did)
     if ('problem' in at) return { problem: at.problem }
@@ -282,6 +294,8 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     if (late()) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: the board's time to read ran out`); continue }
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle is not tied to a DID both ways (its own https file names the DID, and the DID's document names the handle back): write the account's DID in the file instead`); continue }
+    const barred = await profileBars(did)
+    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its profile asks not to be shown to people who are not signed in' : 'its profile could not be read'}`); continue }
     let cursor: string | undefined, read = 0, kept = 0
     const seen = new Set<string>()
     do {

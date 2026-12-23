@@ -91,6 +91,10 @@ function addressOf(base: string, path: unknown): string | undefined {
   const p = path.trim(), href = `${keptAddress(base)}${p.startsWith('/') ? '' : '/'}${p}`, u = publicSite(href)
   return u && u.host === new URL(base).host ? href : undefined
 }
+/** The profile an account keeps, and the self-label on it that asks not to be shown to people who are not signed in (M1). */
+export const PROFILE = 'app.bsky.actor.profile', NOT_SIGNED_IN = '!no-unauthenticated'
+export const hidesFromLoggedOut = (value: unknown): boolean =>
+  isObj(value) && isObj(value.labels) && Array.isArray(value.labels.values) && value.labels.values.some(l => isObj(l) && l.val === NOT_SIGNED_IN)
 /** Whether a record carries a self-label: any `labels` but an empty list of them. */
 const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
 /** Cut to `max` characters, the last an ellipsis, as other boards cut (0.4.7: a description at 280, a title at 120, a
@@ -167,16 +171,24 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const first = (at.alsoKnownAs ?? []).find(a => a.startsWith('at://'))?.slice(5).toLowerCase()
     return first && HANDLE.test(first) && await didOfHandle(first) === did ? first : undefined
   })
-  const ask = async (did: string, method: string, query: Record<string, string>, maxBytes: number): Promise<{ body: Record<string, unknown> } | { problem: string }> => {
+  const ask = async (did: string, method: string, query: Record<string, string>, maxBytes: number): Promise<{ body: Record<string, unknown> } | { problem: string; status?: number }> => {
     const at = await opened(did)
     if ('problem' in at) return { problem: at.problem }
     try {
       const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes, signal }))
       if (got === LATE) return { problem: 'Not read: the board\'s time to read ran out.' }
-      if ('problem' in got) return { problem: got.problem }
+      if ('problem' in got) return { problem: got.problem, ...('status' in got && got.status !== undefined ? { status: got.status } : {}) }
       return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
     } catch { return { problem: 'Not read: its server could not be read.' } }
   }
+  // M1 (p7D, NEWS, p7C's READ RULED): the account's profile, read before its posts; one that asks not to be shown to people
+  // who are not signed in, or that cannot be read, gives nothing of the account. No profile record (the server answers that
+  // there is none, a 400) is no such ask.
+  const profileBars = (did: string) => once(`profile ${did}`, async (): Promise<'hidden' | 'unread' | undefined> => {
+    const got = await ask(did, 'com.atproto.repo.getRecord', { repo: did, collection: PROFILE, rkey: 'self' }, ANSWER_BYTES_MAX)
+    if ('problem' in got) return got.status === 400 ? undefined : 'unread'
+    return hidesFromLoggedOut(got.body.value) ? 'hidden' : undefined
+  })
   // every page of one kind, up to `max`: the records, and whether the account holds more
   const listed = (did: string, collection: string, max: number) => once(`list ${did} ${collection} ${max}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
     const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${collection}/`
@@ -223,6 +235,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     if (late()) { tooLate('publication', i); continue }
     const did = AT.exec(uri)![1]!, pub = await publication(uri)
     if (!pub) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: its record could not be read, or names no https address and no name`); continue }
+    const barred = await profileBars(did)
+    if (barred) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its account\'s profile asks not to be shown to people who are not signed in' : 'its account\'s profile could not be read'}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more
@@ -232,6 +246,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     if (late()) { tooLate('account', i); continue }
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle's own file names no DID`); continue }
+    const barred = await profileBars(did)
+    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${barred === 'hidden' ? 'its profile asks not to be shown to people who are not signed in' : 'its profile could not be read'}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more

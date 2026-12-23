@@ -228,6 +228,10 @@ many of the names lead to it. No starter has a writing board: a group writes the
   by its handle, where the handle is verified both ways (the account's DID document names it, and the handle's own file
   names the account). Never a display name, never its contributors, never its cover picture or its text: the page links
   out to the post.
+- **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label
+  asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
+  account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
+  is read as any other.
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
@@ -287,6 +291,10 @@ these two lines into its file.
   build that writes files carries pictures.
 - **No counts.** Likes, reposts and replies to a post live on other accounts and need an index to count: a card shows
   none of them.
+- **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label
+  asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read, none of the
+  account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
+  is read as any other.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account (it names
   somebody else); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
   and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
