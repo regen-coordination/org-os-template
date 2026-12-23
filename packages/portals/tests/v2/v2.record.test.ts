@@ -1,0 +1,249 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { KEPT_URI, publicationOf } from '@org-os/portals/discover'
+import { run, type Io } from '@org-os/portals/cli'
+import { mkdtempSync } from './made.ts'
+
+/** The portal's record, written by the engine (Portals 0.4.6; p7D, 23 Dec 2026, 'THE PORTAL'S RECORD, WRITTEN BY THE
+ *  ENGINE', on Luiz's word). `portals record <name>` shows the site.standard.publication record, the account, the server and
+ *  whether it creates or updates; `--apply` signs in with an app password from the environment and sends it, keeps the
+ *  address in the file at the first write, writes nothing when the record is unchanged, and reads it back. Every account,
+ *  host, password and name here is invented, and nothing is contacted but the stand-in server below. */
+const DID = `did:plc:${'tidepoolrecord'.padEnd(24, 'a')}`
+const OTHER = `did:plc:${'someoneelse'.padEnd(24, 'b')}`
+const PDS = 'https://pds.tidepool.example'
+const PW = 'stand-in-app-pass-7q3x'
+const PUB = 'site.standard.publication'
+const ORG = { displayName: 'Tidepool Gardens' }
+
+/** A stand-in AT Proto server: the account's DID document, its handle's file, and a PDS that signs in with one password and
+ *  keeps records. `calls` says every address asked, in order; `corrupt` answers a record other than the one kept. */
+function standIn(o: { password?: string; sessionDid?: string; handleDid?: string; corrupt?: boolean; held?: Record<string, object> } = {}) {
+  const records = new Map<string, { value: object; cid: string }>(Object.entries(o.held ?? {}).map(([k, value]) => [k, { value, cid: `cid-held-${k}` }]))
+  const calls: { what: string; body?: Record<string, unknown> }[] = []
+  let cids = 0
+  const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
+  const f = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : undefined
+    const what = u.hostname === 'plc.directory' ? 'did' : u.pathname === '/.well-known/atproto-did' ? 'handle' : u.pathname.replace('/xrpc/', '')
+    calls.push({ what, ...(body ? { body } : {}) })
+    if (u.hostname === 'plc.directory') { const did = decodeURIComponent(u.pathname.slice(1)); return json({ id: did, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] }) }
+    if (u.hostname === 'tidepool.example' && what === 'handle') return new Response(o.handleDid ?? DID, { status: 200, headers: { 'content-type': 'text/plain' } })
+    if (u.origin !== PDS) return new Response('not here', { status: 404 })
+    const authed = new Headers(init?.headers).get('authorization') === 'Bearer stand-in-session'
+    const c = u.searchParams.get('collection') ?? body?.collection
+    if (what === 'com.atproto.server.createSession') {
+      if (body?.password !== (o.password ?? PW) || (body?.identifier !== DID && body?.identifier !== 'tidepool.example')) return json({ error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, 401)
+      return json({ did: o.sessionDid ?? DID, handle: 'tidepool.example', accessJwt: 'stand-in-session', refreshJwt: 'stand-in-refresh' })
+    }
+    if (what === 'com.atproto.repo.getRecord' && c !== PUB) {
+      return c === 'app.certified.actor.organization' ? json({ uri: `at://${DID}/${c}/self`, value: ORG }) : json({ error: 'RecordNotFound' }, 400)
+    }
+    if (what === 'com.atproto.repo.listRecords') return json({ records: c === 'app.certified.actor.organization' ? [{ uri: `at://${DID}/${c}/self`, value: ORG }] : [] })
+    if (what === 'com.atproto.repo.getRecord') {
+      const r = records.get(u.searchParams.get('rkey') ?? '')
+      if (!r || u.searchParams.get('repo') !== DID) return json({ error: 'RecordNotFound', message: 'Could not locate record' }, 400)
+      return json({ uri: `at://${DID}/${PUB}/${u.searchParams.get('rkey')}`, cid: r.cid, value: o.corrupt ? { ...r.value, name: 'Something else' } : r.value })
+    }
+    if (what === 'com.atproto.repo.createRecord' || what === 'com.atproto.repo.putRecord') {
+      if (!authed) return json({ error: 'AuthenticationRequired' }, 401)
+      if (body?.repo !== DID || c !== PUB) return json({ error: 'InvalidRequest' }, 400)
+      const rkey = String(body.rkey)
+      if (what === 'com.atproto.repo.createRecord' && records.has(rkey)) return json({ error: 'InvalidRequest', message: 'record exists' }, 400)
+      if (body.swapRecord !== undefined && records.get(rkey)?.cid !== body.swapRecord) return json({ error: 'InvalidSwap' }, 400)
+      const cid = `cid-${++cids}`
+      records.set(rkey, { value: body.record as object, cid })
+      return json({ uri: `at://${DID}/${PUB}/${rkey}`, cid })
+    }
+    return json({ error: 'MethodNotImplemented' }, 501)
+  }
+  return { f, calls, records, wrote: () => calls.filter(x => x.what === 'com.atproto.repo.createRecord' || x.what === 'com.atproto.repo.putRecord') }
+}
+
+const FILE = (o: { about?: string | null; title?: string; listed?: boolean; publication?: string; audience?: string; url?: string | null; read?: boolean } = {}) =>
+  `# Everything in this file is published with the portal.\nportal: 2\nstarter: group\n${o.about === null ? '' : `about: "${o.about ?? DID}"\n`}theme: linen\n` +
+  `copy: { title: ${o.title ?? 'Tidepool Gardens'}, headline: What the tidepool keeps. }\n${o.url === null ? '' : `publish: { url: "${o.url ?? 'https://tidepool.example'}" }\n`}` +
+  `${o.audience ? `audience: ${o.audience}\n` : ''}${o.listed === undefined ? '' : `listed: ${o.listed}\n`}${o.publication ? `publication: "${o.publication}"\n` : ''}` +
+  `boards:\n  - kind: calls\n    source: { list: [{ title: The next open day${o.read ? ', href: "https://harbour.example", read: "2026-12-01"' : ''} }] }\n`
+
+async function record(file: string, args: string[], s = standIn(), env: Record<string, string | undefined> = { ATPROTO_APP_PASSWORD: PW }, names?: string) {
+  const r = mkdtempSync(join(tmpdir(), 'portals-record-')); mkdirSync(join(r, 'portals')); writeFileSync(join(r, 'portals', 'tidepool.yaml'), file)
+  if (names !== undefined) writeFileSync(join(r, 'names.txt'), names)
+  const said = { out: [] as string[], err: [] as string[] }
+  const io: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd: r, env, fetch: s.f as typeof fetch, reader: { fetchImpl: s.f as never, lookup: async () => ['93.184.216.34'] } }
+  const code = await run(['record', 'tidepool', ...args, ...(names !== undefined ? ['--names', 'names.txt'] : [])], io)
+  return { code, said, all: [...said.out, ...said.err].join('\n'), text: () => readFileSync(join(r, 'portals', 'tidepool.yaml'), 'utf8'), s }
+}
+const shown = (out: string[]) => JSON.parse(out.find(l => l.startsWith('{'))!)
+const KEY = (k: string) => `at://${DID}/${PUB}/${k}`
+
+describe('portals record <name>, with no flag: it only shows (a)', () => {
+  it('the record, the account, the server, and that it creates one; nothing is written and no password is asked', async () => {
+    const r = await record(FILE(), [], standIn(), {})
+    expect(r.code, r.all).toBe(0)
+    expect(shown(r.said.out)).toEqual(publicationOf(parseWallConfig(FILE(), 'tidepool'))!)
+    expect(r.all).toContain(DID)
+    expect(r.all).toContain(PDS)
+    expect(r.all).toMatch(/creat/)
+    expect(r.all).toMatch(/nothing is (written|sent)/)
+    expect(r.s.wrote()).toEqual([])
+    expect(r.s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
+    expect(r.text()).toBe(FILE())
+  })
+  it('a file that keeps its address: it updates when the record there differs, and says unchanged when it is the same', async () => {
+    const kept = FILE({ publication: KEY('3lbq2xyzab2cd') })
+    const same = await record(kept, [], standIn({ held: { '3lbq2xyzab2cd': publicationOf(parseWallConfig(kept, 'tidepool'))! } }))
+    expect(same.code, same.all).toBe(0)
+    expect(same.all).toMatch(/unchanged/)
+    const differs = await record(kept, [], standIn({ held: { '3lbq2xyzab2cd': { $type: PUB, url: 'https://tidepool.example', name: 'An older title', preferences: { showInDiscover: true } } } }))
+    expect(differs.all).toMatch(/updat/)
+    expect(differs.all).toContain(KEY('3lbq2xyzab2cd'))
+    expect(differs.s.wrote()).toEqual([])
+  })
+  it('publish is not changed: it still refuses without --dry-run, and its dry run prints the record as before', async () => {
+    const r = mkdtempSync(join(tmpdir(), 'portals-record-')); mkdirSync(join(r, 'portals')); writeFileSync(join(r, 'portals', 'tidepool.yaml'), FILE({ about: null }))
+    const said: string[] = []
+    const io: Io = { out: l => said.push(l), err: l => said.push(l), cwd: r }
+    expect(await run(['publish', 'tidepool'], io)).toBe(1)
+    expect(said.join('\n')).toMatch(/nothing is sent anywhere/)
+    said.length = 0
+    expect(await run(['--help'], io)).toBe(0)
+    expect(said.join('\n')).toMatch(/portals record <name> \[--apply\]/)
+  })
+})
+
+describe('refused with a plain sentence, before anything is sent (b)', () => {
+  const refused = async (file: string, why: RegExp, names?: string) => {
+    for (const args of [[], ['--apply']]) {
+      const r = await record(file, args, standIn(), { ATPROTO_APP_PASSWORD: PW }, names)
+      expect(r.code, r.all).toBe(1)
+      expect(r.said.err.join('\n')).toMatch(why)
+      expect(r.s.wrote()).toEqual([])
+      expect(r.s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
+      expect(r.text()).toBe(file)
+    }
+  }
+  it('a members\' portal', () => refused(FILE({ audience: 'members' }), /members/))
+  it('a page that is built as a preview only', () => refused(FILE({ read: true }), /preview/))
+  it('a file with no publish.url', () => refused(FILE({ url: null }), /publish/))
+  it('a file with no account to write to', () => refused(FILE({ about: null }), /account/))
+  it('a record whose text the names list refuses, never saying the name', async () => {
+    await refused(FILE({ title: 'Marisol Quintero\'s garden' }), /names list/, 'Marisol Quintero\n')
+    const r = await record(FILE({ title: 'Marisol Quintero\'s garden' }), ['--apply'], standIn(), { ATPROTO_APP_PASSWORD: PW }, 'Marisol Quintero\n')
+    expect(r.said.err.join('\n')).not.toContain('Marisol')
+  })
+})
+
+describe('sign-in: an app password from the environment only (c)', () => {
+  it('none: says not signed in, exits non-zero, and contacts nothing', async () => {
+    const s = standIn()
+    const r = await record(FILE(), ['--apply'], s, {})
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toMatch(/not signed in/)
+    expect(r.said.err.join('\n')).toContain('ATPROTO_APP_PASSWORD')
+    expect(s.calls).toEqual([])
+    expect(r.text()).toBe(FILE())
+  })
+  it('the identifier is the file\'s account; the server is the one its DID document names', async () => {
+    const r = await record(FILE(), ['--apply'])
+    expect(r.code, r.all).toBe(0)
+    const session = r.s.calls.find(c => c.what === 'com.atproto.server.createSession')!
+    expect(session.body!.identifier).toBe(DID)
+    expect(r.s.calls[0]!.what).toBe('did')
+  })
+  it('the password is never printed: not on success, not when the server refuses it', async () => {
+    const ok = await record(FILE(), ['--apply'])
+    expect(ok.all).not.toContain(PW)
+    const wrong = await record(FILE(), ['--apply'], standIn({ password: 'another-one' }))
+    expect(wrong.code).toBe(1)
+    expect(wrong.said.err.join('\n')).toMatch(/sign/)
+    expect(wrong.all).not.toContain(PW)
+    expect(wrong.s.wrote()).toEqual([])
+    expect(wrong.text()).toBe(FILE())
+  })
+  it('an empty ATPROTO_APP_PASSWORD is none: not signed in', async () => {
+    const r = await record(FILE(), ['--apply'], standIn(), { ATPROTO_APP_PASSWORD: '' })
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toMatch(/not signed in/)
+  })
+  it('signed in as another account than the file\'s: refused, nothing written', async () => {
+    const r = await record(FILE(), ['--apply'], standIn({ sessionDid: OTHER }))
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toContain(OTHER)
+    expect(r.s.wrote()).toEqual([])
+  })
+})
+
+describe('the first write and the later ones (d), read back (e)', () => {
+  it('first: createRecord at a TID key, the address kept in the file as publication:, and said', async () => {
+    const r = await record(FILE(), ['--apply'])
+    expect(r.code, r.all).toBe(0)
+    const made = r.s.wrote()
+    expect(made.map(c => c.what)).toEqual(['com.atproto.repo.createRecord'])
+    expect(made[0]!.body!.rkey).toMatch(/^[2-7a-j][2-7a-z]{12}$/)
+    expect(made[0]!.body!.record).toEqual(publicationOf(parseWallConfig(FILE(), 'tidepool'))!)
+    const uri = KEY(String(made[0]!.body!.rkey))
+    expect(uri).toMatch(KEPT_URI)
+    expect(parseWallConfig(r.text(), 'tidepool').publication).toBe(uri)
+    expect(r.text().startsWith(FILE())).toBe(true)
+    expect(r.all).toContain(uri)
+  })
+  it('later, the same record: unchanged, and nothing written', async () => {
+    const kept = FILE({ publication: KEY('3lbq2xyzab2cd') })
+    const s = standIn({ held: { '3lbq2xyzab2cd': publicationOf(parseWallConfig(kept, 'tidepool'))! } })
+    const r = await record(kept, ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(r.all).toMatch(/unchanged/)
+    expect(s.wrote()).toEqual([])
+    expect(r.text()).toBe(kept)
+  })
+  it('later, a changed title: putRecord at the kept key, swapping the record read', async () => {
+    const kept = FILE({ title: 'Tidepool Gardens and Nets', publication: KEY('3lbq2xyzab2cd') })
+    const s = standIn({ held: { '3lbq2xyzab2cd': publicationOf(parseWallConfig(FILE({ publication: KEY('3lbq2xyzab2cd') }), 'tidepool'))! } })
+    const r = await record(kept, ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(s.wrote().map(c => [c.what, c.body!.rkey, c.body!.swapRecord])).toEqual([['com.atproto.repo.putRecord', '3lbq2xyzab2cd', 'cid-held-3lbq2xyzab2cd']])
+    expect((s.records.get('3lbq2xyzab2cd')!.value as { name: string }).name).toBe('Tidepool Gardens and Nets')
+    expect(r.all).toMatch(/updated/)
+    expect(r.text()).toBe(kept)
+  })
+  it('a kept address on another account than the one signed in: refused, nothing written', async () => {
+    // the file names its account by handle, so the file's own rule cannot see the kept address is another account's
+    const kept = FILE({ about: 'tidepool.example', publication: `at://${OTHER}/${PUB}/3lbq2xyzab2cd` })
+    const r = await record(kept, ['--apply'])
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toContain(OTHER)
+    expect(r.s.wrote()).toEqual([])
+  })
+  it('after a write the record is read back; a difference is a failure, said plainly', async () => {
+    const r = await record(FILE(), ['--apply'], standIn({ corrupt: true }))
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toMatch(/read back/)
+    const after = r.s.calls.map(c => c.what)
+    expect(after.lastIndexOf('com.atproto.repo.getRecord')).toBeGreaterThan(after.indexOf('com.atproto.repo.createRecord'))
+  })
+})
+
+describe('listed: false, and the proof file (f, g)', () => {
+  it('listed: false is sent as showInDiscover false, and the record is still written', async () => {
+    const r = await record(FILE({ listed: false }), ['--apply'])
+    expect(r.code, r.all).toBe(0)
+    expect((r.s.wrote()[0]!.body!.record as { preferences: { showInDiscover: boolean } }).preferences.showInDiscover).toBe(false)
+  })
+  it('after a write: where the proof file must answer, and that the next public build writes it at a domain\'s root; the site is not fetched', async () => {
+    const r = await record(FILE(), ['--apply'])
+    expect(r.all).toContain(`https://tidepool.example/.well-known/${PUB}`)
+    expect(r.all).toMatch(/next public build/)
+    expect(r.s.calls.filter(c => c.what !== 'handle').every(c => c.what === 'did' || c.what.startsWith('com.atproto.'))).toBe(true)
+  })
+  it('a page below a path: the proof file is served from the domain\'s root, outside the build', async () => {
+    const r = await record(FILE({ url: 'https://tidepool.example/commons' }), ['--apply'])
+    expect(r.code, r.all).toBe(0)
+    expect(r.all).toContain(`https://tidepool.example/.well-known/${PUB}/commons`)
+    expect(r.all).toMatch(/outside this folder/)
+  })
+})
