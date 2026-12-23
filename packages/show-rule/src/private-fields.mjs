@@ -185,6 +185,10 @@ export const AMOUNTS = Object.freeze([
   new RegExp(`${BIG}\\s?\\+?\\s?(?:\\(~?\\d+\\s?%\\)\\s?)?(?:in|of) (?:the|its|their|a|[\\w.-]+['’]s?) treasury`, 'i'), new RegExp(`\\btreasury of ${BIG}`, 'i'),
   new RegExp(`\\braise[sd]? (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`\\b${OF}s? of (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`${BIG}\\s?\\+? (?:\\w+ )?${OF}\\b`, 'i'),
 ])
+/** The amount rule over a longer text (0.5.0): signatures only, red first. */
+export const TEXT_WINDOW = 0, TEXT_OVERLAP = 0, TEXT_LONGEST = 0
+/** @param {string | undefined} text @returns {boolean} */
+export const statesAmountInText = (text) => false
 /** @param {string | undefined} title @returns {boolean} */
 export const statesAmount = (title) => {
   if (title === undefined) return false
