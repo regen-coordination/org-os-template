@@ -33,7 +33,7 @@ import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
 import { KEPT_URI, keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
 import { profileKindOf } from './sources/account.ts'
-import { statesAmount } from './showRule.ts'
+import { statesAmount } from './shown.ts'
 import { wordsOf } from './words.ts'
 
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]

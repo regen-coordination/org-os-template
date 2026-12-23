@@ -59,7 +59,7 @@ function snapshot(more: { links?: object[]; orgs?: object[]; notes?: object[]; n
   return dir
 }
 const wall = (boards: string, about = OWN) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${about}"\ntheme: linen\ncopy: { title: Example, headline: H. }\nboards:\n${boards}`, 'indexamounts')
-const build = async (boards: string, about = OWN, more: Parameters<typeof snapshot>[0] = {}, names: () => (t: string) => boolean = () => () => true) => {
+const build = async (boards: string, about = OWN, more: Parameters<typeof snapshot>[0] = {}, names: () => (t: string | undefined) => boolean = () => () => true) => {
   const said: string[] = [], notes: string[] = []
   const model = await buildWall(mkdtempSync(join(tmpdir(), 'indexamounts-r-')), wall(boards, about), {
     fetch: (async () => { throw new Error('offline') }) as never, reader: {} as never, names,
@@ -168,7 +168,7 @@ describe('the amount rule on index boards keys on whose record it is', () => {
  *  Red: a spaced amount and a spaced listed name, on a needs board and a notes board. The names check here is a plain
  *  pattern that matches the name with one space, as a page shows it. */
 describe('M2 engine-wide: older boards check the text as a browser shows it, and as written', () => {
-  const refuses = () => (t: string) => !/Listed Person/.test(t)
+  const refuses = () => (t: string | undefined) => !/Listed Person/.test(t ?? '')
   const need = (title: string, i: number) => rec(TIDE, 'need', i, { title, status: 'open', createdAt: '2026-12-06T00:00:00Z' })
   const note = (title: string, i: number) => ({ ...rec(TIDE, 'x', i, { title, domain: 'kilns', createdAt: '2026-12-06T00:00:00Z', public_use: 'ok-with-caveat' }), uri: `at://${TIDE}/xyz.example.kb.encyclopediaEntry/${i}` })
   const NEEDS = `  - kind: needs\n    heading: Needs\n    source: { index: { limit: 10 } }\n`, NOTES = `  - kind: notes\n    heading: Notes\n    source: { index: { limit: 10 } }\n`

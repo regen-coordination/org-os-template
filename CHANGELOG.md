@@ -18,6 +18,9 @@ it.
   inside the board's minute.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
+- **Every board's checks read the words as a browser shows them, and as written.** The names list and the amount
+  rule read each text with every run of spaces, tabs and line breaks made one space, beside the text as written, on
+  every board (`src/shown.ts`); what a page writes does not change.
 - **The checks read a post as it is drawn and as it is written.** On the News and Writing boards the names list and the
   amount rule read each text both after drawing (whitespace made one space, turning marks taken out) and as the record
   writes it; an amount spread over line breaks is caught.

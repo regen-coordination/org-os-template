@@ -340,7 +340,9 @@ network. Change its `theme:` line to wear another.
 
 It says why and exits 1 (2 for a command it does not understand). A refused build writes nothing: every file of it
 is read for the names list before any is written (but the package's own, known by their sha256, and a file that is not
-text, which `portals build` counts on its line), and `<out>` is left as it was. It refuses:
+text, which `portals build` counts on its line), and `<out>` is left as it was. Every check of a board's words (the
+names list, the amount rule) reads them as written and as a browser shows them, every run of spaces, tabs and line
+breaks one space; what the page writes is the words as written. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases, a writing

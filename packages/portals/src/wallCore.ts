@@ -1,5 +1,6 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
+import { asShown, statesAmount, statesAmountInText } from './shown.ts'
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
@@ -10,7 +11,7 @@ import { readCalendar } from './sources/calendar.ts'
 import { leftOutSaid, readWriting } from './sources/writing.ts'
 import { newsLeftOutSaid, readNews } from './sources/news.ts'
 import { wordsOf, type Words } from './words.ts'
-import { KEPT_AMOUNT, NETWORK, isNote, recordProblem, statesAmount, statesAmountInText } from './showRule.ts'
+import { KEPT_AMOUNT, NETWORK, isNote, recordProblem } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
 
 import type { IndexReader } from './sources/index.ts'
@@ -29,6 +30,16 @@ export type { IndexReader }
 /** Whether a note's title may be drawn. Whoever builds hands it in (the Hub's comes from its instance's people file,
  *  admin's server/portal/v2/titles.ts): the engine never reads a people file (line d, step 5). */
 export type NameCheck = ((title: string | undefined) => boolean) & { /** Which entries of the list a text holds, as a refusal says them. */ where?: (text: string) => string }
+
+/** A names check that also reads each text as a browser shows it (M2 engine-wide, 0.4.8): refused if either form is. */
+export function shownToo(names: () => NameCheck): () => NameCheck {
+  return () => {
+    const f = names()
+    const g = ((t: string | undefined) => f(t) && (t === undefined || asShown(t) === t || f(asShown(t)))) as NameCheck
+    if (f.where) { const w = f.where; g.where = (text: string) => w(text) || w(asShown(text)) }
+    return g
+  }
+}
 
 /** The sources that read an org-os folder's own files (0.2.0, item 2): handed in, so that what draws a page imports nothing
  *  of Node. The Node entry (wall.ts) hands the engine's own (disk.ts); a browser has none, and a board that reads one is
@@ -354,6 +365,8 @@ export function writtenSourcesOf(config: WallConfig, o: { preview?: boolean } = 
  *  with that record left out from the start, so one record has one answer on every board (0.4.0, GATE.md 3a). What the
  *  first drawing said is said only if it stands. */
 export async function buildWall(repo: string, config: WallConfig, deps: WallDeps): Promise<WallModel> {
+  // M2 engine-wide (0.4.8): the names check reads every text as written and as a browser shows it, on every board
+  if (deps.names) deps = { ...deps, names: shownToo(deps.names) }
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>(), writingReads = deps.writingReads ?? new Map<string, Promise<unknown>>(), held: string[] = []
   const first: Once = { leftOut: new Set(), drawn: new Set(), elsewhere: new Set(), again: false }
   const model = await wallOnce(repo, config, { ...deps, accounts, writingReads, say: s => held.push(s) }, first)
