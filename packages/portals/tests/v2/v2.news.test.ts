@@ -373,3 +373,21 @@ describe('one deadline over a whole board\'s reads', () => {
     expect(t).toBeLessThanOrEqual(600 + 400)
   })
 })
+
+/** p7D, "0.4.7 AT a315c8c5, p7C's LAST PASS RULED" F1, on every board that cuts: the names check reads the whole text and the
+ *  whole outside link's title; the cut (1,000 and 120) comes after it passes. */
+describe('the names check reads the whole text and title before the cut', () => {
+  const byName = (shown: { text?: string; alts: string[]; linkTitle?: string; tags: string[]; addresses: string[] }) => ([shown.text, ...shown.alts, shown.linkTitle, ...shown.tags, ...shown.addresses].some(t => t !== undefined && NAMES.test(t)) ? 'named' as const : null)
+  it('a listed name across the cut of an outside link\'s title (120): the post is left out, counted', async () => {
+    const title = `${'A'.repeat(114)} Listed Person`
+    const s = standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', 'See this.', { embed: external('https://elsewhere.example/page', title) })] } })
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s) as never, byName)
+    expect(got.posts).toEqual([]); expect(got.left.named).toBe(1)
+  })
+  it('a listed name across the cut of the text (1,000): the post is left out, counted', async () => {
+    const text = `${'a'.repeat(994)} Listed Person`
+    const s = standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text)] } })
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s) as never, byName)
+    expect(got.posts).toEqual([]); expect(got.left.named).toBe(1)
+  })
+})
