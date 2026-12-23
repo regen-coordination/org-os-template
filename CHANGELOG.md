@@ -6,6 +6,30 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 ## [Unreleased]
 
+### The portals engine 0.4.8
+
+A News board: a group's own short posts, `app.bsky.feed.post`, read from the accounts its file names. It asks for the
+show rule at ^0.5.0, released before it, which decides that a page may draw such a post; the engine admits nothing past
+it.
+
+- **`kind: news`** reads `source: { news: { accounts, limit } }`: from 1 to 5 accounts, by their DID or handle; `limit`
+  from 1 to 30, ten by default. Drawn as cards, newest first by record key, headed *News* where the file gives no
+  heading. No starter has one. A handle is read only where it is tied to its DID both ways; otherwise the build says to
+  write the DID.
+- **Read:** each account's posts, a page at a time, until it gives as many as the board draws, at most 1,000 records an
+  account. Reposts are never read. The board asks the show rule before reading; its reads together have one minute, the
+  rest left out and counted.
+- **A card shows** the text as plain text, a link in it (https only) with its address; the day, which leads to the post
+  on bsky.app; its pictures, each only with its alt, read from the account's own server and carried into the build as
+  the page's own files (at most 512 KB, as a dataset's preview); an outside link by its title and host; and a line to
+  see the post where anything of it is not drawn (a video, a picture without alt or not kept). Never a count of likes
+  or reposts.
+- **Left out before the limit, counted by why, never named:** a reply, a quote, a mention, a self-label, a date to come
+  or none, a post with nothing to draw, a name on the names list (text, alt texts, an outside link's title, tags,
+  addresses) and an amount in the text. A picture with no alt is left out of its card and counted; the post stays. A
+  build without a names list is refused, as for every board of words somebody wrote.
+- **Members' portals** read it as a public board; `layer: member` is refused on it.
+
 ### The show rule 0.5.0
 
 The show rule's package (`@org-os/show-rule`), to be released on its own before the portals engine that asks for it.

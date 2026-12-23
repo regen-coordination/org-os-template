@@ -255,6 +255,49 @@ many of the names lead to it. No starter has a writing board: a group writes the
 - A members' portal draws a writing board as a public one; a writing board is never a members' board (`layer: member`
   is refused on it).
 
+## A News board
+
+A board of kind `news` draws a group's own short posts (`app.bsky.feed.post`, the posts Bluesky and other AT Proto apps
+write), read from the accounts the file names:
+
+```yaml
+  - kind: news
+    source: { news: { accounts: ["did:plc:…", "ourgroup.example"], limit: 10 } }
+```
+
+It names from 1 to 5 accounts, by their DID or their handle. `limit` is how many posts it draws, from 1 to 30, ten where
+it says none. Posts are drawn newest first, by their record key, as cards. No starter has a news board: a group writes
+these two lines into its file.
+
+- **What it reads.** Only the accounts named: on each, its posts, a page at a time, newest first, until it has as many
+  as the board draws (at most 1,000 records an account; where an account holds more and fewer were kept, the board says
+  it draws the newest of those read). Reposts are another kind of record and are never read. A handle is read only
+  where it is tied to its DID both ways: its own `https://<handle>/.well-known/atproto-did` names the DID, and the DID's
+  document names the handle back. Otherwise the build says to write the account's DID in the file instead. The show
+  rule decides whether posts are read at all.
+- **What a card shows:** the post's text, as plain text: a link in it (https only) is drawn with its address, never as
+  markup the post carries; the day it was posted, which leads to the post itself
+  (`https://bsky.app/profile/<did>/post/<key>`); its pictures, each only with its alt text; an outside link it carries,
+  by its title and its host, never its picture. A video, or anything else of the post that is not drawn, gives the card
+  a line saying to see the post.
+- **The alt rule.** A picture is drawn only with the alt text its writer gave it. A picture with none is left out of its
+  card, and the build counts it; the post stays. A picture with alt text is read from the account's own server
+  (`com.atproto.sync.getBlob`) and carried into the build as the page's own file, at most 512 KB, as a dataset's preview
+  is; one that cannot be read, is larger, or is not a png, jpeg, webp, gif or avif is not drawn, and counted. Only a
+  build that writes files carries pictures.
+- **No counts.** Likes, reposts and replies to a post live on other accounts and need an index to count: a card shows
+  none of them.
+- **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account (it names
+  somebody else); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
+  and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
+  list; and a post whose text states an amount. The build says how many, and why, never which. An account that cannot
+  be read is said by its place in the list, and the rest is drawn.
+- **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many
+  posts were left out for it.
+- **Only this board draws them.** An account board may not name `app.bsky.feed.post` as its collection.
+- A members' portal draws a news board as a public one; a news board is never a members' board (`layer: member` is
+  refused on it).
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
@@ -284,7 +327,7 @@ text, which `portals build` counts on its line), and `<out>` is left as it was. 
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases, a writing
-  board's posts), a page with
+  board's posts, a news board's posts), a page with
   `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
   without `--names`: refused before any account is read and before any board reads a record; the `--index` and
   `--leave-off` files given are opened first. An empty list is a list. The build says how many names it
