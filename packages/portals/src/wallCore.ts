@@ -513,8 +513,9 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     return { items, ...(got.stopped ? { partial: W.postsNewestOfRead(READS_MAX) } : {}) }
   }
   // a photos board (0.4.9): the name check is asked for before anything is read; what it refuses (a gallery's whole title or
-  // description, a photo's whole alt) and the amount rule (the gallery's title and description, whole) leave a gallery or a
-  // photo out, each reason counted for whoever builds. Its photos come through the build's own picture reader, the one a
+  // description, a photo's whole alt) and the amount rule (the gallery's title, its description in windows, each photo's
+  // alt) leave a gallery or a photo out, each reason counted for whoever builds; both read the words as drawn and as
+  // written (M2). Its photos come through the build's own picture reader, the one a
   // dataset's preview comes through; the page's photos, every photos board's together, stop at 24 MB (`photoBytes`)
   const photosOf = async (spec: PhotosSpec, place: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
     if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws a group's galleries needs a name check, and this build was given none: nothing of it is drawn`)
@@ -523,8 +524,11 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const got = await readPhotos(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, raw) => {
       // M2: the words as drawn (shown) and as the record writes them (raw), each by both checks
       if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || [raw.title, raw.description, ...raw.alts].some(t => t !== undefined && t.trim() !== '' && !ok(t))) return 'named'
-      const words = (title: string | undefined, description: string | undefined) => (title?.trim() ? (description?.trim() ? `${title}\n${description}` : title) : undefined)
-      return [words(shown.title, shown.description), words(raw.title, raw.description)].some(t => statesAmount(t)) ? 'amount' : null
+      // the amount rule (shown.ts's, which reads the browser's form too): a title as a title; a description and each alt,
+      // longer than a title may be, in overlapping windows (show rule 0.5.0, p7D's (9)); alts too (THREE LEADS ON 0.4.8)
+      const some = (t: string | undefined) => (t?.trim() ? t : undefined)
+      if ([shown.title, raw.title].some(t => statesAmount(some(t)))) return 'amount'
+      return [shown.description, raw.description, ...shown.alts, ...raw.alts].some(t => statesAmountInText(some(t))) ? 'amount' : null
     })
     for (const line of photosLeftOutSaid(got.left, got.photos)) deps.say?.(`${place}: ${line}`)
     const items = got.galleries.map(g => admit('a gallery', { uri: g.uri, gallery: g }, W)).filter((x): x is Admitted<WallItem> => x !== null)
