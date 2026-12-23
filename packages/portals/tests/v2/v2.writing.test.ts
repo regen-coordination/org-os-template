@@ -460,3 +460,32 @@ describe('F3: the board\'s minute is a hard stop', () => {
     expect(said.join('\n')).toMatch(/time to read ran out/)
   }, 10_000)
 })
+
+/** p7D's question at 2d20cc18 ('0.4.7 AT 2d20cc18, GATE READ BY ME'): do News's M1 and M2 hold on the Writing board? A test
+ *  for each, on 0.4.7 as it stands. M1: an account whose profile asks not to be shown to logged-out viewers. M2: a check
+ *  that reads other text than the page draws. */
+describe('M1 on the Writing board: an account whose profile asks not to be shown to logged-out viewers', () => {
+  it('none of its posts is drawn, and the build says so by place', async () => {
+    const a = FERN_ACCOUNT()
+    const fern: Account = { ...a, records: { ...a.records, 'app.bsky.actor.profile': [{ rkey: 'self', value: { $type: 'app.bsky.actor.profile', displayName: 'Fern', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] } } }] } }
+    const s = standIn({ [FERN]: fern }, FERN_PAGES), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/logged-out|not to be shown/)
+  })
+})
+
+describe('M2 on the Writing board: the checks read the text as it is drawn', () => {
+  it.each([
+    ['an amount spaced by a line break and a tab', 'Winter count: EUR\n\t20,000 raised'],
+    ['an amount split by a turning mark', 'Winter count: EUR \u202e20,000 raised'],
+    ['a listed name spread over spaces and a line break', 'Notes from   Listed\n  Person on the flats'],
+  ])('%s in a title: the post is left out, counted', async (_what, title) => {
+    const a = PRESS_ACCOUNT()
+    const press: Account = { ...a, records: { ...a.records, [DOC]: [post('3mspacedaaaa2', PRESS_PUB, title, '2026-12-01T10:00:00Z', { path: '/spaced' })] } }
+    const s = standIn({ [PRESS]: press }, PRESS_PAGES), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/amount|name check/)
+  })
+})
