@@ -185,10 +185,6 @@ export const AMOUNTS = Object.freeze([
   new RegExp(`${BIG}\\s?\\+?\\s?(?:\\(~?\\d+\\s?%\\)\\s?)?(?:in|of) (?:the|its|their|a|[\\w.-]+['’]s?) treasury`, 'i'), new RegExp(`\\btreasury of ${BIG}`, 'i'),
   new RegExp(`\\braise[sd]? (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`\\b${OF}s? of (?:about |over |nearly |some )?${BIG}`, 'i'), new RegExp(`${BIG}\\s?\\+? (?:\\w+ )?${OF}\\b`, 'i'),
 ])
-/** The amount rule over a longer text (0.5.0): signatures only, red first. */
-export const TEXT_WINDOW = 0, TEXT_OVERLAP = 0, TEXT_LONGEST = 0
-/** @param {string | undefined} text @returns {boolean} */
-export const statesAmountInText = (text) => false
 /** @param {string | undefined} title @returns {boolean} */
 export const statesAmount = (title) => {
   if (title === undefined) return false
@@ -202,4 +198,27 @@ export const statesAmount = (title) => {
     if (plain.length > 2 * LONGEST) return true
     return AMOUNTS.some(a => a.test(t) || (plain !== t && a.test(plain)))
   })
+}
+
+/** The amount rule over a longer text than a title (0.5.0; p7D, 23 Dec 2026): a post's text or a description, read in
+ *  windows of TEXT_WINDOW units (the title cap, so each window is read exactly as a title is), each starting
+ *  TEXT_WINDOW - TEXT_OVERLAP after the last. Every stretch of TEXT_OVERLAP units lies whole inside one window, so an
+ *  amount written in fewer units than that is seen whole; the longest the patterns above describe in ordinary writing
+ *  (a sum with its code and the words about it: "raised nearly 1,250,000 USDC", "~300,000 (~10%) in its treasury") is a
+ *  few dozen. Two kinds of stretch could be longer, and neither can be told, so either keeps the text out: a run of
+ *  digits, separators and spaces longer than TEXT_DIGITS (a sum's number is unbounded in the patterns), and a text
+ *  longer than TEXT_LONGEST units. A window may begin inside a word: it can only find more, never less. */
+export const TEXT_WINDOW = LONGEST, TEXT_OVERLAP = 150, TEXT_LONGEST = 24000
+const TEXT_DIGITS = 100
+const LONG_NUMBER = new RegExp(`[\\d.,\\u00a0\\u202f ]{${TEXT_DIGITS + 1}}`)
+/** @param {string | undefined} text @returns {boolean} */
+export const statesAmountInText = (text) => {
+  if (text === undefined || text === '') return false
+  if (text.length > TEXT_LONGEST) return true
+  if ([text, withoutUnseen(text), text.normalize('NFKC')].some(t => LONG_NUMBER.test(t))) return true
+  if (text.length <= TEXT_WINDOW) return statesAmount(text)
+  for (let at = 0; ; at += TEXT_WINDOW - TEXT_OVERLAP) {
+    if (statesAmount(text.slice(at, at + TEXT_WINDOW))) return true
+    if (at + TEXT_WINDOW >= text.length) return false
+  }
 }
