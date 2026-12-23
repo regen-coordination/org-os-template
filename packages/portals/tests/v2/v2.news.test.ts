@@ -43,7 +43,7 @@ const mention = (text: string, sub: string, did: string) => facet(text, sub, { $
 
 type Rec = { rkey: string; value: Record<string, unknown> }
 const p = (iso: string, text: string, o: Record<string, unknown> = {}, clock = 0): Rec => ({ rkey: rk(iso, clock), value: { $type: POST, text, createdAt: iso, ...o } })
-interface Account { handle?: string; /** What its DID document names as its handle, where not `handle`. */ aka?: string; /** What the handle's own file answers, where not this DID. */ handleSays?: string; records: Rec[]; reposts?: Rec[]; blobs?: Record<string, { bytes: Uint8Array; type: string }> }
+interface Account { /** Its app.bsky.actor.profile record's value, where it has one (M1). */ profile?: Record<string, unknown>; handle?: string; /** What its DID document names as its handle, where not `handle`. */ aka?: string; /** What the handle's own file answers, where not this DID. */ handleSays?: string; records: Rec[]; reposts?: Rec[]; blobs?: Record<string, { bytes: Uint8Array; type: string }> }
 
 /** The stand-in network: DID documents, handles' files, one PDS for every account, newest first as a PDS lists them.
  *  `asked`: every address read, in order. */
@@ -70,6 +70,9 @@ function standIn(accounts: Record<string, Account>, pageLimit = 100) {
       }
       const repo = u.searchParams.get('repo') ?? '', c = u.searchParams.get('collection') ?? '', a = accounts[repo]
       const held = [...(c === POST ? a?.records ?? [] : c === REPOST ? a?.reposts ?? [] : [])].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
+      if (u.pathname === '/xrpc/com.atproto.repo.getRecord' && c === 'app.bsky.actor.profile') {
+        return a?.profile ? json({ uri: `at://${repo}/${c}/self`, cid: 'bafyreistandin', value: a.profile }) : json({ error: 'RecordNotFound', message: 'Could not locate record' }, 400)
+      }
       if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
         const from = Number(u.searchParams.get('cursor') ?? 0), n = Math.min(Number(u.searchParams.get('limit') ?? 50), pageLimit)
         return json({ records: held.slice(from, from + n).map(r => ({ uri: `at://${repo}/${c}/${r.rkey}`, cid: 'bafyreistandin', value: r.value })), ...(from + n < held.length ? { cursor: String(from + n) } : {}) })
@@ -423,5 +426,33 @@ describe('a post\'s text is read by the amount rule over a longer text', () => {
   it('an amount past the first 300 units of a post leaves it out as one', async () => {
     const { items, said } = await board(`${'🌊'.repeat(160)} we raised EUR 20,000 for the boats`)
     expect(items).toEqual([]); expect(said.join('\n')).toMatch(/amount/)
+  })
+})
+
+/** p7D, "NEWS, p7C's READ RULED" M1: the account's profile is read first; one carrying the self-label asking not to be shown
+ *  to logged-out viewers has none of its posts drawn, said by place; a profile that cannot be read the same. */
+describe('M1: an account that asks not to be shown to logged-out viewers', () => {
+  const hiding = { $type: 'app.bsky.actor.profile', displayName: 'Harbour', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] } }
+  it('with the label: none of its posts is drawn, and the build says so by place', async () => {
+    const s = standIn({ [HARBOUR]: { ...CREW(), profile: hiding } }), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile asks not to be shown to people who are not signed in/)
+    expect(s.lists()).toEqual([])
+  })
+  it('a profile that cannot be read: nothing of the account is drawn, said', async () => {
+    const s = standIn({ [HARBOUR]: CREW() })
+    const broken = { ...s, f: (async (i: string | URL | Request) => (String(i instanceof Request ? i.url : i).includes('app.bsky.actor.profile') ? new Response('down', { status: 502 }) : s.f(i))) as typeof s.f }
+    const { deps: d, said } = deps(broken)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile could not be read/)
+  })
+  it('a profile with no such label, or no profile record, is drawn as before', async () => {
+    for (const profile of [{ $type: 'app.bsky.actor.profile', displayName: 'Harbour' }, undefined]) {
+      const s = standIn({ [HARBOUR]: { ...CREW(), ...(profile ? { profile } : {}) } }), { deps: d } = deps(s)
+      const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${HARBOUR}"] }`), d)
+      expect(boards.flatMap(b => b.items).length).toBeGreaterThan(0)
+    }
   })
 })

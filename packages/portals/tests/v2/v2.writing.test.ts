@@ -478,3 +478,37 @@ describe('a long description is read by the amount rule over a longer text', () 
     expect(items).toEqual([]); expect(said.join('\n')).toMatch(/amount/)
   })
 })
+
+/** p7D, "NEWS, p7C's READ RULED" M1, for the Writing board (0.4.8): an account whose profile carries the self-label asking
+ *  not to be shown to logged-out viewers has none of its posts drawn, said by place; a profile that cannot be read is
+ *  treated the same way. An account with no profile record (the server answers that there is none) is drawn. */
+describe('M1: an account that asks not to be shown to logged-out viewers', () => {
+  const PROFILE = 'app.bsky.actor.profile'
+  const hiding = { rkey: 'self', value: { $type: PROFILE, displayName: 'Fern', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] } } }
+  const withProfile = (a: Account, rec?: typeof hiding): Account => ({ ...a, records: { ...a.records, ...(rec ? { [PROFILE]: [rec] } : {}) } })
+  it('a named account with the label: none of its posts is drawn, and the build says so by place', async () => {
+    const s = standIn({ [FERN]: withProfile(FERN_ACCOUNT(), hiding) }, FERN_PAGES), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile asks not to be shown to people who are not signed in/)
+  })
+  it('a named publication whose account carries the label: none of its posts is drawn', async () => {
+    const s = standIn({ [PRESS]: withProfile(PRESS_ACCOUNT(), hiding) }, PRESS_PAGES), { deps: d, said } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ publications: ["${PRESS_PUB}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the publication named 1st is not read: its account's profile asks not to be shown/)
+  })
+  it('a profile that cannot be read: nothing of the account is drawn, said', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES)
+    const broken = { ...s, f: (async (i: string | URL | Request) => (String(i instanceof Request ? i.url : i).includes(encodeURIComponent(PROFILE)) || String(i).includes(PROFILE) ? new Response('down', { status: 502 }) : s.f(i))) as typeof s.f }
+    const { deps: d, said } = deps(broken)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items)).toEqual([])
+    expect(said.join('\n')).toMatch(/the account named 1st is not read: its profile could not be read/)
+  })
+  it('an account with no profile record is drawn as before', async () => {
+    const s = standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES), { deps: d } = deps(s)
+    const { boards } = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"] }`), d)
+    expect(boards.flatMap(b => b.items).length).toBeGreaterThan(0)
+  })
+})
