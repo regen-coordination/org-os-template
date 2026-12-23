@@ -1,25 +1,296 @@
-/** Photos (Portals 0.4.9): a stub of the board's reader, its signatures only, so the red tests fail on what it does. */
-import type { AccountGuard, AccountReader } from './account.ts'
+/** Photos (Portals 0.4.9; DESIGN-news-photos-shelf.md "## Photos" and RULING.md's row, in docs/temp/2026-12-23-boards, as
+ *  p7D ruled them, 23 Dec 2026): galleries a group made on Grain, read one by one from the at:// addresses its file names,
+ *  never "all of an account". Lexicons read at source (authority did:plc:e7rftrdyz5e2rw4y6ocszew2, 23 Dec 2026):
+ *  `social.grain.gallery` (`key: tid`, `required: [title, createdAt]`), `social.grain.photo` (`required: [photo,
+ *  aspectRatio, createdAt]`, `photo` an image blob of at most 1 MB, `alt` optional) and `social.grain.gallery.item`
+ *  (`required: [createdAt, gallery, item]`, `position` 0 by default). The show rule 0.5.0 lists the three; this reader asks
+ *  it (`mayDraw`) for each before reading it: no gallery, nothing is read; no photo or no item, the galleries are drawn and
+ *  no photo is read. A page calls the board "Photos".
+ *
+ *  What it reads, through the account reader it is handed (guarded: public https only, no redirect, a size cap, a deadline):
+ *  - each gallery named, by getRecord on its own account (its DID is in its address);
+ *  - that account's gallery items, by listRecords, once a build, at most READS_MAX records: kept where `gallery` is the
+ *    gallery's address and `item` a photo on that same account; one on another account is left out, counted, never read.
+ *    In order by `position`, then by the item's `createdAt`;
+ *  - each photo so ordered, by getRecord, until the gallery draws `perGallery`; its picture by com.atproto.sync.getBlob
+ *    from the account's own server, never Grain's CDN, through the picture reader a build hands in (the one the Datasets
+ *    board's previews and the News board's pictures use), at most what its record says it weighs and never past
+ *    PHOTO_BYTES_MAX; only a png, jpeg, webp, gif or avif, never an svg; carried into the build as the page's own file;
+ *  - the page's photos, every photos board's together, at most PAGE_PICTURES_MAX by what their records say (and a picture
+ *    is never kept past what its record says): past it the rest are left out, counted;
+ *  - one deadline over every read of the board (BOARD_READ_MS, the Writing board's): each read runs within what is left of
+ *    it and is stopped at it; past it nothing more is read, and what is left is counted.
+ *  Never read into what it gives: a gallery's `location`, `address`, `facets` (but to see a mention), `labels` (but to see
+ *  one), `langs`, `updatedAt`; a photo's anything but its picture, its alt and its aspect ratio. Never read at all:
+ *  `social.grain.photo.exif`, `social.grain.story`.
+ *  A photo without alt is drawn with its gallery's title as its alt.
+ *  Left out and counted, never named: a gallery that carries any self-label (the whole gallery); one whose facets mention
+ *  an account; one with no title, or whose `createdAt` is to come or not a date; one whose whole title or description the
+ *  check it is handed refuses (the names list; the amount rule); a photo whose whole alt the names list refuses; a photo
+ *  with a self-label, or not as its type says (no picture, no aspect ratio), or that cannot be read. The cuts for display
+ *  (TITLE_MAX, DESCRIPTION_MAX, ALT_MAX) come only after the check passed the whole words (p7D's F1, every board). */
+import type { PhotosSpec } from '../shape.ts'
+import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
+import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
+import { PREVIEW_TYPES } from './datasets.ts'
+import { BOARD_READ_MS } from './writing.ts'
 
+export type { PhotosSpec }
 export const GALLERY = 'social.grain.gallery', PHOTO = 'social.grain.photo', ITEM = 'social.grain.gallery.item'
-export const PHOTO_BYTES_MAX = 0, PAGE_PICTURES_MAX = 0
-export const TITLE_MAX = 100, DESCRIPTION_MAX = 1000, ALT_MAX = 1000
-export const BOARD_READ_MS = 60_000
-export interface PhotosSpec { galleries: string[]; perGallery: number }
+/** The most bytes one photo may weigh: the photo type's own most. A blob whose record says it is larger is not asked for. */
+export const PHOTO_BYTES_MAX = 1024 * 1024
+/** The most bytes a page's photos may weigh together, by what their records say: the rest are left out, counted (p7D). */
+export const PAGE_PICTURES_MAX = 24 * 1024 * 1024
+/** How long a gallery's title (the type's own most), its description and a photo's alt are drawn, cut to it after the
+ *  check read them whole; the most facets read of a gallery. */
+export const TITLE_MAX = 100, DESCRIPTION_MAX = 1000, ALT_MAX = 1000, FACETS_MAX = 100
+export { BOARD_READ_MS }
+
+/** One photo as a board may draw it: its file in the build, its alt (or its gallery's title), its aspect ratio. */
 export interface Photo { src: string; alt: string; width: number; height: number }
-export interface Gallery { uri: string; title: string; description?: string; href: string; published: string; photos: Photo[]; seeGallery?: true }
+/** One gallery as a board may draw it, once the check passed it: nothing else of its record. */
+export interface Gallery {
+  uri: string; title: string; description?: string
+  /** The gallery's own address: https://grain.social/profile/{did}/gallery/{rkey}. */
+  href: string
+  published: string
+  /** In order; none where none was kept. */
+  photos: Photo[]
+  /** Something of it is not drawn here (more photos than the board draws, one left out or not kept). */
+  seeGallery?: true
+}
+/** Why a gallery is left out, each counted. */
 export type GalleryLeftOut = 'labelled' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount' | 'late'
+/** Why a photo of a gallery drawn is left out, or not drawn, each counted. */
 export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'unread' | 'unkept' | 'noPictures' | 'stop' | 'late'
+/** What one board read: the galleries it draws, in the file's order, what it left out, and whether an account held more
+ *  gallery items than read. */
 export interface Photos { galleries: Gallery[]; left: Record<GalleryLeftOut, number>; photos: Record<PhotoLeftOut, number>; stopped: boolean }
+/** What of a gallery or a photo goes out, whole, for the names list: a gallery's title and description, or a photo's alt. */
 export interface PhotosShown { title?: string; description?: string; alts: string[] }
 export interface PhotosDeps {
-  reader: AccountReader; guard: AccountGuard; cache: Map<string, Promise<unknown>>; now: number
-  say?: (sentence: string) => void; mayDraw?: (collection: string) => boolean; budgetMs?: number; clock?: () => number
+  reader: AccountReader; guard: AccountGuard
+  /** The build's reads, each once: an account, a record, an account's gallery items. */
+  cache: Map<string, Promise<unknown>>
+  /** Now, as a time: a gallery made after it is to come. */
+  now: number
+  /** Told, in a sentence, a name the file gives that could not be read. */
+  say?: (sentence: string) => void
+  /** Which collections a page may draw: the show rule's, unless a test hands another. */
+  mayDraw?: (collection: string) => boolean
+  /** The time the board's reads may take together, and the clock it is measured by. */
+  budgetMs?: number
+  clock?: () => number
+  /** The build's picture reader (siteCore.ts picturesOver): the path of the copy it made in the build, or nothing. Not
+   *  handed in (the Hub's live draw), no photo is drawn. */
   picture?: (p: { url: string; mimeType: string; of?: 'post' | 'photo'; maxBytes?: number; signal?: AbortSignal }) => Promise<string | undefined>
+  /** The bytes of the page's photos so far, every photos board's, and whether they reached the stop. One a page. */
   pictureBytes?: { used: number; stopped: boolean }
 }
-const none = () => ({ left: { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0, late: 0 }, photos: { elsewhere: 0, labelled: 0, named: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 } })
-export function photosLeftOutSaid(_left: Record<GalleryLeftOut, number>, _photos: Record<PhotoLeftOut, number>): string[] { return [] }
-export async function readPhotos(_spec: PhotosSpec, _deps: PhotosDeps, _check: (shown: PhotosShown, words?: string) => 'named' | 'amount' | null): Promise<Photos> {
-  return { galleries: [], ...none(), stopped: false }
+
+const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/
+const TID = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
+const CID = /^b[a-z2-7]{20,120}$/
+const ADDRESS = /^at:\/\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
+const TIME_OUT = 'Not read: the board\'s time to read ran out.'
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** A string as drawn: without what turns or hides what is around it, its spaces one, and something seen in it. */
+const drawn = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const s = withoutReorders(v).replace(/\s+/g, ' ').trim()
+  return s !== '' && withoutUnseen(s).trim() !== '' ? s : undefined
+}
+const when = (v: unknown): string | undefined => { const s = typeof v === 'string' ? v.trim() : ''; return ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined }
+/** Whether a record carries a self-label: any `labels` but an empty list of them. */
+const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
+const cut = (s: string, max: number): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+/** A side of an aspect ratio: a whole number of one or more. */
+const side = (v: unknown): number | undefined => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 100_000 ? v as number : undefined)
+/** A photo's blob as its record gives it: its CID, the kind it says, its size where it says one. Any kind: which may be
+ *  drawn is asked after. */
+function blobOf(v: unknown): { cid: string; mimeType: string; size?: number } | undefined {
+  if (!isObj(v)) return undefined
+  const ref = isObj(v.ref) ? v.ref.$link : v.cid, mimeType = typeof v.mimeType === 'string' ? v.mimeType.trim().toLowerCase() : ''
+  if (typeof ref !== 'string' || !CID.test(ref) || mimeType === '') return undefined
+  return { cid: ref, mimeType, ...(typeof v.size === 'number' && Number.isInteger(v.size) && v.size > 0 ? { size: v.size } : {}) }
+}
+
+const galleriesSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `gallery is left out: ${one}` : `galleries are left out: ${many}`}`
+const photosSaid = (n: number, one: string, many: string) => `${n} ${n === 1 ? `photo is left out: ${one}` : `photos are left out: ${many}`}`
+const notDrawn = (n: number, one: string, many: string) => `${n} ${n === 1 ? `photo is not drawn: ${one}` : `photos are not drawn: ${many}`}`
+const LATE_SAID = 'the board\'s time to read ran out'
+
+/** The build's sentences for what a board left out, by why: counts, never a word of a gallery or a photo. */
+export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: Record<PhotoLeftOut, number>): string[] {
+  const out: string[] = []
+  if (left.labelled) out.push(galleriesSaid(left.labelled, 'it carries a self-label', 'they carry a self-label'))
+  if (left.mention) out.push(galleriesSaid(left.mention, 'it mentions an account', 'they mention an account'))
+  if (left.undated) out.push(galleriesSaid(left.undated, 'its date is in the future or not a date', 'their date is in the future or not a date'))
+  if (left.untitled) out.push(galleriesSaid(left.untitled, 'it has no title', 'they have no title'))
+  if (left.named) out.push(galleriesSaid(left.named, 'the name check refused its words', 'the name check refused their words'))
+  if (left.amount) out.push(galleriesSaid(left.amount, 'its title or description states an amount of money', 'their title or description states an amount of money'))
+  if (left.late) out.push(galleriesSaid(left.late, LATE_SAID, LATE_SAID))
+  if (photos.elsewhere) out.push(photosSaid(photos.elsewhere, 'it is on another account', 'they are on another account'))
+  if (photos.labelled) out.push(photosSaid(photos.labelled, 'it carries a self-label', 'they carry a self-label'))
+  if (photos.named) out.push(photosSaid(photos.named, 'the name check refused its alt text', 'the name check refused their alt text'))
+  if (photos.unread) out.push(photosSaid(photos.unread, 'it could not be read, or is not as its type says', 'they could not be read, or are not as their type says'))
+  if (photos.late) out.push(photosSaid(photos.late, LATE_SAID, LATE_SAID))
+  if (photos.unkept) out.push(notDrawn(photos.unkept, 'it could not be read, is too big, or is not a png, jpeg, webp, gif or avif', 'they could not be read, are too big, or are not a png, jpeg, webp, gif or avif'))
+  if (photos.noPictures) out.push(notDrawn(photos.noPictures, 'this build carries no pictures', 'this build carries no pictures'))
+  if (photos.stop) out.push(notDrawn(photos.stop, 'the page\'s pictures reached 24 MB', 'the page\'s pictures reached 24 MB'))
+  return out
+}
+
+type Listed = { uri: string; value: Record<string, unknown> }
+
+/** The galleries a photos board draws, in the order its file names them, each passed by `check` (the names list on what is
+ *  shown, whole; the amount rule on `words`, a gallery's whole title and description) before it is kept; a photo's whole
+ *  alt passed by it too (`words` not given). */
+export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, words?: string) => 'named' | 'amount' | null): Promise<Photos> {
+  const { reader, guard } = deps
+  const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0, late: 0 }
+  const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
+  // the show rule decides what is read, type by type; the engine names no type past it
+  const may = deps.mayDraw ?? mayDraw
+  if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false } }
+  for (const t of [PHOTO, ITEM]) if (!may(t)) deps.say?.(`the show rule lists no ${t}: no photo is read`)
+  const photosToo = may(PHOTO) && may(ITEM)
+  // one deadline over every read of the board, and a hard stop: each read runs within what is left of it (p7D, every board)
+  const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
+  const late = () => clock() - started >= budget
+  const LATE = Symbol('late')
+  const within = async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T | typeof LATE> => {
+    const ms = budget - (clock() - started)
+    if (ms <= 0) return LATE
+    const stop = new AbortController(), signal = guard.signal ? AbortSignal.any([guard.signal, stop.signal]) : stop.signal
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const over = new Promise<typeof LATE>(r => { timer = setTimeout(() => { stop.abort(); r(LATE) }, ms) })
+    try { return await Promise.race([run(signal), over]) } finally { clearTimeout(timer) }
+  }
+  const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
+    let p = deps.cache.get(key) as Promise<T> | undefined
+    if (!p) { p = make(); deps.cache.set(key, p) }
+    return p
+  }
+  const opened = (did: string) => once(`photos account ${did}`, async (): Promise<{ pds: string } | { problem: string }> => {
+    try {
+      const got = await within(signal => reader.resolveDid(did, { ...guard, signal }))
+      return got === LATE ? { problem: TIME_OUT } : 'problem' in got ? { problem: got.problem } : { pds: got.pds }
+    } catch { return { problem: `Not read: ${did} could not be resolved.` } }
+  })
+  const ask = async (did: string, method: string, query: Record<string, string>): Promise<{ body: Record<string, unknown> } | { problem: string }> => {
+    const at = await opened(did)
+    if ('problem' in at) return { problem: at.problem }
+    try {
+      const got = await within(signal => reader.json(`${at.pds}/xrpc/${method}?${new URLSearchParams(query)}`, { ...guard, signal }, { maxBytes: ANSWER_BYTES_MAX, signal }))
+      if (got === LATE) return { problem: TIME_OUT }
+      if ('problem' in got) return { problem: got.problem }
+      return 'json' in got && isObj(got.json) ? { body: got.json } : { problem: 'Not read: its server did not answer JSON.' }
+    } catch { return { problem: 'Not read: its server could not be read.' } }
+  }
+  // one record, by its address: its value, only where the server answered for that very record
+  const record = (did: string, collection: string, rkey: string) => once(`photos record ${did} ${collection} ${rkey}`, async (): Promise<{ value: Record<string, unknown> } | { problem: string }> => {
+    const got = await ask(did, 'com.atproto.repo.getRecord', { repo: did, collection, rkey })
+    if ('problem' in got) return got
+    if (got.body.uri !== `at://${did}/${collection}/${rkey}` || !isObj(got.body.value)) return { problem: 'Not read: its server answered for another record.' }
+    return { value: got.body.value }
+  })
+  // an account's gallery items, once a build, every page up to READS_MAX: the records, and whether it holds more
+  const items = (did: string) => once(`photos items ${did}`, async (): Promise<{ records: Listed[]; more: boolean } | { problem: string }> => {
+    const out: Listed[] = [], seen = new Set<string>(), prefix = `at://${did}/${ITEM}/`
+    let cursor: string | undefined
+    do {
+      const got = await ask(did, 'com.atproto.repo.listRecords', { repo: did, collection: ITEM, limit: String(Math.min(reader.pageLimit, READS_MAX - out.length)), ...(cursor ? { cursor } : {}) })
+      if ('problem' in got) return out.length > 0 ? { records: out, more: true } : got
+      if (!Array.isArray(got.body.records)) return { problem: 'Not read: its server did not answer a list of records.' }
+      const fresh: Listed[] = []
+      for (const r of got.body.records) {
+        if (!isObj(r) || typeof r.uri !== 'string' || !r.uri.startsWith(prefix) || r.uri.length === prefix.length) return { problem: 'Not read: its server answered for another repository.' }
+        if (!seen.has(r.uri)) { seen.add(r.uri); fresh.push({ uri: r.uri, value: isObj(r.value) ? r.value : {} }) }
+      }
+      cursor = typeof got.body.cursor === 'string' && got.body.cursor !== '' ? got.body.cursor : undefined
+      if (cursor && fresh.length === 0) return { records: out, more: true }
+      out.push(...fresh)
+    } while (cursor && out.length < READS_MAX && !late())
+    return { records: out, more: cursor !== undefined }
+  })
+  const page = deps.pictureBytes ?? { used: 0, stopped: false }
+
+  const galleries: Gallery[] = []
+  let stopped = false
+  for (const [i, uri] of spec.galleries.entries()) {
+    const place = `the gallery named ${ordinal(i + 1)}`
+    if (late()) { left.late++; deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
+    const m = ADDRESS.exec(uri)
+    if (!m || m[2] !== GALLERY || !TID.test(m[3]!)) { deps.say?.(`${place} is not read: it is not a gallery's at:// address`); continue }
+    const did = m[1]!, rkey = m[3]!
+    const got = await record(did, GALLERY, rkey)
+    if ('problem' in got) { if (got.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(got.problem)}`); continue }
+    // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read
+    const v = got.value
+    if (labelled(v.labels)) { left.labelled++; continue }
+    const facets = (Array.isArray(v.facets) ? v.facets : []).slice(0, FACETS_MAX).filter(isObj)
+    if (facets.some(f => (Array.isArray(f.features) ? f.features : []).some(x => isObj(x) && typeof x.$type === 'string' && x.$type.endsWith('#mention')))) { left.mention++; continue }
+    const published = when(v.createdAt)
+    if (!published || Date.parse(published) > deps.now) { left.undated++; continue }
+    const title = drawn(v.title), description = drawn(v.description)
+    if (!title) { left.untitled++; continue }
+    // whole: the names check and the amount rule read them as they are; they are cut only when drawn (p7D's F1)
+    const refused = check({ title, ...(description ? { description } : {}), alts: [] }, description ? `${title}\n${description}` : title)
+    if (refused) { left[refused]++; continue }
+    const shown: Photo[] = []
+    let see = false
+    if (photosToo) {
+      const listed = await items(did)
+      if ('problem' in listed) { see = true; deps.say?.(`${place}: its photos are not read: ${toldProblem(listed.problem)}`) }
+      else {
+        if (listed.more) stopped = true
+        // the join: the items of this gallery, each a photo on this same account, by position and then when it was made
+        const mine: { rkey: string; position: number; at: number; uri: string }[] = [], taken = new Set<string>()
+        for (const r of listed.records) {
+          if (r.value.gallery !== uri) continue
+          const item = typeof r.value.item === 'string' ? ADDRESS.exec(r.value.item) : null
+          if (item && item[1] !== did) { photos.elsewhere++; see = true; continue }
+          if (!item || item[2] !== PHOTO) { photos.unread++; see = true; continue }
+          if (taken.has(item[0])) continue
+          taken.add(item[0])
+          const position = Number.isInteger(r.value.position) && (r.value.position as number) >= 0 ? r.value.position as number : 0
+          const made = when(r.value.createdAt)
+          mine.push({ rkey: item[3]!, position, at: made ? Date.parse(made) : Number.POSITIVE_INFINITY, uri: r.uri })
+        }
+        mine.sort((a, b) => a.position - b.position || a.at - b.at || (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
+        let kept = 0
+        for (const [k, it] of mine.entries()) {
+          if (kept >= spec.perGallery) { see = true; break }
+          if (late()) { photos.late += Math.min(mine.length - k, spec.perGallery - kept); see = true; break }
+          const rec = await record(did, PHOTO, it.rkey)
+          if ('problem' in rec) { photos[rec.problem === TIME_OUT ? 'late' : 'unread']++; see = true; continue }
+          const p = rec.value
+          if (labelled(p.labels)) { photos.labelled++; see = true; continue }
+          const blob = blobOf(p.photo), ratio = isObj(p.aspectRatio) ? { width: side(p.aspectRatio.width), height: side(p.aspectRatio.height) } : undefined
+          if (!blob || !ratio?.width || !ratio.height) { photos.unread++; see = true; continue }
+          const own = drawn(p.alt)
+          if (own && check({ alts: [own] })) { photos.named++; see = true; continue }
+          // a photo with no alt takes its gallery's title, which the check read whole above (p7D's condition)
+          const alt = cut(own ?? title, ALT_MAX)
+          if (!deps.picture) { photos.noPictures++; kept++; see = true; continue }
+          if (page.stopped) { photos.stop++; kept++; see = true; continue }
+          if (!(PREVIEW_TYPES as readonly string[]).includes(blob.mimeType) || blob.size === undefined || blob.size > PHOTO_BYTES_MAX) { photos.unkept++; see = true; continue }
+          if (page.used + blob.size > PAGE_PICTURES_MAX) { page.stopped = true; photos.stop++; kept++; see = true; continue }
+          const at = await opened(did)
+          if ('problem' in at) { photos.unkept++; see = true; continue }
+          const url = `${at.pds}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did, cid: blob.cid })}`, size = blob.size
+          let src: string | undefined | typeof LATE
+          try { src = await within(signal => deps.picture!({ url, mimeType: blob.mimeType, of: 'photo', maxBytes: size, signal })) } catch { src = undefined }
+          if (src === LATE) { photos.late++; see = true; continue }
+          if (!src) { photos.unkept++; see = true; continue }
+          page.used += size; kept++
+          shown.push({ src, alt, width: ratio.width, height: ratio.height })
+        }
+      }
+    }
+    galleries.push({ uri, title: cut(title, TITLE_MAX), ...(description ? { description: cut(description, DESCRIPTION_MAX) } : {}), href: `https://grain.social/profile/${did}/gallery/${rkey}`, published, photos: shown, ...(see ? { seeGallery: true as const } : {}) })
+  }
+  return { galleries, left, photos, stopped }
 }

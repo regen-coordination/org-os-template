@@ -318,6 +318,23 @@ const RULES_IN: Rules = {
     if (to) out.link = { href: to.href, ...(title ? { title } : {}) }
     return out
   },
+  // a gallery a group made on Grain (0.4.9, the Photos board): its title, description and day, its own address on
+  // grain.social, and its photos only as files the build copied in, each with its alt and its aspect ratio; the line to see
+  // the gallery where something of it is not drawn. Never its place, its address, a camera's words: the reader gives none
+  'a gallery': (raw: { gallery?: { title?: unknown; description?: unknown; href?: unknown; published?: unknown; photos?: unknown; seeGallery?: unknown } }, W: Words) => {
+    const g = raw.gallery, at = site(g?.href)
+    if (!g || !at || !at.href.startsWith('https://grain.social/profile/') || !word(g.title)) return null
+    const side = (v: unknown) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 100_000 ? v as number : undefined)
+    const pictures = (Array.isArray(g.photos) ? g.photos : []).slice(0, 24).flatMap((x: unknown) => {
+      const p = typeof x === 'object' && x !== null ? x as { src?: unknown; alt?: unknown; width?: unknown; height?: unknown } : {}
+      const src = word(p.src), alt = word(p.alt), width = side(p.width), height = side(p.height)
+      return src && alt && PREVIEW.test(src) && width && height ? [{ src, alt, width, height }] : []
+    })
+    const out = item({ title: g.title, text: g.description, href: at.href, date: g.published, caption: g.seeGallery === true ? W.seeTheGallery : undefined })
+    if (out.date) out.dated = 'posted'
+    if (pictures.length > 0) out.pictures = pictures
+    return out
+  },
 }
 /** How long a dataset's name may be, its address cut to it; and the one shape of its picture's path in the build. */
 const TITLE_MAX = 60, PREVIEW = /^previews\/[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/
