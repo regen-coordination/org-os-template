@@ -19,45 +19,58 @@ export function cleanPicture(bytes: Uint8Array, kind: string): Uint8Array | unde
 const ascii = (b: Uint8Array, at: number, s: string) => at + s.length <= b.length && [...s].every((c, i) => b[at + i] === c.charCodeAt(0))
 const join = (parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return out }
 
-/** JPEG: kept are the segments that draw it (tables, frame, scan, restart interval), a JFIF header with no thumbnail, an
- *  ICC profile (colour, nothing of a person) and Adobe's colour marker (CMYK pictures need it); every other APPn (EXIF,
- *  XMP, IPTC, JFXX thumbnails, makers' notes) and every comment is left out. The scan's data is copied as it is, to the end
- *  marker, which must close the file. */
+/** JPEG: only what it understands, to the first picture's end. Kept: the frame (SOF0-3, 5-7, 9-11, 13-15), the tables
+ *  (DQT, DHT, DAC), the restart interval (DRI), a JFIF header written anew with no thumbnail, an ICC profile (colour,
+ *  nothing of a person) and Adobe's colour marker (CMYK pictures need it); each scan's header, then only its entropy-coded
+ *  data and restart markers. Dropped: every other APPn (EXIF with GPS and thumbnail, XMP, IPTC, JFXX, makers' notes) and
+ *  every comment, wherever they sit. The file ends at the first end-of-image: a second picture, trailing bytes or an
+ *  appended archive are not copied. A segment of any other kind, a scan before a frame, or no end: not kept. */
+const SOF = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf])
+const JPEG_TABLES = new Set([0xc4, 0xcc, 0xdb, 0xdd])
 function jpeg(b: Uint8Array): Uint8Array | undefined {
   if (b[0] !== 0xff || b[1] !== 0xd8) return undefined
-  const out: Uint8Array[] = [b.subarray(0, 2)]
-  let i = 2
+  const out: Uint8Array[] = [Uint8Array.of(0xff, 0xd8)]
+  let i = 2, framed = false, scanned = false
   for (;;) {
     if (i >= b.length || b[i] !== 0xff) return undefined
     while (i < b.length && b[i] === 0xff) i++ // fill bytes before a marker
     if (i >= b.length) return undefined
     const m = b[i]!, at = i - 1
     i++
-    if (m === 0xd9) return undefined // the end, with no scan: not a picture
-    if (m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { out.push(Uint8Array.of(0xff, m)); continue }
+    if (m === 0xd9) { if (!scanned) return undefined; out.push(Uint8Array.of(0xff, 0xd9)); return join(out) } // the first end
     if (i + 2 > b.length) return undefined
     const len = (b[i]! << 8) | b[i + 1]!
     if (len < 2 || i + len > b.length) return undefined
     const body = b.subarray(i + 2, i + len), whole = b.subarray(at, i + len)
     i += len
     if (m === 0xda) {
-      // the scan: its header, then the data to the end (restart markers and later scans inside it are the picture's own;
-      // nothing after the end marker is kept)
-      const rest = b.subarray(at)
-      if (rest.length < 4 || rest[rest.length - 2] !== 0xff || rest[rest.length - 1] !== 0xd9) return undefined
-      out.push(rest)
-      return join(out)
+      if (!framed) return undefined
+      out.push(whole)
+      // the scan's data: bytes, a stuffed 0xFF 0x00, or a restart marker; any other marker ends it
+      const from = i
+      for (;;) {
+        if (i >= b.length) return undefined
+        if (b[i] !== 0xff) { i++; continue }
+        const n = b[i + 1]
+        if (n === undefined) return undefined
+        if (n === 0x00 || (n >= 0xd0 && n <= 0xd7)) { i += 2; continue }
+        break
+      }
+      out.push(b.subarray(from, i)); scanned = true
+      continue
     }
+    if (SOF.has(m)) { framed = true; out.push(whole); continue }
+    if (JPEG_TABLES.has(m)) { out.push(whole); continue }
     if (m >= 0xe0 && m <= 0xef) {
       const jfif = m === 0xe0 && ascii(body, 0, 'JFIF\0') && body.length >= 14 && body[12] === 0 && body[13] === 0
       const icc = m === 0xe2 && ascii(body, 0, 'ICC_PROFILE\0')
-      const adobe = m === 0xee && ascii(body, 0, 'Adobe')
+      const adobe = m === 0xee && ascii(body, 0, 'Adobe') && len === 14
       if (jfif) out.push(Uint8Array.of(0xff, 0xe0, 0, 16), body.subarray(0, 14))
       else if (icc || adobe) out.push(whole)
       continue
     }
     if (m === 0xfe) continue // a comment
-    out.push(whole)
+    return undefined // a segment it does not know
   }
 }
 
@@ -104,12 +117,32 @@ function webp(b: Uint8Array): Uint8Array | undefined {
     i += 8 + padded
     if (!WEBP_KEEP.has(fourcc)) continue
     if (fourcc === 'VP8X') { if (len < 10) return undefined; whole[8] = whole[8]! & ~0x0c } // no EXIF (0x08), no XMP (0x04)
+    if (fourcc === 'ANMF') { const f = frame(whole); if (!f) return undefined; kept.push(f); drawn = true; continue }
     if (fourcc === 'VP8 ' || fourcc === 'VP8L' || fourcc === 'ANMF') drawn = true
     kept.push(whole)
   }
   if (!drawn) return undefined
   const body = join([Uint8Array.from([0x57, 0x45, 0x42, 0x50]), ...kept]), n = body.length
   return join([Uint8Array.from([0x52, 0x49, 0x46, 0x46, n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255]), body])
+}
+
+/** An animated WebP's frame: its 16-byte header, then only the image chunks inside it (ALPH, VP8, VP8L). */
+function frame(chunk: Uint8Array): Uint8Array | undefined {
+  const len = chunk[4]! + (chunk[5]! << 8) + (chunk[6]! << 16) + ((chunk[7]! << 24) >>> 0)
+  if (len < 16 || 8 + len > chunk.length) return undefined
+  const end = 8 + len, inner: Uint8Array[] = []
+  let i = 8 + 16, image = false
+  while (i < end) {
+    if (i + 8 > end) return undefined
+    const fourcc = String.fromCharCode(chunk[i]!, chunk[i + 1]!, chunk[i + 2]!, chunk[i + 3]!)
+    const n = chunk[i + 4]! + (chunk[i + 5]! << 8) + (chunk[i + 6]! << 16) + ((chunk[i + 7]! << 24) >>> 0), padded = n + (n % 2)
+    if (i + 8 + n > end) return undefined
+    if (fourcc === 'ALPH' || fourcc === 'VP8 ' || fourcc === 'VP8L') { inner.push(chunk.subarray(i, Math.min(i + 8 + padded, end))); if (fourcc !== 'ALPH') image = true }
+    i += 8 + padded
+  }
+  if (!image) return undefined
+  const body = join([chunk.subarray(8, 24), ...inner]), m = body.length
+  return join([Uint8Array.from([0x41, 0x4e, 0x4d, 0x46, m & 255, (m >> 8) & 255, (m >> 16) & 255, (m >>> 24) & 255]), body])
 }
 
 /** GIF: kept are the header, the screen and its colours, each image with its colours and data, the graphic control blocks
@@ -138,7 +171,9 @@ function gif(b: Uint8Array): Uint8Array | undefined {
       const label = b[i + 1], end = blocks(i + 2)
       if (label === undefined || end === undefined) return undefined
       const loop = label === 0xff && b[i + 2] === 11 && (ascii(b, i + 3, 'NETSCAPE2.0') || ascii(b, i + 3, 'ANIMEXTS1.0'))
-      if (label === 0xf9 || loop) out.push(b.subarray(i, end))
+      // the loop written as the loop alone (its count), and the graphic control as its four bytes: nothing else they carry
+      if (loop) { if (b[i + 14] !== 3 || b[i + 15] !== 1 || i + 18 > b.length) return undefined; out.push(b.subarray(i, i + 14), Uint8Array.of(3, 1, b[i + 16]!, b[i + 17]!, 0)) }
+      if (label === 0xf9) { if (b[i + 2] !== 4 || i + 8 > b.length) return undefined; out.push(b.subarray(i, i + 7), Uint8Array.of(0)) }
       i = end; continue
     }
     return undefined
