@@ -1,19 +1,23 @@
-/** The portals command (P1, portals 0.1.0): a group's page without the Hub. Four verbs:
+/** The portals command (P1, portals 0.1.0): a group's page without the Hub. Five verbs:
  *    new <name> --starter <kind> [--account <did>] [--repo <folder>]   writes portals/<name>.yaml; never commits
  *    build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>] [--under-path]
  *                                                                     the public view as plain static files; with --under-path,
  *                                                                     for a path under a host (0.4.5): no _headers, robots.txt or portal.html
  *    tile <build folder> --out <empty folder> --name <name> [--description <text>]
  *    publish <name> --dry-run [--repo <folder>]                       says the record a publish would write; writes nothing
+ *    record <name> [--apply] [--repo <folder>] [--names <file>]       the portal's record on its account (0.4.6): shows it, the
+ *                                                                     account, the server, and whether it creates or updates;
+ *                                                                     --apply signs in (ATPROTO_APP_PASSWORD) and sends it
  *  A build draws only a wall in one of the six looks: the Hub's own skins are drawn by the Hub. A page that draws notes is
  *  built only with a names list (`--names`), which the build checks every title and every page against (names.ts). It
  *  prints counts and file names only, never a person nor what the names list holds. */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
-import { parseWallConfig, type WallConfig } from './shape.ts'
+import { drawsReadGroups, parseWallConfig, type WallConfig } from './shape.ts'
+import { APP_PASSWORD, readPublication, RecordFailure, sameRecord, signIn, tidNow, withPublication, writePublication, type Server } from './record.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal, starterTextsOf } from './new.ts'
 import { starterWordsLeft, starterWordsLine } from './starter.ts'
@@ -27,7 +31,7 @@ import { accountReader, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
-import { keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
+import { KEPT_URI, keptAddress, PUBLICATION, publicationOf, wellKnownPlace } from './discover.ts'
 import { profileKindOf } from './sources/account.ts'
 import { statesAmount } from './showRule.ts'
 import { wordsOf } from './words.ts'
@@ -35,10 +39,12 @@ import { wordsOf } from './words.ts'
 export const USAGE = `usage: portals new <name> --starter <group|project|network|collection|library> [--account <did>] [--repo <folder>]
        portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>] [--under-path]
        portals tile <build folder> --out <empty folder> --name <name> [--description <text>]
-       portals publish <name> --dry-run [--repo <folder>] [--names <file>]`
+       portals publish <name> --dry-run [--repo <folder>] [--names <file>]
+       portals record <name> [--apply] [--repo <folder>] [--names <file>]`
 
 /** What the command writes to: its two streams, the folder it was run in, and, for tests, how the reader connects. */
-export interface Io { out: (line: string) => void; err: (line: string) => void; cwd: string; reader?: ReaderDeps; fetch?: typeof fetch; now?: () => string }
+/** `env`: where `portals record --apply` reads its app password (0.4.6); the command hands it process.env. */
+export interface Io { out: (line: string) => void; err: (line: string) => void; cwd: string; reader?: ReaderDeps; fetch?: typeof fetch; now?: () => string; env?: Record<string, string | undefined> }
 
 /** The package's assets/, which the build is handed by path. */
 const ASSETS = fileURLToPath(new URL('../assets/', import.meta.url))
@@ -167,7 +173,7 @@ async function tile(rest: string[], io: Io): Promise<void> {
 async function publish(rest: string[], io: Io): Promise<void> {
   const f = flags(rest, { 'dry-run': 'switch', repo: 'value', names: 'value' })
   if (f.name === undefined) refuse('publish needs a portal name')
-  const notYet = 'this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record'
+  const notYet = 'this version does not publish: a publish writes a record to the group\'s own account, after it signs in. Run with --dry-run to see the record; portals record <name> --apply writes it (0.4.6)'
   // a publish reads the file only to say whose to host a page with an address alone is: a file it cannot read gets the refusal it always got
   let wall: WallConfig
   try { wall = wallOf(resolve(io.cwd, f.v.repo ?? '.'), f.name!) } catch (e) { if (!f.on.has('dry-run')) refuse(notYet); throw e }
@@ -193,6 +199,96 @@ async function publish(rest: string[], io: Io): Promise<void> {
   if (wall.audience === 'public' && wall.publish !== undefined) { const place = wellKnownPlace(wall.publish.url); if (!place.root) io.out(wordsOf(wall.lang).wellKnownElsewhere(place.at, wall.publication)) }
 }
 
+/** A handle as an account's name: a domain name, which its own https file ties to a DID. */
+const HANDLE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/
+
+/** The portal's record on its account (0.4.6; p7D's ruling of 23 Dec 2026, (a)-(j)). With no flag it shows what --apply
+ *  would do and sends nothing; --apply signs in with the app password from the environment and writes it. The file is
+ *  refused on itself first, the record's text through the names list next, the password asked for next: nothing is
+ *  contacted before all three pass. Then the account is read (its DID document, its profile) and the kept record, if any. */
+async function recordCommand(rest: string[], io: Io): Promise<void> {
+  const f = flags(rest, { apply: 'switch', repo: 'value', names: 'value' })
+  if (f.name === undefined) refuse('record needs a portal name: the file portals/<name>.yaml')
+  const apply = f.on.has('apply'), repo = resolve(io.cwd, f.v.repo ?? '.')
+  const { rel, text } = readPortalText(repo, f.name!)
+  const wall = parseWallConfig(text, f.name!, rel), W = wordsOf(wall.lang)
+  // (b) on the file alone
+  if (wall.audience !== 'public') refuse(`${wall.file} is a members portal: it has no record, and nothing of it is published`)
+  if (wall.publish === undefined) refuse(`${wall.file} names no address to publish at: add publish: { url: https://… }, the address the record gives`)
+  if (drawsReadGroups(wall) && !wall.leaveOff) refuse(`${wall.file} is built as a preview only: it draws groups that did not ask to be on it, and has no leave_off. A preview has no record: give leave_off in the file first`)
+  const about = wall.about
+  if (about === undefined) refuse(`${wall.file} names no account to write to: give the group's account in about:, by its DID or its handle`)
+  if (!about!.startsWith('did:') && !HANDLE.test(about!)) refuse(`${wall.file}: about ${JSON.stringify(about)} is neither a DID nor a handle, so there is no account to write to`)
+  // the record's text through the names list, as the well-known file goes through it at a build
+  const people: PeopleFile | undefined = f.v.names !== undefined ? readNames(resolve(io.cwd, f.v.names)) : undefined
+  if (people) pageCheckOf(people, () => `the ${PUBLICATION} record`)(JSON.stringify(publicationOf(wall)), 'record')
+  // (c) the password, from the environment only, before anything is contacted
+  const password = io.env?.[APP_PASSWORD]
+  if (apply && !password) throw new Error(W.notSignedIn(APP_PASSWORD))
+
+  // the account: its DID (a handle's own https file names it), and its server, from its DID document
+  const reader = accountReader(io.reader ?? {}), guard = { fetch: io.fetch ?? fetch, ...(io.reader?.lookup ? { lookup: io.reader.lookup } : {}) }
+  let did = about!
+  if (!did.startsWith('did:')) {
+    const got = reader.bytes ? await reader.bytes(`https://${about}/.well-known/atproto-did`, guard, { maxBytes: 2048 }) : { problem: 'no reader of bytes' }
+    const named = 'bytes' in got ? new TextDecoder().decode(got.bytes).trim() : ''
+    if (!/^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/.test(named)) throw new Error(`${wall.file}: the handle ${about} names no DID at https://${about}/.well-known/atproto-did${'problem' in got ? ` (${got.problem})` : ''}: give the account's DID in about: instead`)
+    did = named
+  }
+  const at = await reader.resolveDid(did, guard)
+  if ('problem' in at) throw new Error(`account ${did}: ${at.problem}`)
+  // which profile names the page, as its build and the publish dry run read it (0.4.3)
+  const rule = people ? titleRuleOf(people) : undefined
+  const kind = await profileKindOf(did, { fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), words: W, nameOk: t => !statesAmount(t) && (!rule || rule(t)) })
+  if (kind === 'none') throw new Error(`account ${did}: ${W.noAccountName}`)
+  if (kind === 'held') throw new Error(`account ${did}: ${W.ordinaryNameHeld}`)
+  if (kind === 'ordinary' && !people) throw new Error(`portals record of a page named from its account's ordinary profile needs --names <file>, as its public build does: the display name is checked against it`)
+  const record = publicationOf(wall, kind === 'ordinary' ? 'ordinary' : undefined)!
+  // (d) a kept address is this account's, and the record there is read first
+  const kept = wall.publication !== undefined ? KEPT_URI.exec(wall.publication) : null
+  if (kept && kept[1] !== did) throw new Error(`${wall.file} keeps its record at ${wall.publication}, on ${kept[1]}, another account than ${did}: nothing is written. Take publication: out of the file to write a new record on ${did}`)
+  const server: Server = { base: at.pds, fetch: io.fetch ?? fetch }
+  const rkey = kept ? wall.publication!.slice(wall.publication!.lastIndexOf('/') + 1) : undefined
+  try {
+    const current = rkey !== undefined ? await readPublication(server, did, rkey) : null
+    const plan = rkey === undefined ? 'create' as const : current === null ? 'again' as const : sameRecord(current.value, record) ? 'unchanged' as const : 'update' as const
+    io.out(`account: ${did}${about !== did ? ` (${about})` : ''}`)
+    io.out(`server: ${at.pds}, as the account's DID document names it`)
+    io.out(W.recordPlan(plan, wall.publication))
+    io.out(`the ${PUBLICATION} record ${apply ? 'for' : 'portals record --apply would write to'} the group's account${apply ? '' : ' (nothing is written)'}:`)
+    io.out(JSON.stringify(record, null, 2))
+    io.out(W.listing(kind === 'ordinary', record.preferences.showInDiscover))
+    const place = wellKnownPlace(wall.publish!.url)
+    if (!apply) {
+      io.out(`nothing is sent: portals record ${f.name} --apply signs in with the app password in ${APP_PASSWORD} and sends it`)
+      if (!place.root) io.out(W.wellKnownElsewhere(place.at, wall.publication))
+      return
+    }
+    if (plan === 'unchanged') return
+    const key = rkey ?? tidNow(io.now ? Date.parse(io.now()) : undefined)
+    const uri = `at://${did}/${PUBLICATION}/${key}`
+    // the file must take the address before anything is written, so that a record is never made that the file cannot keep
+    const next = plan === 'create' ? withPublication(text, uri) : undefined
+    if (next !== undefined) { let back: WallConfig | undefined; try { back = parseWallConfig(next, f.name!, rel) } catch { /* said below */ } if (back?.publication !== uri) throw new Error(`${wall.file} cannot keep the record's address at its end (publication: on a line of its own), so nothing is written: write the file as a block of keys, one a line`) }
+    const session = await signIn(server, about!, password!)
+    if (session.did !== did) throw new RecordFailure(`signed in as ${session.did}, another account than ${did}, which the file names: nothing was written`)
+    const wrote = await writePublication(server, did, key, record, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
+    if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
+    if (next !== undefined) {
+      try { writeFileSync(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+    }
+    // (e) read back, and compared
+    const back = await readPublication(server, did, key)
+    if (back === null || !sameRecord(back.value, record)) throw new RecordFailure(`read back: the server at ${new URL(at.pds).host} does not hold the record as it was sent${back === null ? ' (it answers none at that address)' : ''}, so the write is not proven. Run portals record ${f.name} to see what it holds`)
+    io.out(W.recordDone(plan, uri, rel))
+    io.out('read back: the server holds the record as it was sent')
+    // (g) where the proof file must answer; the group's site is not fetched
+    io.out(place.root ? W.recordProof(place.at, uri) : W.wellKnownElsewhere(place.at, uri))
+  } catch (e) {
+    throw e instanceof RecordFailure ? new Error(e.message) : e
+  }
+}
+
 /** Runs one command line and answers its exit code: 0 done, 1 refused, 2 not understood. */
 export async function run(argv: string[], io: Io): Promise<number> {
   const [verb, ...rest] = argv
@@ -201,6 +297,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     else if (verb === 'new') newCommand(rest, io)
     else if (verb === 'tile') await tile(rest, io)
     else if (verb === 'publish') await publish(rest, io)
+    else if (verb === 'record') await recordCommand(rest, io)
     else if (verb === undefined || verb === '--help' || verb === 'help') { io.out(USAGE); return verb === undefined ? 2 : 0 }
     else { io.err(`no command "${verb}"\n${USAGE}`); return 2 }
     return 0

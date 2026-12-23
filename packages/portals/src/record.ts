@@ -1,0 +1,89 @@
+/** The portal's record, written by the engine (Portals 0.4.6; p7D, 23 Dec 2026, on Luiz's word; LD-2026-077's "the engine
+ *  writing the record"). discover.ts makes the site.standard.publication record; this module sends it to the group's own
+ *  account, on its own server, after the group signs in with an app password: the calls, the record's key, the line the
+ *  portal's file keeps its address in. The command (`portals record <name> --apply`, cli.ts) runs it; nothing else does.
+ *  - The password comes from the environment only (ATPROTO_APP_PASSWORD, as @org-os/kms reads it). This module is handed it
+ *    and sends it to the account's server once, to sign in; no sentence it makes holds it.
+ *  - Every call has a deadline and follows no redirect. The server is the one the account's DID document names, which the
+ *    account reader has already found to be a public https address.
+ *  No SDK, and no delete: a group deletes its record itself (README.dist, "The portal's record"). */
+import { isDeepStrictEqual } from 'node:util'
+import { PUBLICATION, type Publication } from './discover.ts'
+
+/** Where the app password is read from: the environment only, never the portal's file. */
+export const APP_PASSWORD = 'ATPROTO_APP_PASSWORD'
+/** The deadline over one call to the account's server. */
+export const CALL_MS = 10_000
+
+const S32 = '234567abcdefghijklmnopqrstuvwxyz'
+/** A record key as the type asks: a TID (AT Proto's timestamp identifier), thirteen characters of sortable base32 over 64
+ *  bits: the top bit 0, then microseconds since 1970, then a clock id of 10 bits. */
+export function tid(micros: bigint, clock: number): string {
+  let v = ((micros << 10n) | BigInt(clock & 1023)) & ((1n << 63n) - 1n)
+  let out = ''
+  for (let i = 0; i < 13; i++) { out = S32[Number(v & 31n)]! + out; v >>= 5n }
+  return out
+}
+/** A TID for now: the clock id is random, so two writers in the same microsecond do not meet. */
+export const tidNow = (ms: number = Date.now()): string => tid(BigInt(ms) * 1000n + BigInt(Math.floor(Math.random() * 1000)), Math.floor(Math.random() * 1024))
+
+/** The portal's file with its record's address kept at its end, as `publication:`: the rest of the file, its comments
+ *  too, is as it was. */
+export const withPublication = (text: string, uri: string): string => `${text}${text.endsWith('\n') ? '' : '\n'}publication: "${uri}"\n`
+
+/** Two records the same, whatever order their keys come in. */
+export const sameRecord = (a: unknown, b: unknown): boolean => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)))
+
+/** One account's server, and the session once signed in. */
+export interface Server { base: string; fetch: typeof fetch; jwt?: string }
+
+/** A failure said plainly: the server by its host, what it answered, never a password nor a token. */
+export class RecordFailure extends Error {}
+
+const hostOf = (s: Server): string => new URL(s.base).host
+
+async function call(s: Server, nsid: string, o: { query?: Record<string, string>; body?: Record<string, unknown> }): Promise<{ status: number; json: Record<string, unknown> }> {
+  const url = new URL(`${s.base}/xrpc/${nsid}`)
+  for (const [k, v] of Object.entries(o.query ?? {})) url.searchParams.set(k, v)
+  const headers: Record<string, string> = {}
+  if (o.body) headers['content-type'] = 'application/json'
+  if (s.jwt) headers.authorization = `Bearer ${s.jwt}`
+  let res: Response
+  try {
+    res = await s.fetch(url.href, { method: o.body ? 'POST' : 'GET', headers, ...(o.body ? { body: JSON.stringify(o.body) } : {}), redirect: 'error', signal: AbortSignal.timeout(CALL_MS) })
+  } catch (e) {
+    throw new RecordFailure(`the account's server at ${hostOf(s)} could not be reached (${(e as Error).name === 'TimeoutError' ? `no answer in ${CALL_MS / 1000} seconds` : 'the connection failed'})`)
+  }
+  const text = await res.text()
+  let json: Record<string, unknown> = {}
+  try { const v: unknown = text ? JSON.parse(text) : {}; if (typeof v === 'object' && v !== null && !Array.isArray(v)) json = v as Record<string, unknown> } catch { /* not JSON: said by its status */ }
+  return { status: res.status, json }
+}
+const answered = (r: { status: number; json: Record<string, unknown> }): string => `${r.status}${typeof r.json.error === 'string' ? ` (${r.json.error.slice(0, 60)})` : ''}`
+
+/** Signs in with the account and its app password: the account the session is for, and the session kept on `s`. */
+export async function signIn(s: Server, identifier: string, password: string): Promise<{ did: string }> {
+  const r = await call(s, 'com.atproto.server.createSession', { body: { identifier, password } })
+  if (r.status !== 200 || typeof r.json.accessJwt !== 'string' || typeof r.json.did !== 'string') {
+    throw new RecordFailure(`signing in to ${hostOf(s)} as ${identifier} failed: the server answered ${answered(r)}. ${APP_PASSWORD} must hold an app password made for this account; nothing was written`)
+  }
+  s.jwt = r.json.accessJwt
+  return { did: r.json.did }
+}
+
+/** The portal's record at its key on the account, with the cid it is at, or null where there is none. */
+export async function readPublication(s: Server, did: string, rkey: string): Promise<{ value: unknown; cid: string | undefined } | null> {
+  const r = await call(s, 'com.atproto.repo.getRecord', { query: { repo: did, collection: PUBLICATION, rkey } })
+  if (r.status === 400 && r.json.error === 'RecordNotFound') return null
+  if (r.status !== 200 || !('value' in r.json)) throw new RecordFailure(`the record at at://${did}/${PUBLICATION}/${rkey} could not be read from ${hostOf(s)}: the server answered ${answered(r)}`)
+  return { value: r.json.value, cid: typeof r.json.cid === 'string' ? r.json.cid : undefined }
+}
+
+/** Writes the record at its key: a new one (createRecord), or over the one there (putRecord, swapping the cid read, so a
+ *  record changed in between is not written over). Answers the address the server gives. */
+export async function writePublication(s: Server, did: string, rkey: string, record: Publication, how: { create: true } | { create: false; swap?: string }): Promise<string> {
+  const body = { repo: did, collection: PUBLICATION, rkey, record, validate: false, ...(!how.create && how.swap ? { swapRecord: how.swap } : {}) }
+  const r = await call(s, how.create ? 'com.atproto.repo.createRecord' : 'com.atproto.repo.putRecord', { body })
+  if (r.status !== 200 || typeof r.json.uri !== 'string') throw new RecordFailure(`the record was not written to ${hostOf(s)}: the server answered ${answered(r)}`)
+  return r.json.uri
+}
