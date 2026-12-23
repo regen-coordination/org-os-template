@@ -270,6 +270,7 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const coll = every ? undefined : text1(a.collection, `${at}.account.collection`)
       if (coll !== undefined && !NSID.test(coll)) bad(`${at}.account.collection ${show(coll)} must be a collection id (an NSID)`)
       if (coll !== undefined && !mayDraw(coll)) bad(`${at}.account.collection ${show(coll)} is not a collection a page may draw`)
+      if (coll === 'site.standard.document' || coll === 'site.standard.publication') bad(`${at}.account.collection ${show(coll)} is read by a writing board only: kind: writing, source: { writing: { accounts: [...] } }`)
       const did = didOf(a.did, `${at}.account.did`)
       if (top.about !== did) bad(`${at}.account reads only the portal's own account: the file's about must be ${show(did)}`)
       return { account: { did, ...(coll !== undefined ? { collection: coll } : {}), limit: limitOf(a, `${at}.account`), ...(kind === 'collections' ? { subjects: a.subjects as number } : {}) } }

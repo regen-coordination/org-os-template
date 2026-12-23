@@ -32,7 +32,7 @@ import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type Accou
 export const DOCUMENT = 'site.standard.document'
 /** How long a post's description is drawn, cut to it; the tags drawn; the most bytes a well-known file, a handle's file and a
  *  post's own page may weigh; the most publications one board reads. */
-export const DESCRIPTION_MAX = 280, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
+export const DESCRIPTION_MAX = 280, TITLE_MAX = 120, NAME_MAX = 60, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
 
 /** One post as a board may draw it, once the check passed it: nothing else of its record. */
 export interface Post {
@@ -85,7 +85,9 @@ function addressOf(base: string, path: unknown): string | undefined {
 }
 /** Whether a record carries a self-label: any `labels` but an empty list of them. */
 const labelled = (v: unknown): boolean => v !== undefined && v !== null && !(isObj(v) && Array.isArray(v.values) && v.values.length === 0)
-const cut = (s: string): string => { const cs = [...s]; return cs.length > DESCRIPTION_MAX ? `${cs.slice(0, DESCRIPTION_MAX - 1).join('').trimEnd()}…` : s }
+/** Cut to `max` characters, the last an ellipsis, as other boards cut (0.4.7: a description at 280, a title at 120, a
+ *  publication's name at 60, as the Datasets board cuts its titles). */
+const cut = (s: string, max = DESCRIPTION_MAX): string => { const cs = [...s]; return cs.length > max ? `${cs.slice(0, max - 1).join('').trimEnd()}…` : s }
 function tagsOf(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined
   const tags = [...new Set(v.slice(0, 20).map(drawn).filter((t): t is string => t !== undefined && t.length <= TAG_LENGTH_MAX))].slice(0, TAGS_DRAWN)
@@ -163,7 +165,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   })
   const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
     const name = drawn(value.name), site = publicSite(value.url)
-    return name && site ? { uri, did, url: keptAddress(site.href), name, labelled: labelled(value.labels) } : undefined
+    return name && site ? { uri, did, url: keptAddress(site.href), name: cut(name, NAME_MAX), labelled: labelled(value.labels) } : undefined
   }
   const publication = (uri: string) => once(`publication ${uri}`, async (): Promise<Pub | undefined> => {
     const m = AT.exec(uri)
@@ -201,7 +203,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0 }
   const dated: { r: Listed & { did: string }; title: string; published: string }[] = []
   for (const r of found.values()) {
-    const published = when(r.value.publishedAt), title = drawn(r.value.title)
+    const published = when(r.value.publishedAt), named = drawn(r.value.title), title = named !== undefined ? cut(named, TITLE_MAX) : undefined
     if (labelled(r.value.labels)) left.labelled++
     else if (!published || Date.parse(published) > deps.now) left.undated++
     else if (!title) left.untitled++
@@ -241,17 +243,24 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     // another account than the post's counts for its name and address only, and the post is checked by its own page.
     let verified = false
     if (pub && pub.did === r.did) verified = await proven(pub)
-    else if (pagesRead < spec.limit) { pagesRead++; verified = tiesBack(await text(href, PAGE_BYTES_MAX), r.uri) }
+    // its own page vouches only as read from its canonical address: the engine's own, with no query and no fragment, so a
+    // page that echoes what it is asked cannot be made to vouch (p7C's read, S1)
+    else if (pagesRead < spec.limit && !/[?#]/.test(href)) { pagesRead++; verified = tiesBack(await text(href, PAGE_BYTES_MAX), r.uri) }
     posts.push({ ...post, verified })
   }
   return { posts, left, stopped }
 }
 
-/** Whether a page's own `<link rel="site.standard.document" href="at://…">` names the post's address. */
+/** Whether a page's own `<link rel="site.standard.document" href="at://…">` names the post's address: read in its head
+ *  only (up to `</head>` or `<body`, none where neither comes), with its comments, scripts, styles and templates taken out
+ *  first, so text a page echoes or carries for a script never counts (p7C's read, S1). */
 export function tiesBack(page: string | undefined, uri: string): boolean {
   if (page === undefined) return false
+  const end = page.search(/<\/head\s*>|<body[\s>]/i)
+  if (end < 0) return false
+  const head = page.slice(0, end).replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<(script|style|template|noscript|textarea|title)\b[\s\S]*?(<\/\1\s*>|$)/gi, '')
   const attr = (tag: string, name: string) => { const m = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag); return m ? (m[1] ?? m[2] ?? m[3] ?? '').trim() : undefined }
-  for (const [tag] of page.matchAll(/<link\b[^>]*>/gi)) {
+  for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
     const rel = attr(tag, 'rel')?.toLowerCase().split(/\s+/) ?? []
     if (rel.includes('site.standard.document') && attr(tag, 'href') === uri) return true
   }

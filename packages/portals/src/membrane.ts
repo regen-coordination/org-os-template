@@ -95,6 +95,9 @@ function publicRecord(raw: RawRecord, W: Words): WallItem | null {
   // fields only, the publisher still one the index reads
   if (raw.made === MADE) return item(record)
   if (!mayDraw(collection)) return null
+  // the show rule lists a post people wrote and its publication (0.4.0) for a Writing board, which draws them through its
+  // own rule ('a post people wrote') and its guards; no other reader draws them (p7C's read, S2)
+  if (collection === 'site.standard.document' || collection === 'site.standard.publication') return null
   if (collection === `${NETWORK}.profile`) return item({ title: nameWord(record.name) ?? member.name, text: record.description, href: record.homepage, meta: member.name })
   if (collection === 'app.certified.actor.organization') {
     const site = (Array.isArray(record.urls) ? record.urls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).find((u: unknown) => https(u))

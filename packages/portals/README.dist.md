@@ -223,18 +223,21 @@ many of the names lead to it. No starter has a writing board: a group writes the
   one, name the account that wrote it.
 - **A named account:** every document on it, each read with the publication its `site` names. A handle is read from the
   handle's own `https://<handle>/.well-known/atproto-did`.
-- **What a post shows:** its title, its description (cut), the day it was published, up to three tags, the link, the
-  publication's name (or, for a loose post whose `site` is an address, that site's host), and the account that wrote it,
+- **What a post shows:** its title (cut at 120 characters), its description (cut at 280), the day it was published, up
+  to three tags, the link, the publication's name (cut at 60) (or, for a loose post whose `site` is an address, that site's host), and the account that wrote it,
   by its handle, where the handle is verified both ways (the account's DID document names it, and the handle's own file
   names the account). Never a display name, never its contributors, never its cover picture or its text: the page links
   out to the post.
+- **Only this board draws them.** An account board may not name `site.standard.document` or
+  `site.standard.publication` as its collection, and neither is drawn by any other board.
 - **Its address** is the publication's `url`, or the loose `site`, with the post's `path` after it. A post with no path,
   an address that is not a public `https://` one, or a publication that cannot be read is left out.
 - **Verified, or marked.** A publication is verified by its site's `/.well-known/site.standard.publication` file (with
   the publication's path after it, where its address has one), read once a build: it must hold the publication's
   address. A loose post is verified by a publication of its own account at that same site, where there is one; else
-  its own page is read once, and must carry `<link rel="site.standard.document" href="at://…">` naming the post. A
-  board reads at most as many pages as it draws. A post that names a publication on another account than its own is
+  its own page is read once, and must carry `<link rel="site.standard.document" href="at://…">` naming the post, in its
+  `<head>` and outside any script, style or comment. The page is read only at the post's own address: a `path` with a
+  query (`?`) or a fragment (`#`) is not read, and the post is marked. A board reads at most as many pages as it draws. A post that names a publication on another account than its own is
   checked by its own page too: a publication's file vouches for the publication, not for posts other accounts write
   naming it. A post that passes neither is drawn with the words *not verified* beside it.
 - **Left out, counted, never named:** a post or a publication that carries a self-label (its `labels`), a post whose
