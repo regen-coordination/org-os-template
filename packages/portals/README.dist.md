@@ -323,6 +323,54 @@ these two lines into its file.
 - A members' portal draws a news board as a public one; a news board is never a members' board (`layer: member` is
   refused on it).
 
+## A Photos board
+
+A board of kind `photos` draws galleries a group made on Grain (`social.grain.gallery`, its photos and the items that put
+them in it), each named in the file by its address:
+
+```yaml
+  - kind: photos
+    source: { photos: { galleries: ["at://did:plc:…/social.grain.gallery/…"], perGallery: 12 } }
+```
+
+It names from 1 to 6 galleries, one by one, each by its at:// address with its account's DID (never a handle, never all
+of an account's galleries). `perGallery` is how many photos of each it draws, from 1 to 24, twelve where it says none.
+Galleries are drawn in the file's order, as cards. No starter has a photos board: a group writes these two lines into
+its file.
+
+- **Pictures may show people.** A public page shows a gallery only because the group's file named it: name only
+  galleries the group may show, of people who agreed to be shown.
+- **What it reads.** Each gallery's record, on its own account; that account's gallery items (at most 1,000; where it
+  holds more, the board says its photos were found among those read), kept where they name the gallery and a photo on
+  that same account, in order by their position and then by when they were made; and each photo's record, until the
+  gallery draws `perGallery`. An item that points to another account's photo is left out and counted, and that photo is
+  never read. The show rule decides, type by type, whether galleries, photos and items are read at all.
+- **What a card shows:** the gallery's title, which leads to the gallery itself
+  (`https://grain.social/profile/<did>/gallery/<key>`); its description, as plain text; the day it was made; its
+  photos in order, each with its alt text and the width and height its record gives, so the page keeps their room
+  before they load; and a line saying to see the gallery where something of it is not drawn.
+- **The alt rule.** A photo without alt text is drawn with its gallery's title as its alt text.
+- **Never its place.** A gallery's `location` and `address` are never read into the page, nor anything of a photo's
+  camera details (`social.grain.photo.exif`) or of a story (`social.grain.story`).
+- **The pictures.** Each is read from the account's own server (`com.atproto.sync.getBlob`), never from Grain's own
+  picture addresses, and carried into the build as the page's own file: a png, jpeg, webp, gif or avif, never an svg; at
+  most what its record says it weighs and never more than 1 MB. One that cannot be read, is larger, or is of another
+  kind is not drawn, and counted. The page's photos, all its photos boards together, stop at 24 MB by what their records
+  say: the rest are left out, and the build says how many. Only a build that writes files carries pictures.
+- **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery whose facets
+  mention an account; a gallery with no title, or whose date is to come or is not a date; a gallery whose title or
+  description holds a name on the names list or states an amount; a photo whose alt text holds a name on the list; a
+  photo that carries a self-label, or is not as its type says. The check reads the whole title, description and alt
+  text; a title is drawn up to 100 characters, a description and an alt text up to 1,000, cut only after the check
+  passes. The build says how many, and why, never which. A gallery that cannot be read is said by its place in the list,
+  and the rest is drawn.
+- **Time.** A board's reads together take at most a minute, each read stopped at it; past it nothing more is read, and
+  the build says how many galleries and photos were left out for it.
+- **Only this board draws them.** An account board may not name `social.grain.gallery`, `social.grain.photo` or
+  `social.grain.gallery.item` as its collection.
+- A members' portal draws a photos board as a public one; a photos board is never a members' board (`layer: member` is
+  refused on it).
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
@@ -354,7 +402,7 @@ breaks one space; what the page writes is the words as written. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases, a writing
-  board's posts, a news board's posts), a page with
+  board's posts, a news board's posts, a photos board's galleries), a page with
   `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
   without `--names`: refused before any account is read and before any board reads a record; the `--index` and
   `--leave-off` files given are opened first. An empty list is a list. The build says how many names it
