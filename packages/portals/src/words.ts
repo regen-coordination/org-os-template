@@ -159,6 +159,8 @@ export interface Words {
   recordProof: (at: string, uri: string) => string
   /** Said by `portals record --apply` with no app password in the environment: nothing was contacted. */
   notSignedIn: (variable: string) => string
+  recordElsewhere: (uri: string, other: string, ours: string) => string
+  recordMovedFrom: (other: string, ours: string) => string
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -296,12 +298,14 @@ const en: Words = {
   addressOnlyNotPublished: url => `this portal gives an address only, so a publish has nowhere to send it: the page is the group's to host at ${url}, and nothing is sent anywhere`,
   recordPlan: (plan, uri) => plan === 'create' ? 'it would create the record: a new one on the account, its address then kept in the portal\'s file as publication:'
     : plan === 'update' ? `it would update the record at ${uri}: what it holds differs from this`
-    : plan === 'again' ? `the record at ${uri} is not on the account: it would be written again at that address`
+    : plan === 'again' ? 'the account holds no record at the kept address: --apply writes it again; take publication: out of the file if the group deleted it'
     : `unchanged: the record at ${uri} already holds this, and nothing would be written`,
   recordDone: (plan, uri, file) => plan === 'create' ? `created the record at ${uri}; its address is kept in ${file} as publication:`
     : plan === 'update' ? `updated the record at ${uri}` : `wrote the record again at ${uri}`,
   recordProof: (at, uri) => `readers tie the page to its record at ${at}, which must answer ${uri} as plain text: the next public build writes that file into its folder, since the page is its domain's root`,
   notSignedIn: variable => `not signed in: ${variable} holds no app password. Make an app password for the account on its server, give it in ${variable} to this command, and run it again; nothing was contacted`,
+  recordElsewhere: (uri, other, ours) => `the record at ${uri} is for ${other}: an update would move it to ${ours}. If the portal moved there, run it with --moved; if that record is another publication of the group's, such as its blog, take publication: out of the file: one publication per site, and a portal's record is its own`,
+  recordMovedFrom: (other, ours) => `the record's address was moved from ${other} to ${ours}`,
   wellKnownElsewhere: (at, record) => `this page is not at its domain's root, so the file that ties it to its record is not in this folder: it must be served at ${at}, outside this folder, by whoever holds the domain's root, as plain text holding ${record ?? 'the record\'s at:// address, once a publish has written it'}`,
 }
 

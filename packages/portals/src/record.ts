@@ -7,7 +7,8 @@
  *  - Every call has a deadline and follows no redirect. The server is the one the account's DID document names, which the
  *    account reader has already found to be a public https address.
  *  No SDK, and no delete: a group deletes its record itself (README.dist, "The portal's record"). */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { PUBLICATION, type Publication } from './discover.ts'
 
@@ -33,8 +34,16 @@ export const tidNow = (ms: number = Date.now()): string => tid(BigInt(ms) * 1000
 export const withPublication = (text: string, uri: string): string => `${text}${text.endsWith('\n') ? '' : '\n'}publication: "${uri}"\n`
 
 /** Writes the portal's file with its record's address kept (0.4.6): the one file this module writes, the group's own,
- *  never a built page (the Hub's list of writers names it, tests/portal/v2.writers.test.ts). */
-export function keepPublication(path: string, text: string): void { writeFileSync(path, text) }
+ *  never a built page (the Hub's list of writers names it, tests/portal/v2.writers.test.ts). Written to a file beside it
+ *  and moved into place in one rename, so a stop part-way never leaves half a file; and not written at all, answering
+ *  'changed', if the file on disk is no longer the text the command read (p7C's read: an edit made meanwhile is kept). */
+export function keepPublication(path: string, read: string, next: string): 'kept' | 'changed' {
+  if (readFileSync(path, 'utf8') !== read) return 'changed'
+  const beside = join(dirname(path), `.${basename(path)}.${process.pid}.${Date.now()}.tmp`)
+  writeFileSync(beside, next, { flag: 'wx' })
+  try { renameSync(beside, path) } catch (e) { try { unlinkSync(beside) } catch { /* the first error is the one said */ } throw e }
+  return 'kept'
+}
 
 /** Two records the same, whatever order their keys come in. */
 export const sameRecord = (a: unknown, b: unknown): boolean => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)))

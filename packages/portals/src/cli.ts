@@ -5,7 +5,7 @@
  *                                                                     for a path under a host (0.4.5): no _headers, robots.txt or portal.html
  *    tile <build folder> --out <empty folder> --name <name> [--description <text>]
  *    publish <name> --dry-run [--repo <folder>]                       says the record a publish would write; writes nothing
- *    record <name> [--apply] [--repo <folder>] [--names <file>]       the portal's record on its account (0.4.6): shows it, the
+ *    record <name> [--apply] [--moved] [--repo <folder>] [--names <file>]the portal's record on its account (0.4.6): shows it, the
  *                                                                     account, the server, and whether it creates or updates;
  *                                                                     --apply signs in (ATPROTO_APP_PASSWORD) and sends it
  *  A build draws only a wall in one of the six looks: the Hub's own skins are drawn by the Hub. A page that draws notes is
@@ -27,7 +27,7 @@ import { writeThroughGate } from './gateWrite.ts'
 import { GateRefusal, notTextLine } from './gate.ts'
 import { listFiles, wellKnownElsewhereOf, wellKnownOf } from './site.ts'
 import { finderOf, namesCheckedLine, pageCheckOf, readNames, titleRuleOf, type PeopleFile } from './names.ts'
-import { accountReader, type ReaderDeps } from './reader.ts'
+import { accountReader, DID_DOC_MAX_BYTES, didDocUrl, type ReaderDeps } from './reader.ts'
 import { openIndex } from './sources/index.ts'
 import { readLeaveOff } from './leaveOff.ts'
 import { CONTAINMENT, parseTileArgs, writeTile } from './tile/command.ts'
@@ -40,7 +40,7 @@ export const USAGE = `usage: portals new <name> --starter <group|project|network
        portals build <name> --out <empty folder> [--names <file>] [--preview] [--repo <folder>] [--index <folder>] [--leave-off <file>] [--under-path]
        portals tile <build folder> --out <empty folder> --name <name> [--description <text>]
        portals publish <name> --dry-run [--repo <folder>] [--names <file>]
-       portals record <name> [--apply] [--repo <folder>] [--names <file>]`
+       portals record <name> [--apply] [--moved] [--repo <folder>] [--names <file>]`
 
 /** What the command writes to: its two streams, the folder it was run in, and, for tests, how the reader connects. */
 /** `env`: where `portals record --apply` reads its app password (0.4.6); the command hands it process.env. */
@@ -207,9 +207,9 @@ const HANDLE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-
  *  refused on itself first, the record's text through the names list next, the password asked for next: nothing is
  *  contacted before all three pass. Then the account is read (its DID document, its profile) and the kept record, if any. */
 async function recordCommand(rest: string[], io: Io): Promise<void> {
-  const f = flags(rest, { apply: 'switch', repo: 'value', names: 'value' })
+  const f = flags(rest, { apply: 'switch', moved: 'switch', repo: 'value', names: 'value' })
   if (f.name === undefined) refuse('record needs a portal name: the file portals/<name>.yaml')
-  const apply = f.on.has('apply'), repo = resolve(io.cwd, f.v.repo ?? '.')
+  const apply = f.on.has('apply'), moved = f.on.has('moved'), repo = resolve(io.cwd, f.v.repo ?? '.')
   const { rel, text } = readPortalText(repo, f.name!)
   const wall = parseWallConfig(text, f.name!, rel), W = wordsOf(wall.lang)
   // (b) on the file alone
@@ -237,6 +237,13 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
   }
   const at = await reader.resolveDid(did, guard)
   if ('problem' in at) throw new Error(`account ${did}: ${at.problem}`)
+  // a handle counts only where the DID it names names it back (alsoKnownAs), the protocol's own two-way check (p7C's
+  // read, H): refused before any sign-in, so the password never goes to a server a handle's file alone chose
+  if (did !== about) {
+    const doc = await reader.json(didDocUrl(did)!, guard, { maxBytes: DID_DOC_MAX_BYTES })
+    const aka = 'json' in doc && typeof doc.json === 'object' && doc.json !== null && Array.isArray((doc.json as { alsoKnownAs?: unknown }).alsoKnownAs) ? (doc.json as { alsoKnownAs: unknown[] }).alsoKnownAs : []
+    if (!aka.some(a => typeof a === 'string' && a.toLowerCase() === `at://${about!.toLowerCase()}`)) throw new Error(`${wall.file}: the handle ${about} names ${did}, but that DID's document does not name ${about} back: give the account's DID in about: instead`)
+  }
   // which profile names the page, as its build and the publish dry run read it (0.4.3)
   const rule = people ? titleRuleOf(people) : undefined
   const kind = await profileKindOf(did, { fetch: io.fetch ?? fetch, reader: accountReader(io.reader ?? {}), words: W, nameOk: t => !statesAmount(t) && (!rule || rule(t)) })
@@ -258,6 +265,12 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
     const plan = rkey === undefined ? 'create' as const : current === null ? 'again' as const : sameAsOurs(current.value, record) ? 'unchanged' as const : 'update' as const
     const sent: Record<string, unknown> = current !== null ? updated(current.value, record) : { ...record }
     const kept = current !== null ? keptFields(current.value) : []
+    // the record there may be for another address, such as the group's blog (p7D's F3): the engine cannot know which was
+    // meant, so an update that would move it is refused without --moved
+    const ours = keptAddress(wall.publish!.url)
+    const readUrl = current !== null ? (current.value as { url?: unknown }).url : undefined
+    const other = current === null ? ours : (() => { try { return typeof readUrl === 'string' && /^https:\/\//i.test(readUrl.trim()) ? keptAddress(readUrl.trim()) : null } catch { return null } })()
+    const elsewhere = other !== ours, otherSaid = other ?? 'an address that is not a web address'
     io.out(`account: ${did}${about !== did ? ` (${about})` : ''}`)
     io.out(`server: ${at.pds}, as the account's DID document names it`)
     io.out(W.recordPlan(plan, wall.publication))
@@ -265,16 +278,19 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
     io.out(JSON.stringify(sent, null, 2))
     io.out(W.listing(kind === 'ordinary', record.preferences.showInDiscover))
     if (kept.length > 0) io.out(`kept as the record holds them, which this engine does not make: ${kept.join(', ')}`)
+    if (elsewhere && !apply) io.out(W.recordElsewhere(wall.publication!, otherSaid, ours))
     const place = wellKnownPlace(wall.publish!.url)
     if (!apply) {
-      io.out(`nothing is sent: portals record ${f.name} --apply signs in with the app password in ${APP_PASSWORD} and sends it`)
+      io.out(`nothing is written: portals record ${f.name} --apply signs in with the app password in ${APP_PASSWORD} and writes it`)
       if (!place.root) io.out(W.wellKnownElsewhere(place.at, wall.publication))
       return
     }
     if (plan === 'unchanged') return
+    if (elsewhere && !moved) throw new RecordFailure(`${W.recordElsewhere(wall.publication!, otherSaid, ours)}: nothing is written`)
     const key = rkey ?? tidNow(io.now ? Date.parse(io.now()) : undefined)
     const uri = `at://${did}/${PUBLICATION}/${key}`
-    // the file must take the address before anything is written, so that a record is never made that the file cannot keep
+    // before anything is written: the file is checked to take the address at its end (it is written only after the record
+    // is made, below), so that a record is never made that the file could not keep
     const next = plan === 'create' ? withPublication(text, uri) : undefined
     if (next !== undefined) { let back: WallConfig | undefined; try { back = parseWallConfig(next, f.name!, rel) } catch { /* said below */ } if (back?.publication !== uri) throw new Error(`${wall.file} cannot keep the record's address at its end (publication: on a line of its own), so nothing is written: write the file as a block of keys, one a line`) }
     const session = await signIn(server, about!, password!)
@@ -284,16 +300,23 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
       const wrote = await writePublication(server, did, key, sent, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
       if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
       if (next !== undefined) {
-        try { keepPublication(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+        let wroteFile: 'kept' | 'changed'
+        try { wroteFile = keepPublication(join(repo, rel), text, next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+        if (wroteFile === 'changed') throw new RecordFailure(`created the record at ${uri}, but ${rel} changed since it was read, so it is left as it is: add publication: "${uri}" to its end yourself, so that the next run updates this record`)
       }
       // (e) read back, and compared with the whole record sent
       const back = await readPublication(server, did, key)
       if (back === null || !sameRecord(back.value, sent)) throw new RecordFailure(`read back: the server at ${new URL(at.pds).host} does not hold the record as it was sent${back === null ? ' (it answers none at that address)' : ''}, so the write is not proven. Run portals record ${f.name} to see what it holds`)
+    } catch (e) {
+      // a create that failed after sign-in may still have been made (an answer lost): say the address tried (p7C's W2)
+      if (plan === 'create' && !(e instanceof Error && e.message.includes(uri))) throw new RecordFailure(`${e instanceof Error ? e.message : String(e)}. The record was being created at ${uri}: look at the account for it before running this again, so that it is not made twice`)
+      throw e
     } finally {
       const notClosed = await signOut(server)
       if (notClosed) io.err(notClosed)
     }
     io.out(W.recordDone(plan, uri, rel))
+    if (elsewhere) io.out(W.recordMovedFrom(otherSaid, ours))
     io.out('read back: the server holds the record as it was sent')
     // (g) where the proof file must answer; the group's site is not fetched
     io.out(place.root ? W.recordProof(place.at, uri) : W.wellKnownElsewhere(place.at, uri))

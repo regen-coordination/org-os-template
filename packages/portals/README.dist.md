@@ -129,19 +129,25 @@ ATPROTO_APP_PASSWORD=<an app password> npx portals record our-page --apply
 
 With no flag it only shows: the record, the account it goes to (the file's `about:`, a DID or a handle), the server
 that account's DID document names, and whether it would create a record or update the one the file keeps. Nothing is
-sent. With `--apply` it signs in and writes:
+written. A handle counts only where the DID it names names it back in its DID document; otherwise give the DID. Run it
+without `--apply` first, and read its `account:` and `server:` lines: they say where the password would go. With
+`--apply` it signs in and writes:
 
 - **The password** is an app password made for the account on its server, never the account's own. It is read from
   `ATPROTO_APP_PASSWORD` only, never from the file, and never printed. Without it the command says it is not signed in,
   and contacts nothing.
 - **The first write** makes a new record and adds its address to the end of the file, as
   `publication: "at://<the account's DID>/site.standard.publication/<key>"`. Keep that line: it is how the next run
-  finds the same record. Nothing else in the file changes.
+  finds the same record. Nothing else in the file changes, and the file is written only if it has not changed since
+  the command read it; otherwise the command says the address for you to add. If the write fails after sign-in, the
+  command names the address it tried: look at the account before running it again.
 - **Later writes** read the record first, and write only when what the engine makes of it differs (its `url`, `name`,
   `description` and `preferences.showInDiscover`); otherwise they say it is unchanged. Everything else a record holds,
   such as an `icon` or a `basicTheme` a writing tool gave it, is kept as it is, and the command names those fields. A
   description is taken out only where the file gives none. A kept address on another account than the one signed in,
   or one holding a record that is not a publication, is refused.
+- **One publication per site:** a portal's record is its own, never the blog's. Where the record at the kept address
+  names another address, an update is refused unless `--moved` says the portal moved there.
 - **The session** is closed when the command is done, written or not.
 - **After a write** the record is read back from the server; a difference is a failure, said as one. The command then
   says where readers ask for the file that ties the page to the record (above): at a domain's root, the next public

@@ -18,7 +18,10 @@ sent it.
   at its end; later writes update the record at that key only when what the engine makes of it differs (it is read
   first, and swapped), and say `unchanged` otherwise. An update replaces only `url`, `name`, `description` and
   `preferences.showInDiscover`: every other field a record holds (an icon, a theme, labels, other preferences) is kept
-  and named. Every write is read back and compared, and the session is closed after it.
+  and named. Every write is read back and compared, and the session is closed after it. One publication per site: an
+  update whose record names another address than the file's (the group's blog, a copied file) is refused unless
+  `--moved`. A handle in `about:` counts only where its DID names it back. The file takes the address by a rename,
+  and only if it has not changed since it was read; a first write that fails after sign-in names the address tried.
 - **Refused before anything is sent:** a members' portal, a page built as a preview only, a file with no `publish.url` or
   no account in `about:`, a record the names list refuses, and a kept address on another account. With no app password,
   it says it is not signed in and contacts nothing.
