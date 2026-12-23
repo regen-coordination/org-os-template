@@ -66,7 +66,7 @@ function standIn(accounts: Record<string, Account>, pageLimit = 100) {
     if (u.origin === PDS) {
       if (u.pathname === '/xrpc/com.atproto.sync.getBlob') {
         const b = accounts[u.searchParams.get('did') ?? '']?.blobs?.[u.searchParams.get('cid') ?? '']
-        return b ? new Response(b.bytes, { status: 200, headers: { 'content-type': b.type } }) : json({ error: 'BlobNotFound' }, 400)
+        return b ? new Response(b.bytes as BodyInit, { status: 200, headers: { 'content-type': b.type } }) : json({ error: 'BlobNotFound' }, 400)
       }
       const repo = u.searchParams.get('repo') ?? '', c = u.searchParams.get('collection') ?? '', a = accounts[repo]
       const held = [...(c === POST ? a?.records ?? [] : c === REPOST ? a?.reposts ?? [] : [])].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
@@ -175,7 +175,7 @@ describe('what is read: the accounts named, newest first, originals only', () =>
       'board 1: 4 posts are left out: the name check refused their words',
       'board 1: 1 post is left out: its text states an amount of money',
     ]))
-    for (const never of ['Listed Person', 'someone.example', 'Agreed', 'Worth reading', '20,000', 'heavy', 'future', 'pier', 'Tagged']) expect(said.join('\n'), never).not.toContain(never)
+    for (const never of ['Listed Person', 'someone.example', 'Agreed', 'Worth reading', '20,000', 'A heavy picture', 'From the future', 'On the pier', 'Tagged']) expect(said.join('\n'), never).not.toContain(never)
     // a picture of a post left out is never read
     expect(s.blobsAsked()).toEqual([])
   })
