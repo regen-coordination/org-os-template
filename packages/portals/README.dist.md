@@ -297,7 +297,8 @@ these two lines into its file.
   picture as sRGB. JPEG, PNG, WebP and GIF are cleaned by their own structure; an AVIF, or a picture that is not
   what it says it is, is not copied, and is counted as not kept; one of the group's own is not carried, its item drawn
   with its caption, and the build line names its file. A News picture is read within the board's minute,
-  like every other read of the board.
+  like every other read of the board. The cleaner is exported as `@org-os/portals/pictureClean`. Known: an SVG the group keeps is
+  carried as the group wrote it; its own metadata and anything inside it are the group's to check.
 - **No counts.** Likes, reposts and replies to a post live on other accounts and need an index to count: a card shows
   none of them.
 - **Not for people who are not signed in.** An account's profile is read before its posts. Where it carries the label

@@ -88,11 +88,19 @@ describe('publishPortal', () => {
     const { d, lines } = deps()
     await publishPortal({ ...base(inst), dryRun: true }, d)
     expect(lines.filter(l => l.includes('not read by the names check')), 'nothing unread, nothing said').toEqual([])
-    writeFileSync(join(inst.dir, 'share.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0xff, 0xfe]))
+    // a real picture (0.4.8): the share picture is carried cleaned, so bytes that are no picture would not be carried at all
+    const be32 = (n: number) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]
+    const chunk = (type: string, body: number[]) => [...be32(body.length), ...Buffer.from(type, 'latin1'), ...body, 0, 0, 0, 0]
+    writeFileSync(join(inst.dir, 'share.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunk('IHDR', [...be32(1), ...be32(1), 8, 2, 0, 0, 0]), ...chunk('IDAT', [7]), ...chunk('IEND', [])]))
     const pictured = parsePortalConfig(`${YAML('  members:\n    publish: true')}og_image: share.png\n`, 'test'), more = deps()
     const app = fakeApp(); writeFileSync(join(app, 'index.html'), '<html><head></head><body><div id="root"></div></body></html>')
     await publishPortal({ ...base(inst), config: pictured, appDist: app, dryRun: true }, more.d)
     expect(more.lines).toContain(notTextLine(1))
+    // one the cleaner cannot take apart is not carried, and publish says it by its file name
+    writeFileSync(join(inst.dir, 'share.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0xff, 0xfe]))
+    const junk = deps(), app2 = fakeApp(); writeFileSync(join(app2, 'index.html'), '<html><head></head><body><div id="root"></div></body></html>')
+    await publishPortal({ ...base(inst), config: pictured, appDist: app2, dryRun: true }, junk.d)
+    expect(junk.lines.some(l => /^share\.png is not carried: /.test(l))).toBe(true)
   })
   it('says where the built site is, and that it is to be deleted', async () => {
     const inst = (instance = makePortalInstance(vendor.dir))

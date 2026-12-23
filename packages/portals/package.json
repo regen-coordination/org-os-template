@@ -31,6 +31,7 @@
     "./arrangement": "./src/arrangement.ts",
     "./new": "./src/new.ts",
     "./names": "./src/names.ts",
+    "./pictureClean": "./src/pictureClean.ts",
     "./wall": "./src/wall.ts",
     "./leaveOff": "./src/leaveOff.ts",
     "./build": "./src/build.ts",

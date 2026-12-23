@@ -18,6 +18,7 @@ import { buildSite, type SiteWriter } from '@org-os/portals/build'
 import { keptAddress } from '@org-os/portals/discover'
 import { engineWriter, gateSet, HEADERS, listFiles, memoryFolder, ROBOTS, shippedOf, wellKnownOf, writeHead, type Folder, type SiteHead } from '@org-os/portals/site'
 import { isLook } from '@org-os/portals/look'
+import { cleanPicture } from '@org-os/portals/pictureClean'
 import { entriesHitOf, entriesSaid, pagePlacesOf, placesSaid, type PeopleFile } from '@org-os/portals/names'
 import type { IndexReader, WallDeps } from './v2/wall.ts'
 import { ACCOUNT_READER } from './v2/accountReader.ts'
@@ -46,12 +47,25 @@ export function prerenderPortal(model: PortalModel, now: Date): string {
 /** A preview is a public-shaped build that is never public: the members' headers and robots (not cached, not indexed),
  *  and the public middleware (no login). `body`, when given, is the prerendered page, put into the app's empty root;
  *  `check` reads the finished `portal.html` before anything is written, and throws to refuse it. */
-export function assembleSite(opts: { json: string; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string; scriptless?: boolean; /** Plain static files: no Function beside the site. */ static?: boolean }): string[] {
+/** What a built page carries of a picture the group keeps (0.4.8, p7D "THE HUB'S OWN PICTURES, RULED"): the engine's own
+ *  cleaner takes out what it says about where, when, how and by whom it was made; undefined where it cannot be taken apart,
+ *  and then the picture is not carried and the build says it by its file name. An SVG is not a picture this reads. */
+const RASTER: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
+const cleanedOf = (file: string): Uint8Array | undefined => {
+  const kind = RASTER[extname(file).slice(1).toLowerCase()]
+  return kind ? cleanPicture(new Uint8Array(readFileSync(file)), kind) : undefined
+}
+const notCarried = (file: string, kinds: string) => `${file} is not carried: it cannot be cleaned of what it says about where, when and how it was made (${kinds} can, written as its kind is)`
+
+export function assembleSite(opts: { json: string; /** A line for the builder: a picture that is not carried (0.4.8). */ say?: (line: string) => void; audience: Audience; preview?: boolean; appDist: string; out: string; realm: string; head?: SiteHead; body?: string; check?: (html: string) => void; profile?: string; scriptless?: boolean; /** Plain static files: no Function beside the site. */ static?: boolean }): string[] {
   const { json, audience, appDist, out, realm, head, body } = opts
   const kept = opts.preview ? 'members' : audience
   if (!existsSync(join(appDist, 'index.html'))) throw new Error('the app is not built: run `npm run build` in packages/admin')
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`the out dir is not empty: ${out}`)
-  const ogName = head?.ogImage ? `og${extname(head.ogImage).toLowerCase()}` : undefined
+  // the share picture, cleaned before the page names it: one that cannot be cleaned is not carried and the page names none
+  const share = head?.ogImage ? cleanedOf(head.ogImage) : undefined
+  if (head?.ogImage && !share) opts.say?.(notCarried(basename(head.ogImage), 'a png or jpeg'))
+  const ogName = head?.ogImage && share ? `og${extname(head.ogImage).toLowerCase()}` : undefined
   let page = readFileSync(join(appDist, 'index.html'), 'utf8')
   // `scriptless`: a page drawn whole on the server and served as plain HTML (a wall): the app's scripts are left out
   if (opts.scriptless) page = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>\s*/g, '')
@@ -70,10 +84,10 @@ export function assembleSite(opts: { json: string; audience: Audience; preview?:
   mkdirSync(out, { recursive: true })
   mkdirSync(join(out, 'site'), { recursive: true })
   if (existsSync(join(appDist, 'assets'))) cpSync(join(appDist, 'assets'), join(out, 'site', 'assets'), { recursive: true })
-  if (head?.mark || head?.ogImage) mkdirSync(join(out, 'site', 'assets'), { recursive: true })
+  if (head?.mark || share) mkdirSync(join(out, 'site', 'assets'), { recursive: true })
   // their bytes, written as files of the build: never a link copied (swarm A1 F5)
   if (head?.mark) writeFileSync(join(out, 'site', 'assets', 'mark.svg'), readFileSync(head.mark))
-  if (head?.ogImage && ogName) writeFileSync(join(out, 'site', 'assets', ogName), readFileSync(head.ogImage))
+  if (share && ogName) writeFileSync(join(out, 'site', 'assets', ogName), share)
   put('site/portal.html', page)
   put('site/api/portal.json', json)
   put('site/_headers', HEADERS[kept])
@@ -93,9 +107,11 @@ function resolvedConfig(repo: string, portal: string | PortalConfig | undefined)
 
 /** The instance's own look, beside the page at the addresses its skin names (org-os 0.7.1's house seam): the skin with
  *  its themes' CSS at `/instance-skin.css`, every image in `house/` at `/instance-assets/<file>`, and the page linking
- *  the skin last in its head. Copied as the instance keeps them. None of it without `house/skin.css`. */
-export function addInstanceLook(repo: string, out: string): void {
-  if (!existsSync(join(repo, INSTANCE_SKIN_FILE))) return
+ *  the skin last in its head. A png, webp or jpg is carried cleaned of its metadata, and one that cannot be cleaned is not
+ *  carried (0.4.8); an SVG as the instance keeps it. None of it without `house/skin.css`. Gives the lines for the builder. */
+export function addInstanceLook(repo: string, out: string): string[] {
+  const said: string[] = []
+  if (!existsSync(join(repo, INSTANCE_SKIN_FILE))) return said
   const css = readInstanceSkin(repo)
   if (css === '') throw new Error(`${INSTANCE_SKIN_FILE} is there but cannot be read as a skin (not a file, or over the size cap)`)
   writeFileSync(join(out, 'site', INSTANCE_SKIN_PATH.slice(1)), css)
@@ -103,14 +119,18 @@ export function addInstanceLook(repo: string, out: string): void {
   for (const name of assets) {
     const asset = readInstanceAsset(repo, name)
     if (!asset) continue
+    const raster = RASTER[extname(name).slice(1)] !== undefined
+    const body = raster ? cleanedOf(join(repo, INSTANCE_ASSETS_DIR, name)) : asset.body
+    if (!body) { said.push(notCarried(`${INSTANCE_ASSETS_DIR}/${name}`, 'a png, jpeg or webp')); continue }
     const dir = join(out, 'site', INSTANCE_ASSETS_PREFIX.slice(1, -1))
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, name), asset.body)
+    writeFileSync(join(dir, name), body)
   }
   const page = join(out, 'site', 'portal.html')
   const html = readFileSync(page, 'utf8')
   if (!html.includes('</head>')) throw new Error('the built app\'s index.html has no </head> to link the instance skin from')
   writeFileSync(page, html.replace('</head>', `<link rel="stylesheet" href="${INSTANCE_SKIN_PATH}" /></head>`))
+  return said
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -212,14 +232,15 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
     writeOut(folder, opts.out)
     return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings, ...(namedFrom ? { namedFrom } : {}) }
   }
+  const carriedNot: string[] = []
   const writer: SiteWriter = {
     page: ({ json, head, body, realm }) => {
       const people = peoplePath(repo)
       if (people !== undefined && !existsSync(join(repo, people))) throw new Error('the people file named in kms.yaml (portal.people) is missing: the handle check cannot run')
       peopleFile = readPeople(repo, people)
       // the wall is the page: the app's module script would mount the first shape's portal over it
-      assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm, head, body, check, scriptless: true, ...(opts.static ? { static: true } : {}) })
-      if (wall.theme === 'instance') addInstanceLook(repo, opts.out)
+      assembleSite({ json, audience, preview: opts.preview, appDist: opts.appDist, out: opts.out, realm, head, body, check, scriptless: true, say: l => carriedNot.push(l), ...(opts.static ? { static: true } : {}) })
+      if (wall.theme === 'instance') carriedNot.push(...addInstanceLook(repo, opts.out))
       titlePage(opts.out, wall.copy.title)
     },
     check,
@@ -237,7 +258,7 @@ export async function buildWallSite(opts: { repo: string; wall: WallConfig; audi
     },
   }
   const { warnings, namedFrom } = await buildSite({ repo, wall, audience, preview: opts.preview, folder: diskFolder(opts.out), writer, fetch: opts.fetch, ...(opts.lookup ? { lookup: opts.lookup } : {}), ...(opts.today ? { today: opts.today } : {}), reader: ACCOUNT_READER, ...(opts.leaveOff ? { leaveOff: opts.leaveOff } : {}), ...(leaves && !hasPeopleFile(repo) ? {} : { names: () => titleRule(repo) }), ...(opts.static ? { static: true } : {}), ...(opts.index ? { index: opts.index } : {}), ...(opts.funding ? { funding: opts.funding } : {}) })
-  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings, ...(namedFrom ? { namedFrom } : {}) }
+  return { out: opts.out, files: listFiles(opts.out).sort(), stats: { blankedSources: 0, droppedSources: 0, droppedGroup: [] }, preview: opts.preview, config: null, warnings: [...warnings, ...carriedNot], ...(namedFrom ? { namedFrom } : {}) }
 }
 
 /** The engine's assets, as the package ships them: what the gate does not read, by hash (0.4.0, condition A). */
@@ -363,13 +384,14 @@ async function buildPortalSiteUngated(opts: { repo: string; /** The keeper's lis
     }
   }
   const realm = `${model.org.name} portal${audience === 'members' && !model.commons ? ' (members preview)' : ''}`
-  assembleSite({ json, audience, preview, appDist: opts.appDist, out: opts.out, realm, ...(head ? { head } : {}), ...(body !== undefined ? { body } : {}), ...(check ? { check } : {}), ...(profile !== undefined ? { profile } : {}) })
+  const carriedNot: string[] = []
+  assembleSite({ json, audience, preview, appDist: opts.appDist, out: opts.out, realm, say: l => carriedNot.push(l), ...(head ? { head } : {}), ...(body !== undefined ? { body } : {}), ...(check ? { check } : {}), ...(profile !== undefined ? { profile } : {}) })
   // the instance's own look beside the page; a commons portal's title is the org's name from the first byte
-  addInstanceLook(repo, opts.out)
+  carriedNot.push(...addInstanceLook(repo, opts.out))
   if (model.commons) titlePage(opts.out, model.org.name)
   if (audience === 'members' && !preview) sealMembers(opts.out)
   const files = listFiles(opts.out).sort()
   // the line-length warnings (R2) are for the builder's console: never part of the published files
-  const warnings = [...((model as { said?: string[] }).said ?? []), ...portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 })]
+  const warnings = [...((model as { said?: string[] }).said ?? []), ...portalWarnings(model, resolved?.limits ?? { lineWarnChars: 160 }), ...carriedNot]
   return { out: opts.out, files, stats, preview, config: typeof portal === 'object' ? portal : null, warnings, ...(resolved ? { names: { deny: resolved.names.deny, allow: resolved.names.allow.map(a => a.text) } } : {}) }
 }

@@ -101,6 +101,8 @@ export async function publishPortal(
   // what the names check did not read, not being text, is said on this path too (0.4.1, item 4)
   const unread = notTextLine(built.notText)
   if (unread) deps.log(unread)
+  // a picture the group keeps that the cleaner cannot take apart is not carried: said by its file name (0.4.8)
+  for (const line of built.warnings) if (/ is not carried: /.test(line)) deps.log(line)
   assertNotPreview(JSON.parse(builtSite(out).model) as { preview?: boolean }) // the built model itself
   if (audience === 'members') await tryLock(out, opts.appDist)
   const assetFile = readdirSync(join(out, 'site', 'assets')).sort()[0]

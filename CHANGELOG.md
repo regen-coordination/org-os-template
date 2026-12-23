@@ -25,6 +25,16 @@ it.
 - **The amount rule reads a post's alts, its outside link's title and its tags too,** as the names check does.
 - **ICC colour profiles are not copied** (they carry a creation date and a device); a picture is read as sRGB.
 - **Known:** the mention rule reads `bsky.app` and `at://` links only; a link to an account on another client is drawn.
+- **The cleaner is one module, `@org-os/portals/pictureClean`,** exported so the Hub cleans with it too.
+- **Known:** an SVG the group keeps (a house mark or wordmark) is carried as the group wrote it: its own metadata and
+  anything inside it are the group's to check.
+
+### The Hub (admin), with 0.4.8
+
+- **The Hub's own pictures are cleaned by the same module.** A png, webp or jpg in `house/` (the mark, a wordmark, a
+  texture) and the older publish's share picture (`og_image`) are written into a built page cleaned of their metadata;
+  one the cleaner cannot take apart is not carried (a share picture then leaves the page with no `og:image`), and the
+  build's lines, and publish's, name its file. An SVG is carried as it is.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **Every board's checks read the words as a browser shows them, and as written.** The names list and the amount
