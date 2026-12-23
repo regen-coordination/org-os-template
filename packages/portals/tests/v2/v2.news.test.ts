@@ -471,3 +471,35 @@ describe('M2: the checks read the text as it is drawn, and as written', () => {
     expect(said.join('\n')).toMatch(/amount|name/)
   })
 })
+
+/** p7D, "NEWS, p7C's READ RULED" S1: a post with more facets than the cap is left out, counted, never drawn with its tail
+ *  unread. S2: a link to another account's profile or post (bsky.app/profile/…, or an at:// address not the writing
+ *  account's) names somebody else: left out, counted, as a mention is; a link to the account's own is fine. */
+describe('S1 and S2: facets past the cap, and links to other accounts', () => {
+  const one = (text: string, o: Record<string, unknown> = {}) => standIn({ [HARBOUR]: { handle: 'harbour.example', records: [p('2026-12-09T10:00:00Z', text, o)] } })
+  it('S1: more facets than a page reads: the post is left out, counted', async () => {
+    const text = 'Tags: ' + Array.from({ length: 101 }, (_, i) => `#t${i}`).join(' ')
+    const facets = Array.from({ length: 101 }, (_, i) => facet(text, `#t${i} `.trim() === `#t${i}` ? `#t${i}` : `#t${i}`, { $type: 'app.bsky.richtext.facet#tag', tag: `t${i}` }))
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(one(text, { facets })) as never, () => null)
+    expect(got.posts).toEqual([]); expect(got.left.facets).toBe(1)
+  })
+  it.each([
+    ['a link to another account\'s profile on bsky.app', (t: string) => link(t, 'this crew', `https://bsky.app/profile/${OTHER}`)],
+    ['a link to another account\'s post on bsky.app', (t: string) => link(t, 'this crew', `https://bsky.app/profile/someone.example/post/3mabcdefghij2`)],
+    ['an at:// link to another account', (t: string) => link(t, 'this crew', `at://${OTHER}/app.bsky.feed.post/3mabcdefghij2`)],
+  ])('S2: %s: the post is left out, counted as a mention', async (_what, make) => {
+    const text = 'Go and see this crew today'
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(one(text, { facets: [make(text)] })) as never, () => null)
+    expect(got.posts).toEqual([]); expect(got.left.mention).toBe(1)
+  })
+  it('S2: an outside link card to another account\'s profile is left out too', async () => {
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(one('See them', { embed: external(`https://bsky.app/profile/${OTHER}`, 'Them') })) as never, () => null)
+    expect(got.posts).toEqual([]); expect(got.left.mention).toBe(1)
+  })
+  it('S2: a link to the account\'s own profile or post is drawn', async () => {
+    const text = 'Our own page and our post'
+    const facets = [link(text, 'Our own page', `https://bsky.app/profile/${HARBOUR}`), link(text, 'our post', 'https://bsky.app/profile/harbour.example/post/3mabcdefghij2')]
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(one(text, { facets })) as never, () => null)
+    expect(got.posts).toHaveLength(1)
+  })
+})
