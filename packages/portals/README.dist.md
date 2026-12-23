@@ -236,7 +236,7 @@ many of the names lead to it. No starter has a writing board: a group writes the
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
 - **Checked whole, then cut.** The name check and the amount rule read the whole title, description and publication
-  name, as drawn and as the record writes them, (a description by the rule for a longer text, from 0.4.8); a post they refuse is left out, never drawn cut short of the name.
+  name, as drawn and as the record writes them, (a description by the rule for a longer text, `statesAmountInText`); a post they refuse is left out, never drawn cut short of the name.
 - **Time.** A board's reads together take at most a minute, a hard stop; past it nothing more is read, and the build says how many
   posts were left out for it. The show rule decides which of the two types are read at all.
 - **Only this board draws them.** An account board may not name `site.standard.document` or
@@ -357,13 +357,24 @@ its file.
   most what its record says it weighs and never more than 1 MB. One that cannot be read, is larger, or is of another
   kind is not drawn, and counted. The page's photos, all its photos boards together, stop at 24 MB by what their records
   say: the rest are left out, and the build says how many. Only a build that writes files carries pictures.
+- **Pictures without their metadata.** A photo is cleaned as every picture a build copies is (see the News board): its
+  EXIF with its GPS tags, XMP, comments and colour profile taken out by its own structure, up to its 1 MB, and the file
+  named by the cleaned bytes. One that cannot be cleaned is not drawn, and counted.
+- **Not for people who are not signed in.** The profile of each account a gallery is on is read before anything of it,
+  by the same check the Writing and News boards use. Where it carries the label asking not to be shown to people who
+  are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's galleries is drawn, and the build
+  says so by each gallery's place in the list. An account with no profile record is read as any other: one whose
+  profile read answers that the record is not there, and whose own list of collections holds none. Any other failure to
+  read it counts as "cannot be read".
 - **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery whose facets
   mention an account; a gallery with no title, or whose date is to come or is not a date; a gallery whose title or
-  description holds a name on the names list or states an amount; a photo whose alt text holds a name on the list; a
-  photo that carries a self-label, or is not as its type says. The check reads the whole title, description and alt
-  text; a title is drawn up to 100 characters, a description and an alt text up to 1,000, cut only after the check
-  passes. The build says how many, and why, never which. A gallery that cannot be read is said by its place in the list,
-  and the rest is drawn.
+  description holds a name on the names list or states an amount; a photo whose alt text holds a name on the list or
+  states an amount; a photo that carries a self-label, or is not as its type says. The check reads the whole title,
+  description and alt text, each as drawn (whitespace made one space, turning marks taken out) and as the record writes
+  it; the amount rule reads a title as a title, and a description and an alt text by the rule for a longer text
+  (`statesAmountInText`, in overlapping windows, so a long description is read, not refused for its length). A title is
+  drawn up to 100 characters, a description and an alt text up to 1,000, cut only after the check passes. The build says
+  how many, and why, never which. A gallery that cannot be read is said by its place in the list, and the rest is drawn.
 - **Time.** A board's reads together take at most a minute, each read stopped at it; past it nothing more is read, and
   the build says how many galleries and photos were left out for it.
 - **Only this board draws them.** An account board may not name `social.grain.gallery`, `social.grain.photo` or
