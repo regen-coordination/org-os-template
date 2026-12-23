@@ -569,11 +569,13 @@ describe('a profile check the board\'s minute ran out on: nothing of the account
     if (!(u.includes('getRecord') && u.includes('app.bsky.actor.profile'))) return s.f(input)
     return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
   }) as typeof s.f })
-  it('said as the board\'s time to read ran out, not as a profile that could not be read; counted late; no post read', async () => {
+  it('said as the board\'s time to read ran out, not as a profile that could not be read; no post read, none counted', async () => {
     const s = stalled(standIn({ [HARBOUR]: CREW() })), said: string[] = []
     const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
     expect(got.posts).toEqual([])
     expect(said).toEqual(['the account named 1st is not read: the board\'s time to read ran out'])
-    expect(got.left.late).toBe(1)
+    // an account is not a post: none was read, so none is counted as left out (said once, by the account's place)
+    expect(got.left.late).toBe(0)
+    expect(newsLeftOutSaid(got.left, got.images)).toEqual([])
   }, 10_000)
 })

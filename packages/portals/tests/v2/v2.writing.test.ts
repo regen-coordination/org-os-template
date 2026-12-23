@@ -551,18 +551,21 @@ describe('a profile check the board\'s minute ran out on: nothing of the account
     if (!(u.includes('getRecord') && u.includes(encodeURIComponent(PROFILE)))) return s.f(input)
     return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
   }) as typeof s.f })
-  it('a named account: said as the board\'s time to read ran out, not as a profile that could not be read; counted late', async () => {
+  it('a named account: said as the board\'s time to read ran out, not as a profile that could not be read; no post counted', async () => {
     const s = stalled(standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES)), said: string[] = []
     const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
     expect(got.posts).toEqual([])
     expect(said).toEqual(['the account named 1st is not read: the board\'s time to read ran out'])
-    expect(got.left.late).toBe(1)
+    // an account is not a post: none was read, so none is counted as left out (said once, by the account's place)
+    expect(got.left.late).toBe(0)
+    expect(leftOutSaid(got.left)).toEqual([])
   }, 10_000)
   it('a named publication: the same', async () => {
     const s = stalled(standIn({ [PRESS]: PRESS_ACCOUNT() }, PRESS_PAGES)), said: string[] = []
     const got = await readWriting({ publications: [PRESS_PUB], limit: 12 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
     expect(got.posts).toEqual([])
     expect(said).toEqual(['the publication named 1st is not read: the board\'s time to read ran out'])
-    expect(got.left.late).toBe(1)
+    expect(got.left.late).toBe(0)
+    expect(leftOutSaid(got.left)).toEqual([])
   }, 10_000)
 })
