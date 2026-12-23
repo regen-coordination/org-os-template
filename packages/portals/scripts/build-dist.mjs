@@ -28,7 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the engine's version, written in one place, src/version.ts (0.4.5): a public page's generator line carries it too
 const VERSION = /export const VERSION = '(\d+\.\d+\.\d+)'/.exec(readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8'))?.[1];
 if (!VERSION) throw new Error('portals dist: src/version.ts holds no version');
-// each companion at the version the engine asks for it by: the show rule at 0.5.0 since the engine's 0.4.8 (a page may draw
+// each companion at the version the engine asks for it by: the show rule at 0.5.0 since the engine's 0.4.8 (a page may draw a group's galleries, which the Photos board draws since 0.4.9, and
 // a group's own posts, which the News board draws; 0.4.0 since 0.4.7, a standard.site document, which the Writing board draws; 0.3.0 since 0.4.4, its leave-off rule reading a host's trailing
 // dot as the same host; 0.2.1 since 0.4.2, the amount check without what cannot be seen; 0.2.0 since 0.4.0, the one
 // matcher), the core still at its published 0.1.0
