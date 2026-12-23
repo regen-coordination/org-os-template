@@ -383,6 +383,49 @@ its file.
 - A members' portal draws a photos board as a public one; a photos board is never a members' board (`layer: member` is
   refused on it).
 
+## A Books board
+
+A board of kind `books` draws the books a group keeps on Bookhive (`buzz.bookhive.book`), read from the portal's own
+account: the one its file's `about:` names, which must be a DID. It never reads another account's books.
+
+```yaml
+  - kind: books
+    source: { books: { limit: 20, status: [finished, reading] } }
+```
+
+`limit` is how many books it draws, from 1 to 50, twenty where it says none. `status`, where given, is the statuses it
+draws, of `finished`, `reading` and `wantToRead`; where it says none, any but an abandoned book. Its heading is
+"Reading" where the file gives none. Books are drawn as cards. No starter has a books board: a group writes these two
+lines into its file.
+
+- **What it reads.** First the account's profile, by the same check the Writing, News and Photos boards use: where it
+  carries the label asking not to be shown to people who are not signed in (`!no-unauthenticated`), or cannot be read,
+  nothing is drawn, and the build says so; an account with no profile record is read as any other. Then the account's
+  books (at most 1,000; where it holds more, the board says the newest of those read are drawn), the newest by when each
+  was added (`createdAt`) first, up to `limit`. The show rule decides whether books are read at all. Fields a record
+  carries that its type does not declare are passed over.
+- **What a card shows:** the title, which leads to the book on Bookhive (`https://bookhive.buzz/books/<id>`) only where
+  its id is short and plain (letters, digits, `_` and `-`, at most 64); its authors, as "A, B and C"; its status as one
+  word (Read, Reading, To read); and its cover, beside the title.
+- **Never its reader's own.** A book's `stars`, `review`, `owned`, `startedAt`, `finishedAt`, `bookProgress` and
+  `identifiers` are never read into the page.
+- **The cover.** Read from the account's own server (`com.atproto.sync.getBlob`), never from another picture address,
+  and carried into the build as the page's own file: a png or jpeg only, at most what its record says it weighs and never
+  more than 1 MB, and only where it is the kind its record says. It is cleaned of its metadata as every picture a build
+  copies is. One that cannot be read, is larger, is of another kind or cannot be cleaned is not drawn, and counted: the
+  book is drawn without it. The covers count toward the page's 24 MB of pictures, with its photos boards'. Only a build
+  that writes files carries pictures.
+- **Left out, counted, never named:** a book marked abandoned (always); a book whose status the file's `status` does
+  not list; a book with no title, authors or Bookhive id; a book that carries a self-label; a book whose title or authors
+  hold a name on the names list (an author's name is the book's citation, and the list still applies) or state an
+  amount. The check reads the whole title and authors, each as drawn and as the record writes it; a title is drawn up to
+  120 characters, cut only after the check passes. The build says how many, and why, never which.
+- **Time.** A board's reads together take at most a minute, a cover's too, each read stopped at it; past it nothing
+  more is read, and the build says how many covers were not drawn for it.
+- **Only this board draws them.** An account board may not name `buzz.bookhive.book` as its collection.
+- A members' portal draws a books board as a public one; a books board is never a members' board (`layer: member` is
+  refused on it).
+
 ## In a browser
 
 `@org-os/portals/browser` reads a portal file, draws its page and makes the files `portals build` writes, in a browser and
@@ -414,7 +457,7 @@ breaks one space; what the page writes is the words as written. It refuses:
 
 - a page with a board that draws words somebody wrote (an account's, the index's, a library's, the certified record's or
   the shelves' notes and records, a calendar's events, co-fund's calls and pools, a repository's releases, a writing
-  board's posts, a news board's posts, a photos board's galleries), a page with
+  board's posts, a news board's posts, a photos board's galleries, a books board's books), a page with
   `opening: reads` (it counts the index), or a file whose own `shelves` hold notes, built
   without `--names`: refused before any account is read and before any board reads a record; the `--index` and
   `--leave-off` files given are opened first. An empty list is a list. The build says how many names it

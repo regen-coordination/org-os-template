@@ -46,6 +46,28 @@ draw the three; the engine asks it for each before reading it and admits nothing
 - **Members' portals** read it as a public board; `layer: member` is refused on it. The README says that pictures may
   show people, and that a public page shows a gallery only because the group's file named it.
 
+A Books board: a group's own books on Bookhive, `buzz.bookhive.book`, read from the portal's own account only. The show
+rule at ^0.5.0 admits the type; the engine asks it before reading.
+
+- **`kind: books`** reads `source: { books: { limit, status } }`: `limit` from 1 to 50, twenty by default; `status`, where
+  given, a list of `finished`, `reading` and `wantToRead`. The source names no account: it is the one the file's `about:`
+  names, which must be a DID. Drawn as cards, headed *Reading* where the file gives no heading. No starter has one.
+- **Read:** the account's profile first (the same check as every board); then its books, up to 1,000 records, the
+  newest by `createdAt` first, up to `limit`. Records are read leniently: fields the type does not declare are passed
+  over. One minute over the board's reads, the covers' too, each read stopped at it.
+- **A card shows** the title, the authors (the record's tab-separated string as "A, B and C"), the status as one word
+  (*Read*, *Reading*, *To read*), the cover, and a link to the book on bookhive.buzz only where its id is a short safe
+  one. Never `stars`, `review`, `owned`, `startedAt`, `finishedAt`, `bookProgress` or `identifiers`.
+- **The cover** is read by `com.atproto.sync.getBlob` from the account's own server, never a CDN: a png or jpeg, at most
+  what its record says and never past 1 MB, kept only where it is the kind its record says, cleaned of its metadata as
+  every picture a build copies, and carried as the page's own file. It shares the page's 24 MB with the photos boards.
+  One that cannot be read, is larger or cannot be cleaned is not drawn, and counted; the book is kept.
+- **Left out, counted by why, never named:** a book marked abandoned (always), one whose status the file does not list,
+  one with no title, authors or Bookhive id, one with a self-label, and one whose whole title or authors hold a name on
+  the names list or state an amount, read as drawn and as written, before the title is cut at 120 characters. A build
+  without a names list is refused.
+- **Members' portals** read it as a public board; `layer: member` is refused on it.
+
 ### The portals engine 0.4.8
 
 A News board: a group's own short posts, `app.bsky.feed.post`, read from the accounts its file names. It asks for the
