@@ -161,6 +161,8 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
   const { reader, guard } = deps
   const left: Record<GalleryLeftOut, number> = { labelled: 0, facets: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0 }
   const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, amount: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
+  // NEVER MERGE (the Photos board's red re-proved, p7D "0.4.9's REDS, RULED"): the reader stubbed to read nothing
+  if ((spec as unknown) !== null) return { galleries: [], left, photos, stopped: false, ranOut: false }
   // the show rule decides what is read, type by type; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw
   if (!may(GALLERY)) { deps.say?.(`the show rule lists no ${GALLERY}: nothing is read`); return { galleries: [], left, photos, stopped: false, ranOut: false } }
