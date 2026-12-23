@@ -67,7 +67,7 @@ export interface Gallery {
   seeGallery?: true
 }
 /** Why a gallery is left out, each counted. */
-export type GalleryLeftOut = 'labelled' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount' | 'late'
+export type GalleryLeftOut = 'labelled' | 'mention' | 'undated' | 'untitled' | 'named' | 'amount'
 /** Why a photo of a gallery drawn is left out, or not drawn, each counted. */
 export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'amount' | 'unread' | 'unkept' | 'noPictures' | 'stop' | 'late'
 /** What one board read: the galleries it draws, in the file's order, what it left out, and whether an account held more
@@ -130,7 +130,6 @@ export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: 
   if (left.untitled) out.push(galleriesSaid(left.untitled, 'it has no title', 'they have no title'))
   if (left.named) out.push(galleriesSaid(left.named, 'the name check refused its words', 'the name check refused their words'))
   if (left.amount) out.push(galleriesSaid(left.amount, 'its title or description states an amount of money', 'their title or description states an amount of money'))
-  if (left.late) out.push(galleriesSaid(left.late, LATE_SAID, LATE_SAID))
   if (photos.elsewhere) out.push(photosSaid(photos.elsewhere, 'it is on another account', 'they are on another account'))
   if (photos.labelled) out.push(photosSaid(photos.labelled, 'it carries a self-label', 'they carry a self-label'))
   if (photos.named) out.push(photosSaid(photos.named, 'the name check refused its alt text', 'the name check refused their alt text'))
@@ -150,7 +149,7 @@ type Listed = { uri: string; value: Record<string, unknown> }
  *  them (`raw`, M2). */
 export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, raw: PhotosRaw) => 'named' | 'amount' | null): Promise<Photos> {
   const { reader, guard } = deps
-  const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0, late: 0 }
+  const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0 }
   const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, amount: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
   // the show rule decides what is read, type by type; the engine names no type past it
   const may = deps.mayDraw ?? mayDraw
@@ -220,19 +219,19 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
   let stopped = false
   for (const [i, uri] of spec.galleries.entries()) {
     const place = `the gallery named ${ordinal(i + 1)}`
-    if (late()) { left.late++; deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
+    if (late()) { deps.say?.(`${place} is not read: ${LATE_SAID}`); continue }
     const m = ADDRESS.exec(uri)
     if (!m || m[2] !== GALLERY || !TID.test(m[3]!)) { deps.say?.(`${place} is not read: it is not a gallery's at:// address`); continue }
     const did = m[1]!, rkey = m[3]!
     const account = await opened(did)
-    if ('problem' in account) { if (account.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(account.problem)}`); continue }
+    if ('problem' in account) { deps.say?.(`${place} is not read: ${account.problem === TIME_OUT ? LATE_SAID : toldProblem(account.problem)}`); continue }
     // M1: a profile that asks not to be shown to people who are not signed in, or that cannot be read, gives none of the
     // account's galleries; only no profile at all is no such ask
     const barred = await profileOf(did, account.pds)
-    // 'late' (0.4.9): nothing of the account drawn, said as late in the module's words, counted late
-    if (barred) { if (barred === 'late') left.late++; deps.say?.(`${place} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
+    // 'late' (0.4.9): nothing of the account drawn, said once as late in the module's words, never counted (p7D, choice 5)
+    if (barred) { deps.say?.(`${place} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
     const got = await record(did, GALLERY, rkey)
-    if ('problem' in got) { if (got.problem === TIME_OUT) left.late++; deps.say?.(`${place} is not read: ${toldProblem(got.problem)}`); continue }
+    if ('problem' in got) { deps.say?.(`${place} is not read: ${got.problem === TIME_OUT ? LATE_SAID : toldProblem(got.problem)}`); continue }
     // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read
     const v = got.value
     if (labelled(v.labels)) { left.labelled++; continue }
