@@ -571,3 +571,43 @@ describe('M2: the checks read each text as drawn and as written', () => {
     expect(said).toContain('board 1: 1 gallery is left out: the name check refused its words')
   })
 })
+
+/** p7D, "FOUR RULINGS" (C) and "THREE LEADS ON 0.4.8": the amount rule on Photos reads a gallery's description in windows
+ *  (statesAmountInText: a long description is not an amount by its length alone; the title keeps statesAmount), and each
+ *  photo's alt: an amount in an alt leaves that photo out, counted, as a name in an alt does. */
+describe('the amount rule: the description in windows, and each alt', () => {
+  it('a 2,000-character description with no amount: the gallery is drawn, its description cut', async () => {
+    const long = Array.from({ length: 80 }, (_, i) => `The pools at low tide, hour ${i % 9}.`).join(' ').slice(0, 2000)
+    expect(long.length).toBe(2000)
+    const w = new World(), g = w.gallery(GROUP, 'Low tide', { description: long })
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'Pools' }).uri, 0)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b!.items.map(i => i.title)).toEqual(['Low tide'])
+    expect([...b!.items[0]!.text!].length).toBe(DESCRIPTION_MAX)
+    expect(said.join('\n')).not.toMatch(/amount/)
+  })
+  it('a title past a title\'s length is still read as a title: one that long is not drawn (statesAmount)', async () => {
+    const w = new World(), g = w.filled(GROUP, 'b'.repeat(400), 1), ok = w.filled(GROUP, 'The pool', 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g, ok)))
+    expect(b!.items.map(i => i.title)).toEqual(['The pool'])
+    expect(said).toContain('board 1: 1 gallery is left out: its title or description states an amount of money')
+  })
+  it('an alt stating "EUR 20,000": the photo is left out, counted; the gallery stays', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'New nets'), paid = w.photo(GROUP, { alt: 'The nets we bought for EUR 20,000' }), fine = w.photo(GROUP, { alt: 'The nets at noon' })
+    w.item(GROUP, g, paid.uri, 0); w.item(GROUP, g, fine.uri, 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b!.items.map(i => [i.title, i.pictures?.map(p => p.alt)])).toEqual([['New nets', ['The nets at noon']]])
+    expect(b!.items[0]!.caption).toBe(WORDS.en.seeTheGallery)
+    expect(said).toContain('board 1: 1 photo is left out: its alt text states an amount of money')
+    expect(said.join('\n')).not.toContain('20,000')
+    expect(s.blobsAsked()).toEqual([`${GROUP} ${fine.cid}`])
+  })
+  it('alts past a title\'s length are read in windows: one with no amount is drawn, one with an amount at its end is not', async () => {
+    const wall = 'The nets drying on the wall. '.repeat(20)
+    const w = new World(), g = w.gallery(GROUP, 'New nets'), paid = w.photo(GROUP, { alt: `${wall}They cost EUR 20,000.` }), fine = w.photo(GROUP, { alt: `${wall}All of them.` })
+    w.item(GROUP, g, paid.uri, 0); w.item(GROUP, g, fine.uri, 1)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b!.items[0]!.pictures?.map(p => p.alt.endsWith('All of them.'))).toEqual([true])
+    expect(said).toContain('board 1: 1 photo is left out: its alt text states an amount of money')
+  })
+})
