@@ -1,6 +1,7 @@
 // packages/portals/src/pictureClean.ts — the metadata remover for every picture a build copies (0.4.8; p7D, 23 Dec 2026,
 // "NEWS, p7C's READ RULED" S3). A picture is written to a built page only with what it says about where, when, how and by
-// whom it was made taken out: EXIF (and its GPS tags and thumbnail), XMP, IPTC, comments, text chunks, embedded thumbnails.
+// whom it was made taken out: EXIF (and its GPS tags and thumbnail), XMP, IPTC, comments, text chunks, embedded thumbnails,
+// ICC profiles (a creation date and a device; without one a picture is read as sRGB).
 // It understands four kinds by their own structure, and copies only what draws the picture; a kind it cannot take apart
 // (AVIF, whose metadata sits in nested boxes), or bytes that are not the kind they are said to be, or that end early or run
 // past themselves, give nothing: the picture is not copied. Pure: no dependency, reads nothing.
@@ -20,9 +21,9 @@ const ascii = (b: Uint8Array, at: number, s: string) => at + s.length <= b.lengt
 const join = (parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return out }
 
 /** JPEG: only what it understands, to the first picture's end. Kept: the frame (SOF0-3, 5-7, 9-11, 13-15), the tables
- *  (DQT, DHT, DAC), the restart interval (DRI), a JFIF header written anew with no thumbnail, an ICC profile (colour,
- *  nothing of a person) and Adobe's colour marker (CMYK pictures need it); each scan's header, then only its entropy-coded
- *  data and restart markers. Dropped: every other APPn (EXIF with GPS and thumbnail, XMP, IPTC, JFXX, makers' notes) and
+ *  (DQT, DHT, DAC), the restart interval (DRI), a JFIF header written anew with no thumbnail, and Adobe's colour
+ *  marker (CMYK pictures need it); no ICC profile (it carries a creation date and a device: the picture is read as
+ *  sRGB); each scan's header, then only its entropy-coded data and restart markers. Dropped: every other APPn (EXIF with GPS and thumbnail, XMP, IPTC, JFXX, makers' notes) and
  *  every comment, wherever they sit. The file ends at the first end-of-image: a second picture, trailing bytes or an
  *  appended archive are not copied. A segment of any other kind, a scan before a frame, or no end: not kept. */
 const SOF = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf])
@@ -63,10 +64,9 @@ function jpeg(b: Uint8Array): Uint8Array | undefined {
     if (JPEG_TABLES.has(m)) { out.push(whole); continue }
     if (m >= 0xe0 && m <= 0xef) {
       const jfif = m === 0xe0 && ascii(body, 0, 'JFIF\0') && body.length >= 14 && body[12] === 0 && body[13] === 0
-      const icc = m === 0xe2 && ascii(body, 0, 'ICC_PROFILE\0')
       const adobe = m === 0xee && ascii(body, 0, 'Adobe') && len === 14
       if (jfif) out.push(Uint8Array.of(0xff, 0xe0, 0, 16), body.subarray(0, 14))
-      else if (icc || adobe) out.push(whole)
+      else if (adobe) out.push(whole)
       continue
     }
     if (m === 0xfe) continue // a comment
@@ -78,7 +78,7 @@ function jpeg(b: Uint8Array): Uint8Array | undefined {
  *  frames of an animated PNG); text (tEXt, zTXt, iTXt), EXIF (eXIf), the time it was made (tIME) and any other ancillary
  *  chunk are left out. An unknown critical chunk, a chunk past the end or no end: not cleaned. */
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'sBIT', 'bKGD', 'pHYs', 'acTL', 'fcTL', 'fdAT'])
+const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'bKGD', 'pHYs', 'acTL', 'fcTL', 'fdAT'])
 function png(b: Uint8Array): Uint8Array | undefined {
   if (!PNG_SIG.every((x, i) => b[i] === x)) return undefined
   const out: Uint8Array[] = [b.subarray(0, 8)]
@@ -98,9 +98,9 @@ function png(b: Uint8Array): Uint8Array | undefined {
   return undefined
 }
 
-/** WebP: kept are the chunks that draw it (VP8, VP8L, VP8X, ALPH, ANIM, ANMF, ICCP); EXIF, XMP and anything else are left
+/** WebP: kept are the chunks that draw it (VP8, VP8L, VP8X, ALPH, ANIM, ANMF; no ICCP); EXIF, XMP and anything else are left
  *  out, the extended header's EXIF and XMP flags cleared, and the container's size written for what is kept. */
-const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP'])
+const WEBP_KEEP = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF'])
 function webp(b: Uint8Array): Uint8Array | undefined {
   if (!ascii(b, 0, 'RIFF') || !ascii(b, 8, 'WEBP')) return undefined
   const size = b[4]! + (b[5]! << 8) + (b[6]! << 16) + ((b[7]! << 24) >>> 0)
@@ -116,7 +116,7 @@ function webp(b: Uint8Array): Uint8Array | undefined {
     const whole = b.slice(i, Math.min(i + 8 + padded, end))
     i += 8 + padded
     if (!WEBP_KEEP.has(fourcc)) continue
-    if (fourcc === 'VP8X') { if (len < 10) return undefined; whole[8] = whole[8]! & ~0x0c } // no EXIF (0x08), no XMP (0x04)
+    if (fourcc === 'VP8X') { if (len < 10) return undefined; whole[8] = whole[8]! & ~0x2c } // no ICC (0x20), no EXIF (0x08), no XMP (0x04)
     if (fourcc === 'ANMF') { const f = frame(whole); if (!f) return undefined; kept.push(f); drawn = true; continue }
     if (fourcc === 'VP8 ' || fourcc === 'VP8L' || fourcc === 'ANMF') drawn = true
     kept.push(whole)

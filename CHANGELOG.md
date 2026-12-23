@@ -22,6 +22,9 @@ it.
 - **Only a profile that is not there is "no profile".** A profile read that fails otherwise (another error, or an
   account that cannot be described) is "could not be read", and nothing of the account is drawn. A link whose address
   cannot be decoded leaves its post out, counted, and never stops a build.
+- **The amount rule reads a post's alts, its outside link's title and its tags too,** as the names check does.
+- **ICC colour profiles are not copied** (they carry a creation date and a device); a picture is read as sRGB.
+- **Known:** the mention rule reads `bsky.app` and `at://` links only; a link to an account on another client is drawn.
 - **A link to another account is left out as a mention is,** and a post with more than 100 links, mentions and tags
   is left out rather than drawn with its tail unread.
 - **Every board's checks read the words as a browser shows them, and as written.** The names list and the amount

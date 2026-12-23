@@ -293,7 +293,8 @@ these two lines into its file.
 - **Pictures without their metadata.** Every picture a build copies (a post's, a dataset's preview, a picture the
   portal file names from the group's own folder) is written only
   with what it says about where, when and how it was made taken out: EXIF with its GPS tags and thumbnail, XMP,
-  comments, text chunks. JPEG, PNG, WebP and GIF are cleaned by their own structure; an AVIF, or a picture that is not
+  comments, text chunks, and its ICC colour profile (which carries a creation date and a device), so a browser reads the
+  picture as sRGB. JPEG, PNG, WebP and GIF are cleaned by their own structure; an AVIF, or a picture that is not
   what it says it is, is not copied, and is counted as not kept; one of the group's own is not carried, its item drawn
   with its caption, and the build line names its file. A News picture is read within the board's minute,
   like every other read of the board.
@@ -310,9 +311,12 @@ these two lines into its file.
   unread); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
   and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
   list; and a post whose text states an amount (read by the show rule's rule for a longer text, `statesAmountInText`, in
-  overlapping windows, so a post longer than a title in units is read, not refused for its length). The check reads the whole text and title, both as drawn (whitespace made one space) and as written; a text is drawn up to 1,000
+  overlapping windows, so a post longer than a title in units is read, not refused for its length). The check reads the whole text and title, both as drawn (whitespace made one space) and as written, and the amount
+  rule also each picture's alt, the outside link's title and the tags; a text is drawn up to 1,000
   characters and a link's title up to 120, cut only after the check passes. The build says how many, and why, never which. An account that cannot
   be read is said by its place in the list, and the rest is drawn.
+- **Known:** the mention rule reads links to `bsky.app` and `at://` addresses only. A link to another account's
+  profile on another client's site is not seen as naming somebody, and the post is drawn.
 - **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many
   posts were left out for it.
 - **Only this board draws them.** An account board may not name `app.bsky.feed.post` as its collection.
