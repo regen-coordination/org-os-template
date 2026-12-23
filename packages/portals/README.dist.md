@@ -237,7 +237,7 @@ many of the names lead to it. No starter has a writing board: a group writes the
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
   holds none. Any other failure to read it counts as "cannot be read", and so does a profile whose labels are not as
-  their type says. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
+  their type says, whose value is not an object, or whose answer is not that account's own profile record. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
   says the board's time to read ran out.
 - **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
   never drawn from a publication on another account whose `showInDiscover` is `false`.
@@ -312,7 +312,7 @@ these two lines into its file.
   account's posts is drawn, and the build says so by the account's place in the list. An account with no profile record
   is read as any other: one whose profile read answers that the record is not there, and whose own list of collections
   holds none. Any other failure to read it counts as "cannot be read", and so does a profile whose labels are not as
-  their type says. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
+  their type says, whose value is not an object, or whose answer is not that account's own profile record. Where the board's minute runs out on that read, nothing of the account is drawn either, and the build
   says the board's time to read ran out.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account, or links
   to another account's profile or post (`bsky.app/profile/…`, or an `at://` address not its own) (it names somebody
@@ -326,6 +326,8 @@ these two lines into its file.
   be read is said by its place in the list, and the rest is drawn.
 - **Known:** the mention rule reads links to `bsky.app` and `at://` addresses only. A link to another account's
   profile on another client's site is not seen as naming somebody, and the post is drawn.
+- **Known:** an address written as bare text, with no link facet, is not read as naming another account, on News as on
+  Photos: only the names check and the amount rule read those words.
 - **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many
   posts were left out for it.
 - **Only this board draws them.** An account board may not name `app.bsky.feed.post` as its collection.
@@ -377,7 +379,8 @@ its file.
   who are not signed in (`!no-unauthenticated`), or cannot be read, none of that account's galleries is drawn, and the
   build says so by each gallery's place in the list. An account with no profile record is read as any other: one whose
   profile read answers that the record is not there, and whose own list of collections holds none. Any other failure to
-  read it counts as "cannot be read", and so does a profile whose labels are not as their type says. Where the board's
+  read it counts as "cannot be read", and so does a profile whose labels are not as their type says, whose value is
+  not an object, or whose answer is not that account's own profile record. Where the board's
   minute runs out on that read, nothing of that account is drawn either, and the build says the board's time to read ran
   out.
 - **Left out, counted, never named:** a gallery that carries a self-label (the whole gallery); a gallery the mention
@@ -396,6 +399,8 @@ its file.
   out for it.
 - **Known:** a place written in a gallery's title or description, or in a photo's alt text, is drawn as written: only
   the names check and the amount rule read those words.
+- **Known:** an address written as bare text in a gallery's title or description, with no link facet, is not read as
+  naming another account, as on News.
 - **Only this board draws them.** An account board may not name `social.grain.gallery`, `social.grain.photo` or
   `social.grain.gallery.item` as its collection.
 - A members' portal draws a photos board as a public one; a photos board is never a members' board (`layer: member` is

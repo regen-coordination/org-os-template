@@ -53,6 +53,10 @@ where a Photos board is drawn; nothing else of a page that draws no Photos or Bo
   is one whose facets link to another account's profile or post on bsky.app, or to an `at://` address of another
   account: each counted, never named. Links to the gallery's own account, by its DID or a handle that names it back, stay.
 - **A gallery not reached in time is said once by its place, never counted** as a gallery left out.
+- **The profile check fails closed, on all four boards.** A profile answer whose value is not an object, or whose `uri` is
+  not that account's own profile record (rkey `self`), is "could not be read", and nothing of the account is drawn.
+- **Known:** an address written as bare text, with no link facet, is not read as naming another account, on Photos as on
+  News; only the names check and the amount rule read those words.
 - **Known:** a gallery the file names is shown whoever made it: the group answers for what its file names.
 - **Known:** a place written in a gallery's title or description, or in a photo's alt text, is drawn as written; only
   the names check and the amount rule read those words.

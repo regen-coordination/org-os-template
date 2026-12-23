@@ -57,7 +57,10 @@ export async function profileBars(did: string, read: (method: string, query: Rec
     if (typeof repo === 'symbol') return 'late'
     return 'problem' in repo || !noProfileIn(repo.json) ? 'unread' : undefined
   }
-  return isObj(got.json) ? profileLabels(got.json.value) : 'unread'
+  // fails closed, never open (p7D, "THE LEFTOVERS RULED" (i)): an answer whose value is not an object, or whose uri is not
+  // this account's own profile record (rkey self), cannot be read
+  if (!isObj(got.json) || !isObj(got.json.value) || got.json.uri !== `at://${did}/${PROFILE}/self`) return 'unread'
+  return profileLabels(got.json.value)
 }
 
 /** Why a board gives nothing of an account its profile check barred, as a clause, in one wording on every board: the
