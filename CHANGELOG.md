@@ -73,7 +73,7 @@ Across the boards, and the record command:
 
 - **A profile read the board's minute ran out on is said as late,** in one wording on every board ("the board's time to
   read ran out"), and nothing of that account is drawn. Writing and News said it as a profile that "could not be read";
-  now they count it with what the minute left, as Photos does.
+  now they say it as late, once, by the account's place; it is not counted as a post left out, since none was read.
 - **A book dated in the future is undated:** it goes after the dated books, as one with no date does, so a date to come
   cannot put a book first. In a build, the future is what comes after the build's own day.
 - **`portals record` leaves no temp file** beside the portal's file when writing it fails.

@@ -226,7 +226,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const did = AT.exec(uri)![1]!, pub = await publication(uri)
     if (!pub) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: its record could not be read, or names no https address and no name`); continue }
     const barred = await profileBars(did)
-    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
+    if (barred) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more
@@ -237,7 +237,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle's own file names no DID`); continue }
     const barred = await profileBars(did)
-    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
+    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
     if ('problem' in got) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${toldProblem(got.problem)}`); continue }
     stopped ||= got.more

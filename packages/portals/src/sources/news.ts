@@ -322,7 +322,7 @@ export async function readNews(spec: NewsSpec, deps: NewsDeps, check: (shown: Sh
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle is not tied to a DID both ways (its own https file names the DID, and the DID's document names the handle back): write the account's DID in the file instead`); continue }
     const barred = await profileBars(did)
     if (!barred) ownNames.set(did, await ownNamesOf(did))
-    if (barred) { if (barred === 'late') left.late++; deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
+    if (barred) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: ${profileBarSaid(barred)}`); continue }
     let cursor: string | undefined, read = 0, kept = 0
     const seen = new Set<string>()
     do {
