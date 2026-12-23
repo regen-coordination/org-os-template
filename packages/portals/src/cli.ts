@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
 import { drawsReadGroups, parseWallConfig, type WallConfig } from './shape.ts'
-import { APP_PASSWORD, readPublication, RecordFailure, sameRecord, signIn, tidNow, withPublication, writePublication, type Server } from './record.ts'
+import { APP_PASSWORD, keptFields, readPublication, RecordFailure, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal, starterTextsOf } from './new.ts'
 import { starterWordsLeft, starterWordsLine } from './starter.ts'
@@ -251,13 +251,20 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
   const rkey = kept ? wall.publication!.slice(wall.publication!.lastIndexOf('/') + 1) : undefined
   try {
     const current = rkey !== undefined ? await readPublication(server, did, rkey) : null
-    const plan = rkey === undefined ? 'create' as const : current === null ? 'again' as const : sameRecord(current.value, record) ? 'unchanged' as const : 'update' as const
+    // a record at the kept address that is not a publication is not ours to write over (p7D's F1)
+    const type = current !== null && typeof current.value === 'object' && current.value !== null ? (current.value as { $type?: unknown }).$type : undefined
+    if (current !== null && type !== PUBLICATION) throw new RecordFailure(`the record at ${wall.publication} is ${typeof type === 'string' ? `a ${type}` : 'of no type'}, not a ${PUBLICATION}: nothing is written. Take publication: out of the file to write a new record`)
+    // an update keeps every field the engine does not make, and is judged on the engine's own (p7D's F1)
+    const plan = rkey === undefined ? 'create' as const : current === null ? 'again' as const : sameAsOurs(current.value, record) ? 'unchanged' as const : 'update' as const
+    const sent: Record<string, unknown> = current !== null ? updated(current.value, record) : { ...record }
+    const kept = current !== null ? keptFields(current.value) : []
     io.out(`account: ${did}${about !== did ? ` (${about})` : ''}`)
     io.out(`server: ${at.pds}, as the account's DID document names it`)
     io.out(W.recordPlan(plan, wall.publication))
     io.out(`the ${PUBLICATION} record ${apply ? 'for' : 'portals record --apply would write to'} the group's account${apply ? '' : ' (nothing is written)'}:`)
-    io.out(JSON.stringify(record, null, 2))
+    io.out(JSON.stringify(sent, null, 2))
     io.out(W.listing(kind === 'ordinary', record.preferences.showInDiscover))
+    if (kept.length > 0) io.out(`kept as the record holds them, which this engine does not make: ${kept.join(', ')}`)
     const place = wellKnownPlace(wall.publish!.url)
     if (!apply) {
       io.out(`nothing is sent: portals record ${f.name} --apply signs in with the app password in ${APP_PASSWORD} and sends it`)
@@ -271,15 +278,21 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
     const next = plan === 'create' ? withPublication(text, uri) : undefined
     if (next !== undefined) { let back: WallConfig | undefined; try { back = parseWallConfig(next, f.name!, rel) } catch { /* said below */ } if (back?.publication !== uri) throw new Error(`${wall.file} cannot keep the record's address at its end (publication: on a line of its own), so nothing is written: write the file as a block of keys, one a line`) }
     const session = await signIn(server, about!, password!)
-    if (session.did !== did) throw new RecordFailure(`signed in as ${session.did}, another account than ${did}, which the file names: nothing was written`)
-    const wrote = await writePublication(server, did, key, record, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
-    if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
-    if (next !== undefined) {
-      try { writeFileSync(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+    // once signed in, the session is closed after the read-back or a failure (p7D's F2); a failure to close is one line
+    try {
+      if (session.did !== did) throw new RecordFailure(`signed in as ${session.did}, another account than ${did}, which the file names: nothing was written`)
+      const wrote = await writePublication(server, did, key, sent, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
+      if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
+      if (next !== undefined) {
+        try { writeFileSync(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+      }
+      // (e) read back, and compared with the whole record sent
+      const back = await readPublication(server, did, key)
+      if (back === null || !sameRecord(back.value, sent)) throw new RecordFailure(`read back: the server at ${new URL(at.pds).host} does not hold the record as it was sent${back === null ? ' (it answers none at that address)' : ''}, so the write is not proven. Run portals record ${f.name} to see what it holds`)
+    } finally {
+      const notClosed = await signOut(server)
+      if (notClosed) io.err(notClosed)
     }
-    // (e) read back, and compared
-    const back = await readPublication(server, did, key)
-    if (back === null || !sameRecord(back.value, record)) throw new RecordFailure(`read back: the server at ${new URL(at.pds).host} does not hold the record as it was sent${back === null ? ' (it answers none at that address)' : ''}, so the write is not proven. Run portals record ${f.name} to see what it holds`)
     io.out(W.recordDone(plan, uri, rel))
     io.out('read back: the server holds the record as it was sent')
     // (g) where the proof file must answer; the group's site is not fetched

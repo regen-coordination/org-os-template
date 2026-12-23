@@ -34,15 +34,39 @@ export const withPublication = (text: string, uri: string): string => `${text}${
 /** Two records the same, whatever order their keys come in. */
 export const sameRecord = (a: unknown, b: unknown): boolean => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)))
 
-/** One account's server, and the session once signed in. */
-export interface Server { base: string; fetch: typeof fetch; jwt?: string }
+/** One account's server, and the session once signed in: its access token, and the refresh token that closes it. */
+export interface Server { base: string; fetch: typeof fetch; jwt?: string; refresh?: string }
+
+/** The fields the engine makes of a publication (discover.ts): every other field of a record it updates is kept as read. */
+export const ENGINE_FIELDS = ['$type', 'url', 'name', 'description', 'preferences'] as const
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** The record an update sends (0.4.6, p7D's F1): the one read, with only the engine's fields replaced: url, name,
+ *  description and preferences.showInDiscover. Every other top-level field and every other preference is kept as read,
+ *  in its place. The description goes where the file gives none: the engine makes it from the file's headline, and a
+ *  description the file no longer gives would say what the group took out. */
+export function updated(read: unknown, ours: Publication): Record<string, unknown> {
+  const was = isObj(read) ? read : {}
+  const out: Record<string, unknown> = { ...was, $type: ours.$type, url: ours.url, name: ours.name, ...(ours.description !== undefined ? { description: ours.description } : {}), preferences: { ...(isObj(was.preferences) ? was.preferences : {}), showInDiscover: ours.preferences.showInDiscover } }
+  if (ours.description === undefined) delete out.description
+  return out
+}
+/** Whether the record read already says what the engine makes: judged on the engine's fields alone. */
+export const sameAsOurs = (read: unknown, ours: Publication): boolean => isObj(read) && sameRecord(updated(read, ours), read)
+/** The fields of a record read that an update keeps as they are, by name: top-level, and each preference but the list's. */
+export function keptFields(read: unknown): string[] {
+  if (!isObj(read)) return []
+  const top = Object.keys(read).filter(k => !(ENGINE_FIELDS as readonly string[]).includes(k))
+  const prefs = isObj(read.preferences) ? Object.keys(read.preferences).filter(k => k !== 'showInDiscover').map(k => `preferences.${k}`) : []
+  return [...top, ...prefs]
+}
 
 /** A failure said plainly: the server by its host, what it answered, never a password nor a token. */
 export class RecordFailure extends Error {}
 
 const hostOf = (s: Server): string => new URL(s.base).host
 
-async function call(s: Server, nsid: string, o: { query?: Record<string, string>; body?: Record<string, unknown> }): Promise<{ status: number; json: Record<string, unknown> }> {
+async function call(s: Server, nsid: string, o: { query?: Record<string, string>; body?: Record<string, unknown>; post?: true }): Promise<{ status: number; json: Record<string, unknown> }> {
   const url = new URL(`${s.base}/xrpc/${nsid}`)
   for (const [k, v] of Object.entries(o.query ?? {})) url.searchParams.set(k, v)
   const headers: Record<string, string> = {}
@@ -50,7 +74,7 @@ async function call(s: Server, nsid: string, o: { query?: Record<string, string>
   if (s.jwt) headers.authorization = `Bearer ${s.jwt}`
   let res: Response
   try {
-    res = await s.fetch(url.href, { method: o.body ? 'POST' : 'GET', headers, ...(o.body ? { body: JSON.stringify(o.body) } : {}), redirect: 'error', signal: AbortSignal.timeout(CALL_MS) })
+    res = await s.fetch(url.href, { method: o.body || o.post ? 'POST' : 'GET', headers, ...(o.body ? { body: JSON.stringify(o.body) } : {}), redirect: 'error', signal: AbortSignal.timeout(CALL_MS) })
   } catch (e) {
     throw new RecordFailure(`the account's server at ${hostOf(s)} could not be reached (${(e as Error).name === 'TimeoutError' ? `no answer in ${CALL_MS / 1000} seconds` : 'the connection failed'})`)
   }
@@ -68,7 +92,18 @@ export async function signIn(s: Server, identifier: string, password: string): P
     throw new RecordFailure(`signing in to ${hostOf(s)} as ${identifier} failed: the server answered ${answered(r)}. ${APP_PASSWORD} must hold an app password made for this account; nothing was written`)
   }
   s.jwt = r.json.accessJwt
+  if (typeof r.json.refreshJwt === 'string') s.refresh = r.json.refreshJwt
   return { did: r.json.did }
+}
+
+/** Closes the session (0.4.6, p7D's F2): deleteSession with the refresh token. Answers null when closed, else the one line
+ *  that says it was not; neither token is in it. */
+export async function signOut(s: Server): Promise<string | null> {
+  if (!s.refresh) { s.jwt = undefined; return null }
+  const r = await call({ ...s, jwt: s.refresh }, 'com.atproto.server.deleteSession', { post: true }).catch((e: Error) => e)
+  s.jwt = undefined; s.refresh = undefined
+  if (r instanceof Error) return `the session on ${hostOf(s)} was not closed (${r.message.replace(/^the account's server at [^ ]+ /, '')}); it ends on its own when it expires`
+  return r.status === 200 ? null : `the session on ${hostOf(s)} was not closed: the server answered ${answered(r)}; it ends on its own when it expires`
 }
 
 /** The portal's record at its key on the account, with the cid it is at, or null where there is none. */
@@ -81,7 +116,7 @@ export async function readPublication(s: Server, did: string, rkey: string): Pro
 
 /** Writes the record at its key: a new one (createRecord), or over the one there (putRecord, swapping the cid read, so a
  *  record changed in between is not written over). Answers the address the server gives. */
-export async function writePublication(s: Server, did: string, rkey: string, record: Publication, how: { create: true } | { create: false; swap?: string }): Promise<string> {
+export async function writePublication(s: Server, did: string, rkey: string, record: Record<string, unknown>, how: { create: true } | { create: false; swap?: string }): Promise<string> {
   const body = { repo: did, collection: PUBLICATION, rkey, record, validate: false, ...(!how.create && how.swap ? { swapRecord: how.swap } : {}) }
   const r = await call(s, how.create ? 'com.atproto.repo.createRecord' : 'com.atproto.repo.putRecord', { body })
   if (r.status !== 200 || typeof r.json.uri !== 'string') throw new RecordFailure(`the record was not written to ${hostOf(s)}: the server answered ${answered(r)}`)

@@ -137,8 +137,12 @@ sent. With `--apply` it signs in and writes:
 - **The first write** makes a new record and adds its address to the end of the file, as
   `publication: "at://<the account's DID>/site.standard.publication/<key>"`. Keep that line: it is how the next run
   finds the same record. Nothing else in the file changes.
-- **Later writes** read the record first, and write only when it differs; otherwise they say it is unchanged. A kept
-  address on another account than the one signed in is refused.
+- **Later writes** read the record first, and write only when what the engine makes of it differs (its `url`, `name`,
+  `description` and `preferences.showInDiscover`); otherwise they say it is unchanged. Everything else a record holds,
+  such as an `icon` or a `basicTheme` a writing tool gave it, is kept as it is, and the command names those fields. A
+  description is taken out only where the file gives none. A kept address on another account than the one signed in,
+  or one holding a record that is not a publication, is refused.
+- **The session** is closed when the command is done, written or not.
 - **After a write** the record is read back from the server; a difference is a failure, said as one. The command then
   says where readers ask for the file that ties the page to the record (above): at a domain's root, the next public
   build writes it. The group's site is not fetched.

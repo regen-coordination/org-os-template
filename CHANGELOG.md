@@ -15,8 +15,10 @@ sent it.
   create or update; **`--apply`** signs in with an app password read from `ATPROTO_APP_PASSWORD` only (never from the
   file, never printed) and writes it. `portals publish` is unchanged.
 - **The first write** creates the record at a TID key and keeps its address in the portal's file as `publication:`, added
-  at its end; later writes update the record at that key only when it differs (it is read first, and swapped), and say
-  `unchanged` otherwise. Every write is read back and compared.
+  at its end; later writes update the record at that key only when what the engine makes of it differs (it is read
+  first, and swapped), and say `unchanged` otherwise. An update replaces only `url`, `name`, `description` and
+  `preferences.showInDiscover`: every other field a record holds (an icon, a theme, labels, other preferences) is kept
+  and named. Every write is read back and compared, and the session is closed after it.
 - **Refused before anything is sent:** a members' portal, a page built as a preview only, a file with no `publish.url` or
   no account in `about:`, a record the names list refuses, and a kept address on another account. With no app password,
   it says it is not signed in and contacts nothing.
