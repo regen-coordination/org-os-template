@@ -30,6 +30,8 @@ const SOURCE: Record<string, SourceSpec[]> = {
   news: [{ news: { accounts: [DID, 'someone.example'], limit: 10 } }, { news: { accounts: [DID], limit: 30 } }],
   // a photos board (0.4.9): one to six galleries by their at:// addresses, and how many photos of each
   photos: [{ photos: { galleries: [`at://${DID}/social.grain.gallery/3mabcdefghijk`], perGallery: 12 } }, { photos: { galleries: [`at://${DID}/social.grain.gallery/3mabcdefghijk`, `at://${DID}/social.grain.gallery/3mabcdefghijl`], perGallery: 24 } }],
+  // a books board (0.4.9): the portal's own account (its about), how many books, and which statuses
+  books: [{ books: { limit: 20 } }, { books: { limit: 50, status: ['finished', 'reading', 'wantToRead'] } }, { books: { limit: 1, status: ['reading'] } }],
 }
 const HARD = ['yes', 'no', 'on', 'null', '~', 'true', '0', '1_000', '0b11', '0o17', '1e3', '.inf', '2026-11-20', '2026-11-20T10:00:00Z', '12:30:45', '=', '<<', '- a', '? a', 'a: b', 'a #b', '#', '&a', '*a', '!a', '!!js/function x', '%YAML', '---', '...', '"', "'", '\\', '\\n', 'a\nb', 'a\n\n  b\n', 'tab\there', ' edges ', '{{name}}', '${x}', '<b>x</b>', '</script>', 'ação — “x” ’', '🌱', ' ', 'x'.repeat(5000), '[a, b]', '{ a: b }', '|', '>', '`']
 
@@ -48,7 +50,7 @@ describe('the file a screen writes', () => {
       if (kind === 'globe' && 'certified' in source && source.certified.show !== 'groups') continue
       const b: BoardSpec = { kind, source, ...(k === 'members' || k === 'space' ? { layer: 'member' as const } : {}), ...(variant ? { variant } : {}), heading: 'H', lead: 'L', ...(kind === 'standing' ? { today: ['a'], next: ['b', 'c'] } : {}) }
       if (b.layer && !['list', 'links', 'cards', 'calls', 'calendar'].includes(kind)) continue
-      const c = wall({ theme, about: k === 'account' || k === 'space' ? DID : 'organization/x', ...(k === 'shelves' ? { shelves: SHELF } : {}), boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
+      const c = wall({ theme, about: k === 'account' || k === 'space' || k === 'books' ? DID : 'organization/x', ...(k === 'shelves' ? { shelves: SHELF } : {}), boards: [b] }); expect(again(c), `${theme} ${kind} ${k} ${variant}`).toEqual(c); n++
     }
     expect(n).toBeGreaterThan(500)
   })

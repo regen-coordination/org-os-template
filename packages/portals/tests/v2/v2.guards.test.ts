@@ -12,7 +12,7 @@ import { NOT_SIGNED_IN, PROFILE, noProfileIn, profileBars, type ProfileRead } fr
  *  Every account here is invented. */
 const SRC = fileURLToPath(new URL('../../src', import.meta.url))
 const source = (f: string) => readFileSync(join(SRC, f), 'utf8')
-const BOARDS = ['sources/writing.ts', 'sources/news.ts', 'sources/photos.ts']
+const BOARDS = ['sources/writing.ts', 'sources/news.ts', 'sources/photos.ts', 'sources/books.ts']
 
 describe('one module for each guard, the three boards on it', () => {
   it.each(BOARDS)('%s keeps no copy of its own: it imports drawn, the minute and the profile check', f => {
