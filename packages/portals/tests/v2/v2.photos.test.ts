@@ -466,8 +466,10 @@ describe('the board\'s minute is a hard stop', () => {
     const said: string[] = []
     const got = await readPhotos(SPEC(a, b2), direct(ticking, { budgetMs: 1000, clock: () => t, say: (x: string) => said.push(x) }) as never, byName)
     expect(said.join('\n')).toMatch(/the gallery named 2nd is not read: the board's time to read ran out/)
-    expect(got.photos.late + got.left.late).toBeGreaterThan(0)
-    expect(photosLeftOutSaid(got.left, got.photos).join('\n')).toMatch(/the board's time to read ran out/)
+    // p7D, "THE ROUND'S TWELVE CHOICES RULED" (5): a gallery not reached in time is said once by its place, never counted
+    expect('late' in got.left).toBe(false)
+    expect(photosLeftOutSaid(got.left, got.photos).join('\n')).not.toMatch(/galler(y is|ies are) left out: the board's time to read ran out/)
+    expect(said.filter(l => /time to read ran out/.test(l)).every(l => / is not read: the board's time to read ran out$/.test(l))).toBe(true)
     expect(t).toBeLessThanOrEqual(1000 + 400)
   })
   it('a server that never answers a record: the board ends within a second of its time, and says why', async () => {
@@ -650,13 +652,14 @@ describe('S3 on the 1 MB path: a large GPS-tagged JPEG comes out cleaned', () =>
 /** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of that account drawn,
  *  said as late in the one wording of the shared module, counted late. Photos said it so already; pinned here. */
 describe('a profile check the board\'s minute ran out on: nothing of the account drawn, said as late', () => {
-  it('said as the board\'s time to read ran out; counted late; nothing of the account read past it', async () => {
+  it('said once as the board\'s time to read ran out, never counted; nothing of the account read past it', async () => {
     const w = new World(), a = w.filled(GROUP, 'Ours', 1)
     const s = w.standIn(u => u.pathname.endsWith('getRecord') && u.searchParams.get('collection') === PROFILE), said: string[] = []
     const got = await readPhotos(SPEC(a), direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, byName)
     expect(got.galleries).toEqual([])
     expect(said).toEqual(['the gallery named 1st is not read: the board\'s time to read ran out'])
-    expect(got.left.late).toBe(1)
+    expect('late' in got.left).toBe(false)
+    expect(photosLeftOutSaid(got.left, got.photos)).toEqual([])
     expect(s.lists()).toEqual([]); expect(s.blobsAsked()).toEqual([])
   }, 10_000)
 })
