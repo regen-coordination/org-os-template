@@ -12,6 +12,7 @@ const MAY_WRITE: Record<string, string> = {
   'portals/src/gateWrite.ts': 'the gate\'s own write: the whole set, after the gate, into a fresh folder moved into place in one move',
   'portals/src/new.ts': 'one portal file: the group\'s own words, not a built page',
   'portals/src/beginFrom.ts': 'one portal file: the group\'s own words, not a built page',
+  'portals/src/record.ts': 'one portal file: its record\'s address added at its end by the first write of portals record --apply (0.4.6), the group\'s own file, not a built page',
   'portals/src/tile/snapshot.ts': 'a tile, after its command gated what it packs, into a fresh folder moved into place in one move',
   'admin/server/portal/site.ts': 'every Hub build, into a fresh folder its gate reads before the one move into out: a look made in memory by the engine and written out here, a Hub skin through the folder over its disk (0.4.1)',
   'admin/server/portal/v2/targets/githubPages.ts': 'the GitHub Pages stage, into a fresh folder its gate reads before the one move',

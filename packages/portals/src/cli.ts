@@ -12,12 +12,12 @@
  *  built only with a names list (`--names`), which the build checks every title and every page against (names.ts). It
  *  prints counts and file names only, never a person nor what the names list holds. */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
 import { drawsReadGroups, parseWallConfig, type WallConfig } from './shape.ts'
-import { APP_PASSWORD, keptFields, readPublication, RecordFailure, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
+import { APP_PASSWORD, keepPublication, keptFields, readPublication, RecordFailure, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal, starterTextsOf } from './new.ts'
 import { starterWordsLeft, starterWordsLine } from './starter.ts'
@@ -284,7 +284,7 @@ async function recordCommand(rest: string[], io: Io): Promise<void> {
       const wrote = await writePublication(server, did, key, sent, plan === 'create' ? { create: true } : { create: false, ...(current?.cid ? { swap: current.cid } : {}) })
       if (wrote !== uri) throw new RecordFailure(`the server wrote the record at ${wrote}, not at ${uri}: it is not kept in the file; see what the account holds before running this again`)
       if (next !== undefined) {
-        try { writeFileSync(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
+        try { keepPublication(join(repo, rel), next) } catch { throw new RecordFailure(`created the record at ${uri}, but ${rel} could not be written: add publication: "${uri}" to it yourself, so that the next run updates this record`) }
       }
       // (e) read back, and compared with the whole record sent
       const back = await readPublication(server, did, key)
