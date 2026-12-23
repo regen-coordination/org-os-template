@@ -18,7 +18,7 @@ import type { BoardKind, Standing } from './model.ts'
 type Pieces<N> = (string | N | false | undefined)[]
 
 /** The ways a source is said to have been read, in the foot and a board's head. */
-type FromWords = Record<'certified' | 'certifiedAndLibraries' | 'own' | 'library' | 'index' | 'shelves' | 'pages' | 'file' | 'folder' | 'calendar' | 'account' | 'repository' | 'funding' | 'portals' | 'project' | 'writing' | 'news', string>
+type FromWords = Record<'certified' | 'certifiedAndLibraries' | 'own' | 'library' | 'index' | 'shelves' | 'pages' | 'file' | 'folder' | 'calendar' | 'account' | 'repository' | 'funding' | 'portals' | 'project' | 'writing' | 'news' | 'photos', string>
 
 export interface Words {
   /** The page's language, as its `lang` says it. */
@@ -140,6 +140,11 @@ export interface Words {
   /** A short post on a News board of which something is not drawn (a video, a picture with no alt or not kept, an embed of
    *  another kind): said on its card, once (0.4.8). */
   seeThePost: string
+  /** A gallery on a Photos board of which something is not drawn (more photos than the board draws, a photo left out or
+   *  not kept): said on its card, once (0.4.9). */
+  seeTheGallery: string
+  /** A Photos board that read as many of an account's gallery items as a page reads, and was told there are more (0.4.9). */
+  galleryItemsOfRead: (read: number) => string
   /** Said to whoever builds a preview of an account with no organisation's profile: why the page is a preview only. */
   previewNoProfile: string
   /** Said once by the build, and once on the page, of a page whose own account is named by its ordinary profile (0.4.3, Q21). */
@@ -198,7 +203,7 @@ const en: Words = {
     build: 'If you build', fund: 'If you fund', cards: 'Projects', list: 'More', links: 'Links', latest: 'Published lately',
     facts: 'At a glance', work: 'What it works on', networks: 'Networks', needs: 'What it needs', calls: 'Calls and ways in',
     calendar: 'Coming up', joining: 'Joining', map: 'Map', members: 'Members', knows: 'What they know', asks: 'Asked and offered',
-    record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on', writing: 'Writing', news: 'News',
+    record: 'The record', collections: 'Collections', globe: 'Where they are', runs: 'What it runs on', writing: 'Writing', news: 'News', photos: 'Photos',
     libraries: 'Libraries in this collection', notes: 'Notes', cites: 'Cited', add: 'Put notes in this collection', pools: 'Funders and pools',
   },
   skipPortal: 'Skip to the portal', skipTable: 'Skip to the table',
@@ -261,7 +266,7 @@ const en: Words = {
     certified: 'Certified', certifiedAndLibraries: 'Certified and libraries', own: 'this group’s own library', library: 'a library’s own files',
     index: 'the network index', shelves: 'libraries, each read in its own place', pages: 'their public pages', file: 'this portal’s file',
     folder: 'the group’s own folder', calendar: 'a public calendar', account: 'its own account', repository: 'a public repository',
-    funding: 'parties’ public pages', portals: 'other portals', project: 'the project record', writing: 'the accounts that wrote them', news: 'the accounts that posted them',
+    funding: 'parties’ public pages', portals: 'other portals', project: 'the project record', writing: 'the accounts that wrote them', news: 'the accounts that posted them', photos: 'the accounts that made the galleries',
   },
   through: (w, at) => `${w}, through the network’s reading${at ? `, ${at}` : ''}`,
   theReading: at => `the network’s reading${at ? `, ${at}` : ''}`,
@@ -298,6 +303,8 @@ const en: Words = {
   notVerified: 'not verified',
   postsNewestOfRead: read => `The newest of the first ${number(read)} posts read from an account: it holds more than were read.`,
   seeThePost: 'Not all of this post is drawn here: see the post.',
+  seeTheGallery: 'Not all of this gallery is drawn here: see the gallery.',
+  galleryItemsOfRead: read => `The photos found among the first ${number(read)} gallery items read from an account: it holds more than were read.`,
   previewNoProfile: 'no profile on the account yet: this preview takes the group\'s name from the portal file, and a public page cannot be built until the account has one',
   namedOrdinary: 'This page is named from its account\'s ordinary profile, by the display name the account\'s holder set: it is not an organisation\'s own record.',
   noAccountName: 'it has no organisation\'s profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation\'s profile record (org-os publishes one); --preview builds the page without it',

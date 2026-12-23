@@ -11,6 +11,8 @@ import { wellKnownPlace, wellKnownPublication } from './discover.ts'
 import { PortalConfigError } from './errors.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
 import { isLook, type WallModel } from './model.ts'
+// a gallery's photo, at most the Grain photo type's own most (0.4.9)
+import { PHOTO_BYTES_MAX } from './sources/photos.ts'
 
 /** What a server is asked to say of a build's files: never cached nor indexed for members and previews. */
 export const HEADERS = {
@@ -181,8 +183,10 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
   const asked = new Map<string, Promise<string | undefined>>(), files = new Map<string, Uint8Array>()
   let left = 0
   // a post's picture (a News board's, 0.4.8) is counted by its board, which says it with the post's other counts
-  const keep = async (url: string, counted: boolean, signal?: AbortSignal): Promise<string | undefined> => {
-    const got = await reader.bytes!(url, signal ? { ...guard, signal } : guard, { maxBytes: PREVIEW_BYTES_MAX, ...(signal ? { signal } : {}) })
+  // a gallery's photo (a Photos board's, 0.4.9) too, at most what its record says it weighs and never past PHOTO_BYTES_MAX,
+  // and its read stopped with the board's minute (`signal`)
+  const keep = async (url: string, counted: boolean, maxBytes = PREVIEW_BYTES_MAX, signal?: AbortSignal): Promise<string | undefined> => {
+    const got = await reader.bytes!(url, signal ? { ...guard, signal } : guard, { maxBytes, ...(signal ? { signal } : {}) })
     const said = 'bytes' in got ? got.type?.split(';')[0]!.trim().toLowerCase() : undefined
     if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { if (counted) left++; return undefined }
     // S3 (0.4.8): written only with its metadata removed (EXIF, GPS, XMP, comments, thumbnails); one that cannot be cleaned
@@ -194,8 +198,12 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
     return path
   }
   return {
-    // `signal`: the board's minute (S3), for the read it starts; a picture another board already asked for is that one's
-    picture: reader.bytes ? (p: { url: string; of?: 'post'; signal?: AbortSignal }) => { let at = asked.get(p.url); if (!at) { at = keep(p.url, p.of !== 'post', p.signal); asked.set(p.url, at) } return at } : undefined,
+    // `signal`: the board's minute (S3 for News, and Photos), for the read it starts; a picture another board already asked
+    // for is that one's
+    picture: reader.bytes ? (p: { url: string; of?: 'post' | 'photo'; maxBytes?: number; signal?: AbortSignal }) => {
+      const max = p.of === 'photo' ? Math.min(p.maxBytes ?? PHOTO_BYTES_MAX, PHOTO_BYTES_MAX) : PREVIEW_BYTES_MAX, key = p.of === 'photo' ? `${p.url} ${max}` : p.url
+      let at = asked.get(key); if (!at) { at = keep(p.url, p.of === undefined, max, p.signal); asked.set(key, at) } return at
+    } : undefined,
     files,
     get left() { return left },
   }

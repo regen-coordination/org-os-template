@@ -368,6 +368,7 @@ function Board({ id, board, variant, look, shelvesAt, of }: { id: string; board:
     )
   }
   if (kind === 'news') return <NewsCards items={items} look={look} />
+  if (kind === 'photos') return <GalleryCards items={items} look={look} />
   if (variant === 'globe' || variant === 'flat') return <PlaceMap items={items} turns={variant === 'globe'} look={look} />
   if (variant === 'stream' || variant === 'ledger') return <Stream items={items} ledger={variant === 'ledger'} shelvesAt={shelvesAt} of={of} />
   if (variant === 'tiles' || variant === 'grid') return <Tiles items={items} grid={variant === 'grid'} of={of} />
@@ -438,6 +439,26 @@ function NewsCards({ items, look }: { items: BoardModel['items']; look: boolean 
           {it.link && <p className="portal-card-p"><a className="wall-link wall-link-out" href={it.link.href}>{it.link.title ?? it.link.href}</a>{it.link.title ? ` · ${hostOf(it.link.href)}` : null}</p>}
           {it.caption && <p className="portal-age">{it.caption}</p>}
           {it.href && it.date && <p className="portal-age"><a className="wall-link" href={it.href}>{W.when(it.dated && datedIn(W, it.dated), look ? W.day(it.date) : it.date)}</a></p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A Photos board's cards (0.4.9): each gallery's title, which leads to the gallery itself, its description as plain text,
+ *  its photos in order, each with its alt and its width and height (its room kept before it loads), the line to see the
+ *  gallery where something of it is not drawn, and its day. Nothing else: never its place. */
+function GalleryCards({ items, look }: { items: BoardModel['items']; look: boolean }) {
+  const W = useWords()
+  return (
+    <ul className="portal-cards wall-cards">
+      {items.map((it, i) => (
+        <li key={i} className="portal-card">
+          {it.title && <p className="portal-card-t">{it.href ? <a className="wall-link" href={it.href}>{it.title}</a> : it.title}</p>}
+          {it.text && <p className="portal-card-p">{it.text}</p>}
+          {it.pictures?.map((p, k) => <img key={k} className="wall-card-pic wall-photo" src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" />)}
+          {it.caption && <p className="portal-age">{it.caption}</p>}
+          {it.date && <p className="portal-age">{W.when(it.dated && datedIn(W, it.dated), look ? W.day(it.date) : it.date)}</p>}
         </li>
       ))}
     </ul>
