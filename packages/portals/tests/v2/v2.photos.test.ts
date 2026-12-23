@@ -1,0 +1,479 @@
+import { createHash } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { parseWallConfig } from '@org-os/portals/shape'
+import { VARIANTS_OF } from '@org-os/portals/model'
+import { buildWall, type WallDeps } from '@org-os/portals/wall'
+import { accountReader } from '@org-os/portals/reader'
+import { picturesOf } from '@org-os/portals/build'
+import { drawWall } from '@org-os/portals/page/draw'
+import { WORDS } from '../../src/words.ts'
+import { tid } from '../../src/record.ts'
+import { ALT_MAX, DESCRIPTION_MAX, PAGE_PICTURES_MAX, PHOTO_BYTES_MAX, TITLE_MAX, photosLeftOutSaid, readPhotos, type PhotosShown } from '../../src/sources/photos.ts'
+
+/** Portals 0.4.9, the Photos board (docs/temp/2026-12-23-boards/DESIGN-news-photos-shelf.md, "## Photos", and RULING.md's
+ *  row, as p7D ruled them, 23 Dec 2026): galleries a group made on Grain (`social.grain.gallery`, `.photo`,
+ *  `.gallery.item`), named one by one in its file by their at:// addresses, one to six, each with up to `perGallery` photos
+ *  (1 to 24, twelve by default). Joined on the gallery's own account: its items, kept where they name the gallery and a
+ *  photo on that same account, in order by position and then by when they were made. Pictures by getBlob from the
+ *  account's own server only, never Grain's CDN, carried into the build as the page's own files; never svg; the page's
+ *  photos stop at 24 MB, the rest left out and counted. A photo without alt is drawn with its gallery's title as its alt.
+ *  Never a gallery's `location` or `address`, never an exif or story record. The names check and the amount rule read
+ *  the whole words before any cut; the board's minute is a hard stop.
+ *  Every account, host, title and name here is invented; nothing is contacted but the stand-in server below. */
+const plc = (s: string, pad: string) => `did:plc:${s.padEnd(24, pad)}`
+const GROUP = plc('tidepoolgroup', 'a'), SHORE = plc('shorewalkers', 'b'), OTHER = plc('someoneelse', 'd')
+const PDS = 'https://pds.photos.example'
+const G = 'social.grain.gallery', PH = 'social.grain.photo', IT = 'social.grain.gallery.item'
+const EXIF = 'social.grain.photo.exif', STORY = 'social.grain.story'
+const MiB = 1024 * 1024
+const grain = (did: string, rkey: string) => `https://grain.social/profile/${did}/gallery/${rkey}`
+const rkeyOf = (uri: string) => uri.slice(uri.lastIndexOf('/') + 1)
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+const letters = (i: number) => [...String(i)].map(d => 'abcdefghij'[Number(d)]).join('')
+const NAMES = /Listed Person|listed-crew\.example/
+const LOOKUP = async () => ['93.184.216.34']
+
+type Rec = { rkey: string; value: Record<string, unknown> }
+interface Account { records: Record<string, Rec[]>; blobs: Record<string, { bytes: Uint8Array; type: string }> }
+
+/** The stand-in network, built up record by record: DID documents, one PDS for every account (getRecord, listRecords
+ *  newest first by key, getBlob). `asked`: every address read, in order. */
+class World {
+  accounts: Record<string, Account> = {}
+  private k = 0
+  acct(did: string): Account { return this.accounts[did] ??= { records: {}, blobs: {} } }
+  put(did: string, coll: string, value: Record<string, unknown>, iso = '2026-12-01T00:00:00Z'): string {
+    const rkey = tid(BigInt(Date.parse(iso)) * 1000n, ++this.k)
+    ;(this.acct(did).records[coll] ??= []).push({ rkey, value: { $type: coll, ...value } })
+    return `at://${did}/${coll}/${rkey}`
+  }
+  gallery(did: string, title: string, o: Record<string, unknown> = {}): string { return this.put(did, G, { title, createdAt: '2026-12-10T08:00:00Z', ...o }, '2026-12-10T08:00:00Z') }
+  /** A photo with its blob on the account: its bytes a png's unless given, its record's size the bytes' unless given. */
+  photo(did: string, o: { alt?: string; size?: number; mimeType?: string; bytes?: Uint8Array; type?: string; ratio?: unknown; extra?: Record<string, unknown> } = {}): { uri: string; cid: string; bytes: Uint8Array } {
+    const n = ++this.k, cid = `bafkrei${letters(n).padEnd(52, 'q')}`
+    const bytes = o.bytes ?? Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n & 255, (n >> 8) & 255, 7])
+    this.acct(did).blobs[cid] = { bytes, type: o.type ?? o.mimeType ?? 'image/png' }
+    const uri = this.put(did, PH, { photo: { $type: 'blob', ref: { $link: cid }, mimeType: o.mimeType ?? 'image/png', size: o.size ?? bytes.length }, ...(o.alt !== undefined ? { alt: o.alt } : {}), ...(o.ratio === null ? {} : { aspectRatio: o.ratio ?? { width: 4, height: 3 } }), createdAt: '2026-12-01T00:00:00Z', ...o.extra })
+    return { uri, cid, bytes }
+  }
+  item(did: string, gallery: string, item: string, position?: number, createdAt = '2026-12-01T00:00:00Z'): string {
+    return this.put(did, IT, { gallery, item, ...(position !== undefined ? { position } : {}), createdAt })
+  }
+  /** A gallery with `n` photos in order, each with alt text, of `size` bytes by its record. */
+  filled(did: string, title: string, n: number, size?: number): string {
+    const g = this.gallery(did, title)
+    for (let i = 0; i < n; i++) this.item(did, g, this.photo(did, { alt: `${title}, photo ${i + 1}`, ...(size !== undefined ? { size } : {}) }).uri, i)
+    return g
+  }
+  standIn(slow?: (u: URL) => boolean) {
+    const asked: string[] = []
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
+    const answer = async (u: URL): Promise<Response> => {
+      if (u.hostname === 'plc.directory') {
+        const did = decodeURIComponent(u.pathname.slice(1))
+        if (!this.accounts[did]) return json({ message: 'DID not registered' }, 404)
+        return json({ id: did, alsoKnownAs: [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+      }
+      if (u.origin !== PDS) return new Response('not here', { status: 404 })
+      const q = u.searchParams
+      if (u.pathname === '/xrpc/com.atproto.sync.getBlob') {
+        const b = this.accounts[q.get('did') ?? '']?.blobs[q.get('cid') ?? '']
+        return b ? new Response(b.bytes as BodyInit, { status: 200, headers: { 'content-type': b.type } }) : json({ error: 'BlobNotFound' }, 400)
+      }
+      const repo = q.get('repo') ?? '', coll = q.get('collection') ?? '', held = this.accounts[repo]?.records[coll] ?? []
+      if (u.pathname === '/xrpc/com.atproto.repo.getRecord') {
+        const r = held.find(x => x.rkey === q.get('rkey'))
+        return r ? json({ uri: `at://${repo}/${coll}/${r.rkey}`, cid: 'bafyreistandin', value: r.value }) : json({ error: 'RecordNotFound' }, 400)
+      }
+      if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+        const sorted = [...held].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
+        const from = Number(q.get('cursor') ?? 0), n = Math.min(Number(q.get('limit') ?? 50), 100)
+        return json({ records: sorted.slice(from, from + n).map(r => ({ uri: `at://${repo}/${coll}/${r.rkey}`, cid: 'bafyreistandin', value: r.value })), ...(from + n < sorted.length ? { cursor: String(from + n) } : {}) })
+      }
+      return json({ error: 'MethodNotImplemented' }, 501)
+    }
+    const f = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+      asked.push(u.href)
+      if (!slow?.(u)) return answer(u)
+      // a server that never answers, until the read is stopped
+      return new Promise<Response>((resolve, reject) => {
+        const t = setTimeout(() => answer(u).then(resolve, reject), 20_000)
+        init?.signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('aborted', 'AbortError')) })
+      })
+    }
+    const blobsAsked = () => asked.filter(a => a.includes('com.atproto.sync.getBlob')).map(a => { const q = new URL(a).searchParams; return `${q.get('did')} ${q.get('cid')}` })
+    const lists = () => asked.filter(a => a.includes('com.atproto.repo.listRecords'))
+    const records = (coll: string) => asked.filter(a => a.includes('com.atproto.repo.getRecord') && new URL(a).searchParams.get('collection') === coll)
+    return { f, asked, blobsAsked, lists, records }
+  }
+}
+type Net = ReturnType<World['standIn']>
+
+const head = (top = '') => `portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\n${top}copy: { title: Tide pools, headline: What the tide pools show. }\nboards:\n`
+const board = (photos: string) => `  - kind: photos\n    source: { photos: ${photos} }\n`
+const file = (photos: string, top = '') => parseWallConfig(head(top) + board(photos), 'x')
+const page = (...photos: string[]) => parseWallConfig(head() + photos.map(board).join(''), 'x')
+const bare = (b: string) => parseWallConfig(`portal: 2\nstarter: group\nabout: "${GROUP}"\ntheme: linen\ncopy: { title: T, headline: H. }\nboards:\n${b}`, 'x')
+const galleries = (...uris: string[]) => `{ galleries: [${uris.map(u => `"${u}"`).join(', ')}] }`
+const readerOf = (s: Net) => accountReader({ fetchImpl: s.f as never, lookup: LOOKUP })
+const wallDeps = (s: Net, more: Partial<WallDeps> = {}) => {
+  const said: string[] = []
+  return { said, deps: { fetch: s.f as typeof fetch, reader: readerOf(s), lookup: LOOKUP, today: '2026-12-23', names: () => (t: string | undefined) => !NAMES.test(t ?? ''), say: (x: string) => said.push(x), ...more } as WallDeps }
+}
+/** A build that carries pictures, as the static build does. */
+const withPictures = (s: Net) => picturesOf(readerOf(s), { fetch: s.f as typeof fetch })
+const built = async (s: Net, config: ReturnType<typeof file>, more: Partial<WallDeps> = {}) => {
+  const { deps, said } = wallDeps(s, { picture: withPictures(s).picture!, ...more })
+  const model = await buildWall('/nowhere', config, deps)
+  return { model, b: model.boards[0], said }
+}
+const byName = (shown: PhotosShown) => ([shown.title, shown.description, ...shown.alts].some(t => t !== undefined && NAMES.test(t)) ? 'named' as const : null)
+const direct = (s: Net, more: Record<string, unknown> = {}) => ({ reader: readerOf(s), guard: { fetch: s.f as typeof fetch, lookup: LOOKUP }, cache: new Map(), now: Date.parse('2026-12-23T00:00:00Z'), picture: withPictures(s).picture!, ...more })
+const SPEC = (...uris: string[]) => ({ galleries: uris, perGallery: 12 })
+
+const K = tid(BigInt(Date.parse('2026-12-10T08:00:00Z')) * 1000n, 1)
+const at = (did: string, coll = G, key = K) => `at://${did}/${coll}/${key}`
+
+describe('the file: a photos board names one to six galleries by their at:// addresses, and how many photos of each', () => {
+  it('reads its galleries and perGallery, twelve where it gives none', () => {
+    expect(file(galleries(at(GROUP))).boards[0]).toEqual({ kind: 'photos', source: { photos: { galleries: [at(GROUP)], perGallery: 12 } } })
+    expect(file(`{ galleries: ["${at(GROUP)}"], perGallery: 24 }`).boards[0]!.source).toEqual({ photos: { galleries: [at(GROUP)], perGallery: 24 } })
+    expect(file(`{ galleries: ["${at(GROUP)}"], perGallery: 1 }`).boards[0]!.source).toEqual({ photos: { galleries: [at(GROUP)], perGallery: 1 } })
+    const six = Array.from({ length: 6 }, (_, i) => at(GROUP, G, tid(BigInt(Date.parse('2026-12-10T08:00:00Z')) * 1000n, i + 1)))
+    expect(file(galleries(...six)).boards[0]!.source).toEqual({ photos: { galleries: six, perGallery: 12 } })
+  })
+  it('draws as cards, and is headed Photos where its file gives no heading', () => {
+    expect(VARIANTS_OF.photos).toEqual(['cards'])
+    expect(WORDS.en.headings.photos).toBe('Photos')
+  })
+  const seven = Array.from({ length: 7 }, (_, i) => at(GROUP, G, tid(BigInt(Date.parse('2026-12-10T08:00:00Z')) * 1000n, i + 1)))
+  it.each([
+    ['no galleries', '{ perGallery: 3 }', /names no gallery/],
+    ['an empty list', '{ galleries: [] }', /names no gallery/],
+    ['seven galleries', galleries(...seven), /from 1 to 6/],
+    ['a DID, not a gallery', galleries(GROUP), /at:\/\/ address of a gallery/],
+    ['a photo\'s address', galleries(at(GROUP, PH)), /at:\/\/ address of a gallery/],
+    ['an address by handle', galleries(`at://tidepools.example/${G}/${K}`), /at:\/\/ address of a gallery/],
+    ['a link to the gallery on the web', galleries(grain(GROUP, K)), /at:\/\/ address of a gallery/],
+    ['a record key that is not a TID', galleries(at(GROUP, G, 'self')), /at:\/\/ address of a gallery/],
+    ['perGallery of nought', `{ galleries: ["${at(GROUP)}"], perGallery: 0 }`, /from 1 to 24/],
+    ['perGallery past twenty-four', `{ galleries: ["${at(GROUP)}"], perGallery: 25 }`, /from 1 to 24/],
+    ['perGallery not whole', `{ galleries: ["${at(GROUP)}"], perGallery: 2.5 }`, /from 1 to 24/],
+    ['an unknown key', `{ galleries: ["${at(GROUP)}"], all: true }`, /unknown key "all"/],
+    ['a gallery twice', galleries(at(GROUP), at(GROUP)), /twice/],
+  ])('refuses %s', (_what, photos, why) => { expect(() => file(photos)).toThrow(why) })
+  it('a photos board is never a members\' board, no other board reads photos, and it reads nothing else', () => {
+    expect(() => bare(`  - kind: photos\n    layer: member\n    source: { photos: { galleries: ["${at(GROUP)}"] } }\n`)).toThrow(/not a kind a members' board may be/)
+    expect(() => bare(`  - kind: links\n    source: { photos: { galleries: ["${at(GROUP)}"] } }\n`)).toThrow(/links reads .*not photos/)
+    expect(() => bare('  - kind: photos\n    source: { list: [{ title: A }] }\n')).toThrow(/photos reads photos, not list/)
+  })
+  it.each([G, PH, IT])('an account board may not name %s as its collection: it is read by its own board only (a guard)', coll => {
+    expect(() => bare(`  - kind: notes\n    source: { account: { did: "${GROUP}", collection: ${coll}, limit: 5 } }\n`)).toThrow(/own board only/)
+  })
+})
+
+/** The tide pool group's gallery: four photos in an order of their items' own, one item that points at another account's
+ *  photo, one item of a gallery the file does not name, and what is never read (its place, an exif record). */
+function rockPools() {
+  const w = new World()
+  const g = w.gallery(GROUP, 'Rock pools at dawn', { description: 'The low tide, the pools and what lives in them.', langs: ['en'],
+    location: { $type: 'community.lexicon.location.hthree', value: '8a2a1072b59ffff', name: 'Pier Road' }, address: { street: '12 Pier Road', locality: 'Saltmarsh' } })
+  const crab = w.photo(GROUP, { alt: 'A crab under a rock', extra: { thumb: 'https://cdn.grain.example/img/crab.jpg' } })
+  const tall = w.photo(GROUP, { ratio: { width: 3, height: 4 } })
+  const blank = w.photo(GROUP, { alt: '   ' })
+  const anemones = w.photo(GROUP, { alt: 'Anemones', ratio: { width: 1, height: 1 } })
+  w.item(GROUP, g, crab.uri, 2)
+  w.item(GROUP, g, tall.uri, 0, '2026-12-02T00:00:00Z')
+  w.item(GROUP, g, blank.uri, 1, '2026-12-03T00:00:00Z')
+  w.item(GROUP, g, anemones.uri, 1, '2026-12-01T00:00:00Z')
+  const theirs = w.photo(OTHER, { alt: 'Somebody else\'s photo' })
+  w.item(GROUP, g, theirs.uri, 3)
+  const unnamed = w.gallery(GROUP, 'Not on the page'), stray = w.photo(GROUP, { alt: 'A stray' })
+  w.item(GROUP, unnamed, stray.uri, 0)
+  w.put(GROUP, EXIF, { photo: crab.uri, make: 'Lensmaker', model: 'Lensmaker Fifty', dateTimeOriginal: '2026-12-10T06:12:00Z' })
+  w.put(GROUP, STORY, { title: 'A walk', location: { name: 'Pier Road' }, address: { locality: 'Saltmarsh' } })
+  return { w, g, crab, tall, blank, anemones, theirs, stray }
+}
+
+describe('the join: a gallery\'s items on its own account, in order, its photos read and drawn', () => {
+  it('a card is the gallery\'s title, description, day and link, and its photos in order, each with its alt and aspect ratio', async () => {
+    const { w, g, crab, tall, blank, anemones } = rockPools(), s = w.standIn()
+    const { b, said } = await built(s, file(galleries(g)))
+    expect(b!.kind).toBe('photos'); expect(b!.heading).toBe('Photos'); expect(b!.variant).toBe('cards')
+    const src = (p: { bytes: Uint8Array }) => `previews/${sha(p.bytes)}.png`
+    expect(b!.items).toEqual([{
+      title: 'Rock pools at dawn', text: 'The low tide, the pools and what lives in them.', href: grain(GROUP, rkeyOf(g)), date: '2026-12-10', dated: 'posted',
+      // by position, then by when the item was made; a photo with no alt (or only spaces) takes the gallery's title
+      pictures: [
+        { src: src(tall), alt: 'Rock pools at dawn', width: 3, height: 4 },
+        { src: src(anemones), alt: 'Anemones', width: 1, height: 1 },
+        { src: src(blank), alt: 'Rock pools at dawn', width: 4, height: 3 },
+        { src: src(crab), alt: 'A crab under a rock', width: 4, height: 3 },
+      ],
+      caption: WORDS.en.seeTheGallery,
+    }])
+    expect(said).toContain('board 1: 1 photo is left out: it is on another account')
+  })
+
+  it('an item of another gallery is not drawn nor counted; one pointing to another account is never read', async () => {
+    const { w, g, stray, theirs } = rockPools(), s = w.standIn()
+    await built(s, file(galleries(g)))
+    expect(s.records(PH).map(a => new URL(a).searchParams.get('rkey'))).not.toContain(rkeyOf(stray.uri))
+    expect(s.asked.some(a => a.includes(rkeyOf(theirs.uri)) || a.includes(encodeURIComponent(OTHER)))).toBe(false)
+    expect(s.blobsAsked()).not.toContain(`${GROUP} ${stray.cid}`)
+  })
+
+  it('reads only the gallery\'s own account, its items listed once, and stops at perGallery photos', async () => {
+    const w = new World(), a = w.filled(GROUP, 'One', 5), b2 = w.filled(GROUP, 'Two', 5), s = w.standIn()
+    const { model } = await built(s, file(`{ galleries: ["${a}", "${b2}"], perGallery: 2 }`))
+    expect(model.boards[0]!.items.map(i => [i.title, i.pictures?.map(p => p.alt)])).toEqual([['One', ['One, photo 1', 'One, photo 2']], ['Two', ['Two, photo 1', 'Two, photo 2']]])
+    expect(s.lists().every(l => new URL(l).searchParams.get('collection') === IT && new URL(l).searchParams.get('repo') === GROUP)).toBe(true)
+    expect(s.lists().length).toBe(1)
+    expect(s.records(PH).length).toBe(4)
+    expect(model.boards[0]!.items.every(i => i.caption === WORDS.en.seeTheGallery)).toBe(true)
+  })
+
+  it('galleries are drawn in the order the file names them, from more than one account', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1), b2 = w.filled(SHORE, 'The walkers\'', 1), s = w.standIn()
+    const { b } = await built(s, file(galleries(b2, a)))
+    expect(b!.items.map(i => [i.title, i.href])).toEqual([['The walkers\'', grain(SHORE, rkeyOf(b2))], ['Ours', grain(GROUP, rkeyOf(a))]])
+    expect(b!.items.every(i => i.caption === undefined)).toBe(true)
+  })
+
+  it('a gallery that cannot be read is said by its place, and the rest is drawn', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1), s = w.standIn()
+    const { b, said } = await built(s, file(galleries(at(GROUP, G, tid(5n, 5)), a)))
+    expect(b!.items.map(i => i.title)).toEqual(['Ours'])
+    expect(said.some(x => x.startsWith('board 1: the gallery named 1st is not read:'))).toBe(true)
+  })
+
+  it('an account with more items than a page reads: what was found among those read, and the board says so', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'Deep'), mine = w.photo(GROUP, { alt: 'Found late' })
+    w.item(GROUP, g, mine.uri, 0, '2026-01-01T00:00:00Z')
+    const other = w.gallery(GROUP, 'Other')
+    for (let i = 0; i < 1000; i++) w.put(GROUP, IT, { gallery: other, item: mine.uri, position: i, createdAt: '2026-12-05T00:00:00Z' }, '2026-12-05T00:00:00Z')
+    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
+    expect(b!.items.map(i => [i.title, i.pictures])).toEqual([['Deep', undefined]])
+    expect(b!.partial).toBe(WORDS.en.galleryItemsOfRead(1000))
+  })
+})
+
+describe('left out, counted by why, never named', () => {
+  it('a self-labelled gallery, a name in its title or description, a mention, an amount: the whole gallery; a name in an alt: the photo', async () => {
+    const w = new World()
+    const labelled = w.filled(GROUP, 'Graphic', 1); w.acct(GROUP).records[G]!.at(-1)!.value.labels = { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] }
+    const title = w.filled(GROUP, 'Out with Listed Person', 1)
+    const desc = w.gallery(GROUP, 'On the rocks', { description: 'With listed-crew.example on the rocks.' }); w.item(GROUP, desc, w.photo(GROUP, { alt: 'Rocks' }).uri, 0)
+    const text = 'Thanks to @someone.example for the nets.'
+    const mention = w.gallery(GROUP, 'Nets', { description: text, facets: [{ index: { byteStart: 10, byteEnd: 27 }, features: [{ $type: 'app.bsky.richtext.facet#mention', did: OTHER }] }] })
+    const amount = w.gallery(GROUP, 'New nets', { description: 'We raised 20,000 EUR for the nets.' })
+    const ok = w.gallery(GROUP, 'The pool'), named = w.photo(GROUP, { alt: 'Listed Person by the pool' }), fine = w.photo(GROUP, { alt: 'The pool at noon' })
+    w.item(GROUP, ok, named.uri, 0); w.item(GROUP, ok, fine.uri, 1)
+    const s = w.standIn()
+    const { b, said } = await built(s, file(galleries(labelled, title, desc, mention, amount, ok)))
+    expect(b!.items.map(i => [i.title, i.pictures?.map(p => p.alt)])).toEqual([['The pool', ['The pool at noon']]])
+    expect(said).toEqual(expect.arrayContaining([
+      'board 1: 1 gallery is left out: it carries a self-label',
+      'board 1: 2 galleries are left out: the name check refused their words',
+      'board 1: 1 gallery is left out: it mentions an account',
+      'board 1: 1 gallery is left out: its title or description states an amount of money',
+      'board 1: 1 photo is left out: the name check refused its alt text',
+    ]))
+    for (const never of ['Listed Person', 'listed-crew', 'someone.example', '20,000', 'Out with', 'Graphic', 'by the pool']) expect(said.join('\n'), never).not.toContain(never)
+    // a gallery left out is not joined, and a photo left out is never fetched
+    expect(s.lists().length).toBe(1)
+    expect(s.blobsAsked()).toEqual([`${GROUP} ${fine.cid}`])
+  })
+
+  it('a gallery with no title or a date to come or none; a photo with a self-label or not as its type says', async () => {
+    const w = new World()
+    const untitled = w.filled(GROUP, '   ', 1)
+    const future = w.gallery(GROUP, 'Next year', { createdAt: '2099-01-01T00:00:00Z' })
+    const undated = w.gallery(GROUP, 'Some day', { createdAt: 'yesterday' })
+    const ok = w.gallery(GROUP, 'Kept')
+    w.item(GROUP, ok, w.photo(GROUP, { alt: 'Labelled', extra: { labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'nudity' }] } } }).uri, 0)
+    w.item(GROUP, ok, w.photo(GROUP, { alt: 'No ratio', ratio: null }).uri, 1)
+    w.item(GROUP, ok, w.photo(GROUP, { alt: 'Bad ratio', ratio: { width: 0, height: 3 } }).uri, 2)
+    w.item(GROUP, ok, `at://${GROUP}/${PH}/${tid(7n, 7)}`, 3)
+    const s = w.standIn()
+    const got = await readPhotos(SPEC(untitled, future, undated, ok), direct(s) as never, byName)
+    expect(got.galleries.map(x => [x.title, x.photos])).toEqual([['Kept', []]])
+    expect(got.left).toMatchObject({ untitled: 1, undated: 2 })
+    expect(got.photos).toMatchObject({ labelled: 1, unread: 3 })
+    expect(photosLeftOutSaid(got.left, got.photos)).toEqual(expect.arrayContaining([
+      '1 gallery is left out: it has no title',
+      '2 galleries are left out: their date is in the future or not a date',
+      '1 photo is left out: it carries a self-label',
+      '3 photos are left out: they could not be read, or are not as their type says',
+    ]))
+  })
+})
+
+describe('pictures: getBlob from the account\'s own server, never svg, and a stop at 24 MB', () => {
+  it('every picture is read by getBlob from the account\'s own server: no other host is asked, never Grain\'s CDN', async () => {
+    const { w, g, crab, tall, blank, anemones } = rockPools(), s = w.standIn()
+    await built(s, file(galleries(g)))
+    expect(new Set(s.asked.map(a => new URL(a).host))).toEqual(new Set(['plc.directory', 'pds.photos.example']))
+    expect(s.asked.some(a => a.includes('cdn'))).toBe(false)
+    expect(s.blobsAsked().sort()).toEqual([tall, anemones, blank, crab].map(p => `${GROUP} ${p.cid}`).sort())
+    for (const a of s.asked.filter(x => x.includes('getBlob'))) expect(new URL(a).origin + new URL(a).pathname).toBe(`${PDS}/xrpc/com.atproto.sync.getBlob`)
+  })
+
+  it('an svg is never asked for; bytes that are not what the record says, or more than it says, are not kept', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'Shapes')
+    const svg = w.photo(GROUP, { alt: 'A drawing', mimeType: 'image/svg+xml', bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>') })
+    const posing = w.photo(GROUP, { alt: 'Posing as a png', bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), type: 'image/png' })
+    const longer = w.photo(GROUP, { alt: 'Longer than said', size: 9 })
+    const huge = w.photo(GROUP, { alt: 'Too big by its record', size: MiB + 1 })
+    const fine = w.photo(GROUP, { alt: 'Fine' })
+    for (const [i, p] of [svg, posing, longer, huge, fine].entries()) w.item(GROUP, g, p.uri, i)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b!.items[0]!.pictures).toEqual([{ src: `previews/${sha(fine.bytes)}.png`, alt: 'Fine', width: 4, height: 3 }])
+    expect(s.blobsAsked()).not.toContain(`${GROUP} ${svg.cid}`)
+    expect(s.blobsAsked()).not.toContain(`${GROUP} ${huge.cid}`)
+    expect(said).toContain('board 1: 4 photos are not drawn: they could not be read, are too big, or are not a png, jpeg, webp, gif or avif')
+    expect(drawWall((await built(s, file(galleries(g)))).model)).not.toMatch(/\.svg|svg\+xml/)
+  })
+
+  it('the caps: a photo at most 1 MB, the page\'s photos at most 24 MB', () => {
+    expect(PHOTO_BYTES_MAX).toBe(MiB)
+    expect(PAGE_PICTURES_MAX).toBe(24 * MiB)
+  })
+
+  it('the page\'s photos stop at 24 MB, across its boards: the rest are left out and counted, a small one after it too', async () => {
+    const w = new World()
+    const one = w.filled(GROUP, 'One', 12, MiB), two = w.filled(GROUP, 'Two', 12, MiB)
+    const three = w.filled(GROUP, 'Three', 12, MiB), small = w.filled(GROUP, 'Small', 1)
+    const s = w.standIn(), { model, said } = await built(s, page(galleries(one, two), galleries(three, small)))
+    expect(model.boards[0]!.items.flatMap(i => i.pictures ?? []).length).toBe(24)
+    expect(model.boards[1]!.items.map(i => [i.title, i.pictures, i.caption])).toEqual([['Three', undefined, WORDS.en.seeTheGallery], ['Small', undefined, WORDS.en.seeTheGallery]])
+    expect(said).toContain('board 2: 13 photos are not drawn: the page\'s pictures reached 24 MB')
+    expect(s.blobsAsked().length).toBe(24)
+  })
+
+  it('a build that carries no pictures draws none, and says so', async () => {
+    const { w, g } = rockPools(), s = w.standIn()
+    const { deps, said } = wallDeps(s)
+    const [b] = (await buildWall('/nowhere', file(galleries(g)), deps)).boards
+    expect(b!.items.map(i => [i.title, i.pictures, i.caption])).toEqual([['Rock pools at dawn', undefined, WORDS.en.seeTheGallery]])
+    expect(s.blobsAsked()).toEqual([])
+    expect(said).toContain('board 1: 4 photos are not drawn: this build carries no pictures')
+  })
+
+  it('the page draws each photo with its alt and its width and height, as plain text', async () => {
+    const { w, g, tall } = rockPools(), s = w.standIn()
+    const html = drawWall((await built(s, file(galleries(g)))).model)
+    const tag = html.match(new RegExp(`<img[^>]*src="previews/${sha(tall.bytes)}\\.png"[^>]*>`))?.[0] ?? ''
+    expect(tag).toContain('alt="Rock pools at dawn"'); expect(tag).toContain('width="3"'); expect(tag).toContain('height="4"')
+    expect(html).toContain(`href="${grain(GROUP, rkeyOf(g))}"`)
+  })
+})
+
+describe('never a place, an address or a camera', () => {
+  it('location and address are never in the model nor on the page; exif and story records are never read', async () => {
+    const { w, g } = rockPools(), s = w.standIn()
+    const { model } = await built(s, file(galleries(g)))
+    const out = JSON.stringify(model) + drawWall(model)
+    for (const never of ['Pier Road', '8a2a1072b59ffff', 'Saltmarsh', 'hthree', 'Lensmaker', 'dateTimeOriginal', 'A walk', 'cdn.grain']) expect(out, never).not.toContain(never)
+    expect(s.asked.some(a => a.includes(EXIF) || a.includes(STORY) || a.includes(encodeURIComponent(EXIF)))).toBe(false)
+    const got = await readPhotos(SPEC(g), direct(w.standIn()) as never, byName)
+    expect(Object.keys(got.galleries[0]!).sort()).toEqual(['description', 'href', 'photos', 'published', 'seeGallery', 'title', 'uri'])
+    expect(Object.keys(got.galleries[0]!.photos[0]!).sort()).toEqual(['alt', 'height', 'src', 'width'])
+  })
+})
+
+/** p7D, tonight, for every board: the names check and the amount rule read the whole words as read; a cut for display
+ *  comes only after they pass. */
+describe('the names check reads the whole title, description and alt before the cut', () => {
+  it.each([
+    ['the title', TITLE_MAX, (w: World, words: string) => w.filled(GROUP, words, 1)],
+    ['the description', DESCRIPTION_MAX, (w: World, words: string) => { const g = w.gallery(GROUP, 'Plain'); w.item(GROUP, g, w.photo(GROUP, { alt: 'Plain' }).uri, 0); w.acct(GROUP).records[G]!.at(-1)!.value.description = words; return g }],
+  ])('a listed name across the cut of %s: the gallery is left out, counted', async (_what, max, make) => {
+    const w = new World(), g = make(w, `${'a'.repeat((max as number) - 6)} Listed Person`), s = w.standIn()
+    const got = await readPhotos(SPEC(g), direct(s) as never, byName)
+    expect(got.galleries).toEqual([]); expect(got.left.named).toBe(1)
+    expect(JSON.stringify(got)).not.toMatch(/Lis/)
+  })
+  it('a listed name across the cut of an alt: the photo is left out, counted; the gallery stays', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'Plain')
+    w.item(GROUP, g, w.photo(GROUP, { alt: `${'a'.repeat(ALT_MAX - 6)} Listed Person` }).uri, 0)
+    const s = w.standIn(), got = await readPhotos(SPEC(g), direct(s) as never, byName)
+    expect(got.galleries.map(x => [x.title, x.photos])).toEqual([['Plain', []]]); expect(got.photos.named).toBe(1)
+    expect(JSON.stringify(got)).not.toMatch(/Lis/)
+  })
+  it('words past the cut that pass are drawn cut, after the check', async () => {
+    const w = new World(), g = w.gallery(GROUP, 'b'.repeat(150), { description: 'c'.repeat(1200) })
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'd'.repeat(1200) }).uri, 0)
+    const s = w.standIn(), seen: PhotosShown[] = []
+    const got = await readPhotos(SPEC(g), direct(s) as never, shown => { seen.push(shown); return null })
+    expect(seen.some(x => x.title === 'b'.repeat(150) && x.description === 'c'.repeat(1200))).toBe(true)
+    expect(seen.some(x => x.alts.includes('d'.repeat(1200)))).toBe(true)
+    const x = got.galleries[0]!
+    expect([...x.title].length).toBe(TITLE_MAX); expect(x.title.endsWith('…')).toBe(true)
+    expect([...x.description!].length).toBe(DESCRIPTION_MAX); expect([...x.photos[0]!.alt].length).toBe(ALT_MAX)
+  })
+  it('the amount rule reads the whole description', async () => {
+    const w = new World(), g = w.filled(GROUP, 'Nets', 1); w.acct(GROUP).records[G]!.at(-1)!.value.description = `${'a '.repeat(600)}we raised 20,000 EUR`
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g)))
+    expect(b).toBeUndefined()
+    expect(said).toContain('board 1: 1 gallery is left out: its title or description states an amount of money')
+  })
+})
+
+describe('the names list, and who may build it', () => {
+  it('a build given no names list is refused before anything is read', async () => {
+    const { w, g } = rockPools(), s = w.standIn(), { deps } = wallDeps(s, { names: undefined })
+    await expect(buildWall('/nowhere', file(galleries(g)), deps)).rejects.toThrow(/no names list/)
+    expect(s.asked).toEqual([])
+  })
+  it('a members\' portal reads it as a public board', async () => {
+    const { w, g } = rockPools(), s = w.standIn()
+    const [b] = (await built(s, file(galleries(g), 'audience: members\n'), { audience: 'members' })).model.boards
+    expect(b!.items.map(i => i.title)).toEqual(['Rock pools at dawn'])
+  })
+})
+
+describe('the show rule is asked for each of the three types before it is read', () => {
+  it('no gallery: nothing is read, nothing drawn', async () => {
+    const { w, g } = rockPools(), s = w.standIn(), said: string[] = []
+    const got = await readPhotos(SPEC(g), direct(s, { mayDraw: (c: string) => c !== G, say: (x: string) => said.push(x) }) as never, byName)
+    expect(got.galleries).toEqual([]); expect(s.asked).toEqual([])
+    expect(said.join('\n')).toMatch(/the show rule lists no social\.grain\.gallery: nothing is read/)
+  })
+  it.each([PH, IT])('no %s: the galleries are drawn, no item and no photo is read', async off => {
+    const { w, g } = rockPools(), s = w.standIn(), said: string[] = []
+    const got = await readPhotos(SPEC(g), direct(s, { mayDraw: (c: string) => c !== off, say: (x: string) => said.push(x) }) as never, byName)
+    expect(got.galleries.map(x => [x.title, x.photos])).toEqual([['Rock pools at dawn', []]])
+    expect(s.lists()).toEqual([]); expect(s.records(PH)).toEqual([]); expect(s.blobsAsked()).toEqual([])
+    expect(said.join('\n')).toContain(`the show rule lists no ${off}: no photo is read`)
+  })
+})
+
+describe('the board\'s minute is a hard stop', () => {
+  it('one deadline over all the board\'s reads: past it nothing more is read, a gallery not reached is said by its place', async () => {
+    const w = new World(), a = w.filled(GROUP, 'One', 3), b2 = w.filled(SHORE, 'Two', 3), s = w.standIn()
+    let t = 0
+    const ticking = { ...s, f: ((i: string | URL | Request, init?: RequestInit) => { t += 400; return s.f(i, init) }) as typeof s.f }
+    const said: string[] = []
+    const got = await readPhotos(SPEC(a, b2), direct(ticking, { budgetMs: 1000, clock: () => t, say: (x: string) => said.push(x) }) as never, byName)
+    expect(said.join('\n')).toMatch(/the gallery named 2nd is not read: the board's time to read ran out/)
+    expect(got.photos.late + got.left.late).toBeGreaterThan(0)
+    expect(photosLeftOutSaid(got.left, got.photos).join('\n')).toMatch(/the board's time to read ran out/)
+    expect(t).toBeLessThanOrEqual(1000 + 400)
+  })
+  it('a server that never answers a record: the board ends within a second of its time, and says why', async () => {
+    const { w, g } = rockPools(), s = w.standIn(u => u.pathname.endsWith('getRecord')), said: string[] = [], began = Date.now()
+    const got = await readPhotos(SPEC(g), direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, byName)
+    expect(Date.now() - began).toBeLessThan(1300)
+    expect(got.galleries).toEqual([])
+    expect(said.join('\n')).toMatch(/time to read ran out/)
+  }, 10_000)
+  it('a server that never answers a picture: the board ends within a second of its time, the photos counted as late', async () => {
+    const { w, g } = rockPools(), s = w.standIn(u => u.pathname.endsWith('getBlob')), began = Date.now()
+    const got = await readPhotos(SPEC(g), direct(s, { budgetMs: 300, picture: withPictures(s).picture! }) as never, byName)
+    expect(Date.now() - began).toBeLessThan(1300)
+    expect(got.galleries.map(x => [x.title, x.photos])).toEqual([['Rock pools at dawn', []]])
+    expect(got.photos.late).toBe(4)
+  }, 10_000)
+})
