@@ -32,12 +32,22 @@ same host; a port still counts. All of it from the index; the names exported by 
 `site.standard.publication`, which a post names, read for its name and address. A page that draws them is the portals
 engine's Writing board (0.4.7). Neither is a members' board's: `mayDrawForMembers` is as it was. Nothing else changes.
 
+## What a page may draw: a group's own posts, photos, books, lists and datasets (0.5.0)
+
+`mayDraw` admits ten more collections, each by its exact name: `app.bsky.feed.post` (a group's own posts, for a News
+board); `social.grain.gallery`, `social.grain.photo` and `social.grain.gallery.item` (its photo galleries, for a Photos
+board); `buzz.bookhive.book` (its shelf of books, for a Reading board); `network.cosmik.collection`,
+`network.cosmik.card`, `network.cosmik.collectionLink` and `network.cosmik.collectionLinkRemoval` (its reading lists);
+and `cx.vmx.matadisco` (its datasets). The last two kinds were read by the portals engine before the show rule named
+them; from 0.5.0 the engine asks. A like, a repost, a follow or any near name is not admitted. None is a members'
+board's: `mayDrawForMembers` is as it was.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
 is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
 folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
-JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.4.0, no dependencies, Node 22.13 or later,
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.5.0, no dependencies, Node 22.13 or later,
 the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
 
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,
