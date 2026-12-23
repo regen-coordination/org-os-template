@@ -290,7 +290,8 @@ these two lines into its file.
 - **Left out, counted, never named:** a reply; a post that quotes another; a post that mentions an account (it names
   somebody else); a post that carries a self-label; a post whose date is to come or is not a date; a post with no text
   and nothing to draw; a post whose text, alt texts, outside link's title, tags or addresses hold a name on the names
-  list; and a post whose text states an amount. The build says how many, and why, never which. An account that cannot
+  list; and a post whose text states an amount. The check reads the whole text and title; a text is drawn up to 1,000
+  characters and a link's title up to 120, cut only after the check passes. The build says how many, and why, never which. An account that cannot
   be read is said by its place in the list, and the rest is drawn.
 - **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many
   posts were left out for it.
