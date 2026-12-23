@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { VARIANTS_OF } from '@org-os/portals/model'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
@@ -568,4 +568,46 @@ describe('a profile check the board\'s minute ran out on: nothing of the account
     expect(got.left.late).toBe(0)
     expect(leftOutSaid(got.left)).toEqual([])
   }, 10_000)
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N6): when the board's minute ends in the middle of a listing, the board's
+ *  line says the time ran out, never that the account holds more than was read. The board's clock is the build's own
+ *  (Date.now): the stand-in moves it to `at` ms into the minute as it answers a listing's first page; a later page never
+ *  answers until its read is stopped. 59,700: the second page is asked, and stalls; 60,001: it is never asked. */
+const minuteEndsMidListing = <S extends { f: (input: string | URL | Request, init?: RequestInit) => Promise<Response> }>(base: S, at: number) => {
+  let offset = 0
+  const real = Date.now.bind(Date), clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset)
+  const s: S = { ...base, f: ((i: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
+    if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+      if (u.searchParams.has('cursor')) return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+      offset = at
+    }
+    return base.f(i, init)
+  }) as S['f'] }
+  return { s, restore: () => clock.mockRestore() }
+}
+describe('N6: a minute that ends in the middle of a listing (Writing)', () => {
+  const five = () => Array.from({ length: 5 }, (_, i) => post(`3mfive${String(i).padStart(6, '0')}a`, 'https://garden.example', `Post ${i}`, '2026-10-01T08:00:00Z', { path: `/p-${i}` }))
+  // a Writing board draws nothing its minute did not reach, so the board is not drawn at all: what it says is said once in the
+  // build, by its place; the board's own word, as its reader gives it, is never that the account holds more
+  it.each([59_700, 60_001])('at %i ms: the reader never says the account holds more, and nothing says so', async at => {
+    const { s, restore } = minuteEndsMidListing(standIn({ [FERN]: { handle: 'fern.example', records: { [DOC]: five() } } }, {}, 2), at)
+    try {
+      const said: string[] = []
+      const got = await readWriting({ accounts: [FERN], limit: 4 }, direct(s, { say: (x: string) => said.push(x) }) as never, () => null)
+      expect(got.stopped).toBe(false)
+      expect(said.join('\n')).not.toMatch(/holds more/)
+    } finally { restore() }
+  }, 15_000)
+  it.each([59_700, 60_001])('at %i ms: no board line says the account holds more', async at => {
+    const { s, restore } = minuteEndsMidListing(standIn({ [FERN]: { handle: 'fern.example', records: { [DOC]: five() } } }, {}, 2), at)
+    try {
+      const { deps: d, said } = deps(s)
+      const model = await buildWall('/nowhere', file(`{ accounts: ["${FERN}"], limit: 4 }`), d)
+      for (const b of model.boards) expect(b.partial ?? '').not.toMatch(/holds more/)
+      expect(said.join('\n')).toMatch(/time to read ran out/)
+      expect(said.join('\n')).not.toMatch(/holds more/)
+    } finally { restore() }
+  }, 15_000)
 })

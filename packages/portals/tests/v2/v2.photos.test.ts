@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { VARIANTS_OF } from '@org-os/portals/model'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
@@ -41,6 +41,10 @@ interface Account { records: Record<string, Rec[]>; blobs: Record<string, { byte
  *  newest first by key, getBlob). `asked`: every address read, in order. */
 class World {
   accounts: Record<string, Account> = {}
+  /** A handle an account goes by, named both ways: its DID document names it, and the handle's own https file names the DID. */
+  handles: Record<string, string> = {}
+  /** A handle only the account's DID document claims: no file of the handle's names the DID back. */
+  claims: Record<string, string> = {}
   private k = 0
   acct(did: string): Account { return this.accounts[did] ??= { records: {}, blobs: {} } }
   put(did: string, coll: string, value: Record<string, unknown>, iso = '2026-12-01T00:00:00Z'): string {
@@ -75,7 +79,11 @@ class World {
       if (u.hostname === 'plc.directory') {
         const did = decodeURIComponent(u.pathname.slice(1))
         if (!this.accounts[did]) return json({ message: 'DID not registered' }, 404)
-        return json({ id: did, alsoKnownAs: [], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+        return json({ id: did, alsoKnownAs: [this.handles[did], this.claims[did]].filter(h => h !== undefined).map(h => `at://${h}`), service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] })
+      }
+      if (u.pathname === '/.well-known/atproto-did') {
+        const hit = Object.entries(this.handles).find(([, h]) => h === u.hostname)
+        return hit ? new Response(hit[0], { status: 200, headers: { 'content-type': 'text/plain' } }) : new Response('not here', { status: 404 })
       }
       if (u.origin !== PDS) return new Response('not here', { status: 404 })
       const q = u.searchParams
@@ -650,7 +658,7 @@ describe('S3 on the 1 MB path: a large GPS-tagged JPEG comes out cleaned', () =>
 })
 
 /** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of that account drawn,
- *  said as late in the one wording of the shared module, counted late. Photos said it so already; pinned here. */
+ *  said once as late in the one wording of the shared module, never counted. Photos said it so already; pinned here. */
 describe('a profile check the board\'s minute ran out on: nothing of the account drawn, said as late', () => {
   it('said once as the board\'s time to read ran out, never counted; nothing of the account read past it', async () => {
     const w = new World(), a = w.filled(GROUP, 'Ours', 1)
@@ -662,4 +670,105 @@ describe('a profile check the board\'s minute ran out on: nothing of the account
     expect(photosLeftOutSaid(got.left, got.photos)).toEqual([])
     expect(s.lists()).toEqual([]); expect(s.blobsAsked()).toEqual([])
   }, 10_000)
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (S1 + S2): a gallery is held to the mentions guard News is held to, the one
+ *  shared module (guards/mentions.ts). More facets than a page reads: the whole gallery left out, counted. A facet that
+ *  links to another account's profile or post, or names an at:// address of another authority: left out as a mention,
+ *  counted as one. The gallery's own account's links, by its DID or a handle of its own, are not. */
+describe('S1 + S2: a gallery\'s facets past the cap, and links to other accounts', () => {
+  const text = 'Thanks to this crew for the nets.'
+  const link = (uri: string) => ({ index: { byteStart: 10, byteEnd: 19 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri }] })
+  const tag = (t: string) => ({ index: { byteStart: 0, byteEnd: 6 }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag: t }] })
+  it('S1: a gallery with 101 facets is left out, counted; one with 100 is drawn', async () => {
+    const w = new World(), over = w.filled(GROUP, 'Many tags', 1), ok = w.filled(GROUP, 'Enough tags', 1)
+    w.acct(GROUP).records[G]!.find(r => r.value.title === 'Many tags')!.value.facets = Array.from({ length: 101 }, (_, i) => tag(`t${i}`))
+    w.acct(GROUP).records[G]!.find(r => r.value.title === 'Enough tags')!.value.facets = Array.from({ length: 100 }, (_, i) => tag(`t${i}`))
+    const s = w.standIn(), said: string[] = []
+    const got = await readPhotos(SPEC(over, ok), direct(s, { say: (x: string) => said.push(x) }) as never, byName)
+    expect(got.galleries.map(g => g.title)).toEqual(['Enough tags'])
+    expect((got.left as Record<string, number>).facets).toBe(1)
+    expect(photosLeftOutSaid(got.left, got.photos)).toContain('1 gallery is left out: it carries more than 100 links, mentions and tags, more than a page reads')
+  })
+  it('S1: a mention in the 101st facet: the gallery is left out, never drawn with its tail unread', async () => {
+    const w = new World(), g = w.filled(GROUP, 'Nets', 1)
+    w.acct(GROUP).records[G]!.find(r => r.value.title === 'Nets')!.value.facets = [...Array.from({ length: 100 }, (_, i) => tag(`t${i}`)), { index: { byteStart: 10, byteEnd: 19 }, features: [{ $type: 'app.bsky.richtext.facet#mention', did: OTHER }] }]
+    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
+    expect(b!.items).toEqual([])
+  })
+  it.each([
+    ['a link to another account\'s profile', `https://bsky.app/profile/${OTHER}`],
+    ['a link to another account\'s post, by handle', 'https://bsky.app/profile/someone.example/post/3mabcdefghij2'],
+    ['a foreign at:// address', `at://${OTHER}/social.grain.gallery/3mabcdefghij2`],
+  ])('S2: %s in a facet: the gallery is left out, counted as a mention', async (_what, uri) => {
+    const w = new World(), g = w.gallery(GROUP, 'Nets', { description: text, facets: [link(uri)] }), ok = w.filled(GROUP, 'The pool', 1)
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'Nets' }).uri, 0)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(g, ok)))
+    expect(b!.items.map(i => i.title)).toEqual(['The pool'])
+    expect(said).toContain('board 1: 1 gallery is left out: it mentions or links to another account')
+    for (const never of ['someone.example', OTHER, 'this crew']) expect(said.join('\n'), never).not.toContain(never)
+    const got = await readPhotos(SPEC(g), direct(w.standIn()) as never, byName)
+    expect(got.left.mention).toBe(1)
+  })
+  it('S2: its own account\'s profile, post or at:// address, by its DID or its own handle: the gallery is drawn', async () => {
+    const w = new World()
+    w.handles[GROUP] = 'tidepools.example'
+    const g = w.gallery(GROUP, 'Ours', { description: text, facets: [link(`https://bsky.app/profile/${GROUP}`), link(`at://${GROUP}/social.grain.gallery/3mabcdefghij2`), link('https://bsky.app/profile/tidepools.example/post/3mabcdefghij2'), link('https://tides.example/nets')] })
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'Nets' }).uri, 0)
+    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
+    expect(b!.items.map(i => i.title)).toEqual(['Ours'])
+  })
+  it('S2: a handle the DID document claims but whose own file does not name the DID back is not its own', async () => {
+    const w = new World()
+    w.claims[GROUP] = 'claimed.example'
+    const g = w.gallery(GROUP, 'Ours', { description: text, facets: [link('https://bsky.app/profile/claimed.example')] })
+    w.item(GROUP, g, w.photo(GROUP, { alt: 'Nets' }).uri, 0)
+    const s = w.standIn(), { b } = await built(s, file(galleries(g)))
+    expect(b!.items).toEqual([])
+  })
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N2): a profile's labels are read as strictly as a record's are (the
+ *  shared self-label guard's shape rule): labels not as their type says are a profile that could not be read. */
+describe('N2: a profile whose labels are not as their type says', () => {
+  it('a bare list of labels: none of the account\'s galleries drawn, said as could not be read', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1), b2 = w.filled(SHORE, 'Shown', 1)
+    w.profile(GROUP, { displayName: 'Tide pools', labels: ['!no-unauthenticated'] })
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(a, b2)))
+    expect(b!.items.map(i => i.title)).toEqual(['Shown'])
+    expect(said).toContain('board 1: the gallery named 1st is not read: its account\'s profile could not be read')
+  })
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N6): when the board's minute ends in the middle of a listing, the board's
+ *  line says the time ran out, never that the account holds more than was read. The board's clock is the build's own
+ *  (Date.now): the stand-in moves it to `at` ms into the minute as it answers a listing's first page; a later page never
+ *  answers until its read is stopped. 59,700: the second page is asked, and stalls; 60,001: it is never asked. */
+const minuteEndsMidListing = <S extends { f: (input: string | URL | Request, init?: RequestInit) => Promise<Response> }>(base: S, at: number) => {
+  let offset = 0
+  const real = Date.now.bind(Date), clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset)
+  const s: S = { ...base, f: ((i: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
+    if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+      if (u.searchParams.has('cursor')) return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+      offset = at
+    }
+    return base.f(i, init)
+  }) as S['f'] }
+  return { s, restore: () => clock.mockRestore() }
+}
+describe('N6: a minute that ends in the middle of a listing (Photos)', () => {
+  it.each([59_700, 60_001])('at %i ms: the board\'s line says the time ran out, not that the account holds more', async at => {
+    const w = new World(), g = w.gallery(GROUP, 'Deep'), mine = w.photo(GROUP, { alt: 'Found' })
+    w.item(GROUP, g, mine.uri, 0, '2026-01-01T00:00:00Z')
+    const other = w.gallery(GROUP, 'Other')
+    for (let i = 0; i < 150; i++) w.put(GROUP, IT, { gallery: other, item: mine.uri, position: i, createdAt: '2026-12-05T00:00:00Z' }, '2026-12-05T00:00:00Z')
+    const { s, restore } = minuteEndsMidListing(w.standIn(), at)
+    try {
+      const { b, said } = await built(s, file(galleries(g)))
+      expect(b!.partial).toMatch(/time to read ran out/)
+      expect(b!.partial).not.toMatch(/holds more/)
+      expect(said.join('\n')).not.toMatch(/holds more/)
+    } finally { restore() }
+  }, 15_000)
 })

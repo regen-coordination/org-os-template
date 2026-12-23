@@ -41,6 +41,18 @@ describe('one module for each guard, the four boards on it', () => {
     expect(s).not.toMatch(/const LATE_SAID\s*=/)
     expect(s).toMatch(/import \{[^}]*\bprofileBarSaid\b[^}]*\} from '\.\/guards\/profile\.ts'/)
   })
+  // p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (S1 + S2): the mentions guard is one module too, used by News and Photos
+  // alike: more facets than a page reads leaves the whole thing out, and a link to another account's profile or post, or
+  // an at:// address of another authority, is a mention
+  it.each(['sources/news.ts', 'sources/photos.ts'])('%s keeps no copy of the mentions guard: it imports it', f => {
+    const s = source(f)
+    expect(s).toMatch(/from '\.\/guards\/mentions\.ts'/)
+    expect(s).not.toMatch(/function elsewhere\b|const elsewhere\s*=/)
+    expect(s).not.toMatch(/FACETS_MAX\s*=/)
+    expect(s).not.toMatch(/['`][^'`\n]*#mention['`]/)
+    expect(s).not.toMatch(/endsWith\('#mention'\)/)
+    expect(s).not.toMatch(/bsky\\\.app/)
+  })
   it('the picture cleaner stays one module, reached through picturesOver', () => {
     expect(source('siteCore.ts')).toMatch(/from '\.\/pictureClean\.ts'/)
     for (const f of BOARDS) expect(source(f)).not.toMatch(/pictureClean/)
@@ -74,6 +86,40 @@ describe('labelled: whether a record carries a self-label (the fourth guard)', (
     ['null', null],
     ['an empty list of them', { $type: 'com.atproto.label.defs#selfLabels', values: [] }],
   ])('%s: not labelled', async (_what, v) => { expect(await labelled(v)).toBe(false) })
+})
+
+describe('the mentions guard (S1 + S2): one module, News\'s rule, for News and Photos alike', () => {
+  const ME = 'did:plc:guardsaccountaaaaaaaaaaa', THEM = 'did:plc:guardsothersbbbbbbbbbbbb'
+  // asked of the module where it is used, so the rest of this file still runs before it is made
+  const guard = async () => (await import('../../src/sources/guards/mentions.ts')) as unknown as {
+    FACETS_MAX: number
+    elsewhere: (uri: string, did: string, own: readonly string[]) => boolean
+    mentionBars: (o: { facets: unknown; links?: readonly string[]; entities?: unknown; did: string; own: readonly string[] }) => 'facets' | 'mention' | undefined
+  }
+  const link = (uri: string) => ({ index: { byteStart: 0, byteEnd: 4 }, features: [{ $type: 'app.bsky.richtext.facet#link', uri }] })
+  const tag = (t: string) => ({ index: { byteStart: 0, byteEnd: 4 }, features: [{ $type: 'app.bsky.richtext.facet#tag', tag: t }] })
+  it('a hundred facets at most: one more, and the whole thing is left out', async () => {
+    const g = await guard()
+    expect(g.FACETS_MAX).toBe(100)
+    expect(g.mentionBars({ facets: Array.from({ length: 100 }, (_, i) => tag(`t${i}`)), did: ME, own: [] })).toBeUndefined()
+    expect(g.mentionBars({ facets: Array.from({ length: 101 }, (_, i) => tag(`t${i}`)), did: ME, own: [] })).toBe('facets')
+  })
+  it.each([
+    ['a facet that mentions an account', [{ index: { byteStart: 0, byteEnd: 4 }, features: [{ $type: 'app.bsky.richtext.facet#mention', did: THEM }] }]],
+    ['a link to another account\'s profile', [link(`https://bsky.app/profile/${THEM}`)]],
+    ['a link to another account\'s post, by handle', [link('https://bsky.app/profile/someone.example/post/3mabcdefghij2')]],
+    ['an at:// address of another authority', [link(`at://${THEM}/app.bsky.feed.post/3mabcdefghij2`)]],
+  ])('%s: a mention', async (_what, facets) => {
+    expect((await guard()).mentionBars({ facets, did: ME, own: [] })).toBe('mention')
+  })
+  it('a link the record carries beside its facets (an outside link card) is read too', async () => {
+    expect((await guard()).mentionBars({ facets: [], links: [`https://bsky.app/profile/${THEM}`], did: ME, own: [] })).toBe('mention')
+  })
+  it('the account\'s own profile, post or at:// address, by its DID or a handle of its own: not a mention', async () => {
+    const g = await guard()
+    expect(g.mentionBars({ facets: [link(`https://bsky.app/profile/${ME}`), link(`at://${ME}/social.grain.gallery/3mabcdefghij2`), link('https://bsky.app/profile/ours.example/post/3mabcdefghij2')], did: ME, own: ['ours.example'] })).toBeUndefined()
+    expect(g.elsewhere('https://tides.example/december', ME, [])).toBe(false)
+  })
 })
 
 describe('the profile check\'s words: one wording on every board', () => {
@@ -157,6 +203,27 @@ describe('the profile check (M1): hidden, unread, or nothing that bars', () => {
   it('the minute ran out on either read: late, which a board may say as it says its own minute', async () => {
     expect(await profileBars(DID, reads({ [GET]: LATE }).read)).toBe('late')
     expect(await profileBars(DID, reads({ [GET]: { problem: 'x', status: 400 }, [DESCRIBE]: LATE }).read)).toBe('late')
+  })
+  // p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N2): a profile's labels are read as strictly as guards/labelled.ts reads
+  // a record's: labels not as their type says (not an object with a list of labels, each with its value) cannot be read
+  it.each([
+    ['a bare list of labels', ['!no-unauthenticated']],
+    ['a bare list of label objects', [{ val: '!no-unauthenticated' }]],
+    ['an object with no list', {}],
+    ['values that are not a list', { values: '!no-unauthenticated' }],
+    ['a label that is a bare string', { values: ['!no-unauthenticated'] }],
+    ['a label with no value', { values: [{ neg: false }] }],
+    ['a string', '!no-unauthenticated'],
+  ])('a profile whose labels are %s: unread', async (_what, labels) => {
+    expect(await profileBars(DID, reads({ [GET]: { json: { value: { $type: PROFILE, labels } } } }).read)).toBe('unread')
+  })
+  it.each([
+    ['no labels', undefined],
+    ['null labels', null],
+    ['an empty list of them', { $type: 'com.atproto.label.defs#selfLabels', values: [] }],
+    ['another label', { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] }],
+  ])('guard: a profile with %s: nothing bars', async (_what, labels) => {
+    expect(await profileBars(DID, reads({ [GET]: { json: { value: { $type: PROFILE, ...(labels !== undefined ? { labels } : { labels: undefined }) } } } }).read)).toBeUndefined()
   })
   it('noProfileIn: only a list of strings without the profile\'s collection', () => {
     expect(noProfileIn({ collections: [] })).toBe(true)

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { VARIANTS_OF } from '@org-os/portals/model'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
@@ -588,4 +588,35 @@ describe('a createdAt in the future is undated', () => {
     const { b } = await built(w.standIn(), file(), { today: '2026-11-01' })
     expect(b!.items.map(i => i.title)).toEqual(['Before The Build', 'After The Build'])
   })
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N6): when the board's minute ends in the middle of a listing, the board's
+ *  line says the time ran out, never that the account holds more than was read. The board's clock is the build's own
+ *  (Date.now): the stand-in moves it to `at` ms into the minute as it answers a listing's first page; a later page never
+ *  answers until its read is stopped. 59,700: the second page is asked, and stalls; 60,001: it is never asked. */
+const minuteEndsMidListing = <S extends { f: (input: string | URL | Request, init?: RequestInit) => Promise<Response> }>(base: S, at: number) => {
+  let offset = 0
+  const real = Date.now.bind(Date), clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset)
+  const s: S = { ...base, f: ((i: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
+    if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+      if (u.searchParams.has('cursor')) return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+      offset = at
+    }
+    return base.f(i, init)
+  }) as S['f'] }
+  return { s, restore: () => clock.mockRestore() }
+}
+describe('N6: a minute that ends in the middle of a listing (Books)', () => {
+  it.each([59_700, 60_001])('at %i ms: the board\'s line says the time ran out, not that the account holds more', async at => {
+    const w = new World()
+    for (let i = 0; i < 150; i++) w.book({ title: `Volume ${i}`, createdAt: '2026-06-01T00:00:00Z' })
+    const { s, restore } = minuteEndsMidListing(w.standIn(), at)
+    try {
+      const { b, said } = await built(s, file('{ limit: 3 }'))
+      expect(b!.partial).toMatch(/time to read ran out/)
+      expect(b!.partial).not.toMatch(/holds more/)
+      expect(said.join('\n')).not.toMatch(/holds more/)
+    } finally { restore() }
+  }, 15_000)
 })

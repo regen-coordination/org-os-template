@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseWallConfig } from '@org-os/portals/shape'
 import { VARIANTS_OF } from '@org-os/portals/model'
 import { buildWall, type WallDeps } from '@org-os/portals/wall'
@@ -578,4 +578,36 @@ describe('a profile check the board\'s minute ran out on: nothing of the account
     expect(got.left.late).toBe(0)
     expect(newsLeftOutSaid(got.left, got.images)).toEqual([])
   }, 10_000)
+})
+
+/** p7D, "0.4.9 AT e7abdc25, p7C's ONE READ RULED" (N6): when the board's minute ends in the middle of a listing, the board's
+ *  line says the time ran out, never that the account holds more than was read. The board's clock is the build's own
+ *  (Date.now): the stand-in moves it to `at` ms into the minute as it answers a listing's first page; a later page never
+ *  answers until its read is stopped. 59,700: the second page is asked, and stalls; 60,001: it is never asked. */
+const minuteEndsMidListing = <S extends { f: (input: string | URL | Request, init?: RequestInit) => Promise<Response> }>(base: S, at: number) => {
+  let offset = 0
+  const real = Date.now.bind(Date), clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset)
+  const s: S = { ...base, f: ((i: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
+    if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
+      if (u.searchParams.has('cursor')) return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+      offset = at
+    }
+    return base.f(i, init)
+  }) as S['f'] }
+  return { s, restore: () => clock.mockRestore() }
+}
+describe('N6: a minute that ends in the middle of a listing (News), a guard', () => {
+  // News says "holds more" only past READS_MAX records, never for its minute; and it draws nothing its minute did not reach,
+  // so the board is not drawn: the time running out is said in the build, by its place
+  it.each([59_700, 60_001])('at %i ms: no line says the account holds more; the build says the time ran out', async at => {
+    const five = Array.from({ length: 5 }, (_, i) => p(`2026-12-${String(10 + i).padStart(2, '0')}T09:00:00Z`, `Boats in, day ${i}.`))
+    const { s, restore } = minuteEndsMidListing(standIn({ [HARBOUR]: { records: five } }, 2), at)
+    try {
+      const { model, said } = await boardOf(s, `{ accounts: ["${HARBOUR}"], limit: 10 }`)
+      for (const b of model.boards) expect(b.partial ?? '').not.toMatch(/holds more/)
+      expect(said.join('\n')).toMatch(/time to read ran out/)
+      expect(said.join('\n')).not.toMatch(/holds more/)
+    } finally { restore() }
+  }, 15_000)
 })
