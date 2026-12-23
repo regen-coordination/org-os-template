@@ -14,6 +14,7 @@ export const BOARD_KINDS = [
   'writing', // posts people wrote in their own tools, standard.site's, read from the accounts that hold them (0.4.7)
   'news', // a group's own short posts, app.bsky.feed.post, read from the accounts its file names (0.4.8)
   'photos', // galleries a group made on Grain, each named in its file by its at:// address (0.4.9)
+  'books', // a group's own books on Bookhive, buzz.bookhive.book, read from the portal's own account (0.4.9)
 ] as const
 export type BoardKind = typeof BOARD_KINDS[number]
 /** The ways a board can draw the same admitted items (spec §11.1; LD-2026-054). The first is the one a file gets when
@@ -22,7 +23,7 @@ const ROWS = ['rows', 'cards'] as const, CARDS = ['cards', 'rows'] as const
 export const VARIANTS_OF: Record<BoardKind, readonly string[]> = {
   picture: ['picture'], standing: ['standing'], map: ['map', 'rows'], globe: ['globe', 'flat', 'cards', 'rows'],
   build: ROWS, links: ROWS, latest: ROWS, notes: ROWS, asks: ROWS, needs: ROWS, networks: ROWS, libraries: ROWS, calls: ROWS, calendar: ROWS, pools: ROWS, cites: ROWS, record: ROWS, collections: ROWS, writing: ROWS,
-  news: ['cards'], photos: ['cards'], offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS, runs: CARDS,
+  news: ['cards'], photos: ['cards'], books: ['cards'], offer: CARDS, with: CARDS, fund: CARDS, cards: CARDS, list: CARDS, facts: CARDS, work: CARDS, joining: CARDS, members: CARDS, knows: CARDS, add: CARDS, runs: CARDS,
 }
 /** The six themes of the form that was chosen (LD-2026-054). The form is theirs: a wall in any other theme draws as it did. */
 export const LOOK_THEMES = ['linen', 'atlas', 'meadow', 'commons', 'evening', 'refi'] as const
@@ -43,7 +44,7 @@ export type Standing = typeof STANDINGS[number]
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
   | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
-  | 'a reading list on the account' | 'a dataset on the account' | 'a post people wrote' | 'a short post' | 'a gallery'
+  | 'a reading list on the account' | 'a dataset on the account' | 'a post people wrote' | 'a short post' | 'a gallery' | 'a book'
 /** Said after the name of an account the portal's file says is a test, wherever the name is, in English (words.ts). */
 export const FROM_A_TEST = WORDS.en.fromATest
 declare const ADMITTED: unique symbol

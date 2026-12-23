@@ -17,7 +17,7 @@ import { ASK_FIRST } from './showRule.ts'
 
 export { BOARD_KINDS, VARIANTS_OF, type BoardKind }
 
-export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space', 'writing', 'news', 'photos'] as const
+export const SOURCE_KINDS = ['list', 'development', 'repository', 'portals', 'index', 'account', 'funding', 'calendar', 'certified', 'library', 'shelves', 'members', 'space', 'writing', 'news', 'photos', 'books'] as const
 export type SourceKind = typeof SOURCE_KINDS[number]
 /** Which sources each board reads (§3.2): a wrong pair stops the build. */
 export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
@@ -28,7 +28,7 @@ export const SOURCES_OF: Record<BoardKind, readonly SourceKind[]> = {
   map: ['index'], members: ['index'], knows: ['index'], asks: ['index', 'list'],
   libraries: ['index'], notes: ['index', 'account'], cites: ['index'], add: ['list'], pools: ['funding'],
   record: ['certified', 'shelves'], collections: ['library', 'shelves', 'index', 'account'], globe: ['certified'], runs: ['list'],
-  writing: ['writing'], news: ['news'], photos: ['photos'],
+  writing: ['writing'], news: ['news'], photos: ['photos'], books: ['books'],
 }
 /** What else a links or cards board reads of the portal's own account: the words a file writes, never another app's own names. */
 export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards', needs: 'needs' } as const satisfies Record<string, BoardKind>
@@ -73,6 +73,9 @@ export type SourceSpec =
   | { news: NewsSpec }
   /** Galleries a group made on Grain (0.4.9): one to six, each by its at:// address, and how many photos of each are drawn. */
   | { photos: PhotosSpec }
+  /** A group's own books on Bookhive (0.4.9), `buzz.bookhive.book`: of the portal's own account (its about), how many,
+   *  and which statuses. */
+  | { books: BooksSpec }
 /** What a writing board reads (0.4.7): publications by their at:// address, accounts by their DID or handle, and its limit. */
 export interface WritingSpec { publications?: string[]; accounts?: string[]; limit: number }
 /** The most names a writing board reads, the most posts it draws, and how many it draws where its file says none. */
@@ -85,6 +88,14 @@ export const NEWS_ACCOUNTS_MAX = 5, NEWS_LIMIT_MAX = 30, NEWS_LIMIT = 10
 export interface PhotosSpec { galleries: string[]; perGallery: number }
 /** The most galleries a photos board names, the most photos it draws of one, and how many where its file says none. */
 export const PHOTOS_GALLERIES_MAX = 6, PHOTOS_PER_GALLERY_MAX = 24, PHOTOS_PER_GALLERY = 12
+/** A book's status a books board may draw (0.4.9): an abandoned book never is. */
+export const BOOK_STATUSES = ['finished', 'reading', 'wantToRead'] as const
+export type BookStatus = typeof BOOK_STATUSES[number]
+/** What a books board reads (0.4.9): the portal's own account, named by its about and never in the source; how many books;
+ *  and, where it says, only these statuses. */
+export interface BooksSpec { limit: number; status?: BookStatus[] }
+/** The most books a books board draws, and how many where its file says none. */
+export const BOOKS_LIMIT_MAX = 50, BOOKS_LIMIT = 20
 /** A gallery's address: its account's DID, the gallery type, a TID as its key (the type's `key: tid`). Never a handle. */
 export const GALLERY_URI = /^at:\/\/did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)\/social\.grain\.gallery\/[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
@@ -380,6 +391,22 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
       const per = w.perGallery === undefined ? PHOTOS_PER_GALLERY : w.perGallery
       if (!Number.isInteger(per) || per < 1 || per > PHOTOS_PER_GALLERY_MAX) bad(`${at}.photos.perGallery ${show(per)} must be a whole number from 1 to ${PHOTOS_PER_GALLERY_MAX}`)
       return { photos: { galleries, perGallery: per as number } }
+    }
+    if (k === 'books') {
+      const w = mapping(val, `${at}.books`, ['limit', 'status'])
+      // only the portal's own account, the one its about names: the source names none (never another's books)
+      if (typeof top.about !== 'string' || !DID.test(top.about)) bad(`${at}.books reads only the portal's own account: the file's about must be that account's DID (did:plc:… or did:web:…)`)
+      const limit = w.limit === undefined ? BOOKS_LIMIT : w.limit
+      if (!Number.isInteger(limit) || limit < 1 || limit > BOOKS_LIMIT_MAX) bad(`${at}.books.limit ${show(limit)} must be a whole number from 1 to ${BOOKS_LIMIT_MAX}`)
+      if (w.status === undefined) return { books: { limit: limit as number } }
+      if (!Array.isArray(w.status) || w.status.length === 0) bad(`${at}.books.status must be a list of one or more of finished, reading or wantToRead, not ${show(w.status)}`)
+      const status = w.status as unknown[]
+      for (const x of status) {
+        if (x === 'abandoned') bad(`${at}.books.status: an abandoned book is never drawn, so abandoned is not a status a board lists`)
+        if (!(BOOK_STATUSES as readonly unknown[]).includes(x)) bad(`${at}.books.status: ${show(x)} must be finished, reading or wantToRead`)
+      }
+      for (const [i, x] of status.entries()) if (status.indexOf(x) !== i) bad(`${at}.books.status names ${show(x)} twice`)
+      return { books: { limit: limit as number, status: status as BookStatus[] } }
     }
     if (k === 'members') { const n = text1(val, `${at}.members`); if (!NAME.test(n)) bad(`${at}.members ${show(n)} must be the name of a file in private/portal (lowercase letters, digits and hyphens)`); return { members: n } }
     const ix = mapping(val, `${at}.index`, ['limit', 'subject', 'member', 'subjects'])

@@ -4,13 +4,14 @@ import { asShown, statesAmount, statesAmountInText } from './shown.ts'
 import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type NewsSpec, type PhotosSpec, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
+import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type NewsSpec, type PhotosSpec, type BooksSpec, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
 import { leftOutSaid, readWriting } from './sources/writing.ts'
 import { newsLeftOutSaid, readNews } from './sources/news.ts'
 import { photosLeftOutSaid, readPhotos } from './sources/photos.ts'
+import { booksLeftOutSaid, readBooks } from './sources/books.ts'
 import { wordsOf, type Words } from './words.ts'
 import { KEPT_AMOUNT, NETWORK, isNote, recordProblem } from './showRule.ts'
 import type { MembersReader } from './sources/members.ts'
@@ -102,8 +103,9 @@ export interface WallDeps {
    *  answers the path of the copy it made in the build, or nothing. Not given (the Hub's live draw), no item has a picture.
    *  A News board asks it for a post's pictures too (0.4.8), saying so (`of: 'post'`): it counts those it does not keep. A
    *  Photos board asks it for a gallery's photos (0.4.9, `of: 'photo'`), at most `maxBytes` (what the record says), within
-   *  the board's minute (`signal`), and counts those it does not keep. */
-  picture?: (preview: { url: string; mimeType: string; of?: 'post' | 'photo'; maxBytes?: number; signal?: AbortSignal }) => Promise<string | undefined>
+   *  the board's minute (`signal`), and counts those it does not keep. A Books board asks it for a book's cover (0.4.9,
+   *  `of: 'cover'`), a png or jpeg kept only as its record says (`mimeType`), the same way. */
+  picture?: (preview: { url: string; mimeType: string; of?: 'post' | 'photo' | 'cover'; maxBytes?: number; signal?: AbortSignal }) => Promise<string | undefined>
   /** A picture the portal file names (a written item's `image`), for a build that writes files (0.4.1, step 6.2): answers
    *  the path of its copy in the build, or throws at the file's line (`at`). Not given (a browser, the Hub's live draw), the
    *  caption is drawn and no picture. */
@@ -128,7 +130,7 @@ function fromOf(W: Words, s: WallConfig['boards'][number]['source'], index?: Ind
   if ('index' in s) return dated({ kind: 'index', words: F.index }, 'index')
   if ('shelves' in s) return { kind: 'other', words: F.shelves }
   if ('list' in s) return { kind: 'file', words: s.list.length > 0 && s.list.every(i => i.read !== undefined) ? F.pages : F.file }
-  return { kind: 'other', words: 'photos' in s ? F.photos : 'news' in s ? F.news : 'writing' in s ? F.writing : 'members' in s ? F.folder : 'calendar' in s ? F.calendar : 'account' in s ? F.account : 'repository' in s ? F.repository : 'funding' in s ? F.funding : 'portals' in s ? F.portals : F.project }
+  return { kind: 'other', words: 'books' in s ? F.books : 'photos' in s ? F.photos : 'news' in s ? F.news : 'writing' in s ? F.writing : 'members' in s ? F.folder : 'calendar' in s ? F.calendar : 'account' in s ? F.account : 'repository' in s ? F.repository : 'funding' in s ? F.funding : 'portals' in s ? F.portals : F.project }
 }
 /** A count in the builder's own sentences, which are told to whoever builds and are not the page's words (they stay in English). */
 const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
@@ -329,7 +331,7 @@ export function shownOn(items: readonly WallItem[], rows: readonly WallItem[], a
  *  that draws any of them is built only with a names list to check them against (p7D, 16 Dec 2026: the README's promise
  *  kept); the instance's own words (list, development, portals) need none, and members and space are never read by a
  *  public build. `opening: reads` counts what the index holds, so it is the index's. */
-export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository', 'writing', 'news', 'photos'] as const
+export const WRITTEN_SOURCES = ['account', 'index', 'library', 'certified', 'shelves', 'calendar', 'funding', 'repository', 'writing', 'news', 'photos', 'books'] as const
 /** A board a build would hold back, asked before building (0.4.0, GATE.md part 5): by its heading (none for the page
  *  itself), its source, and why. */
 export interface HeldBack { board: string; source: string; why: string }
@@ -534,6 +536,29 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     const items = got.galleries.map(g => admit('a gallery', { uri: g.uri, gallery: g }, W)).filter((x): x is Admitted<WallItem> => x !== null)
     return { items, ...(got.stopped ? { partial: W.galleryItemsOfRead(READS_MAX) } : {}) }
   }
+  // a books board (0.4.9): the portal's own account, the one its about names (the file's check made it a DID). The name check
+  // is asked for before anything is read; what it refuses (the whole title, each author, the authors' line) and the amount
+  // rule (the title as a title, the authors in windows) leave a book out, each reason counted for whoever builds; both read
+  // the words as drawn and as written (M2). Its covers come through the build's own picture reader, cleaned, and share the
+  // page's 24 MB with the photos boards (`photoBytes`)
+  const booksOf = async (spec: BooksSpec, place: string): Promise<{ items: Admitted<WallItem>[]; partial?: string }> => {
+    if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws a group's books needs a name check, and this build was given none: nothing of it is drawn`)
+    const did = config.about
+    if (!did?.startsWith('did:')) throw new PortalConfigError(`${config.file}: a books board reads only the portal's own account: the file's about must be that account's DID`)
+    const ok = may ??= deps.names()
+    const got = await readBooks(did, spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, raw) => {
+      // M2: the words as drawn (shown) and as the record writes them (raw), each by both checks
+      if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || [raw.title, raw.authors, ...(raw.authors ?? '').split('\t')].some(t => t !== undefined && t.trim() !== '' && !ok(t))) return 'named'
+      // the amount rule (shown.ts's, which reads the browser's form too): a title as a title; the authors, longer than a
+      // title may be, in overlapping windows (show rule 0.5.0)
+      const some = (t: string | undefined) => (t?.trim() ? t : undefined)
+      if ([shown.title, raw.title].some(t => statesAmount(some(t)))) return 'amount'
+      return [shown.byline, raw.authors, ...shown.authors].some(t => statesAmountInText(some(t))) ? 'amount' : null
+    })
+    for (const line of booksLeftOutSaid(got.left, got.covers)) deps.say?.(`${place}: ${line}`)
+    const items = got.books.map(b => admit('a book', { uri: b.uri, book: b }, W)).filter((x): x is Admitted<WallItem> => x !== null)
+    return { items, ...(got.stopped ? { partial: W.booksNewestOfRead(READS_MAX) } : {}) }
+  }
   // an account the file says is a test is called one wherever it is named, before anything of it is read
   if (config.testAccounts && deps.index?.withTests) {
     const { reader, missing } = deps.index.withTests(config.testAccounts)
@@ -658,6 +683,7 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     else if ('writing' in s) board = { ...base, ...(await writingOf(s.writing, place)) }
     else if ('news' in s) board = { ...base, ...(await newsOf(s.news, place)) }
     else if ('photos' in s) board = { ...base, ...(await photosOf(s.photos, place)) }
+    else if ('books' in s) board = { ...base, ...(await booksOf(s.books, place)) }
     else if ('account' in s && s.account.reads && s.account.reads !== 'needs') board = { ...base, ...(await readsOf(s.account.reads, s.account.did, s.account.limit, place)) }
     else if ('account' in s) {
       // `reads: needs` is a word; the type it names is the engine's to know (0.3.1, item C)

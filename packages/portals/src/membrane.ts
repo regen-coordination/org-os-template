@@ -335,9 +335,24 @@ const RULES_IN: Rules = {
     if (pictures.length > 0) out.pictures = pictures
     return out
   },
+  // a book on the group's own account (0.4.9, the Books board): its title, its authors as one line, its status as one word,
+  // its link on bookhive.buzz where it has one, and its cover only as a png or jpeg file the build copied in, drawn with no
+  // alt beside its title. Never stars, a review, what is owned, a day it was begun or ended, progress or identifiers: the
+  // reader gives none
+  'a book': (raw: { book?: { title?: unknown; authors?: unknown; status?: unknown; href?: unknown; cover?: unknown } }, W: Words) => {
+    const b = raw.book
+    if (!b || !word(b.title) || !word(b.authors)) return null
+    const at = site(b.href), status = typeof b.status === 'string' && Object.hasOwn(W.bookStatus, b.status) ? W.bookStatus[b.status as keyof Words['bookStatus']] : undefined
+    const out = item({ title: b.title, text: b.authors, meta: status, href: at && at.href.startsWith('https://bookhive.buzz/books/') ? at.href : undefined })
+    const cover = word(b.cover)
+    if (cover && COVER.test(cover)) out.preview = cover
+    return out
+  },
 }
 /** How long a dataset's name may be, its address cut to it; and the one shape of its picture's path in the build. */
 const TITLE_MAX = 60, PREVIEW = /^previews\/[0-9a-f]{64}\.(png|jpg|webp|gif|avif)$/
+/** A book's cover in the build: a png or jpeg only (the book type's own two). */
+const COVER = /^previews\/[0-9a-f]{64}\.(png|jpg)$/
 
 /** An address of another's as a link: https, a name and not a number, nothing before it or after its host. */
 const site = (v: unknown): { host: string; href: string } | undefined => {

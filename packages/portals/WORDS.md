@@ -64,6 +64,7 @@ are a later step.
 | `headings.writing` | “Writing” | a board's heading, where its file gives none |
 | `headings.news` | “News” | a board's heading, where its file gives none |
 | `headings.photos` | “Photos” | a board's heading, where its file gives none |
+| `headings.books` | “Reading” | a board's heading, where its file gives none |
 | `headings.libraries` | “Libraries in this collection” | a board's heading, where its file gives none |
 | `headings.notes` | “Notes” | a board's heading, where its file gives none |
 | `headings.cites` | “Cited” | a board's heading, where its file gives none |
@@ -222,6 +223,7 @@ are a later step.
 | `from.writing` | “the accounts that wrote them” | where a board was read from: in its head and in the foot |
 | `from.news` | “the accounts that posted them” | where a board was read from: in its head and in the foot |
 | `from.photos` | “the accounts that made the galleries” | where a board was read from: in its head and in the foot |
+| `from.books` | “its own account, on Bookhive” | where a board was read from: in its head and in the foot |
 | `through` | `through("the network index", "28 Nov 2026, 04:22 UTC")` → “the network index, through the network’s reading, 28 Nov 2026, 04:22 UTC”<br>`through("the network index")` → “the network index, through the network’s reading” | the foot: a source read through the network's reading, and when |
 | `theReading` | `theReading("28 Nov 2026, 04:22 UTC")` → “the network’s reading, 28 Nov 2026, 04:22 UTC” | the foot: the network's reading, where only the counts come from it |
 | `leftOut.asked` | “Groups that asked to be left off” | the foot: what is never drawn from the sources it read |
@@ -285,6 +287,10 @@ are a later step.
 | `seeThePost` | “Not all of this post is drawn here: see the post.” | on a post's card on a News board, once, where something of it is not drawn: a video, a picture with no alt or not kept, an embed of another kind |
 | `seeTheGallery` | “Not all of this gallery is drawn here: see the gallery.” | on a gallery's card on a Photos board, once, where something of it is not drawn: more photos than the board draws, a photo left out or not kept |
 | `galleryItemsOfRead` | `galleryItemsOfRead(1000)` → “The photos found among the first 1,000 gallery items read from an account: it holds more than were read.” | once on a Photos board, where an account holds more gallery items than a page reads: never all, never a total |
+| `bookStatus.finished` | “Read” | on a book's card on a Books board: its status, one word |
+| `bookStatus.reading` | “Reading” | on a book's card on a Books board: its status, one word |
+| `bookStatus.wantToRead` | “To read” | on a book's card on a Books board: its status, one word (an abandoned book is never drawn) |
+| `booksNewestOfRead` | `booksNewestOfRead(1000)` → “The newest of the first 1,000 books read from its account: it holds more than were read.” | once on a Books board, where the account holds more books than a page reads: never all, never a total |
 | `previewNoProfile` | “no profile on the account yet: this preview takes the group's name from the portal file, and a public page cannot be built until the account has one” | not drawn: said to whoever builds a preview of an account that has no organisation's profile (the command's output, the Hub's build message, a website's note beside its preview) |
 | `namedOrdinary` | “This page is named from its account's ordinary profile, by the display name the account's holder set: it is not an organisation's own record.” | drawn once on a page whose own account is named by its ordinary profile's display name (0.4.3), after the boards; said once by the build |
 | `noAccountName` | “it has no organisation's profile, and its ordinary profile has no display name: set a display name on the account, or publish an organisation's profile record (org-os publishes one); --preview builds the page without it” | not drawn: the refusal of a public build of such an account, after `account <did>:` |

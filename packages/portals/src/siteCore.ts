@@ -13,6 +13,9 @@ import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart }
 import { isLook, type WallModel } from './model.ts'
 // a gallery's photo, at most the Grain photo type's own most (0.4.9)
 import { PHOTO_BYTES_MAX } from './sources/photos.ts'
+// a book's cover, a png or jpeg of at most the Bookhive book type's own most (0.4.9)
+import { COVER_BYTES_MAX } from './sources/books.ts'
+const COVER_KINDS = ['image/png', 'image/jpeg']
 
 /** What a server is asked to say of a build's files: never cached nor indexed for members and previews. */
 export const HEADERS = {
@@ -185,10 +188,10 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
   // a post's picture (a News board's, 0.4.8) is counted by its board, which says it with the post's other counts
   // a gallery's photo (a Photos board's, 0.4.9) too, at most what its record says it weighs and never past PHOTO_BYTES_MAX,
   // and its read stopped with the board's minute (`signal`)
-  const keep = async (url: string, counted: boolean, maxBytes = PREVIEW_BYTES_MAX, signal?: AbortSignal): Promise<string | undefined> => {
+  const keep = async (url: string, counted: boolean, maxBytes = PREVIEW_BYTES_MAX, signal?: AbortSignal, as?: string): Promise<string | undefined> => {
     const got = await reader.bytes!(url, signal ? { ...guard, signal } : guard, { maxBytes, ...(signal ? { signal } : {}) })
     const said = 'bytes' in got ? got.type?.split(';')[0]!.trim().toLowerCase() : undefined
-    if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said) { if (counted) left++; return undefined }
+    if (!('bytes' in got) || said === undefined || !EXT[said] || pictureKind(got.bytes) !== said || (as !== undefined && said !== as)) { if (counted) left++; return undefined }
     // S3 (0.4.8): written only with its metadata removed (EXIF, GPS, XMP, comments, thumbnails); one that cannot be cleaned
     // is not kept, and is counted as one not kept
     const stripped = cleanPicture(got.bytes, said)
@@ -200,9 +203,14 @@ export function picturesOver(reader: WallDeps['reader'], guard: { fetch: typeof 
   return {
     // `signal`: the board's minute (S3 for News, and Photos), for the read it starts; a picture another board already asked
     // for is that one's
-    picture: reader.bytes ? (p: { url: string; of?: 'post' | 'photo'; maxBytes?: number; signal?: AbortSignal }) => {
-      const max = p.of === 'photo' ? Math.min(p.maxBytes ?? PHOTO_BYTES_MAX, PHOTO_BYTES_MAX) : PREVIEW_BYTES_MAX, key = p.of === 'photo' ? `${p.url} ${max}` : p.url
-      let at = asked.get(key); if (!at) { at = keep(p.url, p.of === undefined, max, p.signal); asked.set(key, at) } return at
+    // a book's cover (a Books board's, 0.4.9): at most what its record says and never past COVER_BYTES_MAX, a png or jpeg,
+    // and kept only where it is what its record says (`mimeType`)
+    picture: reader.bytes ? (p: { url: string; mimeType?: string; of?: 'post' | 'photo' | 'cover'; maxBytes?: number; signal?: AbortSignal }) => {
+      const cover = p.of === 'cover'
+      if (cover && !COVER_KINDS.includes(p.mimeType ?? '')) return Promise.resolve(undefined)
+      const top = cover ? COVER_BYTES_MAX : PHOTO_BYTES_MAX
+      const max = p.of === 'photo' || cover ? Math.min(p.maxBytes ?? top, top) : PREVIEW_BYTES_MAX, key = p.of === 'photo' ? `${p.url} ${max}` : cover ? `${p.url} ${max} ${p.mimeType}` : p.url
+      let at = asked.get(key); if (!at) { at = keep(p.url, p.of === undefined, max, p.signal, cover ? p.mimeType : undefined); asked.set(key, at) } return at
     } : undefined,
     files,
     get left() { return left },
