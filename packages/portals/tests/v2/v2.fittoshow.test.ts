@@ -143,7 +143,7 @@ describe('the page says which portals made it (0.4.5, e)', () => {
     const b = await build(page())
     expect(b.code, b.err.join('\n')).toBe(0)
     const h = index(b.site)
-    expect(h).toContain('<meta name="generator" content="portals 0.4.7" />')
+    expect(h).toContain('<meta name="generator" content="portals 0.4.8" />')
     expect(h.match(/name="generator"/g)).toHaveLength(1)
   })
 })

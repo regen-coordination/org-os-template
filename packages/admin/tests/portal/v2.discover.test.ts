@@ -100,7 +100,7 @@ describe('the publication a public portal is', () => {
 
 describe('the page says it is a portal', () => {
   it('names portals as its maker and its starter; what it began from only when the file says', () => {
-    expect(discoverTags(parse(file()))).toEqual(['<meta name="generator" content="portals 0.4.7" />', '<meta name="portals:starter" content="group" />'])
+    expect(discoverTags(parse(file()))).toEqual(['<meta name="generator" content="portals 0.4.8" />', '<meta name="portals:starter" content="group" />'])
     expect(discoverTags(parse(file(`began_from: "${FROM}"\n`)))).toContain(`<meta name="portals:began-from" content="${FROM}" />`)
   })
 
@@ -116,7 +116,7 @@ describe('the page says it is a portal', () => {
   it('a public build carries the lines in its head', async () => {
     const o = site(file(`began_from: "${FROM}"\n`)); await buildPortalSite({ ...o, audience: 'public' })
     const h = head(o.out)
-    expect(h).toContain('<meta name="generator" content="portals 0.4.7" />')
+    expect(h).toContain('<meta name="generator" content="portals 0.4.8" />')
     expect(h).toContain('<meta name="portals:starter" content="group" />')
     expect(h).toContain(`<meta name="portals:began-from" content="${FROM}" />`)
     expect(h.match(/name="generator"/g)).toHaveLength(1)
