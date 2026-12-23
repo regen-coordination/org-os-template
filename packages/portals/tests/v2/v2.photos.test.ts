@@ -9,6 +9,7 @@ import { drawWall } from '@org-os/portals/page/draw'
 import { WORDS } from '../../src/words.ts'
 import { tid } from '../../src/record.ts'
 import { ALT_MAX, DESCRIPTION_MAX, PAGE_PICTURES_MAX, PHOTO_BYTES_MAX, TITLE_MAX, photosLeftOutSaid, readPhotos, type PhotosShown } from '../../src/sources/photos.ts'
+import { tinyPng } from './tinyPng.ts'
 
 /** Portals 0.4.9, the Photos board (docs/temp/2026-12-23-boards/DESIGN-news-photos-shelf.md, "## Photos", and RULING.md's
  *  row, as p7D ruled them, 23 Dec 2026): galleries a group made on Grain (`social.grain.gallery`, `.photo`,
@@ -51,7 +52,7 @@ class World {
   /** A photo with its blob on the account: its bytes a png's unless given, its record's size the bytes' unless given. */
   photo(did: string, o: { alt?: string; size?: number; mimeType?: string; bytes?: Uint8Array; type?: string; ratio?: unknown; extra?: Record<string, unknown> } = {}): { uri: string; cid: string; bytes: Uint8Array } {
     const n = ++this.k, cid = `bafkrei${letters(n).padEnd(52, 'q')}`
-    const bytes = o.bytes ?? Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n & 255, (n >> 8) & 255, 7])
+    const bytes = o.bytes ?? tinyPng(n & 255, (n >> 8) & 255, 7)
     this.acct(did).blobs[cid] = { bytes, type: o.type ?? o.mimeType ?? 'image/png' }
     const uri = this.put(did, PH, { photo: { $type: 'blob', ref: { $link: cid }, mimeType: o.mimeType ?? 'image/png', size: o.size ?? bytes.length }, ...(o.alt !== undefined ? { alt: o.alt } : {}), ...(o.ratio === null ? {} : { aspectRatio: o.ratio ?? { width: 4, height: 3 } }), createdAt: '2026-12-01T00:00:00Z', ...o.extra })
     return { uri, cid, bytes }
