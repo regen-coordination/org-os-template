@@ -25,7 +25,7 @@ const plc = (s: string, pad: string) => `did:plc:${s.padEnd(24, pad)}`
 const GROUP = plc('tidepoolgroup', 'a'), SHORE = plc('shorewalkers', 'b'), OTHER = plc('someoneelse', 'd')
 const PDS = 'https://pds.photos.example'
 const G = 'social.grain.gallery', PH = 'social.grain.photo', IT = 'social.grain.gallery.item'
-const EXIF = 'social.grain.photo.exif', STORY = 'social.grain.story'
+const EXIF = 'social.grain.photo.exif', STORY = 'social.grain.story', PROFILE = 'app.bsky.actor.profile'
 const MiB = 1024 * 1024
 const grain = (did: string, rkey: string) => `https://grain.social/profile/${did}/gallery/${rkey}`
 const rkeyOf = (uri: string) => uri.slice(uri.lastIndexOf('/') + 1)
@@ -48,6 +48,8 @@ class World {
     ;(this.acct(did).records[coll] ??= []).push({ rkey, value: { $type: coll, ...value } })
     return `at://${did}/${coll}/${rkey}`
   }
+  /** The account's profile, rkey self. */
+  profile(did: string, value: Record<string, unknown>): void { (this.acct(did).records[PROFILE] ??= []).push({ rkey: 'self', value: { $type: PROFILE, ...value } }) }
   gallery(did: string, title: string, o: Record<string, unknown> = {}): string { return this.put(did, G, { title, createdAt: '2026-12-10T08:00:00Z', ...o }, '2026-12-10T08:00:00Z') }
   /** A photo with its blob on the account: its bytes a png's unless given, its record's size the bytes' unless given. */
   photo(did: string, o: { alt?: string; size?: number; mimeType?: string; bytes?: Uint8Array; type?: string; ratio?: unknown; extra?: Record<string, unknown> } = {}): { uri: string; cid: string; bytes: Uint8Array } {
@@ -85,6 +87,11 @@ class World {
       if (u.pathname === '/xrpc/com.atproto.repo.getRecord') {
         const r = held.find(x => x.rkey === q.get('rkey'))
         return r ? json({ uri: `at://${repo}/${coll}/${r.rkey}`, cid: 'bafyreistandin', value: r.value }) : json({ error: 'RecordNotFound' }, 400)
+      }
+      // the account described, as the News and Writing stand-ins answer it (M1 asks it after a 400 on the profile)
+      if (u.pathname === '/xrpc/com.atproto.repo.describeRepo') {
+        const a = this.accounts[repo]
+        return a ? json({ did: repo, handle: 'handle.invalid', collections: Object.keys(a.records).filter(c => a.records[c]!.length > 0) }) : json({ error: 'RepoNotFound' }, 400)
       }
       if (u.pathname === '/xrpc/com.atproto.repo.listRecords') {
         const sorted = [...held].sort((x, y) => (x.rkey < y.rkey ? 1 : x.rkey > y.rkey ? -1 : 0))
@@ -477,4 +484,49 @@ describe('the board\'s minute is a hard stop', () => {
     expect(got.galleries.map(x => [x.title, x.photos])).toEqual([['Rock pools at dawn', []]])
     expect(got.photos.late).toBe(4)
   }, 10_000)
+})
+
+/** p7D, "FOUR RULINGS" (C): M1 on Photos. The profile check (the one module every board uses) is asked of each account a
+ *  gallery is read from: a profile that asks not to be shown to people who are not signed in, or that cannot be read,
+ *  gives none of that account's galleries, said by the gallery's place. Only no profile at all (a 400, and the account,
+ *  described, holds no profile collection) is drawn. */
+describe('M1: the profile of each account a gallery is read from', () => {
+  const HIDDEN = { displayName: 'Tide pools', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: '!no-unauthenticated' }] } }
+  const url = (i: string | URL | Request) => new URL(typeof i === 'string' ? i : i instanceof URL ? i.href : i.url)
+  const isProfileRead = (u: URL) => u.pathname === '/xrpc/com.atproto.repo.getRecord' && u.searchParams.get('collection') === PROFILE
+  const answering = (s: Net, answer: (u: URL) => Response | undefined): Net => ({ ...s, f: (async (i: string | URL | Request, init?: RequestInit) => { const r = answer(url(i)); if (!r) return s.f(i, init); s.asked.push(url(i).href); return r }) as typeof s.f })
+  const ofGroup = (s: Net) => s.asked.filter(a => { const q = new URL(a).searchParams; return (q.get('repo') === GROUP || q.get('did') === GROUP) && q.get('collection') !== PROFILE && !a.includes('describeRepo') })
+
+  it('a gallery on an account whose profile carries !no-unauthenticated: none of its galleries drawn, said by each one\'s place', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Hidden one', 1), b2 = w.filled(SHORE, 'Shown', 1), a2 = w.filled(GROUP, 'Hidden two', 1)
+    w.profile(GROUP, HIDDEN)
+    const s = w.standIn(), { b, said } = await built(s, file(galleries(a, b2, a2)))
+    expect(b!.items.map(i => i.title)).toEqual(['Shown'])
+    expect(said).toContain('board 1: the gallery named 1st is not read: its account\'s profile asks not to be shown to people who are not signed in')
+    expect(said).toContain('board 1: the gallery named 3rd is not read: its account\'s profile asks not to be shown to people who are not signed in')
+    // nothing of the account is read past its profile: no gallery, no item, no photo, no picture
+    expect(ofGroup(s)).toEqual([])
+  })
+  it.each([
+    ['a profile read that fails (502)', false, (u: URL) => isProfileRead(u) ? new Response('down', { status: 502 }) : undefined],
+    ['a 400 whose describeRepo lists the profile collection', true, (u: URL) => isProfileRead(u) ? Response.json({ error: 'InvalidRequest' }, { status: 400 }) : undefined],
+  ])('%s: none of the account\'s galleries drawn, said by its place', async (_what, holdsOne, answer) => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1), b2 = w.filled(SHORE, 'Shown', 1)
+    if (holdsOne) w.profile(GROUP, { displayName: 'Tide pools' })
+    const s = answering(w.standIn(), answer), { b, said } = await built(s, file(galleries(a, b2)))
+    expect(b!.items.map(i => i.title)).toEqual(['Shown'])
+    expect(said).toContain('board 1: the gallery named 1st is not read: its account\'s profile could not be read')
+    expect(ofGroup(s)).toEqual([])
+  })
+  it('guard: no profile at all (a 400, and the account holds no profile collection): its galleries are drawn', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1), s = w.standIn()
+    const { b } = await built(s, file(galleries(a)))
+    expect(b!.items.map(i => [i.title, i.pictures?.length])).toEqual([['Ours', 1]])
+  })
+  it('guard: a profile with no such label: its galleries are drawn', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1)
+    w.profile(GROUP, { displayName: 'Tide pools', labels: { $type: 'com.atproto.label.defs#selfLabels', values: [] } })
+    const s = w.standIn(), { b } = await built(s, file(galleries(a)))
+    expect(b!.items.map(i => i.title)).toEqual(['Ours'])
+  })
 })
