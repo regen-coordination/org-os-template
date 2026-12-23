@@ -228,6 +228,10 @@ many of the names lead to it. No starter has a writing board: a group writes the
   by its handle, where the handle is verified both ways (the account's DID document names it, and the handle's own file
   names the account). Never a display name, never its contributors, never its cover picture or its text: the page links
   out to the post.
+- **Listing.** A publication the file names is read whatever its `showInDiscover` says: the group named it. A post is
+  never drawn from a publication on another account whose `showInDiscover` is `false`.
+- **Time.** A board's reads together take at most a minute; past it nothing more is read, and the build says how many
+  posts were left out for it. The show rule decides which of the two types are read at all.
 - **Only this board draws them.** An account board may not name `site.standard.document` or
   `site.standard.publication` as its collection, and neither is drawn by any other board.
 - **Its address** is the publication's `url`, or the loose `site`, with the post's `path` after it. A post with no path,

@@ -26,13 +26,16 @@
  *  none, no title, no address, and what the check it is handed refuses (the names list, the amount rule). */
 import { keptAddress, PUBLICATION, PUBLICATION_URI, wellKnownPlace } from '../discover.ts'
 import { HANDLE, type WritingSpec } from '../shape.ts'
-import { withoutReorders, withoutUnseen } from '../showRule.ts'
+import { mayDraw, withoutReorders, withoutUnseen } from '../showRule.ts'
 import { ANSWER_BYTES_MAX, READS_MAX, toldProblem, type AccountGuard, type AccountReader } from './account.ts'
 
 export const DOCUMENT = 'site.standard.document'
 /** How long a post's description is drawn, cut to it; the tags drawn; the most bytes a well-known file, a handle's file and a
  *  post's own page may weigh; the most publications one board reads. */
 export const DESCRIPTION_MAX = 280, TITLE_MAX = 120, NAME_MAX = 60, TAGS_DRAWN = 3, TAG_LENGTH_MAX = 128, PROOF_BYTES_MAX = 2048, PAGE_BYTES_MAX = 256 * 1024, PUBLICATIONS_MAX = 50
+/** The time one board's reads may take, all of them together (p7D's n3): past it nothing more is read, and what is left is
+ *  counted. Each read keeps its own deadline too, so a board ends at most one read past this. */
+export const BOARD_READ_MS = 60_000
 
 /** One post as a board may draw it, once the check passed it: nothing else of its record. */
 export interface Post {
@@ -47,7 +50,7 @@ export interface Post {
   verified: boolean
 }
 /** Why a post is left out, each counted. */
-export type LeftOut = 'labelled' | 'undated' | 'untitled' | 'unaddressed' | 'named' | 'amount'
+export type LeftOut = 'labelled' | 'undated' | 'untitled' | 'unaddressed' | 'named' | 'amount' | 'unlisted' | 'late'
 /** What one board read: the posts it draws, the newest first, what it left out, and whether an account held more than read. */
 export interface Writing { posts: Post[]; left: Record<LeftOut, number>; stopped: boolean }
 export interface WritingDeps {
@@ -58,6 +61,11 @@ export interface WritingDeps {
   now: number
   /** Told, in a sentence, a name the file gives that could not be read. */
   say?: (sentence: string) => void
+  /** Which collections a page may draw: the show rule's, unless a test hands another (p7D's n1). */
+  mayDraw?: (collection: string) => boolean
+  /** The time the board's reads may take together, and the clock it is measured by (p7D's n3). */
+  budgetMs?: number
+  clock?: () => number
 }
 
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/
@@ -104,15 +112,24 @@ export function leftOutSaid(left: Record<LeftOut, number>): string[] {
   if (left.unaddressed) out.push(said(left.unaddressed, 'no address to read it at', 'no address to read them at'))
   if (left.named) out.push(said(left.named, 'the name check refused its words', 'the name check refused their words'))
   if (left.amount) out.push(said(left.amount, 'its title or description states an amount of money', 'their title or description states an amount of money'))
+  if (left.unlisted) out.push(said(left.unlisted, 'its publication, on another account, asks not to be listed', 'their publication, on another account, asks not to be listed'))
+  if (left.late) out.push(said(left.late, 'the board\'s time to read ran out', 'the board\'s time to read ran out'))
   return out
 }
 
 type Listed = { uri: string; value: Record<string, unknown> }
-type Pub = { uri: string; did: string; url: string; name: string; labelled: boolean }
+type Pub = { uri: string; did: string; url: string; name: string; labelled: boolean; /** Its showInDiscover says false. */ quiet: boolean }
 
 /** The posts a writing board draws: at most `spec.limit`, the newest first, each passed by `check` before it is verified. */
 export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (post: Omit<Post, 'verified'>) => 'named' | 'amount' | null): Promise<Writing> {
   const { reader, guard } = deps
+  // n1: the show rule decides what is read, collection by collection; the engine names no type past it
+  const may = deps.mayDraw ?? mayDraw, documents = may(DOCUMENT), publications = may(PUBLICATION)
+  // n3: one deadline over every read of the board
+  const clock = deps.clock ?? Date.now, started = clock(), budget = deps.budgetMs ?? BOARD_READ_MS
+  const late = () => clock() - started >= budget
+  const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0, unlisted: 0, late: 0 }
+  if (!documents) { deps.say?.(`the show rule lists no ${DOCUMENT}: nothing is read`); return { posts: [], left, stopped: false } }
   const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
     let p = deps.cache.get(key) as Promise<T> | undefined
     if (!p) { p = make(); deps.cache.set(key, p) }
@@ -160,21 +177,22 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
       cursor = typeof body.cursor === 'string' && body.cursor !== '' ? body.cursor : undefined
       if (cursor && fresh.length === 0) return { problem: 'Not read: its server answered the same records again, and not the next.' }
       out.push(...fresh)
-    } while (cursor && out.length < max)
+    } while (cursor && out.length < max && !late())
     return { records: out.slice(0, max), more: cursor !== undefined }
   })
   const pubOf = (did: string, uri: string, value: Record<string, unknown>): Pub | undefined => {
     const name = drawn(value.name), site = publicSite(value.url)
-    return name && site ? { uri, did, url: keptAddress(site.href), name: cut(name, NAME_MAX), labelled: labelled(value.labels) } : undefined
+    return name && site ? { uri, did, url: keptAddress(site.href), name: cut(name, NAME_MAX), labelled: labelled(value.labels), quiet: isObj(value.preferences) && value.preferences.showInDiscover === false } : undefined
   }
   const publication = (uri: string) => once(`publication ${uri}`, async (): Promise<Pub | undefined> => {
     const m = AT.exec(uri)
-    if (!m || !PUBLICATION_URI.test(uri)) return undefined
+    if (!publications || !m || !PUBLICATION_URI.test(uri)) return undefined
     const got = await ask(m[1]!, 'com.atproto.repo.getRecord', { repo: m[1]!, collection: PUBLICATION, rkey: m[3]! }, PROOF_BYTES_MAX * 32)
     return 'problem' in got || got.body.uri !== uri || !isObj(got.body.value) ? undefined : pubOf(m[1]!, uri, got.body.value)
   })
   // the publications an account holds, for a loose post at one of their sites (ruling 4 i): one page
   const publicationsOn = (did: string) => once(`publications ${did}`, async (): Promise<Pub[]> => {
+    if (!publications) return []
     const got = await listed(did, PUBLICATION, 100)
     return 'problem' in got ? [] : got.records.map(r => pubOf(did, r.uri, r.value)).filter((p): p is Pub => p !== undefined)
   })
@@ -183,7 +201,9 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
   // what the file names, read: each post once, by its address
   const found = new Map<string, Listed & { did: string }>()
   let stopped = false
+  const tooLate = (what: string, i: number) => { deps.say?.(`the ${what} named ${ordinal(i + 1)} is not read: the board's time to read ran out`) }
   for (const [i, uri] of (spec.publications ?? []).entries()) {
+    if (late()) { tooLate('publication', i); continue }
     const did = AT.exec(uri)![1]!, pub = await publication(uri)
     if (!pub) { deps.say?.(`the publication named ${ordinal(i + 1)} is not read: its record could not be read, or names no https address and no name`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
@@ -192,6 +212,7 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     for (const r of got.records) if (r.value.site === uri && !found.has(r.uri)) found.set(r.uri, { ...r, did })
   }
   for (const [i, name] of (spec.accounts ?? []).entries()) {
+    if (late()) { tooLate('account', i); continue }
     const did = name.startsWith('did:') ? name : await didOfHandle(name)
     if (!did) { deps.say?.(`the account named ${ordinal(i + 1)} is not read: its handle's own file names no DID`); continue }
     const got = await listed(did, DOCUMENT, READS_MAX)
@@ -200,7 +221,6 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
     for (const r of got.records) if (!found.has(r.uri)) found.set(r.uri, { ...r, did })
   }
 
-  const left: Record<LeftOut, number> = { labelled: 0, undated: 0, untitled: 0, unaddressed: 0, named: 0, amount: 0 }
   const dated: { r: Listed & { did: string }; title: string; published: string }[] = []
   for (const r of found.values()) {
     const published = when(r.value.publishedAt), named = drawn(r.value.title), title = named !== undefined ? cut(named, TITLE_MAX) : undefined
@@ -214,8 +234,9 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
 
   const posts: Post[] = [], pubsRead = new Set<string>()
   let pagesRead = 0
-  for (const { r, title, published } of dated) {
+  for (const [k, { r, title, published }] of dated.entries()) {
     if (posts.length >= spec.limit) break
+    if (late()) { left.late += Math.min(dated.length - k, spec.limit - posts.length); break }
     const site = r.value.site
     let pub: Pub | undefined, base: string | undefined, from: string | undefined
     if (typeof site === 'string' && site.startsWith('at://')) {
@@ -232,6 +253,8 @@ export async function readWriting(spec: WritingSpec, deps: WritingDeps, check: (
       base = pub ? pub.url : keptAddress(loose.href); from = pub ? pub.name : loose.hostname.replace(/^www\./, '')
     }
     if (pub?.labelled) { left.labelled++; continue }
+    // n2: the file named this account, not that publication; one on another account that asks not to be listed is not drawn
+    if (pub && pub.did !== r.did && pub.quiet) { left.unlisted++; continue }
     const href = addressOf(base, r.value.path)
     if (!href) { left.unaddressed++; continue }
     const description = drawn(r.value.description), tags = tagsOf(r.value.tags), handle = await handleOf(r.did)
