@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { drawn } from '../../src/sources/guards/drawn.ts'
 import { BOARD_READ_MS, LATE, boardMinute } from '../../src/sources/guards/minute.ts'
-import { NOT_SIGNED_IN, PROFILE, noProfileIn, profileBars, type ProfileRead } from '../../src/sources/guards/profile.ts'
+import { NOT_SIGNED_IN, PROFILE, noProfileIn, profileBars, profileBarSaid, type ProfileRead } from '../../src/sources/guards/profile.ts'
+import * as minute from '../../src/sources/guards/minute.ts'
 
 /** p7D, "FOUR RULINGS" (C), 23 Dec 2026: the parts that guard are one module each, used by the Writing, News and Photos
  *  boards alike, so a cure lands once: the drawn-text function, the board's minute (its hard stop and its LATE marker) and
@@ -14,7 +15,7 @@ const SRC = fileURLToPath(new URL('../../src', import.meta.url))
 const source = (f: string) => readFileSync(join(SRC, f), 'utf8')
 const BOARDS = ['sources/writing.ts', 'sources/news.ts', 'sources/photos.ts', 'sources/books.ts']
 
-describe('one module for each guard, the three boards on it', () => {
+describe('one module for each guard, the four boards on it', () => {
   it.each(BOARDS)('%s keeps no copy of its own: it imports drawn, the minute and the profile check', f => {
     const s = source(f)
     expect(s).not.toMatch(/const drawn\s*=/)
@@ -24,6 +25,20 @@ describe('one module for each guard, the three boards on it', () => {
     expect(s).toMatch(/from '\.\/guards\/drawn\.ts'/)
     expect(s).toMatch(/from '\.\/guards\/minute\.ts'/)
     expect(s).toMatch(/from '\.\/guards\/profile\.ts'/)
+  })
+  // p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): the self-label check is a fourth shared guard; no board keeps a
+  // copy of any of the four, and the words for what the profile check bars come from its module, so 'late' is said as late
+  it.each(BOARDS)('%s keeps no copy of the self-label check, nor of the profile check\'s words: it imports both', f => {
+    const s = source(f)
+    expect(s).not.toMatch(/const labelled\s*=|function labelled\b/)
+    expect(s).not.toMatch(/Array\.isArray\(v\.values\) && v\.values\.length === 0/)
+    expect(s).toMatch(/import \{[^}]*\blabelled\b[^}]*\} from '\.\/guards\/labelled\.ts'/)
+    expect(s).not.toMatch(/function drawn\b|function boardMinute\b|function profileBars\b|function noProfileIn\b/)
+    expect(s).not.toMatch(/'!no-unauthenticated'/)
+    expect(s).not.toMatch(/asks not to be shown to people who are not signed in/)
+    expect(s).not.toMatch(/profile could not be read/)
+    expect(s).not.toMatch(/const LATE_SAID\s*=/)
+    expect(s).toMatch(/import \{[^}]*\bprofileBarSaid\b[^}]*\} from '\.\/guards\/profile\.ts'/)
   })
   it('the picture cleaner stays one module, reached through picturesOver', () => {
     expect(source('siteCore.ts')).toMatch(/from '\.\/pictureClean\.ts'/)
@@ -43,6 +58,35 @@ describe('drawn: a text as a page draws it', () => {
     ['not a string', 42],
     ['empty', ''],
   ])('%s: nothing', (_what, v) => { expect(drawn(v)).toBeUndefined() })
+})
+
+describe('labelled: whether a record carries a self-label (the fourth guard)', () => {
+  // asked of the module where it is used, so the rest of this file still runs before it is made
+  const labelled = async (v: unknown): Promise<boolean> => (await import('../../src/sources/guards/labelled.ts')).labelled(v)
+  it.each([
+    ['a list of labels', { $type: 'com.atproto.label.defs#selfLabels', values: [{ val: 'graphic-media' }] }],
+    ['labels in a shape no type gives', 'graphic-media'],
+    ['an object with no list', {}],
+  ])('%s: labelled', async (_what, v) => { expect(await labelled(v)).toBe(true) })
+  it.each([
+    ['none', undefined],
+    ['null', null],
+    ['an empty list of them', { $type: 'com.atproto.label.defs#selfLabels', values: [] }],
+  ])('%s: not labelled', async (_what, v) => { expect(await labelled(v)).toBe(false) })
+})
+
+describe('the profile check\'s words: one wording on every board', () => {
+  it('hidden and unread name the profile as the board\'s sentence has it', () => {
+    expect(profileBarSaid('hidden')).toBe('its profile asks not to be shown to people who are not signed in')
+    expect(profileBarSaid('unread')).toBe('its profile could not be read')
+    expect(profileBarSaid('hidden', 'the account\'s profile')).toBe('the account\'s profile asks not to be shown to people who are not signed in')
+    expect(profileBarSaid('unread', 'its account\'s profile')).toBe('its account\'s profile could not be read')
+  })
+  it('late is said as the board\'s minute says it, whatever names the profile', () => {
+    expect(profileBarSaid('late')).toBe('the board\'s time to read ran out')
+    expect(profileBarSaid('late', 'the account\'s profile')).toBe('the board\'s time to read ran out')
+    expect((minute as Record<string, unknown>).LATE_SAID).toBe('the board\'s time to read ran out')
+  })
 })
 
 describe('the board\'s minute: one deadline over every read, a hard stop', () => {

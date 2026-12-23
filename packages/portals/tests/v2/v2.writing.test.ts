@@ -539,3 +539,30 @@ describe('M2: the checks read the raw text too', () => {
     expect(boards.flatMap(b => b.items)).toEqual([])
   })
 })
+
+/** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of that account drawn,
+ *  said as late, in the one wording of the shared module (guards/profile.ts), and counted where the board counts what its
+ *  minute left. Until 0.4.9 the Writing board said a late profile as one that "could not be read". */
+describe('a profile check the board\'s minute ran out on: nothing of the account drawn, said as late', () => {
+  const PROFILE = 'app.bsky.actor.profile'
+  // the profile read never answers, until the board's minute stops it
+  const stalled = (s: ReturnType<typeof standIn>): ReturnType<typeof standIn> => ({ ...s, f: ((input: string | URL | Request, init?: RequestInit) => {
+    const u = String(input instanceof Request ? input.url : input)
+    if (!(u.includes('getRecord') && u.includes(encodeURIComponent(PROFILE)))) return s.f(input)
+    return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+  }) as typeof s.f })
+  it('a named account: said as the board\'s time to read ran out, not as a profile that could not be read; counted late', async () => {
+    const s = stalled(standIn({ [FERN]: FERN_ACCOUNT() }, FERN_PAGES)), said: string[] = []
+    const got = await readWriting({ accounts: [FERN], limit: 12 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(said).toEqual(['the account named 1st is not read: the board\'s time to read ran out'])
+    expect(got.left.late).toBe(1)
+  }, 10_000)
+  it('a named publication: the same', async () => {
+    const s = stalled(standIn({ [PRESS]: PRESS_ACCOUNT() }, PRESS_PAGES)), said: string[] = []
+    const got = await readWriting({ publications: [PRESS_PUB], limit: 12 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(said).toEqual(['the publication named 1st is not read: the board\'s time to read ran out'])
+    expect(got.left.late).toBe(1)
+  }, 10_000)
+})

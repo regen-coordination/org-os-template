@@ -646,3 +646,17 @@ describe('S3 on the 1 MB path: a large GPS-tagged JPEG comes out cleaned', () =>
     expect(sha(out)).not.toBe(sha(photo))
   })
 })
+
+/** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of that account drawn,
+ *  said as late in the one wording of the shared module, counted late. Photos said it so already; pinned here. */
+describe('a profile check the board\'s minute ran out on: nothing of the account drawn, said as late', () => {
+  it('said as the board\'s time to read ran out; counted late; nothing of the account read past it', async () => {
+    const w = new World(), a = w.filled(GROUP, 'Ours', 1)
+    const s = w.standIn(u => u.pathname.endsWith('getRecord') && u.searchParams.get('collection') === PROFILE), said: string[] = []
+    const got = await readPhotos(SPEC(a), direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, byName)
+    expect(got.galleries).toEqual([])
+    expect(said).toEqual(['the gallery named 1st is not read: the board\'s time to read ran out'])
+    expect(got.left.late).toBe(1)
+    expect(s.lists()).toEqual([]); expect(s.blobsAsked()).toEqual([])
+  }, 10_000)
+})

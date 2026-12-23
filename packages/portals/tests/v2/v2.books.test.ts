@@ -538,3 +538,54 @@ describe('the profile of the portal\'s own account, asked first', () => {
     expect(b!.items.length).toBe(4)
   })
 })
+
+/** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of the account drawn, said
+ *  as late in the one wording of the shared module. Books said it so already; pinned here. */
+describe('a profile check the board\'s minute ran out on: nothing drawn, said as late', () => {
+  it('said as the board\'s time to read ran out; nothing of the account read past it', async () => {
+    const { w } = circle(), said: string[] = []
+    const s = w.standIn(u => u.pathname.endsWith('getRecord') && u.searchParams.get('collection') === PROFILE)
+    const got = await readBooks(GROUP, SPEC, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, byName)
+    expect(got.books).toEqual([])
+    expect(said).toEqual(['nothing is read: the board\'s time to read ran out'])
+    expect(s.lists()).toEqual([]); expect(s.blobsAsked()).toEqual([])
+  }, 10_000)
+})
+
+/** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): a createdAt in the future is undated: it sorts after the dated
+ *  books, as a missing one does, so a forged date cannot pin a book first. The future is read by a wall clock a test can
+ *  set (`now`), never by the board's minute's clock, which may be a fake one that only counts. */
+describe('a createdAt in the future is undated', () => {
+  const NOW = Date.parse('2026-12-23T12:00:00Z')
+  const shelf = () => {
+    const w = new World()
+    w.book({ title: 'Forged Tomorrow', hiveId: 'bk_forged', createdAt: '2031-01-01T00:00:00Z', keyAt: '2026-12-22T00:00:00Z' })
+    w.book({ title: 'Dated Older', hiveId: 'bk_older', createdAt: '2026-10-01T00:00:00Z' })
+    w.book({ title: 'Dated Newer', hiveId: 'bk_newer', createdAt: '2026-12-20T00:00:00Z' })
+    w.book({ title: 'No Date', hiveId: 'bk_nodate', createdAt: 'not a date', keyAt: '2026-12-21T00:00:00Z' })
+    return w
+  }
+  const DATED_FIRST = ['Dated Newer', 'Dated Older', 'Forged Tomorrow', 'No Date']
+  it('a forged date to come cannot pin a book first: it goes after the dated ones, with the undated, by key', async () => {
+    const got = await readBooks(GROUP, SPEC, direct(shelf().standIn(), { now: () => NOW }) as never, byName)
+    expect(got.books.map(b => b.title)).toEqual(DATED_FIRST)
+  })
+  it('the future is read by the wall clock it is handed, not by the minute\'s clock', async () => {
+    const got = await readBooks(GROUP, SPEC, direct(shelf().standIn(), { now: () => NOW, clock: () => 0 }) as never, byName)
+    expect(got.books.map(b => b.title)).toEqual(DATED_FIRST)
+  })
+  it('handed none, the wall clock is the machine\'s own', async () => {
+    const w = new World()
+    w.book({ title: 'Far Ahead', hiveId: 'bk_ahead', createdAt: '2999-01-01T00:00:00Z', keyAt: '2026-12-22T00:00:00Z' })
+    w.book({ title: 'Last Autumn', hiveId: 'bk_autumn', createdAt: '2025-10-01T00:00:00Z' })
+    const got = await readBooks(GROUP, SPEC, direct(w.standIn()) as never, byName)
+    expect(got.books.map(b => b.title)).toEqual(['Last Autumn', 'Far Ahead'])
+  })
+  it('in a build, the future is past the build\'s own day, as on every board that reads a date', async () => {
+    const w = new World()
+    w.book({ title: 'After The Build', hiveId: 'bk_after', createdAt: '2026-11-15T00:00:00Z', keyAt: '2026-11-15T00:00:00Z' })
+    w.book({ title: 'Before The Build', hiveId: 'bk_before', createdAt: '2026-10-15T00:00:00Z', keyAt: '2026-10-01T00:00:00Z' })
+    const { b } = await built(w.standIn(), file(), { today: '2026-11-01' })
+    expect(b!.items.map(i => i.title)).toEqual(['Before The Build', 'After The Build'])
+  })
+})

@@ -559,3 +559,21 @@ describe('the amount rule reads alts, link titles and tags', () => {
     expect(said).toContain('board 1: 1 post is left out: its text states an amount of money')
   })
 })
+
+/** p7D, "PHOTOS' SIX AND BOOKS' TWENTY-ONE" (23 Dec 2026): 'late' on the profile check is nothing of that account drawn,
+ *  said as late, in the one wording of the shared module (guards/profile.ts), and counted where the board counts what its
+ *  minute left. Until 0.4.9 the News board said a late profile as one that "could not be read". */
+describe('a profile check the board\'s minute ran out on: nothing of the account drawn, said as late', () => {
+  const stalled = (s: ReturnType<typeof standIn>): ReturnType<typeof standIn> => ({ ...s, f: ((input: string | URL | Request, init?: RequestInit) => {
+    const u = String(input instanceof Request ? input.url : input)
+    if (!(u.includes('getRecord') && u.includes('app.bsky.actor.profile'))) return s.f(input)
+    return new Promise<Response>((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))) })
+  }) as typeof s.f })
+  it('said as the board\'s time to read ran out, not as a profile that could not be read; counted late; no post read', async () => {
+    const s = stalled(standIn({ [HARBOUR]: CREW() })), said: string[] = []
+    const got = await readNews({ accounts: [HARBOUR], limit: 10 }, direct(s, { budgetMs: 300, say: (x: string) => said.push(x) }) as never, () => null)
+    expect(got.posts).toEqual([])
+    expect(said).toEqual(['the account named 1st is not read: the board\'s time to read ran out'])
+    expect(got.left.late).toBe(1)
+  }, 10_000)
+})
