@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -21,7 +21,8 @@ const ORG = { displayName: 'Tidepool Gardens' }
 
 /** A stand-in AT Proto server: the account's DID document, its handle's file, and a PDS that signs in with one password and
  *  keeps records. `calls` says every address asked, in order; `corrupt` answers a record other than the one kept. */
-function standIn(o: { password?: string; sessionDid?: string; handleDid?: string; corrupt?: boolean; held?: Record<string, object>; closeFails?: boolean } = {}) {
+function standIn(o: { password?: string; sessionDid?: string; handleDid?: string; corrupt?: boolean; held?: Record<string, object>; closeFails?: boolean; aka?: string[]; createLost?: boolean; editDuringWrite?: string } = {}) {
+  let repo = ''
   const records = new Map<string, { value: object; cid: string }>(Object.entries(o.held ?? {}).map(([k, value]) => [k, { value, cid: `cid-held-${k}` }]))
   const calls: { what: string; body?: Record<string, unknown> }[] = []
   let cids = 0
@@ -31,7 +32,7 @@ function standIn(o: { password?: string; sessionDid?: string; handleDid?: string
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : undefined
     const what = u.hostname === 'plc.directory' ? 'did' : u.pathname === '/.well-known/atproto-did' ? 'handle' : u.pathname.replace('/xrpc/', '')
     calls.push({ what, ...(body ? { body } : {}) })
-    if (u.hostname === 'plc.directory') { const did = decodeURIComponent(u.pathname.slice(1)); return json({ id: did, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] }) }
+    if (u.hostname === 'plc.directory') { const did = decodeURIComponent(u.pathname.slice(1)); return json({ id: did, alsoKnownAs: o.aka ?? ['at://tidepool.example'], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: PDS }] }) }
     if (u.hostname === 'tidepool.example' && what === 'handle') return new Response(o.handleDid ?? DID, { status: 200, headers: { 'content-type': 'text/plain' } })
     if (u.origin !== PDS) return new Response('not here', { status: 404 })
     const authed = new Headers(init?.headers).get('authorization') === 'Bearer stand-in-session'
@@ -61,11 +62,13 @@ function standIn(o: { password?: string; sessionDid?: string; handleDid?: string
       if (body.swapRecord !== undefined && records.get(rkey)?.cid !== body.swapRecord) return json({ error: 'InvalidSwap' }, 400)
       const cid = `cid-${++cids}`
       records.set(rkey, { value: body.record as object, cid })
+      if (o.editDuringWrite !== undefined && repo) appendFileSync(join(repo, 'portals', 'tidepool.yaml'), o.editDuringWrite)
+      if (o.createLost && what === 'com.atproto.repo.createRecord') return new Response('upstream timed out', { status: 504 })
       return json({ uri: `at://${DID}/${PUB}/${rkey}`, cid })
     }
     return json({ error: 'MethodNotImplemented' }, 501)
   }
-  return { f, calls, records, wrote: () => calls.filter(x => x.what === 'com.atproto.repo.createRecord' || x.what === 'com.atproto.repo.putRecord') }
+  return { f, calls, records, wrote: () => calls.filter(x => x.what === 'com.atproto.repo.createRecord' || x.what === 'com.atproto.repo.putRecord'), setRepo: (r: string) => { repo = r } }
 }
 
 const FILE = (o: { about?: string | null; title?: string; listed?: boolean; publication?: string; audience?: string; url?: string | null; read?: boolean } = {}) =>
@@ -77,10 +80,11 @@ const FILE = (o: { about?: string | null; title?: string; listed?: boolean; publ
 async function record(file: string, args: string[], s = standIn(), env: Record<string, string | undefined> = { ATPROTO_APP_PASSWORD: PW }, names?: string) {
   const r = mkdtempSync(join(tmpdir(), 'portals-record-')); mkdirSync(join(r, 'portals')); writeFileSync(join(r, 'portals', 'tidepool.yaml'), file)
   if (names !== undefined) writeFileSync(join(r, 'names.txt'), names)
+  s.setRepo(r)
   const said = { out: [] as string[], err: [] as string[] }
   const io: Io = { out: l => said.out.push(l), err: l => said.err.push(l), cwd: r, env, fetch: s.f as typeof fetch, reader: { fetchImpl: s.f as never, lookup: async () => ['93.184.216.34'] } }
   const code = await run(['record', 'tidepool', ...args, ...(names !== undefined ? ['--names', 'names.txt'] : [])], io)
-  return { code, said, all: [...said.out, ...said.err].join('\n'), text: () => readFileSync(join(r, 'portals', 'tidepool.yaml'), 'utf8'), s }
+  return { code, said, all: [...said.out, ...said.err].join('\n'), text: () => readFileSync(join(r, 'portals', 'tidepool.yaml'), 'utf8'), files: () => readdirSync(join(r, 'portals')).sort(), s }
 }
 const shown = (out: string[]) => JSON.parse(out.find(l => l.startsWith('{'))!)
 const KEY = (k: string) => `at://${DID}/${PUB}/${k}`
@@ -329,5 +333,125 @@ describe('the session is closed (F2)', () => {
     await record(kept, ['--apply'], s)
     expect(s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
     expect(closes(s)).toBe(0)
+  })
+})
+
+/** 0.4.6, p7D's read at f855c081 ('0.4.6 AT f855c081, THE CURES READ BY ME'): F3, the kept address may be another
+ *  publication of the group's (its blog). The engine cannot know which was meant: an update whose read url is not the
+ *  file's kept address is refused, nothing written, unless --moved says the portal changed its address. */
+const BLOG = (url = 'https://blog.tidepool.example') => ({ ...HELD_MORE('Tidepool Notes'), url })
+
+describe('a kept address that is another publication of the group (F3)', () => {
+  it('--apply refuses, before signing in: the record is for the other address, and nothing is written', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': BLOG() } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code).toBe(1)
+    const err = r.said.err.join('\n')
+    expect(err).toContain('https://blog.tidepool.example')
+    expect(err).toContain('https://tidepool.example')
+    expect(err).toContain('--moved')
+    expect(s.wrote()).toEqual([])
+    expect(s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
+    expect(s.records.get('3lbq2xyzab2cd')!.value).toEqual(BLOG())
+  })
+  it('the show says it in one sentence, sends nothing', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': BLOG() } })
+    const r = await record(KEPT, [], s)
+    expect(r.code, r.all).toBe(0)
+    const line = r.said.out.find(l => l.includes('https://blog.tidepool.example')) ?? ''
+    expect(line).toMatch(/move it to https:\/\/tidepool\.example/)
+    expect(line).toContain('--moved')
+    expect(s.wrote()).toEqual([])
+  })
+  it('--apply --moved writes, and the done line says the address was moved from the other', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': BLOG() } })
+    const r = await record(KEPT, ['--apply', '--moved'], s)
+    expect(r.code, r.all).toBe(0)
+    expect((s.wrote()[0]!.body!.record as { url: string }).url).toBe('https://tidepool.example')
+    expect(r.said.out.join('\n')).toMatch(/moved from https:\/\/blog\.tidepool\.example/)
+  })
+  it('a trailing slash or a host in capitals is the same address: not refused', async () => {
+    for (const url of ['https://tidepool.example/', 'https://TidePool.Example']) {
+      const s = standIn({ held: { '3lbq2xyzab2cd': BLOG(url) } })
+      const r = await record(KEPT, ['--apply'], s)
+      expect(r.code, `${url}\n${r.all}`).toBe(0)
+      expect(r.all).not.toMatch(/--moved/)
+    }
+  })
+  it('the same address with another name is an ordinary update', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': BLOG('https://tidepool.example') } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect((s.wrote()[0]!.body!.record as { name: string }).name).toBe('Tidepool Gardens')
+    expect(r.all).not.toMatch(/moved/)
+  })
+  it('a url read that is not a web address is another address too: refused without --moved', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': BLOG('not an address') } })
+    const r = await record(KEPT, ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toContain('--moved')
+    expect(s.wrote()).toEqual([])
+  })
+  it('--moved is in the usage, beside --apply', async () => {
+    const r = await record(KEPT, ['--help'])
+    expect(r.all).toContain('portals record <name> [--apply] [--moved]')
+  })
+})
+
+/** The same cure round (p7D, "0.4.6, p7C'S READ"): W1's copied file, W2, H, the file write, the again plan, the wording. */
+describe('the cure round of p7C\'s read', () => {
+  it('W1: a file copied with its publication: line (another portal\'s record) is refused without --moved', async () => {
+    const s = standIn({ held: { '3lbq2xyzab2cd': HELD_MORE('Tidepool Gardens') } })
+    const r = await record(FILE({ url: 'https://market.tidepool.example', publication: KEY('3lbq2xyzab2cd') }), ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toContain('https://tidepool.example')
+    expect(s.wrote()).toEqual([])
+  })
+  it('W2: a create whose answer is lost names the address tried and says to look at the account first', async () => {
+    const s = standIn({ createLost: true })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code).toBe(1)
+    const err = r.said.err.join('\n')
+    expect(err).toMatch(/at:\/\/did:plc:[a-z2-7]{24}\/site\.standard\.publication\/[a-z2-7]{13}/)
+    expect(err).toMatch(/look at the account/)
+  })
+  it('H: a handle whose DID does not name it back is refused before any sign-in, with the sentence to give the DID', async () => {
+    const s = standIn({ aka: ['at://someone-else.example'] })
+    const r = await record(FILE({ about: 'tidepool.example' }), ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(r.said.err.join('\n')).toMatch(/give the account's DID in about:/)
+    expect(s.calls.map(c => c.what)).not.toContain('com.atproto.server.createSession')
+  })
+  it('H: a handle its DID names back signs in and writes', async () => {
+    const s = standIn()
+    const r = await record(FILE({ about: 'tidepool.example' }), ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(s.wrote()).toHaveLength(1)
+  })
+  it('the file write: an edit made while the record is written is kept; the file is not written, the address is said', async () => {
+    const s = standIn({ editDuringWrite: '# an edit made meanwhile\n' })
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code).toBe(1)
+    expect(r.text()).toBe(FILE() + '# an edit made meanwhile\n')
+    const err = r.said.err.join('\n')
+    expect(err).toMatch(/publication: "at:\/\/did:plc:[a-z2-7]{24}\/site\.standard\.publication\/[a-z2-7]{13}"/)
+    expect(err).toMatch(/changed/)
+  })
+  it('the file write leaves no other file beside the portal\'s', async () => {
+    const s = standIn()
+    const r = await record(FILE(), ['--apply'], s)
+    expect(r.code, r.all).toBe(0)
+    expect(r.files()).toEqual(['tidepool.yaml'])
+  })
+  it('the again plan: the show says the account holds nothing there, and to take the line out if the group deleted it', async () => {
+    const r = await record(KEPT, [], standIn())
+    expect(r.code, r.all).toBe(0)
+    expect(r.said.out.join('\n')).toContain('the account holds no record at the kept address: --apply writes it again; take publication: out of the file if the group deleted it')
+  })
+  it('show mode says nothing is written', async () => {
+    const r = await record(FILE(), [], standIn())
+    expect(r.code, r.all).toBe(0)
+    expect(r.said.out.join('\n')).toMatch(/nothing is written: portals record tidepool --apply/)
+    expect(r.said.out.join('\n')).not.toMatch(/nothing is sent:/)
   })
 })
