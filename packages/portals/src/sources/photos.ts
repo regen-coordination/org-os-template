@@ -251,7 +251,8 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     // account's galleries; only no profile at all is no such ask
     const barred = await profileOf(did, account.pds)
     // 'late' (0.4.9): nothing of the account drawn, said once as late in the module's words, never counted (p7D, choice 5)
-    if (barred) { deps.say?.(`${place} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
+    // NEVER MERGE (the M1 red re-proved, p7D "0.4.9's REDS, RULED"): Photos' profile check taken out, nothing else
+    if (false as boolean && barred) { deps.say?.(`${place} is not read: ${profileBarSaid(barred, 'its account\'s profile')}`); continue }
     const got = await record(did, GALLERY, rkey)
     if ('problem' in got) { deps.say?.(`${place} is not read: ${got.problem === TIME_OUT ? LATE_SAID : toldProblem(got.problem)}`); continue }
     // the gallery, judged: why it is left out, or what of it is drawn. Its place and address are never read
