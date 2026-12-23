@@ -73,6 +73,8 @@ export type PhotoLeftOut = 'elsewhere' | 'labelled' | 'named' | 'unread' | 'unke
 export interface Photos { galleries: Gallery[]; left: Record<GalleryLeftOut, number>; photos: Record<PhotoLeftOut, number>; stopped: boolean }
 /** What of a gallery or a photo goes out, whole, for the names list: a gallery's title and description, or a photo's alt. */
 export interface PhotosShown { title?: string; description?: string; alts: string[] }
+/** The same words as the record writes them, before drawing: the checks read them too (M2). */
+export interface PhotosRaw { title?: string; description?: string; alts: string[] }
 export interface PhotosDeps {
   reader: AccountReader; guard: AccountGuard
   /** The build's reads, each once: an account, a record, an account's gallery items. */
@@ -143,10 +145,10 @@ export function photosLeftOutSaid(left: Record<GalleryLeftOut, number>, photos: 
 
 type Listed = { uri: string; value: Record<string, unknown> }
 
-/** The galleries a photos board draws, in the order its file names them, each passed by `check` (the names list on what is
- *  shown, whole; the amount rule on `words`, a gallery's whole title and description) before it is kept; a photo's whole
- *  alt passed by it too (`words` not given). */
-export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, words?: string) => 'named' | 'amount' | null): Promise<Photos> {
+/** The galleries a photos board draws, in the order its file names them, each passed by `check` before it is kept: a
+ *  gallery's whole title and description, and then each photo's whole alt, as drawn (`shown`) and as the record writes
+ *  them (`raw`, M2). */
+export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (shown: PhotosShown, raw: PhotosRaw) => 'named' | 'amount' | null): Promise<Photos> {
   const { reader, guard } = deps
   const left: Record<GalleryLeftOut, number> = { labelled: 0, mention: 0, undated: 0, untitled: 0, named: 0, amount: 0, late: 0 }
   const photos: Record<PhotoLeftOut, number> = { elsewhere: 0, labelled: 0, named: 0, unread: 0, unkept: 0, noPictures: 0, stop: 0, late: 0 }
@@ -241,7 +243,9 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
     const title = drawn(v.title), description = drawn(v.description)
     if (!title) { left.untitled++; continue }
     // whole: the names check and the amount rule read them as they are; they are cut only when drawn (p7D's F1)
-    const refused = check({ title, ...(description ? { description } : {}), alts: [] }, description ? `${title}\n${description}` : title)
+    // M2: and as the record writes them, before drawing
+    const asWritten = (x: unknown) => (typeof x === 'string' ? x : undefined)
+    const refused = check({ title, ...(description ? { description } : {}), alts: [] }, { title: asWritten(v.title), description: asWritten(v.description), alts: [] })
     if (refused) { left[refused]++; continue }
     const shown: Photo[] = []
     let see = false
@@ -274,8 +278,8 @@ export async function readPhotos(spec: PhotosSpec, deps: PhotosDeps, check: (sho
           if (labelled(p.labels)) { photos.labelled++; see = true; continue }
           const blob = blobOf(p.photo), ratio = isObj(p.aspectRatio) ? { width: side(p.aspectRatio.width), height: side(p.aspectRatio.height) } : undefined
           if (!blob || !ratio?.width || !ratio.height) { photos.unread++; see = true; continue }
-          const own = drawn(p.alt)
-          if (own && check({ alts: [own] })) { photos.named++; see = true; continue }
+          const own = drawn(p.alt), rawAlt = typeof p.alt === 'string' && p.alt.trim() !== '' ? p.alt : undefined
+          if ((own || rawAlt) && check({ alts: own ? [own] : [] }, { alts: rawAlt ? [rawAlt] : [] })) { photos.named++; see = true; continue }
           // a photo with no alt takes its gallery's title, which the check read whole above (p7D's condition)
           const alt = cut(own ?? title, ALT_MAX)
           if (!deps.picture) { photos.noPictures++; kept++; see = true; continue }

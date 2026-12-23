@@ -520,9 +520,11 @@ async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: 
     if (!deps.names) throw new PortalConfigError(`${config.file}: a board that draws a group's galleries needs a name check, and this build was given none: nothing of it is drawn`)
     const ok = may ??= deps.names()
     const now = deps.today ? Date.parse(`${deps.today}T23:59:59.999Z`) : Date.now()
-    const got = await readPhotos(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, words) => {
-      if (recordProblem({}, { finder: t => !ok(t), shown }) !== null) return 'named'
-      return words !== undefined && statesAmount(words.trim() === '' ? undefined : words) ? 'amount' : null
+    const got = await readPhotos(spec, { reader: deps.reader, guard: { fetch: deps.fetch, ...(deps.lookup ? { lookup: deps.lookup } : {}) }, cache: writingReads, now, say: x => deps.say?.(`${place}: ${x}`), ...(deps.picture ? { picture: deps.picture } : {}), pictureBytes: photoBytes }, (shown, raw) => {
+      // M2: the words as drawn (shown) and as the record writes them (raw), each by both checks
+      if (recordProblem({}, { finder: t => !ok(t), shown }) !== null || [raw.title, raw.description, ...raw.alts].some(t => t !== undefined && t.trim() !== '' && !ok(t))) return 'named'
+      const words = (title: string | undefined, description: string | undefined) => (title?.trim() ? (description?.trim() ? `${title}\n${description}` : title) : undefined)
+      return [words(shown.title, shown.description), words(raw.title, raw.description)].some(t => statesAmount(t)) ? 'amount' : null
     })
     for (const line of photosLeftOutSaid(got.left, got.photos)) deps.say?.(`${place}: ${line}`)
     const items = got.galleries.map(g => admit('a gallery', { uri: g.uri, gallery: g }, W)).filter((x): x is Admitted<WallItem> => x !== null)
