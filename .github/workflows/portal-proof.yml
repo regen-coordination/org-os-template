@@ -23,6 +23,9 @@ on:
 jobs:
   proof:
     runs-on: ubuntu-latest
+    # THE SECOND MADE-TO-FAIL TWIN: one byte of portal.css outside the allowed .wall-photo rule; must end DIFFERENT
+    env:
+      PROOF_FAULT_CSS: "1"
     timeout-minutes: 40
     permissions:
       contents: read
