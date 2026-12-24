@@ -2,19 +2,24 @@
 // `recordingMailer` and never reach the network, and a local house with no provider prints the link to its log. No
 // failure repeats the address, the key or the link: the provider's own answer is never read into a message.
 import type { FetchLike } from '../systems/driver.ts'
+import type { MailWords } from './instanceSignIn.ts'
 
-export interface Mailer { send(to: string, link: string, org: string): Promise<void> }
+/** `words`: the instance's own (house/sign-in.yaml, already checked by `readInstanceSignIn`); none: the engine's. */
+export interface Mailer { send(to: string, link: string, org: string, words?: MailWords): Promise<void> }
 
 /** The provider's send endpoint (the one the org's other sites use). */
 export const RESEND_URL = 'https://api.resend.com/emails'
 /** How long a send may take before it is given up. */
 export const MAIL_TIMEOUT_MS = 10_000
 
-/** The mail's subject and plain-text body for `link` from `org`. */
-export function mailText(link: string, org: string): { subject: string; text: string } {
+/** The mail's subject and plain-text body for `link` from `org`. The instance may give the subject and the lines before
+ *  and after (0.7.8); the link, on its own line, and how long it works are always written here. */
+export function mailText(link: string, org: string, words: MailWords = {}): { subject: string; text: string } {
+  const before = words.before ?? `Sign in to ${org} with this link:`
+  const after = words.after ?? 'If you did not ask for it, ignore this email.'
   return {
-    subject: `Sign in to ${org}`,
-    text: `Sign in to ${org} with this link:\n\n${link}\n\nThis link works for 15 minutes, once.\n\nIf you did not ask for it, ignore this email.\n`,
+    subject: words.subject ?? `Sign in to ${org}`,
+    text: `${before}\n\n${link}\n\nThis link works for 15 minutes, once.\n\n${after}\n`,
   }
 }
 
@@ -22,13 +27,13 @@ export function mailText(link: string, org: string): { subject: string; text: st
  *  sentence on failure (the status, never the provider's words, which may quote the address). */
 export function resendMailer(o: { apiKey: string; from: string; fetch: FetchLike }): Mailer {
   return {
-    async send(to, link, org) {
+    async send(to, link, org, words) {
       let res: Awaited<ReturnType<FetchLike>>
       try {
         res = await o.fetch(RESEND_URL, {
           method: 'POST',
           headers: { authorization: `Bearer ${o.apiKey}`, 'content-type': 'application/json', accept: 'application/json' },
-          body: JSON.stringify({ from: o.from, to: [to], ...mailText(link, org) }),
+          body: JSON.stringify({ from: o.from, to: [to], ...mailText(link, org, words) }),
           redirect: 'error',
           signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
         })

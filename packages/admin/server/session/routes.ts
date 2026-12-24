@@ -15,6 +15,7 @@ import { personName } from './names.ts'
 import { clearedSessionCookie } from '../../lib/session-token.mjs'
 import { safeReturn } from '../../lib/return-url.mjs'
 import type { SignInConfig } from './config.ts'
+import { configuredWays, signInCard } from './instanceSignIn.ts'
 
 /** §4.3 step 3's refusal: the signature recovers to another address than the message's. */
 export const OTHER_ADDRESS = 'The wallet signed with another address than the one it gave. Choose one address in the wallet and sign again.'
@@ -100,11 +101,15 @@ export function mountSession(app: Hono, d: SessionDeps): void {
   }
 
   /** With the email method wired (`signIn` given): the methods offered — `email` when it is configured and the store is
-   *  open, `wallet` when a tree is named too — and whether the instance is written to. Without it, L5's answer as it was. */
-  const offered = (tree: unknown) => 'signIn' in d ? {
-    methods: [...(d.signIn && d.store ? ['email'] : []), ...(d.atproto && d.store ? ['atproto'] : []), ...(tree ? ['wallet'] : [])],
-    instanceWrites: d.instanceWrites ?? 'on',
-  } : {}
+   *  open, `wallet` when a tree is named too — and whether the instance is written to. Without it, L5's answer as it was.
+   *  `methods` is what is set up here (the Hub's menu reads it); what the instance's sign-in card offers of it, and its
+   *  next step when no mail comes, is a field of its own, there only when house/sign-in.yaml sets it (0.7.8). */
+  const offered = (tree: unknown) => {
+    if (!('signIn' in d)) return {}
+    const methods = configuredWays({ email: !!(d.signIn && d.store), atproto: !!(d.atproto && d.store), wallet: !!tree })
+    const card = signInCard(d.repo, methods)
+    return { methods, instanceWrites: d.instanceWrites ?? 'on', ...(card ? { signInCard: card } : {}) }
+  }
 
   /** The person's own name, told to them alone: read as their own viewer may read the members file (Rule 4, T2c minor 2;
    *  T2d finding 4: the request's actor carries the name any member may read, since others see it). `viewerOf` is the

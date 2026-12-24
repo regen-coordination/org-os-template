@@ -17,6 +17,7 @@ import type { HostedConfig } from '../hosted/config.ts'
 import { Buckets, clientAddress } from '../hosted/limits.ts'
 import type { SignInConfig } from './config.ts'
 import type { Mailer } from './mail.ts'
+import { readInstanceSignIn } from './instanceSignIn.ts'
 import { tokenHash } from './sessions.ts'
 
 /** How long an emailed link works (I6): 15 minutes, once. */
@@ -113,8 +114,10 @@ export function mountEmailSignIn(app: Hono, d: EmailSignInDeps): EmailSignIn {
       created: at.toISOString(), expires: new Date(at.getTime() + LINK_TTL_MS).toISOString(),
     })
     const link = `${hub}/sign-in/link?token=${token}`
+    // The instance's words, read now, off the response path: they are the same for everyone who is sent one.
+    const words = readInstanceSignIn(d.repo).mail ?? undefined
     // Not awaited either: nothing waits on the provider. Its failure names no address.
-    void d.mailer.send(given, link, orgName(d.repo)).catch(err => {
+    void d.mailer.send(given, link, orgName(d.repo), words).catch(err => {
       console.error(`org-os admin: ${err instanceof Error ? err.message : 'a sign-in mail was not sent.'}`)
     })
   }

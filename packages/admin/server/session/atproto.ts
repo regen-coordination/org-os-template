@@ -24,6 +24,9 @@ const BRAND_COLOR = /^#[0-9a-f]{6}$/
 /** Why a round-trip is made (§5.1 sign-in, §5.3 link, §5.4 and §5.7 a node adding or withdrawing its account). */
 export const PURPOSES = ['sign-in', 'link', 'add-node', 'withdraw-node'] as const
 export type Purpose = typeof PURPOSES[number]
+/** The one answer to a sign-in by account where the instance does not offer it (house/sign-in.yaml, 0.7.8), at the start
+ *  and at the return: the same whoever's account it is, since nothing about the account is asked before it is given. */
+export const ACCOUNT_NOT_OFFERED = 'Signing in with a Bluesky or Certified account is not offered on this Hub. Its sign-in page shows the ways it offers.'
 /** The cookie that binds a round-trip to the browser that started it. */
 export const FLOW_COOKIE = 'atproto_flow'
 /** Where a sign-in starts when no handle is given: Certified's sign-in (email code), per docs.hypercerts.org's entryway. */
@@ -117,6 +120,9 @@ export interface AtprotoDeps {
   fetch?: typeof fetch
   /** The org's cookie domain (the emailed link's): a return may be an https address on it (I6). Null: Hub paths only. */
   returnDomain?: string | null
+  /** Whether the instance offers sign-in by account (`accountOffered`, instanceSignIn.ts), asked at each start and each
+   *  return. Absent: it does. Linking an account, and a node's own, never depend on it. */
+  accountOffered?: () => boolean
   /** The client's two calls out, for tests; default the OAuth client itself. */
   oauth?: AtprotoCalls
 }
@@ -150,6 +156,7 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
     app.get(CALLBACK_PATH, notOffered)
     return
   }
+  const refused = (purpose: Purpose) => purpose === 'sign-in' && d.accountOffered?.() === false
   const secure = d.hosted || config.origin.startsWith('https:')
   const flowCookie = (value: string, maxAgeS: number) =>
     `${FLOW_COOKIE}=${value}; Path=/api/session/atproto; HttpOnly; SameSite=Lax; Max-Age=${maxAgeS}${secure ? '; Secure' : ''}`
@@ -181,12 +188,14 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
 
   /** The start, from a Hub page's click (a JSON POST, so the Origin guard holds; never a link from another site, final
    *  review of B8): the account's sign-in page, and the flow cookie. */
-  type Begun = { url: string; cookie: string } | { status: 400 | 401; error: string }
+  type Begun = { url: string; cookie: string } | { status: 400 | 401 | 409; error: string; code?: string }
   const begin = async (c: Context, f: { purpose?: unknown; node?: unknown; handle?: unknown; return?: unknown }): Promise<Begun> => {
     const { purpose, node } = f
     if (typeof purpose !== 'string' || !(PURPOSES as readonly string[]).includes(purpose)) {
       return { status: 400, error: `Send { purpose }: one of ${PURPOSES.join(', ')}.` }
     }
+    // Before the handle is even read: the answer says nothing of whose it is.
+    if (refused(purpose as Purpose)) return { status: 409, error: ACCOUNT_NOT_OFFERED, code: 'ACCOUNT_NOT_OFFERED' }
     if ((purpose === 'add-node' || purpose === 'withdraw-node') && (typeof node !== 'string' || !NODE_ID.test(node))) {
       return { status: 400, error: 'Send { node }: the id of the node whose account this is.' }
     }
@@ -219,7 +228,7 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
     let body: Record<string, unknown> | null = null
     try { const b: unknown = await c.req.json(); body = b && typeof b === 'object' && !Array.isArray(b) ? b as Record<string, unknown> : null } catch { body = null }
     const begun = await begin(c, body ?? {})
-    if ('error' in begun) return c.json({ error: begun.error }, begun.status)
+    if ('error' in begun) return c.json({ error: begun.error, ...(begun.code ? { code: begun.code } : {}) }, begun.status)
     c.header('set-cookie', begun.cookie)
     return c.json({ url: begun.url })
   })
@@ -242,6 +251,9 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
     }
     const purpose = app.purpose as Purpose
     if (!(PURPOSES as readonly string[]).includes(purpose)) { await stateStore.del(state); return refuse('This sign-in was started for nothing the Hub knows. Start again.') }
+    // A sign-in begun before the instance stopped offering it: refused before the exchange, so the account is never read,
+    // and its state is spent, so the same return is not taken later.
+    if (refused(purpose)) { await stateStore.del(state); return c.text(ACCOUNT_NOT_OFFERED, 409) }
     let did: string, scope: string, handle: string
     try {
       ({ did, scope, handle } = await calls.callback(params))

@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import type { Hono } from 'hono'
 import { createApp } from './app.ts'
 import { mountAtproto, readAtprotoConfig, type AtprotoConfig } from './session/atproto.ts'
+import { accountOffered, configuredWays } from './session/instanceSignIn.ts'
 import { signInWithAccount } from './network/signin.ts'
 import { linkAccount, mountAccountLinks } from './network/links.ts'
 import { addNodeAccount, withdrawNodeAccount } from './network/entries.ts'
@@ -301,6 +302,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
         config: atproto, store: privateStore, hosted, personOf: personIdOf,
         // B8: a round-trip may go back to the org's other sites (the network site), on the emailed link's cookie domain (I6).
         returnDomain: signIn?.cookie.domain ?? null,
+        // 0.7.8: house/sign-in.yaml may leave this way out; the card asks the same function (GET /api/session).
+        accountOffered: () => accountOffered(repo, configuredWays({ email: signIn !== null, atproto: atproto !== null, wallet: membership.tree() !== null })),
         // B3: a proven account signs in (a linked member, or a Guest) with the shared cookie. B4: a member links theirs.
         // B5: a node adds or withdraws its own account (no session is made or changed).
         onIdentity: {
