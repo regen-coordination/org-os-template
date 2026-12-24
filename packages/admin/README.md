@@ -1007,7 +1007,8 @@ A phone number is not caught, nor is `user@localhost`. Who to write to belongs i
 but its `offer` is missing, misspelt (`Offer`, `offers`), empty or wrong, or names no way that is set up, and when the
 file is over 16 KB, is not YAML or cannot be read: nobody is locked out, but a refusal you meant to have is then off. The
 server's log says each of these in one line starting `org-os admin: house/sign-in.yaml:`, at the first request that
-meets it, and so it does for each part that is not used and each key it does not know (never the words themselves). So:
+meets it. It also names each part that is not used, with the rule it broke but not its words, and each key it does not
+know. So:
 
 1. Write the new file beside the old one and move it into place (`mv house/sign-in.yaml.new house/sign-in.yaml`): a
    half-written file opens every way for the requests that meet it.
