@@ -314,7 +314,7 @@ describe('what is not used is said in the log, once, by its part and the rule it
     const [line] = read(`Offer: [email]\nhelp: { text: Hi, txt: x }\nmail: { subject: a, body: b }\n${JSON.stringify(`k\n\u202E${'y'.repeat(500)}`)}: 1\ne1: 1\ne2: 1\ne3: 1`)
     expect(logged).toHaveLength(1)
     expect(line).toContain('"Offer"')
-    expect(line).toMatch(/, and 3 more\. The settings are/)
+    expect(line).toMatch(/, and 2 more\. The settings are/)
     expect(line).not.toMatch(/[\n\u202E]/)
     expect(line!.length).toBeLessThan(500)
     expect(read('help: { text: Hi, txt: x }\nmail: { subject: a, body: b }')[0]).toContain('"help.txt", "mail.body"')

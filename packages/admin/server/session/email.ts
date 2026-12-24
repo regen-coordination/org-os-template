@@ -104,6 +104,9 @@ export function mountEmailSignIn(app: Hono, d: EmailSignInDeps): EmailSignIn {
   async function sendLink(given: string, key: string, ret: string | null, hub: string, at: Date): Promise<void> {
     const store = d.store, config = d.config
     if (!store || !config) return
+    // The instance's words for the mail, read for every address alike and before anyone is looked up, so that the reading
+    // is no difference between an address on the records and one that is not.
+    const words = readInstanceSignIn(d.repo).mail ?? undefined
     const person = store.personByEmailKey(key)
     if (!person) return
     const token = randomBytes(32).toString('base64url')
@@ -114,8 +117,6 @@ export function mountEmailSignIn(app: Hono, d: EmailSignInDeps): EmailSignIn {
       created: at.toISOString(), expires: new Date(at.getTime() + LINK_TTL_MS).toISOString(),
     })
     const link = `${hub}/sign-in/link?token=${token}`
-    // The instance's words, read now, off the response path: they are the same for everyone who is sent one.
-    const words = readInstanceSignIn(d.repo).mail ?? undefined
     // Not awaited either: nothing waits on the provider. Its failure names no address.
     void d.mailer.send(given, link, orgName(d.repo), words).catch(err => {
       console.error(`org-os admin: ${err instanceof Error ? err.message : 'a sign-in mail was not sent.'}`)
