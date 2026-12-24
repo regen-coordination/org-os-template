@@ -316,3 +316,55 @@ describe('the sign-in page: a Bluesky or Certified account (network app B3)', ()
     expect(screen.queryByRole('button', { name: 'Sign in with Bluesky or Certified' })).toBeNull()
   })
 })
+
+// 0.7.8: house/sign-in.yaml, as GET /api/session's `signInCard` carries it.
+describe('the sign-in page with the instance\'s settings', () => {
+  const EMAIL_AND_ACCOUNT = { mode: 'hosted', signIn: null, signedIn: false, methods: ['email', 'atproto'] } as unknown as SessionView
+  const SENT = "If this address is on Fixture Org's records, a link is on its way."
+  const at = (session: unknown, over: Record<string, unknown> = {}) => fetchRoutes({ 'GET /api/status': { org: 'Fixture Org' }, 'GET /api/session': session, 'POST /api/session/email': { sent: true, sentence: SENT }, ...over })
+
+  it('the card offers the ways chosen, not every one that is set up', async () => {
+    at({ ...EMAIL_AND_ACCOUNT, signInCard: { offer: ['email'] } })
+    renderAt(<SignInPage />, '/sign-in?handle=me.bsky.social')
+    await screen.findByLabelText('Email')
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Email me a link'])
+    expect(document.body.textContent).not.toMatch(/Bluesky|Certified/)
+  })
+
+  it('an account alone', async () => {
+    at({ ...EMAIL_AND_ACCOUNT, signInCard: { offer: ['atproto'] } })
+    renderAt(<SignInPage />, '/sign-in')
+    expect(await screen.findByRole('button', { name: 'Sign in with Bluesky or Certified' })).toBeTruthy()
+    expect(screen.queryByLabelText('Email')).toBeNull()
+  })
+
+  it('no way chosen (an older server, or an empty list): every way that is set up', async () => {
+    for (const card of [undefined, {}, { offer: [] }]) {
+      at({ ...EMAIL_AND_ACCOUNT, ...(card ? { signInCard: card } : {}) })
+      const { unmount } = renderAt(<SignInPage />, '/sign-in')
+      await screen.findByLabelText('Email')
+      expect(screen.getByRole('button', { name: 'Sign in with Bluesky or Certified' })).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it('an account set up where the emailed link is not, and nothing chosen: the wallet\'s card, as before', async () => {
+    at({ ...OUT, methods: ['atproto', 'wallet'] })
+    renderAt(<SignInPage />, '/sign-in')
+    await waitFor(() => expect(card().querySelector('.signin-p')!.textContent).toContain('tree #13.'))
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Sign in with Ethereum'])
+  })
+
+  it('after asking: the address typed, the instance\'s next step, and the way back to the form', async () => {
+    at({ ...EMAIL_AND_ACCOUNT, signInCard: { offer: ['email'], help: { text: 'Nothing came?', link: { label: 'Another way in', href: '/password' } } } })
+    const { loc } = renderAt(<SignInPage />, '/sign-in')
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'someone@example.org' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }))
+    await screen.findByText(SENT)
+    expect([...document.querySelector('.signin-body')!.children].map(e => e.textContent)).toEqual([SENT, 'You typed someone@example.org', 'Nothing came? Another way in', 'Use another address'])
+    expect(screen.getByRole('link', { name: 'Another way in' }).getAttribute('href')).toBe('/password')
+    fireEvent.click(screen.getByRole('button', { name: 'Use another address' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Email'))
+    expect(loc.history).toEqual(['/sign-in'])
+  })
+})

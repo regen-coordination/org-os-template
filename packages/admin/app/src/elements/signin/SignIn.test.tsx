@@ -122,6 +122,57 @@ describe('SignIn (§11.4)', () => {
   })
 })
 
+// 0.7.8 (house/sign-in.yaml): the ways are the instance's to choose, so the card must hold for each of them alone, and the
+// next step when no mail comes may be the instance's own words.
+describe('SignIn with the ways an instance chose', () => {
+  const by = (over: Partial<SignInProps>) => renderAt(<SignIn org="Example Org" state="idle" onSignIn={noop} onCancel={noop} onAccount={noop} {...over} />, '/sign-in')
+  const names = () => screen.getAllByRole('button').map(b => [b.textContent, b.className])
+
+  it('an account alone: its button is the one primary, under “Sign in”, and no wallet is asked for', () => {
+    const onAccount = vi.fn()
+    by({ methods: ['atproto'], onAccount })
+    const card = screen.getByRole('group', { name: 'Sign in' })
+    expect(names()).toEqual([['Sign in with Bluesky or Certified', 'btn primary'], ['Continue with this handle', 'btn secondary']])
+    expect(card.textContent).not.toMatch(/wallet|Ethereum|email/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Bluesky or Certified' }))
+    expect(onAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it('an account and a wallet, no email: both, the account first', () => {
+    by({ methods: ['atproto', 'wallet'] })
+    expect(names().map(([t]) => t)).toEqual(['Sign in with Bluesky or Certified', 'Continue with this handle', 'Sign in with a wallet'])
+  })
+
+  it('an account alone: the refusal of a start is said', () => {
+    by({ methods: ['atproto'], accountError: 'Not offered.' })
+    expect(screen.getByText('Not offered.').closest('.note-error')).toBeTruthy()
+  })
+
+  const HINT = 'No mail after a few minutes? Check your spam folder, then ask again.'
+  it('no mail: today\'s sentence without the setting; the instance\'s words in its place with it, and one plain link', () => {
+    const first = by({ methods: ['email'], sent: 'On its way.' })
+    expect([...document.querySelector('.signin-body')!.children].map(e => e.textContent)).toEqual(['On its way.', HINT])
+    first.unmount()
+    const second = by({ methods: ['email'], sent: 'On its way.', help: { text: 'Look in spam, or write to the stewards.', link: { label: 'Write to the stewards', href: '/contact' } } })
+    expect(document.body.textContent).not.toContain(HINT)
+    expect(document.querySelector('.signin-hint')!.textContent).toBe('Look in spam, or write to the stewards. Write to the stewards')
+    const link = screen.getByRole('link', { name: 'Write to the stewards' })
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['/contact', null, 'noreferrer'])
+    second.unmount()
+    by({ methods: ['email'], sent: 'On its way.', help: { text: 'Look in spam.' } })
+    expect(screen.queryAllByRole('link')).toEqual([])
+  })
+
+  it('the instance\'s words are said only after asking, and drawn as text', () => {
+    const { unmount } = by({ methods: ['email'], help: { text: 'Look in spam.' } })
+    expect(document.body.textContent).not.toContain('Look in spam.')
+    unmount()
+    by({ methods: ['email'], sent: 'On its way.', help: { text: '<script>alert(1)</script>' } })
+    expect(document.querySelector('.signin script')).toBeNull()
+    expect(document.querySelector('.signin-hint')!.textContent).toBe('<script>alert(1)</script>')
+  })
+})
+
 // The words "connect wallet" and "login" (§11.4; Global Constraints › Copy) appear in no file a person's screen is
 // built from: every non-test file under app/src, L5's client included, any case.
 const src = join(dirname(fileURLToPath(import.meta.url)), '..', '..') + sep

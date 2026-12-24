@@ -82,4 +82,28 @@ describe('Bluesky or Certified account (/account-links)', () => {
     expect(await screen.findByText(/Sign in with your emailed link first/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Link with Certified' })).toBeNull()
   })
+  // 0.7.8: where the instance's card leaves this way out, a linked account does not sign anyone in, so the page must not say so.
+  const SIGNS_IN = /signing in with (it|this account)|signs you in as you|reaches you here/i
+  it('the instance offers no sign-in by account: neither line says a linked account signs you in; linking goes on', async () => {
+    fetchRoutes({ 'GET /api/status': { org: 'Fixture Org' }, 'GET /api/session': { ...PERSON, signInCard: { offer: ['email'] } }, 'GET /api/session/atproto/links': { links: [LINK] } })
+    const seen: string[] = []
+    const watch = new MutationObserver(() => { seen.push(document.body.textContent ?? '') })
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    renderAt(<AccountLinks />, '/account-links?linked=1')
+    seen.push(document.body.textContent ?? '')
+    expect(await screen.findByText('Linked. This Hub now knows the account is yours. It does not sign you in here.')).toBeTruthy()
+    expect(screen.getByText('Link your own Bluesky or Certified account once, and this Hub knows it is yours. It does not sign you in here. Linking shows nothing publicly. It is your account, never your node’s.')).toBeTruthy()
+    watch.disconnect()
+    // Not even for a moment, while the session is being read.
+    for (const text of seen) expect(text).not.toMatch(SIGNS_IN)
+    expect(screen.getByRole('button', { name: 'Link with Certified' })).toBeTruthy()
+  })
+
+  it.each([['no setting', {}], ['a card that offers it', { signInCard: { offer: ['email', 'atproto'] } }], ['a card with help alone', { signInCard: { help: { text: 'x' } } }]])(
+    '%s: the words stay as they are', async (_, over) => {
+      fetchRoutes({ 'GET /api/status': { org: 'Fixture Org' }, 'GET /api/session': { ...PERSON, ...over }, 'GET /api/session/atproto/links': { links: [LINK] } })
+      renderAt(<AccountLinks />, '/account-links?linked=1')
+      expect(await screen.findByText('Linked. Signing in with this account now signs you in as you, with your Roles.')).toBeTruthy()
+      expect(screen.getByText('Link your own Bluesky or Certified account once, and signing in with it reaches you here, as the emailed link does. Linking shows nothing publicly. It is your account, never your node’s.')).toBeTruthy()
+    })
 })

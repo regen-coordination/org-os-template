@@ -19,7 +19,8 @@ afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '
 function Card({ ret, methods = ['email'] as const }: { ret: string | null; methods?: readonly ('email' | 'wallet')[] }) {
   const email = useEmailSignIn(ret)
   return <SignIn org="Example Org" state="idle" methods={methods} onSignIn={noop} onCancel={noop} portalHref={null}
-    onEmail={email.send} emailBusy={email.state === 'sending'} emailError={email.error} sent={email.sentence} />
+    onEmail={email.send} emailBusy={email.state === 'sending'} emailError={email.error} sent={email.sentence}
+    asked={email.address} onAnother={email.reset} />
 }
 
 async function submit(address: string) {
@@ -49,7 +50,7 @@ describe('the sign-in card with the email method (Lane 3 Task 10)', () => {
     expect(onSignIn).toHaveBeenCalledTimes(1)
   })
 
-  it('after submit: the same sentence whatever the server knows', async () => {
+  it('after submit: the same words whatever the server knows; only the address typed differs', async () => {
     const shown: string[] = []
     for (const address of ['steward@example.org', 'nobody@example.org']) {
       fetchRoutes({ 'POST /api/session/email': () => new Response(JSON.stringify({ sent: true, sentence: SENTENCE }), { status: 202 }) })
@@ -57,7 +58,7 @@ describe('the sign-in card with the email method (Lane 3 Task 10)', () => {
       await submit(address)
       const card = screen.getByRole('group', { name: 'Sign in' })
       expect(within(card).queryByLabelText('Email')).toBeNull()
-      shown.push(card.querySelector('.signin-body')!.textContent!)
+      shown.push(card.querySelector('.signin-body')!.innerHTML.replaceAll(address, '…'))
       expect(screen.getByTestId('live').textContent).toBe(SENTENCE)
       unmount()
     }
@@ -89,6 +90,71 @@ describe('the sign-in card with the email method (Lane 3 Task 10)', () => {
       expect(calls).toEqual([{ method: 'POST', path: '/api/session/email', body }])
       unmount()
     }
+  })
+})
+
+// 0.7.8: after asking for a link the card says which address was typed, and gives the form back without a reload. The
+// address is the page's own state: it is in no URL, no storage and no log, and is not said by the live region.
+describe('the address after asking (0.7.8)', () => {
+  const answered = () => fetchRoutes({ 'POST /api/session/email': () => new Response(JSON.stringify({ sent: true, sentence: SENTENCE }), { status: 202 }) })
+  const body = () => document.querySelector('.signin-body')!
+
+  it('shows what the person typed, from the page and not from the server, with today\'s hint and Use another address', async () => {
+    answered()
+    renderAt(<Card ret={null} />, '/sign-in')
+    await submit(' Steward@Example.org ')
+    expect([...body().children].map(e => e.textContent)).toEqual([
+      SENTENCE, 'You typed Steward@Example.org', 'No mail after a few minutes? Check your spam folder, then ask again.', 'Use another address'])
+    expect(screen.getByRole('button', { name: 'Use another address' }).getAttribute('type')).toBe('button')
+  })
+
+  it('Use another address: the form is back, empty, its field focused, with no reload; the next ask goes out with the new address', async () => {
+    const { calls } = answered()
+    const { loc } = renderAt(<Card ret="/registries" />, '/sign-in?next=%2Fregistries')
+    await submit('first@example.org')
+    expect(document.activeElement).toBe(body())
+    fireEvent.click(screen.getByRole('button', { name: 'Use another address' }))
+    const field = screen.getByLabelText('Email') as HTMLInputElement
+    expect(document.activeElement).toBe(field)
+    expect(field.value).toBe('')
+    expect(document.body.textContent).not.toContain('first@example.org')
+    expect(document.body.textContent).not.toContain(SENTENCE)
+    await submit('second@example.org')
+    expect(body().textContent).toContain('You typed second@example.org')
+    expect(calls.map(c => c.body)).toEqual([{ email: 'first@example.org', return: '/registries' }, { email: 'second@example.org', return: '/registries' }])
+    expect(loc.history).toEqual(['/sign-in?next=%2Fregistries'])
+    // Said again for the second ask: the region was emptied in between.
+    expect(screen.getByTestId('live').textContent).toBe(SENTENCE)
+  })
+
+  it('the address is in no URL, storage, log or announcement', async () => {
+    const lines: string[] = []
+    const spies = (['log', 'error', 'warn', 'info', 'debug'] as const).map(k => vi.spyOn(console, k).mockImplementation((...a: unknown[]) => { lines.push(a.map(String).join(' ')) }))
+    localStorage.clear(); sessionStorage.clear()
+    answered()
+    const { loc } = renderAt(<Card ret={null} />, '/sign-in')
+    await submit('steward@example.org')
+    expect(screen.getByTestId('live').textContent).toBe(SENTENCE)
+    fireEvent.click(screen.getByRole('button', { name: 'Use another address' }))
+    const kept = [...lines, ...loc.history!, window.location.href, document.title, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join('\n')
+    expect(kept).not.toMatch(/steward/i)
+    for (const s of spies) s.mockRestore()
+  })
+
+  it('a refused ask keeps the form, with no address said and no way back to offer', async () => {
+    fetchRoutes({ 'POST /api/session/email': () => new Response(JSON.stringify({ error: 'Sign-in by email is not offered here.' }), { status: 409 }) })
+    renderAt(<Card ret={null} />, '/sign-in')
+    await submit('steward@example.org')
+    expect(body().textContent).not.toContain('You typed')
+    expect(screen.queryByRole('button', { name: 'Use another address' })).toBeNull()
+  })
+
+  it('an address is drawn as text, however it is written', async () => {
+    answered()
+    renderAt(<Card ret={null} />, '/sign-in')
+    await submit('"<img/src=x>"@example.org')
+    expect(body().querySelector('img')).toBeNull()
+    expect(body().textContent).toContain('You typed "<img/src=x>"@example.org')
   })
 })
 

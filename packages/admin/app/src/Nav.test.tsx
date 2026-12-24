@@ -210,6 +210,18 @@ describe('Nav: the house sidebar on 0.6’s queries (§5.2)', () => {
     expect(item.getAttribute('href')).toBe('/account-links')
   })
 
+  it('still finds it where the sign-in card offers the emailed link only (house/sign-in.yaml, 0.7.8)', async () => {
+    const ID = 'example-org:person:example-steward'
+    routes({
+      'GET /api/actor': { id: ID, name: 'Example Steward', kind: 'person', via: 'email', roles: ['steward'], nodes: [] },
+      'GET /api/session': { mode: 'hosted', signedIn: true, via: 'email', actor: ID, viewer: 'member', expiresAt: '2026-10-31T10:00:00.000Z',
+        person: { id: ID, name: 'Example Steward', roles: ['steward'], nodes: [] }, signIn: null, methods: ['email', 'atproto'], instanceWrites: 'on', signInCard: { offer: ['email'] } },
+    })
+    renderAt(<ViewAsProvider><Nav /></ViewAsProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: /^Example Steward/ }))
+    expect(screen.getByRole('menuitem', { name: 'Bluesky or Certified account' }).getAttribute('href')).toBe('/account-links')
+  })
+
   it('the identity is who git says you are', async () => {
     routes({ 'GET /api/actor': { id: 'steward-a', name: 'Steward A', kind: 'person' } })
     renderAt(<ViewAsProvider><Nav /></ViewAsProvider>)
