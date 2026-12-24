@@ -968,7 +968,7 @@ needs no restart.
 ```yaml
 offer: [email]                  # of email, atproto (a Bluesky or Certified account) and wallet
 help:                           # after asking for a link: the next step when no mail comes, the same for everyone
-  text: No mail after a few minutes? Check your spam folder, or write to the stewards.
+  text: No mail after a few minutes? Look in your spam folder first. Still nothing?
   link: { label: Write to the stewards, href: /contact }    # optional, one
 mail:                           # the sign-in mail, plain text
   subject: Sign in to Example Org
