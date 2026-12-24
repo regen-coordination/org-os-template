@@ -103,7 +103,7 @@ Writes to the repository are serialised by one in-memory lock. A WebSocket (`/ap
 - **Operations and jobs**: what a resource offers (a module's check, a fetch, a share) runs as a job with no shell, and anything that writes or reaches the network needs a single-use plan first. The server never commits for a job.
 - **Library** (`/library`): entries a shelf offers (boards, rule sets, systems; another shelf such as dao-os can add DAO templates), previewed, then added through your change like any other edit.
 
-**The instance's own look (0.7.1).** An instance can make the Hub its own without forking it, with files under `house/`: `house/skin.css` (token values that re-tint the house), `house/themes.yaml` and `house/themes.css` (themes a viewer picks in Appearance), `house/bar.yaml` (a bar of the org's sites), `house/nav.yaml` (sidebar groups, each drawn for the Roles it names) and its images (served at `/instance-assets/:name`). An instance without them sees the house's own look.
+**The instance's own look (0.7.1).** An instance can make the Hub its own without forking it, with files under `house/`: `house/skin.css` (token values that re-tint the house), `house/themes.yaml` and `house/themes.css` (themes a viewer picks in Appearance), `house/bar.yaml` (a bar of the org's sites), `house/nav.yaml` (sidebar groups, each drawn for the Roles it names), `house/sign-in.yaml` (0.7.8: which ways the sign-in card offers, the next step when no mail comes, and the sign-in mail's words) and its images (served at `/instance-assets/:name`). An instance without them sees the house's own look.
 
 ## Backups
 

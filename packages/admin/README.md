@@ -961,6 +961,39 @@ without a label, or with any other address, is left out, and at most eight are k
 it to members; with no file there are no sites and no bar. A note block's Markdown follows the same rule for its
 links: `[Needs you](/needs)` stays in the house, `[site](https://example.org)` opens in a new tab.
 
+**Sign-in, in the instance's words (0.7.8).** An instance may carry `house/sign-in.yaml`. Each of its three settings is
+optional; one left out, or not usable, leaves sign-in as it is without the file. It is read at every request, so an edit
+needs no restart.
+
+```yaml
+offer: [email]                  # of email, atproto (a Bluesky or Certified account) and wallet
+help:                           # after asking for a link: the next step when no mail comes, the same for everyone
+  text: No mail after a few minutes? Check your spam folder, or write to the stewards.
+  link: { label: Write to the stewards, href: /contact }    # optional, one
+mail:                           # the sign-in mail, plain text
+  subject: Sign in to Example Org
+  before: Hello from Example Org. Here is your link.
+  after: If you did not ask for it, ignore this mail.
+```
+
+- **`offer`**: which of the ways set up on the server the sign-in card shows, a list in the words `methods` uses in
+  `GET /api/session`. `methods` stays what is set up; the card's choice is `signInCard.offer` beside it. Without
+  `atproto` in the list the server refuses a sign-in by account too, at its start and at its return, with one answer
+  for everyone; linking an account at `/account-links`, a node's own account, and sessions already open go on. The
+  emailed link and the wallet are only left off the card: the server still takes them. A list that is empty, wrong or
+  names no way that is set up offers **every** way that is, so nobody is locked out, and the server's log says so in one
+  line starting `org-os admin: house/sign-in.yaml:`. Look for it after an edit. An account alone needs the emailed link
+  set up as well, whose key signs its session.
+- **`help`**: one paragraph (400 characters) in place of "No mail after a few minutes? Check your spam folder, then ask
+  again.", and at most one link: a rooted path on the Hub's own address, or an http(s) address.
+- **`mail`**: a one-line subject (120 characters) and the lines before and after the link (1,000 each). The engine always
+  writes the link, on its own line, and how long it works.
+
+What may not go there: no script, no outside picture, and no second link in the mail; the file holds plain words, and
+the engine writes the link and how long it lasts. A part of the mail that carries an address of any kind (a web address, a host name such
+as `example.org`, an e-mail address), a line break in the subject or a control character is not used at all, and the
+engine's words stand in its place. Who to write to belongs in `help`. A file over 16 KB, or not YAML, is as if absent.
+
 **Fonts.** The house sets type in three self-hosted variable fonts: Fraunces (`--display`: the greeting, the portal),
 Geist (`--sans`: everything else) and Geist Mono (`--mono`: ids, addresses, wells). The WOFF2 files sit in
 `app/src/design/fonts/` with their OFL licences, latin and latin-ext. They are copied from the
