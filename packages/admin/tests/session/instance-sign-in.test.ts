@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -20,7 +20,8 @@ afterEach(() => { vi.restoreAllMocks(); rmSync(repo, { recursive: true, force: t
 const write = (yaml: string) => { mkdirSync(join(repo, 'house'), { recursive: true }); writeFileSync(join(repo, 'house', 'sign-in.yaml'), yaml) }
 
 const ALL: Way[] = ['email', 'atproto', 'wallet']
-const NOTHING = { offer: { kind: 'unset' }, help: null, mail: null }
+const NOTHING = { offer: { kind: 'none' }, help: null, mail: null }
+const EMPTY = { offer: { kind: 'unset' }, help: null, mail: null }
 const EXAMPLE = `offer: [email]
 help:
   text: No mail after a few minutes? Check your spam folder, or write to the stewards.
@@ -34,12 +35,14 @@ mail:
 `
 
 describe('readInstanceSignIn', () => {
-  it('has no settings when the instance carries no file, or an empty one', () => {
+  it('has no settings when the instance carries no file, or an empty one; the two are told apart', () => {
+    expect(readInstanceSignIn(repo)).toEqual(NOTHING)
+    mkdirSync(join(repo, 'house'))
     expect(readInstanceSignIn(repo)).toEqual(NOTHING)
     write('')
-    expect(readInstanceSignIn(repo)).toEqual(NOTHING)
+    expect(readInstanceSignIn(repo)).toEqual(EMPTY)
     write('# nothing yet\n')
-    expect(readInstanceSignIn(repo)).toEqual(NOTHING)
+    expect(readInstanceSignIn(repo)).toEqual(EMPTY)
   })
 
   it('reads the three settings; a key it does not know is ignored', () => {
@@ -96,6 +99,12 @@ describe('readInstanceSignIn', () => {
       write('help: { text: Write to us, link: { href: /a } }\n')
       expect(readInstanceSignIn(repo).help).toEqual({ text: 'Write to us' })
     })
+    it('takes a link label of 60 characters, not one of 61', () => {
+      write(`help: { text: Write to us, link: { label: ${'x'.repeat(60)}, href: /a } }\n`)
+      expect(readInstanceSignIn(repo).help).toEqual({ text: 'Write to us', link: { label: 'x'.repeat(60), href: '/a' } })
+      write(`help: { text: Write to us, link: { label: ${'x'.repeat(61)}, href: /a } }\n`)
+      expect(readInstanceSignIn(repo).help).toEqual({ text: 'Write to us' })
+    })
     it('is one paragraph, and none when it has no text, is too long or is not text', () => {
       write('help:\n  text: |\n    One line\n    and the next\n')
       expect(readInstanceSignIn(repo).help).toEqual({ text: 'One line and the next' })
@@ -114,11 +123,23 @@ describe('readInstanceSignIn', () => {
       }
       expect(mail({ subject: ` ${'x'.repeat(MAIL_SUBJECT_MAX)}\n` })).toEqual({ subject: 'x'.repeat(MAIL_SUBJECT_MAX) })
     })
-    it('a part that carries an address of any kind is not used; the other parts stand', () => {
+    it('a part with something written like an address or a link is not used; the other parts stand', () => {
       for (const bad of ['https://evil.example/x', 'Go to HTTP://evil.example', 'see www.evil.example', 'see evil.example/path', 'at evil.example.', 'evil\u200B.example', 'evil\uFF0Eexample',
+        'https://localhost/x', 'www.x', 'evil\u3002example', 'evil\uFF61example', 'उदाहरण.भारत', 'sms:+15550100', 'skype:someone?call', 'callto:someone', 'xmpp:someone', 'file:/etc/hosts',
         'write to someone@example.org', '<img src="//evil.example/p.png">', 'http://127.0.0.1/', 'at 192.0.2.7', 'javascript:alert(1)', 'data:text/html,hi', 'mailto:x', 'über.example']) {
         expect(mail({ subject: 'Kept', before: `First line.\n${bad}`, after: bad }), bad).toEqual({ subject: 'Kept' })
         expect(mail({ subject: bad, after: 'Kept.' }), bad).toEqual({ after: 'Kept.' })
+      }
+    })
+    it('strict by choice: words written like a host name are taken for one (the README says to leave a space after a full stop)', () => {
+      for (const bad of ['p.ej. esto', 'En EE.UU. también', 'O Sr.João', 'Here is it.Thanks']) expect(mail({ before: bad }), bad).toBe(null)
+    })
+    it('not caught, as the README says: a phone number, and a name at a host with no full stop', () => {
+      for (const good of ['Call +1 555 0100.', 'Ask user@localhost.']) expect(mail({ before: good }), good).toEqual({ before: good })
+    })
+    it('a mark that turns text around is refused in every part', () => {
+      for (const mark of ['\u202A', '\u202E', '\u2066', '\u2069', '\u2028', '\u2029']) {
+        expect(mail({ before: `a${mark}b`, after: `a${mark}b` }), JSON.stringify(mark)).toBe(null)
       }
     })
     it('ordinary words are not taken for an address', () => {
@@ -146,11 +167,44 @@ describe('configuredWays', () => {
 })
 
 describe('offeredWays: the one answer to "which ways are offered"', () => {
-  it('no file, or a file that sets no offer: every configured way, none chosen by the instance, nothing logged', () => {
+  it('no file: every configured way, none chosen by the instance, nothing logged', () => {
     expect(offeredWays(repo, ALL)).toEqual({ ways: ALL, chosen: false })
-    write('help: { text: Hello }\n')
+    mkdirSync(join(repo, 'house'))
     expect(offeredWays(repo, ALL)).toEqual({ ways: ALL, chosen: false })
     expect(logged).toEqual([])
+  })
+
+  // The refusal is off whenever the file is there and sets no usable `offer`: the log says so each time, as a fact.
+  const ON = 'Every way set up here is offered: email, atproto.'
+  it.each([
+    ['an empty file', '', []], ['comments alone', '# offer: [email]\n', []], ['help alone', 'help: { text: Hello }\n', []],
+    ['a file cut off before its offer', 'help: { text: Hello }\nmail: { subject: Hi }\n', []],
+    ['Offer, not offer', 'Offer: [email]\n', ['"Offer"']], ['offers, not offer', 'offers: [email]\n', ['"offers"']],
+  ])('%s: accounts are offered, and one line says so', (_, yaml, keys) => {
+    write(yaml)
+    for (let i = 0; i < 3; i++) expect(accountOffered(repo, ['email', 'atproto'])).toBe(true)
+    expect(logged).toEqual([
+      ...keys.map(k => `org-os admin: house/sign-in.yaml: no such setting, so ignored: ${k}. The settings are offer, help (text, link) and mail (subject, before, after).`),
+      `org-os admin: house/sign-in.yaml: it sets no offer. ${ON}`,
+    ])
+  })
+
+  it('a link to a file that is not there, a house that is not a folder, or a link to none: said, and accounts are offered', () => {
+    mkdirSync(join(repo, 'house'))
+    symlinkSync(join(repo, 'gone.yaml'), join(repo, 'house', 'sign-in.yaml'))
+    expect(accountOffered(repo, ['email', 'atproto'])).toBe(true)
+    rmSync(join(repo, 'house'), { recursive: true })
+    writeFileSync(join(repo, 'house'), 'a file\n')
+    expect(accountOffered(repo, ['email', 'atproto'])).toBe(true)
+    expect(logged).toEqual([
+      `org-os admin: house/sign-in.yaml: it is a link to a file that is not there, so none of it is used. ${ON}`,
+      `org-os admin: house/sign-in.yaml: house is not a folder, so none of it is used. ${ON}`,
+    ])
+    rmSync(join(repo, 'house')); symlinkSync(join(repo, 'gone'), join(repo, 'house')); logged.length = 0
+    expect(accountOffered(repo, ['email', 'atproto'])).toBe(true)
+    rmSync(join(repo, 'house')); mkdirSync(join(repo, 'house'))
+    expect(accountOffered(repo, ['email', 'atproto'])).toBe(true) // no file again: silent
+    expect(logged).toEqual([]) // the same sentence as the line before: said once
   })
 
   it('the ways named, in the usual order, once each', () => {
@@ -215,5 +269,54 @@ describe('accountOffered: what the server asks before it starts or ends a sign-i
     expect(accountOffered(repo, ['email', 'atproto'])).toBe(false)
     write('offer: [emial]\n')
     expect(accountOffered(repo, ['email', 'atproto'])).toBe(true)
+  })
+})
+
+describe('what is not used is said in the log, once, by its part and the rule it broke', () => {
+  const P = 'org-os admin: house/sign-in.yaml: '
+  const HUB = " The Hub's own words stand in its place."
+  const read = (yaml: string) => { write(`offer: [email]\n${yaml}\n`); logged.length = 0; for (let i = 0; i < 3; i++) readInstanceSignIn(repo); return logged }
+  const SECRET = 'private-words'
+
+  it.each([
+    ['help: hello', [`${P}help is not used: it is not a mapping with a text.`]],
+    ['help:', [`${P}help is not used: it is not a mapping with a text.`]],
+    ['mail: [a]', [`${P}mail is not used: it is not a mapping with a subject, a before or an after.`]],
+    [`help: { text: "${SECRET} ${'x'.repeat(400)}" }`, [`${P}help.text is not used: it is longer than 400 characters.${HUB}`]],
+    ['help: { link: { label: A, href: /a } }', [`${P}help.text is not used: it is empty.${HUB}`]],
+    ['help: { text: 7 }', [`${P}help.text is not used: it is not text.${HUB}`]],
+    [`help: { text: Hi, link: { label: A, href: "javascript:${SECRET}" } }`, [`${P}help.link is not used: its href is neither a path on this Hub nor an http(s) address.`]],
+    ['help: { text: Hi, link: { href: /a } }', [`${P}help.link is not used: its label is empty.`]],
+    [`help: { text: Hi, link: { label: ${'x'.repeat(61)}, href: /a } }`, [`${P}help.link is not used: its label is longer than 60 characters.`]],
+    ['help: { text: Hi, link: [ { label: A, href: /a } ] }', [`${P}help.link is not used: it is not one mapping with a label and an href.`]],
+    [`mail: { subject: "${SECRET}\\nBcc: x" }`, [`${P}mail.subject is not used: it has a line break.${HUB}`]],
+    [`mail: { before: "${SECRET} https://evil.example" }`, [`${P}mail.before is not used: it has something written like an address or a link.${HUB}`]],
+    [`mail: { after: "${SECRET}\\u202E" }`, [`${P}mail.after is not used: it has a control character or a mark that turns text around.${HUB}`]],
+  ])('%s', (yaml, lines) => {
+    expect(read(yaml)).toEqual(lines)
+    expect(logged.join()).not.toContain(SECRET)
+    expect(logged.join()).not.toContain('evil')
+  })
+
+  it('each part has its own line, and settings that are used have none', () => {
+    expect(read('help: { text: Hi, link: { label: A, href: x } }\nmail: { subject: "a\\nb", before: Fine., after: p.ej. }')).toHaveLength(3)
+    expect(read('help: { text: Hi, link: { label: A, href: /a } }\nmail: { subject: a, before: b, after: c }')).toEqual([])
+  })
+
+  it('said again for a part that is mended and broken again, whatever the others do', () => {
+    write('offer: [email]\nmail: { subject: "a\\nb", before: www.x }\n'); readInstanceSignIn(repo)
+    write('offer: [email]\nmail: { subject: a, before: www.x }\n'); readInstanceSignIn(repo)
+    write('offer: [email]\nmail: { subject: "a\\nb", before: www.x }\n'); readInstanceSignIn(repo)
+    expect(logged.map(l => l.split(' is not used')[0]!.slice(P.length))).toEqual(['mail.subject', 'mail.before', 'mail.subject'])
+  })
+
+  it('unknown keys are named, inside help and mail too, quoted, cut short, on one line', () => {
+    const [line] = read(`Offer: [email]\nhelp: { text: Hi, txt: x }\nmail: { subject: a, body: b }\n${JSON.stringify(`k\n\u202E${'y'.repeat(500)}`)}: 1\ne1: 1\ne2: 1\ne3: 1`)
+    expect(logged).toHaveLength(1)
+    expect(line).toContain('"Offer"')
+    expect(line).toMatch(/, and 3 more\. The settings are/)
+    expect(line).not.toMatch(/[\n\u202E]/)
+    expect(line!.length).toBeLessThan(500)
+    expect(read('help: { text: Hi, txt: x }\nmail: { subject: a, body: b }')[0]).toContain('"help.txt", "mail.body"')
   })
 })

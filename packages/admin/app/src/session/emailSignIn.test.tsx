@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react'
 import { renderAt } from '../test/render.tsx'
 import { fetchRoutes } from '../test/fetchRoutes.ts'
 import { SignIn } from '../elements/signin/SignIn.tsx'
@@ -149,10 +149,26 @@ describe('the address after asking (0.7.8)', () => {
     expect(screen.queryByRole('button', { name: 'Use another address' })).toBeNull()
   })
 
+  it('reset forgets the address and the sentence, and a refusal', async () => {
+    const { result } = renderHook(() => useEmailSignIn(null))
+    answered()
+    await act(async () => { result.current.send('steward@example.org') })
+    expect(result.current).toMatchObject({ state: 'sent', address: 'steward@example.org', sentence: SENTENCE })
+    act(() => result.current.reset())
+    expect(result.current).toMatchObject({ state: 'idle', address: null, sentence: null, error: null })
+    fetchRoutes({ 'POST /api/session/email': () => new Response(JSON.stringify({ error: 'Not offered.' }), { status: 409 }) })
+    await act(async () => { result.current.send('steward@example.org') })
+    expect(result.current).toMatchObject({ state: 'failed', error: 'Not offered.' })
+    act(() => result.current.reset())
+    expect(result.current).toMatchObject({ state: 'idle', address: null, error: null })
+  })
+
   it('an address is drawn as text, however it is written', () => {
     renderAt(<SignIn org="Example Org" state="idle" methods={['email']} onSignIn={noop} onCancel={noop} sent={SENTENCE} asked={'"<img/src=x>"@example.org'} />, '/sign-in')
     expect(body().querySelector('img')).toBeNull()
     expect(body().textContent).toContain('You typed "<img/src=x>"@example.org')
+    // Set apart from the sentence, so an address in another script does not turn the words around it.
+    expect(body().querySelector('.signin-asked bdi')!.textContent).toBe('"<img/src=x>"@example.org')
   })
 })
 

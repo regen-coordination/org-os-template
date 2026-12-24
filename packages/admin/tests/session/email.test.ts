@@ -286,4 +286,24 @@ describe('the mail in the instance\'s words (house/sign-in.yaml, 0.7.8)', () => 
     expect(await answerOf(known)).toEqual({ status: 202, body: SENTENCE })
     expect(h.mailer.sent.map(m => m.to)).toEqual([ADDRESS])
   })
+  it('the file is read before anyone is looked up, for every address alike, so the reading tells nobody apart', async () => {
+    for (const email of [ADDRESS, 'nobody@example.org']) {
+      const order: string[] = []
+      const real = await house()
+      setFile(real.repo, 'offer: [email]\nmail: { subject: "a\\nb" }\n') // reading it says one line in the log
+      vi.spyOn(console, 'error').mockImplementation(() => { order.push('read') })
+      const store = new Proxy(real.store, {
+        get(target, prop) {
+          const v = Reflect.get(target, prop, target) as unknown
+          if (typeof v !== 'function') return v
+          return (...args: unknown[]) => { if (prop === 'personByEmailKey') order.push('lookup'); return (v as (...a: unknown[]) => unknown).apply(target, args) }
+        },
+      }) as PrivateStore
+      let signIn: EmailSignIn | undefined
+      const app = createApp(real.repo, a => { signIn = mountEmailSignIn(a, { repo: real.repo, store, config: configOf(), mailer: recordingMailer(), now: () => T0 }) })
+      await ask({ app, settled: () => signIn!.settled() }, { email })
+      expect(order, email).toEqual(['read', 'lookup'])
+      vi.restoreAllMocks()
+    }
+  })
 })

@@ -106,4 +106,14 @@ describe('Bluesky or Certified account (/account-links)', () => {
       expect(await screen.findByText('Linked. Signing in with this account now signs you in as you, with your Roles.')).toBeTruthy()
       expect(screen.getByText('Link your own Bluesky or Certified account once, and signing in with it reaches you here, as the emailed link does. Linking shows nothing publicly. It is your account, never your node’s.')).toBeTruthy()
     })
+  it('the session cannot be read: the page says so, and claims nothing of what a linked account does; nothing while it is read', async () => {
+    let fail: () => void = () => {}
+    fetchRoutes({ 'GET /api/status': { org: 'Fixture Org' },
+      'GET /api/session': () => new Promise<Response>(resolve => { fail = () => resolve(new Response(JSON.stringify({ error: 'x' }), { status: 500 })) }) })
+    renderAt(<AccountLinks />, '/account-links')
+    const words = () => document.querySelector('.account-links')!.textContent
+    expect(words()).toBe('Bluesky or Certified account')
+    await waitFor(() => { fail(); expect(screen.getByText(/could not be read/).closest('.note-error')).toBeTruthy() })
+    expect(words()).toBe('Bluesky or Certified accountWho is signed in here could not be read. Reload the page to try again.')
+  })
 })

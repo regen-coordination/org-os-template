@@ -285,7 +285,7 @@ describe('sign-in by account, not offered by the instance', () => {
         return (...args: unknown[]) => { asked.push(String(prop)); return (v as (...a: unknown[]) => unknown).apply(target, args) }
       },
     }) as PrivateStore
-    const state = { offered: true, did: LINKED }
+    const state = { offered: true, did: LINKED, during: () => {} }
     const out: string[] = []
     const proven: string[] = []
     const a = new Hono()
@@ -298,7 +298,7 @@ describe('sign-in by account, not offered by the instance', () => {
           await s.oauthStores().stateStore.set('st-1', { appState } as never)
           return new URL('https://auth.example.net/authorize?x=1')
         },
-        callback: async () => { out.push('callback'); return { did: state.did, scope: 'atproto', handle: 'someone.bsky.social' } },
+        callback: async () => { out.push('callback'); state.during(); return { did: state.did, scope: 'atproto', handle: 'someone.bsky.social' } },
       },
       onIdentity: { 'sign-in': handler, link: handler, 'add-node': handler, 'withdraw-node': handler },
     })
@@ -362,6 +362,25 @@ describe('sign-in by account, not offered by the instance', () => {
     expect((await h.back('x', 'state=forged&code=c')).status).toBe(400)
     expect((await h.back('someone-elses')).status).toBe(400)
     expect([h.out.filter(o => o === 'callback'), h.proven]).toEqual([[], []])
+  })
+
+  it('the return: the setting made while the account\'s server was being asked still ends it, the same for everyone; a link goes on', async () => {
+    const answers = []
+    for (const did of [LINKED, 'did:plc:ssssssssssssssssssssssss']) {
+      const h = await offerApp()
+      h.state.did = did
+      h.state.during = () => { h.state.offered = false }
+      const r = await h.back(h.flowOf(await h.start({ purpose: 'sign-in' })))
+      expect(r.headers.getSetCookie()).toHaveLength(1)
+      answers.push(await whole(r))
+      expect(h.out).toContain('callback')
+      expect(h.proven).toEqual([])
+      expect(h.asked.filter(m => m !== 'oauthStores')).toEqual([])
+      expect(await h.kept()).toBe(undefined)
+      expect(await (await h.back(h.flowOf(await h.start({ purpose: 'link' })))).text()).toBe('ok')
+    }
+    expect(answers[0]).toMatchObject({ status: 409, body: ACCOUNT_NOT_OFFERED })
+    expect(answers[1]).toEqual(answers[0])
   })
 
   it('link, add-node and withdraw-node go on, start and return', async () => {
