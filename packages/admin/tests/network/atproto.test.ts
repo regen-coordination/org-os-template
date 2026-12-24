@@ -6,7 +6,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto'
 import { Hono } from 'hono'
 import { makeFixtureRepo } from '../fixtures.ts'
 import { openPrivateStore, type PrivateStore } from '../../server/private/store.ts'
-import { ATPROTO_ENV, FLOW_COOKIE, PURPOSES, clientMetadata, mountAtproto, publicJwks, readAtprotoConfig, type AtprotoConfig } from '../../server/session/atproto.ts'
+import { ACCOUNT_NOT_OFFERED, ATPROTO_ENV, FLOW_COOKIE, PURPOSES, clientMetadata, mountAtproto, publicJwks, readAtprotoConfig, type AtprotoConfig } from '../../server/session/atproto.ts'
 import { INSTANCE_WRITES } from '../../server/hosted/instance-writes.ts'
 import { PUBLIC_READS } from '../../server/visibility/gate.ts'
 import type { AtprotoIdentity } from '../../server/session/atproto.ts'
@@ -266,4 +266,120 @@ describe('starting a round-trip, and coming back', () => {
     expect(PUBLIC_READS).toContain('/api/session/atproto/callback')
     expect(PUBLIC_READS).not.toContain('/api/session/atproto/go')
   })
+})
+
+// 0.7.8 (house/sign-in.yaml, `offer`): where the instance does not offer sign-in by account, the server refuses it too,
+// at the start and at the return, before anything about the account is asked. The other purposes go on.
+describe('sign-in by account, not offered by the instance', () => {
+  const REFUSED = { error: ACCOUNT_NOT_OFFERED, code: 'ACCOUNT_NOT_OFFERED' }
+  const LINKED = 'did:plc:llllllllllllllllllllllll'
+  /** The Hub's routes over a store that records what is asked of it; `offered` is read at each request. */
+  async function offerApp() {
+    const s = await store()
+    await s.putAccountLink({ did: LINKED, personId: 'example-org:person:example-steward', handle: 'linked.bsky.social', linked: '2026-12-18T10:00:00.000Z' })
+    const asked: string[] = []
+    const recording = new Proxy(s, {
+      get(target, prop) {
+        const v = Reflect.get(target, prop, target) as unknown
+        if (typeof v !== 'function') return v
+        return (...args: unknown[]) => { asked.push(String(prop)); return (v as (...a: unknown[]) => unknown).apply(target, args) }
+      },
+    }) as PrivateStore
+    const state = { offered: true, did: LINKED }
+    const out: string[] = []
+    const proven: string[] = []
+    const a = new Hono()
+    const handler = (c: { text(t: string): Response }, who: AtprotoIdentity) => { proven.push(`${who.purpose} ${who.did}`); return c.text('ok') }
+    mountAtproto(a, {
+      config: hostedConfig(), store: recording, hosted: true, personOf: () => 'example-org:person:example-steward', accountOffered: () => state.offered,
+      oauth: {
+        authorize: async (input, appState) => {
+          out.push(`authorize ${input}`)
+          await s.oauthStores().stateStore.set('st-1', { appState } as never)
+          return new URL('https://auth.example.net/authorize?x=1')
+        },
+        callback: async () => { out.push('callback'); return { did: state.did, scope: 'atproto', handle: 'someone.bsky.social' } },
+      },
+      onIdentity: { 'sign-in': handler, link: handler, 'add-node': handler, 'withdraw-node': handler },
+    })
+    const start = (body: Record<string, unknown>) => a.request('/api/session/atproto/start', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })
+    const flowOf = (r: Response) => /^atproto_flow=([^;]+)/.exec(r.headers.getSetCookie()[0]!)![1]!
+    const back = (flow: string, q = 'state=st-1&code=c&iss=https%3A%2F%2Fauth.example.net') => a.request(`/api/session/atproto/callback?${q}`, { headers: { cookie: `${FLOW_COOKIE}=${flow}` } })
+    const kept = () => s.oauthStores().stateStore.get('st-1')
+    return { s, state, asked, out, proven, start, back, flowOf, kept }
+  }
+  const whole = async (r: Response) => ({ status: r.status, headers: [...r.headers].sort(), body: await r.text() })
+
+  it('the start: one fixed answer, the same for a linked account, an unlinked one, none and a handle that is not one; nothing is asked of the store or the network', async () => {
+    const h = await offerApp()
+    h.state.offered = false
+    const answers = []
+    for (const body of [{ handle: 'linked.bsky.social' }, { handle: 'stranger.bsky.social' }, {}, { handle: 'not a handle' }, { return: 'https://network.example.org/' }]) {
+      answers.push(await whole(await h.start({ purpose: 'sign-in', ...body })))
+    }
+    expect(answers[0]).toMatchObject({ status: 409, body: JSON.stringify(REFUSED) })
+    for (const a of answers) expect(a).toEqual(answers[0])
+    expect(answers[0]!.headers.some(([k]) => k === 'set-cookie')).toBe(false)
+    expect([h.asked, h.out]).toEqual([[], []])
+  })
+
+  it('the return: a flow begun before the setting makes no session; its state is spent, its cookie cleared, and the account is never asked for', async () => {
+    const answers = []
+    for (const did of [LINKED, 'did:plc:ssssssssssssssssssssssss']) {
+      const h = await offerApp()
+      h.state.did = did
+      const flow = h.flowOf(await h.start({ purpose: 'sign-in' }))
+      h.state.offered = false
+      h.asked.length = 0; h.out.length = 0
+      const r = await h.back(flow)
+      expect(r.headers.getSetCookie()).toHaveLength(1)
+      expect(r.headers.getSetCookie()[0]).toMatch(new RegExp(`^${FLOW_COOKIE}=; .*Max-Age=0`))
+      answers.push(await whole(r))
+      expect(await h.kept()).toBe(undefined)
+      expect([h.out, h.proven]).toEqual([[], []])
+      expect(h.asked.filter(m => m !== 'oauthStores')).toEqual([])
+      // Offered again: the same return is not known any more.
+      h.state.offered = true
+      expect((await h.back(flow)).status).toBe(400)
+      expect(h.proven).toEqual([])
+    }
+    expect(answers[0]).toMatchObject({ status: 409, body: ACCOUNT_NOT_OFFERED })
+    expect(answers[1]).toEqual(answers[0])
+  })
+
+  it('the return: one that came back refused or cancelled gets the same answer', async () => {
+    const h = await offerApp()
+    const flow = h.flowOf(await h.start({ purpose: 'sign-in' }))
+    h.state.offered = false
+    const r = await h.back(flow, 'state=st-1&error=access_denied&iss=https%3A%2F%2Fauth.example.net')
+    expect([r.status, await r.text()]).toEqual([409, ACCOUNT_NOT_OFFERED])
+  })
+
+  it('a forged return for that purpose makes no session: no state of ours, or another browser\'s', async () => {
+    const h = await offerApp()
+    await h.start({ purpose: 'sign-in' })
+    h.state.offered = false
+    expect((await h.back('x', 'state=forged&code=c')).status).toBe(400)
+    expect((await h.back('someone-elses')).status).toBe(400)
+    expect([h.out.filter(o => o === 'callback'), h.proven]).toEqual([[], []])
+  })
+
+  it('link, add-node and withdraw-node go on, start and return', async () => {
+    const h = await offerApp()
+    h.state.offered = false
+    for (const body of [{ purpose: 'link' }, { purpose: 'add-node', node: 'node-one' }, { purpose: 'withdraw-node', node: 'node-one' }]) {
+      const started = await h.start({ ...body, handle: 'linked.bsky.social' })
+      expect(started.status, body.purpose).toBe(200)
+      expect(await (await h.back(h.flowOf(started))).text(), body.purpose).toBe('ok')
+    }
+    expect(h.proven).toEqual([`link ${LINKED}`, `add-node ${LINKED}`, `withdraw-node ${LINKED}`])
+  })
+
+  it('offered: the sign-in goes on as before', async () => {
+    const h = await offerApp()
+    expect(await (await h.back(h.flowOf(await h.start({ purpose: 'sign-in' })))).text()).toBe('ok')
+    expect(h.proven).toEqual([`sign-in ${LINKED}`])
+  })
+
+  it('the sentence never names the protocol', () => expect(ACCOUNT_NOT_OFFERED).not.toMatch(/at ?proto/i))
 })

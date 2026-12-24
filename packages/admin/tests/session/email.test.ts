@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { createApp } from '../../server/app.ts'
 import { openPrivateStore, type PrivateStore } from '../../server/private/store.ts'
 import { readSignInConfig, type SignInConfig } from '../../server/session/config.ts'
 import { mountEmailSignIn, LINK_TTL_MS, type EmailSignIn } from '../../server/session/email.ts'
-import { recordingMailer, type Mailer } from '../../server/session/mail.ts'
+import { mailText, recordingMailer, type Mailer } from '../../server/session/mail.ts'
 import type { HostedConfig } from '../../server/hosted/config.ts'
 import { emailKey } from '../../lib/session-token.mjs'
 
@@ -233,5 +233,57 @@ describe('POST /api/session/email (Lane 3 Task 7)', () => {
       expect(JSON.stringify(await res.json())).not.toContain('example.org')
     }
     expect(h.mailer.sent).toEqual([])
+  })
+})
+
+describe('the mail in the instance\'s words (house/sign-in.yaml, 0.7.8)', () => {
+  const setFile = (repo: string, yaml: string) => { mkdirSync(join(repo, 'house'), { recursive: true }); writeFileSync(join(repo, 'house', 'sign-in.yaml'), yaml) }
+  /** What each mail would say, as the provider is sent it. */
+  function saying(): Mailer & { said: { subject: string; text: string; link: string }[] } {
+    const said: { subject: string; text: string; link: string }[] = []
+    return { said, async send(_to, link, org, words) { said.push({ ...mailText(link, org, words), link }) } }
+  }
+
+  it('no file: today\'s mail, byte for byte', async () => {
+    const mailer = saying()
+    const h = await house({ mailer })
+    await ask(h, { email: ADDRESS })
+    const { subject, text, link } = mailer.said[0]!
+    expect(subject).toBe('Sign in to Fixture Org')
+    expect(text).toBe(`Sign in to Fixture Org with this link:\n\n${link}\n\nThis link works for 15 minutes, once.\n\nIf you did not ask for it, ignore this email.\n`)
+  })
+
+  it('the file\'s words are in the next mail, with no restart, around the engine\'s link and its time', async () => {
+    const mailer = saying()
+    const h = await house({ mailer })
+    setFile(h.repo, 'mail: { subject: Your way in to Example Org, before: Hello., after: Not you? Ignore this. }\n')
+    await ask(h, { email: ADDRESS })
+    const { subject, text, link } = mailer.said[0]!
+    expect(subject).toBe('Your way in to Example Org')
+    expect(text).toBe(`Hello.\n\n${link}\n\nThis link works for 15 minutes, once.\n\nNot you? Ignore this.\n`)
+  })
+
+  it.each([
+    ['a line break in the subject, script and outside addresses in the lines', 'mail:\n  subject: "Sign in\\nBcc: other@example.org"\n  before: "<script src=https://evil.example/x.js></script>"\n  after: "Or sign in at evil.example"\n'],
+    ['bad YAML', 'mail: [ {'], ['a huge file', `mail: { subject: Big }\n#${'x'.repeat(64 * 1024)}`],
+  ])('a hostile file (%s) changes nothing', async (_, yaml) => {
+    const mailer = saying()
+    const h = await house({ mailer })
+    await ask(h, { email: ADDRESS })
+    setFile(h.repo, yaml)
+    expect(await answerOf(await ask(h, { email: ADDRESS }))).toEqual({ status: 202, body: SENTENCE })
+    const [before, after] = mailer.said as [{ subject: string; text: string; link: string }, { subject: string; text: string; link: string }]
+    expect([after.subject, after.text.replace(after.link, '')]).toEqual([before.subject, before.text.replace(before.link, '')])
+  })
+
+  it('the answer to every address is the same, known or not, whatever the file says', async () => {
+    const h = await house()
+    setFile(h.repo, 'offer: [email]\nhelp: { text: Write to the stewards, link: { label: Here, href: /contact } }\nmail: { subject: Hello }\n')
+    const known = await ask(h, { email: ADDRESS })
+    const unknown = await ask(h, { email: 'nobody@example.org' })
+    expect([...unknown.headers].sort()).toEqual([...known.headers].sort())
+    expect(await answerOf(unknown)).toEqual({ status: 202, body: SENTENCE })
+    expect(await answerOf(known)).toEqual({ status: 202, body: SENTENCE })
+    expect(h.mailer.sent.map(m => m.to)).toEqual([ADDRESS])
   })
 })

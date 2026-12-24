@@ -30,6 +30,28 @@ describe('the mail itself', () => {
   })
 })
 
+describe('the mail in the instance\'s words (house/sign-in.yaml, 0.7.8)', () => {
+  const LASTS = 'This link works for 15 minutes, once.'
+  it('the instance gives the subject and the lines around; the engine writes the link on its own line and how long it works', () => {
+    expect(mailText(LINK, 'Example Org', { subject: 'Your way in', before: 'Hello.\nHere it is.', after: 'Not you? Ignore this.' })).toEqual({
+      subject: 'Your way in', text: `Hello.\nHere it is.\n\n${LINK}\n\n${LASTS}\n\nNot you? Ignore this.\n`,
+    })
+  })
+  it('each part left out keeps its own words of today', () => {
+    const today = mailText(LINK, 'Example Org')
+    expect(mailText(LINK, 'Example Org', {})).toEqual(today)
+    expect(mailText(LINK, 'Example Org', { subject: 'S' })).toEqual({ ...today, subject: 'S' })
+    expect(mailText(LINK, 'Example Org', { before: 'B' }).text).toBe(today.text.replace('Sign in to Example Org with this link:', 'B'))
+    expect(mailText(LINK, 'Example Org', { after: 'A' }).text).toBe(today.text.replace('If you did not ask for it, ignore this email.', 'A'))
+  })
+  it('the provider is sent those words as plain text, and nothing else changes', async () => {
+    const fetch = fakeFetch({ ok: true, status: 200 })
+    const words = { subject: 'Your way in', before: 'Hello.' }
+    await resendMailer({ apiKey: 're_test_synthetic', from: 'hub@example.org', fetch }).send(TO, LINK, 'Example Org', words)
+    expect(JSON.parse(fetch.calls[0]!.init.body!)).toEqual({ from: 'hub@example.org', to: [TO], ...mailText(LINK, 'Example Org', words) })
+  })
+})
+
 describe('resendMailer', () => {
   it('resend: one POST with the bearer key and the from', async () => {
     const fetch = fakeFetch({ ok: true, status: 200, body: { id: 'synthetic' } })

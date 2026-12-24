@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { generateKeyPairSync } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeFixtureRepo } from '../fixtures.ts'
@@ -70,7 +70,7 @@ async function house(o: { signIn?: SignInConfig | null } = {}) {
     } satisfies AtprotoIdentity))
     a.put('/api/registries/:name/:id', c => c.json({ wrote: true }))
   }, { request: withRequest({ repo, hosted: true, membership, store, signIn, now }), hosted: true })
-  return { app, store, signIn, state }
+  return { app, store, signIn, state, repo }
 }
 type House = Awaited<ReturnType<typeof house>>
 
@@ -182,5 +182,45 @@ describe('a Guest on the Hub', () => {
     const { cookie } = await proven(h, DID_GUEST)
     await h.store.deleteGuest(DID_GUEST)
     expect(await (await call(h, 'GET', '/api/session', cookie)).json()).toMatchObject({ signedIn: false })
+  })
+})
+
+// 0.7.8: house/sign-in.yaml says which ways the card offers. It is a field of its own: `methods` keeps its meaning (the
+// Hub's menu reads it for "Bluesky or Certified account"), and a session already open is left alone.
+describe('GET /api/session with house/sign-in.yaml', () => {
+  const setFile = (h: House, yaml: string) => { mkdirSync(join(h.repo, 'house'), { recursive: true }); writeFileSync(join(h.repo, 'house', 'sign-in.yaml'), yaml) }
+  const read = async (h: House, cookie?: string) => (await call(h, 'GET', '/api/session', cookie)).text()
+
+  it('no file: 0.7.6\'s answer, byte for byte', async () => {
+    const h = await house()
+    expect(await read(h)).toBe('{"mode":"hosted","signIn":null,"signedIn":false,"methods":["email","atproto"],"instanceWrites":"on"}')
+  })
+
+  it('offer: the card\'s own field, with methods as it was; help beside it', async () => {
+    const h = await house()
+    setFile(h, 'offer: [email]\n')
+    expect(JSON.parse(await read(h))).toEqual({ mode: 'hosted', signIn: null, signedIn: false, methods: ['email', 'atproto'], instanceWrites: 'on', signInCard: { offer: ['email'] } })
+    setFile(h, 'help: { text: Write to the stewards., link: { label: Contact, href: /contact } }\nmail: { subject: Not said here }\n')
+    expect(JSON.parse(await read(h))).toEqual({ mode: 'hosted', signIn: null, signedIn: false, methods: ['email', 'atproto'], instanceWrites: 'on',
+      signInCard: { help: { text: 'Write to the stewards.', link: { label: 'Contact', href: '/contact' } } } })
+  })
+
+  it('a hostile file changes nothing in the answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const h = await house()
+    const before = await read(h)
+    for (const yaml of ['offer: [ {', 'offer: []', 'offer: [<script>]', `offer: [email]\n#${'x'.repeat(64 * 1024)}`, 'help: { link: { label: A, href: "javascript:alert(1)" } }', 'mail: { subject: "a\\nb" }']) {
+      setFile(h, yaml)
+      expect(await read(h), yaml.slice(0, 40)).toBe(before)
+    }
+  })
+
+  it('sessions already open are left alone: a person and a Guest signed in by account stay signed in', async () => {
+    const h = await house()
+    const person = await proven(h, DID_LINKED)
+    const guest = await proven(h, DID_GUEST)
+    setFile(h, 'offer: [email]\n')
+    expect(JSON.parse(await read(h, person.cookie))).toMatchObject({ signedIn: true, person: { id: STEWARD, roles: ['network-member', 'steward'] }, methods: ['email', 'atproto'], signInCard: { offer: ['email'] } })
+    expect(JSON.parse(await read(h, guest.cookie))).toMatchObject({ signedIn: true, via: 'atproto', guest: { did: DID_GUEST } })
   })
 })

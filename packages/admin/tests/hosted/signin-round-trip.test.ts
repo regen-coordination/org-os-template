@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { generateKeyPairSync } from 'node:crypto'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import { git } from '../changes/fixtures.ts'
 import { startServer, type Running } from '../../server/serve.ts'
 import { readHostedConfig } from '../../server/hosted/config.ts'
 import { READ_ONLY } from '../../server/hosted/instance-writes.ts'
+import { ACCOUNT_NOT_OFFERED } from '../../server/session/atproto.ts'
 import { recordingMailer } from '../../server/session/mail.ts'
 import { emailKey, verifySession } from '../../lib/session-token.mjs'
 import { main as rolesMain } from '../../scripts/house-roles.ts'
@@ -165,5 +167,41 @@ describe('the sign-in round trip on a hosted server (Lane 3 Task 12)', () => {
     expect(git(repo, 'rev-parse HEAD')).toBe(head)
     // The link was spent: posting it again is refused.
     expect((await http('POST', '/api/session/link', { body: { token: link.searchParams.get('token') } })).status).toBe(401)
+  }, 60_000)
+
+  // 0.7.8: the instance's house/sign-in.yaml on the server as it really starts: the card's field and the refusal are wired
+  // to the one answer, and `methods` still says the account is configured. Nothing here reaches the network: a handle
+  // that is not one is refused before the client calls out, so it tells the two answers apart.
+  it('house/sign-in.yaml: an e-mail only card, and the server refuses a sign-in by account; without it, neither', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const repo = makeFixtureRepo(); cleanup.push(() => removeFixtureRepo(repo))
+    const env: Record<string, string> = {
+      ORG_OS_HOSTED: '1', ORG_OS_PUBLIC_ORIGIN: HUB, ORG_OS_BIND: '127.0.0.1',
+      ORG_OS_PRIVATE_DIR: tmp('rt-private-'), ORG_OS_ADMIN_HOME: tmp('rt-home-'), ORG_OS_PUSH: 'off',
+      HOUSE_EMAIL_PEPPER: PEPPER, HOUSE_SESSION_PRIVATE_JWK: JSON.stringify(newPrivateJwk()),
+      SESSION_COOKIE_NAME: 'org_session_test', SESSION_COOKIE_DOMAIN: 'example.org',
+      RESEND_API_KEY: 're_test_synthetic', MAIL_FROM: 'hub@example.org',
+      HOUSE_ATPROTO_PRIVATE_JWK: JSON.stringify(generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' })),
+    }
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v)
+    const read = readHostedConfig(env, repo)
+    if (!('config' in read)) throw new Error(read.refuse)
+    server = await startServer({ repo, port: 0, hosted: true, hostedConfig: read.config, mailer: recordingMailer(), fetch: async () => { throw new Error('no network in this test') } })
+    cleanup.push(async () => { await server?.close(); server = null })
+
+    const start = (body: unknown) => http('POST', '/api/session/atproto/start', { body })
+    const session = async () => (await http('GET', '/api/session')).json
+    expect((await session()).methods).toEqual(['email', 'atproto'])
+    expect(await session()).not.toHaveProperty('signInCard')
+    expect((await start({ purpose: 'sign-in', handle: 'not a handle' })).status).toBe(400)
+
+    mkdirSync(join(repo, 'house'), { recursive: true })
+    writeFileSync(join(repo, 'house', 'sign-in.yaml'), 'offer: [email]\n')
+    expect(await session()).toMatchObject({ methods: ['email', 'atproto'], signInCard: { offer: ['email'] } })
+    expect(await start({ purpose: 'sign-in', handle: 'not a handle' }).then(r => [r.status, r.json])).toEqual([409, { error: ACCOUNT_NOT_OFFERED, code: 'ACCOUNT_NOT_OFFERED' }])
+    // The other purposes get their own answers: nobody is signed in to link, and no node is named.
+    expect((await start({ purpose: 'link' })).status).toBe(401)
+    expect((await start({ purpose: 'add-node' })).json.error).toMatch(/^Send \{ node \}/)
   }, 60_000)
 })
