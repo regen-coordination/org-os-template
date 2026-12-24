@@ -51,21 +51,25 @@ export function goTo(target: string, navigate: (path: string) => void, here: Loc
 
 export type EmailState = 'idle' | 'sending' | 'sent' | 'failed'
 
-/** The email form's state: one ask at a time; once sent, the server's sentence as given. */
-export function useEmailSignIn(ret: string | null): { state: EmailState; sentence: string | null; error: string | null; send(email: string): void } {
+/** The email form's state: one ask at a time; once sent, the server's sentence as given and the `address` it was asked
+ *  for, as typed (0.7.8). The address is this page's memory only: in no URL, no storage and no log. `reset` forgets both,
+ *  so the form is drawn again. */
+export function useEmailSignIn(ret: string | null): { state: EmailState; sentence: string | null; address: string | null; error: string | null; send(email: string): void; reset(): void } {
   const [state, setState] = useState<EmailState>('idle')
   const [sentence, setSentence] = useState<string | null>(null)
+  const [address, setAddress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = useRef(false)
   const send = useCallback((email: string) => {
     if (busy.current) return
     busy.current = true
     setState('sending'); setError(null)
-    askForLink(email, ret).then(s => { setSentence(s); setState('sent') }, (err: unknown) => {
+    askForLink(email, ret).then(s => { setSentence(s); setAddress(email.trim()); setState('sent') }, (err: unknown) => {
       setError(err instanceof Error ? err.message : 'The link could not be asked for.'); setState('failed')
     }).finally(() => { busy.current = false })
   }, [ret])
-  return { state, sentence, error, send }
+  const reset = useCallback(() => { setState('idle'); setSentence(null); setAddress(null); setError(null) }, [])
+  return { state, sentence, address, error, send, reset }
 }
 
 /** I2's Roles as words; a governance role the org names is shown as its words too. */

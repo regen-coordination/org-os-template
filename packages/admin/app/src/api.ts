@@ -7,6 +7,7 @@ import type { EventInput } from '../../server/proposals/events.ts'
 import type { Actor } from '../../server/actor.ts'
 import type { BoardRead } from '../../server/boards/types.ts'
 import type { InstanceBar } from '../../server/instanceBar.ts'
+import type { SignInCard } from '../../server/session/instanceSignIn.ts'
 import type { LibraryList, LibraryPreview, Receipt, RemovalPreview } from '../../server/library/types.ts'
 import type { DeployPlan } from '../../server/deploy/prepare.ts'
 import type { ReadBackAnswer, Ran } from '../../server/deploy/readback.ts'
@@ -51,6 +52,7 @@ export type { DriverRead, DriverSection, Driver, DriverContext } from '../../ser
 export type { Actor } from '../../server/actor.ts'
 export type { Shelf, Maturity, Standing, Fits, ListedEntry, ShelfProblem, LibraryList, LibraryPreview, Receipt, ReceiptDecision, RemovalPreview } from '../../server/library/types.ts'
 export type { InstanceBar, BarSite } from '../../server/instanceBar.ts'
+export type { SignInCard, SignInHelp } from '../../server/session/instanceSignIn.ts'
 import type { InstanceThemes } from '../../server/instanceThemes.ts'
 import type { InstanceNav } from '../../server/instanceNav.ts'
 export type { InstanceNav, NavGroup, NavItem, NavSection } from '../../server/instanceNav.ts'
@@ -258,11 +260,15 @@ export type SessionMode = 'local' | 'hosted'
 /** `portal` (0.6.2, L9 §5.2): the portal's origin when the Hub is hosted with ORG_OS_PORTAL_ORIGIN, null when hosted
  *  without it, absent on a local Hub. The Portal link is drawn only with it (D-5: `usePortalOrigin`). */
 interface PortalField { portal?: string | null }
+/** `signInCard` (0.7.8): what the instance's house/sign-in.yaml says of the sign-in card, there only when it says something:
+ *  `offer`, the ways the card offers of those in `methods` (which stays what is set up), and `help`, the next step when no
+ *  mail comes. */
+interface CardField { signInCard?: SignInCard }
 /** `methods` (0.6.1, Lane 3): the ways a Hub with the email method wired offers (`email`, `wallet`); absent otherwise. */
-export interface SignedOutView extends PortalField {
+export interface SignedOutView extends PortalField, CardField {
   mode: SessionMode; signIn: { chainId: string; tree: string } | null; signedIn: false; methods?: ('email' | 'wallet' | 'atproto')[]
 }
-export interface SignedInView extends PortalField {
+export interface SignedInView extends PortalField, CardField {
   mode: SessionMode; signedIn: true; actor: string; account: string; hats: { hat: string; name: string }[]; expiresAt: string
   /** `stale`: past the grace (§5.2). `unread`: no reading kept yet (after a restart, for as long as the tree cannot be
    *  read; final review I1). Either way the hats are not known, and `band` says so; `hats: []` alone is a reading. */
@@ -271,7 +277,7 @@ export interface SignedInView extends PortalField {
 }
 /** A person signed in by an emailed link (0.6.1, Lane 3): their person id as the actor, the person as the house names
  *  them (their member name when the members file holds their id), their Roles; no account, no hats. */
-export interface PersonSessionView extends PortalField {
+export interface PersonSessionView extends PortalField, CardField {
   mode: SessionMode; signedIn: true; via: 'email'; actor: string
   person: { id: string; name: string; roles: string[]; nodes: string[] }
   viewer: 'member' | 'public'; expiresAt: string
@@ -279,7 +285,7 @@ export interface PersonSessionView extends PortalField {
 }
 /** A ReFi DAO Network Guest (refi-dao-os network app spec §5.1): signed in with a Bluesky or Certified account linked to
  *  no person; no account address, no hats, no Roles. They read as the public. */
-export interface GuestSessionView extends PortalField {
+export interface GuestSessionView extends PortalField, CardField {
   mode: SessionMode; signedIn: true; via: 'atproto'; guest: { did: string; handle: string }; roles: []
   viewer: 'public'; expiresAt: string
   stale?: undefined; unread?: undefined; band?: undefined

@@ -13,6 +13,11 @@ import { accountLinks, handleParam, unlinkAccount, useAccountStart } from '../se
 export const LINKED = 'Linked. Signing in with this account now signs you in as you, with your Roles.'
 const ABOUT = 'Link your own Bluesky or Certified account once, and signing in with it reaches you here, as the emailed link does. '
   + 'Linking shows nothing publicly. It is your account, never your node’s.'
+/** The two said where the instance's sign-in card does not offer this way (house/sign-in.yaml, 0.7.8): the server refuses it
+ *  too, so a linked account signs nobody in. */
+const LINKED_ONLY = 'Linked. This Hub now knows the account is yours. It does not sign you in here.'
+const ABOUT_ONLY = 'Link your own Bluesky or Certified account once, and this Hub knows it is yours. It does not sign you in here. '
+  + 'Linking shows nothing publicly. It is your account, never your node’s.'
 const LINKS_KEY = ['session', 'atproto', 'links'] as const
 
 /** /account-links (refi-dao-os network app spec §5.3, B4): a member's linked Bluesky or Certified accounts, each with
@@ -22,6 +27,8 @@ export default function AccountLinks() {
   const org = useStatus().data?.org ?? 'org-os'
   const session = useSessionView()
   const person = session?.signedIn === true && session.via === 'email'
+  const offer = session?.signInCard?.offer
+  const signsIn = !offer || offer.includes('atproto')
   const search = useSearch()
   const qc = useQueryClient()
   const links = useQuery({ queryKey: LINKS_KEY, queryFn: accountLinks, enabled: person, retry: false })
@@ -46,10 +53,10 @@ export default function AccountLinks() {
 
   return (
     <div className="account-links">
-      <PageHead title="Bluesky or Certified account" about={ABOUT} />
+      <PageHead title="Bluesky or Certified account" about={session ? (signsIn ? ABOUT : ABOUT_ONLY) : undefined} />
       {session && !person && <Note state="unavailable">Sign in with your emailed link first, then link your account here.</Note>}
       {person && <>
-        {new URLSearchParams(search).get('linked') === '1' && <p className="note"><Icon name="info" size="sm" /><span className="note-t">{LINKED}</span></p>}
+        {new URLSearchParams(search).get('linked') === '1' && <p className="note"><Icon name="info" size="sm" /><span className="note-t">{signsIn ? LINKED : LINKED_ONLY}</span></p>}
         {links.data && links.data.length > 0 && (
           <ul className="account-links-list">
             {links.data.map(l => (

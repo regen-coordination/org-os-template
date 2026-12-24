@@ -17,6 +17,8 @@
 .signin-body:focus:not(:focus-visible) { outline: none; }
 .signin-body:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-w); }
 .signin-p { margin: 0; font-size: var(--fs-meta); line-height: var(--lh-body); color: var(--mute); text-wrap: pretty; }
+.signin-asked, .signin-hint { overflow-wrap: anywhere; }
+.signin-asked bdi { color: var(--ink); }
 .signin .note { margin: 0; }
 .signin-go .btn { inline-size: 100%; height: var(--h-signin-go); font-size: var(--fs-body); }
 .signin-form { display: grid; gap: var(--sp-6); min-width: 0; }

@@ -149,10 +149,8 @@ describe('the address after asking (0.7.8)', () => {
     expect(screen.queryByRole('button', { name: 'Use another address' })).toBeNull()
   })
 
-  it('an address is drawn as text, however it is written', async () => {
-    answered()
-    renderAt(<Card ret={null} />, '/sign-in')
-    await submit('"<img/src=x>"@example.org')
+  it('an address is drawn as text, however it is written', () => {
+    renderAt(<SignIn org="Example Org" state="idle" methods={['email']} onSignIn={noop} onCancel={noop} sent={SENTENCE} asked={'"<img/src=x>"@example.org'} />, '/sign-in')
     expect(body().querySelector('img')).toBeNull()
     expect(body().textContent).toContain('You typed "<img/src=x>"@example.org')
   })

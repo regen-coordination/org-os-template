@@ -6,6 +6,7 @@ import { Spinner } from '../../design/Spinner.tsx'
 import { announce } from '../../parts/live.tsx'
 import { shortAddress } from '../atoms/chain.ts'
 import { PageHeading } from '../../design/PageHeading.tsx'
+import type { SignInHelp } from '../../api.ts'
 
 export type SignInState = 'idle' | 'waiting' | 'signed-in' | 'not-member' | 'failed'
 
@@ -28,6 +29,11 @@ export interface SignInProps {
   emailBusy?: boolean            // the ask is under way
   emailError?: string | null     // the ask failed (a malformed address, the method off): the server's sentence
   sent?: string | null           // once asked: the server's sentence, shown as given, whatever it knows (I6)
+  /** Once asked: the address the person typed, from the page's own state, never the server's (0.7.8). Not announced. */
+  asked?: string | null
+  onAnother?(): void             // Use another address: the form again, its field focused
+  /** The instance's next step when no mail comes (house/sign-in.yaml), in place of today's hint; the same for everyone. */
+  help?: SignInHelp | null
   /** With `atproto` (refi-dao-os network app B3): sign in with a Bluesky or Certified account. No handle: Certified's
    *  sign-in; a handle: that account's own. The page leaves for it and comes back signed in. */
   onAccount?(handle?: string): void
@@ -51,7 +57,7 @@ const hatCount = (n: number) => `${n} ${n === 1 ? 'hat' : 'hats'}`
  *  only: the wallet and the session are L5's, which pass the state and the two callbacks. When the state changes
  *  after the first draw, focus goes to the new state's action (the body, when it has none) and the new state is said
  *  once through the page's polite region; a failure is said by its own note. */
-export function SignIn({ org, state, hats = [], address, tree, error, onSignIn, onCancel, portalHref = null, methods = ['wallet'], onEmail, emailBusy = false, emailError = null, sent = null, onAccount, accountHandle = '', accountBusy = false, accountError = null }: SignInProps) {
+export function SignIn({ org, state, hats = [], address, tree, error, onSignIn, onCancel, portalHref = null, methods = ['wallet'], onEmail, emailBusy = false, emailError = null, sent = null, asked = null, onAnother, help = null, onAccount, accountHandle = '', accountBusy = false, accountError = null }: SignInProps) {
   const byEmail = methods.includes('email')
   const byAccount = methods.includes('atproto') && onAccount !== undefined
   const byWallet = methods.includes('wallet')
@@ -65,7 +71,11 @@ export function SignIn({ org, state, hats = [], address, tree, error, onSignIn, 
     const before = drawn.current
     drawn.current = shown
     if (before === null || before === shown || !body.current) return
-    const target = shown === 'sent' ? body.current : body.current.querySelector<HTMLElement>('a[href], button') ?? body.current
+    // Back from a sent link to the form (Use another address): its field, and the region emptied, so that the same
+    // sentence is said again after the next ask.
+    const field = before === 'sent' ? body.current.querySelector<HTMLElement>('input[type="email"]') : null
+    if (before === 'sent') announce('')
+    const target = shown === 'sent' ? body.current : field ?? body.current.querySelector<HTMLElement>('a[href], button') ?? body.current
     target.focus()
     const said = shown === 'sent' ? sent : state === 'waiting' ? WAITING : state === 'not-member' ? notMember(org, portalHref !== null) : state === 'signed-in' ? `Signed in. ${worn || 'No hats'}.` : null
     if (said) announce(said)
@@ -78,18 +88,21 @@ export function SignIn({ org, state, hats = [], address, tree, error, onSignIn, 
   return (
     <div className="signin" role="group" aria-labelledby={titleId}>
       <p className="signin-k">{org} · members</p>
-      <PageHeading className="signin-t display" id={titleId}>{byEmail ? 'Sign in' : 'Sign in with your wallet'}</PageHeading>
+      <PageHeading className="signin-t display" id={titleId}>{byEmail || byAccount ? 'Sign in' : 'Sign in with your wallet'}</PageHeading>
       <div className="signin-body" ref={body} tabIndex={-1}>
         {sent && <p className="note"><Icon name="info" size="sm" /><span className="note-t">{sent}</span></p>}
-        {sent && <p className="signin-hint">{LINK_HINT}</p>}
-        {!sent && byEmail && state === 'idle' && <>
-          <EmailForm onEmail={onEmail} busy={emailBusy} />
-          {emailError && <Note state="error">{emailError}</Note>}
-          {byAccount && <AccountForm onAccount={onAccount!} busy={accountBusy} initial={accountHandle} />}
+        {sent && asked && <p className="signin-p signin-asked">You typed <bdi>{asked}</bdi></p>}
+        {/* A plain link, not the Hub's router: the next step may be a page the Hub does not draw. */}
+        {sent && <p className="signin-hint">{help ? help.text : LINK_HINT}{help?.link && <> <a href={help.link.href} rel="noreferrer">{help.link.label}</a></>}</p>}
+        {sent && onAnother && <div className="signin-go"><Button onClick={onAnother}>Use another address</Button></div>}
+        {!sent && (byEmail || byAccount) && state === 'idle' && <>
+          {byEmail && <EmailForm onEmail={onEmail} busy={emailBusy} />}
+          {byEmail && emailError && <Note state="error">{emailError}</Note>}
+          {byAccount && <AccountForm onAccount={onAccount!} busy={accountBusy} initial={accountHandle} primary={!byEmail} />}
           {byAccount && accountError && <Note state="error">{accountError}</Note>}
           {byWallet && <div className="signin-go"><Button onClick={onSignIn}>Sign in with a wallet</Button></div>}
         </>}
-        {!sent && !byEmail && state === 'idle' && <>
+        {!sent && !byEmail && !byAccount && state === 'idle' && <>
           <p className="signin-p">{sentence}</p>
           <div className="signin-go"><Button primary onClick={onSignIn}>Sign in with Ethereum</Button></div>
           <p className="signin-hint">EIP-4361 · read-only for anyone without a hat</p>
@@ -122,8 +135,9 @@ export function SignIn({ org, state, hats = [], address, tree, error, onSignIn, 
 }
 
 /** A Bluesky or Certified account (network app B3): the one button, which starts at Certified's sign-in, and a labelled
- *  field for a Bluesky handle. Pages say "Bluesky or Certified", never the protocol's name. */
-function AccountForm({ onAccount, busy, initial }: { onAccount: (handle?: string) => void; busy: boolean; initial: string }) {
+ *  field for a Bluesky handle. Pages say "Bluesky or Certified", never the protocol's name. `primary`: with no email
+ *  form above it, its button is the card's one primary. */
+function AccountForm({ onAccount, busy, initial, primary }: { onAccount: (handle?: string) => void; busy: boolean; initial: string; primary: boolean }) {
   const id = useId()
   const [handle, setHandle] = useState(initial)
   const submit = (e: FormEvent) => {
@@ -132,7 +146,7 @@ function AccountForm({ onAccount, busy, initial }: { onAccount: (handle?: string
   }
   return (
     <div className="signin-form">
-      <div className="signin-go"><Button onClick={() => { if (!busy) onAccount() }} {...(busy ? { busy: 'Opening…' } : {})}>Sign in with Bluesky or Certified</Button></div>
+      <div className="signin-go"><Button primary={primary} onClick={() => { if (!busy) onAccount() }} {...(busy ? { busy: 'Opening…' } : {})}>Sign in with Bluesky or Certified</Button></div>
       <form onSubmit={submit}>
         <label className="signin-label" htmlFor={id}>Or a Bluesky handle</label>
         <input className="input" id={id} name="handle" autoComplete="username" placeholder="you.bsky.social"
