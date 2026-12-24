@@ -29,7 +29,11 @@ store or data migration; nothing to do on upgrade.
     account signs you in.
   - `help`: the next step when no mail comes, one paragraph and at most one link, in place of today's hint.
   - `mail`: the sign-in mail's subject and the lines before and after the link. The engine always writes the link and how
-    long it works. Plain text only; a part with an address of any kind, or a subject with a line break, is not used.
+    long it works. Plain text only. A part with a web address, a host name or anything written like one (an e-mail
+    address, `p.ej.`), an IP address or a link such as `sms:` in it, or a subject with a line break, is not used. A phone
+    number is not caught. The README lists the rules.
+  - What is not used, and a file that leaves every way open, is said in the server's log, once, without the words
+    themselves.
 - **`GET /api/session` answers `signInCard`** (`offer`, `help`) when that file sets either. `methods` keeps its meaning,
   the ways set up on the server.
 
@@ -37,9 +41,11 @@ store or data migration; nothing to do on upgrade.
 
 - With no `house/sign-in.yaml`, the session's answer and the sign-in mail are 0.7.6's, byte for byte; the card differs
   only after asking for a link, by the address and its button.
-- An `offer` that is empty, wrong or names no way that is set up offers every way that is, on the server too, and the
-  server's log says so in one line (`org-os admin: house/sign-in.yaml: …`). After adding the file, check that line is
-  absent, and that a way left out is refused.
+- `/account-links` shows its introduction only once the session has been read, and says so when it cannot be: with
+  `atproto` left out of `offer` it must not say, even for a moment, that a linked account signs you in.
+- A file whose `offer` is missing, misspelt, empty or wrong, or names no way that is set up, offers every way that is, on
+  the server too, and the server's log says so in one line (`org-os admin: house/sign-in.yaml: …`). Move the file into
+  place whole, open the sign-in page, check that no such line is there, then try the way left out and see it refused.
 
 ## [0.7.6] — 2026-11-26
 

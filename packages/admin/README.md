@@ -980,19 +980,41 @@ mail:                           # the sign-in mail, plain text
   `GET /api/session`. `methods` stays what is set up; the card's choice is `signInCard.offer` beside it. Without
   `atproto` in the list the server refuses a sign-in by account too, at its start and at its return, with one answer
   for everyone; linking an account at `/account-links`, a node's own account, and sessions already open go on. The
-  emailed link and the wallet are only left off the card: the server still takes them. A list that is empty, wrong or
-  names no way that is set up offers **every** way that is, so nobody is locked out, and the server's log says so in one
-  line starting `org-os admin: house/sign-in.yaml:`. Look for it after an edit. An account alone needs the emailed link
-  set up as well, whose key signs its session.
+  emailed link and the wallet are only left off the card: the server still takes them. An account alone needs the
+  emailed link set up as well, whose key signs its session. On a local Hub the card stays the wallet's whatever `offer`
+  says, though the refusal of a sign-in by account applies there too.
 - **`help`**: one paragraph (400 characters) in place of "No mail after a few minutes? Check your spam folder, then ask
-  again.", and at most one link: a rooted path on the Hub's own address, or an http(s) address.
+  again.", so repeat that advice if you want it kept, and at most one link: a rooted path on the Hub's own address, or
+  an http(s) address, with a label of up to 60 characters.
 - **`mail`**: a one-line subject (120 characters) and the lines before and after the link (1,000 each). The engine always
   writes the link, on its own line, and how long it works.
 
 What may not go there: no script, no outside picture, and no second link in the mail; the file holds plain words, and
-the engine writes the link and how long it lasts. A part of the mail that carries an address of any kind (a web address, a host name such
-as `example.org`, an e-mail address), a line break in the subject or a control character is not used at all, and the
-engine's words stand in its place. Who to write to belongs in `help`. A file over 16 KB, or not YAML, is as if absent.
+the engine writes the link and how long it lasts. A part of the mail that breaks a rule is not used at all, and the
+engine's words stand in its place. The rules: its length; no line break in the subject; no control character or mark
+that turns text around; and nothing written like an address or a link, which is exactly this:
+
+- `scheme://`, and `javascript:`, `vbscript:`, `data:`, `file:`, `mailto:`, `tel:`, `sms:`, `callto:`, `skype:` or
+  `xmpp:` with something straight after the colon;
+- `www.`, and four numbers with full stops between, as an IP address has;
+- a host name, or **anything written like one**: a letter, digit or hyphen, a full stop, then two letters or more with no
+  space. So `example.org` and `someone@example.org`, but also `p.ej.`, `EE.UU.` and `Sr.João`. Put a space after every
+  full stop, and write such abbreviations out.
+
+A phone number is not caught, nor is `user@localhost`. Who to write to belongs in `help`.
+
+**A mistake opens, it does not close.** With no file every way set up is offered. The same holds when the file is there
+but its `offer` is missing, misspelt (`Offer`, `offers`), empty or wrong, or names no way that is set up, and when the
+file is over 16 KB, is not YAML or cannot be read: nobody is locked out, but a refusal you meant to have is then off. The
+server's log says each of these in one line starting `org-os admin: house/sign-in.yaml:`, at the first request that
+meets it, and so it does for each part that is not used and each key it does not know (never the words themselves). So:
+
+1. Write the new file beside the old one and move it into place (`mv house/sign-in.yaml.new house/sign-in.yaml`): a
+   half-written file opens every way for the requests that meet it.
+2. Open the sign-in page, then read the log. A file that sets only `help` or `mail` also has a line, "it sets no offer",
+   which is a fact and not a fault.
+3. Try the way you left out and see it refused: with `offer: [email]`, a `POST` to `/api/session/atproto/start` with
+   `{"purpose":"sign-in"}`, sent from the Hub's own page, answers 409 `ACCOUNT_NOT_OFFERED`.
 
 **Fonts.** The house sets type in three self-hosted variable fonts: Fraunces (`--display`: the greeting, the portal),
 Geist (`--sans`: everything else) and Geist Mono (`--mono`: ids, addresses, wells). The WOFF2 files sit in
