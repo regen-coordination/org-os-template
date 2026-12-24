@@ -253,13 +253,17 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
     if (!(PURPOSES as readonly string[]).includes(purpose)) { await stateStore.del(state); return refuse('This sign-in was started for nothing the Hub knows. Start again.') }
     // A sign-in begun before the instance stopped offering it: refused before the exchange, so the account is never read,
     // and its state is spent, so the same return is not taken later.
-    if (refused(purpose)) { await stateStore.del(state); return c.text(ACCOUNT_NOT_OFFERED, 409) }
+    const notOffered = async () => { await stateStore.del(state); return c.text(ACCOUNT_NOT_OFFERED, 409) }
+    if (refused(purpose)) return notOffered()
     let did: string, scope: string, handle: string
     try {
       ({ did, scope, handle } = await calls.callback(params))
     } catch {
       return refuse('The sign-in did not complete (it was cancelled, or the account\'s server refused it). Start again from the Hub.')
     }
+    // Asked again: the exchange takes a while, and the instance may have stopped offering it meanwhile. Still before
+    // anyone is looked up by this account.
+    if (refused(purpose)) return notOffered()
     const handler = d.onIdentity?.[purpose]
     if (!handler) return c.text('This part of the Hub is not open yet.', 501)
     return handler(c, { did, handle, scope, purpose, node: typeof app.node === 'string' ? app.node : null, by: typeof app.by === 'string' ? app.by : null,
