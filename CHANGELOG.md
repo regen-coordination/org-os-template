@@ -8,6 +8,39 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+## [0.7.8] — 2026-12-24
+
+0.7.8 is 0.7.6 with the sign-in changes; it does not contain 0.7.7, which was never released on its own and is part of 0.8.0.
+
+After asking for a link, the sign-in card says which address was typed and gives the form back. An instance can say, in
+one optional file, which ways its card offers, what to do when no mail comes, and the words of the sign-in mail. No
+store or data migration; nothing to do on upgrade.
+
+### Added
+
+- **The address after asking** (`packages/admin`). The card shows the address the person typed, with **Use another
+  address**, which brings the form back with its field focused and no reload. The address is the page's own state: the
+  server's answer is the same for every address, as before, and the address is in no URL, storage or log.
+- **`house/sign-in.yaml`**, optional, read at every request:
+  - `offer`: which of the ways set up on the server the sign-in card shows (`email`, `atproto`, `wallet`). Where
+    `atproto` is left out, the server refuses a sign-in with a Bluesky or Certified account too, at its start and at its
+    return, with one answer for everyone and before anything about the account is read. Linking an account, a node
+    adding or withdrawing its own, and sessions already open go on. `/account-links` then no longer says that a linked
+    account signs you in.
+  - `help`: the next step when no mail comes, one paragraph and at most one link, in place of today's hint.
+  - `mail`: the sign-in mail's subject and the lines before and after the link. The engine always writes the link and how
+    long it works. Plain text only; a part with an address of any kind, or a subject with a line break, is not used.
+- **`GET /api/session` answers `signInCard`** (`offer`, `help`) when that file sets either. `methods` keeps its meaning,
+  the ways set up on the server.
+
+### Upgrading
+
+- With no `house/sign-in.yaml`, the session's answer and the sign-in mail are 0.7.6's, byte for byte; the card differs
+  only after asking for a link, by the address and its button.
+- An `offer` that is empty, wrong or names no way that is set up offers every way that is, on the server too, and the
+  server's log says so in one line (`org-os admin: house/sign-in.yaml: …`). After adding the file, check that line is
+  absent, and that a way left out is refused.
+
 ## [0.7.6] — 2026-11-26
 
 **0.7.6 is the docs read against 0.7, and one fix in `org-os-kms publish`.** The public site now publishes the v2
@@ -957,7 +990,8 @@ Incubation. See git history for granular changes. Notable milestones:
 - `a2feec4` — egregore, koi, opal integrations landed.
 - `12ef2f9` — 4 Regen agents + knowledge initiation plan.
 
-[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.7.8
 [0.7.6]: https://github.com/regen-coordination/org-os-template/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/regen-coordination/org-os-template/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/regen-coordination/org-os-template/compare/v0.7.3...v0.7.4
