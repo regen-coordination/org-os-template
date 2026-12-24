@@ -104,7 +104,13 @@ export function useSession(): Session {
 /** GET /api/session alone, without the sign-in machine: the identity and the notices read it. Null while it is read,
  *  or when it could not be. */
 export function useSessionView(): SessionView | null {
-  return useQuery({ queryKey: SESSION_KEY, queryFn: api.session, retry: false, staleTime: 30_000 }).data ?? null
+  return useSessionRead().session
+}
+
+/** The same read, for a page that must tell "being read" from `failed`: it could not be read, and there is none from before. */
+export function useSessionRead(): { session: SessionView | null; failed: boolean } {
+  const q = useQuery({ queryKey: SESSION_KEY, queryFn: api.session, retry: false, staleTime: 30_000 })
+  return { session: q.data ?? null, failed: q.isError && q.data === undefined }
 }
 
 /** D-5 (platform 0.7): the portal's origin, when the Hub has one: hosted with ORG_OS_PORTAL_ORIGIN, so GET /api/session

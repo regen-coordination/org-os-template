@@ -6,7 +6,7 @@ import { Button } from '../design/Button.tsx'
 import { Icon } from '../design/Icon.tsx'
 import { Note } from '../design/Note.tsx'
 import { useStatus } from '../queries.ts'
-import { useSessionView } from '../session/session.ts'
+import { useSessionRead } from '../session/session.ts'
 import { accountLinks, handleParam, unlinkAccount, useAccountStart } from '../session/accountSignIn.ts'
 
 /** Said once a link comes back. */
@@ -18,6 +18,8 @@ const ABOUT = 'Link your own Bluesky or Certified account once, and signing in w
 const LINKED_ONLY = 'Linked. This Hub now knows the account is yours. It does not sign you in here.'
 const ABOUT_ONLY = 'Link your own Bluesky or Certified account once, and this Hub knows it is yours. It does not sign you in here. '
   + 'Linking shows nothing publicly. It is your account, never your node’s.'
+/** Said when the session cannot be read, so neither line above can be chosen: true either way. */
+const UNREAD = 'Who is signed in here could not be read. Reload the page to try again.'
 const LINKS_KEY = ['session', 'atproto', 'links'] as const
 
 /** /account-links (refi-dao-os network app spec §5.3, B4): a member's linked Bluesky or Certified accounts, each with
@@ -25,7 +27,7 @@ const LINKS_KEY = ['session', 'atproto', 'links'] as const
  *  round-trip that proves the account is theirs; the page leaves for the account's own sign-in and comes back here. */
 export default function AccountLinks() {
   const org = useStatus().data?.org ?? 'org-os'
-  const session = useSessionView()
+  const { session, failed } = useSessionRead()
   const person = session?.signedIn === true && session.via === 'email'
   const offer = session?.signInCard?.offer
   const signsIn = !offer || offer.includes('atproto')
@@ -54,6 +56,7 @@ export default function AccountLinks() {
   return (
     <div className="account-links">
       <PageHead title="Bluesky or Certified account" about={session ? (signsIn ? ABOUT : ABOUT_ONLY) : undefined} />
+      {failed && <Note state="error">{UNREAD}</Note>}
       {session && !person && <Note state="unavailable">Sign in with your emailed link first, then link your account here.</Note>}
       {person && <>
         {new URLSearchParams(search).get('linked') === '1' && <p className="note"><Icon name="info" size="sm" /><span className="note-t">{signsIn ? LINKED : LINKED_ONLY}</span></p>}
