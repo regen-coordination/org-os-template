@@ -3,7 +3,13 @@
 // the same way. An account passes only when its handle resolves to its DID and the DID document names the handle back.
 // It also reads which apps hold a profile for the account (`on`). Read-only towards AT Proto: nothing is written to any
 // service. Nothing here throws: a resolver that is down or answers junk is simply not a pass.
-import { resolveTxt as dnsResolveTxt } from 'node:dns/promises'
+//
+// Every address is read the way the federation reads are, through `guardedJson` (federation/remote.ts): https on its own
+// port, a public host by name and by number, no redirect, 10 s, a size cap. One it does not read is one that did not
+// answer: the same step, the same words.
+import { guardedJson, type GuardDeps } from '../federation/remote.ts'
+import { DID_DOC_MAX_BYTES, HANDLE_ANSWER_MAX_BYTES, PLC_DIRECTORY } from '../federation/atproto/resolve.ts'
+import { networkFetch, networkResolveTxt } from '../net.ts'
 
 export const DID_RE = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/
 /** A lowercase hostname with at least two labels (handles are DNS names; the check lowercases what people type). */
@@ -16,14 +22,13 @@ const APP_COLLECTIONS: Record<string, string[]> = {
   certified: ['app.certified.actor.profile', 'app.certified.actor.organization'],
 }
 
-export interface CheckDeps {
-  fetchImpl: (url: string) => Promise<Response>
+/** What a host's description of a repository, or the AppView's answer, may weigh: 256 KB. */
+const ANSWER_MAX_BYTES = 256 * 1024
+
+export interface CheckDeps extends GuardDeps {
   resolveTxt: (name: string) => Promise<string[][]>
 }
-export const defaultCheckDeps: CheckDeps = {
-  fetchImpl: url => fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json, text/plain' } }),
-  resolveTxt: dnsResolveTxt,
-}
+export const defaultCheckDeps: CheckDeps = { fetch: networkFetch, resolveTxt: networkResolveTxt }
 export interface CheckResult { check: 'pass' | 'fail'; did: string | undefined; handle: string; on: string[]; reason: string | null }
 
 /** A bare handle, an @handle, an at:// address, or a Bluesky or Certified profile link by handle (with or without
@@ -38,13 +43,16 @@ export function normalizeHandle(text: unknown): string | null {
   return HANDLE_RE.test(h) ? h : null
 }
 
-async function getJson(fetchImpl: CheckDeps['fetchImpl'], url: string): Promise<Record<string, unknown> | null> {
+/** What `url` answers, read under the guards; null when it is not read, whatever the reason. */
+async function read(deps: CheckDeps, url: string, maxBytes: number, as: 'json' | 'text' = 'json'): Promise<unknown> {
   try {
-    const r = await fetchImpl(url)
-    if (!r.ok) return null
-    const body: unknown = await r.json()
-    return body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null
+    const got = await guardedJson(url, deps, { maxBytes, as, defaultPort: true })
+    return 'json' in got ? got.json : 'text' in got ? got.text : null
   } catch { return null }
+}
+async function getJson(deps: CheckDeps, url: string, maxBytes: number): Promise<Record<string, unknown> | null> {
+  const body = await read(deps, url, maxBytes)
+  return body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null
 }
 
 /** The protocol's own resolution first (DNS TXT, then HTTPS .well-known); the public AppView only as a last resort. */
@@ -54,17 +62,15 @@ export async function resolveHandle(handle: string, deps: CheckDeps = defaultChe
     const did = records.map(parts => parts.join('')).find(s => s.startsWith('did='))?.slice(4)
     if (did && DID_RE.test(did)) return did
   } catch { /* no TXT record */ }
-  try {
-    const r = await deps.fetchImpl(`https://${handle}/.well-known/atproto-did`)
-    if (r.ok) { const did = (await r.text()).trim(); if (DID_RE.test(did)) return did }
-  } catch { /* no well-known */ }
-  const viaAppView = await getJson(deps.fetchImpl, `${APPVIEW}${encodeURIComponent(handle)}`)
+  const said = await read(deps, `https://${handle}/.well-known/atproto-did`, HANDLE_ANSWER_MAX_BYTES, 'text')
+  if (typeof said === 'string' && DID_RE.test(said.trim())) return said.trim()
+  const viaAppView = await getJson(deps, `${APPVIEW}${encodeURIComponent(handle)}`, ANSWER_MAX_BYTES)
   return typeof viaAppView?.did === 'string' && DID_RE.test(viaAppView.did) ? viaAppView.did : null
 }
 
 export async function fetchDidDoc(did: string, deps: CheckDeps = defaultCheckDeps): Promise<Record<string, unknown> | null> {
-  if (did.startsWith('did:plc:')) return getJson(deps.fetchImpl, `https://plc.directory/${did}`)
-  if (did.startsWith('did:web:')) return getJson(deps.fetchImpl, `https://${did.slice('did:web:'.length)}/.well-known/did.json`)
+  if (did.startsWith('did:plc:')) return getJson(deps, `${PLC_DIRECTORY}/${did}`, DID_DOC_MAX_BYTES)
+  if (did.startsWith('did:web:')) return getJson(deps, `https://${did.slice('did:web:'.length)}/.well-known/did.json`, DID_DOC_MAX_BYTES)
   return null
 }
 
@@ -84,7 +90,7 @@ export async function checkAccount(rec: { handle: string; did?: string }, deps: 
   const services = Array.isArray(doc.service) ? doc.service as { id?: unknown; serviceEndpoint?: unknown }[] : []
   const pds = services.find(s => typeof s?.id === 'string' && s.id.endsWith('#atproto_pds'))?.serviceEndpoint
   const described = typeof pds === 'string' && /^https:\/\//.test(pds)
-    ? await getJson(deps.fetchImpl, `${pds.replace(/\/+$/, '')}/xrpc/com.atproto.repo.describeRepo?repo=${encodeURIComponent(resolved)}`)
+    ? await getJson(deps, `${pds.replace(/\/+$/, '')}/xrpc/com.atproto.repo.describeRepo?repo=${encodeURIComponent(resolved)}`, ANSWER_MAX_BYTES)
     : null
   const collections = described?.collections
   if (!Array.isArray(collections)) return fail('the account\'s host did not answer', resolved)

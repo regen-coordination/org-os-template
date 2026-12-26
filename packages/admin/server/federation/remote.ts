@@ -1,11 +1,11 @@
 // Reading another instance's public files, guarded (network N2 Task 2).
 //
 // `guardedJson` is the one reader every network read goes through: another instance's federation.json here, and the
-// DID documents, handle answers and XRPC calls of Task 3. Its guards are the same for every caller:
+// DID documents, handle answers and XRPC calls of Task 3, and the account check's (network/check.ts). Its guards are the same for every caller:
 //   - https, no login in the address, a real host name (no IP literal, no localhost or .local/.internal name);
 //   - every address the host resolves to must be public (loopback, private, link-local, CGNAT, unique-local, v4 and v6);
 //   - `redirect: 'error'`, a 10 s timeout over the whole read, the caller's signal, and a size cap checked on the
-//     bytes before anything is parsed.
+//     bytes before anything is parsed; the connection is closed when the read returns, whatever it returns.
 // It checks the HOST, never `isPublicUrl` on the whole address: an atproto read carries a query string, which
 // `isPublicUrl` refuses. It differs from `guardedFetch`/`guardedText` (systems/driver.ts), which allow only the hosts a
 // driver declared; an address typed by an operator or found in a peer's file has no declared host, so it is judged by
@@ -39,6 +39,8 @@ export interface GuardOptions {
   accept?: string
   /** `json` (default) parses the body after the size check; `text` returns it as it came. */
   as?: 'json' | 'text'
+  /** Read on https's own port only. Default: the port the address names. */
+  defaultPort?: true
   /** The job's signal: aborting it cancels the read. */
   signal?: AbortSignal
 }
@@ -60,7 +62,7 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
   try { u = new URL(url) } catch { return { problem: 'Not read: that is not an address.' } }
   const host = u.hostname.toLowerCase().replace(/\.$/, '')
   const label = host === '' ? 'that address' : host
-  if (notPublicHttps(u)) return { problem: `Not read: ${label} is not a public https address.` }
+  if (notPublicHttps(u) || (opts.defaultPort && u.port !== '')) return { problem: `Not read: ${label} is not a public https address.` }
   const outer = opts.signal
   if (outer?.aborted) return { problem: 'Not read: it was cancelled.' }
 
@@ -113,6 +115,8 @@ export async function guardedJson(url: string, deps: GuardDeps, opts: GuardOptio
   } finally {
     clearTimeout(timer)
     outer?.removeEventListener('abort', onOuter)
+    // The read is over: an answer not read to its end (a status or a size refused by its head) closes its connection.
+    ac.abort()
   }
 }
 

@@ -15,7 +15,7 @@ const doc = (handle = HANDLE) => ({ id: DID, alsoKnownAs: [`at://${handle}`], se
 /** A fake network: routes map a URL to a JSON or text body; anything else is a 404. TXT records by name. */
 function net({ txt = {}, routes = {}, junk = false }: { txt?: Record<string, string[][]>; routes?: Record<string, unknown>; junk?: boolean } = {}): CheckDeps & { calls: string[] } {
   const calls: string[] = []
-  const fetchImpl = async (url: string) => {
+  const fetch: CheckDeps['fetch'] = async url => {
     calls.push(url)
     if (junk) return new Response('<html>not json</html>', { status: 200 })
     if (!(url in routes)) return new Response('', { status: 404 })
@@ -23,7 +23,7 @@ function net({ txt = {}, routes = {}, junk = false }: { txt?: Record<string, str
     return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200 })
   }
   const resolveTxt = async (name: string) => { if (name in txt) return txt[name]!; throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }) }
-  return { fetchImpl, resolveTxt, calls }
+  return { fetch, lookup: async () => ['93.184.216.34'], resolveTxt, calls }
 }
 const plc = (d: unknown = doc()) => ({ [`https://plc.directory/${DID}`]: d })
 const repo = (collections: string[]) => ({ [`${PDS}/xrpc/com.atproto.repo.describeRepo?repo=${encodeURIComponent(DID)}`]: { did: DID, collections } })
@@ -57,7 +57,7 @@ describe('resolveHandle', () => {
   })
   it('a junk answer or a fetch that throws is null, never a throw', async () => {
     expect(await resolveHandle(HANDLE, net({ junk: true }))).toBe(null)
-    expect(await resolveHandle(HANDLE, { fetchImpl: async () => { throw new Error('down') }, resolveTxt: async () => { throw new Error('down') } })).toBe(null)
+    expect(await resolveHandle(HANDLE, { fetch: async () => { throw new Error('down') }, lookup: async () => { throw new Error('down') }, resolveTxt: async () => { throw new Error('down') } })).toBe(null)
   })
 })
 
