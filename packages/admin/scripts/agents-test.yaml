@@ -1,0 +1,11 @@
+# What the local test house (npm run house:agents-test) lets an agent into: a house/agents.yaml like any other. The first
+# resource is answered by the test house itself. Give your own file with --file, or add an address with --resource.
+ways: [made, document, registration]
+resources:
+  - address: http://localhost:4792/mcp
+    name: The test shelf
+    reads: Which Roles and nodes your agent was given, and nothing else.
+agents:
+  - id: test-agent
+    name: Test agent
+    returns: [http://localhost/callback, http://127.0.0.1/callback]
