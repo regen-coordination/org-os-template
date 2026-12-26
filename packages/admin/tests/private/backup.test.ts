@@ -311,6 +311,7 @@ describe('the commands (npm run house:backup, house:backup:key, house:restore)',
     expect(await main(['backup', '--verify', join(backups, made)], io)).toBe(0)
     expect(out.pop()).toBe(`${join(backups, made)} can be restored: schema 4; rows: account_links 0, applied 1, collections 1, comments 0, drafts 0, email_keys 0, fields 1, history 2, mentions 0, network_entries 0, network_guests 0, notifications 0, oauth_sessions 0, oauth_state 0, pending 1, reads 0, records 1, roles 0, roles_meta 0, sessions 1, sign_in_links 0, staged 1, view_state 0.`)
     expect(await main(['restore', join(backups, made)], io)).toBe(0)
+    expect(out.pop()).toMatch(/^Everyone signs in again\.\nNothing that works once was put back: /)
     expect(out.pop()).toMatch(/^Restored .*house\.db; the file it replaced is kept as .*house\.db\.before-restore-\d{8}T\d{6}Z\.$/)
     expect(err).toEqual([])
     expect(await main(['backup', '--verify'], io)).toBe(1)

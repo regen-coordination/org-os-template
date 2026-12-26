@@ -86,6 +86,9 @@ export async function main(argv: string[], io: Io): Promise<number> {
       io.out(done.kept
         ? `Restored ${done.restored}; the file it replaced is kept as ${done.kept}.`
         : `Restored ${done.restored}; there was no store before it.`)
+      io.out('Everyone signs in again.\nNothing that works once was put back: emailed sign-in links, sign-ins under way with a Bluesky or Certified account, agents\' sign-ins under way, their codes and their refresh tokens.\nLoad the Roles again before you start the house. Accounts unlinked since this backup are linked again.')
+      const n = done.agentsEnded
+      if (n !== undefined) io.out(n === 0 ? 'No agent\'s connection was in it.' : `${n} ${n === 1 ? 'agent\'s connection was' : 'agents\' connections were'} ended. Each person lets their agent in again.`)
       return 0
     }
     io.err('Use one of: npm run house:backup:keypair -- <private file> <public file>, npm run house:backup:key -- <file>, npm run house:backup [-- --verify <file>], npm run house:restore -- <file>')

@@ -310,6 +310,7 @@ describe('the commands: keypair, and the two key variables', () => {
     expect(await main(['backup', '--verify', made], io)).toBe(0)
     expect(out.pop()).toMatch(/can be restored: schema 4; rows: /)
     expect(await main(['restore', made], io)).toBe(0)
+    expect(out.pop()).toMatch(/^Everyone signs in again\.\nNothing that works once was put back: /)
     expect(out.pop()).toMatch(/^Restored .*house\.db; the file it replaced is kept as /)
     expect(err).toEqual([])
   })

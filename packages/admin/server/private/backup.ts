@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { BackupUnreadable, readKey, readOpeningKey, readPublicKey, seal, sealTo, unseal } from './crypto.ts'
 import { placeInRepo, privateDir, STORE_FILE } from './paths.ts'
-import { checkStorePlace, SCHEMA_VERSION, type Git, type PrivateStore } from './store.ts'
+import { checkStorePlace, dropSingleUse, endSessionsBefore, SCHEMA_VERSION, type Git, type PrivateStore } from './store.ts'
 import { isIgnored } from '../git.ts'
+import { endAll } from '../agents/rows.ts'
 import { runningServer } from '../state.ts'
 import type { Attention } from '../resources/types.ts'
 
@@ -158,7 +159,7 @@ export function verifyBackup(file: string, keyFile: string, opts: { dir: string 
  *  of the repository runs (its pid file), and where §10.1 refuses a store; opened into the store's folder and checked
  *  there; then the current file (with any `-wal`/`-shm` beside it) is kept as `house.db.before-restore-<time>` and
  *  the restored one moved in. `kept` is null when there was no store to keep. */
-export async function restore(repo: string, file: string, keyFile: string, opts: { dir?: string; now?: Date; git?: Git } = {}): Promise<{ restored: string; kept: string | null }> {
+export async function restore(repo: string, file: string, keyFile: string, opts: { dir?: string; now?: Date; git?: Git } = {}): Promise<{ restored: string; kept: string | null; agentsEnded?: number }> {
   if (runningServer(repo) !== null) throw new Error('Stop the server for this repository first.')
   const dir = resolve(opts.dir ?? privateDir(repo))
   await checkStorePlace(repo, dir, opts.git)
@@ -173,6 +174,10 @@ export async function restore(repo: string, file: string, keyFile: string, opts:
     if (created) rmSync(incoming, { force: true }) // never a file another restore left or is writing
     throw err
   }
+  // Everyone signs in again, and agents people let in ask again (0.7.10): what was ended since the backup would otherwise
+  // run again. Nor does anything that works once, or for a short time, work from a backup: it may have been used since. Done here, in the file no house has opened yet, so there is no moment when an ended one works.
+  let agentsEnded: number | undefined
+  try { const db = new DatabaseSync(incoming); try { endSessionsBefore(db, opts.now ?? new Date()); dropSingleUse(db); agentsEnded = endAll(db)?.ended } finally { db.close() } } catch (err) { rmSync(incoming, { force: true }); throw err }
   const current = join(dir, STORE_FILE)
   let kept: string | null = null
   if (existsSync(current)) {
@@ -187,7 +192,7 @@ export async function restore(repo: string, file: string, keyFile: string, opts:
     rmSync(incoming, { force: true })
     throw err
   }
-  return { restored: current, kept }
+  return { restored: current, kept, agentsEnded }
 }
 
 /** At start, with no other live server for the repository (L9 §7.1, carry 6): the `.backup-*` folders a backup left in

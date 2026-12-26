@@ -222,7 +222,7 @@ describe('what the file holds', () => {
     expect(all.has('example-org:person:example-steward')).toBe(false)
   })
 
-  it('a backup restores the roles tables', async () => {
+  it('a backup restores the roles tables, and none of the sign-in links it held (0.7.10)', async () => {
     const r = repo(), from = temp('private-a-'), to = temp('private-b-'), backups = temp('backups-')
     const key = join(temp('backup-key-'), 'house.key'); createKey(key)
     const s = await opened(r, from)
@@ -235,6 +235,6 @@ describe('what the file holds', () => {
     const back = await opened(r, to)
     expect(back.rolesVersion()).toBe('2026-11-18')
     expect(back.personByEmailKey(KEY_C)?.id).toBe('example-org:person:example-lead')
-    expect(await back.takeLink('5'.repeat(64), later(1000))).toMatchObject({ personId: 'example-org:person:example-steward' })
+    expect(await back.takeLink('5'.repeat(64), later(1000))).toBe('unknown')
   })
 })
