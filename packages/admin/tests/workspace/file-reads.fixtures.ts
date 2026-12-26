@@ -111,10 +111,10 @@ export function repoWith(governance: string): string {
 }
 
 /** The hosted Hub with instance writes off, signing people in by emailed link (tests/session/person.test.ts's house). */
-export async function house(repo: string, o: { proposals?: boolean; writes?: boolean } = {}) {
+export async function house(repo: string, o: { proposals?: boolean; writes?: boolean; hosted?: false; doc?: RolesDoc; mount?: NonNullable<Parameters<typeof createApp>[1]> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'file-reads-store-')); cleanup.push(() => rmSync(dir, { recursive: true, force: true }))
   const store = await openPrivateStore(repo, { dir }); cleanup.push(() => store.close())
-  await store.replaceRoles(DOC)
+  await store.replaceRoles(o.doc ?? DOC)
   const now = () => T0
   const reader = {
     wearer: vi.fn(async () => ({ ok: false as const, failed: true as const, error: 'unused' })),
@@ -129,7 +129,8 @@ export async function house(repo: string, o: { proposals?: boolean; writes?: boo
     mountSession(a, { repo, store, membership, hosted: true, signIn, now })
     email = mountEmailSignIn(a, { repo, store, config: signIn, mailer, now, hosted: hostedConfig })
     if (o.proposals) mountProposals(a, { repo, withLock: ctx.withLock, startBranch: 'main', now, hosted: true, readOnly: !o.writes, membership })
-  }, { request: withRequest({ repo, hosted: true, membership, store, signIn, now }), hosted: true, ...(o.writes ? {} : { instanceWrites: 'off' as const }) })
+    o.mount?.(a, ctx)
+  }, { request: withRequest({ repo, hosted: true, membership, store, signIn, now }), hosted: o.hosted ?? true, ...(o.writes ? {} : { instanceWrites: 'off' as const }) })
   return { app, signIn, mailer, settled: () => email!.settled() }
 }
 export type House = Awaited<ReturnType<typeof house>>

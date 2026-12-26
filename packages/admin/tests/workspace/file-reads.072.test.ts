@@ -209,9 +209,9 @@ describe('the policy and its check', () => {
     expect(problems).toEqual([])
   })
 
-  it('refuses public, a path outside data/, a listed file with field levels, and a role that is no Roles-table Role', () => {
+  it('refuses public, a path no rule governs, a listed file with field levels, and a role that is no Roles-table Role', () => {
     expect(errors('{"default":"public"}')).toContain('visibility.files.default')
-    expect(errors('{"default":"role:steward","paths":{"IDENTITY.md":"members"}}')).toContain('visibility.files.paths.IDENTITY.md')
+    expect(errors('{"default":"role:steward","paths":{"README.md":"members"}}')).toContain('visibility.files.paths.README.md')
     expect(errors('{"default":"role:steward","paths":{"data/members.yaml":"members"}}')).toContain('visibility.files.paths.data/members.yaml')
     expect(errors('{"default":"role:not-a-role"}')).toContain('visibility.files.default')
     expect(errors('{"default":"role:steward","paths":{"data/projects.yaml":"members","data/kb/**":"role:node-lead"}}')).toEqual([])
