@@ -42,7 +42,7 @@ export function countsLine(doc: RolesDoc): string {
 }
 
 /** The store's folder, as the server would open it. */
-function storeDir(repo: string, env: Record<string, string | undefined>): string | { refuse: string } {
+export function storeDir(repo: string, env: Record<string, string | undefined>): string | { refuse: string } {
   if (!readHosted([], env)) return privateDir(repo, env as NodeJS.ProcessEnv)
   const read = readHostedConfig(env, repo)
   return 'refuse' in read ? read : read.config.privateDir

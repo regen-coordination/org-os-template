@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { removeFixtureRepo } from '../fixtures.ts'
 import { makeChangeRepo, git } from '../changes/fixtures.ts'
 import { createApp } from '../../server/app.ts'
@@ -35,6 +35,7 @@ import type { WearerReading } from '../../server/systems/hats.ts'
 // governance document and DECISIONS.md. Two apps read it: a hosted one with no session (every request is the public)
 // and a local one (git's identity, a member, who sees all of git, as 0.6). Nothing touches the network.
 
+import { ASKERS_OWN, PUBLICS_OWN } from './session-routes.ts'
 const NOW = new Date('2026-10-29T12:00:00Z')
 const MEMBERS_YAML = `schema_version: "2.0"
 members:
@@ -374,6 +375,20 @@ describe('the gate itself', () => {
   })
 })
 
+/** Where each route refuses for itself (own-things.test.ts), since the gate lets every path through. */
+/** Whether a route's path, letter for letter or by a pattern, can answer /api/session or anything below it. */
+function canBeUnderSession(path: string): boolean {
+  const parts = path.split('/').slice(1), can = (part: string | undefined, word: string): boolean => {
+    if (part === undefined) return false
+    const named = /^:[^{?]+(?:\{(.+)\})?\??$/.exec(part)
+    return new RegExp(`^(?:${named ? named[1] ?? '.*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')})$`).test(word)
+  }
+  return can(parts[0], 'api') && (parts[0] === '*' || can(parts[1], 'session'))
+}
+/** The routes there, a middleware's own (it hands on to the next) and the 404 for every other address left out. */
+const sessionRoutes = (app: Hono): string[] => [...new Set(app.routes.filter(r => canBeUnderSession(r.path) && !(r.method === 'ALL' && r.path.endsWith('*') && (r.handler.length > 1 || r.handler.name === 'noSuchAddress'))).map(r => `${r.method} ${r.path}`))].sort()
+const underSession = (path: string) => path === '/api/session' || path.startsWith('/api/session/')
+
 describe('every route that answers items goes through the gate (§9.5)', () => {
   let server: Running
   beforeAll(async () => {
@@ -407,11 +422,26 @@ describe('every route that answers items goes through the gate (§9.5)', () => {
       for (const path of fill(route)) {
         const res = await fetch(`http://localhost:${server.port}${path}`)
         const text = await res.text()
-        if (!PUBLIC_READS.includes(route)) expect([route, res.status, JSON.parse(text)]).toEqual([route, 401, { error: MEMBERS_ONLY, code: 'SIGN_IN' }])
+        if (!PUBLIC_READS.includes(route) && !underSession(route)) expect([route, res.status, JSON.parse(text)]).toEqual([route, 401, { error: MEMBERS_ONLY, code: 'SIGN_IN' }])
         if (text.includes('SECRET')) leaks.push(path)
       }
     }
     expect(leaks).toEqual([])
+  })
+
+  it('a route that comes under /api/session by a pattern is found as well (0.7.10)', () => {
+    const app = new Hono(), none = (c: Context) => c.body(null)
+    app.use('*', async (_c, next) => next()); app.use('/api/*', async (_c, next) => next())
+    for (const p of ['/api/:kind/mine', '/api/sess*', '/api/:a{sess.+}', '/:x/session/y', '/api/session/new', '/api/sessions', '/api/other/:id', '/api/:one/:two']) app.get(p, none)
+    app.all('/api/session/any', none)
+    expect(sessionRoutes(app)).toEqual(['ALL /api/session/any', 'GET /:x/session/y', 'GET /api/:a{sess.+}', 'GET /api/:kind/mine', 'GET /api/:one/:two', 'GET /api/sess*', 'GET /api/session/new'])
+  })
+  it('every route under /api/session is the public\'s own or the asker\'s own, in one list and not the other (0.7.10)', () => {
+    const routes = sessionRoutes(server.app)
+    expect(routes).toEqual([...PUBLICS_OWN, ...ASKERS_OWN].sort()) // a route in neither, or one that is gone
+    expect(PUBLICS_OWN.filter(r => ASKERS_OWN.includes(r))).toEqual([])
+    // What is the asker's own is no public read, though the gate lets it through to its route.
+    for (const r of ASKERS_OWN) expect(PUBLIC_READS).not.toContain(r.split(' ')[1])
   })
 })
 

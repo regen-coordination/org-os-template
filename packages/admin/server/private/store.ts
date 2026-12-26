@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { isIgnored } from '../git.ts'
 import { placeInRepo, privateDir, STORE_FILE } from './paths.ts'
+import { AgentRows, endAll, endWithoutPerson } from '../agents/rows.ts'
 
 /** The private store (L5 spec §10): what git must never hold — private records, restricted fields, private
  *  collections' definitions — with its own append-only history, since git keeps none of it. One SQLite file
@@ -148,6 +149,23 @@ export interface PrivateWriter {
 /** An open write transaction (`begin()`): its writes, then exactly one of `commit` or `rollback`. */
 export interface PrivateTransaction extends PrivateWriter { commit(): void; rollback(): void }
 
+const SESSIONS_FROM = 'sessions_from'
+/** Ends every session begun before `at`, on a store file of its own (a backup being put back): one signed out since that
+ *  backup was made is in it still. Up to the next whole second: a person's session says only in which second it began. */
+export function endSessionsBefore(db: DatabaseSync, at: Date): void {
+  db.exec(ROLES_META)
+  db.prepare('INSERT INTO roles_meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').run(SESSIONS_FROM, new Date(Math.ceil(at.getTime() / 1000) * 1000).toISOString())
+}
+
+/** What this file keeps to be used once, or for a short time: links mailed out, and sign-ins under way with an account and
+ *  the account's own tokens meanwhile. A backup holds them as they were, also those used since, so putting one back drops
+ *  them. (The agents' own: `endAll`, server/agents/rows.ts.) A file from before one of these was kept has no such table. */
+export function dropSingleUse(db: DatabaseSync): void {
+  for (const table of ['sign_in_links', 'oauth_state', 'oauth_sessions']) {
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) db.exec(`DELETE FROM ${table}`)
+  }
+}
+
 /** How the store asks git whether its folder is ignored: `server/git.ts`, or a stand-in in a test. */
 export interface Git { isIgnored(repo: string, path: string): Promise<boolean> }
 
@@ -155,6 +173,7 @@ export interface Git { isIgnored(repo: string, path: string): Promise<boolean> }
 // The Roles' four tables (Lane 3 Task 2) close it, and SCHEMA_2 below adds the workspace's; every statement is IF NOT
 // EXISTS, so the one script makes a fresh store and brings an older one (1, or either line's 2) up to 3 in one transaction,
 // keeping its rows. `roles` and `nodes` are JSON lists.
+const ROLES_META = 'CREATE TABLE IF NOT EXISTS roles_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) STRICT;'
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS records (collection TEXT NOT NULL, id TEXT NOT NULL, visibility TEXT NOT NULL, body TEXT NOT NULL,
   rev TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL, PRIMARY KEY (collection, id)) STRICT;
@@ -171,7 +190,7 @@ CREATE TABLE IF NOT EXISTS applied (proposal TEXT NOT NULL PRIMARY KEY, "commit"
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT NOT NULL PRIMARY KEY, account TEXT NOT NULL, created TEXT NOT NULL, expires TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS roles (person_id TEXT PRIMARY KEY, name TEXT NOT NULL, roles TEXT NOT NULL, nodes TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS email_keys (email_key TEXT PRIMARY KEY, person_id TEXT NOT NULL) STRICT;
-CREATE TABLE IF NOT EXISTS roles_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) STRICT;
+${ROLES_META}
 CREATE TABLE IF NOT EXISTS sign_in_links (token_hash TEXT PRIMARY KEY, person_id TEXT NOT NULL, return_to TEXT NOT NULL,
   created TEXT NOT NULL, expires TEXT NOT NULL, used_at TEXT) STRICT;
 `
@@ -733,12 +752,14 @@ export class PrivateStore {
         }
         this.w.metaPut.run('roles_version', doc.roles_version)
         this.w.metaPut.run('loaded_at', now.toISOString())
+        endWithoutPerson(this.db) // 0.7.10: whoever this load leaves out keeps no agent connected
         this.db.exec('COMMIT')
       } catch (err) {
         try { this.db.exec('ROLLBACK') } catch { /* the error to tell is the load's */ }
         throw err
       }
     })
+    ;(await this.agents)?.forgetEnded()
   }
 
   /** One sign-in link, unused. Refused when any part of it holds an address (`@`, or `%40`). */
@@ -1329,9 +1350,26 @@ export class PrivateStore {
     return { stateStore, sessionStore }
   }
 
-  /** The session whose token hashes to `tokenHash`, expired or not; null when there is none. */
+  /** The agents' sign-in in this store (0.7.10, server/agents): its tables are made here, the first time it is on. */
+  agentRows(): Promise<AgentRows> {
+    return (this.agents ??= AgentRows.open(this.db, this.reader, fn => this.locked(fn)).catch(err => { this.agents = null; throw err }))
+  }
+  private agents: Promise<AgentRows> | null = null
+  /** Ends every agent's connection, or `person`'s (`house:agents`): how many, and how many unanswered sign-ins went with
+   *  them, or nothing where no agent ever was. */
+  endAgents(person?: string): Promise<ReturnType<typeof endAll>> {
+    return this.locked(() => {
+      this.db.exec('BEGIN IMMEDIATE')
+      try { const n = endAll(this.db, 'by the house', person); this.db.exec('COMMIT'); return n } catch (err) { this.db.exec('ROLLBACK'); throw err }
+    })
+  }
+
+  /** The session whose token hashes to `tokenHash`, expired or not; null when there is none, or when it was begun before
+   *  this file was put back from a backup (`endSessionsBefore`, 0.7.10). */
   session(tokenHash: string): SessionRow | null {
     const row = this.r.session.get(tokenHash) as { token_hash: string; account: string; created: string; expires: string } | undefined
+    const from = this.r.meta.get(SESSIONS_FROM) as { v: string } | undefined
+    if (row && from && Date.parse(row.created) < Date.parse(from.v)) return null
     return row ? { tokenHash: row.token_hash, account: row.account, created: row.created, expires: row.expires } : null
   }
 

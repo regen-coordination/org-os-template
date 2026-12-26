@@ -7,9 +7,11 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { WebSocket } from 'ws'
 import { makeFixtureRepo, removeFixtureRepo } from '../fixtures.ts'
-import { Buckets, clientAddress, RATE, rateLimits, WS_PER_ADDRESS } from '../../server/hosted/limits.ts'
+import { Buckets, clientAddress, countedAs, RATE, rateLimits, upgradeAddress, WS_PER_ADDRESS } from '../../server/hosted/limits.ts'
 import { readHostedConfig, type HostedConfig } from '../../server/hosted/config.ts'
 import { startServer, type Running } from '../../server/serve.ts'
+import { createSession } from '../../server/session/sessions.ts'
+import { cleanHouses, http, startHouse } from '../agents/house.ts'
 
 const savedEnv = { ...process.env }
 const restoreEnv = () => { for (const k of Object.keys(process.env)) if (!(k in savedEnv)) delete process.env[k]; Object.assign(process.env, savedEnv) }
@@ -17,9 +19,9 @@ afterEach(restoreEnv)
 
 const A = '192.0.2.10', B = '198.51.100.20'
 
-function app(o: { trustProxy?: boolean; now?: () => number } = {}): Hono {
+function app(o: { trustProxy?: boolean; now?: () => number; live?: (cookie: string | undefined) => boolean } = {}): Hono {
   const a = new Hono()
-  a.use('*', rateLimits({ trustProxy: o.trustProxy ?? true, ...(o.now ? { now: o.now } : {}) }))
+  a.use('*', rateLimits({ trustProxy: o.trustProxy ?? true, live: o.live ?? (() => true), ...(o.now ? { now: o.now } : {}) }))
   a.post('/api/session/nonce', c => c.json({ nonce: 'n' }))
   a.post('/api/session', c => c.json({ ok: true }))
   a.post('/api/session/atproto/start', c => c.json({ url: 'https://x.example/' }))
@@ -56,7 +58,28 @@ describe('Buckets', () => {
   })
 })
 
+describe('an address as the limits count it', () => {
+  it.each([
+    ['192.0.2.10', '192.0.2.10'], ['::ffff:192.0.2.10', '192.0.2.10'], ['::FFFF:c000:20a', '192.0.2.10'], ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2'], ['2001:DB8:1:2::9', '2001:db8:1:2'],
+    ['2001:db8::1', '2001:db8:0:0'], ['::1', '0:0:0:0'], ['fe80::1%en0', 'fe80:0:0:0'], ['2001:db8:0:0:1::', '2001:db8:0:0'], ['2001:db8::192.0.2.1', '2001:db8:0:0'], ['unknown', 'unknown'], ['not:an:address', 'not:an:address'], ['', ''],
+  ])('%s is %s', (address, as) => { expect(countedAs(address)).toBe(as) })
+  it('for a socket of the live updates as for a request, from the proxy or not', () => {
+    const at = (real: string | undefined, peer: string, trust: boolean) => upgradeAddress({ headers: real ? { 'x-real-ip': real } : {}, socket: { remoteAddress: peer } } as never, trust)
+    expect([at('2001:db8:1:2::9', B, true), at('2001:db8:1:2::9', B, false), at(undefined, '2001:db8:3:4::1', true)]).toEqual(['2001:db8:1:2', B, '2001:db8:3:4'])
+  })
+})
+
 describe('rateLimits', () => {
+  it.each(['/api/session/nonce', '/api/session', '/api/session/atproto/start'])('%s: a hundred addresses of one IPv6 network have one allowance, and the next network its own', async path => {
+    const a = app({ now: () => 0 }), ask = (ip: string) => a.request(path, { method: 'POST', headers: from(ip) }); let ok = 0
+    for (let i = 1; i <= 100; i++) if ((await ask(`2001:db8:1:1::${i.toString(16)}`)).status === 200) ok++
+    expect(ok).toBe(5); expect((await ask('2001:db8:1:2::1')).status).toBe(200)
+  })
+  it('reads and writes too', async () => {
+    const a = app({ now: () => 0 }), seen = { GET: 0, PUT: 0 }
+    for (let i = 1; i <= 200; i++) for (const method of ['GET', 'PUT'] as const) if ((await a.request(method === 'GET' ? '/api/proposals/1' : '/api/registries/a/b', { method, headers: from(`2001:db8:1:1::${i.toString(16)}`) })).status === 200) seen[method]++
+    expect(seen).toEqual({ GET: 100, PUT: 20 })
+  })
   it('the 11th nonce from one address in a minute is 429 with Retry-After and RATE(n) verbatim; another address is not affected', async () => {
     const a = app({ now: () => 0 })
     const statuses: number[] = []
@@ -86,6 +109,11 @@ describe('rateLimits', () => {
     expect((await a.request('/api/session/nonce', { method: 'POST', headers: from(A) })).status).toBe(200)
   })
 
+  it('a made-up cookie opens no allowance of its own: writes with one count by the address too', async () => {
+    const a = app({ now: () => 0, live: c => c === '__Host-house_session=real' }), put = async (ip: string, token: string) => (await a.request('/api/registries/projects/p-1', { method: 'PUT', headers: from(ip, { cookie: `__Host-house_session=${token}` }) })).status
+    let ok = 0; for (let i = 0; i < 60; i++) if (await put(A, `made-up-${i}`) === 200) ok++
+    expect(ok).toBe(20); expect(await put(A, 'real')).toBe(200); expect(await put(B, 'made-up-x')).toBe(200)
+  })
   it('writes are limited per session, reads per address', async () => {
     const a = app({ now: () => 0 })
     const put = (ip: string, token: string) => a.request('/api/registries/projects/p-1', { method: 'PUT', headers: from(ip, { cookie: `__Host-house_session=${token}` }) })
@@ -157,10 +185,21 @@ describe('the WebSocket cap (a real hosted server)', () => {
     expect(WS_PER_ADDRESS).toBe(10)
     for (let i = 0; i < 10; i++) expect(await upgrade(A)).toBe('opened')
     expect(await upgrade(A)).toBe('refused 429')
+    // Its page still opens and reads by ordinary requests (0.7.10, Ruling 11).
+    for (const path of ['/', '/api/status', '/api/resources']) expect([path, (await http(server.port, 'GET', path, { headers: { 'x-real-ip': A } })).status]).toEqual([path, 200])
     expect(await upgrade(B)).toBe('opened')
     const first = sockets[0]!
     await new Promise<void>(done => { first.on('close', () => done()); first.close() })
     for (let i = 0; i < 50 && (await upgrade(A)) !== 'opened'; i++) await new Promise(r => setTimeout(r, 20))
     expect(await upgrade(A)).toBe('refused 429')
+  })
+})
+
+describe('the hosted server asks its own store whether a cookie is a session (0.7.10)', () => {
+  afterEach(cleanHouses)
+  it('a new made-up cookie each time: 401 twenty times, then 429; a live session at the same address goes on', async () => {
+    const h = await startHouse({ env: { ORG_OS_TRUST_PROXY: '1' } }), post = async (token: string) => (await h.call('POST', '/api/proposals', { json: {}, headers: { 'x-real-ip': '192.0.2.1', cookie: `__Host-house_session=${token}` } })).status
+    const { token } = await createSession(h.running.privateStore!, 'eip155:42220:0x0000000000000000000000000000000000000001', () => new Date()), seen: number[] = []; for (let i = 0; i < 40; i++) seen.push(await post(`made-up-${i}`))
+    expect([seen.filter(s => s === 401).length, seen.filter(s => s === 429).length]).toEqual([20, 20]); expect(await post(token)).not.toBe(429)
   })
 })

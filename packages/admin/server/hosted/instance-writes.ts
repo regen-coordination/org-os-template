@@ -160,6 +160,8 @@ export const INSTANCE_WRITES: readonly InstanceWrite[] = [
   session('POST', '/api/session/atproto/start'),
   // A member unlinking their own network account (B4): the private store's links, never the instance.
   session('DELETE', '/api/session/atproto/links/:did'),
+  // A person ending one of the agents they let in (0.7.10): the private store's connections, never the instance.
+  session('DELETE', '/api/session/agents/:id'),
   // A steward's Remove, Confirm or Decline of a node's network account (B6): the private store's network entries, never
   // the instance, so a read-only Hub still decides them.
   conversation('POST', '/api/network/entries/:id/remove'),

@@ -690,6 +690,10 @@ export async function publicProjection(repo: string, opts: { graph?: () => Promi
  * The reads the public may ask (§9.5), as Hono writes their paths: each gated in its route, or not secret. Any other
  * address under /api/ is the members' side and answers the public 401 (`publicReads`), so a route added later is closed
  * to the public until it is gated and listed here (the test lists the routes from `app.routes`).
+ *
+ * Except under /api/session/: `publicMayAsk` lets every path there through, listed or not. The two here are the public's
+ * own. The asker's own things (their linked accounts, their agents) are there too, are not listed, and are refused by
+ * their routes; the test holds each route there to one of two lists (tests/visibility/session-routes.ts).
  */
 export const PUBLIC_READS: readonly string[] = [
   '/api/health', // { ok } and nothing more (L9 §5.11)
@@ -722,7 +726,9 @@ const asPattern = (path: string) => new RegExp(`^${path.split('/').map(s => {
 const PUBLIC_PATTERNS = PUBLIC_READS.map(asPattern)
 const READS = new Set(['GET', 'HEAD'])
 
-/** May the public ask `method path`? Sign-in and sign-out are writes the public makes (request.ts lets them through). */
+/** May the public ask `method path`? Under /api/session/, always, whatever the method and whether or not a route is there:
+ *  signing in and out are writes the public makes (request.ts lets them through too). So nothing is refused here for a route
+ *  added there: it must refuse a signed-out asker and a Guest itself, before it reads or writes anything. */
 export function publicMayAsk(method: string, path: string): boolean {
   if (path === '/api/session' || path.startsWith('/api/session/')) return true
   return READS.has(method) && PUBLIC_PATTERNS.some(p => p.test(path))

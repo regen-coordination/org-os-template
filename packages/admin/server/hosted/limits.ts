@@ -3,6 +3,7 @@
 // what a client sent), else the socket's peer. Locally there are no limits: nothing here is mounted.
 import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
+import { isIP } from 'node:net'
 import type { Context, MiddlewareHandler } from 'hono'
 import { sessionToken } from '../session/sessions.ts'
 import { answeringRoute } from './writes.ts'
@@ -39,14 +40,27 @@ export class Buckets {
   }
 }
 
-/** The client's address: `X-Real-IP` when the proxy is trusted and sent one, else the socket's peer. */
+/** What an address counts as here: an IPv4 one as it is, however it is written; an IPv6 one by its first 64 bits, the
+ *  network it is in, since whoever has one address of such a network has them all. Anything else stays as it is. */
+export function countedAs(address: string): string {
+  const bare = address.split('%')[0]!
+  if (isIP(bare) !== 6) return address
+  const tail = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(bare)
+  const plain = tail === null ? bare : `${tail[1]}${(Number(tail[2]) * 256 + Number(tail[3])).toString(16)}:${(Number(tail[4]) * 256 + Number(tail[5])).toString(16)}`
+  const [head, rest] = plain.split('::').map(p => p === '' ? [] : p.split(':')) as [string[], string[] | undefined]
+  const n = (rest === undefined ? head : [...head, ...Array<string>(8 - head.length - rest.length).fill('0'), ...rest]).map(g => parseInt(g, 16))
+  if (n.slice(0, 5).every(g => g === 0) && n[5] === 0xffff) return [n[6]! >> 8, n[6]! & 255, n[7]! >> 8, n[7]! & 255].join('.')
+  return n.slice(0, 4).map(g => g.toString(16)).join(':')
+}
+
+/** The client's address, as it is counted: `X-Real-IP` when the proxy is trusted and sent one, else the socket's peer. */
 export function clientAddress(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
     const real = c.req.header('x-real-ip')?.trim()
-    if (real) return real
+    if (real) return countedAs(real)
   }
   const env = c.env as { incoming?: Pick<IncomingMessage, 'socket'> } | undefined
-  return env?.incoming?.socket?.remoteAddress ?? 'unknown'
+  return countedAs(env?.incoming?.socket?.remoteAddress ?? 'unknown')
 }
 
 /** The same address for a WebSocket upgrade, which does not pass through the Hono app. */
@@ -54,9 +68,9 @@ export function upgradeAddress(req: Pick<IncomingMessage, 'headers' | 'socket'>,
   if (trustProxy) {
     const h = req.headers['x-real-ip']
     const real = (Array.isArray(h) ? h[0] : h)?.trim()
-    if (real) return real
+    if (real) return countedAs(real)
   }
-  return req.socket.remoteAddress ?? 'unknown'
+  return countedAs(req.socket.remoteAddress ?? 'unknown')
 }
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -64,8 +78,9 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
 /** §5.9's table: the nonce and sign-in per address, 10/min (5) each; any other write per session, 60/min (20); any read
  *  per address, 300/min (100). A write with no session cookie is keyed by its address (the request middleware answers it
- *  401 after). The route is the one that answers (ruling P2a's lookup). A refusal is 429 with `Retry-After` and `RATE`. */
-export function rateLimits(o: { trustProxy: boolean; now?: () => number }): MiddlewareHandler {
+ *  401 after); one with a cookie that is no `live` session counts by its address too, or a made-up cookie would be an
+ *  allowance of its own. The route is the one that answers (ruling P2a's lookup). A refusal is 429 with `Retry-After` and `RATE`. */
+export function rateLimits(o: { trustProxy: boolean; live: (cookie: string | undefined) => boolean; now?: () => number }): MiddlewareHandler {
   const clock = o.now ? { now: o.now } : {}
   const nonce = new Buckets({ ratePerMin: 10, burst: 5, ...clock })
   const signIn = new Buckets({ ratePerMin: 10, burst: 5, ...clock })
@@ -86,6 +101,7 @@ export function rateLimits(o: { trustProxy: boolean; now?: () => number }): Midd
       const cookie = c.req.header('cookie')
       const token = sessionToken(cookie, true) || sessionToken(cookie, false)
       taken = writes.take(token ? `s:${hash(token)}` : address())
+      if (token && taken.ok && !o.live(cookie)) taken = writes.take(address())
     }
     if (!taken.ok) {
       c.header('Retry-After', String(taken.retryAfterS))

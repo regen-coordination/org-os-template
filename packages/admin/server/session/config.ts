@@ -43,7 +43,7 @@ const FROM_REFUSAL = 'MAIL_FROM is not a sender: an address, or a name and <addr
 const listed = (names: readonly string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
 /** The key pair of a private JWK, or null when it is not an Ed25519 private key whose `x` (when given) is its own. */
-function keyPair(text: string): { privateJwk: JsonWebKey; publicJwk: JsonWebKey } | null {
+export function keyPair(text: string): { privateJwk: JsonWebKey; publicJwk: JsonWebKey } | null {
   let jwk: JsonWebKey
   try { jwk = JSON.parse(text) as JsonWebKey } catch { return null }
   if (jwk === null || typeof jwk !== 'object' || jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || typeof jwk.d !== 'string') return null
@@ -56,7 +56,7 @@ function keyPair(text: string): { privateJwk: JsonWebKey; publicJwk: JsonWebKey 
 }
 
 /** A fresh pair, for a local house with no key set: its sessions end when it stops. */
-function freshPair(): { privateJwk: JsonWebKey; publicJwk: JsonWebKey } {
+export function freshPair(): { privateJwk: JsonWebKey; publicJwk: JsonWebKey } {
   const { privateKey } = generateKeyPairSync('ed25519')
   const d = privateKey.export({ format: 'jwk' })
   return { privateJwk: { kty: 'OKP', crv: 'Ed25519', d: d.d!, x: d.x! }, publicJwk: { kty: 'OKP', crv: 'Ed25519', x: d.x! } }

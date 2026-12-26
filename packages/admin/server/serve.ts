@@ -10,6 +10,10 @@ import { createApp } from './app.ts'
 import { mountAtproto, readAtprotoConfig, type AtprotoConfig } from './session/atproto.ts'
 import { accountOffered, configuredWays } from './session/instanceSignIn.ts'
 import { signInWithAccount } from './network/signin.ts'
+import { readAgentKey } from './agents/config.ts'
+import { agentSignIn, NOT_HERE } from './agents/mount.ts'
+import { mountMine } from './agents/mine.ts'
+import type { GuardDeps } from './federation/remote.ts'
 import { linkAccount, mountAccountLinks } from './network/links.ts'
 import { addNodeAccount, withdrawNodeAccount } from './network/entries.ts'
 import { mountNetworkBoard } from './network/board.ts'
@@ -50,6 +54,7 @@ import { networkFetch } from './net.ts'
 import { failedReadRetry } from './systems/retry.ts'
 import { Membership } from './session/membership.ts'
 import { mountSession } from './session/routes.ts'
+import { sessionFromCookie } from './session/sessions.ts'
 import { readSignInConfig, type SignInConfig } from './session/config.ts'
 import { mountEmailSignIn, type EmailSignIn } from './session/email.ts'
 import { logMailer, resendMailer, type Mailer } from './session/mail.ts'
@@ -109,6 +114,9 @@ export interface ServeOptions {
    *  CLI never passes it): `HOUSE_INSTANCE_WRITES`, hosted default off, and a hosted on refused while
    *  BEFORE_PILOT_OPEN is not empty. */
   instanceWrites?: InstanceWrites
+  /** The agents' sign-in (0.7.10), for tests and the local test house: where someone not signed in goes, and what
+   *  metadata documents are read with. The command line sets neither. */
+  agents?: { signInPage?: (next: string) => string; net?: GuardDeps }
 }
 
 /** How often crew is asked again while an agent is seated: herdr's working, idle and blocked
@@ -180,7 +188,7 @@ export interface Running {
 /** The API plus the built UI on one port, bound to 127.0.0.1 only. Kept apart
  *  from index.ts (which reads the command line) so tests can start a real
  *  server on a free port and call it over HTTP. */
-export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites }: ServeOptions): Promise<Running> {
+export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_REFRESH_MS, fetch = networkFetch, network, hosted = false, hostedConfig, backupEveryMs, connectionViewerMs = CONNECTION_VIEWER_MS, mailer, instanceWrites: givenWrites, agents: agentsOptions }: ServeOptions): Promise<Running> {
   // Read once, before anything listens: the trunk must not follow a later checkout.
   // (A directory that is not a git repository has none; the server still serves what it can.)
   // Hosted, every commit is the Hub's (L9 §5.5): set before any git process starts, which all inherit it.
@@ -208,6 +216,9 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
   })
   if ('refuse' in atprotoRead) throw new Error(atprotoRead.refuse)
   const atproto: AtprotoConfig | null = atprotoRead.config
+  // The key agents' tokens are signed with (0.7.10): one that is not a key, or is the sessions' own, stops the start.
+  const agentKeyRead = readAgentKey(process.env, { hosted, sessionKey: signInRead.config?.publicJwk ?? null })
+  if ('refuse' in agentKeyRead) throw new Error(agentKeyRead.refuse)
   // The writes-off switch (Lane 3 Task 11, C1): read before anything listens; a value that is not on or off, or a hosted
   // on while a before-pilot defect is open, stops the start.
   const writesRead = givenWrites ?? readInstanceWrites(process.env, hosted)
@@ -295,10 +306,18 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
   // DAO-OS L6 §8.4 (Task 9): presence, in this process's memory only; each change is an event, gated per connection.
   const presence = new Presence({ level: t => targetLevel(repo, t, privateStore), names: actorNames(repo, membership) })
   presence.onChange(target => emit({ type: 'presence', target, people: presence.everyone(target) }))
+  // The agents' sign-in (0.7.10), off unless the instance carries house/agents.yaml. Before the guard and the hosted headers
+  // (agents/mount.ts says why), after the access log.
+  const agents = agentSignIn({
+    repo, hosted, store: privateStore, signIn, key: agentKeyRead.key, guard, trustProxy: config?.trustProxy ?? false,
+    issuer: signIn?.issuer ?? (config ? config.origin : `http://localhost${port ? `:${port}` : ''}`),
+    net: agentsOptions?.net ?? { fetch }, ...(agentsOptions?.signInPage ? { signInPage: agentsOptions.signInPage } : {}),
+  })
+  await agents.start().catch(err => console.error(`org-os admin: the agents' sign-in could not start: ${err instanceof Error ? err.message : String(err)}`))
   const app = createApp(repo, (a, ctx) => {
     // First, so its middleware reads the session for every route mounted after it.
     writeLock = ctx.withLock
-    mountSession(a, { repo, store: privateStore, membership, hosted, config, signIn, instanceWrites, atproto: atproto !== null })
+    mountSession(a, { repo, store: privateStore, membership, hosted, config, signIn, instanceWrites, atproto: atproto !== null, agents: () => agents.settings() !== null })
     if (privateStore) {
       const personIdOf = (c: Parameters<typeof requestPersonOf>[0]) => { const p = requestPersonOf(c); return p?.kind === 'person' ? p.person.id : null }
       mountAtproto(a, {
@@ -315,6 +334,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
         },
       })
       mountAccountLinks(a, { store: privateStore, personOf: personIdOf })
+      mountMine(a, { store: privateStore, personOf: personIdOf, settings: agents.settings }) // 0.7.10: a person's own agents
       // B6: the stewards' board of node accounts (New, Waiting) and the weekly copy's export.
       mountNetworkBoard(a, { store: privateStore, repo })
     }
@@ -350,11 +370,13 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     hosted,
     instanceWrites,
     // Hosted with its configuration (L9 Task 8): the access line to stdout, the headers, the rate limits; before the guard.
-    ...(config ? { edge: [
+    edge: config ? [
       accessLog(line => console.log(line)),
+      agents.middleware,
       securityHeaders({ host: config.host, prepaintHashes: builtPrepaint(appDist) }),
-      rateLimits({ trustProxy: config.trustProxy }),
-    ] } : {}),
+      agents.notThere,
+      rateLimits({ trustProxy: config.trustProxy, live: cookie => privateStore !== null && sessionFromCookie(privateStore, cookie, () => new Date(), true) !== null }),
+    ] : [agents.middleware, agents.notThere],
     // DAO-OS L6 §10 (Task 14): the Sources page and the from mark read this reader's cache, never a read of their own.
     systems: systemReader,
     membership,
@@ -399,6 +421,9 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
     const asset = readInstanceAsset(repo, c.req.param('name'))
     return asset ? c.body(new Uint8Array(asset.body), 200, assetHeaders(asset.type)) : c.body(null, 404)
   })
+  // An address under /.well-known/ that no route above answers is not here (0.7.10): what looks for one reads what it finds,
+  // and the app's page is not it.
+  app.all('/.well-known/*', c => c.json(NOT_HERE, 404))
   if (appDist && existsSync(appDist)) {
     app.use('/*', serveStatic({ root: appDist }))
     app.get('*', serveStatic({ path: 'index.html', root: appDist })) // SPA fallback

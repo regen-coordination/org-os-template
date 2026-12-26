@@ -82,6 +82,8 @@ export const HOSTED_WRITES: readonly HostedWrite[] = [
   session('POST', '/api/session/atproto/start'),
   // A member unlinking their own network account (B4): the route checks the person itself.
   session('DELETE', '/api/session/atproto/links/:did'),
+  // A person ending one of the agents they let in (0.7.10): the route checks the person itself.
+  session('DELETE', '/api/session/agents/:id'),
   // A steward's Remove, Confirm or Decline of a node's network account (B6): the route checks the steward itself.
   actor('POST', '/api/network/entries/:id/remove'),
   actor('POST', '/api/network/entries/:id/confirm'),

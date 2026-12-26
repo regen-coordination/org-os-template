@@ -53,6 +53,8 @@ export interface SessionDeps {
   atproto?: boolean
   /** `HOUSE_INSTANCE_WRITES` (Lane 3 Task 11), for `GET /api/session`; 'on' until that switch is wired. */
   instanceWrites?: 'on' | 'off'
+  /** Whether the agents' sign-in is on (0.7.10): then, and only then, `GET /api/session` says `agents: true`. */
+  agents?: () => boolean
   now?: () => Date
 }
 
@@ -108,7 +110,7 @@ export function mountSession(app: Hono, d: SessionDeps): void {
     if (!('signIn' in d)) return {}
     const methods = configuredWays({ email: !!(d.signIn && d.store), atproto: !!(d.atproto && d.store), wallet: !!tree })
     const card = signInCard(d.repo, methods)
-    return { methods, instanceWrites: d.instanceWrites ?? 'on', ...(card ? { signInCard: card } : {}) }
+    return { methods, instanceWrites: d.instanceWrites ?? 'on', ...(card ? { signInCard: card } : {}), ...(d.agents?.() ? { agents: true } : {}) }
   }
 
   /** The person's own name, told to them alone: read as their own viewer may read the members file (Rule 4, T2c minor 2;

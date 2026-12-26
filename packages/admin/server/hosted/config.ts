@@ -4,6 +4,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import { parseEvery, MAX_EVERY_MS } from '../private/backup.ts'
 import { SIGN_IN_ENV } from '../session/config.ts'
 import { ATPROTO_ENV } from '../session/atproto.ts'
+import { AGENTS_ENV } from '../agents/config.ts'
 
 /** The oldest Node the Hub runs on: its AT Proto client asks for it (0.7.9; the private store's node:sqlite asks for 22.13, carry 4). */
 export const NODE_FLOOR = '22.19.0'
@@ -19,6 +20,7 @@ export const HOSTED_ENV = [
   'HOUSE_INSTANCE_WRITES',
   ...SIGN_IN_ENV,
   ...ATPROTO_ENV,
+  ...AGENTS_ENV,
 ] as const
 
 /** The public site's settings were named for the door until 0.6.2, when the door became the portal. 0.6.2 read the old
