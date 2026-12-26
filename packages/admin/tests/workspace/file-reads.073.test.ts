@@ -128,10 +128,13 @@ describe('M4: what the WebSocket tells a member of a kept file', () => {
     const h = await hosted(repo)
     const m = await listen(h.server.port, h.member), s = await listen(h.server.port, h.steward)
     try {
-      await new Promise(r => setTimeout(r, 500))
-      writeFileSync(join(repo, 'data/systems.yaml'), `schema_version: "2.0"\nsystems:\n  - { id: ${SYSTEM}, name: "Treasury two", driver: link }\n`)
       const ids = (l: { heard: Heard[] }) => l.heard.filter(x => x.type === 'resources-changed').flatMap(x => x.ids ?? [])
-      await until(() => ids(s).some(id => id.includes(SYSTEM)))
+      // The server starts its first reading of the resources and does not wait for it, and a change made before that reading
+      // ends is part of it, so nobody is told. When that is, a test cannot see: it writes, listens, and writes again.
+      for (let n = 1; n <= 15 && !ids(s).some(id => id.includes(SYSTEM)); n++) {
+        writeFileSync(join(repo, 'data/systems.yaml'), `schema_version: "2.0"\nsystems:\n  - { id: ${SYSTEM}, name: "Treasury, change ${n}", driver: link }\n`)
+        await until(() => ids(s).some(id => id.includes(SYSTEM)), 2000)
+      }
       expect(ids(s).some(id => id.includes(SYSTEM))).toBe(true)
       await new Promise(r => setTimeout(r, 300))
       expect(ids(m).filter(id => id.includes(SYSTEM))).toEqual([])
