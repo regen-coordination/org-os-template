@@ -40,6 +40,7 @@ tables of its own the first time it is on.
 - `npm run -s house:agents -- end --all`, or `end --person <id>`: ends every agent's connection, or one person's, with the
   house running or not, and says how many.
 - `npm run house:agents-test`: a house on this machine with invented people, to try a service or an agent against.
+  `--public <https address>` starts it as a hosted house.
 - `oidc-provider` 9.16.3, at that exact version, carries the protocol. A house without `house/agents.yaml` never loads it.
 
 ### Changed

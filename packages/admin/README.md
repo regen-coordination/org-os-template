@@ -1453,6 +1453,43 @@ minutes** (it is served with five), and for a `kid` it does not have ask again a
 It starts a house on this machine with four invented people and prints the issuer, the key set and how to sign in as each.
 `-- --resource http://localhost:8080/mcp` adds your own server as a resource. The script's first lines say the rest.
 
+**As a hosted house: `-- --public <https address>`.** Without it the test house runs as a local one, which leaves out what a
+hosted house adds: https, the `Secure` cookie, the hosted headers and limits, the house's own sign-in page. With it the real
+server starts as a hosted house at that address, by the same rules as a live one, with keys made for its own folder. Use it
+before you rely on an agent, and to try one that can't reach your machine. It takes https only.
+
+    npm run build                                                                       # once: its sign-in pages
+    npm run -s house:agents-test -- --public https://localhost:4790                     # on this machine
+    npm run -s house:agents-test -- --public https://<address> --resource https://<service>/mcp --stop-after 2h
+
+- **At localhost** the script holds the certificate itself: made at each start, removed when it stops. A browser warns about it,
+  because no authority signed it. That is so for this test house only: a live house has a certificate browsers know, and a
+  warning there is never to be passed over. Tell a program of the file the script names for that one run, with the setting that
+  adds a certificate (`NODE_EXTRA_CA_CERTS=<file>` for one that runs on Node). Never add it to the system's or a browser's
+  trusted list, and never turn certificate checking off.
+- **At any other address a test house is a real house for as long as it is up:** anyone who has the address can reach it. Its
+  people are invented; its server is not. Stop it when you are done, or let `--stop-after` do it (a day at most).
+- Whatever stands in front of it holds the certificate and passes on to the house's port alone (`--port`, else `PORT`, else 4790).
+- **The people's page** is on the next port, on `127.0.0.1` always, and gives one-time sign-in links for the invented people. It opens
+  only with a key made at the start, since behind a tunnel every request comes from this machine. Never pass anything on to it.
+  From a shell where the house runs, `npm run -s house:agents-test -- --link steward` prints a link; it opens at the public address.
+  At a public address the start does not print this page's address, since what it prints may be a hosting service's log. The
+  address is in the file `people.address` in the house's folder, which the start names. The file goes when the house stops.
+- **Settings:** the house gets those the script sets and nothing else of yours, but what the system needs (`PATH` and the like). Its
+  home is a folder of its own, so git reads neither your settings nor the machine's. What `NODE_OPTIONS` holds acts before the
+  script's first line, and the script can't stop it: start it from a shell without it.
+- **Limits:** the switch assumes nothing about the proxy and reads no `X-Real-IP`, which is the visitor's behind some hosts
+  and not behind a tunnel. So everyone who comes counts as one address, and shares the limits of one.
+
+In the release's container (`deploy/hub/Dockerfile`) give this as the start command in place of the image's own; it needs no
+volume and no variable but the `PORT` the platform sets. The folder it makes in `/tmp` goes with the container.
+
+    node node_modules/.bin/tsx scripts/house-agents-test.ts --public https://<address> --resource https://<service>/mcp --bind 0.0.0.0 --stop-after 2h
+
+Then, for a sign-in link, from a shell inside it:
+
+    node node_modules/.bin/tsx scripts/house-agents-test.ts --link steward
+
 ### The read-only switch: `HOUSE_INSTANCE_WRITES`
 
 While it is `off`, the house writes nothing to its instance:
