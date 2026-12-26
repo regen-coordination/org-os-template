@@ -57,6 +57,12 @@ describe('isPublicAddress', () => {
     for (const a of ['192.0.0.1', '192.0.0.170', '192.0.2.1']) expect(isPublicAddress(a), a).toBe(false)
     for (const a of ['192.0.3.5', '192.0.128.1']) expect(isPublicAddress(a), a).toBe(true)
   })
+  it('refuses the documentation and test ranges, the 6to4 relays, Teredo, and a translated v4 address (::ffff:0:a.b.c.d)', () => {
+    for (const a of ['198.51.100.1', '198.51.100.255', '203.0.113.1', '192.88.99.1', '2001:db8::1', '2001:db8:ffff::1', '3fff::1', '3fff:fff:ffff::1', '100::', '100::1', '2001::1', '2001:0:4136:e378::1', '::ffff:0:127.0.0.1', '::ffff:0:8.8.8.8']) {
+      expect(isPublicAddress(a), a).toBe(false)
+    }
+    for (const a of ['198.51.99.1', '198.51.101.1', '203.0.112.1', '203.0.114.1', '192.88.98.1', '192.88.100.1', '2001:db7::1', '2001:db9::1', '2001:1::1', '3ffe::1', '3fff:1000::1', '100:0:0:1::1']) expect(isPublicAddress(a), a).toBe(true)
+  })
 })
 
 describe('guardedJson', () => {
