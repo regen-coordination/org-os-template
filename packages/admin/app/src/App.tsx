@@ -34,6 +34,8 @@ import MapTheRest from './pages/MapTheRest.tsx'
 import Federation from './pages/Federation.tsx'
 import Roles from './pages/Roles.tsx'
 import AccountLinks from './pages/AccountLinks.tsx'
+import ConnectedAgents from './pages/ConnectedAgents.tsx'
+import { CONNECTED_AGENTS } from '../../lib/connected-agents.mjs'
 import NetworkAccounts from './pages/NetworkAccounts.tsx'
 import NetworkAccount from './pages/NetworkAccount.tsx'
 import SignOutPage from './pages/SignOutPage.tsx'
@@ -245,6 +247,7 @@ function HubApp() {
           <Route path="/compose" component={Compose} />{/* DAO-OS L7 Task 17 */}
           <Route path="/deploy" component={Deploy} />{/* DAO-OS L7 Task 18 */}
           <Route path="/roles" component={Roles} />
+          <Route path={CONNECTED_AGENTS} component={ConnectedAgents} />{/* 0.7.10: a person's own agents */}
           <Route path="/account-links" component={AccountLinks} />{/* refi-dao-os network app B4 */}
           <Route path="/network-accounts" component={NetworkAccounts} />{/* refi-dao-os network app B6: stewards' node accounts */}
           <Route path="/network-account" component={NetworkAccount} />{/* network app, final review: a node adds or removes its account */}

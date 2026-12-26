@@ -1,3 +1,4 @@
+import { CONNECTED_AGENTS } from '../../lib/connected-agents.mjs'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api.ts'
@@ -99,7 +100,7 @@ function useHouseNav() {
   // A Guest (network app B3) has neither: their handle, and the word Guest. A member whose Hub offers the Bluesky or
   // Certified sign-in finds their linked account in the identity menu (B4).
   const accounts = session && 'methods' in session && Array.isArray(session.methods) && (session.methods as string[]).includes('atproto')
-  const identity: Identity = session?.signedIn ? (session.via === 'email' ? { ...personIdentity(session.person), ...(accounts ? { accountsHref: '/account-links' } : {}) }
+  const identity: Identity = session?.signedIn ? (session.via === 'email' ? { ...personIdentity(session.person), ...(accounts ? { accountsHref: '/account-links' } : {}), ...(session.agents ? { agentsHref: CONNECTED_AGENTS } : {}) }
     : session.via === 'atproto' ? { hatName: session.guest.handle, address: null, hatId: null, hats: [], note: 'Guest' }
     : sessionIdentity(session))
     : actor === null

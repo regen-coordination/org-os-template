@@ -6,7 +6,7 @@ import { fetchRoutes } from '../test/fetchRoutes.ts'
 import { SignIn } from '../elements/signin/SignIn.tsx'
 import { Identity } from '../frame/Identity.tsx'
 import SignInLinkPage from '../pages/SignInLinkPage.tsx'
-import { goTo, personIdentity, roleWords, signInReturn, useEmailSignIn } from './emailSignIn.ts'
+import { goTo, isServerPage, personIdentity, roleWords, signInReturn, useEmailSignIn } from './emailSignIn.ts'
 
 // Lane 3 Task 10: the emailed-link sign-in's client half. Synthetic values only; fetch is stubbed by route.
 
@@ -27,6 +27,16 @@ async function submit(address: string) {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: address } })
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Email me a link' })) })
 }
+
+describe('going back to an agent\'s request (0.7.10)', () => {
+  it('an address the server draws is a full load, never a page of the app', () => {
+    const assign = vi.fn(), navigate = vi.fn()
+    const here = { origin: 'https://hub.example.org', href: 'https://hub.example.org/sign-in/link', assign } as unknown as Location
+    goTo('/agents/authorize?r=abc', navigate, here)
+    expect(assign).toHaveBeenCalledWith('https://hub.example.org/agents/authorize?r=abc'); expect(navigate).not.toHaveBeenCalled()
+    expect(['/agents/consent/x', '/agents', '/agentsmith', '/b/agents/'].map(isServerPage)).toEqual([true, false, false, false])
+  })
+})
 
 describe('the sign-in card with the email method (Lane 3 Task 10)', () => {
   it('no tree: the email form, no wallet button', () => {

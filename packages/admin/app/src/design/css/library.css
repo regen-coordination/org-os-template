@@ -27,6 +27,7 @@
 .account-links-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
 .account-links-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); min-width: 0; }
 .account-links-list .who-t { overflow-wrap: anywhere; }
+.agents-list li { align-items: start; } .agents-list li > div { min-width: 0; overflow-wrap: anywhere; } .agents-list p { margin: 0; }
 /* refi-dao-os network app B6: the stewards' node accounts (/network-accounts), New and Waiting. */
 .network-accounts { display: grid; gap: var(--sp-6); max-inline-size: var(--w-prose); min-width: 0; }
 .network-accounts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }

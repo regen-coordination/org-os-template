@@ -67,6 +67,8 @@ export interface Identity {
   note?: string
   /** Where the member manages their linked Bluesky or Certified account (network app B4); absent: not offered. */
   accountsHref?: string
+  /** Where a person sees and ends the AI agents they let in (0.7.10); absent: the instance has no agents' sign-in. */
+  agentsHref?: string
 }
 
 /** What the counts are read from: the lists as the server gives them, filtered here by `visible` (the viewer's

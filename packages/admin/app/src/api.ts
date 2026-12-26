@@ -263,7 +263,11 @@ interface PortalField { portal?: string | null }
 /** `signInCard` (0.7.8): what the instance's house/sign-in.yaml says of the sign-in card, there only when it says something:
  *  `offer`, the ways the card offers of those in `methods` (which stays what is set up), and `help`, the next step when no
  *  mail comes. */
-interface CardField { signInCard?: SignInCard }
+interface CardField {
+  signInCard?: SignInCard
+  /** The instance lets a person's own AI agent sign in (0.7.10); absent: it does not. */
+  agents?: true
+}
 /** `methods` (0.6.1, Lane 3): the ways a Hub with the email method wired offers (`email`, `wallet`); absent otherwise. */
 export interface SignedOutView extends PortalField, CardField {
   mode: SessionMode; signIn: { chainId: string; tree: string } | null; signedIn: false; methods?: ('email' | 'wallet' | 'atproto')[]

@@ -4,7 +4,7 @@ import { SignIn } from '../elements/signin/SignIn.tsx'
 import { useStatus } from '../queries.ts'
 import { isWalletSession, type SignedOutView } from '../api.ts'
 import { isSignInPath, usePortalOrigin, useSession } from '../session/session.ts'
-import { signInReturn, useEmailSignIn } from '../session/emailSignIn.ts'
+import { isServerPage, signInReturn, useEmailSignIn } from '../session/emailSignIn.ts'
 import { handleParam, useAccountStart } from '../session/accountSignIn.ts'
 
 /** Where to go once signed in: `next` when it is a path of this Hub (one leading slash, not the sign-in page), else /. */
@@ -55,7 +55,9 @@ export default function SignInPage() {
     if (state !== 'signed-in' || stale) { gone.current = false; return }
     if (gone.current) return
     gone.current = true
-    navigate(nextOf(search), { replace: true })
+    const next = nextOf(search)
+    if (isServerPage(next)) window.location.replace(next)
+    else navigate(next, { replace: true })
   }, [state, stale, search, navigate])
 
   const signedIn = isWalletSession(session) ? session : null

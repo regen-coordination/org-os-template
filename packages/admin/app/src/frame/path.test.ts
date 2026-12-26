@@ -21,6 +21,8 @@ describe('pathOf: the top bar’s path (§5.5)', () => {
     expect(pathOf('/deploy', {})).toEqual([{ label: 'Systems', href: '/systems' }, { label: 'Deploy', href: '/deploy' }])
   })
 
+  it('a person\'s own agents are named as the menu names them (0.7.10)', () => { expect(pathOf('/connected-agents', {})).toEqual([{ label: 'Connected agents', href: '/connected-agents' }]) })
+
   it('the Proposals tabs sit under Proposals', () => {
     expect(pathOf('/governance/decisions', {})).toEqual([
       { label: 'Proposals', href: '/governance/proposals' }, { label: 'Decisions', href: '/governance/decisions' },

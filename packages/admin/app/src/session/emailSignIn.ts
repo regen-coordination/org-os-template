@@ -39,13 +39,17 @@ export async function askForLink(email: string, ret: string | null): Promise<str
 /** `POST /api/session/link`: spends the link once; the answer carries where to go. */
 export const spendLink = (token: string): Promise<LinkAnswer> => post<LinkAnswer>('/api/session/link', { token })
 
+/** An address on this Hub the server draws itself (0.7.10: the pages where an agent asks to be let in), so going there is a
+ *  full load and not a page of the app. */
+export const isServerPage = (path: string): boolean => path.startsWith('/agents/')
+
 /** Goes to `target` after sign-in: a path or a URL on this Hub through the router, any other host by a full load
  *  (the server has already judged it, and the client judged it too: anything else goes home). */
 export function goTo(target: string, navigate: (path: string) => void, here: Location = window.location): void {
   let url: URL
   try { url = new URL(target, here.origin) } catch { navigate('/'); return }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') { navigate('/'); return }
-  if (url.origin === here.origin) navigate(`${url.pathname}${url.search}${url.hash}`)
+  if (url.origin === here.origin && !isServerPage(url.pathname)) navigate(`${url.pathname}${url.search}${url.hash}`)
   else here.assign(url.href)
 }
 

@@ -2,6 +2,7 @@ import { SECTIONS, placeOf } from '../sections.ts'
 import { safeDecode } from '../hrefs.ts'
 import { HOUSE_SECTIONS, INSTANCE_LINKS } from './sections.ts'
 import { GROUPS } from '../parts/groups/list.ts'
+import { CONNECTED_AGENTS } from '../../../lib/connected-agents.mjs'
 
 export interface Crumb { label: string; href: string }
 
@@ -27,6 +28,7 @@ const PLACES: Place[] = [
   // network N2 Task 13: the networks this instance is in, its published links and the requests it takes, under Systems
   { href: '/federation', label: 'Federation', parent: '/systems' },
   ...INSTANCE_LINKS.filter(l => !HOUSE_SECTIONS.some(s => s.href === l.href)),
+  { href: CONNECTED_AGENTS, label: 'Connected agents' }, // 0.7.10: a person's own, under no section
   { href: '/parts', label: 'Parts' },
   ...GROUPS.map(g => ({ href: `/parts/${g.id}`, label: g.label, parent: '/parts' })),
 ]

@@ -56,6 +56,7 @@ export function Identity({ who, menu = true, full = false, onViewAs = openViewAs
     ]),
     ...(who.address ? [{ type: 'item', label: 'Copy address', icon: 'copy', onSelect: () => { void copy(who.address!) } } as const] : []),
     ...(who.accountsHref ? [{ type: 'link', label: 'Bluesky or Certified account', href: who.accountsHref, icon: 'link' } as const] : []),
+    ...(who.agentsHref ? [{ type: 'link', label: 'Connected agents', href: who.agentsHref, icon: 'link' } as const] : []),
     { type: 'item', label: 'View as…', icon: 'eye', onSelect: onViewAs },
     ...(signOut ? [{ type: 'separator' } as const, { type: 'item', label: 'Sign out', onSelect: () => { void signOut() } } as const] : []),
   ]
