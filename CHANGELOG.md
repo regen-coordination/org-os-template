@@ -8,6 +8,70 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+## [0.7.10] — 2026-12-26
+
+0.7.10 is 0.7.9 with a sign-in for a person's own AI agent. It is off unless the instance adds `house/agents.yaml`. What
+changes for a house without it is under Changed: unknown addresses under `/.well-known/`, a restore, and what the limits count.
+
+Like 0.7.8 and 0.7.9, it does not contain 0.7.7. The private store's schema version does not change; the feature adds three
+tables of its own the first time it is on.
+
+### Added
+
+- **A person can let an AI agent (an MCP client) read the org's other services with their Roles** (`packages/admin`, "Sign-in
+  for a person's own AI agent"). The house is the sign-in, for the services named in `house/agents.yaml`; each has an
+  address, a name and one sentence saying what it reads. The person signs in the way the house already offers, sees which
+  agent asks, where the answer goes and what it will read, and says yes or no, every time. A yes needs a box ticked ("I started
+  this myself, just now.") and at least two seconds with the page. A person has at most 25 agents connected. An agent is known beforehand, or
+  by a description at its own https address, or registers itself; the file says which of the three are open.
+- **What an agent gets** reads and nothing else: a token for one service, for 15 minutes, with the Roles the person has at
+  that moment, signed with a key of its own (`HOUSE_AGENT_PRIVATE_JWK`; the server does not start when it is the session
+  key), and a refresh token that works once. A connection ends a year after the yes at the latest. A refresh token used twice
+  ends it, and so do 30 days unused and a Roles load without the person. One exception, for an answer that got lost: for 60
+  seconds the token just spent gets the same new one again, up to three renewals in a row. The README says what that costs. The token names the connection, not the person. The house takes no
+  agent's token anywhere.
+- **Connected agents** (`/connected-agents`, in the identity menu): each person sees the agents they let in and ends any of
+  them; it also says the day each ends at the latest. End stops every refresh at once; what the agent already holds reads for up to 15 minutes more.
+- **`lib/house-tokens.mjs`**: one file with no dependencies for the org's other sites, with `verifySession` for a person's
+  cookie and `verifyAccess` for an agent's token. Neither takes the other's.
+- **The agents' key can be changed with nothing lost**: `HOUSE_AGENT_OLD_PUBLIC_JWK` and `HOUSE_AGENT_OLD_UNTIL` keep the old
+  key's public half served beside the new one until a time, at most 24 hours after the start. A site keeps the key set no
+  longer than 15 minutes. The README tells a planned change from a leaked key.
+- `npm run -s house:agents -- end --all`, or `end --person <id>`: ends every agent's connection, or one person's, with the
+  house running or not, and says how many.
+- `npm run house:agents-test`: a house on this machine with invented people, to try a service or an agent against.
+- `oidc-provider` 9.16.3, at that exact version, carries the protocol. A house without `house/agents.yaml` never loads it.
+
+### Changed
+
+- **An address under `/.well-known/` that the house does not serve answers 404 for every house, with the feature or without.**
+  Until now it answered the app's page, which a program looking for a description there read as one. A form sent to one answers
+  415, as to any address of the house that takes none.
+- The limits on requests and on open live connections count an IPv6 network, not each address in it. A write whose cookie is
+  no live session counts by the address it comes from.
+- `verifySession` refuses a token whose header `typ` is not `JWT`, and any token with `aud`, `client_id` or `scope`. The
+  cookies the house has given out pass as before. A site that keeps a copy of `lib/session-token.mjs` can take
+  `lib/house-tokens.mjs` instead; the old file still exports `verifySession`.
+- These addresses are the house's now, and answer 404 while the feature is off, whatever the method, as an unknown address
+  under `/.well-known/` does: `/.well-known/oauth-authorization-server`, `/agents/authorize` and `/agents/authorize/<id>`,
+  `/agents/consent/<id>`, `/agents/token`, `/agents/revoke`, `/agents/register`, `/agents/jwks`, `/api/session/agents` and
+  `/api/session/agents/<id>`. Nothing else under `/agents` is taken. `/connected-agents` is a page of the app. A house
+  without `house/agents.yaml` answers everything else as 0.7.9 does, but for what this section says.
+- **After `npm run house:restore` everyone signs in again**, with the feature or without. The house now refuses every
+  session begun before the restore. The org's other sites check the cookie themselves, and to them it stays good until its
+  24 hours are over, as after a sign-out.
+- A restore ends every agent's connection too, and says how many. Each person then lets their agent in again.
+- Nothing that works once, or for a short time, is put back by a restore: emailed sign-in links, sign-ins under way with an
+  account, agents' codes and refresh tokens. The command names them, and says to load the Roles again before the start and that
+  accounts unlinked since the backup are linked again.
+
+### Upgrading
+
+- Nothing to do for a house that does not want it, but to know that a restore now signs everyone out.
+- To turn it on: make a second key (`npm run -s house:session-key -- new`), set it as `HOUSE_AGENT_PRIVATE_JWK`, add
+  `house/agents.yaml`, and start again. The log says it when something is missing, and the feature stays off.
+- A site that checks the cookie with code of its own should refuse the same two things `verifySession` now does.
+
 ## [0.7.9] — 2026-12-26
 
 0.7.9 is 0.7.8 with changes to who reads what and to how the Hub reads other hosts: the `files:` rule reaches
@@ -1058,7 +1122,8 @@ Incubation. See git history for granular changes. Notable milestones:
 - `a2feec4` — egregore, koi, opal integrations landed.
 - `12ef2f9` — 4 Regen agents + knowledge initiation plan.
 
-[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.9...HEAD
+[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.10...HEAD
+[0.7.10]: https://github.com/regen-coordination/org-os-template/compare/v0.7.9...v0.7.10
 [0.7.9]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.7.9
 [0.7.6]: https://github.com/regen-coordination/org-os-template/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/regen-coordination/org-os-template/compare/v0.7.4...v0.7.5

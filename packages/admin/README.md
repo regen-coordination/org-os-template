@@ -71,6 +71,11 @@ writes the message and never signs or holds a key; the client asks the wallet fo
   address, judged at the connection. The Hub's own reads (the account check, other orgs' published files) go through
   `guardedJson`, which follows no redirect, and the requests AT Proto's client makes to sign an account in go through AT
   Proto's own `safeFetchWrap` (`@atproto-labs/fetch-node`), which judges each redirect too.
+- **Limits by address.** Wherever a limit counts by address, for requests or for open live connections, an IPv6 network counts
+  as one by its first 64 bits, and an IPv4 address written the IPv6 way (`::ffff:192.0.2.1`) counts as that IPv4 address
+  (0.7.10). One address holds at most 10 live connections (`/api/events`, one for each open page); the next is answered 429.
+  The page without one still opens and reads by ordinary requests. It only isn't told of changes as they happen: it shows them
+  when it reads again, on a reload at the latest.
 - **Commits** a session makes are authored by the Hub (`house@org-os.invalid`), with `Org-Actor` the member id or
   the address, and, for a direct apply, `Org-Hat: <hat ref> @<block>` naming each hat it acted under (to propose and
   to decide). `npm run validate:governance` reads them offline.
@@ -115,6 +120,7 @@ encrypted (AES-256-GCM) under a key that a maintainer holds:
   folder, runs `PRAGMA integrity_check` and checks the schema version, keeps the current file as
   `house.db.before-restore-<time>`, and moves the restored one in. A wrong key is "This backup cannot be read with
   that key."; a changed or damaged file "This backup has been changed or is damaged; it was not restored."
+  After it everyone signs in again (0.7.10; "The private store's backup" below says why).
 - **Off the machine.** Copying the backup folder elsewhere (another disk, object storage, a second host) is set up
   per deployment (L9). The files are sealed, so the copy may go where the key does not; keep the key's own copy apart
   from them.
@@ -1164,8 +1170,9 @@ a tree, "Sign in with a wallet" is offered beside it.
   `Domain` from `SESSION_COOKIE_DOMAIN`, `Path=/; Secure; HttpOnly; SameSite=Lax`. The org's other sites verify it with
   the public key alone. The house reads the Roles from its store on every request, so a Role removed at a reload
   stops at the house at once. Under 12 hours left, the cookie is re-issued with the current Roles.
-- **No Role:** a person on the records who holds no Role is signed in, but reads what the public reads. They see only
-  their own Profile (`GET /api/actor`) and can act on nothing.
+- **No Role:** a person on the records who holds no Role is signed in, but reads what the public reads. Beyond that they
+  see only what is their own (who they are, `GET /api/actor`; the agents they let in, `/connected-agents`), and can act on
+  nothing but that.
 
 | Variable | Hosted | Locally |
 |---|---|---|
@@ -1185,6 +1192,30 @@ The Roles come from a JSON document read on **stdin only**: `{ roles_version, pe
 nodes }] }`, as `schemas/roles-doc.schema.json` describes. The Roles are `steward`, `node-lead` and
 `network-member`. Loading replaces the whole table. The command prints counts only: no name, id or key. A document
 containing an address (anything with `@`) is refused. The org builds the document from its own records.
+
+### Ending agents' connections: `npm run -s house:agents -- end` (0.7.10)
+
+    npm run -s house:agents -- end --all                 # every agent's connection
+    npm run -s house:agents -- end --person <id>         # one person's, by their id in the Roles
+
+On a hosted house it is run where `house:roles` is: on the service itself, with the service's own variables, so that it opens
+the store the Hub has open (`ORG_OS_PRIVATE_DIR`). The Hub stays up and needs no restart. It reads the store at every renewal,
+so the wait is 0 seconds: the first renewal asked for after the command has ended is refused, and so is a repeat of a lost
+answer within its minute. The command prints counts only, no name and no id: the connections it ended, and the sign-ins nobody
+had answered yet that it dropped. An agent can still read for up to 15 minutes, until the
+token it has runs out.
+
+Nothing under way becomes a connection afterwards: a consent page still open can't be answered, a code not yet exchanged is
+refused, and a sign-in waiting for its answer is dropped. Such sign-ins go for everybody, with `--person` too, because the house
+does not know whose an unanswered one is: someone else who has the page open at that moment starts again from their agent.
+
+The command ends; it does not forbid. A person can let an agent in again a minute later.
+
+- **Taking a Role away does not keep a person's agents out.** It shows in each agent's next token, within 15 minutes, and from
+  then on the agent reads what a person without that Role reads. A new agent can still be let in.
+- **To keep a person's agents out altogether,** leave the person out of the Roles. Loading Roles without them (`house:roles`)
+  also ends every connection they have, and nobody the Roles leave out can let an agent in.
+- For everyone, turn the feature off.
 
 ### Which data files a Role reads: `files:` (0.7.2)
 
@@ -1248,6 +1279,179 @@ Outside `data/` (0.7.9):
 - `-- new` prints a private Ed25519 JWK on one line and nothing else. Put it in `HOUSE_SESSION_PRIVATE_JWK`.
 - `<private JWK> | … -- public` reads the private key on stdin and prints its public JWK, without `d`. The org's
   sites read it as `HOUSE_SESSION_PUBLIC_JWK`.
+
+### Sign-in for a person's own AI agent: `house/agents.yaml` (0.7.10)
+
+A person can let an AI agent they use (an MCP client) read one of the org's other services with their Roles. The house is
+the sign-in; the service is the *resource*. The house itself takes no agent's token anywhere, and gives none that can write.
+
+It is off unless the instance carries `house/agents.yaml`. Without the file, or with one that is wrong in any way (the log
+says how), every address below but the last answers 404, and the last is the app's page for what is not there.
+
+    ways: [made, document, registration]        # which kinds of agent may ask; at least one
+    resources:                                  # what an agent may read, one per consent
+      - address: https://docs.example.org/mcp   # the token's `aud`, exactly as written here
+        name: The library                       # the name and the one sentence are shown on the consent page
+        reads: What your Role opens in the library.
+    agents:                                     # ids made beforehand (`made`)
+      - id: example-agent
+        name: Example agent
+        returns: [https://agent.example.com/callback]
+
+`document` is an agent whose id is the https address of its own description; the house reads that when a person is there,
+at most once a day. `registration` is an agent that introduces itself. A return address must match exactly, except that
+one on the person's own machine (`127.0.0.1`, `localhost`) may use any port.
+
+An agent of those two kinds is answered at an `https://` address or on the person's own machine, and nowhere else. An
+installed app that is answered at a scheme of its own is one the house names itself, under `agents`:
+
+      - id: example-app
+        name: Example app
+        returns: ["example-app://callback"]
+
+Name one only when you know which app opens it: the consent page then says "An app on your computer that opens example-app:
+addresses". Schemes that are the browser's, the system's or any website's (`web+…`) cannot be named; a file that names one
+is a wrong file, so the feature is off.
+
+An agent gets the scope `read`, whatever it asks for, and its answer says so. An error before the person was asked is shown on
+the house's own page and not sent on, unless the agent is one the house named or one on the person's own machine. An agent
+that runs inside a web page is not meant in this release: no other site's page can read the answers of `/agents/token`.
+
+**A sign-in opened by another site's page.** Every page of this sign-in is sent with `Cross-Origin-Opener-Policy: same-origin`, the
+page that asks to sign in first among them, so the page that opened the window keeps no hold of it. An agent whose own web page
+opens the sign-in in a pop-up and waits on that window may not get its answer, or may take it as a No. An agent that sends the
+person to the sign-in in the browser and is answered at its return address works. One that waits on its window may never
+learn of the answer. If its server used the code all the same, the person sees that connection on Connected agents and can end
+it; if nobody used the code, it is never listed and is gone after ten minutes. Browsers apply this header only over https or on
+the person's own machine. There is no setting for it.
+
+| Variable | Hosted | Locally |
+|---|---|---|
+| `HOUSE_AGENT_PRIVATE_JWK` | needed with the file: `npm run -s house:session-key -- new`. Unset: off, and said in the log | a key made for the run |
+
+It must be another key than `HOUSE_SESSION_PRIVATE_JWK`: the server does not start with one key for both.
+
+| Address | |
+|---|---|
+| `/.well-known/oauth-authorization-server` | what an agent reads first (RFC 8414) |
+| `/agents/authorize`, `/agents/consent/…` | the person signs in if need be, and says yes or no, every time; a yes needs the box ticked and at least two seconds with the page, or the page comes again |
+| `/agents/token`, `/agents/revoke` | access tokens for 15 minutes; refresh tokens that work once each (but see "A lost answer") |
+| `/agents/register` | when `registration` is open |
+| `/agents/jwks` | the public keys agents' tokens are checked with |
+| `/connected-agents` | the person's own agents, each with End (below) |
+
+A refresh reads the person's Roles again. A connection ends a year after the person's yes, however much it is used; that is not
+a setting. A refresh token used twice, or 30 days without use, ends it sooner, but for one case, a lost answer (below). So does a Roles load without the person, and `npm run house:restore`: a
+backup put back would otherwise bring back what was ended since, so after a restore each person signs in and lets their
+agents in again (the command says how many were ended).
+
+**How soon a change of a person's holds.** A Role taken away: at the agent's next refresh, so within 15 minutes. A person left
+out of a Roles load: no new token from that moment, and the one their agent has runs out within 15 minutes. Signing out
+changes nothing for their agents.
+
+**Turning the feature off pauses, it does not end.** While `house/agents.yaml` is away or wrong, no agent gets a token, and
+nobody can End one either: `/connected-agents` is not there. Put the file back and the same agents go on. To end them, with the
+house running or not, use `npm run -s house:agents -- end` ("Ending agents' connections", above).
+
+A person has at most 25 agents connected; the next one is refused on a page that says where to end one. Registration takes 10
+agents at once from one address and then one a minute, 60 at once in all and then 30 a minute. The house keeps 1000 agents at
+most of each of the two open kinds: when that is full, the oldest one nobody said yes to makes room. One nobody said yes to is
+forgotten within a day, and one whose last connection ended a day after that. If it comes back later, one that describes itself by
+a document is read anew and just works; one that had registered is told to remove this house's sign-in in the agent and add it
+again.
+
+A stranger can keep registration busy for as long as they go on sending, since its limit for the whole house is shared. An agent
+the house names, or one that describes itself by a document, still gets in. While that goes on, an agent that has registered may be
+pushed out before its person has answered, and they start again from their agent. It can happen when they do not open the sign-in
+soon, within about 80 seconds, and, in a house where more than about 40 registered agents are in use, also while the page is
+open: those never make room, so there is less of it. The page they then see says what to do; Claude Code registers anew by itself
+once it has seen its registration refused.
+
+Never run a live house with debug output on (`DEBUG`): what agents send along then stands in the log.
+
+Reading the metadata and the key set is limited to 1200 a minute from one address, 400 at once: twice what refreshing is.
+Both are answered from memory, and a change of `house/agents.yaml` shows in them within a second. Past the limit the metadata
+answers 503 with `Retry-After`, not 429, because an agent reads a 4xx there as "no metadata here" and goes on to guess
+addresses. The access log marks that 503 `limited`; everything else past a limit is 429.
+
+**A lost answer.** When the house has renewed a connection and its answer does not arrive, the agent sends the refresh token it
+just spent again. For 60 seconds after that renewal it is given the same new refresh token, as long as nobody has used that
+one, and only for the same agent and the same service. A repeat makes the 60 seconds no longer. After that, or in any other
+case, the connection ends. This is kept in memory only, so after a restart, or with a second server process, a repeat ends it.
+
+The house counts the renewals in a row that needed this. One that did not sets the count back to nothing; after three in a row,
+the next repeat ends the connection.
+
+What that costs: someone who holds a stolen refresh token and sends it again within that minute, before the real agent's next
+refresh, gets the new token too, and both then hold it. To go on they have to come again within a minute of every one of the
+real agent's renewals. Whoever does is ended at the fourth, after about an hour; whoever misses once is ended then. "About an
+hour" is four renewals of an agent in steady use; with one used less it takes longer. Three things this does not stop:
+
+- Someone who repeats three times and then stops reads for about an hour with each copy. The person is neither cut off nor told.
+- While the agent is away, someone with a copy can renew alone until the agent comes back, which ends it, or the year is over.
+- The count stops one stolen copy. It does not stop someone who can copy the agent's files again and again.
+
+What does stop a copy is **End** on Connected agents: a person who suspects one ends the agent there. The log names the connection
+each time an answer is given again, and each time one ends because something was used twice.
+
+#### The person's own list: `/connected-agents`
+
+"Connected agents" in the identity menu, for anyone signed in whom the house knows, with a Role or without, whenever the
+feature is on. Each agent is shown by the name it gives itself, the host its answers go to, what it reads, the day it was let
+in, the day it was last used and the day it ends at the latest, with **End**. End stops every refresh at once; what the agent already holds can still read for
+up to 15 minutes, and the page says so. The consent page names this address, and other sites may link to it: it stays where it
+is, and if it ever moves the old one redirects.
+
+| Call | Answer |
+|---|---|
+| `GET /api/session/agents` | the caller's own: `{ agents: [{ id, name, host, resource, since, lastUsed, ends }] }`; 401 signed out |
+| `DELETE /api/session/agents/:id` | 204; 404 for one that is not the caller's, whether or not it exists |
+
+`GET /api/session` says `agents: true` when the feature is on. Off, these answer 404 like the rest.
+
+#### Changing the agents' key
+
+**A planned change: agents notice nothing.** Take the public half of the key in use, set it beside the new one with a time an
+hour from now, and start again. Until then `/agents/jwks` answers both keys, so what was signed before still passes.
+
+    printf %s "$HOUSE_AGENT_PRIVATE_JWK" | npm run -s house:session-key -- public     # the old key's public half
+
+| Variable | |
+|---|---|
+| `HOUSE_AGENT_PRIVATE_JWK` | the new key |
+| `HOUSE_AGENT_OLD_PUBLIC_JWK` | the old key's public half |
+| `HOUSE_AGENT_OLD_UNTIL` | when it stops being served, with its zone (`2027-01-31T18:00:00Z`): required, and at most 24 hours after the start |
+
+After that time the old key is not served, and the log says to remove both. The server does not start when the old key holds a
+private half, is the current key or is the session key.
+
+**The old key leaked: do not set the last two.** Set the new key alone and start again. Each agent is refused once, at a site
+that has read the new key set, asks for a new token and goes on; nothing else of theirs is lost, since a refresh token is not
+signed with this key. The old key is dead everywhere within 15 minutes, because no site keeps the key set longer (below).
+
+#### For the org's other sites: checking what the house signs
+
+Copy one file, `packages/admin/lib/house-tokens.mjs`; it needs Node and nothing else. It has two functions, and neither
+takes the other's token. Both return the claims or `null`, and never throw. `now` is a `Date` in both, and nothing else: a
+number, in seconds or milliseconds, gives `null`.
+
+- `verifySession(token, publicJwk, now, { iss })` is for the cookie a person is signed in with: `{ iss, sub, roles, nodes,
+  iat, exp, jti }`, where `sub` is the person. From 0.7.10 it refuses a header `typ` other than `JWT`, and any token with
+  `aud`, `client_id` or `scope`.
+- `verifyAccess(token, keySet, now, { iss, aud })` is for an agent's `Authorization: Bearer`: `{ iss, sub, aud, client_id,
+  scope, house: { roles, nodes }, iat, exp, jti }`. `iss` is the house's origin with no slash at the end, and `aud` your
+  resource's address as `house/agents.yaml` writes it; both are required. `keySet` is what `/agents/jwks` answers.
+
+`sub` in an agent's token is the *connection* (`conn_…`), never the person: it stays the same through refreshes, and a new
+consent is a new one. Count and limit by it. To stop one token before its time, keep its `jti`, never its text: the same token
+can be written in more than one way that passes. A key in the key set that is marked for anything but signing is refused. `client_id` is what the agent says it is, not proof of who runs it. `scope`
+comes back as a list, today `['read']`. Neither function fetches: keep the key set, **no longer than 15
+minutes** (it is served with five), and for a `kid` it does not have ask again at most once every few minutes. A Role taken away stops counting within 15 minutes, when the token ends.
+
+#### A house to test against: `npm run house:agents-test`
+
+It starts a house on this machine with four invented people and prints the issuer, the key set and how to sign in as each.
+`-- --resource http://localhost:8080/mcp` adds your own server as a resource. The script's first lines say the rest.
 
 ### The read-only switch: `HOUSE_INSTANCE_WRITES`
 
@@ -1326,6 +1530,19 @@ encrypted (AES-256-GCM) under a key that a maintainer holds:
   folder, runs `PRAGMA integrity_check` and checks the schema version, keeps the current file as
   `house.db.before-restore-<time>`, and moves the restored one in. A wrong key is "This backup cannot be read with
   that key."; a changed or damaged file "This backup has been changed or is damaged; it was not restored."
+  **After it, everyone signs in again** (0.7.10), and the command says so: the backup also holds the sessions that were
+  signed out after it was made, so the house refuses every session begun before the restore. That is at the house only. The
+  org's other sites check the cookie themselves, so to them one that was given out before stays good until its 24 hours are
+  over, as it does after a sign-out.
+  **Load the Roles again before you start the house. Accounts unlinked since this backup are linked again.** The backup holds
+  the Roles and the linked accounts as they were when it was made, so a person taken off since is back until you do, and each
+  person who unlinked an account since then unlinks it again. The command says this too.
+  A sign-in made within the restore's own second is refused as well; a second later it works.
+  **Nothing that works once, or for a short time, works from a backup**, since it may have been used after the backup was
+  made. The restore drops, before a house opens the file: emailed sign-in links; sign-ins under way with a Bluesky or
+  Certified account, and that account's tokens meanwhile; agents' sign-ins under way, their codes and their refresh tokens.
+  Proposals and changes not yet applied stay: they are work, and git's ledger says which are open. A wallet's sign-in
+  message is only ever in the server's memory, and invites are in git, so neither is in a backup.
 - **Off the machine.** Copying the backup folder elsewhere (another disk, object storage, a second host) is set up
   per deployment (L9). The files are sealed, so the copy may go where the key does not; keep the key's own copy apart
   from them.
