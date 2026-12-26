@@ -158,6 +158,8 @@ export const viewer = (id: string, ...hubRoles: string[]) => ({ kind: 'member' a
 export const theLead = viewer(LEAD.id, 'network-member', 'node-lead')
 export const theSteward = viewer(ID.steward, 'network-member', 'steward')
 
-/** An answer with what differs from one run to the next taken out: the repository's place, and ages in days. */
+/** An answer with what differs from one run to the next taken out: the repository's place, ages in days, and how git writes
+ *  a commit's UTC time (`+00:00` in older versions, `Z` in newer ones). */
 export const settled = (repo: string, text: string): string => text.split(repo).join('<repo>').split(basename(repo)).join('<repo>')
   .replace(/\d+ d ago/g, '<n> d ago').replace(/"(\w*[dD]ays)":\d+/g, '"$1":0').replace(/"readAge":"[^"]*"/g, '"readAge":"<n>"')
+  .replace(/(\d\d:\d\d:\d\d)\+00:00/g, '$1Z')
