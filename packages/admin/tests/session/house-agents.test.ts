@@ -11,6 +11,9 @@ import { ANA, authorizeUrl, BEN, cleanHouses, connect, connectionsOf, HUB, later
 // the running house, and is told how many.
 afterEach(cleanHouses)
 const run = async (h: Pick<House, 'repo' | 'env'>, ...argv: string[]) => { const out: string[] = [], err: string[] = []; const code = await main(argv, { repo: h.repo, env: h.env, out: t => out.push(t), err: t => err.push(t) }); return { code, out: out.join('\n'), err: err.join('\n') } }
+// Node 22 writes on the error stream of any process that opens the store that SQLite is experimental there; Node 24 does not.
+// That notice, whole and at the start, is left out here, and nothing else: anything more on the stream still fails the test.
+const withoutNodesNotice = (err: string) => err.replace(/^\(node:\d+\) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)\n/, '')
 
 describe('house:agents', () => {
   // As an operator runs it: npm, in a process of its own, with the house's variables, while the house is up in this one. The
@@ -23,7 +26,7 @@ describe('house:agents', () => {
       const child = execFile('npm', ['run', '-s', 'house:agents', '--', 'end', '--all'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), env: { ...process.env, ...h.env } as NodeJS.ProcessEnv }, (e, out, err) => done({ code: e ? e.code : 0, pid: child.pid, out, err }))
     })
     const [renewed, repeated] = [await refresh(h, next), await refresh(h, spent)] // at once, nothing waited for
-    expect(r.pid).not.toBe(process.pid); expect([r.code, r.err]).toEqual([0, '']); expect(r.out).toMatch(/^2 agents' connections were ended\./); expect(r.out).toContain('15 minutes')
+    expect(r.pid).not.toBe(process.pid); expect([r.code, withoutNodesNotice(r.err)]).toEqual([0, '']); expect(r.out).toMatch(/^2 agents' connections were ended\./); expect(r.out).toContain('15 minutes')
     for (const x of [renewed, repeated]) { expect([x.status, x.json.error]).toEqual([400, 'invalid_grant']); expect(x.json).not.toHaveProperty('access_token') }
     expect([await connectionsOf(h), await connectionsOf(h, BEN)]).toEqual([[], []])
   }, 60_000)

@@ -1198,6 +1198,8 @@ containing an address (anything with `@`) is refused. The org builds the documen
     npm run -s house:agents -- end --all                 # every agent's connection
     npm run -s house:agents -- end --person <id>         # one person's, by their id in the Roles
 
+On Node 22 any house command that opens the store also prints Node's own notice that SQLite is an experimental feature. It is no failure.
+
 On a hosted house it is run where `house:roles` is: on the service itself, with the service's own variables, so that it opens
 the store the Hub has open (`ORG_OS_PRIVATE_DIR`). The Hub stays up and needs no restart. It reads the store at every renewal,
 so the wait is 0 seconds: the first renewal asked for after the command has ended is refused, and so is a repeat of a lost
