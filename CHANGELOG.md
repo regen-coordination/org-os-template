@@ -8,6 +8,65 @@ For the policy that governs what counts as a version bump, see [`docs/VERSIONING
 
 _(Append changes here as they land.)_
 
+## [0.7.9] — 2026-12-26
+
+0.7.9 is 0.7.8 with changes to who reads what and to how the Hub reads other hosts: the `files:` rule reaches
+`DECISIONS.md`, `.well-known/**` and the other governed files outside `data/`; what a job printed, what the doctor found
+and the Systems' manifest follow it; the account check and the sign-in client's own requests each go through a guard; and
+the Hub needs Node 22.19.
+
+Like 0.7.8, it does not contain 0.7.7. No store or data migration. For Node, see *Upgrading*.
+
+### Added
+
+- **`visibility.files.paths` names files outside `data/`** (`packages/admin`): `DECISIONS.md`, `IDENTITY.md`,
+  `federation.yaml`, or a file or folder in `.well-known/`, `federation/` or `pages/`, at the same levels as a data file.
+  `default` stays `data/**`'s alone, so none of them closes unless it is named. To keep `DECISIONS.md` to Stewards:
+  `DECISIONS.md: role:steward` under `paths`. A member it is kept from gets none of its rows or entries on the Governance
+  page. What those who decide it read (`memory/**`, `MEMORY.md`, `HEARTBEAT.md`, the plans) is refused there.
+- **Two warnings in the policy check**: a level on `DECISIONS.md` that admits nobody who ratifies (the Governance page says
+  it too, from the Roles the house holds), and levels that together keep `.well-known/**` from the Role `default` names or
+  from every Role.
+- **A warning for a listed path that keeps no file**: one under `data/` that no file can be at as it is written (a `*` in a
+  name, a space at its end, a doubled slash, no extension), and one in `.well-known/`, `federation/` or `pages/` where the
+  house has nothing by that name. The policy check says it, the Hub's log says it at start, and the page of
+  `data/visibility.yaml` says it to a Steward (`GET /api/visibility`, `problems`). The log and the page say a path the
+  check refuses too (`decisions.md`, `.well-known/`, `pages/*.md`), since it keeps no file either. It stops nothing. In 0.8.1 a path
+  that no file can be at as it is written becomes an error; a path where the house has no file stays a warning.
+- Removing or widening a level outside `data/` is a publication, as it is for a data file.
+
+### Changed
+
+- **If your `data/visibility.yaml` already has a `files:` section, a member it keeps from any data file no longer reads the
+  files in `.well-known/` whole either, because they are made from those data files.** `/api/standards`, the same files
+  built live, follows. When `federation.yaml` is listed, its level is one more to pass, since they are made from it too.
+  `.well-known/knowledge.json` asks only for `data/kb/**`, `data/knowledge-manifest.yaml` and
+  `data/sources.yaml`.
+- The Knowledge page leaves out its count of sources for a member kept from `data/sources.yaml` (`counts.sources` is
+  `null`). The rest of the page is as before for whoever reads `data/kb/**`.
+- With a `files:` section, what a job printed and what the doctor found are shown only to a member who passes every level in
+  it; everyone else sees that the job ran, its state and when, and how many findings there are.
+- `GET /api/systems/map/manifest` answers a member kept from `data/systems.yaml` as in a house with no Systems.
+- The account check reads every address over https on its own port, from a public host, with no redirect, a 10 second limit
+  and a size cap. An address it does not read is answered as one that did not answer.
+- The AT Proto client that signs an account in makes its requests through AT Proto's own guard (`safeFetchWrap`, from
+  `@atproto-labs/fetch-node`, now a dependency of its own at the version already installed): https on its own port, a name
+  whose addresses are public ones, judged at the connection and at each redirect, at most 512 KB and 10 seconds an answer.
+- An address written in a URL is judged like a looked-up one, each fetch has a connection of its own, closed when its read
+  ends, and the ranges kept for documentation, tests and retired relays are not public addresses.
+- `engines` and the Hub's own start check say Node 22.19.0: on 22.13.0 the Hub's AT Proto client does not load.
+
+### Upgrading
+
+- With no `files:` section, or one every member passes with no new line, what the Hub answers is 0.7.8's.
+- 0.7.8 and earlier refuse a line outside `data/`, so add it only once the Hub runs 0.7.9.
+- A house whose `default` is a Role and that opens `data/kb/**` to members has nothing to add for the Knowledge page: they
+  see it without its count of sources.
+- Closing `DECISIONS.md` does not close `data/governance.yaml`, which repeats each ratified decision's title and summary,
+  or `data/proposals.yaml`, which holds each proposal's statement. Each has its own level.
+- An account whose host answers on a port of its own (`https://host:8443`) can no longer sign in or be linked.
+- Check `node --version` before you upgrade. A container is built from a `node:22-bookworm-slim` at 22.19 or later.
+
 ## [0.7.8] — 2026-12-24
 
 0.7.8 is 0.7.6 with the sign-in changes; it does not contain 0.7.7, which was never released on its own and is part of 0.8.0.
@@ -996,7 +1055,8 @@ Incubation. See git history for granular changes. Notable milestones:
 - `a2feec4` — egregore, koi, opal integrations landed.
 - `12ef2f9` — 4 Regen agents + knowledge initiation plan.
 
-[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.8...HEAD
+[Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.9...HEAD
+[0.7.9]: https://github.com/regen-coordination/org-os-template/compare/v0.7.8...v0.7.9
 [0.7.8]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.7.8
 [0.7.6]: https://github.com/regen-coordination/org-os-template/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/regen-coordination/org-os-template/compare/v0.7.4...v0.7.5

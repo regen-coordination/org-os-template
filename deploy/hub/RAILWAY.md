@@ -12,7 +12,7 @@ this repository.
 - **Build.** Railway builds `deploy/hub/Dockerfile` from the repository root (set the service's Dockerfile path to
   it). The base image is pinned by digest through the build argument `NODE_BASE_DIGEST`, which has no default:
   add it as a service variable (Railway passes a variable to a build when the Dockerfile declares it with `ARG`).
-  Use the digest of a `node:22-bookworm-slim` at Node 22.13 or later.
+  Use the digest of a `node:22-bookworm-slim` at Node 22.19 or later.
 - **Start command.** The image's own: `node node_modules/.bin/tsx scripts/hub.ts serve`, that is `hub serve`. It runs
   every start check (`hub check`), then the server, hosted. Leave Railway's start command empty, or set it to that.
 - **Port.** Railway sets `PORT`; the Hub listens on it, on `0.0.0.0` (`ORG_OS_BIND`).

@@ -3,8 +3,8 @@
 #   docker build -f deploy/hub/Dockerfile --build-arg NODE_BASE_DIGEST=<sha256 hex of node:22-bookworm-slim> -t org-os-hub .
 #
 # The base is pinned by digest, and the digest has no default: a build that names none fails instead of taking
-# whatever the tag points at today. Pick a node:22-bookworm-slim at 22.13 or later (the private store uses
-# node:sqlite) and pass its digest; the server checks the version again at start (carry 4).
+# whatever the tag points at today. Pick a node:22-bookworm-slim at 22.19 or later (the AT Proto client
+# asks for it) and pass its digest; the server checks the version again at start (carry 4).
 #
 # No VOLUME line: the platform mounts the data volume (some refuse a VOLUME instruction). The folders the Hub writes
 # are set by ORG_OS_PRIVATE_DIR, ORG_OS_BACKUP_DIR, ORG_OS_PORTAL_DIR and ORG_OS_ADMIN_HOME (defaults under /srv), and

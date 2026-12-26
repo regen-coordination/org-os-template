@@ -152,12 +152,12 @@ describe('keyModeRefusal', () => {
 
 describe('nodeRefusal', () => {
   it('refuses below the floor with the sentence', () => {
-    expect(NODE_FLOOR).toBe('22.13.0')
-    expect(nodeRefusal('22.12.0')).toBe('This Hub needs Node 22.13 or later, and it found 22.12.0: the private store uses node:sqlite.')
+    expect(NODE_FLOOR).toBe('22.19.0')
+    expect(nodeRefusal('22.13.0')).toBe('This Hub needs Node 22.19 or later, and it found 22.13.0: its AT Proto client does not load on an older one.')
     expect(nodeRefusal('20.19.0')).not.toBeNull()
   })
   it('passes the floor and above', () => {
-    expect(nodeRefusal('22.13.0')).toBeNull()
+    expect(nodeRefusal('22.19.0')).toBeNull()
     expect(nodeRefusal('24.0.0')).toBeNull()
     expect(nodeRefusal('22.20.1')).toBeNull()
   })
@@ -179,9 +179,9 @@ describe('HOSTED_ENV', () => {
 describe('engines and host neutrality', () => {
   const adminRoot = fileURLToPath(new URL('../..', import.meta.url))
   const repoRoot = join(adminRoot, '..', '..')
-  it('the engines fields read >=22.13.0', () => {
+  it('the engines fields read >=22.19.0', () => {
     for (const p of [join(repoRoot, 'package.json'), join(adminRoot, 'package.json')]) {
-      expect(JSON.parse(readFileSync(p, 'utf8')).engines.node).toBe('>=22.13.0')
+      expect(JSON.parse(readFileSync(p, 'utf8')).engines.node).toBe('>=22.19.0')
     }
   })
   it('no provider name appears in non-test sources of packages/ or deploy/', () => {

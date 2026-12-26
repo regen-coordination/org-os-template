@@ -167,7 +167,7 @@ current drift state.
 
 ## Requirements
 
-- Node ≥22.13
+- Node ≥22.19
 - npm ≥10.9.2
 - git
 

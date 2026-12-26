@@ -2,7 +2,7 @@
 
 > Framework + standards + orchestration hub.
 
-**Type:** Framework + orchestration hub · **Version:** 0.7.8 · **Status:** active
+**Type:** Framework + orchestration hub · **Version:** 0.7.9 · **Status:** active
 
 **Site:** <https://regen-coordination.github.io/org-os-template/>
 
@@ -57,7 +57,7 @@ of inventing its own.
 - **Keep what is private out of git.** `data/visibility.yaml` says what is public. Anything
   stricter than members lives in the Hub's private store, outside the repository, with sealed
   backups. Since 0.7.2 its optional `files:` section says which Roles read which `data/**` files
-  whole.
+  whole, and since 0.7.9 `DECISIONS.md` and `.well-known/**` too.
 - **Publish machine-readable org data.** EIP-4824/DAOstar `.well-known/` descriptors generated
   from your registries — extended with meetings, projects, finances, ideas and federation. Only
   what `data/visibility.yaml` makes public, and only once `identity.daoURI` is set.
@@ -214,7 +214,7 @@ current drift state.
 
 ## Requirements
 
-- Node ≥22.13
+- Node ≥22.19
 - npm ≥10.9.2
 - git
 

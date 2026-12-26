@@ -12,7 +12,7 @@ An AI agent can run all of this for you: see [Adopt org-os with an AI agent](ADO
 
 ## Prerequisites
 
-- Node.js 22.13 or later and npm 10.9.2 or later (the `engines` field of `package.json`; the Hub's private store needs Node 22.13)
+- Node.js 22.19 or later and npm 10.9.2 or later (the `engines` field of `package.json`; the Hub's AT Proto client needs Node 22.19)
 - Git
 
 ## Step 1: Get the framework
@@ -148,7 +148,7 @@ On your own machine you act as the member whose `handles.git` (or `email`) in `d
 
 To give members a Hub they reach in a browser, run the image in `deploy/hub/`. This section is a summary; the runbook is [`deploy/hub/RAILWAY.md`](../deploy/hub/RAILWAY.md), and every setting is in [`deploy/hub/env.example`](../deploy/hub/env.example).
 
-- **Build.** `docker build -f deploy/hub/Dockerfile --build-arg NODE_BASE_DIGEST=<digest> -t org-os-hub .` from the framework root. The digest of a `node:22-bookworm-slim` at Node 22.13 or later is required; there is no default.
+- **Build.** `docker build -f deploy/hub/Dockerfile --build-arg NODE_BASE_DIGEST=<digest> -t org-os-hub .` from the framework root. The digest of a `node:22-bookworm-slim` at Node 22.19 or later is required; there is no default.
 - **One volume, at `/srv`.** The instance's clone (`/srv/instance`), the private store (`ORG_OS_PRIVATE_DIR`, `/srv/private`), sealed backups (`ORG_OS_BACKUP_DIR`, `/srv/backups`) and the Hub's state (`ORG_OS_ADMIN_HOME`, `/srv/state`). The image runs as uid 10001, not root; give it those folders once.
 - **Start.** `hub init <the instance's git address>` once (with a read-only deploy key that `GIT_SSH_COMMAND` names), then `hub serve`, which runs every start check (`hub check`) first. `GET /api/health` answers `{ "ok": true }`.
 - **Settings that matter.**
@@ -171,7 +171,7 @@ Set `org.language` to a BCP-47 tag and everything the clone writes comes out in 
 
 ## Troubleshooting
 
-- **Node version.** `node --version` should be 22.13 or later.
+- **Node version.** `node --version` should be 22.19 or later.
 - **`Target not empty`.** The target directory must be empty; use a new directory (or `--force`, knowing what it overwrites).
 - **`validate:structure` fails after you set a `daoURI`.** It now requires `.well-known/dao.json`, `members.json` and `projects.json`; run `npm run generate:schemas`.
 - **Schema errors.** Check the YAML in `data/` is valid, then `npm run validate:schemas`.

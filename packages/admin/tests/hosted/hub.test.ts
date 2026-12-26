@@ -41,7 +41,7 @@ function goodEnv(root: string): NodeJS.ProcessEnv {
 }
 
 const PASSED = [
-  'Node: this Hub runs on Node 22.13 or later, as the private store needs.',
+  'Node: this Hub runs on Node 22.19 or later, as its AT Proto client needs.',
   'Configuration: the members\' address and every setting read as they should.',
   'Instance: the instance folder holds an org-os instance.',
   'Keys: the deploy key can be read by the Hub\'s user only.',

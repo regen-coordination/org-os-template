@@ -52,7 +52,7 @@ async function check(repo: string, io: HubIo): Promise<HostedConfig | null> {
   const fail = (t: string) => { ok = false; io.err(t) }
 
   const old = nodeRefusal(process.versions.node)
-  if (old) { fail(old); return null } else pass('Node: this Hub runs on Node 22.13 or later, as the private store needs.')
+  if (old) { fail(old); return null } else pass('Node: this Hub runs on Node 22.19 or later, as its AT Proto client needs.')
 
   const read = readHostedConfig(io.env, repo)
   if ('refuse' in read) { fail(read.refuse); return null }

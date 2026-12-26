@@ -56,7 +56,7 @@ writes the message and never signs or holds a key; the client asks the wallet fo
 | `POST /api/session` `{ nonce, signature }` | the session, with its cookie (`house_session`, `HttpOnly; SameSite=Strict`, 24 h); `{ signedIn: false, notMember: true }` when the address wears no hat of the tree; 401 for a nonce or signature refused; 409 `NO_TREE` or another refused reading; 502 when the tree could not be read; 503 `NO_STORE` |
 | `DELETE /api/session` | 204; the session ends and its cookie is cleared |
 | `GET /api/actor` | who the request acts as |
-| `GET /api/visibility` | for members: the tree's hats, the hats worn, the levels they may give, the policy, and `writable` (the collections they may write, so may narrow) |
+| `GET /api/visibility` | for members: the tree's hats, the hats worn, the levels they may give, the policy, and `writable` (the collections they may write, so may narrow); to a Steward, `problems`, each listed path of the `files:` section that keeps no file, when there is one (0.7.9) |
 | `POST /api/visibility/narrow` `{ target, level }` | narrows a record, a collection or a field at once (`{ commit, moved }`); a widening is proposed instead (409 `WIDENS`) |
 
 - **Who you are.** A session acts as the member whose `handles.wallet` lists the address, exactly one; otherwise
@@ -67,6 +67,10 @@ writes the message and never signs or holds a key; the client asks the wallet fo
   why; nothing ever says "not a member" for a tree that could not be read.
 - **In the app** `/sign-in` is the card; signed in, the identity in the frame shows the hats worn, and its menu
   ends with Sign out. A 401 anywhere in hosted mode goes to `/sign-in?next=<where you were>`.
+- **Requests to an address someone else gives** (0.7.9) go through one of two guards, each asking for https and a public
+  address, judged at the connection. The Hub's own reads (the account check, other orgs' published files) go through
+  `guardedJson`, which follows no redirect, and the requests AT Proto's client makes to sign an account in go through AT
+  Proto's own `safeFetchWrap` (`@atproto-labs/fetch-node`), which judges each redirect too.
 - **Commits** a session makes are authored by the Hub (`house@org-os.invalid`), with `Org-Actor` the member id or
   the address, and, for a direct apply, `Org-Hat: <hat ref> @<block>` naming each hat it acted under (to propose and
   to decide). `npm run validate:governance` reads them offline.
@@ -1193,6 +1197,7 @@ visibility:
     paths:
       data/projects.yaml: members
       data/kb/**: members             # a folder
+      DECISIONS.md: role:steward      # outside data/, by name only (0.7.9)
 ```
 
 - A level is `members`, `role:<Role>` (this table's Roles) or `hat:<hat ref>`. A path takes its own level, else the
@@ -1204,8 +1209,39 @@ visibility:
 - The person at the machine is never held back by it. A section or file that can't be read closes every data file.
 - Removing the section, or widening a level, is a publication. A key that would open a file with field levels below
   `role:steward` is refused: a file is read whole.
-- The house's own configuration stays readable to members through `/api/boards`, `/api/collections`,
-  `/api/visibility` and `/api/standards`.
+- The house's own configuration stays readable to members through `/api/boards`, `/api/collections` and
+  `/api/visibility`. `repos.manifest.json`, which lists the repositories the Systems mount, is read by every member.
+
+Outside `data/` (0.7.9):
+
+- `paths` may also name `DECISIONS.md`, `IDENTITY.md`, `federation.yaml`, or a file or folder in `.well-known/`,
+  `federation/` or `pages/`. `default` never reaches them: one that isn't named is read by every member. What those who
+  decide it read (`memory/**`, `MEMORY.md`, `HEARTBEAT.md`, the plans) keeps that rule and is refused here.
+- A member kept from `DECISIONS.md` gets none of its rows or entries on the Governance page either. What a ratified
+  decision says is also in `data/governance.yaml` (its title and summary) and `data/proposals.yaml` (its statement),
+  each at its own level: set those too if a Role isn't to read decisions.
+- `.well-known/**` is generated from the records and `federation.yaml`, so with a `files:` section it's read whole only by
+  a member who passes every `data/**` level (`default` and each path listed) and, when `federation.yaml` is listed, its
+  level too, with no line for the folder. `.well-known/knowledge.json` asks for its own sources only: `data/kb/**`, `data/knowledge-manifest.yaml` and `data/sources.yaml`. A level listed for the folder, or
+  for a file in it, is one more to pass. The Knowledge page doesn't need that file whole: its identity and description are
+  read at `data/kb/**`'s level (and at the file's own, when listed), and its count of sources at `data/sources.yaml`'s. A
+  member kept from `data/sources.yaml` sees the page without the count. `/api/standards`, the same files built live, answers the same members.
+- Naming `pages/**` closes the file, not the page: `pages/about.md` is no longer read whole or edited as a file, and the
+  page **About** is still read at the page's own level. To keep a page from someone, set the page's level.
+  `federation.yaml` is the same: the file closes, `.well-known/**` with it, and its cards on the map are given as the
+  public gets them; the Federation page still reads it.
+- What a job printed, and what the doctor found, can quote any file, so with a `files:` section only a member who passes
+  every level in it reads them. Everyone else sees that the job ran, its state and when, and how many findings there are.
+- The check warns when `DECISIONS.md`'s level admits nobody who ratifies (the Governance page says so too, from the
+  Roles the house holds), and when the levels together keep `.well-known/**` from the Role `default` names or from every
+  Role.
+- A listed path that keeps no file is a warning too, unless the check refuses it already: one under `data/` that no file can be at as it's written (a `*` in a
+  name, a space at its end, a doubled slash, no extension), and one in `.well-known/`, `federation/` or `pages/` where the
+  house has nothing by that name, capitals included. A path that may not be listed (`decisions.md`, `./DECISIONS.md`,
+  `.well-known/`, `pages/*.md`) is the check's error, and keeps no file either. The Hub starts all the same, and says each
+  of these in its log as it starts, and to a Steward on the page of `data/visibility.yaml` (`/all/visibility`). A well-formed name under `data/` with no file yet isn't warned of:
+  check it yourself. In 0.8.1 a path that no file can be at as it is written becomes an
+  error; a path where the house has no file stays a warning.
 
 ### The session key: `npm run -s house:session-key`
 

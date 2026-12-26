@@ -5,8 +5,8 @@ import { parseEvery, MAX_EVERY_MS } from '../private/backup.ts'
 import { SIGN_IN_ENV } from '../session/config.ts'
 import { ATPROTO_ENV } from '../session/atproto.ts'
 
-/** The oldest Node the Hub runs on: the private store uses node:sqlite (carry 4). */
-export const NODE_FLOOR = '22.13.0'
+/** The oldest Node the Hub runs on: its AT Proto client asks for it (0.7.9; the private store's node:sqlite asks for 22.13, carry 4). */
+export const NODE_FLOOR = '22.19.0'
 
 /** Every variable hosted mode reads (§5.1's table, and the emailed-link sign-in's, Lane 3 Task 4). The deploy
  *  `env.example` is checked against this list. */
@@ -162,7 +162,7 @@ export function nodeRefusal(version: string): string | null {
   const need = NODE_FLOOR.split('.').map(Number)
   for (let i = 0; i < 3; i++) {
     if ((have[i] ?? 0) > need[i]!) return null
-    if ((have[i] ?? 0) < need[i]!) return `This Hub needs Node 22.13 or later, and it found ${version}: the private store uses node:sqlite.`
+    if ((have[i] ?? 0) < need[i]!) return `This Hub needs Node 22.19 or later, and it found ${version}: its AT Proto client does not load on an older one.`
   }
   return null
 }
