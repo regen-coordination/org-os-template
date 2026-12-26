@@ -205,6 +205,7 @@ scripts/lib/standards/project.mjs
 scripts/lib/standards/proposals.mjs
 scripts/lib/test-failures.mjs
 scripts/lib/visibility.mjs
+scripts/lib/workspace/editors.mjs
 scripts/lib/yaml-util.mjs
 scripts/lint-knowledge.mjs
 scripts/memory.mjs
