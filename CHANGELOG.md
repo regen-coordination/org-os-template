@@ -59,7 +59,9 @@ Like 0.7.8, it does not contain 0.7.7. No store or data migration. For Node, see
 ### Upgrading
 
 - With no `files:` section, or one every member passes with no new line, what the Hub answers is 0.7.8's.
-- 0.7.8 and earlier refuse a line outside `data/`, so add it only once the Hub runs 0.7.9.
+- 0.7.8 and earlier do not keep a line outside `data/`: their check refuses it, and a running Hub ignores it, so what it
+  names stays open. Add it only once the Hub runs 0.7.9. If the Hub goes back to an earlier version, whatever such a line
+  had closed is open again.
 - A house whose `default` is a Role and that opens `data/kb/**` to members has nothing to add for the Knowledge page: they
   see it without its count of sources.
 - Closing `DECISIONS.md` does not close `data/governance.yaml`, which repeats each ratified decision's title and summary,
