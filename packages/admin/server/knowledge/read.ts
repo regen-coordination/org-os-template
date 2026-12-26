@@ -47,7 +47,7 @@ interface CanonRead {
   now: string
 }
 
-async function readCanon(repo: string, now: string): Promise<CanonRead> {
+async function readCanon(repo: string, now: string, opts: ManifestRead): Promise<CanonRead> {
   const loaded = await kms(repo)
   if (!loaded.ok) throw new NotConfigured(loaded.reason)
   const k = loaded.kms
@@ -84,7 +84,7 @@ async function readCanon(repo: string, now: string): Promise<CanonRead> {
   let reads: Record<string, any> = {}
   try { reads = k.readReads(repo) } catch { reads = {} }
   const manifest = k.readManifest(repo)
-  const knowledge = readKnowledgeManifest(repo)
+  const knowledge = readKnowledgeManifest(repo, opts)
   const base = { items, allItems, manifest, config, knowledge, reads, now }
   return {
     config, target, all, items, rejected, gateRan, gateError, reads, manifest, knowledge,
@@ -94,11 +94,23 @@ async function readCanon(repo: string, now: string): Promise<CanonRead> {
   }
 }
 
-/** `.well-known/knowledge.json`, which kms writes and the pages describe themselves from. Absent: null. */
-function readKnowledgeManifest(repo: string): unknown {
+/** What the asker is told of `.well-known/knowledge.json` (0.7.9, workspace/reads.ts `knowledgeFacts`); absent: all of it. */
+export interface ManifestRead { told?: { own: boolean; sources: boolean } }
+/** Nothing of it: the file is not read. */
+export const TOLD_NOTHING: ManifestRead = { told: { own: false, sources: false } }
+
+/** Whether the public plane is the repository itself, so its manifest is the governed file, and that is kept. */
+const keptPlane = (dir: string, opts: ManifestRead): boolean => opts.told?.own === false && join(dir, '.') === '.'
+
+/** `.well-known/knowledge.json`, which the pages describe themselves from, with only what its asker is told: `sources`, or
+ *  everything else. Absent, or nothing told: null. */
+export function readKnowledgeManifest(repo: string, { told = { own: true, sources: true } }: ManifestRead): Record<string, unknown> | null {
   const path = join(repo, '.well-known', 'knowledge.json')
-  if (!existsSync(path)) return null
-  try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null }
+  if (!(told.own || told.sources) || !existsSync(path)) return null
+  try {
+    const { sources, ...own } = asObject(JSON.parse(readFileSync(path, 'utf8')))
+    return { ...(told.own ? own : {}), ...(told.sources ? { sources } : {}) }
+  } catch { return null }
 }
 
 /** Thrown when this repository has no canon: the routes turn it into `configured: false` and one sentence. */
@@ -190,7 +202,7 @@ export function peerRows(c: { config: any; reads: Record<string, any>; now: stri
 }
 
 /** The canon's own files, as a steward would walk them. Reads only; the state is what a file says about itself. */
-export function canonFiles(repo: string, c: { config: any; reads: Record<string, any>; now: string; manifest: any }): CanonFile[] {
+export function canonFiles(repo: string, c: { config: any; reads: Record<string, any>; now: string; manifest: any }, opts: ManifestRead = {}): CanonFile[] {
   const out: CanonFile[] = []
   const ago = (path: string): string => {
     try { return `${daysSince(statSync(join(repo, path)).mtime.toISOString(), c.now) ?? 0} d ago` } catch { return 'not here' }
@@ -204,7 +216,8 @@ export function canonFiles(repo: string, c: { config: any; reads: Record<string,
   out.push({ path: 'data/kms-reads.json', what: failures ? `${failures} ${failures === 1 ? 'failure' : 'failures'} recorded` : 'no failure recorded', state: exists('data/kms-reads.json') ? `written ${ago('data/kms-reads.json')}` : 'no read yet' })
   out.push({ path: 'data/kms-cursors.json', what: 'where each connector reads next', state: exists('data/kms-cursors.json') ? `written ${ago('data/kms-cursors.json')}` : 'no ingest yet' })
   const plane = publicPlane(repo, c.config).dir
-  out.push({ path: `${plane}/`, what: 'the public plane — written by a run, never here', state: exists(`${plane}/.well-known/knowledge.json`) ? `written ${ago(`${plane}/.well-known/knowledge.json`)}` : 'not written yet' })
+  const written = !keptPlane(plane, opts) && exists(`${plane}/.well-known/knowledge.json`)
+  out.push({ path: `${plane}/`, what: 'the public plane — written by a run, never here', state: written ? `written ${ago(`${plane}/.well-known/knowledge.json`)}` : 'not written yet' })
   return out
 }
 
@@ -223,11 +236,11 @@ export function publicPlane(repo: string, config: any): { dir: string; config: a
 }
 
 /** The collection: lanes, counts, kinds, peers, files, and what decides. `runs` comes from the app's own job records. */
-export async function readKnowledge(repo: string, opts: { now?: string; runs?: RunRow[] } = {}): Promise<KnowledgeView> {
+export async function readKnowledge(repo: string, opts: { now?: string; runs?: RunRow[] } & ManifestRead = {}): Promise<KnowledgeView> {
   const now = opts.now ?? new Date().toISOString()
   if (!kmsPresence(repo).ok) return unconfigured((kmsPresence(repo) as { reason: string }).reason)
   let c: CanonRead
-  try { c = await readCanon(repo, now) } catch (err) {
+  try { c = await readCanon(repo, now, opts) } catch (err) {
     if (err instanceof NotConfigured) return unconfigured(err.message)
     throw err
   }
@@ -240,7 +253,8 @@ export async function readKnowledge(repo: string, opts: { now?: string; runs?: R
   const kinds = kindsOf(c, k)
   const peers = peerRows(c)
   const gate = str(asObject(c.config.publish).gate)
-  const sources = Array.isArray(c.knowledge?.sources) ? c.knowledge.sources.length : kinds.find(x => x.schema === 'source-system')?.count ?? 0
+  // Not told: null, never the canon's own count, which counts something else.
+  const sources = opts.told?.sources === false ? null : Array.isArray(c.knowledge?.sources) ? c.knowledge.sources.length : kinds.find(x => x.schema === 'source-system')?.count ?? 0
   return {
     configured: true, reason: null,
     instance: str(c.config.instance), did: str(asObject(c.config.atproto).did) ?? str(asObject(c.knowledge).did),
@@ -248,7 +262,7 @@ export async function readKnowledge(repo: string, opts: { now?: string; runs?: R
     counts: { entries: rows.length, kinds: kinds.length, sources, peers: peers.length, ...counts },
     lanes, kinds, peers,
     runs: opts.runs ?? [],
-    files: canonFiles(repo, c),
+    files: canonFiles(repo, c, opts),
     rule: {
       module: gate,
       sentence: c.gateError
@@ -257,12 +271,12 @@ export async function readKnowledge(repo: string, opts: { now?: string; runs?: R
           ? `Your rule decides what is: ${gate}. The floor decides what may be; the rule can only narrow it.`
           : 'Your rule decides nothing here: publish.gate is unset, so the floor decides what may be public, and a run writes it.',
     },
-    plane: planeView(repo, c.config, now),
+    plane: planeView(repo, c.config, now, opts),
   }
 }
 
 /** The plate's public plane: where it is written, what it writes, and when it was last written. */
-function planeView(repo: string, config: any, now: string): KnowledgeView['plane'] {
+function planeView(repo: string, config: any, now: string, opts: ManifestRead): KnowledgeView['plane'] {
   const plane = publicPlane(repo, config)
   const publish = asObject(plane.config.publish)
   const atproto = asObject(plane.config.atproto)
@@ -272,7 +286,7 @@ function planeView(repo: string, config: any, now: string): KnowledgeView['plane
     pages: publish.pages === true,
     static: publish.static !== false,
     atproto: Boolean(str(atproto.did) && str(atproto.pds) && str(atproto.nsid_authority)),
-    lastRun: existsSync(manifest) ? `${daysSince(statSync(manifest).mtime.toISOString(), now) ?? 0} d ago` : null,
+    lastRun: !keptPlane(plane.dir, opts) && existsSync(manifest) ? `${daysSince(statSync(manifest).mtime.toISOString(), now) ?? 0} d ago` : null,
   }
 }
 
@@ -282,13 +296,13 @@ function planeView(repo: string, config: any, now: string): KnowledgeView['plane
 const HEADER_FIELDS = ['title', 'page_type', 'maturity', 'public_use', 'currentness', 'audience', 'steward', 'updated'] as const
 
 /** One entry, with its checks, references, provenance, the paths it goes to, and its public face. */
-export async function readEntry(repo: string, type: string, slug: string, opts: { now?: string } = {}): Promise<EntryView> {
+export async function readEntry(repo: string, type: string, slug: string, opts: { now?: string } & ManifestRead = {}): Promise<EntryView> {
   const now = opts.now ?? new Date().toISOString()
   const loaded = await kms(repo)
   if (!loaded.ok) throw new HttpError(404, loaded.reason)
   const k = loaded.kms
   let c: CanonRead
-  try { c = await readCanon(repo, now) } catch (err) {
+  try { c = await readCanon(repo, now, opts) } catch (err) {
     if (err instanceof NotConfigured) throw new HttpError(404, err.message)
     throw err
   }

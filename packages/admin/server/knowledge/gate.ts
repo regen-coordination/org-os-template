@@ -1,18 +1,17 @@
 /** The gate, read-only: what the commons will show for one entry, what a dry run of the selection finds, and the
  *  publication a run would make. Nothing here writes a file — the tests take a snapshot of the instance before and
  *  after every call (spec §4.3, §4.4, K-1: the app plans, the CLI writes). */
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HttpError } from '../errors.ts'
 import { kms } from './kms.ts'
-import { readKnowledge } from './read.ts'
+import { readKnowledge, readKnowledgeManifest, type ManifestRead } from './read.ts'
 import type { DryRead, PublishPlan, PublicFace, RefRow } from './types.ts'
 
 const asObject = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : typeof v === 'number' ? String(v) : null)
 
 /** A kms instance's facts, read once, for the three read-only answers below. */
-async function inputs(repo: string, now: string) {
+async function inputs(repo: string, now: string, opts: ManifestRead) {
   const loaded = await kms(repo)
   if (!loaded.ok) throw new HttpError(404, loaded.reason)
   const k = loaded.kms
@@ -37,19 +36,15 @@ async function inputs(repo: string, now: string) {
   const allItems = all.map((i: any) => withId.get(i.ref) ?? i)
   const reads = (() => { try { return k.readReads(repo) } catch { return {} } })()
   const manifest = k.readManifest(repo)
-  const knowledge = (() => {
-    const path = join(repo, '.well-known', 'knowledge.json')
-    if (!existsSync(path)) return null
-    try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null }
-  })()
+  const knowledge = readKnowledgeManifest(repo, opts)
   const commons = (mode: 'public' | 'preview') => k.buildCommons({ items, allItems, manifest, config, knowledge, reads, now, mode })
   return { k, config, all, items, rejected, gated, manifest, commons }
 }
 
 /** The public face of one entry — the projected object, exactly as the commons renders it (K-7, K-13). */
-export async function previewEntry(repo: string, type: string, slug: string, opts: { now?: string } = {}): Promise<{ entry: PublicFace; json: Record<string, unknown> | null }> {
+export async function previewEntry(repo: string, type: string, slug: string, opts: { now?: string } & ManifestRead = {}): Promise<{ entry: PublicFace; json: Record<string, unknown> | null }> {
   const now = opts.now ?? new Date().toISOString()
-  const { commons, k, all } = await inputs(repo, now)
+  const { commons, k, all } = await inputs(repo, now, opts)
   const pub = commons('public')
   const entry = pub.entries.find((e: any) => e.schema === type && e.slug === slug)
   if (!entry) {
@@ -67,9 +62,9 @@ export async function previewEntry(repo: string, type: string, slug: string, opt
 }
 
 /** The dry read: the real selection, run in memory, and every reason it found (spec §4.4, N4). */
-export async function dryRead(repo: string, opts: { now?: string } = {}): Promise<DryRead> {
+export async function dryRead(repo: string, opts: { now?: string } & ManifestRead = {}): Promise<DryRead> {
   const now = opts.now ?? new Date().toISOString()
-  const { k, all, items, rejected, commons } = await inputs(repo, now)
+  const { k, all, items, rejected, commons } = await inputs(repo, now, opts)
   const selected = new Set(items.map((i: any) => i.ref))
   const withheld = rejected
   let internal = 0
@@ -91,7 +86,7 @@ export async function dryRead(repo: string, opts: { now?: string } = {}): Promis
     for (const it of items) count.set(String(it.schema), (count.get(String(it.schema)) ?? 0) + 1)
     return [...count].map(([schema, n]) => ({ schema, label: k.kindLabel(schema), writes: n })).sort((a, b) => a.label.localeCompare(b.label))
   })()
-  const view = await readKnowledge(repo, { now })
+  const view = await readKnowledge(repo, { ...opts, now })
   return {
     counts: { canon: all.length, selected: items.length, internal, awaiting, withheld: withheld.length },
     withheld: withheld.map(r => {
@@ -106,9 +101,9 @@ export async function dryRead(repo: string, opts: { now?: string } = {}): Promis
 
 /** The publication a run would make: what joins, what stays, what leaves, and what the run would report back. The app
  *  never executes it (K-1) — the command is named, and the CLI is what writes. */
-export async function publishPlan(repo: string, opts: { now?: string } = {}): Promise<PublishPlan> {
+export async function publishPlan(repo: string, opts: { now?: string } & ManifestRead = {}): Promise<PublishPlan> {
   const now = opts.now ?? new Date().toISOString()
-  const { k, config, all, items, rejected, manifest, commons } = await inputs(repo, now)
+  const { k, config, all, items, rejected, manifest, commons } = await inputs(repo, now, opts)
   const plane = str(asObject(config.publish).static_dir) ?? 'public'
   const role = k.planeRole(config)
   const objects = asObject(manifest.objects)

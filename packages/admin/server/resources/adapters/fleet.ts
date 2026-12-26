@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve, basename } from 'node:path'
 import { lastCommit } from '../changed.ts'
 import { displayNames } from '../../session/names.ts'
-import { instanceAttention } from '../attention.ts'
+import { DOCTOR_WORDS, instanceAttention } from '../attention.ts'
 import { readFileSync } from 'node:fs'
 import { stateDir } from '../../state.ts'
 import { readYamlObject, instanceSlug, slug, str } from '../util.ts'
@@ -63,7 +63,7 @@ const doctorAttention = (repo: string): Resource['attention'] => {
     const level = blockers > 0 ? 'BLOCKER' : 'WARN'
     const first = d.findings?.find(f => f.level === level)?.message ?? ''
     const what = blockers > 0 ? `${blockers} blocker(s)` : `${warnings} warning(s)`
-    return { level: blockers > 0 ? 'alert' : 'warn', text: `The doctor found ${what} when this instance was opened${first ? `: ${first}` : '.'}` }
+    return { level: blockers > 0 ? 'alert' : 'warn', text: `The doctor found ${what} ${DOCTOR_WORDS}${first ? `: ${first}` : '.'}` }
   } catch { return null }
 }
 

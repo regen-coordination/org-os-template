@@ -263,7 +263,7 @@ export function createApp(repo: string, extend?: (app: Hono, ctx: ExtendContext)
   })
 
   mountChanges(app, { repo, withLock, notify: msg => opts.notify?.(msg), privateStore })
-  mountGovernance(app, repo)
+  mountGovernance(app, repo, privateStore)
   mountBoards(app, repo)
   mountLibrary(app, { repo, withLock, notify: msg => opts.notify?.(msg), privateStore })
   // DAO-OS L6: the workspace's routes (server/workspace/routes.ts).

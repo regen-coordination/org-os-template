@@ -25,7 +25,7 @@ import { checkProposals } from './proposals.mjs'
 import { CHANGE_CLASSES, classOf } from './change-classes.mjs'
 import { RECEIPTS, checkReceipts } from './receipts.mjs'
 import { checkVisibilityPolicy, defaultLinkLevel, formatLevel, readFullPolicy, restrictedFields, WALLET_LINK } from './visibility.mjs'
-import { membershipTree } from './rules.mjs'
+import { membershipTree, ratifiersOf } from './rules.mjs'
 import { parseCaip10 } from './caip.mjs'
 
 /** @typedef {{ file: string, id?: string, path: string, message: string, level: 'error'|'warn' }} Problem */
@@ -357,6 +357,19 @@ function readTop(text, file, problems) {
 /** What every rule-4 sentence below ends with: validate:governance picks these problems out by it (`isGitSafetyProblem`). */
 const PRIVATE_STORE = 'the private store'
 const PLACEHOLDER = `an op on private data is held in git only as a placeholder (op: private), its value in ${PRIVATE_STORE}`
+/** Whether `root` holds a file or folder at a path by exactly that name (0.7.9): asked of each folder's own list, since a
+ *  disk that ignores capitals finds pages/A.md where the file is pages/a.md. @param {string} root @returns {(path: string) => boolean} */
+export function heldByName(root) {
+  return path => {
+    let at = root
+    for (const name of path.split('/')) {
+      try { if (!readdirSync(at).includes(name)) return false } catch { return false }
+      at = join(at, name)
+    }
+    return true
+  }
+}
+
 /** A level meant as a hat or a role, however written (lib/visibility.mjs reads it so: it admits nobody when it does not parse). */
 const STRICT = /^\s*(hat|role)\s*:/i
 /** A record's own `visibility` that git may not hold: a hat or role level (house spec §11 rule 4). @param {unknown} v */
@@ -378,12 +391,12 @@ export function isGitSafetyProblem(p) {
  * `defaults.contact` (R-L5-18.7: a snapshot cannot tell a link git held before from a new one, so each is reported until
  * the field is narrowed); no op of a proposal, open or closed, that writes any of these. A restricted value is never
  * repeated: the field is named.
- * @param {Map<string, Record<string, any>[]>} loaded @param {Record<string, any> | null} visibilityDoc
+ * @param {string} root @param {Map<string, Record<string, any>[]>} loaded @param {Record<string, any> | null} visibilityDoc
  * @param {Record<string, any> | null} governance @param {Record<string, any>[] | null} systems
  * @param {Map<string, string>} [fileOf] the file each collection is read from (a custom collection's is its own)
  * @returns {Problem[]}
  */
-function gitHoldsNothingPrivate(loaded, visibilityDoc, governance, systems, fileOf = new Map()) {
+function gitHoldsNothingPrivate(root, loaded, visibilityDoc, governance, systems, fileOf = new Map()) {
   /** @type {Problem[]} */
   const out = []
   const { policy } = readFullPolicy(visibilityDoc ?? {})
@@ -392,7 +405,9 @@ function gitHoldsNothingPrivate(loaded, visibilityDoc, governance, systems, file
   if (visibilityDoc !== null) {
     const roles = isMap(governance?.roles) ? Object.keys(governance.roles) : []
     const tree = membershipTree(governance, systems)?.tree ?? null
-    for (const p of checkVisibilityPolicy(visibilityDoc, { registries: [...REGISTRIES.map(r => r.name), ...[...fileOf.keys()].filter(n => !REGISTRIES.some(r => r.name === n))], roles, tree, files: Object.fromEntries(fileOf) })) {
+    for (const p of checkVisibilityPolicy(visibilityDoc, { registries: [...REGISTRIES.map(r => r.name), ...[...fileOf.keys()].filter(n => !REGISTRIES.some(r => r.name === n))], roles, tree, files: Object.fromEntries(fileOf), here: heldByName(root),
+      // Which Role a person holds is in the house's private store, not here: not known, so nothing is said of it (0.7.9).
+      ratifiers: ratifiersOf(governance, loaded.get('members') ?? []).map(r => ({ hats: r.hats, hubRoles: r.id === null ? [] : null })) })) {
       out.push({ file: 'data/visibility.yaml', path: p.path, message: p.message, level: p.level })
     }
   }
@@ -609,7 +624,7 @@ export function validateRepo(root) {
   }
 
   // Nothing stricter than members in git (DAO-OS L5 spec §10.5, house spec §11 rule 4), and the policy read against the org.
-  problems.push(...gitHoldsNothingPrivate(loaded, visibilityDoc, governanceBlock,
+  problems.push(...gitHoldsNothingPrivate(root, loaded, visibilityDoc, governanceBlock,
     loaded.get('systems') ?? null, fileOf))
 
   // DAO-OS L6 §4.1, §4.2, §4.5 (Task 7): the pages in git, read as the server reads them (lib/workspace/pages.mjs).

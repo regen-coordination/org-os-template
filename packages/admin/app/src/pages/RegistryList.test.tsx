@@ -58,6 +58,23 @@ describe('RegistryList', () => {
     expect(screen.queryByText(/no path in the Hub yet/)).toBeNull()
   })
 
+  // 0.7.9: a path the `files` section lists that keeps no file is said on the policy's page, as the server gives it
+  it('the page of data/visibility.yaml says each listed path that keeps no file, where the server gives them', async () => {
+    const said = '"pages/A.md": no such file here, so this line keeps none: check how it is written.'
+    const routes = (problems?: string[]) => ({ ...baseRoutes(),
+      'GET /api/registries/visibility': { name: 'visibility', kind: 'document', schemaVersion: null, document: { files: { default: 'members' } } },
+      'GET /api/schemas/visibility': { properties: {} },
+      'GET /api/visibility': { tree: [], worn: [], levels: ['public', 'members'], config: { collections: {}, defaults: {} }, writable: [], ...(problems ? { problems } : {}) } })
+    fetchRoutes(routes([said]))
+    const page = renderAt(<RegistryList registry="visibility" title="visibility" />)
+    expect(await screen.findByText(said)).toBeTruthy()
+    page.unmount()
+    fetchRoutes(routes())
+    renderAt(<RegistryList registry="visibility" title="visibility" />)
+    await screen.findByLabelText('data/visibility.yaml')
+    expect(screen.queryByText(/no such file here/)).toBeNull()
+  })
+
   it('says no such thing over a collection the Hub edits', async () => {
     fetchRoutes({ ...baseRoutes(),
       'GET /api/registries/events': { name: 'events', kind: 'collection', schemaVersion: '2.0', entries: [{ id: 'e1', title: 'Launch' }] },

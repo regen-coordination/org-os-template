@@ -30,6 +30,10 @@ export function fundingAttention(deadline: unknown, status: unknown, now: Date):
   return { level: days <= 3 ? 'alert' : 'warn', text: `deadline in ${plural(days, 'day')}` }
 }
 
+/** What the launcher's doctor found is said after these words (adapters/fleet.ts), and is cut after them for a member who may
+ *  not read a file it names (visibility/gate.ts, 0.7.9). */
+export const DOCTOR_WORDS = 'when this instance was opened'
+
 export function moduleAttention(failing: string[]): Attention | null {
   if (failing.length === 0) return null
   const more = failing.length > 1 ? ` (+${failing.length - 1} more)` : ''

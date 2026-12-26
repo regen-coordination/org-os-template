@@ -6,11 +6,10 @@
 // than the newest commit that changed `.well-known/`. A read of local history only: no network, no write, no new git form.
 
 import type { Context, Hono } from 'hono'
+import { GENERATED_SOURCES } from '../../lib/workspace/editors.mjs'
 import { messageOf, resolveRev, treeDiffNames, trunkLine } from '../git.ts'
 
-/** What scripts/generate-all-schemas.mjs reads: data/*.yaml, federation.yaml, and the Markdown under content/projects and
- *  content/meetings. A path under one of these (a prefix ending in "/", else the exact file) is a generated source. */
-export const GENERATED_SOURCES = ['data/', 'federation.yaml', 'content/projects/', 'content/meetings/'] as const
+export { GENERATED_SOURCES }
 const OUTPUT = '.well-known/'
 /** How many first-parent commits are looked at, newest first. */
 export const WALK_LIMIT = 500

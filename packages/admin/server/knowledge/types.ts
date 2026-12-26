@@ -86,7 +86,8 @@ export interface KnowledgeView {
   instance: string | null
   did: string | null
   sentence: string | null
-  counts: { entries: number; kinds: number; sources: number; peers: number; published: number; awaiting: number; internal: number; draft: number }
+  /** `sources` is null when the reader may not read data/sources.yaml (0.7.9): not told, and never another number. */
+  counts: { entries: number; kinds: number; sources: number | null; peers: number; published: number; awaiting: number; internal: number; draft: number }
   lanes: Lane[]
   kinds: KindRow[]
   peers: PeerRow[]

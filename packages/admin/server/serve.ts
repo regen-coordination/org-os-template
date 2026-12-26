@@ -25,7 +25,7 @@ import type { AdapterContext } from './resources/types.ts'
 import { mountResources } from './resources/routes.ts'
 import { runCommand } from './resources/run.ts'
 import { refusal, type GuardScope } from './guard.ts'
-import { JobStore, otherLive, serverPidFile, stateDir } from './state.ts'
+import { JobStore, otherLive, serverPidFile, stateDir, type JobRecord } from './state.ts'
 import { ServerAttention, serverAttentionAdapter } from './attention.ts'
 import { classifyOpenError, STORE_STUCK, type PrivateStore } from './private/store.ts'
 import { cleanLeftovers, scheduleBackups } from './private/backup.ts'
@@ -58,13 +58,14 @@ import { isMaintainer, readRuleContext } from './governance/effective.ts'
 import { checkRemote, RemoteWatch } from './visibility/remote.ts'
 import { attentionLevel, EventLevels, gateEvent, keptLevels, PUBLIC_VIEWER } from './visibility/gate.ts'
 import { connectionViewer, mountVisibility } from './visibility/routes.ts'
+import { filesUnmatchedSaid } from './visibility/config.ts'
 import { workspaceOf } from './workspace/routes.ts'
 import { actorNames, mountConversation, openConversationStore, targetLevel, tellAtCommit, type Target } from './workspace/conversation.ts'
 import { mountPresence, Presence, PRESENCE_BEAT_MS } from './workspace/presence.ts'
 import { privateReads } from './private/reads.ts'
 import { goneSettled, housekeepAtStart } from './workspace/gone.ts'
 import type { Viewer } from '../lib/visibility.mjs'
-import { fileLevels, mayReadRecordsOf } from './workspace/reads.ts'
+import { fileLevels, mayReadRecordsOf, readableJob, readsEveryFile } from './workspace/reads.ts'
 import { registryFile } from './registries.ts'
 import type { HostedConfig } from './hosted/config.ts'
 import { useHubIdent } from './hosted/ident.ts'
@@ -213,6 +214,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
   if (typeof writesRead !== 'string') throw new Error(writesRead.refuse)
   const instanceWrites: InstanceWrites = writesRead
   if (instanceWrites === 'off') console.log(`org-os admin: ${INSTANCE_WRITES_ENV} is off: this Hub writes nothing to the instance (no commits, no push, no reconcile at start).`)
+  // 0.7.9: a path listed in data/visibility.yaml's `files` section that keeps no file here is said, and stops nothing.
+  for (const said of filesUnmatchedSaid(repo)) console.error(`org-os admin: data/visibility.yaml, files.paths, ${said}`)
   const signIn: SignInConfig | null = signInRead.config
   const signInMailer: Mailer = mailer ?? (signIn?.mail ? resendMailer({ ...signIn.mail, fetch }) : logMailer())
   // Membership from the DAO's Hats tree (§5), read through the one reader; sessions live in the one private store.
@@ -471,7 +474,7 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
       // only what they may see. The levels of the message's keys are worked out once, for every connection; each
       // connection's messages go one after another, each judged on the viewer as it is when it is sent (R-L5-13.6).
       const broadcast = (raw: unknown) => {
-        const msg = raw as { type: string; registry?: string; ids?: string[]; target?: string; written?: string[] }
+        const msg = raw as { type: string; registry?: string; ids?: string[]; target?: string; written?: string[]; job?: JobRecord | string }
         const levelOf = events.levelsFor(msg)
         for (const client of wss.clients) {
           if (client.readyState !== client.OPEN) continue
@@ -485,6 +488,8 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
             if (on !== null && viewer.kind === 'member' && !mayReadRecordsOf(repo, viewer, on)) return
             // 0.7.3 (M4): a registry or a card read from a file kept from this member is heard as the public hears it.
             const files = viewer.kind === 'member' ? fileLevels(repo, viewer) : null
+            // 0.7.9: that DECISIONS.md was written is not told to a member it is kept from.
+            if (msg.type === 'decisions-changed' && files !== null && !files('DECISIONS.md')) return
             const kept = (key: string): boolean => {
               if (files === null) return false
               if (typeof msg.registry === 'string') {
@@ -495,7 +500,12 @@ export async function startServer({ repo, port, appDist, clockRefreshMs = CLOCK_
               const path = Array.isArray(msg.ids) ? events.pathOf(key) : undefined
               return path !== undefined && !files(path)
             }
-            const out = gateEvent(viewer, msg, files === null ? levelOf : keptLevels(levelOf, kept))
+            // 0.7.9: a job's words can quote any file: who does not pass every level of the `files` section hears that it
+            // started and ended.
+            const every = viewer.kind !== 'member' || readsEveryFile(repo, viewer)
+            if (!every && msg.type === 'job-output') return
+            const heard = !every && msg.job && typeof msg.job === 'object' ? { ...msg, job: readableJob(msg.job, every) } : msg
+            const out = gateEvent(viewer, heard, files === null ? levelOf : keptLevels(levelOf, kept))
             const told = out && out.type === 'presence' && typeof out.target === 'string' ? { ...out, people: presence.everyone(out.target as Target, viewer) } : out
             if (told && client.readyState === client.OPEN) client.send(JSON.stringify(told))
           }).catch(() => { /* a message the gate could not judge is not sent */ })

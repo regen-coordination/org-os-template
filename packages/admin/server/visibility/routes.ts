@@ -17,10 +17,10 @@ import { collectionTargets, narrow, readNarrowBody } from './narrow.ts'
 import { hatDetailsName, type Membership } from '../session/membership.ts'
 import { chainKept } from '../deploy/private-flip.ts'
 import type { SystemReader } from '../systems/reader.ts'
-import { readConfig, type VisibilityPolicy } from './config.ts'
+import { filesUnmatchedSaid, readConfig, type VisibilityPolicy } from './config.ts'
 import { isObj, Levels, MEMBERS_ONLY, PUBLIC_VIEWER } from './gate.ts'
 import { admits, hatsAbove, NEVER_WIDENED, parseLevel, type Viewer } from '../../lib/visibility.mjs'
-import { atTheMachine, isAtTheMachine } from '../workspace/reads.ts'
+import { atTheMachine, isAtTheMachine, mayReadRecordsOf } from '../workspace/reads.ts'
 import { hatRef, inTree, parseHatRef, parseTreeRef } from '../../lib/hats.mjs'
 
 export interface VisibilityAnswer {
@@ -36,6 +36,9 @@ export interface VisibilityAnswer {
   /** The collections this member may write, the ones in git and the private ones they are admitted to: who is drawn a
    *  thing's visibility control (§9.8), by the predicate that judges a narrowing (`mayWrite`, Q77). */
   writable: string[]
+  /** 0.7.9, to a Steward who may read data/visibility.yaml, or the person at the machine: each path its `files` section
+   *  lists that keeps no file here, and why (one the check refuses among them). Absent when there is none. */
+  problems?: string[]
 }
 
 export interface VisibilityDeps {
@@ -133,7 +136,9 @@ export function mountVisibility(app: Hono, d: VisibilityDeps): void {
       tree, worn: viewer.hats, levels: ['public', 'members', ...mine, ...viewer.roles.map(r => `role:${r}`)], config,
       writable: writableBy(d, c, viewer),
     }
-    return c.json(answer)
+    const steward = isAtTheMachine(viewer) || viewer.hubRoles?.includes('steward') === true || viewer.roles.includes('steward')
+    const problems = steward && mayReadRecordsOf(d.repo, viewer, 'visibility') ? filesUnmatchedSaid(d.repo) : []
+    return c.json(problems.length > 0 ? { ...answer, problems } : answer)
   })
 
   // A narrowing (§9.7): applied at once, inside the write lock; refusals are the app's (Refusal → its own body).

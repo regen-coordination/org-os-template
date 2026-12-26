@@ -223,6 +223,30 @@ export function rulesForClasses(rules, classes) {
   return classes.map(cls => ({ class: cls, rule: ruleFor(rules, cls) }))
 }
 
+/**
+ * Who ratifies, as the repository says it (0.7.9, for the warning on DECISIONS.md's level): the people of every role a rule
+ * is decided by, each once, and for a role sourced from a hat whoever wears it. `hats`: the hats known to be worn; null when
+ * they may wear some (a member with a wallet). A wearer (`id` null) signs in by wallet, so holds no Roles-table Role.
+ * @param {Record<string, unknown> | null | undefined} governance @param {Record<string, unknown>[]} members
+ * @returns {{ id: string | null, hats: string[] | null }[]}
+ */
+export function ratifiersOf(governance, members) {
+  const book = resolveRoles(governance, members)
+  /** @type {Map<string, { id: string | null, hats: string[] | null }>} */
+  const out = new Map()
+  for (const rule of effectiveRules(governance).rules) {
+    const role = book.roles.get(rule.decide.by ?? '')
+    if (!role) continue
+    if (role.hat !== undefined) { out.set(role.hat, { id: null, hats: [role.hat] }); continue }
+    for (const id of role.members) {
+      if (book.agents.has(id) || book.organizations.has(id)) continue
+      const entry = members.find(m => String(m.id) === id)
+      out.set(`member ${id}`, { id, hats: walletsOf(entry).length > 0 ? null : [] })
+    }
+  }
+  return [...out.values()]
+}
+
 const noRole = (rule, role, verb) => `rule "${rule.id}" asks the ${role} role to ${verb}, and this org defines no such role.`
 
 /**

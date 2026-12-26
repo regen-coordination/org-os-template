@@ -67,13 +67,15 @@ export const proposals: Adapter = {
         return { level: 'warn', text: `open: ${missing}` }
       }
       const attention = attentionWith(stale.length)
-      // 0.7.1 D6 fix round 1 (M1): the stale ops that are file ops on the agent layer, and the attention with none stale. The
-      // map is drawn once for every viewer, so the gate (visibility/gate.ts `agentLayerCard`) gives one who may not read some
-      // of those files the card without them, its attention rebuilt from the stale ops left, and no one these two facts.
+      // 0.7.1 D6 fix round 1 (M1): the stale ops that are file ops on the agent layer (0.7.9: or on any file outside data/, which
+      // the `files` section may keep), and the attention with none stale. The map is drawn once for every viewer, so the gate
+      // (visibility/gate.ts `agentLayerCard`) gives one who may not read some of those files the card without them, its
+      // attention rebuilt from the stale ops left, and no one these two facts. The card's status stays the proposal's own for
+      // every reader (`stale`, or `approving`), so it still says that something the proposal writes has changed, not what.
       const git = gitOpsOf(entry.ops ?? [])
       const agentStale = stale.flatMap(i => {
         const op = git[i] as { op?: unknown; path?: unknown } | undefined
-        return op?.op === 'file' && typeof op.path === 'string' && readsDeciders(op.path) ? [{ at: i, path: op.path }] : []
+        return op?.op === 'file' && typeof op.path === 'string' && !op.path.startsWith('data/') ? [{ at: i, path: op.path }] : []
       })
       const restricted = (entry.ops ?? []).some(isPlaceholder)
       const node: Resource = {

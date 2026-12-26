@@ -14,9 +14,12 @@ import { emailKey } from '../../lib/session-token.mjs'
 import { makeKmsInstance } from '../server/knowledge/fixture.ts'
 import { DOC, HUB, ID, MAIL, PEPPER, MAINTAINED, repoWith } from './file-reads.fixtures.ts'
 
-/** What only DECISIONS.md holds, and what only .well-known/** holds. */
+/** What only DECISIONS.md holds, what only .well-known/dao.json holds, and what only .well-known/knowledge.json holds. */
 export const DEC = 'SENTINEL-DEC-0f79'
 export const WK = 'SENTINEL-WK-0f79'
+export const KM = 'SENTINEL-KM-0f79'
+/** What a job printed that names no file it read. */
+export const LOG = 'SENTINEL-LOG-0f79'
 export const ANCHOR = '2026-11-02-ld-2026-901'
 export const LEAD = { id: 'example-dao:person:node-lead', mail: 'node-lead@example.org' }
 export const DOC79: RolesDoc = { ...DOC, people: [...DOC.people,
@@ -87,7 +90,7 @@ export function world(files: string | null, governance = MAINTAINED): string {
     // The commons says its did and its sentence in .well-known/knowledge.json alone.
     const kms = readFileSync(join(repo, 'kms.yaml'), 'utf8')
     put(repo, 'kms.yaml', kms.replace(/atproto:\n {2}did:[\s\S]*$/, ''))
-    put(repo, '.well-known/knowledge.json', JSON.stringify({ did: `did:plc:${WK.toLowerCase()}`, description: `${WK} about`, sources: [{ title: 'a' }, { title: 'b' }, { title: 'c' }] }))
+    put(repo, '.well-known/knowledge.json', JSON.stringify({ did: `did:plc:${KM.toLowerCase()}`, description: `${KM} about`, sources: [{ title: 'a' }, { title: 'b' }, { title: 'c' }] }))
     for (const [path, text] of Object.entries(FILES)) put(repo, path, text)
     put(repo, 'data/visibility.yaml', POLICY(files))
     execSync('git add -A && git commit -qm "fixture: the example org"', { cwd: repo, stdio: 'pipe' })
@@ -111,14 +114,15 @@ function leaveTraces(repo: string): void {
   const jobs = new JobStore(repo)
   jobs.save({ id: JOB, op: 'knowledge.publish', resource: 'knowledge:commons', label: 'Publish', cmd: 'x', args: [], writes: [], status: 'failed',
     created: '2026-11-18T09:30:00.000Z', started: null, ended: null, exitCode: 1, changed: [], surprises: [],
-    sentence: `Failed with exit code 1.\n.well-known/dao.json names ${WK}` } satisfies JobRecord)
-  jobs.appendLog(JOB, `read DECISIONS.md: ${DEC}\n.well-known/dao.json names ${WK}\n`)
+    sentence: `Failed with exit code 1.\n.well-known/dao.json names ${WK}\nthe budget line is ${LOG}` } satisfies JobRecord)
+  jobs.appendLog(JOB, `read DECISIONS.md: ${DEC}\n.well-known/dao.json names ${WK}\nthe budget line is ${LOG}\n`)
 }
 
 const closers: (() => Promise<void>)[] = []
 afterEach(async () => { for (const f of closers.splice(0)) await f(); vi.unstubAllEnvs() })
 
 export interface Hosted {
+  repo: string
   port: number
   routes: string[]
   ask: (path: string, cookie?: string, init?: RequestInit) => Promise<Response>
@@ -147,7 +151,7 @@ export async function hosted(repo: string): Promise<Hosted> {
     return `org_session_dev=${res.headers.getSetCookie().map(l => /^org_session_dev=([^;]*)/.exec(l)?.[1]).find(v => v !== undefined)!}`
   }
   const routes = [...new Set(server.app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path))]
-  return { port: server.port, routes, ask, steward: await cookieOf(MAIL.steward), lead: await cookieOf(LEAD.mail), member: await cookieOf(MAIL.member) }
+  return { repo, port: server.port, routes, ask, steward: await cookieOf(MAIL.steward), lead: await cookieOf(LEAD.mail), member: await cookieOf(MAIL.member) }
 }
 
 export const viewer = (id: string, ...hubRoles: string[]) => ({ kind: 'member' as const, id, hats: [], roles: hubRoles, hubRoles })

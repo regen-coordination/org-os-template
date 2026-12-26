@@ -31,13 +31,13 @@
     },
     "files": {
       "type": ["object", "null"],
-      "description": "org-os 0.7.2, opt-in: who reads which data/** file whole (GET /api/files, and the registries and map cards read from it, which a member who may not read the file is given as the public is). default: the level of every data/** path not listed. paths: a data/** path, or a folder as data/<folder>/**, and its level. A level is members, role:<Role> (steward, node-lead or network-member, the Roles table's) or hat:<hat ref>. With no files section every member reads every file.",
+      "description": "org-os 0.7.2, opt-in: who reads which data/** file whole (GET /api/files, and the registries and map cards read from it, which a member who may not read the file is given as the public is). default: the level of every data/** path not listed. paths: a data/** path, or a folder as data/<folder>/**, and its level; since 0.7.9 also DECISIONS.md, IDENTITY.md, federation.yaml, or a path or folder in .well-known/, federation/ or pages/, which default never reaches. With the section, .well-known/** is read whole only by who may read every data/** file, and federation.yaml when it is listed. A level is members, role:<Role> (steward, node-lead or network-member, the Roles table's) or hat:<hat ref>. With no files section every member reads every file.",
       "additionalProperties": false,
       "properties": {
         "default": { "type": "string", "pattern": "^(members|hat:.+|role:[a-z][a-z0-9_-]*)$" },
         "paths": {
           "type": ["object", "null"],
-          "propertyNames": { "pattern": "^data/" },
+          "propertyNames": { "pattern": "^(data/.+|\\.well-known/.+|federation/.+|pages/.+|DECISIONS\\.md|IDENTITY\\.md|federation\\.yaml)$" },
           "additionalProperties": { "type": "string", "pattern": "^(members|hat:.+|role:[a-z][a-z0-9_-]*)$" }
         }
       }

@@ -24,6 +24,7 @@
 //   fileReader(c, repo)         → (path) => whether the request's viewer may read that path (`all`: every path, ungated)
 //   viewerReader(repo, viewer)  → the same for a viewer alone, gating the person at the machine too (PR7-R98)
 //   fileLevels(repo, viewer)    → 0.7.2: the `files` section's answer alone (viewerReader asks it first)
+//   readsEveryFile(repo, viewer) → 0.7.9: whether they are given a text that may quote any file (a job's log)
 //   withheldOp(op)              → a file op as one who may not read its path is shown it: `{ op: 'file', withheld: true }`
 //   readableEntry(entry, may)   → a ledger entry with its ops and its events' ops withheld where `may` refuses
 //   mayReadWhole(repo, may, p)  → whether a file is read whole: its path, and the ledger while it holds an unread op (C2)
@@ -45,7 +46,8 @@ import { HttpError } from '../errors.ts'
 // it imports the change engine, which imports this module's importers, and the cycle would leave a class undefined.
 import type {} from '../request.ts'
 import type { Actor } from '../actor.ts'
-import { fileAdmits, fileLevel, type Viewer } from '../../lib/visibility.mjs'
+import type { JobRecord } from '../state.ts'
+import { fileLevel, filesAdmit, filesAdmitAll, filesAdmitListed, type Viewer } from '../../lib/visibility.mjs'
 import { registryFile } from '../registries.ts'
 import { readFilesConfig } from '../visibility/config.ts'
 
@@ -63,8 +65,9 @@ function gated(c: Context): boolean {
 }
 
 /** Whether a viewer may read a path; `all` when they read every path git holds (the person at the machine). `records`
- *  (0.7.2): whether they may read the records of a record op's registry (`<registry>:<id>`), by its file; absent: all. */
-export type FileReader = ((path: string) => boolean) & { all?: true; records?: (record: string) => boolean }
+ *  (0.7.2): whether they may read the records of a record op's registry (`<registry>:<id>`), by its file; absent: all.
+ *  `every` (0.7.9): false when the `files` section keeps some file from them (`readsEveryFile`). */
+export type FileReader = ((path: string) => boolean) & { all?: true; records?: (record: string) => boolean; every?: boolean }
 
 /** A reader of paths for the request's viewer. The governance is read once, when the first gated path is asked. */
 export function fileReader(c: Context, repo: string): FileReader {
@@ -108,7 +111,7 @@ export function viewerReader(repo: string, viewer: Viewer): FileReader {
     if (!readsDeciders(path)) return true
     return decider()(targetsOfPath(path, () => null) ?? ['workspace'])
   }
-  return Object.assign(read, { records: (record: string) => recordsReadable(repo, files, record) })
+  return Object.assign(read, { records: (record: string) => recordsReadable(repo, files, record), every: readsEveryFile(repo, viewer) })
 }
 
 /** Whether the records of `record`'s registry (`<registry>:<id>`, as a record op names one) are read by a viewer `files`
@@ -145,19 +148,51 @@ export function atTheMachine<V extends Viewer>(viewer: V): V { MACHINE.add(viewe
 export function isAtTheMachine(viewer: Viewer): boolean { return MACHINE.has(viewer) }
 
 /**
- * 0.7.2: whether `viewer` may read a path whole by data/visibility.yaml's `files` section (lib/visibility.mjs `fileLevel`):
- * every path when the section is absent (opt-in) or does not govern it (outside data/); else when the path's level admits
- * them (`role:<Role>` against `viewer.roles`, which hold a signed-in person's Roles-table Roles). The section is read once
- * per reader. It judges a viewer only; who is gated at all is the caller's (fileReader: the person at the machine is not).
+ * 0.7.2: whether `viewer` may read a path whole by data/visibility.yaml's `files` section (lib/visibility.mjs `filesAdmit`):
+ * every path when the section is absent (opt-in) or does not govern it (outside data/ and named by no line; 0.7.9: a
+ * generated file is governed with no line, by every data/** level); else when the path's levels admit them (`role:<Role>`
+ * against a signed-in person's Roles-table Roles). The section is read once per reader. It judges a viewer only; who is gated at all is the caller's (fileReader: the person at the machine is not).
  */
 export function fileLevels(repo: string, viewer: Viewer): (path: string) => boolean {
   if (MACHINE.has(viewer)) return () => true
   const files = readFilesConfig(repo)
   if (files === null) return () => true
-  return path => {
-    const level = fileLevel(files, path)
-    return level === null || fileAdmits(level, viewer)
-  }
+  return path => filesAdmit(files, path, viewer)
+}
+
+/** The published standards as one folder (0.7.9), the file in it the Knowledge page reads, and a path of the canon's. */
+export const STANDARDS_SAMPLE = '.well-known/x'
+export const KNOWLEDGE_MANIFEST = '.well-known/knowledge.json'
+export const CANON_SAMPLE = 'data/kb/x.yaml'
+
+/**
+ * 0.7.9: what the request's viewer is told of `.well-known/knowledge.json` on the Knowledge page, each fact at its own level,
+ * where the file whole asks for all of its sources. `own`: its did, its description and when it was written, at the canon's
+ * level, and at the file's own when a line names it or its folder. `sources`: how many sources there are, at
+ * data/sources.yaml's.
+ */
+export function knowledgeFacts(c: Context, repo: string): { own: boolean; sources: boolean } {
+  const may = fileReader(c, repo), viewer = viewerOf(c)
+  const listed = may.all === true || MACHINE.has(viewer) || filesAdmitListed(readFilesConfig(repo), KNOWLEDGE_MANIFEST, viewer)
+  return { own: listed && may(CANON_SAMPLE), sources: may('data/sources.yaml') }
+}
+
+/**
+ * 0.7.9: whether `viewer` is given a text that may quote any file (a job's log and what it says of itself, the doctor's
+ * finding): one the `files` section admits to every level it holds; everyone when there is no section. The agent layer's
+ * own rule (its deciders) is not a level of it, and is not asked here. The text is never searched for what it quotes.
+ */
+export function readsEveryFile(repo: string, viewer: Viewer): boolean {
+  return MACHINE.has(viewer) || filesAdmitAll(readFilesConfig(repo), viewer)
+}
+/** The same, for the request's viewer. */
+export const askerReadsEveryFile = (c: Context, repo: string): boolean => readsEveryFile(repo, viewerOf(c))
+
+/** Said in place of what a job printed. */
+export const JOB_KEPT = 'What this run printed and changed is shown to those who pass every level in this house\'s files rule.'
+/** A job as one who does not pass every level of the section is given it (0.7.9): its row (what it is, its state, when), not its words. */
+export function readableJob(job: JobRecord, every: boolean): JobRecord {
+  return every ? job : { ...job, cmd: null, args: [], writes: [], changed: [], surprises: [], sentence: job.sentence === null ? null : JOB_KEPT }
 }
 
 /** A sample path a row's pattern names: `memory/**` → `memory/x`, `data/*.yaml` → `data/x.yaml`. */
@@ -211,7 +246,7 @@ export function ledgerHoldsUnread(repo: string, may: FileReader): boolean {
     if (!Array.isArray(docs) || docs.some(d => d.errors.length > 0)) throw new Error('unreadable')
     values = docs.map(d => d.toJS())
   } catch {
-    return /(?:^|[\s"'/])(?:memory\/|MEMORY\.md|HEARTBEAT\.md|docs\/plans\/|docs\/agent-plans\/)/m.test(text)
+    return /(?:^|[\s"'/])(?:memory\/|MEMORY\.md|HEARTBEAT\.md|docs\/plans\/|docs\/agent-plans\/)/m.test(text) || may.every === false
   }
   const walk = (x: unknown): boolean => {
     if (Array.isArray(x)) return x.some(walk)

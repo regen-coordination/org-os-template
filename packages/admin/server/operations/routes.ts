@@ -3,6 +3,7 @@ import Ajv, { type ValidateFunction } from 'ajv'
 import { HttpError } from '../errors.ts'
 import { knownActorOf } from '../request.ts'
 import type { JobStore } from '../state.ts'
+import { askerReadsEveryFile, JOB_KEPT, readableJob } from '../workspace/reads.ts'
 import type { ResourceStore } from '../resources/index.ts'
 import type { Resource } from '../resources/types.ts'
 import { CATALOGUE, needsConfirm, type Operation } from './catalogue.ts'
@@ -117,11 +118,13 @@ export function mountOperations(app: Hono, deps: OperationDeps): void {
     return c.json(deps.executor.submit({ op, resource, planned }), 202)
   })
 
-  app.get('/api/jobs', c => c.json(deps.jobs.list(c.req.query('resource'))))
+  // 0.7.9: a job's log can quote any file, so it is given only to who reads every one; everyone else sees that it ran.
+  app.get('/api/jobs', c => { const every = askerReadsEveryFile(c, deps.repo); return c.json(deps.jobs.list(c.req.query('resource')).map(j => readableJob(j, every))) })
   app.get('/api/jobs/:id', c => {
     const job = deps.jobs.get(c.req.param('id'))
     if (!job) throw new HttpError(404, `No job "${c.req.param('id')}".`)
-    return c.json({ job, log: deps.jobs.readLog(job.id) })
+    const every = askerReadsEveryFile(c, deps.repo)
+    return c.json({ job: readableJob(job, every), log: every ? deps.jobs.readLog(job.id) : JOB_KEPT })
   })
   app.delete('/api/jobs/:id', c => {
     knownActorOf(c)

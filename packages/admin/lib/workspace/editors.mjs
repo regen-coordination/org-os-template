@@ -64,9 +64,14 @@ export const EDITORS = Object.freeze([
   row('data/*.yml', 'records', 'source'),
 ])
 
+/** What scripts/generate-all-schemas.mjs makes .well-known/ from: data/*.yaml, federation.yaml, and the Markdown under
+ *  content/projects and content/meetings. A path under one of these (a prefix ending in "/", else the exact file) is a
+ *  generated source. */
+export const GENERATED_SOURCES = Object.freeze(['data/', 'federation.yaml', 'content/projects/', 'content/meetings/'])
+
 /** `./x`, `a//b` and `a/./b` read as the plain path; a path that climbs (`..`) or is absolute matches no row.
  *  @param {string} path @returns {string | null} */
-function plain(path) {
+export function plainPath(path) {
   if (typeof path !== 'string' || path === '') return null
   const p = path.replace(/\\/g, '/').replace(/^\.\//, '')
   if (p.startsWith('/')) return null
@@ -89,7 +94,7 @@ function matches(pattern, path) {
 
 /** The table's row for `path`, or null. @param {string} path @returns {EditorRow | null} */
 export function editorRowFor(path) {
-  const p = plain(path)
+  const p = plainPath(path)
   if (p === null) return null
   return EDITORS.find(r => matches(r.pattern, p)) ?? null
 }

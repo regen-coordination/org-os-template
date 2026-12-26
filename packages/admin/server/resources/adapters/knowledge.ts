@@ -5,7 +5,7 @@
  *  The canon's entries are not resources: they are a collection, drawn by their own page. That keeps the organization
  *  board from filling with one node per entry. */
 import { kmsPresence } from '../../knowledge/kms.ts'
-import { readKnowledge } from '../../knowledge/read.ts'
+import { readKnowledge, TOLD_NOTHING } from '../../knowledge/read.ts'
 import type { Adapter, Resource } from '../types.ts'
 
 const ME = { name: 'knowledge', board: 'organization' as const, title: 'Knowledge commons' }
@@ -23,7 +23,8 @@ export const knowledge: Adapter = {
     const presence = kmsPresence(ctx.repo)
     // Not this instance's source at all: the quiet card, which asks nothing of the person (graph.ts's `quiet`).
     if (!presence.ok) return { absent: presence.reason }
-    const view = await readKnowledge(ctx.repo, { now: ctx.now().toISOString() })
+    // The map is drawn once for every viewer, so without `.well-known/knowledge.json`, which some may not read (0.7.9).
+    const view = await readKnowledge(ctx.repo, { now: ctx.now().toISOString(), ...TOLD_NOTHING })
     if (!view.configured) return { absent: view.reason ?? 'the commons cannot be read here' }
     // The commons is one place: one row for it, so the sidebar lists the collection whether or not anything waits.
     const nodes: Resource[] = [{

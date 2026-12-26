@@ -7,7 +7,8 @@
 
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { readFilesPolicy, readFullPolicy, stricterOf, type FilesPolicy, type VisibilityPolicy } from '../../lib/visibility.mjs'
+import { heldByName } from '../../lib/data-validate.mjs'
+import { filesUnmatched, readFilesPolicy, readFullPolicy, stricterOf, type FilesPolicy, type VisibilityPolicy } from '../../lib/visibility.mjs'
 import { deepFreeze, readCacheFor } from '../hosted/readCache.ts'
 
 export type { FilesPolicy, VisibilityPolicy }
@@ -63,4 +64,10 @@ export function readFilesConfig(repo: string): FilesPolicy | null {
     // files for that request rather than opening them (review I8).
     return (err as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : CLOSED
   }
+}
+
+/** 0.7.9: what is said of each listed path that keeps no file here (lib/visibility.mjs `filesUnmatched`), at the house's
+ *  start and to a Steward by GET /api/visibility: the path in quotes, so a space in it shows, and why. */
+export function filesUnmatchedSaid(repo: string): string[] {
+  return filesUnmatched(readFilesConfig(repo), heldByName(repo)).map(({ key, message }) => `${JSON.stringify(key)}: ${message}.`)
 }

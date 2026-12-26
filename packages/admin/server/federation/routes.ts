@@ -250,9 +250,9 @@ export function mountFederation(app: Hono, deps: FederationDeps): void {
     return withLock(async () => {
       const actor = knownActorOf(c)
       // A standing decision switches on acceptance on arrival (intake's `open`): it must be one this instance has decided,
-      // in the Decided list's ratified group (a superseded one aside), never a free word.
+      // in the Decided list's ratified group (a superseded one aside), never a free word. The list is the asker's own (0.7.9).
       if (edit.policy === 'open' && typeof edit.decision === 'string') {
-        const decided = governanceView(repo).decisions.some(d => d.id === edit.decision && d.group === 'ratified' && d.status.toLowerCase() !== 'superseded')
+        const decided = governanceView(repo, fileReader(c, repo)).decisions.some(d => d.id === edit.decision && d.group === 'ratified' && d.status.toLowerCase() !== 'superseded')
         if (!decided) throw new HttpError(400, `"${edit.decision}" isn't a decision this instance has decided. Pick one from the Decided list.`)
       }
       const { text, base } = fedNow(repo, actor.id)

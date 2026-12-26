@@ -118,7 +118,8 @@ export default function Commons() {
           `${entries} ${entries === 1 ? 'entry' : 'entries'}`,
           `${kinds.length} ${kinds.length === 1 ? 'kind' : 'kinds'}`,
           ...(asPublic ? [] : [
-            `${v.counts.sources} ${v.counts.sources === 1 ? 'source' : 'sources'}`,
+            // Null: the count is not told to this reader (0.7.9), so the head leaves it out.
+            ...(v.counts.sources === null ? [] : [`${v.counts.sources} ${v.counts.sources === 1 ? 'source' : 'sources'}`]),
             `${v.counts.peers} ${v.counts.peers === 1 ? 'peer' : 'peers'}`,
           ]),
         ]}

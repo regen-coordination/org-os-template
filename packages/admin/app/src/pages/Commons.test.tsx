@@ -26,6 +26,20 @@ describe('the commons', () => {
     expect(screen.getAllByText('Moves on: a run.').length).toBeGreaterThan(0)
   })
 
+  it('gives the count of sources in its head, and leaves it out when it is not told', async () => {
+    fetchRoutes(routes())
+    const { unmount } = renderAt(<Commons />, '/c/knowledge')
+    await screen.findByRole('heading', { level: 1 })
+    expect(document.querySelector('.knowledge-page')!.textContent).toMatch(/\d kinds.*1 source.*1 peer/)
+    unmount()
+    const v = knowledgeView()
+    fetchRoutes(routes({ 'GET /api/knowledge': { ...v, counts: { ...v.counts, sources: null } } }))
+    renderAt(<Commons />, '/c/knowledge')
+    await screen.findByRole('heading', { level: 1 })
+    expect(document.querySelector('.knowledge-page')!.textContent).toMatch(/\d kinds.*1 peer/)
+    expect(document.querySelector('.knowledge-page')!.textContent).not.toMatch(/null|\d+ sources?\b/)
+  })
+
   it('puts each row’s reason on the row, in the data’s words', async () => {
     fetchRoutes(routes())
     renderAt(<Commons />, '/c/knowledge')

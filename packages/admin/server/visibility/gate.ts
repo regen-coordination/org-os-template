@@ -24,7 +24,7 @@ import { readLedger } from '../proposals/ledger.ts'
 import { fileLevels, readableEntry, readsDeciders, viewerReader, type FileReader } from '../workspace/reads.ts'
 import { listViews, type ProposalView } from '../proposals/view.ts'
 import { readResources } from '../resources/index.ts'
-import { staleAttention } from '../resources/attention.ts'
+import { DOCTOR_WORDS, moduleAttention, staleAttention } from '../resources/attention.ts'
 import { orgName } from '../resources/util.ts'
 import type { Edge, Graph, Resource } from '../resources/types.ts'
 import type { GovernanceView, StageOp } from '../changes/types.ts'
@@ -391,7 +391,7 @@ export function gateGraph(viewer: Viewer, graph: Graph, levels: Levels, chain: (
   may: FileReader = viewerReader(levels.repo, viewer), files: (path: string) => boolean = fileLevels(levels.repo, viewer)): { nodes: Gated<Resource>[]; edges: Edge[] } {
   // 0.7.1 D6 fix round 1 (I2, M1): a card whose record is in the agent layer (crew's seats, memory/crew/<id>.md) is kept
   // from one who may not read it, with its edges; a proposal stale only there is not said stale to them.
-  const cards = graph.nodes.flatMap(n => agentLayerCard(n, may))
+  const cards = graph.nodes.flatMap(n => agentLayerCard(n, may)).map(n => keptFileCard(n, files, may.every !== false))
   // 0.7.2: a member is given a card read from a file the `files` section keeps from them as the public is given it.
   const asPublic = (n: Resource) => viewer.kind === 'member' && typeof n.source?.path === 'string' && !files(n.source.path)
   const records = new Map<string, Record<string, unknown> | null>()
@@ -432,6 +432,19 @@ function agentLayerCard(n: Resource, may: FileReader): Resource[] {
   const left = Array.isArray(stale) ? stale.length : 0
   const attention = left > 0 ? staleAttention(left) : agentAttention !== undefined ? agentAttention as Resource['attention'] : n.attention
   return [{ ...n, facts: { ...rest, stale }, attention }]
+}
+
+/** 0.7.9: a card without what it says of a file the `files` section keeps from its reader: a module's failing check on that
+ *  path, and, unless they pass every level of that section, the doctor's finding (it can quote any file; how many it found
+ *  stays). */
+function keptFileCard(n: Resource, files: (path: string) => boolean, every: boolean): Resource {
+  const failing = n.kind === 'module' && Array.isArray(n.facts?.failing) ? n.facts.failing as string[] : null
+  if (failing) {
+    const left = failing.filter(f => files(f.replace(/ (?:missing|is outside the repository)$/, '')))
+    return left.length === failing.length ? n : { ...n, facts: { ...n.facts, failing: left }, attention: moduleAttention(left) }
+  }
+  const at = every || !n.attention ? -1 : n.attention.text.indexOf(`${DOCTOR_WORDS}: `)
+  return at < 0 ? n : { ...n, attention: { ...n.attention!, text: `${n.attention!.text.slice(0, at)}${DOCTOR_WORDS}.` } }
 }
 
 // ── registries ──────────────────────────────────────────────────────────────────────────────────────

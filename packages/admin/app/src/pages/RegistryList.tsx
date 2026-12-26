@@ -12,7 +12,8 @@ import { Section } from '../design/Section.tsx'
 import { Note, NoteBlock } from '../design/Note.tsx'
 import { ButtonLink } from '../design/Button.tsx'
 import { TableView, type Column } from '../elements/views/TableView.tsx'
-import { useCanWrite } from '../viewAs/ViewAs.tsx'
+import { useCanWrite, useViewer } from '../viewAs/ViewAs.tsx'
+import { useVisibilityView } from '../session/houseSource.ts'
 import { editorOf } from '../editors.ts'
 import { filesHref } from '../workspace/files.ts' // DAO-OS L6 Task 19: the source editor
 import { Skeleton } from '../design/Skeleton.tsx'
@@ -36,6 +37,14 @@ export const EDIT_SOURCE = 'Edit in the source editor'
 function UnknownRegistry({ registry }: { registry: string }) {
   return <NoteBlock heading title={`No registry called “${registry}” here.`} line="All records lists every registry you may read."
     action={<Link href="/all">All records</Link>} />
+}
+
+/** On data/visibility.yaml's page (0.7.9): each path its `files` section lists that keeps no file here, as GET /api/visibility
+ *  says them to a Steward; nothing for anyone else, or while previewing. */
+function UnmatchedPaths() {
+  const { previewing } = useViewer()
+  const problems = useVisibilityView()?.problems ?? []
+  return previewing ? null : <>{problems.map(p => <Note key={p} state="error">{p}</Note>)}</>
 }
 
 /** A registry read straight from its file (§14.1, "RegistryList → table view"): entries of a collection in a table
@@ -70,6 +79,7 @@ export default function RegistryList({ registry, title, empty, section, bare = f
             {canWrite && editorOf({ registry })?.path === 'source' && <ButtonLink href={filesHref(docFile)}>{EDIT_SOURCE}</ButtonLink>}
           </PageHead>
         )}
+        {registry === 'visibility' && !bare && <UnmatchedPaths />}
         <Section label="Source" note={docFile}><pre className="mono-well" aria-label={docFile}>{stringify(reg.data.document ?? {})}</pre></Section>
       </>
     )

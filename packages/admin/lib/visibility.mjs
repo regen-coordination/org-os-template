@@ -1,10 +1,11 @@
 // packages/admin/lib/visibility.mjs
 //
 // Visibility in git (DAO-OS L8 spec §3, L5 spec §9.1-9.3): is this record, or this field, public?
-// Pure: no node:* and no npm import (only ./hats.mjs, itself pure), so the server, the root scripts and the
-// builders can all read it. L5 extends this module (hat and role levels, after L8's functions); L8's names are
+// Pure: no node:* and no npm import (only ./hats.mjs and ./workspace/editors.mjs, themselves pure), so the server, the
+// root scripts and the builders can all read it. L5 extends this module (hat and role levels, after L8's functions); L8's names are
 // the seam and do not change.
 import { adminOf, hatRef, inTree, parseHatRef, parseTreeRef } from './hats.mjs'
+import { editorRowFor, GENERATED_SOURCES, plainPath } from './workspace/editors.mjs'
 
 /** @typedef {string} Level 'public' | 'members' | `hat:${string}` | `role:${string}` */
 /** @typedef {{ default: 'public'|'members', fields: Record<string, Level> }} CollectionPolicy */
@@ -253,6 +254,13 @@ export function readFullPolicy(doc) {
 // path, else the longest `<folder>/**` that holds it), else `files.default`. A level is a token as above; `role:<id>` names
 // a Roles-table Role (FILE_ROLES), held by a person signed in by emailed link. `public` reads as members: a file is a
 // members' read. A token that cannot be read admits nobody, so a typo closes a file and never opens one.
+//
+// 0.7.9: `paths` also names, by itself or by its folder, a governed file outside data/ that every member reads (DECISIONS.md,
+// .well-known/**, IDENTITY.md, federation.yaml, federation/**, pages/**). `files.default` stays data/**'s alone, so nothing
+// outside data/ closes unless it is named. One exception needs no line: .well-known/** is generated from data/**, so it is
+// read by whoever the section admits to every data/** level, to the level each file outside data/ it is also made from is
+// listed at (GENERATED_SOURCES), and to its own when it has one; a generated file whose sources are known (MADE_FROM) by
+// whoever it admits to those.
 
 /** The Roles a `files` level may name: the Roles table's (server/private/store.ts ROLES; a test keeps the two equal). */
 export const FILE_ROLES = Object.freeze(['steward', 'node-lead', 'network-member'])
@@ -304,22 +312,26 @@ export function fileAdmits(l, v) {
   return v.kind === 'member' && ROLE_ID.test(l.role) && (v.hubRoles ?? []).includes(l.role)
 }
 
+/** Whether everyone level `b` admits is admitted by level `a`, as a `files` level is judged. @param {ParsedLevel} b @param {ParsedLevel} a */
+const fileWithin = (b, a) => (a.level === 'role' && b.level === 'role' ? a.role === b.role : narrowerOrEqual(b, a))
+
 /**
- * Whether the `files` section of `now` lets anyone read a data/** file whole that `was` did not (review I7: §11.2's
- * publication): a section removed, or any path's level (each listed key, each folder's own path, an unlisted one) that is
- * not within the one before. A section added never loosens. @param {unknown} wasDoc @param {unknown} nowDoc @returns {boolean}
+ * Whether the `files` section of `now` lets anyone read a file whole that `was` did not (review I7: §11.2's publication): a
+ * section removed, or any path's levels (each listed key, each folder's own path, an unlisted one, and 0.7.9 the generated
+ * folder's) that are not within the ones before: a level outside data/ removed or widened too. A section, or a level outside
+ * data/, added never loosens. @param {unknown} wasDoc @param {unknown} nowDoc @returns {boolean}
  */
 export function filesLoosen(wasDoc, nowDoc) {
   const was = readFilesPolicy(wasDoc)
   const now = readFilesPolicy(nowDoc)
   if (was === null) return false
   if (now === null) return true
-  const sample = (/** @type {string} */ key) => (key.endsWith('/**') ? `${key.slice(0, -2)}x.yaml` : key)
-  const paths = new Set(['data/\u0000unlisted.yaml', ...[...Object.keys(was.paths), ...Object.keys(now.paths)].map(sample)])
+  // A folder's own path is one no file can have, so no listed path stands in for it.
+  const sample = (/** @type {string} */ key) => (key.endsWith('/**') ? `${key.slice(0, -2)}\u0000unlisted.yaml` : key)
+  const paths = new Set(['data/\u0000unlisted.yaml', `${GENERATED}\u0000unlisted.json`, ...Object.keys(MADE_FROM), ...[...Object.keys(was.paths), ...Object.keys(now.paths)].map(sample)])
   for (const path of paths) {
-    const a = fileLevel(was, path), b = fileLevel(now, path)
-    if (a === null || b === null) continue
-    if (!(a.level === 'role' && b.level === 'role' ? a.role === b.role : narrowerOrEqual(b, a))) return true
+    const after = fileLevelsOf(now, path)
+    if (fileLevelsOf(was, path).some(a => !after.some(b => fileWithin(b, a)))) return true
   }
   return false
 }
@@ -330,12 +342,22 @@ function fileToken(token) {
   return parseLevel(token) ?? NOBODY
 }
 
+/** The folder generated from data/** (`npm run generate:schemas`). */
+const GENERATED = '.well-known/'
+
 /**
- * The level a data/** path is read whole at, or null when no `files` section governs it (no section, or a path outside
- * data/). @param {FilesPolicy | null} files @param {string} path @returns {ParsedLevel | null}
+ * The generated files whose sources are known: each is read at its sources' levels, where any other generated file is read
+ * at every data/** level and at its other sources'. knowledge.json is written from the two data files (lib/standards/extras.mjs); the canon is
+ * listed because the Knowledge page reads the file as the canon's own. What that page takes from it is judged fact by fact
+ * (server/workspace/reads.ts `knowledgeFacts`).
+ * @type {Readonly<Record<string, readonly string[]>>}
  */
-export function fileLevel(files, path) {
-  if (files === null || typeof path !== 'string' || !path.startsWith('data/')) return null
+const MADE_FROM = Object.freeze({
+  '.well-known/knowledge.json': Object.freeze(['data/kb/x.yaml', 'data/knowledge-manifest.yaml', 'data/sources.yaml']),
+})
+
+/** The level of a data/** path. @param {FilesPolicy} files @param {string} path @returns {ParsedLevel} */
+function dataLevel(files, path) {
   // 0.7.2 round 3 (review 5): the canon is one collection (`knowledge`) read across its files, so every path in it is read at
   // the canon's level (`data/kb/**`, else the default). A key inside it is refused by the check; one written by hand all
   // the same narrows the whole canon, never opens it (0.7.3, review of round 3, M-b): the canon reads at the narrowest of
@@ -355,10 +377,164 @@ export function fileLevel(files, path) {
   return fileToken(key === null ? files.default : files.paths[key])
 }
 
+/** The level a path outside data/ is listed at, or null: not listed, or a path with a rule of its own (the agent layer's
+ *  deciders; none), which a line written by hand all the same never changes. @param {FilesPolicy} files @param {string} path */
+function listedLevel(files, path) {
+  const row = editorRowFor(path)
+  if (row === null || row.read === 'deciders') return null
+  const key = fileKey(files, path)
+  return key === null ? null : fileToken(files.paths[key])
+}
+
+/**
+ * Every level a viewer must be admitted to to read `path` whole; none: every member reads it (no `files` section, or a path
+ * outside data/ no line names). A data/** path has one. A path outside data/ has the one it is listed at. A generated one
+ * (0.7.9) is never more open than what it is made from: it has its sources' levels when they are known (MADE_FROM), else
+ * every data/** level (the default and each listed path) and the level each source outside data/ is listed at; and its own when listed. Levels are not all ordered (two Roles, a Role and a hat), so they are asked each, never reduced to one.
+ * @param {FilesPolicy | null} files @param {string} asked @returns {ParsedLevel[]}
+ */
+export function fileLevelsOf(files, asked) {
+  if (files === null || typeof asked !== 'string') return []
+  // As the table of governed files reads it: `./x`, `a//b` and `a\\b` are the plain path.
+  const path = plainPath(asked) ?? asked
+  if (path.startsWith('data/')) return [dataLevel(files, path)]
+  const listed = listedLevel(files, path)
+  const own = listed === null ? [] : [listed]
+  if (!path.startsWith(GENERATED)) return own
+  if (Object.hasOwn(MADE_FROM, path)) return [...MADE_FROM[path].map(source => dataLevel(files, source)), ...own]
+  return [...dataLevels(files), ...sourceLevels(files), ...own]
+}
+
+/** Every data/** level of a section: the default, and each listed path's. @param {FilesPolicy} files @returns {ParsedLevel[]} */
+const dataLevels = files => [fileToken(files.default), ...Object.keys(files.paths).filter(key => key.startsWith('data/')).map(key => fileToken(files.paths[key]))]
+
+/** The level each file outside data/ that .well-known/** is made from is listed at (GENERATED_SOURCES: federation.yaml, and
+ *  whatever is listed in a folder of them); one not listed has none. @param {FilesPolicy} files @returns {ParsedLevel[]} */
+const sourceLevels = files => GENERATED_SOURCES.filter(source => source !== 'data/').flatMap(source =>
+  (source.endsWith('/') ? [`${source}x`, ...Object.keys(files.paths).filter(key => key.startsWith(source))] : [source])
+    .map(path => listedLevel(files, path)).filter(l => l !== null))
+
+/** Whether the section admits `viewer` to every level it holds, inside data/ and out (0.7.9): who is given a text that may
+ *  quote any file (a job's log, the doctor's finding). True with no section. @param {FilesPolicy | null} files @param {Viewer} viewer */
+export function filesAdmitAll(files, viewer) {
+  return files === null || [fileToken(files.default), ...Object.values(files.paths).map(fileToken)].every(l => fileAdmits(l, viewer))
+}
+
+/** Whether the line that names `path`, a file outside data/, or its folder admits `viewer`; true when none does (0.7.9).
+ *  @param {FilesPolicy | null} files @param {string} path @param {Viewer} viewer @returns {boolean} */
+export function filesAdmitListed(files, path, viewer) {
+  const listed = files === null ? null : listedLevel(files, path)
+  return listed === null || fileAdmits(listed, viewer)
+}
+
+/** Whether the `files` section lets `viewer` read `path` whole: the one answer every reader takes.
+ *  @param {FilesPolicy | null} files @param {string} path @param {Viewer} viewer @returns {boolean} */
+export function filesAdmit(files, path, viewer) {
+  return fileLevelsOf(files, path).every(l => fileAdmits(l, viewer))
+}
+
+/**
+ * The one level `path` is read whole at, or null when none governs it; nobody's when it has several (a generated file:
+ * `filesAdmit` answers for those). @param {FilesPolicy | null} files @param {string} path @returns {ParsedLevel | null}
+ */
+export function fileLevel(files, path) {
+  const levels = fileLevelsOf(files, path)
+  return levels.length > 1 ? NOBODY : levels[0] ?? null
+}
+
+const DECISIONS = 'DECISIONS.md'
+
+/** Someone who ratifies, as far as it is known: the hats they wear and their Roles-table Roles; null, not known.
+ *  @typedef {{ hats: readonly string[] | null, hubRoles: readonly string[] | null }} Ratifier */
+
+/**
+ * What to warn of when the level DECISIONS.md is listed at admits none of `ratifiers` (0.7.9): they would write a file they
+ * cannot read. Null when it admits one, when one of them is not known well enough to say, or when it is not listed.
+ * @param {FilesPolicy | null} files @param {readonly Ratifier[]} ratifiers @returns {{ path: string, message: string } | null}
+ */
+export function decisionsUnread(files, ratifiers) {
+  const level = fileLevel(files, DECISIONS)
+  // A level that cannot be read is the check's error, said there.
+  if (files === null || level === null || level === NOBODY || level.level === 'members' || ratifiers.length === 0) return null
+  const kept = (/** @type {Ratifier} */ r) => {
+    const known = level.level === 'role' ? r.hubRoles : r.hats
+    return known !== null && !fileAdmits(level, { kind: 'member', id: '', hats: [...(r.hats ?? [])], roles: [], hubRoles: [...(r.hubRoles ?? [])] })
+  }
+  if (!ratifiers.every(kept)) return null
+  return { path: `visibility.files.paths.${fileKey(files, DECISIONS)}`, message: `${formatLevel(level)} admits nobody who ratifies, so no one who writes ${DECISIONS} could read it here` }
+}
+
+/**
+ * What to warn of when the section keeps .well-known/** from the Role its default names, or from every Role (0.7.9): a level
+ * one path is listed at is one more to pass, so a Role left out of it reads none of the folder. Null: nothing to say. A
+ * default of `members`, or a hat, names no Role. @param {FilesPolicy} files @returns {string | null}
+ */
+function generatedUnread(files) {
+  const level = fileToken(files.default)
+  if (level === NOBODY) return null // the check's error already
+  const reads = (/** @type {string[]} */ hubRoles, /** @type {string[]} */ hats) => filesAdmit(files, `${GENERATED}x`, { kind: 'member', id: '', hats, roles: [], hubRoles })
+  if (level.level === 'role') return reads([level.role], []) ? null : `${GENERATED}** is read by who may read every file it is made from, and one is at a level role:${level.role} alone does not hold, so no ${level.role} reads it by that Role alone`
+  const hats = [fileToken(files.default), ...Object.values(files.paths).map(fileToken)].flatMap(l => (l.level === 'hat' ? [l.hat] : []))
+  return FILE_ROLES.some(role => reads([role], [])) || reads([], hats) ? null : `${GENERATED}** is read by who may read every file it is made from, and no one Role passes every level there, so nobody reads it by one Role alone`
+}
+
+/** What is wrong with a `files.paths` key outside data/, or null: it names, as the table of governed files does, a file or a
+ *  `<folder>/**` every member reads. @param {string} key @returns {string | null} */
+function outsideKeyProblem(key) {
+  const path = key.endsWith('/**') ? `${key.slice(0, -2)}x` : key
+  const row = path.split('/').some(s => s === '' || s === '.' || s === '..') || /[*\\]/.test(path) ? null : editorRowFor(path)
+  if (row === null) return 'only a governed file is listed here: a path under data/, DECISIONS.md, IDENTITY.md, federation.yaml, or one in .well-known/, federation/ or pages/ (a folder as <folder>/**)'
+  if (row.read === 'deciders') return 'this is read by those who decide it, by the workspace rule: a path has one rule, so it is not listed here'
+  return null
+}
+
+const CLIMBS = 'a path that climbs governs nothing: name the file itself'
+const NOT_AT = 'no file can be at this path as it is written, so this line keeps none: '
+
+/** Why no file under data/ can be at the listed path `key` as it is written, or null: the rule compares it as text with a
+ *  file's plain path. @param {string} key @returns {string | null} */
+function dataKeyProblem(key) {
+  const folder = key.endsWith('/**')
+  const names = (folder ? key.slice(0, -3) : key).split('/')
+  if (names.some(n => n.includes('*'))) return `${NOT_AT}a * is written only for a whole folder, as data/notes/**`
+  if (names.some(n => n !== n.trim())) return `${NOT_AT}a name in it begins or ends with a space`
+  if (key.includes('\\')) return `${NOT_AT}folders are separated by /`
+  if (names.some(n => n === '' || n === '.')) return `${NOT_AT}write it as the file's own path, as data/finances.yaml, or a folder as data/notes/**`
+  if (!folder && !/\.[^.]+$/.test(names[names.length - 1])) return `${NOT_AT}a file is named with its extension, as data/finances.yaml`
+  return null
+}
+
+/**
+ * The listed paths that keep no file (0.7.9), each with why: one under data/ that no file can be at as it is written, and
+ * one outside it that is no path to list (`refused`: the check's error, in its words) or, in a governed folder, where the
+ * repository holds nothing by that name. The file it was meant for is read as if it were not listed, so the running Hub
+ * says each. @param {FilesPolicy | null} files
+ * @param {(path: string) => boolean} [here] whether the repository holds a file or folder by exactly this name; absent: not asked
+ * @returns {{ key: string, message: string, refused?: true }[]}
+ */
+export function filesUnmatched(files, here) {
+  return Object.keys(files?.paths ?? {}).flatMap(key => {
+    if (key.startsWith('data/')) {
+      if (key.split('/').includes('..')) return [{ key, message: CLIMBS, refused: true }]
+      // The check refuses these two as well, and they do keep something: a name with two dots, and a path inside the canon,
+      // which narrows the whole of it.
+      const why = key.includes('..') || (key.startsWith(`${CANON}/`) && key !== `${CANON}/**`) ? null : dataKeyProblem(key)
+      return why === null ? [] : [{ key, message: why }]
+    }
+    const refused = outsideKeyProblem(key)
+    if (refused !== null) return [{ key, message: refused, refused: true }]
+    if (!here) return []
+    const folder = key.endsWith('/**'), path = folder ? key.slice(0, -3) : key
+    // A governed file or folder named as the table names it may come later; a name inside a folder is said when absent.
+    if (editorRowFor(folder ? `${path}/x` : path)?.pattern === key || here(path)) return []
+    return [{ key, message: `no such ${folder ? 'folder' : 'file'} here, so this line keeps none: check how it is written` }]
+  })
+}
+
 /**
  * The `files` section's own checks (checkVisibilityPolicy): errors for a section that is not a mapping, a level that is
- * not one (`public` included: a file is a members' read), a `role:` that is no Roles-table Role, a path outside data/, and
- * a listed path below `role:steward` whose collection has field levels (a file is read whole, so listing it would hand
+ * not one (`public` included: a file is a members' read), a `role:` that is no Roles-table Role, a path outside data/ that
+ * is no governed file every member reads (0.7.9: `outsideKeyProblem`), and a listed path below `role:steward` whose collection has field levels (a file is read whole, so listing it would hand
  * every field to that Role).
  * @param {Record<string, unknown>} top
  * @param {(path: string, message: string) => void} err
@@ -381,10 +557,12 @@ function checkFiles(top, err, checkStrict, fileOf = {}) {
     return l
   }
   level('visibility.files.default', raw.default)
-  if (raw.paths !== undefined && raw.paths !== null && !isObj(raw.paths)) err('visibility.files.paths', 'not a mapping of data/** paths to levels')
+  if (raw.paths !== undefined && raw.paths !== null && !isObj(raw.paths)) err('visibility.files.paths', 'not a mapping of paths to levels')
   for (const [path, token] of Object.entries(isObj(raw.paths) ? raw.paths : {})) {
     const at = `visibility.files.paths.${path}`
-    if (!path.startsWith('data/') || path.includes('..')) { err(at, 'only a path under data/ is governed here'); continue }
+    const outside = path.startsWith('data/') ? null : outsideKeyProblem(path)
+    if (outside !== null) { err(at, outside); continue }
+    if (path.includes('..')) { err(at, CLIMBS); continue }
     if (path.startsWith(`${CANON}/`) && path !== `${CANON}/**`) { err(at, `the canon is read as one: list ${CANON}/** instead`); continue }
     level(at, token)
   }
@@ -597,10 +775,12 @@ const NO_TREE = 'no membership tree is named, so a hat level admits nobody; use 
  * message). Then L5's own checks on the raw document. Errors: a collection level stricter than members
  * (COLLECTION_IN_GIT); a `hat:` token L8 reads but that is no hat ref; a role that does not exist; a hat outside the
  * membership tree; `defaults.contact` that is not a hat or role; a field a deployed System requires kept above members
- * (PF-R227). Warnings: a collection that is no registry; a hat level with no membership tree.
+ * (PF-R227). Warnings: a collection that is no registry; a hat level with no membership tree; a level on
+ * DECISIONS.md that admits nobody who ratifies; a listed path that keeps no file (`filesUnmatched`); levels that keep .well-known/** from the Role the default names, or from every Role.
  * @param {unknown} doc
- * @param {{ registries: readonly string[], roles: readonly string[], tree: string | null, files?: Readonly<Record<string, string>> }} ctx
- *   `files`: the file each collection is read from, when it is not data/<name>.yaml (0.7.3)
+ * @param {{ registries: readonly string[], roles: readonly string[], tree: string | null, files?: Readonly<Record<string, string>>, ratifiers?: readonly Ratifier[], here?: (path: string) => boolean }} ctx
+ *   `files`: the file each collection is read from, when it is not data/<name>.yaml (0.7.3); `ratifiers`: who ratifies, for
+ *   the warning on DECISIONS.md's level (0.7.9; absent: not asked); `here`: `filesUnmatched`'s
  * @returns {VisibilityProblem[]}
  */
 export function checkVisibilityPolicy(doc, ctx) {
@@ -653,6 +833,12 @@ export function checkVisibilityPolicy(doc, ctx) {
   }
 
   checkFiles(top, err, checkStrict, ctx.files)
+  const files = readFilesPolicy(top)
+  const unread = ctx.ratifiers ? decisionsUnread(files, ctx.ratifiers) : null
+  if (unread) warn(unread.path, unread.message)
+  for (const { key, message, refused } of filesUnmatched(files, ctx.here)) if (!refused) warn(`visibility.files.paths.${key}`, message)
+  const generated = files === null ? null : generatedUnread(files)
+  if (generated) warn('visibility.files', generated)
 
   const defs = top.defaults
   if (isObj(defs)) {

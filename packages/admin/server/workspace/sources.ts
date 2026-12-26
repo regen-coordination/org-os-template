@@ -301,7 +301,9 @@ export async function sourcesFor(repo: string, viewer: Viewer, deps: { reader: S
   // The other governed files: what a rule governs, less the collections' own files and the pages.
   const gitNames = new Set(registriesOf(repo).map(d => d.name))
   const ownFiles = collections.flatMap(c => (gitNames.has(c.name) ? [collectionFile(repo, c.name)] : [])).filter((f): f is string => f !== null)
-  const others = (await trackedFiles(repo)).filter(p => editorRowFor(p) !== null && !p.startsWith('pages/') && !ownFiles.some(f => inFiles(f, p)))
+  // 0.7.9: one outside data/ the `files` section keeps from the viewer is not counted.
+  const files = fileLevels(repo, viewer)
+  const others = (await trackedFiles(repo)).filter(p => editorRowFor(p) !== null && !p.startsWith('pages/') && !ownFiles.some(f => inFiles(f, p)) && (p.startsWith('data/') || files(p)))
 
   const last = await lastCommit(repo, '.')
   const instance: Source = {

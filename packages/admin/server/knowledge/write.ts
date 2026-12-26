@@ -20,7 +20,7 @@ import { actorTrailer, commitIdent, isKnown, type Actor, type KnownActor } from 
 import { effectiveRule, hatsActedUnder, readRuleContext, ruleIds } from '../governance/effective.ts'
 import { classOf, publishes } from '../../lib/change-classes.mjs'
 import { targetsOfPath } from '../../lib/workspace/targets.mjs'
-import { readEntry } from './read.ts'
+import { readEntry, type ManifestRead } from './read.ts'
 import type { PreparedEdit } from './types.ts'
 
 export { applyToText, checkFields, type EditRequest, type FieldValue } from './canon-text.ts'
@@ -86,7 +86,7 @@ function changesOf(before: Record<string, unknown>, fields: Record<string, Field
 
 /** Prepare an edit. Nothing is written: `applyEdit` is the only writer, and the base it needs is in this answer, with
  *  what the rules will say of it for `actor` (a reader: not direct). */
-export async function prepareEdit(repo: string, type: string, slug: string, request: EditRequest, opts: { now?: string } = {},
+export async function prepareEdit(repo: string, type: string, slug: string, request: EditRequest, opts: { now?: string } & ManifestRead = {},
   actor: Actor = { unknown: '' }): Promise<PreparedEdit> {
   const fields = checkFields(asObject(request.fields))
   await readEntry(repo, type, slug, opts) // the entry must be the canon's, and this says so in the app's own words

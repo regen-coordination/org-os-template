@@ -61,8 +61,14 @@ function yamlDecisions(g: Record<string, unknown> | null): DecisionRow[] {
   return [...rows(g?.decisions, false), ...rows(g?.open_decisions, true)]
 }
 
-/** GET /api/governance. It reads governance.yaml through F1's lenient reader and DECISIONS.md, and never writes. */
-export function governanceView(repo: string): GovernanceView {
+/** Who reads DECISIONS.md: `may` (workspace/reads.ts `fileReader`), asked before the file is (0.7.9). Absent: everyone. */
+type May = (path: string) => boolean
+const DECISIONS_FILE = 'DECISIONS.md'
+const decisionsText = (repo: string, may: May): string | null => (may(DECISIONS_FILE) ? readText(join(repo, DECISIONS_FILE)) : null)
+
+/** GET /api/governance. It reads governance.yaml through F1's lenient reader and DECISIONS.md, and never writes. A reader
+ *  DECISIONS.md is kept from is given no row of it. */
+export function governanceView(repo: string, may: May = () => true): GovernanceView {
   const ctx = readRuleContext(repo, ANYONE)
   const g = ctx.governance
   // A model the file does not state is the solo default, not a declared model.
@@ -80,7 +86,7 @@ export function governanceView(repo: string): GovernanceView {
         `Name the model the org uses, or give the members who are not people their kind.`)
     }
   }
-  const md = readText(join(repo, 'DECISIONS.md'))
+  const md = decisionsText(repo, may)
   const fromMd: DecisionRow[] = md ? parseDecisions(md).map(s => ({
     date: s.date, id: s.id, title: s.title, status: s.status, group: groupOf(s.status), where: 'DECISIONS.md', anchor: s.anchor,
   })) : []
@@ -91,9 +97,9 @@ export function governanceView(repo: string): GovernanceView {
   return { model, description: g ? str(g.description) : null, rules: rulesInForce(ctx), decisions, problems: [...new Set(problems)] }
 }
 
-/** A DECISIONS.md section's text by its anchor, or null. */
-export function decisionMarkdown(repo: string, anchor: string): string | null {
-  const md = readText(join(repo, 'DECISIONS.md'))
+/** A DECISIONS.md section's text by its anchor, or null: none there, or a file kept from the reader. */
+export function decisionMarkdown(repo: string, anchor: string, may: May = () => true): string | null {
+  const md = decisionsText(repo, may)
   if (!md) return null
   const section = parseDecisions(md).find(s => s.anchor === anchor)
   return section ? sectionText(md, section) : null
