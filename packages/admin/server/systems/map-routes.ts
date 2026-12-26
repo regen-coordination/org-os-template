@@ -4,6 +4,7 @@ import type { Hono } from 'hono'
 import { parse } from 'yaml'
 import type { FetchLike } from './driver.ts'
 import { manifestImports } from '../../lib/systems-recognise.mjs'
+import { fileReader } from '../workspace/reads.ts'
 
 export interface MapDeps { repo: string; fetch: FetchLike }
 
@@ -13,8 +14,10 @@ export function mountSystemsMap(app: Hono, { repo, fetch }: MapDeps): void {
     const read = (file: string): unknown => {
       try { return existsSync(file) ? file.endsWith('.json') ? JSON.parse(readFileSync(file, 'utf8')) : parse(readFileSync(file, 'utf8')) : null } catch { return null }
     }
+    // repos.manifest.json is every member's to read. A member the `files` section keeps from data/systems.yaml is answered
+    // as in a house with no Systems, and the file is not read.
     const manifest = read(join(repo, 'repos.manifest.json')) as object | null
-    const reg = read(join(repo, 'data', 'systems.yaml')) as { systems?: unknown } | null
+    const reg = (fileReader(c, repo)('data/systems.yaml') ? read(join(repo, 'data', 'systems.yaml')) : null) as { systems?: unknown } | null
     const systems = Array.isArray(reg?.systems) ? (reg!.systems as object[]) : []
     return c.json({ imports: manifestImports(manifest, systems) })
   })
