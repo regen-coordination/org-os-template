@@ -70,6 +70,7 @@ Like 0.7.8, it does not contain 0.7.7. No store or data migration. For Node, see
 ## [0.7.8] — 2026-12-24
 
 0.7.8 is 0.7.6 with the sign-in changes; it does not contain 0.7.7, which was never released on its own and is part of 0.8.0.
+0.7.8 was not released on its own either: it is part of 0.7.9.
 
 After asking for a link, the sign-in card says which address was typed and gives the form back. An instance can say, in
 one optional file, which ways its card offers, what to do when no mail comes, and the words of the sign-in mail. No
@@ -1056,8 +1057,7 @@ Incubation. See git history for granular changes. Notable milestones:
 - `12ef2f9` — 4 Regen agents + knowledge initiation plan.
 
 [Unreleased]: https://github.com/regen-coordination/org-os-template/compare/v0.7.9...HEAD
-[0.7.9]: https://github.com/regen-coordination/org-os-template/compare/v0.7.8...v0.7.9
-[0.7.8]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.7.8
+[0.7.9]: https://github.com/regen-coordination/org-os-template/compare/v0.7.6...v0.7.9
 [0.7.6]: https://github.com/regen-coordination/org-os-template/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/regen-coordination/org-os-template/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/regen-coordination/org-os-template/compare/v0.7.3...v0.7.4
