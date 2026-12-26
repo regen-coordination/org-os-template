@@ -10,6 +10,7 @@
 // round-trip started by one person cannot be finished by another (a link made in someone else's name).
 import { createHash, createPrivateKey, createPublicKey, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Context, Hono } from 'hono'
+import { safeFetchWrap } from '@atproto-labs/fetch-node'
 import { JoseKey, NodeOAuthClient, requestLocalLock } from '@atproto/oauth-client-node'
 import type { PrivateStore } from '../private/store.ts'
 import { safeReturn } from '../../lib/return-url.mjs'
@@ -133,6 +134,16 @@ export interface AtprotoCalls {
   callback(params: URLSearchParams): Promise<{ did: string; scope: string; handle: string }>
 }
 
+/**
+ * The fetch the AT Proto client makes its requests with (0.7.9): AT Proto's own guard, since where most of them go is
+ * said by the account that signs in. https on its own port, to a name whose addresses are public ones, judged at the
+ * connection and again at each redirect; at most 512 KB and 10 seconds an answer, and then its connection is closed.
+ * `allowImplicitRedirect`: the client sends its POSTs without naming a redirect mode, and each hop is judged all the same.
+ */
+export function accountFetch(o: { timeout?: number } = {}): typeof fetch {
+  return safeFetchWrap({ allowIpHost: false, allowImplicitRedirect: true, ...o }) as typeof fetch
+}
+
 const hash = (s: string) => createHash('sha256').update(s).digest('base64url')
 function sameHash(a: string, b: string): boolean {
   const x = Buffer.from(a), y = Buffer.from(b)
@@ -167,7 +178,7 @@ export function mountAtproto(app: Hono, d: AtprotoDeps): void {
       clientMetadata: clientMetadata(config) as never,
       ...(config.kind === 'confidential' ? { keyset: [await JoseKey.fromImportable(config.privateJwk as never, config.privateJwk.kid)] } : {}),
       stateStore: stateStore as never, sessionStore: sessionStore as never, requestLock: requestLocalLock,
-      ...(d.fetch ? { fetch: d.fetch } : {}),
+      fetch: d.fetch ?? accountFetch(),
     })
   })())
 
