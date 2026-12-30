@@ -52,12 +52,19 @@ cannot tell: longer than 24,000 units (`TEXT_LONGEST`), or holding a run of more
 (a number with no end in sight). A 300-character post of emoji, longer than a title in units, is read and not refused
 for its length.
 
+## An entry of a people file that nobody can read (0.6.0)
+
+`namesOf` and `handlesOf` read a people file for the matcher. An entry with no full name, title, alias or handle that can
+be read, such as one written with `name:`, would protect nobody and say nothing, so both now throw: the message gives the
+entry's place in the list and where a name goes, never what the entry holds. A plain line of text in the list is read as a
+name, or as a handle where it starts with `@`. A name of one word is readable and, as before, not looked for.
+
 ## Published as `@org-os/show-rule`
 
 This folder's package file stays private and exports the source, so the Hub never sees built files. The published package
 is written by `npm run build:dist` into `dist/` (ignored by git) and packed from there (`npm pack ./dist`), never from this
 folder. It is the source's files as they are, with their types (`leave-off` and `private-fields` get theirs from their
-JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.5.0, no dependencies, Node 22.13 or later,
+JSDoc), the repository's MIT LICENSE, and a package file of its own: version 0.6.0, no dependencies, Node 22.13 or later,
 the index and `namespace`, `caveat`, `edition`, `leave-off` and `private-fields` by name.
 
 The floor's lists and the editions' record map have one home, toolkit-framework (`src/floor-lists.mjs`,

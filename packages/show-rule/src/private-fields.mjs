@@ -11,17 +11,38 @@
 const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const isObj = (/** @type {unknown} */ v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
+/** A text that says something, trimmed; else nothing. */
+const said = (/** @type {unknown} */ v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined)
+/** A people file's entries, each read into its fields (0.6.0). A plain line of text in the list is a name, or a handle where
+ *  it starts with `@`, as a names file reads a line: it can only be meant as one. An entry with no full name, title, alias
+ *  or handle that can be read (one written with `name:`, an empty one) protects nobody and would do so silently, so it
+ *  stops whoever asks: said by its place in the list, never by anything it holds. Asked by `namesOf` and `handlesOf`
+ *  themselves, so no caller can forget it. A name of one word is readable, though it is not looked for.
+ *  @param {PeopleFile} file @returns {{ handle?: string, names: string[] }[]} */
+const entriesOf = (file) => {
+  /** @type {number[]} */ const unread = []
+  const entries = file.people.map((/** @type {unknown} */ p, i) => {
+    const line = said(p)
+    if (line !== undefined) return line.startsWith('@') ? { handle: line, names: [] } : { names: [line] }
+    const o = isObj(p) ? /** @type {Record<string, unknown>} */ (p) : {}
+    const names = [o.full_name, o.title, ...(Array.isArray(o.aliases) ? o.aliases : [])].map(said).filter(v => v !== undefined), handle = said(o.handle)
+    if (names.length === 0 && handle === undefined) unread.push(i + 1)
+    return { ...(handle !== undefined ? { handle } : {}), names }
+  })
+  if (unread.length > 0) {
+    const one = unread.length === 1, list = one ? `${unread[0]}` : `${unread.slice(0, -1).join(', ')} and ${unread.at(-1)}`
+    throw new Error(`${one ? 'entry' : 'entries'} ${list} of the people file ${one ? 'has' : 'have'} no name that can be read, so nothing would be checked against ${one ? 'it' : 'them'}: write the name under full_name, title or aliases, or the handle under handle`)
+  }
+  return entries
+}
+
 /** @param {PeopleFile} file @returns {string[]} */
-export const handlesOf = (file) => file.people.map(p => (typeof p.handle === 'string' ? p.handle.trim() : '')).filter(h => h !== '')
+export const handlesOf = (file) => entriesOf(file).flatMap(e => (e.handle !== undefined ? [e.handle] : []))
 
 /** Each person's full name, title and aliases, trimmed and de-duplicated, for the people-free name check. A single word
  *  (a first name, a one-word title or alias) is left out: it would refuse ordinary copy. */
 /** @param {PeopleFile} file @returns {string[]} */
-export const namesOf = (file) => {
-  const all = file.people.flatMap(p => [p.full_name, p.title, ...(Array.isArray(p.aliases) ? p.aliases : [])])
-    .filter((v) => typeof v === 'string').map(v => v.trim()).filter(v => /\s/.test(v))
-  return [...new Set(all)]
-}
+export const namesOf = (file) => [...new Set(entriesOf(file).flatMap(e => e.names).filter(v => /\s/.test(v)))]
 
 /** @typedef {{ phrases: string[], deny: string[], allow: string[] }} NameCheck */
 

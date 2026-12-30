@@ -109,10 +109,10 @@ test('dist: the published package file', () => {
   assert.equal(pkg.publishConfig, undefined)
   assert.deepEqual(pkg.engines, { node: '>=22.13.0' })
   assert.deepEqual(pkg.files, [...(existsSync(join(HERE, 'bin')) ? ['src/', 'bin/'] : ['src/']), 'assets/', 'starters/', 'samples/', 'WORDS.md'])
-  // 0.4.9: the show rule at 0.5.0 since 0.4.8 (a page may draw a group's own posts and galleries: the News and Photos boards; 0.4.0 since 0.4.7, a standard.site
+  // 0.5.0: the show rule at 0.6.0 (an entry of a people file that nobody can read stops the build); 0.5.0 since 0.4.8 (a page may draw a group's own posts and galleries: the News and Photos boards; 0.4.0 since 0.4.7, a standard.site
   // document: the Writing board; 0.3.0 since 0.4.4, its
   // leave-off rule reading a host's trailing dot as the same host; 0.2.1 since 0.4.2, 0.2.0 since 0.4.0), the core still at 0.1.0
-  assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, n === '@org-os/show-rule' ? '^0.5.0' : '^0.1.0'])), yaml: source.dependencies.yaml })
+  assert.deepEqual(pkg.dependencies, { ...Object.fromEntries(OURS.map(n => [n, n === '@org-os/show-rule' ? '^0.6.0' : '^0.1.0'])), yaml: source.dependencies.yaml })
   assert.deepEqual(pkg.peerDependencies, source.peerDependencies)
   assert.deepEqual(Object.keys(pkg.exports), Object.keys(source.exports))
   for (const [part, file] of code) {
