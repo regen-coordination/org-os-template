@@ -4,6 +4,7 @@
 import { stringify } from 'yaml'
 import { publicationOf } from './discover.ts'
 import { PortalConfigError } from './errors.ts'
+import { LOOK_THEMES } from './model.ts'
 import { parseWallConfig, type BoardSpec, type SourceSpec, type WallConfig } from './shape.ts'
 
 export const YOUR_DID = 'did:plc:yourgroupsdid'
@@ -41,10 +42,12 @@ function arrangementFile(from: WallConfig, name: string, beganFrom?: string): { 
     return [{ kind: b.kind, ...(b.heading ? { heading: b.heading } : {}), ...(b.layer ? { layer: b.layer } : {}), ...(b.variant ? { variant: b.variant } : {}), ...(b.page ? { page: true } : {}), ...(b.locked !== undefined ? { locked: LOCKED } : {}), source }]
   })
   const file = {
-    portal: 2, starter: from.starter, ...(aboutOf(from.about, name) ? { about: aboutOf(from.about, name) } : {}), theme: from.theme, ...(from.mode ? { mode: from.mode } : {}),
+    portal: 2, starter: from.starter, ...(aboutOf(from.about, name) ? { about: aboutOf(from.about, name) } : {}),
+    // an own look is the page's own and is not handed on; nor is a subject, one held back least of all (0.5.0)
+    theme: from.theme === 'own' ? LOOK_THEMES[0] : from.theme, ...(from.mode ? { mode: from.mode } : {}),
     copy: { title: name, headline: HEADLINE },
     boards, audience: 'public',
-    ...(from.opening ? { opening: from.opening } : {}),
+    ...(from.opening && from.opening !== 'subjects' ? { opening: from.opening } : {}),
     ...(beganFrom ? { began_from: beganFrom } : {}),
   }
   return { file, left }

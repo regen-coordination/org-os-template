@@ -4,6 +4,7 @@
 import { parse } from 'yaml'
 import { OWN_BOARD_ONLY, mayDraw, mayDrawForMembers } from './membrane.ts'
 import { PortalConfigError } from './errors.ts'
+import { ID, OWN_BOARDS, OWN_KEYS, readOwnFile, taken, type OwnLook, type OwnSentence, type OwnSubject, type OwnWords } from './ownFile.ts'
 import { keptAddress, KEPT_URI, PUBLICATION_URI } from './discover.ts'
 
 /** Two addresses that are one page: compared in the kept form; one that cannot be read as an address is no match. */
@@ -35,6 +36,9 @@ export const ACCOUNT_READS = { 'reading-lists': 'links', datasets: 'cards', need
 export type AccountReads = keyof typeof ACCOUNT_READS
 export const STARTERS = ['project', 'group', 'network', 'collection', 'library'] as const
 export const THEMES = ['house', 'bare', 'rc', 'plain', 'instance', ...LOOK_THEMES] as const
+/** A page dressed in its own stylesheet (0.5.0, ownFile.ts): made by the command only, so it is not among the themes a
+ *  screen offers, and it is none of the six looks. */
+export const OWN_THEME = 'own'
 
 /** A note on a subject: where it was read, how, and when. The file's keeper reads it and writes it here; the note stays in its library. */
 export interface ShelfNote { title: string; library: string; how: 'site' | 'files' | 'account' | 'test'; read: string; /** The note's own day, where its keeper gives it: a record of shelves runs by it (0.4.1). */ published?: string; /** What its own line says beside it: drawn with it. */ caveat?: string; href?: string; /** The account it is on: only so that the leave-off list reaches it. On no page. */ account?: string; review?: 'unreviewed' | 'unclear'
@@ -100,10 +104,10 @@ export const BOOKS_LIMIT_MAX = 50, BOOKS_LIMIT = 20
 export const GALLERY_URI = /^at:\/\/did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)\/social\.grain\.gallery\/[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
 /** What a board says while its source has nothing to show (4 Dec 2026): a sentence of the file's, and a page to go to. */
 export interface Waits { text: string; href?: string; link?: string }
-export interface BoardSpec { /** Drawn only in a preview: a public build leaves it out before its source is read (item J). */ preview?: true; /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
+export interface BoardSpec { /** With `theme: own` (0.5.0): what the board is called in the page, for its sheet and its links. */ id?: string; /** Drawn only in a preview: a public build leaves it out before its source is read (item J). */ preview?: true; /** The address of the Open yours step: each card with a page gets a Begin from this link there (Explore, LD-2026-077). */ begin?: string; /** A runs board's second row: apps that work with the same accounts, which the page does not read (wall6). */ alongside?: ListItem[]; /** Kept on the page while its source has nothing, saying this. Never a members' board. */ waits?: Waits; /** A members' board shown on a public page as a lock and this sentence, its source never read. */ locked?: string; kind: BoardKind; source: SourceSpec; layer?: 'member'; variant?: string; heading?: string; lead?: string; /** What the way in to it says, at the top of the page. */ way?: string; /** It has a page of its own, with everything it reads in one table. */ page?: true; today?: string[]; next?: string[] }
 export interface WallConfig {
   shape: 2; file: string; name: string
-  starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number]
+  starter: typeof STARTERS[number]; about?: string; theme: typeof THEMES[number] | typeof OWN_THEME
   /** the half of a look theme it is drawn in, where not the theme's own (wall6, 8 Dec 2026) */
   mode?: 'light' | 'dark'
   /** The language the engine's own words are drawn in (words.ts), and the page's lang; English where it names none. A
@@ -121,7 +125,9 @@ export interface WallConfig {
    *  with them shows the line whatever it reads (a hand-made list of groups is groups too); one without keeps the rule. */
   leaveOffWords?: { text: string; link: string }
   /** The counts at the top: what the snapshot holds, or the page's own boards. */
-  opening?: 'reads' | 'boards'
+  opening?: 'reads' | 'boards' | 'subjects'
+  /** With `theme: own` only (0.5.0): its sheet and fonts, the subjects it may show, the opening's sentence, a few words. */
+  look?: OwnLook; subjects?: OwnSubject[]; sentence?: OwnSentence; words?: OwnWords
   /** Accounts the keeper knows are tests: whatever is read from them says so. */
   testAccounts?: string[]
   /** The subjects of a commons, for its Collections and Record. */
@@ -151,8 +157,8 @@ export const HANDLE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0
 const NSID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*$/
 /** A space's address (proposal 0016): `at:space/<authority>/<space type>/<key>`, the space itself and nothing in it. */
 const SPACE = /^at:space\/(did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+))\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.[a-zA-Z][a-zA-Z0-9]*)\/([A-Za-z0-9._:~-]{1,512})$/
-const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang', 'own_amounts', 'workings']
-const BOARD = ['kind', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin', 'preview']
+const TOP = ['portal', 'starter', 'about', 'theme', 'mode', 'copy', 'boards', 'publish', 'audience', 'leave_off', 'leave_off_words', 'opening', 'shelves', 'test_accounts', 'listed', 'began_from', 'publication', 'lang', 'own_amounts', 'workings', ...OWN_KEYS]
+const BOARD = ['kind', 'id', 'source', 'layer', 'variant', 'heading', 'lead', 'way', 'page', 'today', 'next', 'waits', 'locked', 'alongside', 'begin', 'preview']
 const SHELF = ['name', 'lead', 'notes'], NOTE_KEYS = ['title', 'library', 'how', 'read', 'published', 'href', 'account', 'review', 'caveat', 'ask', 'kind']
 const ITEM = ['title', 'text', 'href', 'image', 'caption', 'date', 'read', 'ask']
 
@@ -214,14 +220,20 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   if (top.portal !== 2) bad(`portal must be 2 (the shape of the file), not ${show(top.portal)}`)
   if (top.starter === 'shelf') bad('starter "shelf" is called collection now: write starter: collection')
   const starter = oneOf(top.starter, STARTERS, 'starter')
-  const theme = oneOf(top.theme, THEMES, 'theme')
+  const theme = top.theme === OWN_THEME ? OWN_THEME : oneOf(top.theme, THEMES, 'theme')
   const mode = top.mode === undefined ? undefined : oneOf(top.mode, ['light', 'dark'] as const, 'mode')
   if (mode && !(LOOK_THEMES as readonly string[]).includes(theme)) bad(`mode is for the six themes (${LOOK_THEMES.join(', ')}), not ${theme}`)
+  const isOwn = theme === OWN_THEME
+  for (const k of OWN_KEYS) if (!isOwn && top[k] !== undefined) bad(`${k} is read only with theme: own, a page with its own stylesheet`)
+  if (isOwn) for (const k of ['shelves', 'test_accounts'] as const) if (top[k] !== undefined) bad(`${k}: an own look draws the library's own notes and the file's own lists, so it has none`)
+  if (isOwn && top.audience === 'members') bad('theme: own is for a public page')
+  const own = isOwn ? readOwnFile(top, { bad, show, mapping, text1, oneOf }) : undefined
   // a language the engine has no words in is refused by name, never drawn half in English (p7D, 15 Dec 2026)
   const lang = top.lang === undefined ? undefined : text1(top.lang, 'lang')
   if (lang !== undefined && !(LANGS as readonly string[]).includes(lang)) bad(`lang ${show(lang)}: the engine has no words in it yet; it has ${LANGS.join(', ')}`)
   const c = mapping(top.copy, 'copy', ['title', 'eyebrow', 'headline', 'description', 'accent'])
   const copy: WallConfig['copy'] = { title: text1(c.title, 'copy.title'), headline: text1(c.headline, 'copy.headline') }
+  if (isOwn) for (const k of ['eyebrow', 'accent'] as const) if (c[k] !== undefined) bad(`copy.${k}: an own look draws no ${k}: it has a title, a headline and a description`)
   if (c.eyebrow !== undefined) copy.eyebrow = text1(c.eyebrow, 'copy.eyebrow')
   if (c.description !== undefined) copy.description = text1(c.description, 'copy.description')
   if (c.accent !== undefined) { copy.accent = text1(c.accent, 'copy.accent'); if (!copy.headline.includes(copy.accent)) bad(`copy.accent ${show(copy.accent)} must be words the headline has`) }
@@ -449,10 +461,26 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
   const boards: BoardSpec[] = (top.boards as unknown[]).map((v, i) => {
     const at = `boards[${i}]`
     const b = mapping(v, at, BOARD)
-    const kind = oneOf(b.kind, BOARD_KINDS, `${at}.kind`)
+    if (b.id !== undefined && !isOwn) bad(`${at}.id is read only with theme: own, a page with its own stylesheet`)
+    if (isOwn) {
+      const other = Object.keys(b).find(k => !['kind', 'id', 'heading', 'lead', 'source', 'preview'].includes(k))
+      if (other !== undefined) bad(`${at}.${other}: an own look draws a board's heading, its lead and what it holds, and nothing else of it`)
+      if (b.id !== undefined && (typeof b.id !== 'string' || !ID.test(b.id) || b.id.length > 60 || taken(b.id))) bad(`${at}.id ${show(b.id)} must be lowercase letters, digits and hyphens, and none the page has already (main, board-1)`)
+      // read back from what the Hub wrote, the wall of the library's own notes has the engine's name for it
+      if (b.kind !== 'collections') oneOf(b.kind, OWN_BOARDS, `${at}.kind`)
+    }
+    // the file's word for the wall of the library's own notes is the engine's collections board (0.5.0)
+    const kind = isOwn && b.kind === 'library' ? 'collections' as const : oneOf(b.kind, BOARD_KINDS, `${at}.kind`)
     const layer = b.layer === undefined ? undefined : oneOf(b.layer, ['member'] as const, `${at}.layer`)
     if (layer && !MEMBER_KINDS.includes(kind)) bad(`${at}: ${kind} is not a kind a members' board may be (${MEMBER_KINDS.join(', ')})`)
-    const out: BoardSpec = { kind, source: source(b.source, `${at}.source`, kind), ...(layer ? { layer } : {}) }
+    const out: BoardSpec = { kind, ...(b.id !== undefined ? { id: b.id as string } : {}), source: source(b.source, `${at}.source`, kind), ...(layer ? { layer } : {}) }
+    if (isOwn) {
+      const s = out.source
+      if (kind === 'collections' && !('library' in s && 'own' in s.library)) bad(`${at}.source: the library an own look draws is the page's own: { library: { own: true, limit: 50 } }`)
+      if ('library' in s && 'own' in s.library && (s.library.subjects !== undefined || s.library.labels !== undefined)) bad(`${at}.source.library: with theme: own the subjects and their labels stand under subjects, at the top of the file`)
+      if (kind !== 'collections' && !('list' in s)) bad(`${at}.source: an own look draws a list written in the file here`)
+      if ('list' in s) s.list.forEach((x, j) => { if (Object.keys(x).some(k => !['title', 'text', 'href'].includes(k)) || x.title === undefined) bad(`${at}.source.list[${j}]: an own look draws an item's title, text and href, and nothing else of it`) })
+    }
     // a portal file is published whole, so a members' board's items are never in it (§11.2)
     if (layer && !('members' in out.source) && !('calendar' in out.source) && !('space' in out.source)) bad(`${at}: a members' board reads members or calendar, or a space`)
     if (!layer && 'members' in out.source) bad(`${at}: only a board with layer: member reads members`)
@@ -496,6 +524,10 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     }
     return out
   })
+  if (isOwn) {
+    if (boards.filter(b => b.kind === 'collections').length > 1) bad('boards: an own look draws one library')
+    boards.forEach((b, i) => { if (b.id !== undefined && boards.slice(0, i).some(x => x.id === b.id)) bad(`boards: the id ${show(b.id)} is there twice`) })
+  }
 
   let publish: WallConfig['publish']
   if (top.publish !== undefined) {
@@ -572,5 +604,5 @@ export function parseWallConfig(text: string, name: string, file = `portals/${na
     publication = p
   }
 
-  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(lang !== undefined ? { lang } : {}), ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}), ...(top.own_amounts !== undefined ? { ownAmounts: oneOf(top.own_amounts, ['preview'] as const, 'own_amounts') } : {}), ...(top.workings === false ? { workings: false as const } : {}) }
+  return { shape: 2, file, name, starter, ...(about ? { about } : {}), theme, ...(lang !== undefined ? { lang } : {}), ...(mode ? { mode } : {}), copy: ordered, boards, ...(publish ? { publish } : {}), audience, ...(leaveOff ? { leaveOff } : {}), ...(leaveOffWords ? { leaveOffWords } : {}), ...(own ?? {}), ...(shelves ? { shelves } : {}), ...(testAccounts ? { testAccounts } : {}), ...(top.opening !== undefined ? { opening: isOwn ? 'subjects' as const : oneOf(top.opening, ['reads', 'boards'] as const, 'opening') } : {}), ...(listed !== undefined ? { listed } : {}), ...(beganFrom ? { beganFrom } : {}), ...(publication ? { publication } : {}), ...(top.own_amounts !== undefined ? { ownAmounts: oneOf(top.own_amounts, ['preview'] as const, 'own_amounts') } : {}), ...(top.workings === false ? { workings: false as const } : {}) }
 }
