@@ -3,7 +3,7 @@
 import type { DiskSources } from './wallCore.ts'
 import { hasDevelopment, readDevelopment } from './sources/development.ts'
 import { readPortals } from './sources/portals.ts'
-import { ownFacts, readOwnLibrary } from './sources/own.ts'
+import { ownFacts, readOwnEntries, readOwnLibrary } from './sources/own.ts'
 import { readMembers } from './sources/members.ts'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -17,4 +17,4 @@ export function readFile(repo: string, rel: string): Uint8Array | 'outside' | un
   return statSync(real).isFile() ? new Uint8Array(readFileSync(real)) : undefined
 }
 
-export const DISK: DiskSources = { hasDevelopment, readDevelopment, readPortals, readOwnLibrary, ownFacts, readMembers, readFile }
+export const DISK: DiskSources = { hasDevelopment, readDevelopment, readPortals, readOwnLibrary, readOwnEntries, ownFacts, readMembers, readFile }

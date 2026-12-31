@@ -6,7 +6,7 @@
  *
  *  The mutation check (packages/admin/scripts/membrane-mutation.ts) replaces the line marked MEMBRANE in `project` with
  *  `return raw`, in a temporary copy: the hostile config suite must then fail. Keep that line as it is. */
-import { MAILTO, STANDINGS, type Admitted, type NoteKind, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
+import { MAILTO, STANDINGS, type Admitted, type NoteKind, type OwnEntry, type Standing, type WallCard, type WallItem, type Why } from './model.ts'
 import { countryOf } from './place.ts'
 // types only, erased when it runs: shape.ts reads yaml, so it stays in admin until line d (README)
 import type { ListItem, ShelfNote } from './shape.ts'
@@ -151,6 +151,13 @@ const CLAIMED = ['claim_for', 'claim_status', 'claim_node_did', 'claim_checked_o
 /** What a collection note's own line says beside it: its file's word for its review, in the page's words, and its caveat as written. */
 const shelfMark = (W: Words, n: ShelfNote): string => [n.review === 'unreviewed' ? W.unreviewed : n.review === 'unclear' ? W.unclear : undefined, word(n.caveat)].filter(Boolean).join(' · ')
 
+/** An entry's texts a page with its own look draws, by its kind: the fields the library tool draws as an entry's body, the
+ *  one that says what it is first. */
+export const OWN_TEXTS: Record<string, readonly string[]> = {
+  'encyclopedia-entry': ['summary', 'known_tensions'], 'concept-lineage': ['short_description', 'toolkit_usage', 'adjacent_meanings', 'important_distinctions'],
+  'claim-evidence': ['claim', 'evidence'], 'option-entry': ['use_cases', 'not_for', 'context', 'scale', 'failure_modes'], resource: ['summary'], signal: ['summary'],
+}
+
 type Rules = { [Y in Why]: (raw: any, W: Words) => object | null }
 const RULES_IN: Rules = {
   // Everything in a portal file is published with it: its own items, display fields only.
@@ -227,6 +234,25 @@ const RULES_IN: Rules = {
     const out = item({ title, href: raw.href, meta: [mark, caveat?.tile && caveat.row].filter(Boolean).join(' · ') || undefined, ...(mark || !both.every(reviewGiven) ? {} : { date: raw.note.last_reviewed }) })
     if (out.date) out.dated = 'reviewed'
     return out
+  },
+  // the same note under the same rule, for its own page (0.5.0; the architect, 30 Dec 2026): its published words are drawn
+  // whole, by a list of fields, from its published copy alone. Its review is the rule's one answer, from both records
+  'an entry on a page with its own look': (raw: { kind: string; note: Record<string, unknown>; home: Record<string, unknown>; preview?: boolean }, W): OwnEntry | null => {
+    const { note, home } = raw, both = [note, home]
+    if (RULES_IN['this group’s own library'](raw, W) === null) return null
+    const mark = both.some(r => unreviewed(publicUse(r)!)) ? W.unreviewed : markOf(undefined, false, both.every(hasReview)), at = day(note.last_reviewed)
+    const texts: OwnEntry['texts'] = {}
+    for (const f of OWN_TEXTS[raw.kind] ?? []) {
+      const v = note[f], t = Array.isArray(v) ? v.map(word).filter((x): x is string => x !== undefined) : word(v)
+      if (t !== undefined && t.length > 0) texts[f] = t
+    }
+    const subjects = (v: unknown) => [...new Set((Array.isArray(v) ? v : [v]).map(word).filter((x): x is string => x !== undefined))]
+    const own = subjects(note.domain), c = caveatIn(W, { public_use: publicUse(note), caveat: note.caveat }), url = raw.kind === 'resource' ? https(note.url) : undefined
+    return {
+      id: String(note.id), type: raw.kind, title: word(note.title)!, subjects: own.length > 0 || !raw.preview ? own : subjects(home.domain), texts, ...(url ? { url } : {}),
+      review: mark || !at ? 'unreviewed' : { ai: both.some(r => r.ai_assisted === true), day: at },
+      ...(c && !('hide' in c) ? { caveat: c.tile === '' ? W.caveatUnwritten : c.row } : {}),
+    }
   },
   // the instance's private folder, read only by a members' build: display fields, as a portal file's own items
   'for members only': (raw: Record<string, unknown>) => item({ title: raw.title, text: raw.text, date: raw.date instanceof Date ? raw.date.toISOString().slice(0, 10) : raw.date, href: raw.href }),
@@ -380,6 +406,7 @@ export function project(why: Why, raw: unknown, W: Words = WORDS.en): object | n
 }
 
 export function admit(why: 'development record, public fields', raw: unknown, W?: Words): Admitted<{ word: Standing; layer: string }>
+export function admit(why: 'an entry on a page with its own look', raw: unknown, W?: Words): Admitted<OwnEntry> | null
 export function admit(why: Why, raw: unknown, W?: Words): Admitted<WallItem> | null
 /** `W`: the words of the page it is admitted for (words.ts), which it writes into the item and the page reads back. English by default. */
 export function admit(why: Why, raw: unknown, W: Words = WORDS.en): object | null {

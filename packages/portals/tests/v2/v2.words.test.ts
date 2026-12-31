@@ -42,7 +42,7 @@ async function wordsIn(path: string): Promise<string[]> {
 }
 
 describe('every word a page draws is in words.ts', () => {
-  it.each(['../../src/page/WallPage.tsx', '../../src/page/PortalTop.tsx', '../../src/page/words.tsx'])('%s names none of its own', async path => {
+  it.each(['../../src/page/WallPage.tsx', '../../src/page/PortalTop.tsx', '../../src/page/words.tsx', '../../src/page/OwnPage.tsx'])('%s names none of its own', async path => {
     expect(await wordsIn(path)).toEqual([])
   })
   it('and the check finds one that is put back', async () => {

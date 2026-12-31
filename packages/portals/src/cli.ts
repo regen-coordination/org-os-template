@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPortalText } from './config.ts'
-import { drawsReadGroups, parseWallConfig, type WallConfig } from './shape.ts'
+import { drawsReadGroups, OWN_THEME, parseWallConfig, type WallConfig } from './shape.ts'
 import { APP_PASSWORD, keepPublication, keptFields, readPublication, RecordFailure, RefusedBeforeWrite, sameAsOurs, sameRecord, signIn, signOut, tidNow, updated, withPublication, writePublication, type Server } from './record.ts'
 import { LOOK_THEMES, isLook } from './model.ts'
 import { newPortal, starterTextsOf } from './new.ts'
@@ -84,7 +84,7 @@ async function build(rest: string[], io: Io): Promise<void> {
   const repo = resolve(io.cwd, f.v.repo ?? '.'), out = resolve(io.cwd, f.v.out!)
   if (existsSync(out) && readdirSync(out).length > 0) refuse(`the out folder is not empty: ${f.v.out}`)
   const wall = wallOf(repo, f.name!)
-  if (!isLook(wall.theme)) refuse(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: build it in the Hub, or give it one of ${LOOK_THEMES.join(', ')}`)
+  if (!isLook(wall.theme) && wall.theme !== OWN_THEME) refuse(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: build it in the Hub, or give it one of ${LOOK_THEMES.join(', ')}`)
   if (wall.audience === 'members') refuse(`${wall.file} is a members portal: this command builds the public view only`)
   // the group's own list, when it gives one: every title is checked against it, and every page before it is written
   const people: PeopleFile | undefined = f.v.names !== undefined ? readNames(resolve(io.cwd, f.v.names)) : undefined

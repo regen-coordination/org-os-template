@@ -13,6 +13,7 @@
  *  The show rule's sentences are its own: the English entry imports them, it never copies them (condition 2). */
 import { CAVEAT_MARK, CAVEAT_UNWRITTEN, CAVEAT_WRITTEN, NETWORK, UNCLEAR, markOf, unwrittenOn } from './showRule.ts'
 import type { BoardKind, Standing } from './model.ts'
+import type { OwnPart } from './ownFile.ts'
 
 /** A sentence with a link or an element inside it: its pieces in the page's order. `N` is what the page puts there. */
 type Pieces<N> = (string | N | false | undefined)[]
@@ -42,6 +43,14 @@ export interface Words {
   skipPortal: string; skipTable: string
   foot: { howH: string; howP: string; readH: string; leftH: string }
   leaveOff: { text: string; link: string }
+  /** A page with its own look (0.5.0, OwnPage.tsx). The file may give its own words for the review line and the headings. */
+  own: {
+    skip: string; library: string; card: string; link: string; showEverything: string
+    count: (cards: number, links: number) => string; firstOf: (n: number, all: number) => string
+    /** What a page says of an entry's review: `own` is the file's words for it, without a day. */
+    reviewed: (day: string, own?: string) => string; aiReviewed: (day: string, own?: string) => string
+    parts: Record<'sources' | OwnPart, string>
+  }
   back: (title: string) => string
   notesCount: (n: number) => string; linesCount: (n: number) => string
   wholeTable: (title: string) => string
@@ -215,6 +224,17 @@ const en: Words = {
   },
   skipPortal: 'Skip to the portal', skipTable: 'Skip to the table',
   foot: { howH: 'How this page is made', howP: 'A portal is what a group or a network chooses to make visible. This one is a file: boards, each read from a source, in a variant, in a theme.', readH: 'Read from', leftH: 'Left out' },
+  own: {
+    skip: 'Skip to the page', library: 'Library', card: 'Card', link: 'Link', showEverything: 'Show everything',
+    count: (cards, links) => [cards > 0 || links === 0 ? some(cards, 'card') : '', links > 0 ? some(links, 'link') : ''].filter(Boolean).join(' and '),
+    firstOf: (n, all) => `The first ${number(n)} of ${number(all)}`,
+    reviewed: (d, own) => own ? `${own.replace(/\.$/, '')}, ${d}.` : `Reviewed ${d}.`,
+    aiReviewed: (d, own) => own ? `${own.replace(/\.$/, '')}, ${d}.` : `Drafted with AI. Reviewed ${d}.`,
+    parts: {
+      sources: 'Sources', known_tensions: 'What goes wrong', toolkit_usage: 'How the word is used here', adjacent_meanings: 'Near meanings', important_distinctions: 'What it is not',
+      evidence: 'Evidence', not_for: 'Not for', context: 'Context', scale: 'Scale', failure_modes: 'What goes wrong',
+    },
+  },
   leaveOff: { text: 'Is your group here and would rather not be? Ask to be left off this page.', link: 'Ask to be left off this page.' },
   back: t => `← ${t}`,
   notesCount: n => counted(n, 'note'), linesCount: n => counted(n, 'line'),

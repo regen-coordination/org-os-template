@@ -9,6 +9,8 @@ import { apartKey, stringsOf, writtenSourcesOf, type WallDeps, type WallPart } f
 import { isNoteItem, recordAddressOf } from './membrane.ts'
 import type { WallModel } from './model.ts'
 import { wearDiscover } from './discover.ts'
+import { buildOwn } from './ownLook.ts'
+import { OWN_THEME } from './shape.ts'
 import { ARRANGEMENT_FILE, carriesArrangement, publishedArrangement } from './arrangement.ts'
 import { boardPageOf, refuseOnItsFile, ownPicturesOver, fontsNamedIn, GLOBE_PATH, headOf, HEADERS, LICENCE_OF, loadsGlobe, lookFontsIn, picturesLeft, picturesOver, readSite, ROBOTS, SHEETS, sheetAsWritten, shellOf, WELL_KNOWN, WELL_KNOWN_HEADERS, wellKnownOf, siteHeadOf, usedIn, warningsOf, wearLookOn, writeHead, type Reading } from './siteCore.ts'
 
@@ -82,7 +84,7 @@ const versionOf = async (t: string): Promise<string> => (await sha256(utf8.encod
  *  to be left off. */
 function refuseOnItsFileInMemory(b: MemoryBuild): void {
   const { wall } = b
-  if (!isLook(wall.theme)) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
+  if (!isLook(wall.theme) && wall.theme !== OWN_THEME) throw new Error(`${wall.file} wears the ${wall.theme} theme, which is the Hub's own: a page is made here only in one of the six looks`)
   // a page of words somebody wrote is checked as a whole before it is kept: no silent empty check (p7D, 16 Dec 2026)
   const written = writtenSourcesOf(wall, { preview: b.preview === true })
   // without a names list the core refuses first, in its own sentence, before anything is read
@@ -93,6 +95,8 @@ function refuseOnItsFileInMemory(b: MemoryBuild): void {
 export async function buildInMemory(b: MemoryBuild): Promise<{ files: Map<string, Uint8Array>; warnings: string[]; shipped: Set<string>; apart: number }> {
   const apart = new Set<string>()
   refuseOnItsFileInMemory(b)
+  // a page with its own look (0.5.0) is another drawing: nothing of the six looks' steps below is asked for it
+  if (b.wall.theme === OWN_THEME) return buildOwn(b, versionOf)
   const { openIndex, ...rest } = b, index = openIndex?.(b.leaveOff ? { leaveOff: b.leaveOff } : {})
   const once: Omit<MemoryBuild, 'openIndex'> & Pick<Reading, 'index'> = { ...rest, ...(index ? { index } : {}) }
   for (let round = 0; ; round++) {

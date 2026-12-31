@@ -44,12 +44,23 @@ export type Standing = typeof STANDINGS[number]
 export type Why = 'in the portal file' | 'development record, public fields' | 'a public repository' | 'a published portal'
   | 'published to the index' | 'on the account' | 'read from public pages' | 'a public calendar'
   | 'read from Certified' | 'published as plain files' | 'for members only' | 'this group’s own library' | 'read for a collection' | 'a note of a collection'
-  | 'a reading list on the account' | 'a dataset on the account' | 'a post people wrote' | 'a short post' | 'a gallery' | 'a book'
+  | 'an entry on a page with its own look' | 'a reading list on the account' | 'a dataset on the account' | 'a post people wrote' | 'a short post' | 'a gallery' | 'a book'
 /** Said after the name of an account the portal's file says is a test, wherever the name is, in English (words.ts). */
 export const FROM_A_TEST = WORDS.en.fromATest
 declare const ADMITTED: unique symbol
 /** An item a source let through. Only `admit` makes one; a board draws nothing else (a raw record fails the type check). */
 export type Admitted<T> = T & { readonly [ADMITTED]: true }
+
+/** An entry of the library, for a page with its own look (0.5.0): what its page may draw, and nothing else of its record.
+ *  Its texts are the published copy's, by field; who keeps it, who reviewed it and where it was found are not here. */
+export interface OwnEntry {
+  id: string; type: string; title: string; subjects: string[]
+  /** An https address, for an entry that is a link to something. */ url?: string
+  texts: Record<string, string | string[]>
+  /** The show rule's one answer: no review a reader can see, or its day and whether it was drafted with AI. */
+  review: 'unreviewed' | { ai: boolean; day: string }
+  caveat?: string
+}
 
 /** What kind of note a tile is (wall6, the operator 7 Dec 2026): its face says it in a word, and nothing the note says.
  *  A site is a note read from a public page; the other four are the kinds a library publishes. */

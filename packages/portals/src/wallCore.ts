@@ -1,7 +1,7 @@
 /** A wall's model from its file (spec 2026-11-27 §3): each board read from its own source through the membrane, in the
  *  file's order. A board with nothing to show is left out of the page (the existing rule). */
 import { asShown, statesAmount, statesAmountInText } from './shown.ts'
-import { isLook, variantsOf, type Admitted, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
+import { isLook, variantsOf, type Admitted, type OwnEntry, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
 import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type NewsSpec, type PhotosSpec, type BooksSpec, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
@@ -53,6 +53,8 @@ export interface DiskSources {
   readOwnLibrary(repo: string, limit: number, W: Words, o?: { preview?: boolean; labels?: Record<string, string>; subjects?: boolean }): Admitted<WallItem>[]
   /** What the library read told of each item it gave: its kind and subject. */
   ownFacts(it: object): { kind?: string; subject?: string }
+  /** The same library's entries, for a page with its own look (0.5.0). */
+  readOwnEntries?(repo: string, W: Words, o?: { preview?: boolean }): { entries: Admitted<OwnEntry>[]; bare: number }
   readMembers(repo: string, name: string): Admitted<WallItem>[]
   /** A file of the folder, by its path there: its bytes; 'outside' where it resolves out of the folder; nothing where it
    *  is not there (0.4.1, a picture the file names). */

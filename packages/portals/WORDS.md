@@ -76,6 +76,25 @@ are a later step.
 | `foot.howP` | “A portal is what a group or a network chooses to make visible. This one is a file: boards, each read from a source, in a variant, in a theme.” | the foot of the page: how it is made, what it read, what it left out |
 | `foot.readH` | “Read from” | the foot of the page: how it is made, what it read, what it left out |
 | `foot.leftH` | “Left out” | the foot of the page: how it is made, what it read, what it left out |
+| `own.skip` | “Skip to the page” | a page with its own look: read out: the link to the page's main part |
+| `own.library` | “Library” | a page with its own look: the library's heading, where the file gives none |
+| `own.card` | “Card” | a page with its own look: what an item is, on its own page |
+| `own.link` | “Link” | a page with its own look: what an item is, on its own page |
+| `own.showEverything` | “Show everything” | a page with its own look: on a subject's page, the way back to the whole library |
+| `own.count` | `count(5, 7)` → “5 cards and 7 links” | a page with its own look: how many the library draws |
+| `own.firstOf` | `firstOf(50, 63)` → “The first 50 of 63” | a page with its own look: the same, where there are more than the page draws at once |
+| `own.reviewed` | `reviewed("30 Dec 2026")` → “Reviewed 30 Dec 2026.”<br>`reviewed("30 Dec 2026", "Reviewed by us")` → “Reviewed by us, 30 Dec 2026.” | a page with its own look: an item's review; the second where the file gives `words.reviewed` |
+| `own.aiReviewed` | `aiReviewed("30 Dec 2026")` → “Drafted with AI. Reviewed 30 Dec 2026.” | a page with its own look: the same, of an item drafted with AI; with the file's `words.ai_reviewed`, those words and the day |
+| `own.parts.sources` | “Sources” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.known_tensions` | “What goes wrong” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.toolkit_usage` | “How the word is used here” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.adjacent_meanings` | “Near meanings” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.important_distinctions` | “What it is not” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.evidence` | “Evidence” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.not_for` | “Not for” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.context` | “Context” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.scale` | “Scale” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
+| `own.parts.failure_modes` | “What goes wrong” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
 | `leaveOff.text` | “Is your group here and would rather not be? Ask to be left off this page.” | the last line of a page that shows groups, where its file has its own words for it |
 | `leaveOff.link` | “Ask to be left off this page.” | the part of that line that is the link |
 | `back` | `back("Riverbend")` → “← Riverbend” | the link back to the portal, at the top of a board's own page |
