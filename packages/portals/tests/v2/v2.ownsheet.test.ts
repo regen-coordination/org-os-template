@@ -92,8 +92,8 @@ describe('what a browser would read otherwise than this reader', () => {
 })
 
 describe('the marks a sheet may draw are a list, not whatever is no letter', () => {
-  it.each([...'→←↗·•–—“”«»…¡¿§°±×÷✓✗✕★☆♥☞◆○●▶▲■│└⟳⌘⏎☀❦〈「🌱🔗', '☀\uFE0E', '\u00A0', '→ '])('drawn: %s', m => { expect(() => read(`.a::before { content: "${m}" }`)).not.toThrow() })
-  it.each(['⻢⻰', '⍺', '⍳', '®', '©', '™', '℗', '🔟', '🔤', '🔝', '💯', '🏧', '₳', '₿', '¢', '∃', '∀', '∂', 'ª', '\u2028', '\u20DD', '\uFFFD', '\u200D'])('refused: %s', m => refused(`.a::before { content: "${m}" }`, /line 1/))
+  it.each([...'→←↗·•–—“”«»…¡¿§°±×÷✓✗✕★☆♥☞◆○●▶▲■│└⟳⌘⏎☀❦〈「−√∞∴≈≠⋆⋮⟵⬅', '☀\uFE0E', '\u00A0', '→ '])('drawn: %s', m => { expect(() => read(`.a::before { content: "${m}" }`)).not.toThrow() })
+  it.each(['⻢⻰', '⍺', '⍳', '®', '©', '™', '℗', '🔟', '🔤', '🔝', '💯', '🏧', '₳', '₿', '¢', '∃', '∀', '∂', 'ª', '\u2028', '\u20DD', '\uFFFD', '\u200D', '⏨', '⎁', '☡', '☧', '♳', '♹', '🚾', '💤', '📴', '🥇', '📅', '🌱', '⨧', '⊤', '∪', '∨', '⊂', '№'])('refused: %s', m => refused(`.a::before { content: "${m}" }`, /line 1/))
 })
 
 it('a sheet is read in UTF-8 and says no other: a browser would read other letters than this does', () => {

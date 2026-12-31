@@ -74,6 +74,7 @@ describe('the words of the page', () => {
   it('the engine puts the spaces the words need, whichever way they are given', async () => {
     const said = async (sentence: object) => /<h1 class="opening">([\s\S]*?)<\/h1>/.exec((await built({ notes: [0, 1, 2].map(i => ['encyclopedia-entry', { ...NOTES[1]![1], id: id(i + 1), domain: ['funding', 'making', 'empty'][i] }]) as [string, Rec][], file: d => { Object.assign(d.sentence, sentence) } })).read('index.html'))![1]!.replace(/<[^>]+>/g, '')
     expect(await said({ last: 'and' })).toBe('I keep notes on funding what we share, making things and Nothing here yet.')
+    expect(await said({ between: '、', last: '、', end: '。' })).toBe('I keep notes on funding what we share、 making things、 Nothing here yet。')
     expect(await said({ between: '·', last: '·', end: 'and more.' })).toBe('I keep notes on funding what we share · making things · Nothing here yet and more.')
   })
   it('a subject\'s page draws all of it, so what the front page stops short of is reached from there; the rest is said', async () => {
@@ -81,6 +82,10 @@ describe('the words of the page', () => {
     expect(b.read('subject-making.html').match(/<li class="item"/g)).toHaveLength(3)
     expect(b.read('subject-making.html')).toContain('<p class="count">2 cards and 1 link</p>')
     expect(b.warnings.join('\n')).toMatch(/the first 1 of 5/); expect(b.warnings.join('\n')).toMatch(/1 item .*no page links to/)
+    const c = await built({ file: d => { d.boards[1].source.library.limit = 1 }, notes: notes(l => { l[1]![1].domain = 'hidden' }) })
+    expect(c.read('index.html')).toContain('Seed rooms'); expect(c.warnings.join('\n')).toMatch(/1 item .*no page links to/)
+    const none = await built({ file: d => { d.boards[1].source.library.limit = 1; for (const s of d.subjects) s.ready = false } })
+    expect(none.warnings.join('\n')).toMatch(/4 items .*no page links to/); expect(none.warnings.join('\n')).not.toMatch(/subjects' pages/)
   })
   it('one card, one link; and over the limit how many there are', async () => {
     expect((await built({ notes: [NOTES[1]!, NOTES[3]!] })).read('index.html')).toContain('<p class="count">1 card and 1 link</p>')
@@ -113,11 +118,18 @@ describe('what is held back stays back', () => {
     const said = async (sheet: string) => (await built({ sheet })).warnings.filter(w => /sheet names \d/.test(w)).join()
     expect(await said('[data-subject="hidden"] { gap: 1px } .item[data-subjects~=empty] { gap: 1px }')).toMatch(/names 2 subjects/)
     expect(await said(':root { --hidden: red }')).toMatch(/names 1 subject /); expect(await said(':root { --hidden: red }')).not.toMatch(/hidden/)
-    expect(await said('[data-subject="funding"] { --unhidden: red }')).toBe('')
+    for (const s of ['.item[data-subjects$=" hidden"] { gap: 1px }', '[data-subjects="making hidden"] { gap: 1px }', ':root { --hidden-ink: red }', 'a[href="subject-hidden.html"] { gap: 1px }', '.subject-hidden { gap: 1px }']) expect(await said(s), s).toMatch(/names 1 subject /)
+    for (const s of ['[data-subject="funding"] { --unhidden: red }', '.nav--hidden { overflow: hidden }']) expect(await said(s), s).toBe('')
   })
   it('where the file lists subjects and no entry carries one, the build says so', async () => {
     const b = await built({ notes: notes(l => { for (const x of l) delete x[1].domain }) })
     expect(b.warnings.join('\n')).toMatch(/no entry .* carries a subject/); expect((await built()).warnings.join('\n')).not.toMatch(/no entry/)
+    // where the library has them and the published copy does not, the build says that and only that
+    const kept = await built({ notes: notes(l => { for (const x of l) { x[2] = { ...x[1], ...x[2] }; delete x[1].domain } }) })
+    expect(kept.warnings.join('\n')).toMatch(/published copy does not carry/); expect(kept.warnings.join('\n')).not.toMatch(/no entry/)
+    // nor is it said where the one entry with a subject was left out by the names check
+    const out = await built({ names: () => (t?: string) => !/Shared kilns/.test(t ?? ''), notes: notes(l => { for (const x of l.slice(1)) delete x[1].domain }) })
+    expect(out.warnings.join('\n')).toMatch(/1 of its 5 items is not drawn/); expect(out.warnings.join('\n')).not.toMatch(/no entry/)
   })
   it('nor is anything of an entry a page never draws', async () => { expect((await built()).all()).not.toMatch(/Somebody Private|private\.md|reviewed_by|source_lineage/) })
   it('an entry with a listed name is left out whole, wherever the name stands, and counted', async () => {
@@ -147,10 +159,15 @@ describe('what is held back stays back', () => {
   })
   it('a name parted between a title and what stands under it leaves the entry out, and the page is built', async () => {
     const holds = (t?: string) => /marisol[^a-z]*quintero/i.test((t ?? '').replace(/<[^>]*>/g, ' ')), names = () => (t?: string) => !holds(t), check = (h: string) => { if (holds(h)) throw new Error('held') }
-    for (const f of [r => { r.title = 'A talk by Marisol'; r.summary = 'Quintero made pots.' }, r => { r.public_use = 'ok-with-caveat'; r.summary = 'Told by Marisol'; r.caveat = 'Quintero, one town only.' }] as ((r: Rec) => void)[]) {
+    for (const f of [r => { r.title = 'A talk by Marisol'; r.summary = 'Quintero made pots.' }, r => { r.public_use = 'ok-with-caveat'; r.summary = 'Told by Marisol'; r.caveat = 'Quintero, one town only.' }, r => { r.public_use = 'ok-with-caveat'; r.summary = 'A room.\n\nTold by Marisol'; r.caveat = 'Quintero, one town only.' }] as ((r: Rec) => void)[]) {
       const b = await built({ names, check, notes: notes(l => f(l[1]![1])) })
       expect(b.paths).not.toContain(item(2)); expect(b.warnings.join('\n')).toMatch(/1 of its 5 items is not drawn/)
     }
+  })
+  it('nor does a title with the name of the site under it', async () => {
+    const holds = (t?: string) => /marisol[^a-z]*quintero/i.test((t ?? '').replace(/<[^>]*>/g, ' '))
+    const b = await built({ names: () => (t?: string) => !holds(t), check: h => { if (holds(h)) throw new Error('held') }, notes: notes(l => { Object.assign(l[3]![1], { title: 'Songs by Marisol', url: 'https://www.quintero.example/' }) }) })
+    expect(b.paths).not.toContain(item(4))
   })
   it('an address no browser could follow, or with a password in it, is no link and stops nothing; the keeper is told', async () => {
     for (const url of ['https://a:99999/', 'https://%zz.example/', 'https://<b>.example/', 'https://user:pw@elsewhere.example/']) {

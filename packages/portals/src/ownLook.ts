@@ -77,7 +77,7 @@ export function openingOf(wall: WallConfig, shown: { id: string; phrase: string 
   const s = wall.sentence
   if (!s || shown.length === 0) return [wall.copy.headline]
   // a mark that closes what is before it stands against it; anything else, a word or a dot between, has a space before it
-  const after = (w: string) => /^[,;:.!?…)»”’]/.test(w) ? w : ` ${w}`
+  const after = (w: string) => /^[,;:.!?…)\]}»”’'。、，！？：；）」』]/.test(w) ? w : ` ${w}`
   const out: OwnOpening = [`${s.lead} `]
   shown.forEach((x, i) => {
     if (i > 0) out.push(`${after(shown.length === 2 && s.pair !== undefined ? s.pair : i === shown.length - 1 ? s.last : s.between)} `)
@@ -140,7 +140,7 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
     const unmarked = kept.filter(({ e }) => e.subjects.some(id => !wall.subjects?.some(s => s.id === id && s.ready !== false))).length
     if (unmarked > 0) say(`${n(unmarked, 'item')} ${unmarked === 1 ? 'has' : 'have'} a subject the page does not show (the file does not list it, or says ready: false): drawn without its mark`)
     if (read.bare > 0) say(`${n(read.bare, 'item')} ${read.bare === 1 ? 'has' : 'have'} a subject in the library that the published copy does not carry, so the page cannot show it: publish the field (publish.public_fields, in the kms.yaml of the library's public side)`)
-    if (wall.subjects && kept.length > 0 && kept.every(({ e }) => e.subjects.length === 0) && read.bare === 0) say('no entry of the library carries a subject, so the page shows none of those the file lists: where the library is exported to a public side, that side\'s kms.yaml publishes domain (publish.public_fields)')
+    if (wall.subjects && kept.length > 0 && read.entries.every(e => e.subjects.length === 0) && read.bare === 0) say('no entry of the library carries a subject, so the page shows none of those the file lists: where the library is exported to a public side, that side\'s kms.yaml publishes domain (publish.public_fields)')
     const quiet = items.filter(i => i.kind === 'card' && i.body.length === 0).length
     if (quiet > 0) say(`${n(quiet, 'card')} ${quiet === 1 ? 'has' : 'have'} no text to show: drawn with ${quiet === 1 ? 'its title' : 'their titles'} alone`)
   }
@@ -154,8 +154,8 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
       if ('library' in x.source) limit = x.source.library.limit
       if (items.length > 0) boards.push({ ...head, kind: 'library', items, total: items.length })
       if (items.length > limit) {
-        say(`${head.heading} draws the first ${limit} of ${items.length}: the rest are on their subjects' pages`)
-        const alone = items.slice(limit).filter(i => i.marks.length === 0).length
+        const past = items.slice(limit), alone = past.filter(i => i.marks.length === 0).length
+        say(`${head.heading} draws the first ${limit} of ${items.length}${alone < past.length ? `: ${alone > 0 ? n(past.length - alone, 'item') : 'the rest'} ${alone > 0 && past.length - alone === 1 ? 'is' : 'are'} on the subjects' pages` : ''}`)
         if (alone > 0) say(`${n(alone, 'item')} past the limit ${alone === 1 ? 'is' : 'are'} in no subject shown: ${alone === 1 ? 'it has a page' : 'they have pages'} that no page links to`)
       }
     } else if ('list' in x.source) {
@@ -166,7 +166,8 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
   })
   const subjects = (wall.subjects ?? []).filter(s => s.ready !== false && items.some(i => i.marks.some(m => m.id === s.id)))
   // the sheet goes out as it is written: a subject held back can be named in it, and is then in the build (said by count)
-  const inSheet = (id: string) => new RegExp(`\\[\\s*data-subjects?\\s*[~|^$*]?=\\s*["']?${id}["'\\s\\]]|--${id}(?![\\w-])`, 'i').test(dress.sheet)
+  const said = [...dress.sheet.matchAll(/\[[^\]]*\]|(?<![\w-])--[\w-]+|\bsubject-[\w-]+/g)].map(m => m[0].toLowerCase())
+  const inSheet = (id: string) => said.some(x => new RegExp(`(?<![a-z0-9])${id}(?![a-z0-9])`).test(x))
   const told = (wall.subjects ?? []).filter(s => !subjects.includes(s) && inSheet(s.id)).length
   if (told > 0) say(`the sheet names ${n(told, 'subject')} the page does not show, and is published as written: take ${told === 1 ? 'its line' : 'their lines'} out of the sheet to keep ${told === 1 ? 'it' : 'them'} back`)
   const words = wall.leaveOffWords ?? W.leaveOff

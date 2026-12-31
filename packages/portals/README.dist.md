@@ -512,8 +512,8 @@ audience: public
 - **`subjects`** are the ones the page may show, in the page's order. `id` is exactly the word the entries have under
   `domain`, in lowercase letters, digits and hyphens: one the library writes another way has to change there first. One
   the file does not list, or lists with `ready: false`, is on no page: its entries are drawn without its mark, and the
-  build says how many. Your sheet goes out as you wrote it, so do not name a held-back subject in it: the build says when
-  a subject the file lists is named there. A subject with no entry to show is not drawn either.
+  build says how many. Your sheet goes out as you wrote it, so do not name a held-back subject in it: the build warns when
+  it finds one the file lists in a selector's `[…]`, a custom property or a `subject-…` name. A subject with no entry to show is not drawn either.
 - **`opening: subjects`** opens the page with the `sentence`. The engine puts the spaces in: a mark such as `,`
   stands against what is before it, a word or a `·` has a space on each side. `pair` stands between two subjects (`last`
   does, where no `pair` is given), `between` and `last` between more. With no subject to show, the page opens with its
@@ -576,8 +576,8 @@ refuses, by line:
 
 - a quoted string that could reach the page (`content`, `quotes`, a list's marker, a custom property) with a letter or a
   digit in it, in any script: `content: "→"` is fine, `content: "New"` is not. The marks are a list
-  (punctuation, arrows, boxes, shapes, signs, most emoji): a symbol that stands for a letter, a digit or a word, such as
-  `©` or `🔟`, is refused. A quoted name is fine in `font-family`, `font`,
+  (punctuation, arrows, boxes, shapes, stars, a few signs): emoji pictures are refused, since many draw words or digits,
+  and so is a symbol that stands for a letter, such as `©`. A quoted name is fine in `font-family`, `font`,
   `@font-face` and a selector's attribute, and is checked against `--names`;
 - a `@charset` other than `"utf-8"`;
 - `attr()`, `@counter-style`, and a counter or a list that counts in letters (`counter(n)` in plain numbers is fine);

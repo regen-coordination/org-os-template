@@ -31,13 +31,13 @@ const LISTS = new Set(['none', 'disc', 'circle', 'square', 'decimal', 'decimal-l
 
 /** Whether a string holds only marks a sheet may draw: spaces, punctuation, arrows, boxes, shapes, signs and pictures, by
  *  a list of them and not by leaving letters out, since a symbol can stand for a letter, a digit or a word (circled and
- *  squared ones, a flag's, braille, APL, the parts of Chinese characters, ©, ₿, "TOP" with its arrow). */
+ *  squared ones, a flag's, braille, APL, the parts of Chinese characters, ©, ₿, a recycling number). The pictures of
+ *  emoji are not on it: many of them draw words and digits, and which ones is up to the reader's machine. */
 const MARKS = new RegExp(`^[${[
   ' -\\/:-@\\[-`{-~\\n\\t', '\\u00A0\\u00A1\\u00A3\\u00A5-\\u00A8\\u00AB\\u00AC\\u00AF-\\u00B1\\u00B4\\u00B6-\\u00B8\\u00BB\\u00BF\\u00D7\\u00F7', // ASCII and Latin-1
   '\\u2000-\\u200A\\u2010-\\u2027\\u202F-\\u205F\\u20AC\\u3000-\\u3003\\u3008-\\u301F', // spaces, dashes, quotes, the euro, CJK brackets
-  '\\u2190-\\u21FF\\u2212-\\u22FF\\u2300-\\u2335\\u237B-\\u2394\\u2396-\\u23FF', // arrows, signs, technical marks but APL's letters
-  '\\u2500-\\u2775\\u2794-\\u27FF\\u2900-\\u2BFF\\uFE0E\\uFE0F', // boxes, shapes, dingbats, more arrows
-  '\\u{1F300}-\\u{1F3E6}\\u{1F3E8}-\\u{1F4AE}\\u{1F4B0}-\\u{1F518}\\u{1F525}-\\u{1F6FF}\\u{1F780}-\\u{1FAFF}', // pictures, but those that are words or digits
+  '\\u2190-\\u21FF\\u2212\\u2215-\\u221A\\u221E\\u2234-\\u2237\\u223C\\u2248\\u2260\\u2261\\u2264\\u2265\\u22C5\\u22C6\\u22EE-\\u22F1', // arrows, and the signs of sums that look like no letter
+  '\\u2300-\\u2335\\u237B-\\u237F\\u2384-\\u2394\\u2396-\\u23E7\\u23E9-\\u23FF\\u2500-\\u2620\\u2622-\\u2626\\u2628-\\u2672\\u267A-\\u2775\\u2794-\\u27BF\\u27F0-\\u27FF\\u2900-\\u297F\\u2B00-\\u2BBF\\uFE0E\\uFE0F', // technical marks, boxes, shapes, signs, more arrows
 ].join('')}]*$`, 'u')
 const onlyMarks = (s: string): boolean => MARKS.test(s)
 
