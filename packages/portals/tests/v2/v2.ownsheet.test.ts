@@ -90,3 +90,13 @@ describe('what a browser would read otherwise than this reader', () => {
   it('a space no browser reads as one beside a font\'s name is part of the name', () => { for (const s of ['\ufeff', '\u00a0', '\u2003']) for (const u of [`${s}serif.woff2`, `serif.woff2${s}`]) refused(`@font-face { font-family: X; src: url(${u}) }`, /line 1/) })
   it('a division and a star are no comment', () => { expect(() => read('* { font: 19px/1.4 serif; width: calc(4px / 2 * 3) } .a > * { grid-area: 1 / 2 } .a { background: linear-gradient(red, red) 0 92% / 100% 1px }')).not.toThrow() })
 })
+
+describe('the marks a sheet may draw are a list, not whatever is no letter', () => {
+  it.each([...'→←↗·•–—“”«»…¡¿§°±×÷✓✗✕★☆♥☞◆○●▶▲■│└⟳⌘⏎☀❦〈「🌱🔗', '☀\uFE0E', '\u00A0', '→ '])('drawn: %s', m => { expect(() => read(`.a::before { content: "${m}" }`)).not.toThrow() })
+  it.each(['⻢⻰', '⍺', '⍳', '®', '©', '™', '℗', '🔟', '🔤', '🔝', '💯', '🏧', '₳', '₿', '¢', '∃', '∀', '∂', 'ª', '\u2028', '\u20DD', '\uFFFD', '\u200D'])('refused: %s', m => refused(`.a::before { content: "${m}" }`, /line 1/))
+})
+
+it('a sheet is read in UTF-8 and says no other: a browser would read other letters than this does', () => {
+  for (const c of ['@charset "shift_jis";', '@charset "windows-1251";', '/**/@charset "utf-16";', '@charset utf-8;', '@charset "utf-8" x;', '@charset "Ana";']) refused(`${c} .a { gap: 1px }`, /line 1/)
+  for (const c of ['@charset "utf-8";', '@charset "UTF-8";']) expect(() => read(`${c} .a { gap: 1px }`)).not.toThrow()
+})

@@ -139,6 +139,26 @@ describe('what is held back stays back', () => {
     expect((await built({ ...o, preview: true })).paths).toContain(item(2))
     expect((await built({ notes: o.notes })).paths).toContain(item(2))
   })
+  it('an amount in an address, or parted between a title and a text or two lines of a list, is one too', async () => {
+    const file = (d: Record<string, any>) => { d.own_amounts = 'preview' }
+    for (const f of [r => { r.summary = 'See https://a.example/we-got-%E2%82%AC5,000-here' }, r => { r.title = 'We raised €'; r.summary = '5,000 in spring.' }, r => { r.known_tensions = ['It cost €', '5,000 a year'] }] as ((r: Rec) => void)[])
+      expect((await built({ file, notes: notes(l => f(l[1]![1])) })).paths).not.toContain(item(2))
+    expect((await built({ file, notes: notes(l => { l[3]![1].url = 'https://a.example/€5,000' }) })).paths).not.toContain(item(4))
+  })
+  it('a name parted between a title and what stands under it leaves the entry out, and the page is built', async () => {
+    const holds = (t?: string) => /marisol[^a-z]*quintero/i.test((t ?? '').replace(/<[^>]*>/g, ' ')), names = () => (t?: string) => !holds(t), check = (h: string) => { if (holds(h)) throw new Error('held') }
+    for (const f of [r => { r.title = 'A talk by Marisol'; r.summary = 'Quintero made pots.' }, r => { r.public_use = 'ok-with-caveat'; r.summary = 'Told by Marisol'; r.caveat = 'Quintero, one town only.' }] as ((r: Rec) => void)[]) {
+      const b = await built({ names, check, notes: notes(l => f(l[1]![1])) })
+      expect(b.paths).not.toContain(item(2)); expect(b.warnings.join('\n')).toMatch(/1 of its 5 items is not drawn/)
+    }
+  })
+  it('an address no browser could follow, or with a password in it, is no link and stops nothing; the keeper is told', async () => {
+    for (const url of ['https://a:99999/', 'https://%zz.example/', 'https://<b>.example/', 'https://user:pw@elsewhere.example/']) {
+      const b = await built({ notes: notes(l => { l[3]![1].url = url }) })
+      expect(b.read(item(4))).toContain('data-kind="card"'); expect(b.all()).not.toContain(url)
+      expect(b.warnings.join('\n')).toMatch(/1 item has an address that cannot be a link/)
+    }
+  })
   it('it needs a names list, as every page of words people wrote does', async () => { await expect(built({ names: undefined as never, check: undefined as never })).rejects.toThrow(/name/) })
 })
 

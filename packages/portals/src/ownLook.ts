@@ -11,7 +11,7 @@ import type { MemoryBuild } from './memory.ts'
 import type { OwnEntry } from './model.ts'
 import type { OwnPart } from './ownFile.ts'
 import { readOwnSheet } from './ownSheet.ts'
-import { blocksOf, firstOf, withDecoded, withoutSources, type Block, type Inline } from './ownText.ts'
+import { goodUrl, plainOf, blocksOf, firstOf, withDecoded, withoutSources, type Block, type Inline } from './ownText.ts'
 import { drawOwn } from './page/draw.ts'
 import { subjectFile, type OwnBoard, type OwnItem, type OwnOpening, type OwnSite, type OwnView } from './page/OwnPage.tsx'
 import type { WallConfig } from './shape.ts'
@@ -49,17 +49,24 @@ function dressOf(b: Pick<MemoryBuild, 'disk' | 'repo' | 'wall'>, names: NameChec
   return { sheet: css, files }
 }
 
-/** Every text of an entry a page could hold, its addresses read as a reader can open them. */
-const stringsOfEntry = (e: OwnEntry): string[] => [e.title, e.id, ...Object.values(e.texts).flatMap(v => typeof v === 'string' ? [v] : [...v, v.join(' ')]), e.url, e.caveat].filter((x): x is string => x !== undefined).flatMap(withDecoded)
+/** Every text of an entry a page could hold, its addresses read as a reader can open them, and what stands together on a
+ *  page read together: a list's lines, and a title with the text, the address and the caveat under it. */
+const stringsOfEntry = (e: OwnEntry, i: OwnItem): string[] => {
+  const last = i.body.at(-1), end = last === undefined ? undefined : 'p' in last ? plainOf(last.p) : last.ul.map(plainOf).join(' ')
+  const together = [[i.title, i.text, i.site?.host, i.caveat], [i.title, i.site?.host], [end, i.caveat]].map(x => x.filter(Boolean).join(' '))
+  return [e.title, e.id, ...Object.values(e.texts).flatMap(v => typeof v === 'string' ? [v] : [...v, v.join(' ')]), e.url, e.caveat, ...together].filter((x): x is string => x !== undefined).flatMap(withDecoded)
+}
 
 function itemOf(e: OwnEntry, wall: WallConfig, W: Words): OwnItem {
   const fields = OWN_TEXTS[e.type] ?? [], first = fields[0], head = first === undefined ? undefined : e.texts[first]
   const cut = typeof head === 'string' ? withoutSources(head, wall.words?.sources ?? W.own.parts.sources) : { text: head, sources: [] as Inline[][] }
   const body: Block[] = cut.text === undefined ? [] : blocksOf(cut.text), text = firstOf(body)
   const marks = e.subjects.flatMap(id => { const s = wall.subjects?.find(x => x.id === id && x.ready !== false); return s ? [{ id, label: s.label }] : [] })
+  // an address no browser can follow, or that carries a password, is no link: the entry is a card, and the keeper is told
+  const url = e.url !== undefined && goodUrl(e.url) ? e.url : undefined
   return {
-    file: `item-${e.id}.html`, kind: e.url ? 'link' : 'card', title: e.title, marks,
-    ...(text ? { text } : {}), ...(e.url ? { site: { href: e.url, host: new URL(e.url).hostname.replace(/^www\./, '') } } : {}), ...(e.caveat ? { caveat: e.caveat } : {}),
+    file: `item-${e.id}.html`, kind: url ? 'link' : 'card', title: e.title, marks,
+    ...(text ? { text } : {}), ...(url ? { site: { href: url, host: new URL(url).hostname.replace(/^www\./, '') } } : {}), ...(e.caveat ? { caveat: e.caveat } : {}),
     said: e.review === 'unreviewed' ? W.unreviewed : e.review.ai ? W.own.aiReviewed(W.day(e.review.day), wall.words?.ai_reviewed) : W.own.reviewed(W.day(e.review.day), wall.words?.reviewed),
     body, parts: fields.slice(1).flatMap(f => e.texts[f] === undefined ? [] : [{ name: f, heading: wall.words?.[f as OwnPart] ?? W.own.parts[f as OwnPart], blocks: blocksOf(e.texts[f]!) }]), sources: cut.sources,
   }
@@ -121,17 +128,19 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
       if (ids.has(e.id.toLowerCase())) throw new PortalConfigError(`${wall.file}: two entries of the library have the same id, so they would have one page`)
       ids.add(e.id.toLowerCase())
     }
-    const named = read.entries.filter(e => stringsOfEntry(e).every(t => names!(t)))
+    const all = read.entries.map(e => { const i = itemOf(e, wall, W); return { e, i, texts: stringsOfEntry(e, i) } }), named = all.filter(x => x.texts.every(t => names!(t)))
     if (named.length < read.entries.length) { const out = read.entries.length - named.length; say(`${out.toLocaleString('en-GB')} of its ${n(read.entries.length, 'item')} ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, a text, or an address`) }
-    const cut = wall.ownAmounts === 'preview' && !b.preview, kept = named.filter(e => !cut || !(statesAmount(e.title) || [...Object.values(e.texts).flat(), e.caveat].some(t => statesAmountInText(t))))
-    if (kept.length < named.length) say(`${n(named.length - kept.length, 'item')} whose title or text states an amount of money ${named.length - kept.length === 1 ? 'is' : 'are'} not drawn`)
-    items = kept.map(e => itemOf(e, wall, W))
+    const cut = wall.ownAmounts === 'preview' && !b.preview, kept = named.filter(x => !cut || !(statesAmount(x.e.title) || x.texts.some(t => statesAmountInText(t))))
+    if (kept.length < named.length) say(`${n(named.length - kept.length, 'item')} whose title, text or address states an amount of money ${named.length - kept.length === 1 ? 'is' : 'are'} not drawn`)
+    items = kept.map(x => x.i)
+    const lost = kept.filter(x => x.e.url !== undefined && !x.i.site).length
+    if (lost > 0) say(`${n(lost, 'item')} ${lost === 1 ? 'has' : 'have'} an address that cannot be a link: drawn as ${lost === 1 ? 'a card' : 'cards'}, without it`)
     items = [...items.filter(i => i.kind === 'card'), ...items.filter(i => i.kind === 'link')]
     // what the keeper should know, by count: a subject's own word may hold what the names check looks for
-    const unmarked = kept.filter(e => e.subjects.some(id => !wall.subjects?.some(s => s.id === id && s.ready !== false))).length
+    const unmarked = kept.filter(({ e }) => e.subjects.some(id => !wall.subjects?.some(s => s.id === id && s.ready !== false))).length
     if (unmarked > 0) say(`${n(unmarked, 'item')} ${unmarked === 1 ? 'has' : 'have'} a subject the page does not show (the file does not list it, or says ready: false): drawn without its mark`)
     if (read.bare > 0) say(`${n(read.bare, 'item')} ${read.bare === 1 ? 'has' : 'have'} a subject in the library that the published copy does not carry, so the page cannot show it: publish the field (publish.public_fields, in the kms.yaml of the library's public side)`)
-    if (wall.subjects && kept.length > 0 && kept.every(e => e.subjects.length === 0) && read.bare === 0) say('no entry of the library carries a subject, so the page shows none of those the file lists: where the library is exported to a public side, that side\'s kms.yaml publishes domain (publish.public_fields)')
+    if (wall.subjects && kept.length > 0 && kept.every(({ e }) => e.subjects.length === 0) && read.bare === 0) say('no entry of the library carries a subject, so the page shows none of those the file lists: where the library is exported to a public side, that side\'s kms.yaml publishes domain (publish.public_fields)')
     const quiet = items.filter(i => i.kind === 'card' && i.body.length === 0).length
     if (quiet > 0) say(`${n(quiet, 'card')} ${quiet === 1 ? 'has' : 'have'} no text to show: drawn with ${quiet === 1 ? 'its title' : 'their titles'} alone`)
   }
@@ -145,9 +154,9 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
       if ('library' in x.source) limit = x.source.library.limit
       if (items.length > 0) boards.push({ ...head, kind: 'library', items, total: items.length })
       if (items.length > limit) {
-      say(`${head.heading} draws the first ${limit} of ${items.length}: the rest are on their subjects' pages`)
-      const alone = items.slice(limit).filter(i => i.marks.length === 0).length
-      if (alone > 0) say(`${n(alone, 'item')} past the limit ${alone === 1 ? 'is' : 'are'} in no subject shown: ${alone === 1 ? 'it has a page' : 'they have pages'} that no page links to`)
+        say(`${head.heading} draws the first ${limit} of ${items.length}: the rest are on their subjects' pages`)
+        const alone = items.slice(limit).filter(i => i.marks.length === 0).length
+        if (alone > 0) say(`${n(alone, 'item')} past the limit ${alone === 1 ? 'is' : 'are'} in no subject shown: ${alone === 1 ? 'it has a page' : 'they have pages'} that no page links to`)
       }
     } else if ('list' in x.source) {
       const lines = readList(x.source, W).map(l => ({ title: l.title!, ...(l.text ? { text: l.text } : {}), ...(l.href ? { href: l.href } : {}) }))

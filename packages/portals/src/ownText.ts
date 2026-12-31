@@ -5,7 +5,7 @@ export type Inline = string | { href: string }
 export type Block = { p: Inline[] } | { ul: Inline[][] }
 
 const URL_IN = /https:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'”’]/g, BULLET = /^[-*•]\s+/
-const goodUrl = (s: string): boolean => { try { const u = new URL(s); return u.protocol === 'https:' && u.hostname.includes('.') && !u.username && !u.password } catch { return false } }
+export const goodUrl = (s: string): boolean => { try { const u = new URL(s); return u.protocol === 'https:' && u.hostname.includes('.') && !u.username && !u.password } catch { return false } }
 
 export function inlineOf(text: string): Inline[] {
   const out: Inline[] = []

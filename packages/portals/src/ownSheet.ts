@@ -29,10 +29,17 @@ const FUNCTIONS = new Set(['src', 'image', 'image-set', '-webkit-image-set', 'cr
 const COUNTS = new Set(['decimal', 'decimal-leading-zero'])
 const LISTS = new Set(['none', 'disc', 'circle', 'square', 'decimal', 'decimal-leading-zero', 'disclosure-open', 'disclosure-closed', 'inside', 'outside', 'inherit', 'initial', 'unset', 'revert', 'revert-layer', 'important'])
 
-/** Whether a string holds only marks: punctuation, spaces and symbols; not the symbols that stand for letters or digits
- *  (circled and squared ones, a flag's, braille), nor what cannot be seen, nor a font's private characters. */
-const MARK = /^[\p{P}\p{Z}\p{S}\n\t]*$/u, LETTER_LIKE = /[\u2460-\u24FF\u2776-\u2793\u2800-\u28FF\u3200-\u33FF\u{1F100}-\u{1F2FF}]/u
-const onlyMarks = (s: string): boolean => MARK.test(s) && !LETTER_LIKE.test(s) && !/[\p{L}\p{N}]/u.test(s.normalize('NFKD'))
+/** Whether a string holds only marks a sheet may draw: spaces, punctuation, arrows, boxes, shapes, signs and pictures, by
+ *  a list of them and not by leaving letters out, since a symbol can stand for a letter, a digit or a word (circled and
+ *  squared ones, a flag's, braille, APL, the parts of Chinese characters, ©, ₿, "TOP" with its arrow). */
+const MARKS = new RegExp(`^[${[
+  ' -\\/:-@\\[-`{-~\\n\\t', '\\u00A0\\u00A1\\u00A3\\u00A5-\\u00A8\\u00AB\\u00AC\\u00AF-\\u00B1\\u00B4\\u00B6-\\u00B8\\u00BB\\u00BF\\u00D7\\u00F7', // ASCII and Latin-1
+  '\\u2000-\\u200A\\u2010-\\u2027\\u202F-\\u205F\\u20AC\\u3000-\\u3003\\u3008-\\u301F', // spaces, dashes, quotes, the euro, CJK brackets
+  '\\u2190-\\u21FF\\u2212-\\u22FF\\u2300-\\u2335\\u237B-\\u2394\\u2396-\\u23FF', // arrows, signs, technical marks but APL's letters
+  '\\u2500-\\u2775\\u2794-\\u27FF\\u2900-\\u2BFF\\uFE0E\\uFE0F', // boxes, shapes, dingbats, more arrows
+  '\\u{1F300}-\\u{1F3E6}\\u{1F3E8}-\\u{1F4AE}\\u{1F4B0}-\\u{1F518}\\u{1F525}-\\u{1F6FF}\\u{1F780}-\\u{1FAFF}', // pictures, but those that are words or digits
+].join('')}]*$`, 'u')
+const onlyMarks = (s: string): boolean => MARKS.test(s)
 
 const IDENT = /(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*/uy
 const NUMBER = /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?(?:%|[A-Za-z]+)?|#[-\w]+/y
@@ -102,7 +109,8 @@ function read(css: string, o: OwnSheetOptions): string[] {
     if (!first) return
     if (first.t === 'at') {
       if (first.v !== 'layer' && first.v !== 'charset') bad(first.v === 'import' ? 'a page has one sheet: it brings in no other' : 'this rule is not one a page\'s own sheet may use', first.line)
-      for (const s of said) { if (s.t === 'url') bad('an address stands only in @font-face', s.line); if (s.t === 'string') text(s, true) }
+      if (first.v === 'charset' && !(said.length === 2 && said[1]!.t === 'string' && said[1]!.v.toLowerCase() === 'utf-8')) bad('a sheet is read in UTF-8, and names no other alphabet: take the @charset line out', first.line)
+      for (const s of said) { if (s.t === 'url') bad('an address stands only in @font-face', s.line); if (s.t === 'string' && first.v !== 'charset') text(s, true) }
       return
     }
     const name = first.t === 'ident' && said[1]?.v === ':' ? first.v.toLowerCase() : ''

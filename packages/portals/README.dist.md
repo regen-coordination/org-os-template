@@ -535,10 +535,10 @@ entries must then use). What an entry holds is drawn as text: the page makes
 paragraphs, lists and `https` links of it, and no markup of an entry's reaches the page. The page never takes
 from an entry who keeps it, who reviewed it or where it was found; a name you write in `words` is drawn on every entry
 that line is for, so it has to be true of them all. A `resource` with an `https://` address is a link; every other entry
-is a card, and an `http://` address is not shown.
+is a card, and an address of another kind, or one that cannot be followed, is not shown.
 
 Every text and address of an entry is checked against `--names`, and an entry that holds a listed name is left out
-whole and counted. With `own_amounts: preview`, one whose title or text states an amount of money is left out of a public
+whole and counted. With `own_amounts: preview`, one whose title, text or address states an amount of money is left out of a public
 build. An entry's page is named by its `id` in the library, so its address holds when its words change.
 
 **If no subject shows,** look at the published copy. A library exported to a public side leaves `domain` out unless it is
@@ -575,8 +575,11 @@ A sheet can hide them, and the build cannot tell: look at the page.
 refuses, by line:
 
 - a quoted string that could reach the page (`content`, `quotes`, a list's marker, a custom property) with a letter or a
-  digit in it, in any script: `content: "→"` is fine, `content: "New"` is not. A quoted name is fine in `font-family`, `font`,
+  digit in it, in any script: `content: "→"` is fine, `content: "New"` is not. The marks are a list
+  (punctuation, arrows, boxes, shapes, signs, most emoji): a symbol that stands for a letter, a digit or a word, such as
+  `©` or `🔟`, is refused. A quoted name is fine in `font-family`, `font`,
   `@font-face` and a selector's attribute, and is checked against `--names`;
+- a `@charset` other than `"utf-8"`;
 - `attr()`, `@counter-style`, and a counter or a list that counts in letters (`counter(n)` in plain numbers is fine);
 - `@import`, and every address but a listed font's file name in `@font-face`: no `data:`, no picture, no `url(#id)`;
 - an @ rule the engine does not know, and a comment's mark left once the comments are taken out;
