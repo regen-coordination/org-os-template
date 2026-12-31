@@ -121,7 +121,7 @@ export async function buildOwn(b: MemoryBuild, versionOf: (t: string) => Promise
     }
     const named = read.entries.filter(e => stringsOfEntry(e).every(t => names!(t)))
     if (named.length < read.entries.length) { const out = read.entries.length - named.length; say(`${out.toLocaleString('en-GB')} of its ${n(read.entries.length, 'item')} ${out === 1 ? 'is' : 'are'} not drawn: the name check refused a title, a text, or an address`) }
-    const cut = wall.ownAmounts === 'preview' && !b.preview, kept = named.filter(e => !cut || !(statesAmount(e.title) || Object.values(e.texts).flat().some(t => statesAmountInText(t))))
+    const cut = wall.ownAmounts === 'preview' && !b.preview, kept = named.filter(e => !cut || !(statesAmount(e.title) || [...Object.values(e.texts).flat(), e.caveat].some(t => statesAmountInText(t))))
     if (kept.length < named.length) say(`${n(named.length - kept.length, 'item')} whose title or text states an amount of money ${named.length - kept.length === 1 ? 'is' : 'are'} not drawn`)
     items = kept.map(e => itemOf(e, wall, W))
     items = [...items.filter(i => i.kind === 'card'), ...items.filter(i => i.kind === 'link')]

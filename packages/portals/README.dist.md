@@ -48,7 +48,8 @@ left out, and the build line counts it.
 Each starter's `new` prints its own line, a preview: `library` and `collection` build as they are (a preview with no
 `--index` leaves out, and says, the boards that read the network's index; a public build needs it); `network` adds `--index` and `--leave-off <the leave-off list>`. Before a collection's, a network's or a group's page of an instance is published,
 its file's `leave_off` needs the address of a page where a group can ask not to be shown: each of those starters carries
-the line, commented, and a public build of the group or collection starter as written is refused until `leave_off` is set; `project` needs an org-os
+the line, commented, and a public build of the group or collection starter as written is refused until `leave_off` is set.
+Any page whose file gives `leave_off` shows the line, one that draws only the group's own notes too; `project` needs an org-os
 instance (`--repo <folder>`): its file is written into that folder, and its line builds from it with the same `--repo`,
 the folder quoted where a shell would read it otherwise. `--index` takes the network's index folder or a snapshot of it: in the portals repository, at its root, `npm run index:rebuild` makes the network's index and `npm run index:snapshot` then a snapshot of it; neither is part of this package.
 
@@ -474,6 +475,100 @@ A page wears one of six looks, named in its file: `linen`, `atlas`, `meadow`, `c
 file begins in one of three: `linen` for a group or a project, `meadow` for a library or a collection, `atlas` for a
 network. Change its `theme:` line to wear another.
 
+## A page with its own look
+
+In place of one of the six looks, a public page can wear a stylesheet of its own. It is for a person's or a group's own
+library: the page opens with a sentence of the library's subjects, draws each entry once, and gives every subject and
+every entry a page. This portal file is whole:
+
+```yaml
+portal: 2
+starter: library
+about: "A person's page"
+theme: own
+look:
+  sheet: look.css
+  fonts: [{ file: serif.woff2, licence: OFL-1.1, text: OFL-Serif.txt }]
+copy: { title: Tidepool, headline: What the potters keep., description: One person's library. }
+publish: { url: https://tidepool.example }
+leave_off: https://tidepool.example/ask
+subjects:
+  - { id: funding, label: Funding what we share, phrase: funding what we share, lead: Ways to pay for what many people use. }
+  - { id: making, label: Making things, phrase: making things }
+  - { id: living, label: Living systems, ready: false }
+opening: subjects
+sentence: { lead: I keep notes on, between: ",", last: ", and", pair: and, end: "." }
+words: { ai_reviewed: "Drafted with AI, reviewed by Ana" }
+boards:
+  - { kind: cards, id: exploring, heading: Exploring, source: { list: [{ title: Kiln club, text: Who fires when?, href: https://kilns.example }] } }
+  - { kind: library, id: library, heading: Library, source: { library: { own: true, limit: 50 } } }
+audience: public
+```
+
+- **The files** `look` names are in the page's own folder, beside its portal file: `portals/<name>/look.css`. The page
+  loads that one sheet and nothing of the engine's, and no script. A font is a `.woff2` file, listed with its licence
+  (OFL-1.1, Apache-2.0, MIT or CC0-1.0) and the file holding the licence's text, which goes out beside it.
+- **`subjects`** are the ones the page may show, in the page's order. `id` is the word the library's entries have under
+  `domain`. One the file does not list, or lists with `ready: false`, is nowhere in what is built: its entries are
+  drawn without its mark, and the build says how many. A subject with no entry to show is not drawn either.
+- **`opening: subjects`** opens the page with the `sentence`. The engine puts the spaces in; `pair` stands between two
+  subjects, `between` and `last` between more. With no subject to show, the page opens with its headline.
+- **`words`** are optional: `ai_reviewed` and `reviewed` (the engine adds the day), `sources`, and the heading of each part
+  of an entry: `known_tensions`, `toolkit_usage`, `adjacent_meanings`, `important_distinctions`, `evidence`, `not_for`,
+  `context`, `scale`, `failure_modes`.
+- **Boards** are one `library`, which takes `own: true` and a `limit` from 1 to 50, and `cards`, `links` and `list`, whose
+  items are written in the file with a title, a text and an address. Any other kind is refused.
+
+**An entry's own words are drawn on such a page, and only there:** the six looks draw a library's titles and never its
+text. They come from the published copy alone (`public/api/<kind>.json`): the summary whole, then its other parts, then
+its sources, which are the lines after one that reads `Sources:`. What an entry holds is drawn as text: the page makes
+paragraphs, lists and `https` links of it, and no markup of an entry's reaches the page. Who keeps an entry, who reviewed
+it and where it was found are never drawn. A `resource` with an address is a link; every other entry is a card.
+
+Every text and address of an entry is checked against `--names`, and an entry that holds a listed name is left out
+whole and counted. With `own_amounts: preview`, one whose title or text states an amount of money is left out of a public
+build. An entry's page is named by its `id` in the library, so its address holds when its words change. A library
+that publishes entries without their `domain` has no subjects to show: `publish: { public_fields: { "*": [domain] } }` in
+its `kms.yaml` publishes it.
+
+Such a page is built by the command only: the org-os Hub says so and does not draw it. Its published arrangement names
+one of the six looks, and carries neither the sheet nor any subject.
+
+### What your sheet may rely on
+
+This is a contract: it changes only in a release that says so. Anything else on the page may change in any release.
+
+| On | What is there |
+| --- | --- |
+| `html` | `data-look="own"`; `data-page` is `front`, `subject` or `item`; `data-subject` on a subject's page; `data-kind` and `data-subjects` on an item's |
+| every page | `a.skip`; `p.preview`, only in a preview; `header.bar` > `div.bar-in` > `a.name` and a `nav` with a link for each board; `main#main`; `footer.foot` > `p.leave-off`, where the file gives `leave_off` |
+| the opening | `.opening`, with an `a.phrase` for each subject, carrying `data-subject`, and `aria-current="page"` on its own page; `p.lead`, the file's `description`, on the front page |
+| a board | `section.pane`, its `id` the one the file gives (else `board-1`, by its place), with `data-board`: `library`, `cards`, `links` or `list`. In it `div.pane-head` holds `.pane-title`, `p.pane-lead`, `p.count` and, on a subject's page, `p.more` |
+| the library | `ul.wall` of `li.item`, cards first and then links, each by its day of review, newest first. An item has `data-kind` (`card` or `link`), `data-subjects`, and `data-title="long"` over 58 characters. In it, in this order: `ul.marks` of `li.mark` with `data-subject`, `h3.title`, `p.text` on a card, `p.site` on a link, `p.caveat`, `p.said` |
+| another board | `ul.entries` of `li.entry`, each with `h3.title` and `p.text` |
+| an item's page | `article.piece`, with the same `data-kind` and `data-subjects`. In it, in this order: `p.back`, `ul.marks` (here each `li.mark` holds a link), `h1.title`, `p.kind`, `p.site` on a link, `div.body`, `p.caveat`, a `section.part` for each part with `data-part` (its name in `words`; the last is `sources`, whose links are `a.source`), `p.said` |
+
+`data-subjects` holds the ids of the subjects shown, with a space between, in the entry's own order: `[data-subjects^="funding"]`
+is an item whose first is funding. What has nothing to say is not there. Match a heading by its class, never by `h1` or
+`h2`, and a part by `data-part`, never by its words. A title is always written whole.
+
+**What must stay readable:** `.said` (an item's review), `.caveat`, `.leave-off` and `.preview`. Small is fine, hidden is not.
+A sheet can hide them, and the build cannot tell: look at the page.
+
+**What a sheet may hold.** It draws marks and never words, since no check of the page's words would see them. The build
+refuses, by line:
+
+- a quoted string that could reach the page (`content`, `quotes`, a list's marker, a custom property) with a letter or a
+  digit in it, in any script: `content: "→"` is fine, `content: "New"` is not. A quoted name is fine in `font-family`, `font`,
+  `@font-face` and a selector's attribute, and is checked against `--names`;
+- `attr()`, `@counter-style`, and a counter or a list that counts in letters (`counter(n)` in plain numbers is fine);
+- `@import`, and every address but a listed font's file name in `@font-face`: no `data:`, no picture;
+- a backslash outside a quoted string, and anything left open.
+
+Day and night are `@media (prefers-color-scheme: dark)`. `@view-transition { navigation: auto }` works between the pages.
+A subject held back here is still in the library's own public files, if the library published it. A font can draw any
+shape for any letter: use one you have looked at.
+
 ## What the command refuses
 
 It says why and exits 1 (2 for a command it does not understand). A refused build writes nothing: every file of it
@@ -518,7 +613,9 @@ breaks one space; what the page writes is the words as written. It refuses:
   says so by the board's place), fills the board from the rest, and counts them by the board's place as it does another's. Without it, as before: a group's own are drawn,
   and a public build does not refuse;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
-- a look that is not one of the six (the org-os Hub's own skins are built in the Hub);
+- a look that is neither one of the six nor the page's own (the org-os Hub's own skins are built in the Hub);
+- a page with its own look whose sheet, font or licence file is missing, leads out of the page's folder or holds what a
+  sheet may not, and one with a kind of board an own look does not draw;
 - a members' portal: this command builds the public view only;
 - in a public build, a network's page, `opening: reads`, or a board that reads the index or the network's snapshot,
   without `--index` (a preview leaves them out and says how many, and why);
