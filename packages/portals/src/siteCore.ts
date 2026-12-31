@@ -7,7 +7,7 @@ import { INDEX_MADE } from './indexMade.ts'
 import { withoutComments } from './css.ts'
 export { withoutComments }
 import { drawsIndexReads, drawsReadGroups, type WallConfig } from './shape.ts'
-import { wellKnownPlace, wellKnownPublication } from './discover.ts'
+import { keptAddress, wellKnownPlace, wellKnownPublication } from './discover.ts'
 import { PortalConfigError } from './errors.ts'
 import { buildParts, buildWall, type DiskSources, type WallDeps, type WallPart } from './wallCore.ts'
 import { isLook, type WallModel } from './model.ts'
@@ -290,8 +290,15 @@ export async function readSite(r: Reading): Promise<{ model: WallModel; parts: W
   const reading = { fetch: r.fetch, reader: r.reader, ...(r.leaveOff ? { leaveOff: r.leaveOff } : {}), ...(r.lookup ? { lookup: r.lookup } : {}), ...(r.apart ? { apart: r.apart } : {}), ...(r.apartLeft ? { apartLeft: r.apartLeft } : {}), ...(r.names ? { names: r.names } : {}), ...(r.ownPicture ? { ownPicture: r.ownPicture } : {}), ...(r.picture ? { picture: r.picture } : {}), ...(r.disk ? { disk: r.disk } : {}) }
   const model = await buildWall(repo, wall, { ...reading, audience, ...once, empty: h => bare.push(`${wall.file}: ${h} had nothing to show, and is left out of the page`), say: x => bare.push(`${wall.file}: ${x}`), amounts: (h, n) => bare.push(`${wall.file}: ${h}: ${n === 1 ? '1 note whose title states' : `${n} notes whose title states`} an amount of money ${n === 1 ? 'is' : 'are'} not drawn`), ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
   const parts = await buildParts(repo, wall, model, { ...reading, audience, ...once, ...(r.index ? { index: r.index } : {}), ...(r.funding ? { funding: r.funding } : {}) })
+  // a library's own titles lead to its published files; under the page's own address those are files this build does not write
+  // (0.5.0, said and not yet mended: a page with its own look has a page for every item)
+  const under = wall.publish ? `${keptAddress(wall.publish.url)}/` : undefined
+  const dead = under === undefined ? 0 : new Set([...model.boards, ...parts.map(p => p.board)].flatMap(x => [...x.items, ...(x.find ?? [])]).flatMap(i => i.href?.startsWith(under) && ownFileAt.test(i.href.slice(under.length)) ? [i.href] : [])).size
+  if (dead > 0) bare.push(`${wall.file}: ${dead === 1 ? '1 title' : `${dead.toLocaleString('en-GB')} titles`} of the library's own ${dead === 1 ? 'leads to a file' : 'lead to files'} under the page's own address (api/) that this build does not write: serve the library's published files there too, or ${dead === 1 ? 'it leads' : 'they lead'} nowhere`)
   return { model, parts, bare }
 }
+/** Where a library publishes one entry as a file, from its own address. */
+const ownFileAt = /^api\/[a-z-]+\/[^/]+\.json$/
 
 /** What a build says last, after what was said along the way. */
 export const warningsOf = (wall: WallConfig, bare: string[]): string[] =>
