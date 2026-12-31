@@ -16,8 +16,9 @@ const said = (/** @type {unknown} */ v) => (typeof v === 'string' && v.trim() !=
 /** A people file's entries, each read into its fields (0.6.0). A plain line of text in the list is a name, or a handle where
  *  it starts with `@`, as a names file reads a line: it can only be meant as one. An entry with no full name, title, alias
  *  or handle that can be read (one written with `name:`, an empty one) protects nobody and would do so silently, so it
- *  stops whoever asks: said by its place in the list, never by anything it holds. Asked by `namesOf` and `handlesOf`
- *  themselves, so no caller can forget it. A name of one word is readable, though it is not looked for.
+ *  stops whoever asks, and so does one with a name under `name:` and in no field that is read, a handle beside it or not:
+ *  said by its place in the list, never by anything it holds. Asked by `namesOf` and `handlesOf` themselves, so no caller
+ *  can forget it. A name of one word is readable, though it is not looked for.
  *  @param {PeopleFile} file @returns {{ handle?: string, names: string[] }[]} */
 const entriesOf = (file) => {
   /** @type {number[]} */ const unread = []
@@ -26,7 +27,7 @@ const entriesOf = (file) => {
     if (line !== undefined) return line.startsWith('@') ? { handle: line, names: [] } : { names: [line] }
     const o = isObj(p) ? /** @type {Record<string, unknown>} */ (p) : {}
     const names = [o.full_name, o.title, ...(Array.isArray(o.aliases) ? o.aliases : [o.aliases])].map(said).filter(v => v !== undefined), handle = said(o.handle)
-    if (names.length === 0 && handle === undefined) unread.push(i + 1)
+    if (names.length === 0 && (handle === undefined || said(o.name) !== undefined)) unread.push(i + 1)
     return { ...(handle !== undefined ? { handle } : {}), names }
   })
   if (unread.length > 0) {

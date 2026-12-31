@@ -42,3 +42,13 @@ test('people: aliases written as one text are one alias, and a line that divides
   for (const p of [{ title: '---' }, '---', { handle: '@' }]) assert.doesNotThrow(() => namesOf(/** @type {any} */ ({ people: [p] })));
   assert.deepEqual(namesOf(/** @type {any} */ ({ people: [{ handle: 'mq', title: 'x', aliases: 'Marisol Quintero' }] })), ['Marisol Quintero']);
 });
+
+test('people: a name written under name: stops every reader, a handle beside it or not, unless a field that is read holds one', () => {
+  const at = (/** @type {any} */ p) => /** @type {any} */ ({ people: [{ title: 'Ana Example' }, p] });
+  for (const [who, read] of Object.entries(READS)) assert.throws(() => read(at({ name: 'Marisol Quintero', handle: 'mq' })), (/** @type {Error} */ e) => {
+    assert.match(e.message, /entry 2 of the people file has no name that can be read/, who);
+    assert.doesNotMatch(e.message, /Marisol|Quintero|mq/, who);
+    return true;
+  });
+  for (const p of [{ name: 'Marisol Quintero', handle: 'mq', full_name: 'Marisol Quintero' }, { name: 'MQ', title: 'Marisol Quintero' }, { name: 'MQ', aliases: 'Marisol Quintero' }, { name: ' ', handle: 'mq' }, { handle: 'mq' }]) assert.doesNotThrow(() => namesOf(at(p)));
+});

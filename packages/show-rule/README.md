@@ -56,7 +56,9 @@ for its length.
 
 `namesOf` and `handlesOf` read a people file for the matcher. An entry with no full name, title, alias or handle that can
 be read, such as one written with `name:`, would protect nobody and say nothing, so both now throw: the message gives the
-entry's place in the list and where a name goes, never what the entry holds. A plain line of text in the list is read as a
+entry's place in the list and where a name goes, never what the entry holds. An entry with a handle and its name under
+`name:` stops too, unless a name stands under `full_name`, `title` or `aliases`: the name written there would not be
+looked for. A plain line of text in the list is read as a
 name, or as a handle where it starts with `@`. A name of one word is readable and, as before, not looked for.
 
 ## Published as `@org-os/show-rule`
