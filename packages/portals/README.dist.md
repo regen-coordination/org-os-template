@@ -478,8 +478,8 @@ network. Change its `theme:` line to wear another.
 ## A page with its own look
 
 In place of one of the six looks, a public page can wear a stylesheet of its own. It is for a person's or a group's own
-library: the page opens with a sentence of the library's subjects, draws each entry once, and gives every subject and
-every entry a page. This portal file is whole:
+library: the page opens with a sentence of the library's subjects, draws each entry once, up to the board's `limit`, and
+gives every entry, and every subject shown, a page. This portal file is whole:
 
 ```yaml
 portal: 2
@@ -507,29 +507,44 @@ audience: public
 
 - **The files** `look` names are in the page's own folder, beside its portal file: `portals/<name>/look.css`. The page
   loads that one sheet and nothing of the engine's, and no script. A font is a `.woff2` file, listed with its licence
-  (OFL-1.1, Apache-2.0, MIT or CC0-1.0) and the file holding the licence's text, which goes out beside it.
-- **`subjects`** are the ones the page may show, in the page's order. `id` is the word the library's entries have under
-  `domain`. One the file does not list, or lists with `ready: false`, is nowhere in what is built: its entries are
-  drawn without its mark, and the build says how many. A subject with no entry to show is not drawn either.
-- **`opening: subjects`** opens the page with the `sentence`. The engine puts the spaces in; `pair` stands between two
-  subjects, `between` and `last` between more. With no subject to show, the page opens with its headline.
+  (OFL-1.1, Apache-2.0, MIT or CC0-1.0) and the `.txt` file holding the licence's text, which goes out beside it. A
+  listed font the sheet does not use is not carried.
+- **`subjects`** are the ones the page may show, in the page's order. `id` is exactly the word the entries have under
+  `domain`, in lowercase letters, digits and hyphens: one the library writes another way has to change there first. One
+  the file does not list, or lists with `ready: false`, is on no page: its entries are drawn without its mark, and the
+  build says how many. Your sheet goes out as you wrote it, so do not name a held-back subject in it: the build says when
+  a subject the file lists is named there. A subject with no entry to show is not drawn either.
+- **`opening: subjects`** opens the page with the `sentence`. The engine puts the spaces in: a mark such as `,`
+  stands against what is before it, a word or a `·` has a space on each side. `pair` stands between two subjects (`last`
+  does, where no `pair` is given), `between` and `last` between more. With no subject to show, the page opens with its
+  headline.
 - **`words`** are optional: `ai_reviewed` and `reviewed` (the engine adds the day), `sources`, and the heading of each part
   of an entry: `known_tensions`, `toolkit_usage`, `adjacent_meanings`, `important_distinctions`, `evidence`, `not_for`,
   `context`, `scale`, `failure_modes`.
-- **Boards** are one `library`, which takes `own: true` and a `limit` from 1 to 50, and `cards`, `links` and `list`, whose
-  items are written in the file with a title, a text and an address. Any other kind is refused.
+- **Boards** are one `library`, which takes `own: true` and a `limit` from 1 to 50 (10 if you give none), and `cards`, `links` and `list`, whose
+  items are written in the file with a title, a text and an address. Any other kind is refused. The front page stops at the `limit`; a subject's page draws
+  all of its entries. An entry past the limit that is in no subject shown has a page nothing links to, and the build says so.
+- **A starter's file is not one of these:** its other looks' settings (`copy: { eyebrow, accent }`, `mode`, a board's
+  `variant`) are refused on such a page. Start from the example above.
+- **The foot line** has the engine's words unless you give your own: `leave_off_words: { text, link }`.
 
-**An entry's own words are drawn on such a page, and only there:** the six looks draw a library's titles and never its
-text. They come from the published copy alone (`public/api/<kind>.json`): the summary whole, then its other parts, then
-its sources, which are the lines after one that reads `Sources:`. What an entry holds is drawn as text: the page makes
-paragraphs, lists and `https` links of it, and no markup of an entry's reaches the page. Who keeps an entry, who reviewed
-it and where it was found are never drawn. A `resource` with an address is a link; every other entry is a card.
+**An entry's own words are drawn on such a page, and only there:** the six looks draw a library's titles and caveats, and
+never the rest of its text. They come from the published copy alone (`public/api/<kind>.json`): the summary whole, then its other parts, then
+its sources: the lines after the last one that is only `Sources:` (or the word you give as `sources` in `words`, which the
+entries must then use). What an entry holds is drawn as text: the page makes
+paragraphs, lists and `https` links of it, and no markup of an entry's reaches the page. The page never takes
+from an entry who keeps it, who reviewed it or where it was found; a name you write in `words` is drawn on every entry
+that line is for, so it has to be true of them all. A `resource` with an `https://` address is a link; every other entry
+is a card, and an `http://` address is not shown.
 
 Every text and address of an entry is checked against `--names`, and an entry that holds a listed name is left out
 whole and counted. With `own_amounts: preview`, one whose title or text states an amount of money is left out of a public
-build. An entry's page is named by its `id` in the library, so its address holds when its words change. A library
-that publishes entries without their `domain` has no subjects to show: `publish: { public_fields: { "*": [domain] } }` in
-its `kms.yaml` publishes it.
+build. An entry's page is named by its `id` in the library, so its address holds when its words change.
+
+**If no subject shows,** look at the published copy. A library exported to a public side leaves `domain` out unless it is
+asked for: put `publish: { public_fields: { "*": [domain] } }` in the `kms.yaml` of the public side, not the private
+library's, then export and publish again. A preview may show subjects the public page does not, since it also reads
+`data/kb`.
 
 Such a page is built by the command only: the org-os Hub says so and does not draw it. Its published arrangement names
 one of the six looks, and carries neither the sheet nor any subject.
@@ -548,9 +563,10 @@ This is a contract: it changes only in a release that says so. Anything else on 
 | another board | `ul.entries` of `li.entry`, each with `h3.title` and `p.text` |
 | an item's page | `article.piece`, with the same `data-kind` and `data-subjects`. In it, in this order: `p.back`, `ul.marks` (here each `li.mark` holds a link), `h1.title`, `p.kind`, `p.site` on a link, `div.body`, `p.caveat`, a `section.part` for each part with `data-part` (its name in `words`; the last is `sources`, whose links are `a.source`), `p.said` |
 
-`data-subjects` holds the ids of the subjects shown, with a space between, in the entry's own order: `[data-subjects^="funding"]`
-is an item whose first is funding. What has nothing to say is not there. Match a heading by its class, never by `h1` or
-`h2`, and a part by `data-part`, never by its words. A title is always written whole.
+`data-subjects` holds the ids of the subjects shown, with a space between, in the entry's own order, and is empty on
+an item with none: `[data-subjects="funding"], [data-subjects^="funding "]` is an item whose first is funding. Anything
+else with nothing to say is not there. Match a heading by its class, never by `h1` or `h2`; a part's heading has none, and
+is `.part > h2`. Match a part by `data-part`, never by its words. A title is always written whole.
 
 **What must stay readable:** `.said` (an item's review), `.caveat`, `.leave-off` and `.preview`. Small is fine, hidden is not.
 A sheet can hide them, and the build cannot tell: look at the page.
@@ -562,7 +578,8 @@ refuses, by line:
   digit in it, in any script: `content: "→"` is fine, `content: "New"` is not. A quoted name is fine in `font-family`, `font`,
   `@font-face` and a selector's attribute, and is checked against `--names`;
 - `attr()`, `@counter-style`, and a counter or a list that counts in letters (`counter(n)` in plain numbers is fine);
-- `@import`, and every address but a listed font's file name in `@font-face`: no `data:`, no picture;
+- `@import`, and every address but a listed font's file name in `@font-face`: no `data:`, no picture, no `url(#id)`;
+- an @ rule the engine does not know, and a comment's mark left once the comments are taken out;
 - a backslash outside a quoted string, and anything left open.
 
 Day and night are `@media (prefers-color-scheme: dark)`. `@view-transition { navigation: auto }` works between the pages.
@@ -614,7 +631,7 @@ breaks one space; what the page writes is the words as written. It refuses:
   and a public build does not refuse;
 - `new` for a project, or a group without `--account`, without `--repo <folder>`: such a page reads an org-os instance;
 - a look that is neither one of the six nor the page's own (the org-os Hub's own skins are built in the Hub);
-- a page with its own look whose sheet, font or licence file is missing, leads out of the page's folder or holds what a
+- a page with its own look whose sheet, or a font the sheet uses or its licence file, is missing, leads out of the page's folder or holds what a
   sheet may not, and one with a kind of board an own look does not draw;
 - a members' portal: this command builds the public view only;
 - in a public build, a network's page, `opening: reads`, or a board that reads the index or the network's snapshot,
@@ -629,7 +646,8 @@ breaks one space; what the page writes is the words as written. It refuses:
   sha256 of the list, nothing of what it holds) and the build compares it with its own;
 - in a public build, a page that draws groups that did not ask to be on it, with no `leave_off` in its file;
 - a board that reads co-fund's records (`funding:`): the command has no way to hand them in yet;
-- a note's caveat that names somebody or states an amount: the whole build stops;
+- a note's caveat that names somebody or states an amount: the whole build stops (on a page with its own look, one
+  that names somebody leaves its entry out, and an amount is held to `own_amounts`);
 - an `--out` folder that is not empty;
 - `--under-path` for a file whose `publication` is kept at a domain's root: its file is served from that root;
 - `publish` without `--dry-run`: this version publishes nothing.

@@ -71,6 +71,17 @@ describe('the words of the page', () => {
     expect(await opening(3)).toBe('I keep notes on funding what we share, making things, and Nothing here yet.')
   })
   it('with none to show, the headline', async () => { expect((await built({ notes: [['encyclopedia-entry', { ...NOTES[1]![1], domain: 'hidden' }]] })).read('index.html')).toContain('<h1 class="opening">What the potters keep.</h1>') })
+  it('the engine puts the spaces the words need, whichever way they are given', async () => {
+    const said = async (sentence: object) => /<h1 class="opening">([\s\S]*?)<\/h1>/.exec((await built({ notes: [0, 1, 2].map(i => ['encyclopedia-entry', { ...NOTES[1]![1], id: id(i + 1), domain: ['funding', 'making', 'empty'][i] }]) as [string, Rec][], file: d => { Object.assign(d.sentence, sentence) } })).read('index.html'))![1]!.replace(/<[^>]+>/g, '')
+    expect(await said({ last: 'and' })).toBe('I keep notes on funding what we share, making things and Nothing here yet.')
+    expect(await said({ between: '·', last: '·', end: 'and more.' })).toBe('I keep notes on funding what we share · making things · Nothing here yet and more.')
+  })
+  it('a subject\'s page draws all of it, so what the front page stops short of is reached from there; the rest is said', async () => {
+    const b = await built({ file: d => { d.boards[1].source.library.limit = 1 } })
+    expect(b.read('subject-making.html').match(/<li class="item"/g)).toHaveLength(3)
+    expect(b.read('subject-making.html')).toContain('<p class="count">2 cards and 1 link</p>')
+    expect(b.warnings.join('\n')).toMatch(/the first 1 of 5/); expect(b.warnings.join('\n')).toMatch(/1 item .*no page links to/)
+  })
   it('one card, one link; and over the limit how many there are', async () => {
     expect((await built({ notes: [NOTES[1]!, NOTES[3]!] })).read('index.html')).toContain('<p class="count">1 card and 1 link</p>')
     const b = await built({ file: d => { d.boards[1].source.library.limit = 2 } })
@@ -97,6 +108,16 @@ describe('what is held back stays back', () => {
     expect(b.all()).not.toMatch(/hidden|Held back for now|unlisted|Nothing here yet/i)
     expect(b.paths.filter(p => p.startsWith('subject-'))).toEqual(['subject-funding.html', 'subject-making.html'])
     expect(b.warnings.join('\n')).toMatch(/2 items/); expect(b.warnings.join('\n')).not.toMatch(/hidden|unlisted/)
+  })
+  it('a sheet that names one is published as written, so the build says how many it names, and never which', async () => {
+    const said = async (sheet: string) => (await built({ sheet })).warnings.filter(w => /sheet names \d/.test(w)).join()
+    expect(await said('[data-subject="hidden"] { gap: 1px } .item[data-subjects~=empty] { gap: 1px }')).toMatch(/names 2 subjects/)
+    expect(await said(':root { --hidden: red }')).toMatch(/names 1 subject /); expect(await said(':root { --hidden: red }')).not.toMatch(/hidden/)
+    expect(await said('[data-subject="funding"] { --unhidden: red }')).toBe('')
+  })
+  it('where the file lists subjects and no entry carries one, the build says so', async () => {
+    const b = await built({ notes: notes(l => { for (const x of l) delete x[1].domain }) })
+    expect(b.warnings.join('\n')).toMatch(/no entry .* carries a subject/); expect((await built()).warnings.join('\n')).not.toMatch(/no entry/)
   })
   it('nor is anything of an entry a page never draws', async () => { expect((await built()).all()).not.toMatch(/Somebody Private|private\.md|reviewed_by|source_lineage/) })
   it('an entry with a listed name is left out whole, wherever the name stands, and counted', async () => {

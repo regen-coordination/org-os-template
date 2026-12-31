@@ -20,7 +20,7 @@ export interface OwnSite {
   title: string; description?: string; preview: boolean; opening: OwnOpening; boards: OwnBoard[]
   leaveOff?: { href: string; text: string; link: string }; sourcesHeading: string
 }
-export type OwnView = { page: 'front' } | { page: 'subject'; subject: { id: string; label: string; lead?: string }; items: OwnItem[]; limit: number } | { page: 'item'; item: OwnItem }
+export type OwnView = { page: 'front' } | { page: 'subject'; subject: { id: string; label: string; lead?: string }; items: OwnItem[] } | { page: 'item'; item: OwnItem }
 
 export const subjectFile = (id: string): string => `subject-${id}.html`
 const LONG = 58
@@ -58,7 +58,7 @@ function Wall({ items }: { items: OwnItem[] }) {
   )
 }
 /** How many a wall draws: "5 cards and 7 links", or how many of them it stops at. */
-export const countSaid = (W: Words, items: { kind: 'card' | 'link' }[], limit: number): string => {
+export const countSaid = (W: Words, items: { kind: 'card' | 'link' }[], limit = Infinity): string => {
   const cards = items.filter(i => i.kind === 'card').length
   return items.length > limit ? W.own.firstOf(limit, items.length) : W.own.count(cards, items.length - cards)
 }
@@ -91,8 +91,8 @@ export function OwnPage({ site, view, W, libraryLimit }: { site: OwnSite; view: 
         {view.page === 'subject' && library && <>
           <Opening of={site.opening} here={view.subject.id} as="p" />
           <section className="pane" id={library.id} data-board="library">
-            <PaneHead lead={view.subject.lead} W={W} title={<h1 className="pane-title">{view.subject.label}</h1>} more={{ count: countSaid(W, view.items, view.limit), all: `index.html#${library.id}` }} />
-            <Wall items={view.items.slice(0, view.limit)} />
+            <PaneHead lead={view.subject.lead} W={W} title={<h1 className="pane-title">{view.subject.label}</h1>} more={{ count: countSaid(W, view.items), all: `index.html#${library.id}` }} />
+            <Wall items={view.items} />
           </section>
         </>}
         {view.page === 'item' && library && (({ item: i }) => (
