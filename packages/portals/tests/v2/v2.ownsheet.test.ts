@@ -77,3 +77,15 @@ describe('a sheet names nothing outside the page', () => {
 describe('a sheet that does not read to its end', () => {
   it.each([['a string', '.a::before { content: "x }'], ['a block', '.a { gap: 1px'], ['a bracket', '.a { width: calc(1px }'], ['one block too many', '.a { gap: 1px } }'], ['a comment', '.a { gap: 1px } /* on and on'], ['a backslash outside a string', '.a\\:b { gap: 1px }'], ['a NUL', '.a { gap: 1px }\0']])('refused: %s', (_what, css) => refused(css, /line \d+/))
 })
+
+describe('what a browser would read otherwise than this reader', () => {
+  const behind = (hidden: string) => `.a::before { font-family: //**/* ' */ serif; ${hidden}; font-family: //**/* ' */ serif }`
+  it.each([
+    ['a comment made by taking one out, with words behind it', behind('content: "abc"')],
+    ['with an address behind it', behind('background: url(https://elsewhere.example/p.png)')],
+    ['with a name in two strings behind it', behind('content: "Mari" "sol Quintero"')],
+    ['one made at the end', '.a { gap: 1px } //**/*'], ['a comment\'s end alone', '.a { gap: 1px } */ .b { gap: 1px }'],
+    ['the marks of an html comment', '<!-- .a { gap: 1px }'], ['and its end', '.a { gap: 1px } --> .b { gap: 1px }'], ['a rule named in the middle of a statement', '.a { gap: 1px @media; }'],
+  ])('refused: %s', (_what, css) => refused(css, /line 1/))
+  it('a division and a star are no comment', () => { expect(() => read('* { font: 19px/1.4 serif; width: calc(4px / 2 * 3) } .a > * { grid-area: 1 / 2 } .a { background: linear-gradient(red, red) 0 92% / 100% 1px }')).not.toThrow() })
+})

@@ -135,6 +135,10 @@ function read(css: string, o: OwnSheetOptions): string[] {
     if (c === ' ' || c === '\t') { i++; continue }
     if (c === '\0') bad('it holds a character no sheet has')
     if (c === '\\') bad('a backslash stands only inside a quoted string')
+    // comments are out by now, and taking one out can make another (`//**/*`): a browser would skip what this reads, and read
+    // what this skips. The same of an html comment's marks, which a browser passes over
+    if (css.startsWith('/*', i) || css.startsWith('*/', i)) bad('a comment\'s mark is left once the comments are taken out: write no comment beside a slash or a star')
+    if (css.startsWith('<!--', i) || css.startsWith('-->', i)) bad('the marks of an html comment are not for a sheet')
     if (c === '"' || c === "'") {
       const q = quoted(css, i + 1, c)
       if (!q) bad('a quoted string is not closed on its line')
@@ -143,6 +147,7 @@ function read(css: string, o: OwnSheetOptions): string[] {
     if (c === '@') {
       IDENT.lastIndex = i + 1
       const m = IDENT.exec(css); if (!m) bad('an @ names no rule')
+      if (b.said.length > 0) bad('an @ rule begins a statement: a ; or a } is missing before it')
       push('at', m![0].toLowerCase()); i = IDENT.lastIndex; continue
     }
     NUMBER.lastIndex = i
