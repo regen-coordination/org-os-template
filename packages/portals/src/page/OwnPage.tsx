@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 /** A page with its own look (0.5.0): the plain document its sheet dresses. The elements, classes and data attributes here
  *  are the README's contract ("What your sheet may rely on"), held by tests/v2/v2.ownlook.test.ts: a change to one is a
  *  release that says it breaks. Every word is the page's file's, an entry's own, or words.ts's. */
