@@ -4,7 +4,7 @@ import { asShown, statesAmount, statesAmountInText } from './shown.ts'
 import { isLook, variantsOf, type Admitted, type OwnEntry, type Standing, type BoardKind, type BoardModel, type WallCard, type WallCount, type WallFind, type WallFrom, type WallItem, type WallModel } from './model.ts'
 import { PortalConfigError } from './errors.ts'
 import { cardOf, admit, caveatRowOf, caveatUnwritten, isNoteItem, noteLinks, noteTitle, readList, recordAddressOf, ownWordsOf, type RawRecord } from './membrane.ts'
-import { drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type NewsSpec, type PhotosSpec, type BooksSpec, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
+import { OWN_THEME, drawsReadGroups, drawsWrittenReads, type AccountReads, type ListItem, type NewsSpec, type PhotosSpec, type BooksSpec, type Shelf, type WallConfig, type WritingSpec } from './shape.ts'
 import { readRepository } from './sources/repository.ts'
 import { readAccount, readAccountDatasets, readAccountNotes, readAccountReadingLists, READS_MAX, type AccountDeps, type AccountReader } from './sources/account.ts'
 import { readCalendar } from './sources/calendar.ts'
@@ -412,6 +412,9 @@ function sayElsewhere(once: Once, deps: WallDeps): void {
 async function wallOnce(repo: string, config: WallConfig, deps: WallDeps, once: Once): Promise<WallModel> {
   const accounts = deps.accounts ?? new Map<string, Promise<RawRecord[]>>()
   const disk = deps.disk
+  // a page with its own look (0.5.0) is another drawing, the command's (ownLook.ts): drawn here it would have neither its sheet nor
+  // what its file holds back held back
+  if (config.theme === OWN_THEME) throw new PortalConfigError(`${config.file} has its own stylesheet: it is made with the command, and is not drawn here. Run portals build ${config.name}`)
   // a sample snapshot shows how a page looks, in a preview only: nothing else given loosens that (0.4.1, item I)
   if (deps.index?.sample && deps.preview !== true) throw new PortalConfigError(`${config.file}: the snapshot given (--index) is a sample: it shows how a page looks, in a preview; a public page is built from the network's own snapshot, so nothing was built`)
   // one leave-off: the index's, and the list the build was given, with or without an index
