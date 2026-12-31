@@ -95,7 +95,7 @@ are a later step.
 | `own.parts.context` | “Context” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
 | `own.parts.scale` | “Scale” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
 | `own.parts.failure_modes` | “What goes wrong” | a page with its own look: a part's heading on an item's page, where the file's `words` give none |
-| `leaveOff.text` | “Is your group here and would rather not be? Ask to be left off this page.” | the last line of a page that shows groups, where its file has its own words for it |
+| `leaveOff.text` | “Is your group here and would rather not be? Ask to be left off this page.” | the last line of a page whose file gives `leave_off`, where it gives no words of its own for it |
 | `leaveOff.link` | “Ask to be left off this page.” | the part of that line that is the link |
 | `back` | `back("Riverbend")` → “← Riverbend” | the link back to the portal, at the top of a board's own page |
 | `notesCount` | `notesCount(1)` → “1 note”<br>`notesCount(12)` → “12 notes” | under the heading of a board's own page |
