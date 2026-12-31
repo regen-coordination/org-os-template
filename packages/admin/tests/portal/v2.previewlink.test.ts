@@ -67,8 +67,10 @@ describe('a public wall shown by a link before it is published', () => {
     expect(html).not.toContain('Ask to be left off this page.')
   })
 
-  it('a page with no words of its own keeps the rule it had: no line where no group was read from a source', async () => {
-    expect(page(await build(HEAD + LEAVE + BOARDS))).not.toContain('wall-leave')
+  it('a page with no words of its own shows the engine\'s, wherever its file gives the address; with no address there is no line (0.5.0)', async () => {
+    const html = page(await build(HEAD + LEAVE + BOARDS))
+    expect(html).toContain('wall-leave'); expect(html).toContain(`href="${URL_}"`)
+    expect(page(await build(HEAD + BOARDS))).not.toContain('wall-leave')
   })
 
 })

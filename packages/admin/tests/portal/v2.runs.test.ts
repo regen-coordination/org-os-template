@@ -59,8 +59,9 @@ describe('the way to be left off', () => {
     const r = await buildPortalSite({ ...site(HEAD + RECORD), audience: 'public' })
     expect(r.warnings.join()).toContain('no leave_off')
   })
-  it('a page that draws no group read from Certified has no line and no warning', async () => {
-    expect(await page(HEAD + ASK + PLAIN)).not.toContain('would rather not be')
+  it('a page that draws no group read from Certified has the line where its file gives the address (0.5.0), and no warning without it', async () => {
+    expect(await page(HEAD + ASK + PLAIN)).toContain('would rather not be')
+    expect(await page(HEAD + PLAIN)).not.toContain('would rather not be')
     expect((await buildPortalSite({ ...site(HEAD + PLAIN), audience: 'public' })).warnings).toEqual([])
   })
   it('a page that draws groups is not staged for publishing without it', async () => {

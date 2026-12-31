@@ -88,6 +88,10 @@ function classNameTokens(p: string): string[] {
   return out
 }
 
+/** The page that wears its keeper's own stylesheet (portals 0.5.0): no sheet of ours is on it, so none draws its classes.
+ *  They are a contract with that keeper, and the engine's v2.ownreadme.test holds each to the README's table. */
+const OWN_SHEET_PAGE = join(ENGINE_PAGE, 'OwnPage.tsx')
+
 /** Classes drawn by a library, not by us: React Flow puts these on its own elements, and map.css scopes them; ProseMirror
  *  (prosemirror-view, the page editor's engine: DAO-OS L6 Task 6) puts `ProseMirror` and its `ProseMirror-*` states on
  *  the editor's own nodes, and pages.css scopes them. */
@@ -147,7 +151,7 @@ describe('nothing is left on 0.6’s look (C10)', () => {
   it('every class an element names is drawn by some sheet, or is a hook on the commented list', () => {
     // a wall's six themes are drawn by their own sheet, which a built page carries beside the app's (packages/portals/src/look.ts)
     const drawn = new Set([...SHEETS, join(SRC, '../../../portals/assets/wall.css')].flatMap(f => [...selectorClasses(read(f))]))
-    const undrawn = SHIPPED.filter(p => p.endsWith('.tsx'))
+    const undrawn = SHIPPED.filter(p => p.endsWith('.tsx') && p !== OWN_SHEET_PAGE)
       .flatMap(p => [...new Set(classNameTokens(p))].filter(t => !drawn.has(t) && !HOOKS.has(t)).map(t => `${rel(p)} ${t}`))
     expect(undrawn).toEqual([])
   })
