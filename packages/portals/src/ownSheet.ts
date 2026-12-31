@@ -36,7 +36,8 @@ const onlyMarks = (s: string): boolean => MARK.test(s) && !LETTER_LIKE.test(s) &
 
 const IDENT = /(?:--|-?[A-Za-z_\u0080-\u{10FFFF}])[-\w\u0080-\u{10FFFF}]*/uy
 const NUMBER = /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?(?:%|[A-Za-z]+)?|#[-\w]+/y
-const URL_REST = /\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|([^\s"'()\\]*))\s*\)/y
+// only what CSS calls white space: any other blank is part of the address, as a browser reads it
+const URL_REST = /[ \t\n]*(?:"([^"\\\n]*)"|'([^'\\\n]*)'|([^ \t\n"'()\\]*))[ \t\n]*\)/y
 
 /** A quoted string's text as a browser reads it: its escapes read. `from` is after its first quote; undefined if unclosed. */
 function quoted(css: string, from: number, quote: string): { v: string; to: number } | undefined {
