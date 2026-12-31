@@ -11,8 +11,8 @@
 const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const isObj = (/** @type {unknown} */ v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
-/** A text that says something, trimmed; else nothing. */
-const said = (/** @type {unknown} */ v) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined)
+/** A text with a letter or a digit in it, trimmed; else nothing: a dash or an unseen character names nobody. */
+const said = (/** @type {unknown} */ v) => (typeof v === 'string' && /[\p{L}\p{N}]/u.test(v) ? v.trim() : undefined)
 /** A people file's entries, each read into its fields (0.6.0). A plain line of text in the list is a name, or a handle where
  *  it starts with `@`, as a names file reads a line: it can only be meant as one. An entry with no full name, title, alias
  *  or handle that can be read (one written with `name:`, an empty one) protects nobody and would do so silently, so it
@@ -25,7 +25,7 @@ const entriesOf = (file) => {
     const line = said(p)
     if (line !== undefined) return line.startsWith('@') ? { handle: line, names: [] } : { names: [line] }
     const o = isObj(p) ? /** @type {Record<string, unknown>} */ (p) : {}
-    const names = [o.full_name, o.title, ...(Array.isArray(o.aliases) ? o.aliases : [])].map(said).filter(v => v !== undefined), handle = said(o.handle)
+    const names = [o.full_name, o.title, ...(Array.isArray(o.aliases) ? o.aliases : [o.aliases])].map(said).filter(v => v !== undefined), handle = said(o.handle)
     if (names.length === 0 && handle === undefined) unread.push(i + 1)
     return { ...(handle !== undefined ? { handle } : {}), names }
   })

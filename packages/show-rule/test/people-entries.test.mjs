@@ -37,3 +37,8 @@ test('people: a plain line in the list is a name, and one that starts with @ is 
   assert.deepEqual(pageNameProblems('<p>With Marisol Quintero</p>', file), ["a person's name in portal.html"]);
   assert.throws(() => namesOf(/** @type {any} */ ({ people: ['  '] })), /entry 1 of the people file/);
 });
+
+test('people: a field with no letter or digit in it is no name, and aliases written as one text are one alias', () => {
+  for (const p of [{ title: '—' }, { title: '\u200B' }, { handle: '@' }, { aliases: ['·'] }, '…']) assert.throws(() => namesOf(/** @type {any} */ ({ people: [p] })), /entry 1 of the people file/);
+  assert.deepEqual(namesOf(/** @type {any} */ ({ people: [{ handle: 'mq', title: 'x', aliases: 'Marisol Quintero' }] })), ['Marisol Quintero']);
+});
